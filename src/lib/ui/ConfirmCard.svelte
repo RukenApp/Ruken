@@ -9,7 +9,8 @@
     open = $bindable(false),
     question,
     line,
-    busyWord, error,
+    busyWord,
+    error,
     yes,
     keep,
     danger = false,
@@ -20,7 +21,8 @@
     open?: boolean;
     question: string;
     line?: string;
-    busyWord?: string; error?: string;
+    busyWord?: string;
+    error?: string;
     yes: string;
     keep: string;
     danger?: boolean;
@@ -35,10 +37,20 @@
   {#snippet actions()}
     {#if error}<div class="error"><FieldError text={error} /></div>{/if}
     <Button wide variant={danger ? "danger" : "main"} {state} {busyWord} onclick={onyes}>{yes}</Button>
-    <Button wide variant="quiet" state={state === "busy" ? "disabled" : "rest"} data-pad-first="" onclick={() => (open = false)}>{keep}</Button>
+    <Button
+      wide
+      variant="quiet"
+      state={state === "busy" ? "disabled" : "rest"}
+      data-pad-first=""
+      onclick={() => (open = false)}
+    >
+      {keep}
+    </Button>
   {/snippet}
 </Card>
 
 <style>
-  .error { text-align: center; }
+  .error {
+    text-align: center;
+  }
 </style>

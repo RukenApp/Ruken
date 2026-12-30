@@ -16,8 +16,10 @@ export const PUT: RequestHandler = async ({ request, url, locals, cookies }) => 
   const words = pickProfileWords(languages).makerPage;
   try {
     const bytes = await uploadBytes(request, PHOTO_MAX_BYTES, size => words.photoLarge((size / 1_000_000).toFixed(1)));
-    const result = await pageEditor(locals.viewer.userId, locals.root.files, locals.root, undefined, languages)
-      .banner({ bytes, contentType });
+    const result = await pageEditor(locals.viewer.userId, locals.root.files, locals.root, undefined, languages).banner({
+      bytes,
+      contentType,
+    });
     if (!result) lookSoon(locals.root, locals.viewer.userId);
     return new Response(result?.problem ?? null, { status: result ? 400 : 204, headers: noStore });
   } catch (error) {

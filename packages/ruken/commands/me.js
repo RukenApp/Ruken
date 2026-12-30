@@ -35,7 +35,8 @@ async function library([tab, ...more], ctx) {
 
 /** Their own inbox, which reading it marks as read, as on the site. @param {Ctx} ctx */
 export async function ownInbox(ctx) {
-  const w = words.inbox, { rows, next, asOf } = await askOrTell(ctx, "GET", base + "inbox");
+  const w = words.inbox,
+    { rows, next, asOf } = await askOrTell(ctx, "GET", base + "inbox");
   if (!rows.length) return ctx.out(w.none);
   for (const row of rows) {
     ctx.out(oneLine([row.isNew && w.fresh, row.title, row.time].filter(Boolean).join(" · ")));
@@ -43,7 +44,8 @@ export async function ownInbox(ctx) {
     const [, kind, id] = /^\/(?:inbox\/(help)|g\/[^/]+\/(?:talks))\/([a-z0-9-]+)$/.exec(row.href ?? "") ?? [];
     if (id) ctx.out("  " + (kind ? w.answer(id) : w.talk(id)));
     // A page of someone is named in the line above already. Anything else goes on in the inbox on the site.
-    else if (!row.href?.startsWith("/@")) ctx.out("  " + w.open(/^\/[\w/@.?=&-]+$/.test(row.href ?? "") ? row.href : "/inbox"));
+    else if (!row.href?.startsWith("/@"))
+      ctx.out("  " + w.open(/^\/[\w/@.?=&-]+$/.test(row.href ?? "") ? row.href : "/inbox"));
   }
   if (next) ctx.out(words.more);
   await askOrTell(ctx, "POST", base + "inbox/seen", { json: { asOf } });
@@ -71,7 +73,8 @@ async function people([action, name, value, ...more], ctx) {
     }
     return;
   }
-  const kind = limits.find(limit => limit === action), on = onOff(value, w.usage);
+  const kind = limits.find(limit => limit === action),
+    on = onOff(value, w.usage);
   if (!kind || more.length) throw new Told(w.usage);
   await save(ctx, base + "people/" + segment(name?.replace(/^@/, ""), w.usage) + "/" + kind, { on });
   ctx.out((on ? w.on : w.off)[kind]);
@@ -81,7 +84,8 @@ async function people([action, name, value, ...more], ctx) {
 async function settings([name, value, ...more], ctx) {
   const w = words.settings;
   if (!name) {
-    const now = await askOrTell(ctx, "GET", base + "settings"), say = (/** @type {boolean} */ on) => on ? w.on : w.off;
+    const now = await askOrTell(ctx, "GET", base + "settings"),
+      say = (/** @type {boolean} */ on) => (on ? w.on : w.off);
     ctx.out(oneLine(`${now.name}${now.handle ? ` · @${now.handle}` : ""}`));
     ctx.out(oneLine(`language · ${w.language} · ${now.language ?? "en"}`));
     ctx.out(`learning · ${w.learning} · ${now.learning === "locked" ? w.locked : now.learning}`);
@@ -105,25 +109,56 @@ async function settings([name, value, ...more], ctx) {
 async function membership([action, ...more], ctx) {
   const w = words.membership;
   if (more.length || (action && action !== "cancel")) throw new Told(w.usage);
-  ctx.out(w.says(action ? await save(ctx, base + "membership/" + action, {}, "POST") : await askOrTell(ctx, "GET", base + "membership")));
+  ctx.out(
+    w.says(
+      action
+        ? await save(ctx, base + "membership/" + action, {}, "POST")
+        : await askOrTell(ctx, "GET", base + "membership"),
+    ),
+  );
 }
 
 /** @param {string[]} args @param {Ctx} ctx */
 async function computers([action, number, name, ...more], ctx) {
-  const w = words.computers, path = base + "computers";
-  if (more.length || (action && !(action === "rename" ? number && name?.trim() : action === "remove" && number && !name))) throw new Told(w.usage);
+  const w = words.computers,
+    path = base + "computers";
+  if (
+    more.length ||
+    (action && !(action === "rename" ? number && name?.trim() : action === "remove" && number && !name))
+  )
+    throw new Told(w.usage);
   const { computers: rows } = await askOrTell(ctx, "GET", path);
   if (!action) {
     rows.forEach((/** @type {{name:string,here:boolean,lastUsedAt:string}} */ row, /** @type {number} */ n) =>
-      ctx.out(oneLine([n + 1, row.name, `${w.used} ${row.lastUsedAt.slice(0, 10)}`, row.here && w.here].filter(Boolean).join(" · "))));
+      ctx.out(
+        oneLine(
+          [n + 1, row.name, `${w.used} ${row.lastUsedAt.slice(0, 10)}`, row.here && w.here].filter(Boolean).join(" · "),
+        ),
+      ),
+    );
     return;
   }
   const row = /^[1-9]\d*$/.test(number ?? "") ? rows[Number(number) - 1] : undefined;
   if (!row) throw new Told(w.usage);
-  await askOrTell(ctx, action === "rename" ? "PUT" : "DELETE", path, { json: { id: row.id, ...action === "rename" && { name } } });
+  await askOrTell(ctx, action === "rename" ? "PUT" : "DELETE", path, {
+    json: { id: row.id, ...(action === "rename" && { name }) },
+  });
   ctx.out(action === "rename" ? w.renamed : w.removed);
 }
 
 /** @param {"library" | "friends" | "people" | "settings" | "membership" | "computers"} name @param {import("../lib/types.js").Command["run"]} run @param {boolean} [common] */
-const one = (name, run, common = false) => ({ name, usage: words[name].usage, summary: words[name].summary, common, run });
-export const me = [one("library", library, true), one("friends", friends), one("people", people), one("settings", settings), one("membership", membership), one("computers", computers)];
+const one = (name, run, common = false) => ({
+  name,
+  usage: words[name].usage,
+  summary: words[name].summary,
+  common,
+  run,
+});
+export const me = [
+  one("library", library, true),
+  one("friends", friends),
+  one("people", people),
+  one("settings", settings),
+  one("membership", membership),
+  one("computers", computers),
+];

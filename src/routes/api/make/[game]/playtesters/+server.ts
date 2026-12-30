@@ -14,7 +14,11 @@ async function handle({ locals, params, request }: RequestEvent) {
     let action: MakerAction;
     if (request.method === "PATCH" && typeof body?.asking === "boolean") action = { asking: body.asking };
     else if (request.method === "POST" && (body?.link === "get" || body?.link === "new")) action = { link: body.link };
-    else if (request.method === "POST" && typeof body?.id === "string" && (body.action === "yes" || body.action === "no"))
+    else if (
+      request.method === "POST" &&
+      typeof body?.id === "string" &&
+      (body.action === "yes" || body.action === "no")
+    )
       action = { id: body.id, action: body.action };
     else if (request.method === "DELETE" && typeof body?.id === "string") action = { id: body.id, action: "stop" };
     else return new Response(null, { status: 400 });
@@ -25,26 +29,26 @@ async function handle({ locals, params, request }: RequestEvent) {
   }
 }
 
-export const GET: RequestHandler = async (event) => {
+export const GET: RequestHandler = async event => {
   const { request, url } = event;
   const origin = request.headers.get("origin");
   if (origin && origin !== url.origin) return new Response(null, { status: 403 });
   return handle(event);
 };
 
-export const POST: RequestHandler = async (event) => {
+export const POST: RequestHandler = async event => {
   const { request, url } = event;
   if (request.headers.get("origin") !== url.origin) return new Response(null, { status: 403 });
   return handle(event);
 };
 
-export const PATCH: RequestHandler = async (event) => {
+export const PATCH: RequestHandler = async event => {
   const { request, url } = event;
   if (request.headers.get("origin") !== url.origin) return new Response(null, { status: 403 });
   return handle(event);
 };
 
-export const DELETE: RequestHandler = async (event) => {
+export const DELETE: RequestHandler = async event => {
   const { request, url } = event;
   if (request.headers.get("origin") !== url.origin) return new Response(null, { status: 403 });
   return handle(event);

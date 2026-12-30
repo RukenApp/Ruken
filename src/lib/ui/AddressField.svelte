@@ -36,7 +36,19 @@
   let pickedOne = $state(untrack(() => picked));
   const badLetters = $derived(/[^a-z0-9.]/i.test(value));
   const line = $derived(badLetters ? words.field.addressLetters : taken ? words.field.addressTaken : undefined);
-  const now = $derived(badLetters ? "letters" : taken ? "taken" : value === "" ? "blank" : !checked ? "checking" : pickedOne ? "picked" : "free");
+  const now = $derived(
+    badLetters
+      ? "letters"
+      : taken
+        ? "taken"
+        : value === ""
+          ? "blank"
+          : !checked
+            ? "checking"
+            : pickedOne
+              ? "picked"
+              : "free",
+  );
   const pick = (name: string) => {
     value = name;
     pickedOne = true;
@@ -62,7 +74,9 @@
         oninput?.(event.currentTarget.value);
       }}
     />
-    {#if now === "free" || now === "picked"}<span class="free"><Icon name="check" size="small" />{words.field.free}</span>{/if}
+    {#if now === "free" || now === "picked"}<span class="free">
+        <Icon name="check" size="small" />{words.field.free}
+      </span>{/if}
   </span>
   {#if line}<FieldError id="{id}-line" text={line} />{:else if hint}<Hint id="{id}-line" text={hint} />{/if}
   {#if taken && suggestions.length > 0}
@@ -75,14 +89,66 @@
 </div>
 
 <style>
-  .field { display: grid; gap: var(--space-2); width: 100%; }
-  .label { font: var(--weight-strong) var(--text-md) / 1 var(--font-text); }
-  .box { display: flex; align-items: center; min-height: var(--field-height); padding: 0 var(--space-3) 0 var(--space-4); border-radius: var(--radius-field); font: var(--weight-text) var(--text-lg) / 1 var(--font-text); }
-  .wrong { box-shadow: 0 0 0 var(--ring-width) var(--wrong); }
-  .start { flex: none; color: var(--field-quiet, var(--pg-soft)); }
-  input { flex: 1; width: 0; min-width: 0; min-height: var(--target-small); border: 0; background: none; color: inherit; font: inherit; }
-  .free { display: inline-flex; align-items: center; gap: var(--space-1); flex: none; color: inherit; font: var(--weight-strong) var(--text-sm) / 1 var(--font-text); }
-  .tries { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-  .try { min-height: var(--target-small); padding: 0 var(--space-4); border: 0; border-radius: var(--radius-chip); background: var(--felt-raised); color: var(--chalk); font: var(--weight-strong) var(--text-md) / 1 var(--font-text); cursor: pointer; }
-  @media (max-width: 37.5rem) and (orientation: portrait) { .box { min-height: var(--field-height-phone); font-size: var(--text-md); } }
+  .field {
+    display: grid;
+    gap: var(--space-2);
+    width: 100%;
+  }
+  .label {
+    font: var(--weight-strong) var(--text-md) / 1 var(--font-text);
+  }
+  .box {
+    display: flex;
+    align-items: center;
+    min-height: var(--field-height);
+    padding: 0 var(--space-3) 0 var(--space-4);
+    border-radius: var(--radius-field);
+    font: var(--weight-text) var(--text-lg) / 1 var(--font-text);
+  }
+  .wrong {
+    box-shadow: 0 0 0 var(--ring-width) var(--wrong);
+  }
+  .start {
+    flex: none;
+    color: var(--field-quiet, var(--pg-soft));
+  }
+  input {
+    flex: 1;
+    width: 0;
+    min-width: 0;
+    min-height: var(--target-small);
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+  }
+  .free {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    flex: none;
+    color: inherit;
+    font: var(--weight-strong) var(--text-sm) / 1 var(--font-text);
+  }
+  .tries {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+  .try {
+    min-height: var(--target-small);
+    padding: 0 var(--space-4);
+    border: 0;
+    border-radius: var(--radius-chip);
+    background: var(--felt-raised);
+    color: var(--chalk);
+    font: var(--weight-strong) var(--text-md) / 1 var(--font-text);
+    cursor: pointer;
+  }
+  @media (max-width: 37.5rem) and (orientation: portrait) {
+    .box {
+      min-height: var(--field-height-phone);
+      font-size: var(--text-md);
+    }
+  }
 </style>

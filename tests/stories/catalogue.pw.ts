@@ -21,27 +21,37 @@ const LAYOUTS = [
 const index = JSON.parse(readFileSync(join(process.cwd(), "storybook-static/index.json"), "utf8")) as {
   entries: Record<string, StoryEntry>;
 };
-const inOrder = Object.values(index.entries).filter((entry) => entry.type === "story");
+const inOrder = Object.values(index.entries).filter(entry => entry.type === "story");
 // CI cuts this list into pieces of neighbours, one machine each, and the stories of one screen cost alike: in WebKit the
 // feed's walks take 50 to 100 seconds, so the piece that held them all took twice as long as the lightest. Steps of the
 // golden ratio spread neighbours evenly over the list, however many pieces it is cut into.
 const place = (at: number) => (at * 0.618034) % 1;
-const stories = inOrder.map((story, at) => ({ story, at: place(at) })).sort((a, b) => a.at - b.at).map(({ story }) => story);
+const stories = inOrder
+  .map((story, at) => ({ story, at: place(at) }))
+  .sort((a, b) => a.at - b.at)
+  .map(({ story }) => story);
 
 function glassElements(page: Page, selector: string): Promise<string[]> {
-  return page.evaluate((query) =>
-    [...document.querySelectorAll(query)].flatMap((el) => {
-      const filter = getComputedStyle(el).backdropFilter;
-      if (filter === "none") return [];
-      const cls = el.getAttribute("class")?.trim().replace(/\s+/g, ".");
-      return [`${el.tagName.toLowerCase()}${cls ? "." + cls : ""}: ${filter}`];
-    }), selector);
+  return page.evaluate(
+    query =>
+      [...document.querySelectorAll(query)].flatMap(el => {
+        const filter = getComputedStyle(el).backdropFilter;
+        if (filter === "none") return [];
+        const cls = el.getAttribute("class")?.trim().replace(/\s+/g, ".");
+        return [`${el.tagName.toLowerCase()}${cls ? "." + cls : ""}: ${filter}`];
+      }),
+    selector,
+  );
 }
 
 for (const story of stories) {
   async function settled(page: Page) {
     // Lazy cards can arrive after the screen behind them has already drawn a state.
-    if (story.name.startsWith("FeedScreen TasteCard") || story.name.startsWith("TryCard") || story.name === "Sent back ask to look again")
+    if (
+      story.name.startsWith("FeedScreen TasteCard") ||
+      story.name.startsWith("TryCard") ||
+      story.name === "Sent back ask to look again"
+    )
       await expect(page.getByRole("dialog")).toBeVisible();
     if (story.name.startsWith("LookAgain, ")) {
       await expect(page.locator("[data-look-again]")).toBeVisible();
@@ -49,8 +59,14 @@ for (const story of stories) {
     }
     if (story.title === "Profiles/MakerPage") {
       const states = new Map([
-        ["pmenu open", "rest"], ["person member menu", "rest"], ["person restrict", "asking"],
-        ["person block", "asking"], ["person maker block", "asking"], ["person block long", "asking"], ["person saving", "saving"], ["person failed", "failed"],
+        ["pmenu open", "rest"],
+        ["person member menu", "rest"],
+        ["person restrict", "asking"],
+        ["person block", "asking"],
+        ["person maker block", "asking"],
+        ["person block long", "asking"],
+        ["person saving", "saving"],
+        ["person failed", "failed"],
       ]);
       const state = states.get(story.name);
       if (state) await expect(page.locator("#pmenu")).toHaveAttribute("data-state", state);
@@ -65,11 +81,19 @@ for (const story of stories) {
         expect(await panel.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
       }
       if (story.name.startsWith("ready")) {
-        expect(await panel.evaluate(node => node.querySelector(".rk-tabs")!.clientWidth === node.querySelector(".rows")!.clientWidth)).toBe(true);
-        await expect(panel.getByRole("tab", { selected: true })).toHaveText(story.name.split(" ")[1]!, { ignoreCase: true });
+        expect(
+          await panel.evaluate(
+            node => node.querySelector(".rk-tabs")!.clientWidth === node.querySelector(".rows")!.clientWidth,
+          ),
+        ).toBe(true);
+        await expect(panel.getByRole("tab", { selected: true })).toHaveText(story.name.split(" ")[1]!, {
+          ignoreCase: true,
+        });
         await expect(panel.locator("img")).toHaveCount(0);
         await expect(panel.locator(".initial").first()).toHaveText(story.name === "ready muted" ? "N" : "D");
-        expect(await panel.locator(".words > *").evaluateAll(nodes => nodes.every(n => n.scrollWidth <= n.clientWidth))).toBe(true);
+        expect(
+          await panel.locator(".words > *").evaluateAll(nodes => nodes.every(n => n.scrollWidth <= n.clientWidth)),
+        ).toBe(true);
       }
     }
     if (story.title === "Accounts/Settings" && story.name === "settings") {
@@ -88,8 +112,12 @@ for (const story of stories) {
     if (story.name.startsWith("snote ")) {
       await expect(page.locator("[data-texts]")).toHaveAttribute("data-state", story.name.split(/[ ,]+/)[1]!);
       await expect(page.getByRole("switch")).toHaveCount(4);
-      await expect(page.getByText("You texted STOP, so these are off")).toHaveCount(story.name.endsWith("stopped") ? 1 : 0);
-      await expect(page.getByText("we also can't text you about your account")).toHaveCount(story.name.endsWith("account stopped") ? 1 : 0);
+      await expect(page.getByText("You texted STOP, so these are off")).toHaveCount(
+        story.name.endsWith("stopped") ? 1 : 0,
+      );
+      await expect(page.getByText("we also can't text you about your account")).toHaveCount(
+        story.name.endsWith("account stopped") ? 1 : 0,
+      );
     }
     if (story.name.startsWith("smail ")) {
       await expect(page.locator("[data-player-emails]")).toHaveAttribute("data-state", story.name.split(" ")[1]!);
@@ -112,20 +140,37 @@ for (const story of stories) {
   }
   test.describe(`${story.title} / ${story.name}`, () => {
     test("fits every layout, with nothing spilling or overlapping", async ({ page }) => {
-      const modal = /Staff|GamePageScreen report|Studio|ThemeEditor|GamePageScreen custom|PlayScreen|Membership\/Join|Cards\/Card|Accounts\/Settings|GettingInSheets|CookiesNotice|ConsentDialog|ParentAnswerPage|PickerList|PageEditor|PlaytestersRoom (invitepl|stopq)|PlaytestNotes (withdraw|leave card)|MakerPage.*(report|pmenu)/.test(story.title + story.name);
+      const modal =
+        /Staff|GamePageScreen report|Studio|ThemeEditor|GamePageScreen custom|PlayScreen|Membership\/Join|Cards\/Card|Accounts\/Settings|GettingInSheets|CookiesNotice|ConsentDialog|ParentAnswerPage|PickerList|PageEditor|PlaytestersRoom (invitepl|stopq)|PlaytestNotes (withdraw|leave card)|MakerPage.*(report|pmenu)/.test(
+          story.title + story.name,
+        );
       const contained = story.name.startsWith("ClipPlayer,") && story.name.includes("contained");
       const feedBadge = story.title === "Clips/Feed" && story.name === "ClipInfo";
       const gameNotes = /^GamePageScreen (out soon can-ask|asked|picked)$/.test(story.name);
       const feed = story.title === "Clips/Feed" && /^(FeedScreen|TopRow with feed Tabs)/.test(story.name);
       const feedStory = story.title === "Clips/Feed" || /^(Tabs,|ActionRail,)/.test(story.name);
-      const sizes = feedStory || modal || contained || gameNotes || story.title === "Playtests" || ["Profiles/MakerPage", "Cards/Shared cards"].includes(story.title) ? [...LAYOUTS, { name: "short upright", width: 360, height: 540 },
-        { name: "short sideways", width: 844, height: 320 }] : LAYOUTS;
-      const tablets = story.name === "FeedScreen Your turn" ? [
-        { name: "1024x520", width: 1024, height: 520 },
-        { name: "1024x640", width: 1024, height: 640 },
-        { name: "1080x660", width: 1080, height: 660 },
-        { name: "1133x590", width: 1133, height: 590 },
-      ] : [];
+      const sizes =
+        feedStory ||
+        modal ||
+        contained ||
+        gameNotes ||
+        story.title === "Playtests" ||
+        ["Profiles/MakerPage", "Cards/Shared cards"].includes(story.title)
+          ? [
+              ...LAYOUTS,
+              { name: "short upright", width: 360, height: 540 },
+              { name: "short sideways", width: 844, height: 320 },
+            ]
+          : LAYOUTS;
+      const tablets =
+        story.name === "FeedScreen Your turn"
+          ? [
+              { name: "1024x520", width: 1024, height: 520 },
+              { name: "1024x640", width: 1024, height: 640 },
+              { name: "1080x660", width: 1080, height: 660 },
+              { name: "1133x590", width: 1133, height: 590 },
+            ]
+          : [];
       for (const layout of [...sizes, ...tablets]) {
         await page.setViewportSize(layout);
         await page.goto(storyPath(story.id));
@@ -137,13 +182,22 @@ for (const story of stories) {
         if (story.id === "feed-searchpage--members-ready" || story.name.startsWith("PersonRow,")) {
           const labels = page.locator(".person .words > *");
           await expect(labels).toHaveCount(story.id === "feed-searchpage--members-ready" ? 6 : 2);
-          const clipped = await labels.evaluateAll(nodes => nodes.filter(node =>
-            node.scrollWidth > node.clientWidth || node.scrollHeight > node.clientHeight
-          ).map(node => node.textContent));
+          const clipped = await labels.evaluateAll(nodes =>
+            nodes
+              .filter(node => node.scrollWidth > node.clientWidth || node.scrollHeight > node.clientHeight)
+              .map(node => node.textContent),
+          );
           expect(clipped, layout.name).toEqual([]);
           if (story.id === "feed-searchpage--members-ready") {
-            const stacked = await page.locator(".person").evaluateAll(rows => rows.map(row =>
-              row.querySelector(".follow")!.getBoundingClientRect().top >= row.querySelector(".who")!.getBoundingClientRect().bottom));
+            const stacked = await page
+              .locator(".person")
+              .evaluateAll(rows =>
+                rows.map(
+                  row =>
+                    row.querySelector(".follow")!.getBoundingClientRect().top >=
+                    row.querySelector(".who")!.getBoundingClientRect().bottom,
+                ),
+              );
             expect(stacked, layout.name).toEqual([false, false, false]);
           }
         }
@@ -156,11 +210,13 @@ for (const story of stories) {
           else expect(help.y).toBe(report.y);
         }
         if (story.name === "InboxScreen loading" || story.name === "Skeleton, rows") {
-          const rows = await page.locator(".skeleton > .row").evaluateAll(nodes => nodes.map(row => {
-            const { top, bottom, left, right } = row.getBoundingClientRect();
-            const bars = [...row.querySelectorAll(".lines span")].map(bar => bar.getBoundingClientRect().width);
-            return { top, bottom, left, right, bars };
-          }));
+          const rows = await page.locator(".skeleton > .row").evaluateAll(nodes =>
+            nodes.map(row => {
+              const { top, bottom, left, right } = row.getBoundingClientRect();
+              const bars = [...row.querySelectorAll(".lines span")].map(bar => bar.getBoundingClientRect().width);
+              return { top, bottom, left, right, bars };
+            }),
+          );
           expect(rows.length).toBeGreaterThan(1);
           for (const [i, row] of rows.entries()) {
             if (i) expect(row.top).toBeGreaterThanOrEqual(rows[i - 1]!.bottom);
@@ -171,10 +227,15 @@ for (const story of stories) {
           }
         }
         if (feed) {
-          const widths = await page.locator(".rk-tab").evaluateAll(nodes => nodes.map(n => n.getBoundingClientRect().width));
+          const widths = await page
+            .locator(".rk-tab")
+            .evaluateAll(nodes => nodes.map(n => n.getBoundingClientRect().width));
           expect(widths).toHaveLength(3);
-          const clipped = await page.locator(".rk-tab span").evaluateAll(labels =>
-            labels.filter(label => label.scrollWidth > label.clientWidth).map(label => label.textContent));
+          const clipped = await page
+            .locator(".rk-tab span")
+            .evaluateAll(labels =>
+              labels.filter(label => label.scrollWidth > label.clientWidth).map(label => label.textContent),
+            );
           expect(clipped, layout.name).toEqual([]);
           expect(Math.max(...widths) - Math.min(...widths), layout.name).toBeLessThan(1);
         }
@@ -194,7 +255,10 @@ for (const story of stories) {
           }
         }
         if (story.name === "FeedScreen rail on" || story.name === "ActionRail, some on") {
-          await expect(page.locator('[data-action="like"][aria-pressed="true"] .count')).toHaveCSS("color", "rgb(255, 255, 255)");
+          await expect(page.locator('[data-action="like"][aria-pressed="true"] .count')).toHaveCSS(
+            "color",
+            "rgb(255, 255, 255)",
+          );
         }
         expect(await problems(page), layout.name).toEqual([]);
         if (story.name.startsWith("GamePageScreen custom")) {
@@ -207,7 +271,13 @@ for (const story of stories) {
               return getComputedStyle(probe).backgroundColor;
             });
             probe.remove();
-            return elements.filter(el => el.isConnected && !el.closest("[data-theme-editor]") && defaults.includes(getComputedStyle(el).backgroundColor))
+            return elements
+              .filter(
+                el =>
+                  el.isConnected &&
+                  !el.closest("[data-theme-editor]") &&
+                  defaults.includes(getComputedStyle(el).backgroundColor),
+              )
               .map(el => el.outerHTML.slice(0, 160));
           });
           expect(leaks, layout.name).toEqual([]);
@@ -218,32 +288,48 @@ for (const story of stories) {
           await expect(preview.locator(".follow, [aria-label='Get updates about Orbit Hop']")).toHaveCount(0);
           const panel = page.locator("[data-theme-editor] aside");
           await expect(panel).toHaveCSS("background-color", "rgb(17, 47, 44)");
-          const targets = await panel.locator("button:visible").evaluateAll(buttons => buttons.map(button => {
-            const { width, height } = button.getBoundingClientRect();
-            return Math.min(width, height);
-          }));
+          const targets = await panel.locator("button:visible").evaluateAll(buttons =>
+            buttons.map(button => {
+              const { width, height } = button.getBoundingClientRect();
+              return Math.min(width, height);
+            }),
+          );
           expect(Math.min(...targets), layout.name).toBeGreaterThanOrEqual(48);
-          if (story.name.endsWith("leave")) await expect(page.getByRole("dialog")).toHaveAccessibleName("Leave without saving?");
+          if (story.name.endsWith("leave"))
+            await expect(page.getByRole("dialog")).toHaveAccessibleName("Leave without saving?");
         }
-        if (story.title === "Staff" || story.name.includes("GamePageScreen") && story.name.includes("report")) {
+        if (story.title === "Staff" || (story.name.includes("GamePageScreen") && story.name.includes("report"))) {
           const scope = story.title === "Staff" ? ".staff" : "[data-game-report]";
           await expect(page.locator(story.title === "Staff" ? scope : scope + " dialog")).toBeVisible();
           expect(await glassElements(page, scope + " *"), layout.name).toEqual([]);
-          const small = await page.locator(`${scope} :is(${CONTROLS}):visible`).evaluateAll(nodes => nodes.filter(node => {
-            if (!node.isConnected) return false;
-            const { width, height } = node.getBoundingClientRect();
-            return Math.min(width, height) < 48;
-          }).map(node => node.outerHTML.slice(0, 100)));
+          const small = await page.locator(`${scope} :is(${CONTROLS}):visible`).evaluateAll(nodes =>
+            nodes
+              .filter(node => {
+                if (!node.isConnected) return false;
+                const { width, height } = node.getBoundingClientRect();
+                return Math.min(width, height) < 48;
+              })
+              .map(node => node.outerHTML.slice(0, 100)),
+          );
           expect(small).toEqual([]);
           if (story.name === "GamePageScreen custom report") {
-            const pairs = await page.locator("dialog[open] :is(button, textarea, h2, p, b, .label, .count):visible").evaluateAll(nodes => {
-              const hex = (rgb: string) => "#" + rgb.match(/\d+/g)!.slice(0, 3).map(n => Number(n).toString(16).padStart(2, "0")).join("");
-              return nodes.map(node => {
-                let bg = node;
-                while (getComputedStyle(bg).backgroundColor === "rgba(0, 0, 0, 0)" && bg.parentElement) bg = bg.parentElement;
-                return { text: hex(getComputedStyle(node).color), bg: hex(getComputedStyle(bg).backgroundColor) };
+            const pairs = await page
+              .locator("dialog[open] :is(button, textarea, h2, p, b, .label, .count):visible")
+              .evaluateAll(nodes => {
+                const hex = (rgb: string) =>
+                  "#" +
+                  rgb
+                    .match(/\d+/g)!
+                    .slice(0, 3)
+                    .map(n => Number(n).toString(16).padStart(2, "0"))
+                    .join("");
+                return nodes.map(node => {
+                  let bg = node;
+                  while (getComputedStyle(bg).backgroundColor === "rgba(0, 0, 0, 0)" && bg.parentElement)
+                    bg = bg.parentElement;
+                  return { text: hex(getComputedStyle(node).color), bg: hex(getComputedStyle(bg).backgroundColor) };
+                });
               });
-            });
             expect(pairs.length).toBeGreaterThan(9);
             for (const pair of pairs) expect(contrast(pair.text, pair.bg)).toBeGreaterThanOrEqual(4.5);
           }
@@ -256,39 +342,77 @@ for (const story of stories) {
           if (["takeoffp", "throwq"].includes(story.name)) {
             const dialog = page.getByRole("dialog");
             await expect(dialog).toBeVisible();
-            await expect(dialog).toHaveAccessibleName(story.name === "takeoffp" ? "Take Moss Runner off Ruken?" : "Throw Moss Runner away?");
+            await expect(dialog).toHaveAccessibleName(
+              story.name === "takeoffp" ? "Take Moss Runner off Ruken?" : "Throw Moss Runner away?",
+            );
           }
           const studio = page.locator(".studio");
           await expect(studio).toHaveClass(/rk-solid/);
           await expect(studio).toHaveCSS("background-color", "rgb(17, 47, 44)");
-          expect(await glassElements(page, ".studio, .studio *, dialog[open], dialog[open] *"), layout.name).toEqual([]);
-          const small = await page.locator(`:is(.studio, dialog[open]) :is(${CONTROLS}):visible`).evaluateAll(controls =>
-            controls.filter(el => {
-              if (!el.isConnected) return false;
-              const box = el.getBoundingClientRect();
-              return box.width < 48 || box.height < 48;
-            }).map(el => el.getAttribute("aria-label") ?? el.textContent));
+          expect(await glassElements(page, ".studio, .studio *, dialog[open], dialog[open] *"), layout.name).toEqual(
+            [],
+          );
+          const small = await page
+            .locator(`:is(.studio, dialog[open]) :is(${CONTROLS}):visible`)
+            .evaluateAll(controls =>
+              controls
+                .filter(el => {
+                  if (!el.isConnected) return false;
+                  const box = el.getBoundingClientRect();
+                  return box.width < 48 || box.height < 48;
+                })
+                .map(el => el.getAttribute("aria-label") ?? el.textContent),
+            );
           expect(small, layout.name).toEqual([]);
-          if (["check", "autocheck", "sentback", "golive", "live", "r-page", "r-post", "r-post telling followers", "clips", "r-numbers", "r-numbers deeper", "r-numbers with what the game reported", "takeoffp", "throwq"].includes(story.name)) {
+          if (
+            [
+              "check",
+              "autocheck",
+              "sentback",
+              "golive",
+              "live",
+              "r-page",
+              "r-post",
+              "r-post telling followers",
+              "clips",
+              "r-numbers",
+              "r-numbers deeper",
+              "r-numbers with what the game reported",
+              "takeoffp",
+              "throwq",
+            ].includes(story.name)
+          ) {
             const colours = await page.locator(":is(.studio, dialog[open]) *:visible").evaluateAll(elements => {
-              const hex = (rgb: string) => "#" + rgb.match(/\d+/g)!.slice(0, 3).map(n => Number(n).toString(16).padStart(2, "0")).join("");
+              const hex = (rgb: string) =>
+                "#" +
+                rgb
+                  .match(/\d+/g)!
+                  .slice(0, 3)
+                  .map(n => Number(n).toString(16).padStart(2, "0"))
+                  .join("");
               return elements.flatMap(el => {
                 if (!el.isConnected) return [];
                 if (![...el.childNodes].some(n => n.nodeType === Node.TEXT_NODE && n.textContent?.trim())) return [];
                 for (let box: Element | null = el; box; box = box.parentElement) {
                   const bg = getComputedStyle(box).backgroundColor;
-                  if (bg.startsWith("rgb(")) return [{ label: el.textContent, ink: hex(getComputedStyle(el).color), bg: hex(bg) }];
+                  if (bg.startsWith("rgb("))
+                    return [{ label: el.textContent, ink: hex(getComputedStyle(el).color), bg: hex(bg) }];
                 }
                 return [];
               });
             });
-            expect(colours.filter(({ ink, bg }) => contrast(ink, bg) < 4.5), layout.name).toEqual([]);
+            expect(
+              colours.filter(({ ink, bg }) => contrast(ink, bg) < 4.5),
+              layout.name,
+            ).toEqual([]);
           }
         }
         if (contained) {
           await expect(page.locator("video")).toHaveCSS("object-fit", "contain");
           await expect(page.locator(".clip img")).toHaveCSS("filter", /blur/);
-          expect(await page.locator(".clip img").getAttribute("src")).toBe(await page.locator("video").getAttribute("poster"));
+          expect(await page.locator(".clip img").getAttribute("src")).toBe(
+            await page.locator("video").getAttribute("poster"),
+          );
         }
         if (feedBadge || gameNotes) {
           const badge = page.getByRole("img", { name: "Playtest", exact: true });
@@ -300,8 +424,12 @@ for (const story of stories) {
             await expect(badge).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
           }
           if (feedBadge || !story.name.endsWith("picked")) {
-            const control = feedBadge ? page.getByRole("button", { name: /Orbit/ }) : page.locator("[data-playtest] button");
-            expect(await control.evaluate(el => el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(story.name.endsWith("can-ask") ? 56 : 48);
+            const control = feedBadge
+              ? page.getByRole("button", { name: /Orbit/ })
+              : page.locator("[data-playtest] button");
+            expect(await control.evaluate(el => el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(
+              story.name.endsWith("can-ask") ? 56 : 48,
+            );
           }
         }
         if (story.title === "Profiles/MakerPage") {
@@ -330,8 +458,10 @@ for (const story of stories) {
           } else {
             await expect(dialog.locator(".main")).toHaveCSS("background-color", "rgb(0, 110, 184)");
           }
-          expect(await dialog.evaluate(el => [el.scrollWidth - el.clientWidth, el.scrollHeight - el.clientHeight]), layout.name)
-            .toEqual([0, 0]);
+          expect(
+            await dialog.evaluate(el => [el.scrollWidth - el.clientWidth, el.scrollHeight - el.clientHeight]),
+            layout.name,
+          ).toEqual([0, 0]);
         }
         if (story.title === "Play/PlayScreen" && story.name.startsWith("open")) {
           const card = page.locator("[data-play-card]");
@@ -342,7 +472,11 @@ for (const story of stories) {
           await expect(card.locator(".maker")).toHaveCSS("font-size", "20px");
           await expect(card.locator("svg").first()).toHaveCSS("filter", "none");
         }
-        if (story.title === "Play/PlayScreen" && [360, 844].includes(layout.width) && ["problem", "problem.unsafe"].includes(story.name)) {
+        if (
+          story.title === "Play/PlayScreen" &&
+          [360, 844].includes(layout.width) &&
+          ["problem", "problem.unsafe"].includes(story.name)
+        ) {
           const card = page.locator("[data-play-card]");
           const body = card.locator(".body");
           for (const box of [card, body]) {
@@ -351,12 +485,16 @@ for (const story of stories) {
           const reasons = body.getByRole("button");
           await expect(reasons).toHaveCount(story.name === "problem" ? 4 : 5);
           if (story.name === "problem") await expect(reasons.last()).toHaveText("Something not OK is in it");
-          for (const control of [...await card.getByRole("button").all(), body.getByRole("textbox")]) {
+          for (const control of [...(await card.getByRole("button").all()), body.getByRole("textbox")]) {
             await expect(control, layout.name).toBeInViewport({ ratio: 1 });
             expect(await control.evaluate(el => el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(48);
           }
         }
-        if (story.title === "Play/PlayScreen" && /^(restart|problemsent)/.test(story.name) && layout.height > layout.width) {
+        if (
+          story.title === "Play/PlayScreen" &&
+          /^(restart|problemsent)/.test(story.name) &&
+          layout.height > layout.width
+        ) {
           const box = await page.locator("[data-play-card]").boundingBox();
           expect(box?.width).toBe(layout.width === 820 ? 600 : layout.width);
           if (layout.width === 360) expect(box!.y + box!.height).toBe(layout.height);
@@ -372,12 +510,17 @@ for (const story of stories) {
           }
           if (story.name === "join" || story.name === "join signed-out") {
             const privacy = page.getByRole("link", { name: "Privacy", exact: true });
-            expect(await privacy.evaluate(el => el.getBoundingClientRect().height), layout.name).toBeGreaterThanOrEqual(48);
+            expect(await privacy.evaluate(el => el.getBoundingClientRect().height), layout.name).toBeGreaterThanOrEqual(
+              48,
+            );
           }
           if (story.name === "pay failed" || story.name === "pay offbuy") {
             const another = page.getByRole("button", { name: "Use another card" });
             await expect(another, layout.name).toHaveCSS("background-color", "rgb(17, 47, 44)");
-            await expect(page.locator(".tile").filter({ has: another }), layout.name).toHaveCSS("background-color", "rgb(0, 79, 70)");
+            await expect(page.locator(".tile").filter({ has: another }), layout.name).toHaveCSS(
+              "background-color",
+              "rgb(0, 79, 70)",
+            );
           }
         }
         if (modal) await checkCardLayout(page, story, layout.name);
@@ -403,7 +546,12 @@ for (const story of stories) {
         await settled(page);
         // A line the page moves the focus to is not a control, and nor is a button in a card that is closed: neither Tab
         // nor the gamepad stops there.
-        await expect(page.locator(`#storybook-root :is(${CONTROLS})`).and(page.locator(`:not(p[tabindex="-1"])`)).filter({ visible: true })).toHaveCount(0);
+        await expect(
+          page
+            .locator(`#storybook-root :is(${CONTROLS})`)
+            .and(page.locator(`:not(p[tabindex="-1"])`))
+            .filter({ visible: true }),
+        ).toHaveCount(0);
       });
       return;
     }
@@ -428,13 +576,13 @@ for (const story of stories) {
           // A field draws its ring on the box around it (`.box:has(input:focus-visible)`), so the ring may sit on the
           // control or on one of the two boxes that hold it.
           const holders = [focused, focused.parentElement, focused.parentElement?.parentElement];
-          const drawn = holders.find((el) => el instanceof HTMLElement && getComputedStyle(el).outlineStyle !== "none");
+          const drawn = holders.find(el => el instanceof HTMLElement && getComputedStyle(el).outlineStyle !== "none");
           return { visible: focused.matches(":focus-visible"), outline: drawn ? "drawn" : "none" };
         });
         expect(ring, "Tab reached nothing").not.toBeNull();
         expect(ring?.visible).toBe(true);
         expect(ring?.outline, "the ring is drawn").not.toBe("none");
-        if (story.title === "Play/PlayScreen" && await page.locator("[data-play-card]").count()) {
+        if (story.title === "Play/PlayScreen" && (await page.locator("[data-play-card]").count())) {
           const controls = page.locator("[data-play-card] :is(button, textarea):enabled");
           await controls.last().press(tabKey(page));
           await expect(controls.first()).toBeFocused();
@@ -456,8 +604,10 @@ for (const story of stories) {
         // do there: an arrow must choose the next tab instead.
         const onTab = await page.evaluate(() => document.activeElement?.getAttribute("role") === "tab");
         // A field takes typing, not presses: there a letter must land in it.
-        if (await page.evaluate((typed) => document.activeElement?.matches(typed) ?? false, TYPED)) {
-          const numeric = await page.evaluate(() => /numeric|tel|decimal/.test(document.activeElement?.getAttribute("inputmode") ?? ""));
+        if (await page.evaluate(typed => document.activeElement?.matches(typed) ?? false, TYPED)) {
+          const numeric = await page.evaluate(() =>
+            /numeric|tel|decimal/.test(document.activeElement?.getAttribute("inputmode") ?? ""),
+          );
           // A full field takes no more, as it should: one letter comes out first, so typing has room to land.
           const full = await page.evaluate(() => {
             const field = document.activeElement as HTMLInputElement;
@@ -475,7 +625,10 @@ for (const story of stories) {
           }
           const before = await page.evaluate(() => (document.activeElement as HTMLInputElement).value);
           await page.keyboard.type(numeric ? "1" : "a");
-          expect(await page.evaluate(() => (document.activeElement as HTMLInputElement).value), "typing put nothing in the field").not.toBe(before);
+          expect(
+            await page.evaluate(() => (document.activeElement as HTMLInputElement).value),
+            "typing put nothing in the field",
+          ).not.toBe(before);
           return;
         }
         // Native links activate on Enter. Space must leave the link alone so the page can scroll.
@@ -509,7 +662,7 @@ for (const story of stories) {
         await phone.close();
         test.skip(true, "nothing here takes a press: it is busy");
       }
-      await control.evaluate((el) => {
+      await control.evaluate(el => {
         (window as unknown as { pressed: number }).pressed = 0;
         el.addEventListener("click", () => (window as unknown as { pressed: number }).pressed++);
       });
@@ -522,12 +675,15 @@ for (const story of stories) {
 }
 
 /** A control that takes typing: a text box of any kind, or several lines. */
-const TYPED = "textarea, input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=file]):not([type=range])";
+const TYPED =
+  "textarea, input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=file]):not([type=range])";
 
 /** The first control a person sees in the story that takes a press now: not busy, not behind an open card. */
 function firstControl(page: Page) {
   return page
-    .locator(`#storybook-root :is(${CONTROLS}):not([aria-disabled='true']):not([inert], [inert] *):not(html:has(dialog:modal) :not(dialog:modal *))`)
+    .locator(
+      `#storybook-root :is(${CONTROLS}):not([aria-disabled='true']):not([inert], [inert] *):not(html:has(dialog:modal) :not(dialog:modal *))`,
+    )
     .filter({ visible: true })
     .first();
 }
@@ -545,7 +701,7 @@ async function stepOffChosen(page: Page): Promise<void> {
     if (focused.getAttribute("aria-selected") !== "true" && focused.getAttribute("aria-checked") !== "true") return;
     const group = focused.closest("[role=tablist], [role=radiogroup]") ?? focused.parentElement;
     const other = [...(group?.querySelectorAll<HTMLElement>(`[role=${role}]`) ?? [])].find(
-      (el) => el !== focused && el.getAttribute("aria-selected") !== "true" && el.getAttribute("aria-checked") !== "true",
+      el => el !== focused && el.getAttribute("aria-selected") !== "true" && el.getAttribute("aria-checked") !== "true",
     );
     other?.focus();
   });
@@ -581,27 +737,42 @@ const presses = (page: Page) => page.evaluate(() => (window as unknown as { pres
 const ringShows = (page: Page) =>
   page.evaluate(() => {
     const focused = document.activeElement;
-    if (!(focused instanceof HTMLElement) || focused === document.body || !focused.matches(":focus-visible")) return false;
+    if (!(focused instanceof HTMLElement) || focused === document.body || !focused.matches(":focus-visible"))
+      return false;
     const holders = [focused, focused.parentElement, focused.parentElement?.parentElement];
-    return holders.some((el) => el instanceof HTMLElement && getComputedStyle(el).outlineStyle !== "none");
+    return holders.some(el => el instanceof HTMLElement && getComputedStyle(el).outlineStyle !== "none");
   });
 
 async function checkMakerPage(page: Page, name: string, layout: { name: string; height: number }) {
   if (name === "PageColours Wada") {
     // Search is in the rail on a computer.
-    const buttons = page.locator("header button.round:visible"), count = layout.name === "computer" ? 3 : 4;
+    const buttons = page.locator("header button.round:visible"),
+      count = layout.name === "computer" ? 3 : 4;
     await expect(buttons).toHaveCount(count);
-    const colours = await buttons.evaluateAll(nodes => nodes.map(button => {
-      const hex = (rgb: string) => "#" + rgb.match(/\d+/g)!.map(n => Number(n).toString(16).padStart(2, "0")).join("");
-      return { ink: hex(getComputedStyle(button.querySelector("svg")!).color), card: hex(getComputedStyle(button).backgroundColor) };
-    }));
+    const colours = await buttons.evaluateAll(nodes =>
+      nodes.map(button => {
+        const hex = (rgb: string) =>
+          "#" +
+          rgb
+            .match(/\d+/g)!
+            .map(n => Number(n).toString(16).padStart(2, "0"))
+            .join("");
+        return {
+          ink: hex(getComputedStyle(button.querySelector("svg")!).color),
+          card: hex(getComputedStyle(button).backgroundColor),
+        };
+      }),
+    );
     for (const { ink, card } of colours) {
       expect([ink, card], layout.name).toEqual([wada.text, wada.card]);
       expect(contrast(ink, card), layout.name).toBeGreaterThanOrEqual(4.5);
     }
     await page.keyboard.press(tabKey(page));
     await expect(buttons.first()).toBeFocused();
-    await expect(buttons.first()).toHaveCSS("outline-color", await buttons.first().evaluate(el => getComputedStyle(el).color));
+    await expect(buttons.first()).toHaveCSS(
+      "outline-color",
+      await buttons.first().evaluate(el => getComputedStyle(el).color),
+    );
     for (let i = 1; i < count; i++) {
       await page.keyboard.press(tabKey(page));
       await expect(buttons.nth(i)).toBeFocused();
@@ -639,12 +810,16 @@ async function checkMakerPage(page: Page, name: string, layout: { name: string; 
 async function checkCardLayout(page: Page, story: StoryEntry, layout: string) {
   const headers = page.locator("dialog[open] .top:visible:has(+ .body)");
   if (story.title === "Accounts/Settings") await expect(headers).toHaveCount(1);
-  const overlaps = await headers.evaluateAll(tops => tops.map(top => {
-    // A shrinking flex item can leave its title outside its own box.
-    const bottom = Math.max(top.getBoundingClientRect().bottom,
-      ...Array.from(top.children, child => child.getBoundingClientRect().bottom));
-    return bottom - top.nextElementSibling!.getBoundingClientRect().top;
-  }));
+  const overlaps = await headers.evaluateAll(tops =>
+    tops.map(top => {
+      // A shrinking flex item can leave its title outside its own box.
+      const bottom = Math.max(
+        top.getBoundingClientRect().bottom,
+        ...Array.from(top.children, child => child.getBoundingClientRect().bottom),
+      );
+      return bottom - top.nextElementSibling!.getBoundingClientRect().top;
+    }),
+  );
   for (const overlap of overlaps) expect(overlap, layout).toBeLessThanOrEqual(0);
 
   if (story.name.startsWith("LinkComputerPage") || story.title === "Playtests") {
@@ -654,14 +829,15 @@ async function checkCardLayout(page: Page, story: StoryEntry, layout: string) {
       controls.map(control => {
         const { width, height } = control.getBoundingClientRect();
         return Math.min(width, height);
-      }));
+      }),
+    );
     expect(Math.min(...targets), layout).toBeGreaterThanOrEqual(48);
   }
 }
 
 async function checkSheet(page: Page, name: string, height: number) {
   const card = page.getByRole("dialog");
-  const look = await card.evaluate((el) => {
+  const look = await card.evaluate(el => {
     const style = getComputedStyle(el);
     const main = el.querySelector(".main");
     const grid = el.querySelector("form");
@@ -676,11 +852,19 @@ async function checkSheet(page: Page, name: string, height: number) {
       overflow: el.scrollHeight - el.clientHeight,
       oneLine: title.getBoundingClientRect().height <= Math.ceil(parseFloat(getComputedStyle(title).lineHeight)),
       alignment: grid && getComputedStyle(grid).alignItems,
-      fieldHeights: [...el.querySelectorAll("form > .field > .rk-field")].map(field => field.getBoundingClientRect().height),
+      fieldHeights: [...el.querySelectorAll("form > .field > .rk-field")].map(
+        field => field.getBoundingClientRect().height,
+      ),
     };
   });
   // Sage on opaque felt has 8.49:1 contrast, independent of the clip behind the dialog.
-  expect(look).toMatchObject({ solid: true, felt: "rgb(17, 47, 44)", sage: "#b4cdc2", filter: "none", glassButton: false });
+  expect(look).toMatchObject({
+    solid: true,
+    felt: "rgb(17, 47, 44)",
+    sage: "#b4cdc2",
+    filter: "none",
+    glassButton: false,
+  });
   if (look.button) expect(look.button).toBe("rgb(0, 110, 184)");
   if (height <= 390 && look.alignment) {
     expect(look.alignment).toBe("start");
@@ -691,15 +875,22 @@ async function checkSheet(page: Page, name: string, height: number) {
   // Only Canada asks for the province before the text, and only Quebec says 14.
   const age = card.getByText(/You need to be \d+ or older\./);
   if (name === "signup blank" || name === "young too-young") await expect(age).toContainText("13 or older");
-  if (["signup quebec", "young quebec", "about too-young"].includes(name)) await expect(age).toContainText("14 or older");
+  if (["signup quebec", "young quebec", "about too-young"].includes(name))
+    await expect(age).toContainText("14 or older");
   if (name === "signup blank") await expect(card.getByRole("button", { name: /^(State|Province)/ })).toHaveCount(0);
   if (["signup canada", "signup noprovince", "signup quebec"].includes(name)) {
-    const picked = name === "signup quebec", asked = name === "signup noprovince";
-    await expect(card.getByRole("button", { name: picked ? "Province, Quebec" : "Province", exact: true })).toBeVisible();
+    const picked = name === "signup quebec",
+      asked = name === "signup noprovince";
+    await expect(
+      card.getByRole("button", { name: picked ? "Province, Quebec" : "Province", exact: true }),
+    ).toBeVisible();
     // The press says what is missing, so the button is never grey for it.
     await expect(card.locator(".main")).toBeEnabled();
     await expect(card.getByRole("alert")).toHaveText(asked ? ["Pick your province first."] : []);
-    if (asked) await expect(card.getByRole("button", { name: "Province", exact: true })).toHaveAccessibleDescription("Pick your province first.");
+    if (asked)
+      await expect(card.getByRole("button", { name: "Province", exact: true })).toHaveAccessibleDescription(
+        "Pick your province first.",
+      );
   }
   if (name === "signin locked") {
     await expect(card.getByRole("alert")).toHaveCount(1);
@@ -709,13 +900,21 @@ async function checkSheet(page: Page, name: string, height: number) {
 }
 
 async function checkRing(page: Page, container: string) {
-  const clearance = await page.locator(container).evaluate((box) => {
+  const clearance = await page.locator(container).evaluate(box => {
     const focused = document.activeElement!;
     const style = getComputedStyle(focused);
     const ring = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
     const outer = box.getBoundingClientRect();
     const inner = focused.getBoundingClientRect();
-    return { ring, space: Math.min(inner.left - outer.left, outer.right - inner.right, inner.top - outer.top, outer.bottom - inner.bottom) };
+    return {
+      ring,
+      space: Math.min(
+        inner.left - outer.left,
+        outer.right - inner.right,
+        inner.top - outer.top,
+        outer.bottom - inner.bottom,
+      ),
+    };
   });
   expect(clearance.ring).toBeGreaterThan(0);
   expect(clearance.space).toBeGreaterThanOrEqual(clearance.ring);
@@ -727,8 +926,12 @@ async function checkRetryAlert(page: Page) {
   const line = (await alert.boundingBox())!;
   const retry = (await page.getByRole("button", { name: "Try again" }).boundingBox())!;
   expect(line.y + line.height).toBeLessThanOrEqual(retry.y);
-  expect(await alert.evaluate(el => {
-    const { left, right, top, bottom } = el.getBoundingClientRect();
-    return [left + 1, right - 1].every(x => [top + 1, bottom - 1].every(y => el.contains(document.elementFromPoint(x, y))));
-  })).toBe(true);
+  expect(
+    await alert.evaluate(el => {
+      const { left, right, top, bottom } = el.getBoundingClientRect();
+      return [left + 1, right - 1].every(x =>
+        [top + 1, bottom - 1].every(y => el.contains(document.elementFromPoint(x, y))),
+      );
+    }),
+  ).toBe(true);
 }

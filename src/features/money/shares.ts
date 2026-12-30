@@ -18,8 +18,12 @@ export interface WantedShare {
  */
 export type AskProblem = SplitProblem | "person" | "open" | "missing" | "leaving" | "wait" | "today" | "fresh" | "pool";
 /** What asking came to. A `wait` says who said no and the day they can be asked again, `today` who has to wait until tomorrow, and `open` names the ask to look at first. */
-export type AskAnswer = { asked: string } | { problem: Exclude<AskProblem, "wait" | "today" | "open"> } | { problem: "open"; id: string | null }
-  | { problem: "wait"; names: (string | null)[]; from: Day } | { problem: "today"; names: (string | null)[] };
+export type AskAnswer =
+  | { asked: string }
+  | { problem: Exclude<AskProblem, "wait" | "today" | "open"> }
+  | { problem: "open"; id: string | null }
+  | { problem: "wait"; names: (string | null)[]; from: Day }
+  | { problem: "today"; names: (string | null)[] };
 
 export { FRESH_A_DAY, typedHandle } from "./share-form.ts";
 
@@ -44,8 +48,11 @@ export const SHARES_SINCE: string | null = null;
  * Whether a maker may ask to share their studio's money, and anyone may see who does: from the start of that UTC day on. A preview is
  * always open, because nobody real is there.
  */
-export const sharesOpen = (root: { auth: { production: boolean } }, since: string | null = SHARES_SINCE, clock = systemClock) =>
-  !root.auth.production || since !== null && since <= new Date(clock.epochMs()).toISOString().slice(0, 10);
+export const sharesOpen = (
+  root: { auth: { production: boolean } },
+  since: string | null = SHARES_SINCE,
+  clock = systemClock,
+) => !root.auth.production || (since !== null && since <= new Date(clock.epochMs()).toISOString().slice(0, 10));
 
 /** A press for new shares or an answer, for one person. */
 export const SHARE_CHANGES = { max: 20, windowMs: 60 * 60_000 };
@@ -110,8 +117,13 @@ export interface StudioShares {
 /** The rows about shares on Money: the asks that name someone, the ones that wait for them first, and each studio they share. */
 export interface SharesOnMoney {
   asks: { id: string; asker: string | null; handle: string | null; answer: AskPart["answer"] }[];
-  studios: (StudioShares & { name: string | null; handle: string | null; yours: boolean; /** The address of its public page, where the reader may open one. */ page: string | null;
-    /** Only the maker's friends can open that page. */ friends: boolean })[];
+  studios: (StudioShares & {
+    name: string | null;
+    handle: string | null;
+    yours: boolean;
+    /** The address of its public page, where the reader may open one. */ page: string | null;
+    /** Only the maker's friends can open that page. */ friends: boolean;
+  })[];
 }
 /** What the maker's form starts from. `instead` is their open ask, and `agreed` the ask the newest agreed shares came from. */
 export interface ShareForm {
@@ -131,11 +143,13 @@ export interface PublicSplit {
 }
 
 /** What a person is told of another's answer. Only the asker learns of a no. To the others that person hasn't said yes yet. */
-export const heard = (answer: AskPart["answer"], mayKnow: boolean): AskedSharer["says"] => answer === "yes" || answer === "no" && mayKnow ? answer : "waiting";
+export const heard = (answer: AskPart["answer"], mayKnow: boolean): AskedSharer["says"] =>
+  answer === "yes" || (answer === "no" && mayKnow) ? answer : "waiting";
 
 const SAYS: readonly unknown[] = ["yes", "no", "waiting"] satisfies AskedSharer["says"][];
 /** What the asker saw everyone say, in the order of the page. An ask can name everyone in the old shares and the new. */
-export const isSeen = (seen: unknown): seen is AskedSharer["says"][] => Array.isArray(seen) && seen.length <= 2 * MOST_PEOPLE && seen.every(says => SAYS.includes(says));
+export const isSeen = (seen: unknown): seen is AskedSharer["says"][] =>
+  Array.isArray(seen) && seen.length <= 2 * MOST_PEOPLE && seen.every(says => SAYS.includes(says));
 
 /** The largest share first. Two that are equal keep one order. */
 export const bySize = (a: Share, b: Share) => b.percent - a.percent || (a.userId < b.userId ? -1 : 1);

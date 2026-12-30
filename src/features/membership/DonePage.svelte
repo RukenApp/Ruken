@@ -21,10 +21,41 @@
 </JoinFrame>
 
 <style>
-  main[data-join] { max-width: var(--card-width-tablet); min-height: 100dvh; place-content: center; justify-items: center; text-align: center; }
-  main :global(.wall) { min-width: min(100vw - 2 * var(--edge), var(--card-width-tablet)); }
-  span { position: relative; display: grid; place-items: center; width: var(--target-big); aspect-ratio: 1; margin-top: calc(-1 * var(--target)); border-radius: var(--radius-round); color: var(--felt); background: var(--pay-light); box-shadow: 0 0 0 var(--space-2) var(--felt); }
-  span:first-child { margin-top: 0; }
-  p { color: var(--sage); font-size: var(--text-lg); }
-  @media (max-height: 31.25rem) { main :global(.wall) { display: none; } span { margin: 0; } }
+  main[data-join] {
+    max-width: var(--card-width-tablet);
+    min-height: 100dvh;
+    place-content: center;
+    justify-items: center;
+    text-align: center;
+  }
+  main :global(.wall) {
+    min-width: min(100vw - 2 * var(--edge), var(--card-width-tablet));
+  }
+  span {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: var(--target-big);
+    aspect-ratio: 1;
+    margin-top: calc(-1 * var(--target));
+    border-radius: var(--radius-round);
+    color: var(--felt);
+    background: var(--pay-light);
+    box-shadow: 0 0 0 var(--space-2) var(--felt);
+  }
+  span:first-child {
+    margin-top: 0;
+  }
+  p {
+    color: var(--sage);
+    font-size: var(--text-lg);
+  }
+  @media (max-height: 31.25rem) {
+    main :global(.wall) {
+      display: none;
+    }
+    span {
+      margin: 0;
+    }
+  }
 </style>

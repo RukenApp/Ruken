@@ -12,13 +12,18 @@ type From = { repoFullName: string | null; repoBranch: string | null; repoFolder
 const sourceOf = (game: MakerGame, from: From) => ({ ...game, ...mergedAnswers(game), ...clearedHeld, ...from });
 
 export function editionFilesOf(root: Pick<AppRoot, "auth" | "github" | "files">, game: MakerGame, editionId: string) {
-  const repository = editionFilesRepository(editionId), { files } = root;
+  const repository = editionFilesRepository(editionId),
+    { files } = root;
   return {
     /** Copies a version's files from GitHub: what is newest on the branch its maker picked. */
     async pull(input: Record<string, unknown>) {
       const { repoFullName, repoBranch, repoFolder } = filesFrom({ ...input, madeWith: "other", connectHosts: [] });
-      return pullGame({ github: await githubOf(root), files, repository }, sourceOf(game, { repoFullName, repoBranch, repoFolder }));
+      return pullGame(
+        { github: await githubOf(root), files, repository },
+        sourceOf(game, { repoFullName, repoBranch, repoFolder }),
+      );
     },
-    zip: (upload: Upload) => landZip({ files, repository }, sourceOf(game, { repoFullName: null, repoBranch: null, repoFolder: "" }), upload),
+    zip: (upload: Upload) =>
+      landZip({ files, repository }, sourceOf(game, { repoFullName: null, repoBranch: null, repoFolder: "" }), upload),
   };
 }

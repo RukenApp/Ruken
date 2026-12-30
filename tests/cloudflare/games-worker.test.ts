@@ -61,7 +61,7 @@ describe("the gate's worker.ts", () => {
   // play.ts, the feature's entry, brings the database with it, and this Worker has none.
   it("imports the gate and the R2 store directly, and nothing else", () => {
     const source = read("cloudflare/games/worker.ts");
-    const imports = [...source.matchAll(/^import .* from "(.*)";$/gm)].map((match) => match[1]);
+    const imports = [...source.matchAll(/^import [^;]*? from "(.*)";$/gm)].map(match => match[1]);
     expect(imports.sort()).toEqual(["../../src/features/play/gate.ts", "../../src/lib/files/r2-store.ts"]);
   });
 
@@ -84,12 +84,20 @@ it("allows only this account's PR apps to frame the preview, even with a valid p
   expect(preview.name).toBe("ruken-preview-games");
   expect(preview.r2_buckets).toEqual([{ binding: "GAME_FILES", bucket_name: "ruken-preview-games" }]);
   const secret = "test-only";
-  const pass = makePass({
-    id: newPassId(), game: "aaaaaaaaaa", pull: "p1", connect: [], expiresAtMs: Date.now() + 60_000,
-  }, secret);
+  const pass = makePass(
+    {
+      id: newPassId(),
+      game: "aaaaaaaaaa",
+      pull: "p1",
+      connect: [],
+      expiresAtMs: Date.now() + 60_000,
+    },
+    secret,
+  );
   const url = `https://ruken-preview-games.ruken-beta.workers.dev/g-aaaaaaaaaa/${pass}/`;
   const env = {
-    ...preview.vars, PLAY_PASS_SECRET: secret,
+    ...preview.vars,
+    PLAY_PASS_SECRET: secret,
     GAME_FILES: {
       head: async () => ({ size: 1, httpEtag: '"abc"' }),
       get: async () => ({ size: 1, httpEtag: '"abc"', body: new Response("x").body }),
@@ -115,7 +123,9 @@ it("allows only this account's PR apps to frame the preview, even with a valid p
   ] as const) {
     const response = await worker.fetch(new Request(url + "index.html", { method: "HEAD", headers }), env);
     expect(response.status).toBe(200);
-    expect(response.headers.get("content-security-policy")).toBe(`frame-ancestors ${allowed}; connect-src 'self' blob: data:`);
+    expect(response.headers.get("content-security-policy")).toBe(
+      `frame-ancestors ${allowed}; connect-src 'self' blob: data:`,
+    );
     expect(response.headers.get("access-control-allow-origin")).toBe(allowed === "'none'" ? null : allowed);
     expect(response.headers.get("vary")).toBe("Origin, Referer");
   }
@@ -146,9 +156,8 @@ it("uses the app preview's credential gate and requires an explicit production r
   expect(steps.indexOf(production)).toBeGreaterThan(health);
   expect(steps.indexOf(production)).toBeLessThan(names.indexOf("How to roll back"));
 
-  const run = (env: Record<string, string>) => execFileSync("bash", [
-    "-c", 'pnpm() { echo "$*"; }\n' + production.run,
-  ], { env, encoding: "utf8" }).trim();
+  const run = (env: Record<string, string>) =>
+    execFileSync("bash", ["-c", 'pnpm() { echo "$*"; }\n' + production.run], { env, encoding: "utf8" }).trim();
   expect(run({})).toBe("GAMES_ROUTE is not set; skipping ruken-games deploy.");
   const route = "https://*.games.test/*";
   const output = run({ GAMES_ROUTE: route, CLOUDFLARE_API_TOKEN: "test", CLOUDFLARE_ACCOUNT_ID: "test" });

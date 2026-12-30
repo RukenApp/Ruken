@@ -7,8 +7,18 @@
 
   const words = getWords();
 
-  let { now = "ready", more = words.list.more, failed = words.list.didntLoad, onmore, onretry }: {
-    now?: LoaderState; more?: string; failed?: string; onmore?: () => void; onretry?: () => void;
+  let {
+    now = "ready",
+    more = words.list.more,
+    failed = words.list.didntLoad,
+    onmore,
+    onretry,
+  }: {
+    now?: LoaderState;
+    more?: string;
+    failed?: string;
+    onmore?: () => void;
+    onretry?: () => void;
   } = $props();
 </script>
 
@@ -19,12 +29,31 @@
     <p class="bad">{failed}</p>
     <Button variant="quiet" wide onclick={onretry}>{words.common.tryAgain}</Button>
   {:else if now === "ready" || now === "loadingMore"}
-    <Button variant="quiet" wide state={now === "loadingMore" ? "busy" : "rest"} busyWord={words.list.loading} onclick={onmore}>{more}</Button>
+    <Button
+      variant="quiet"
+      wide
+      state={now === "loadingMore" ? "busy" : "rest"}
+      busyWord={words.list.loading}
+      onclick={onmore}
+    >
+      {more}
+    </Button>
   {/if}
 </div>
 
 <style>
-  .more { display: grid; justify-items: center; gap: var(--space-2); padding: var(--space-3) 0; }
-  p { margin: 0; color: var(--sage); font: var(--weight-text) var(--text-sm) / 1.3 var(--font-text); }
-  .bad { color: var(--wrong); }
+  .more {
+    display: grid;
+    justify-items: center;
+    gap: var(--space-2);
+    padding: var(--space-3) 0;
+  }
+  p {
+    margin: 0;
+    color: var(--sage);
+    font: var(--weight-text) var(--text-sm) / 1.3 var(--font-text);
+  }
+  .bad {
+    color: var(--wrong);
+  }
 </style>

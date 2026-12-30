@@ -8,14 +8,23 @@ import { cacheHandles, environmentOf, sentryOptions } from "../../../src/feature
 
 describe("error reports", () => {
   it("name a pull request's preview and a copy on this machine as preview, and every other address production", () => {
-    for (const host of ["pr-89-ruken-preview.ruken-beta.workers.dev", "ruken-preview.ruken-beta.workers.dev", "localhost", "127.0.0.1"])
+    for (const host of [
+      "pr-89-ruken-preview.ruken-beta.workers.dev",
+      "ruken-preview.ruken-beta.workers.dev",
+      "localhost",
+      "127.0.0.1",
+    ])
       expect(environmentOf(host)).toBe("preview");
     for (const host of ["ruken.ruken-beta.workers.dev", "ruken.io", "www.ruken.io", "notruken-preview.example.com"])
       expect(environmentOf(host)).toBe("production");
   });
 
   it("carry the environment and the release, and never personal data", () => {
-    const options = sentryOptions({ dsn: "https://key@o1.ingest.de.sentry.io/1", environment: "preview", release: "abc123" });
+    const options = sentryOptions({
+      dsn: "https://key@o1.ingest.de.sentry.io/1",
+      environment: "preview",
+      release: "abc123",
+    });
     const { beforeBreadcrumb, ...rest } = options;
     expect(rest).toEqual({
       dsn: "https://key@o1.ingest.de.sentry.io/1",
@@ -27,7 +36,12 @@ describe("error reports", () => {
     });
     // Twilio's own address for a code holds the number it went to.
     for (const category of ["fetch", "xhr"])
-      expect(beforeBreadcrumb({ category, data: { url: "https://verify.twilio.com/v2/Services/VA1/Verifications/%2B13125551234" } })).toBeNull();
+      expect(
+        beforeBreadcrumb({
+          category,
+          data: { url: "https://verify.twilio.com/v2/Services/VA1/Verifications/%2B13125551234" },
+        }),
+      ).toBeNull();
     const other = { category: "console" };
     expect(beforeBreadcrumb(other)).toBe(other);
   });

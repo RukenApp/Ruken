@@ -18,9 +18,18 @@ const MOST_DAYS = 40;
  * fails ends the step, which the run then names in `failed`. The days after it wait for the next run, and so does their month.
  */
 export async function rollUpPlay({ now, hasTime }: MoneyDay): Promise<Counted> {
-  const db = prisma(), all = nothingYet();
-  const closed = await db.ledgerPeriod.findFirst({ where: { state: { not: "open" } }, orderBy: { period: "desc" }, select: { period: true } });
-  const days = await daysMissing(db, closed && `${addMonths(toMonth(closed.period), 1)}-01`, chicagoDayOf(now.getTime()));
+  const db = prisma(),
+    all = nothingYet();
+  const closed = await db.ledgerPeriod.findFirst({
+    where: { state: { not: "open" } },
+    orderBy: { period: "desc" },
+    select: { period: true },
+  });
+  const days = await daysMissing(
+    db,
+    closed && `${addMonths(toMonth(closed.period), 1)}-01`,
+    chicagoDayOf(now.getTime()),
+  );
   all.left = days.length;
   for (const day of days.slice(0, MOST_DAYS)) {
     if (!hasTime()) break;
@@ -40,9 +49,12 @@ export async function rollUpPlay({ now, hasTime }: MoneyDay): Promise<Counted> {
  * each play's beats, a look-up of their own, so both go by an index and no table is read through.
  */
 async function addUp(day: Day, now: Date): Promise<boolean> {
-  const begins = startOf(day), ends = startOf(addDays(day, 1)), opened = new Date(begins.getTime() - PLAY_SESSION_LIFE_MS);
+  const begins = startOf(day),
+    ends = startOf(addDays(day, 1)),
+    opened = new Date(begins.getTime() - PLAY_SESSION_LIFE_MS);
   // A beat further out counts nothing in the day, and neither does the time before it.
-  const from = new Date(begins.getTime() - LONGEST_COUNTED_GAP_MS), to = new Date(ends.getTime() + LONGEST_COUNTED_GAP_MS);
+  const from = new Date(begins.getTime() - LONGEST_COUNTED_GAP_MS),
+    to = new Date(ends.getTime() + LONGEST_COUNTED_GAP_MS);
   const played = await prisma().$queryRaw<{ userId: string; gameId: string; seconds: number }[]>`
     WITH beat AS (
       SELECT s."userId", g."id" AS "gameId", b."attentive", b."receivedAt" AS "till",

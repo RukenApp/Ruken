@@ -18,7 +18,8 @@ test("a kind of game on the game page finds more of that kind, and Back returns 
   const screen = page.getByRole("region", { name: words.common.search });
   await waitForState(screen, "results");
   await expect(page.getByRole("searchbox")).toHaveValue("Cozy");
-  for (const name of [/Test Orbit Hop/, /Test Mossy Maze/]) await expect(screen.getByRole("link", { name })).toBeVisible();
+  for (const name of [/Test Orbit Hop/, /Test Mossy Maze/])
+    await expect(screen.getByRole("link", { name })).toBeVisible();
   await page.goBack();
   await expect(page).toHaveURL("/g/test-orbit-hop");
   await waitForState(game(page), "ready");
@@ -26,7 +27,9 @@ test("a kind of game on the game page finds more of that kind, and Back returns 
 
 test("More from this maker opens the next game, and Back returns to the first", async ({ page }) => {
   await openApp(page, "/g/test-orbit-hop");
-  const more = page.locator("section").filter({ has: page.getByRole("heading", { name: w.more("Test Maker Pixel"), exact: true }) });
+  const more = page
+    .locator("section")
+    .filter({ has: page.getByRole("heading", { name: w.more("Test Maker Pixel"), exact: true }) });
   await expect(more.getByRole("button", { name: /Test Orbit Hop/ })).toHaveCount(0);
   await fanClipsAreIn(page);
   await more.getByRole("button", { name: /Test Tide Racer/ }).click();
@@ -64,7 +67,9 @@ test("the game page with no connection says so, and it comes back with the conne
     await context.setOffline(true);
     await waitForState(game(page), "offline");
     await expect(page.getByRole("alert")).toContainText(words.noConnection.title);
-  } finally { await context.setOffline(false); }
+  } finally {
+    await context.setOffline(false);
+  }
   await waitForState(game(page), "ready");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Test Orbit Hop");
 });
@@ -74,16 +79,20 @@ test("a connection that is slow to come back still brings the game page back by 
   await waitForState(game(page), "ready");
   // The browser says the network is back, but the first question gets no answer.
   let asked = 0;
-  await page.route("**/health", route => asked++ ? route.continue() : route.abort());
+  await page.route("**/health", route => (asked++ ? route.continue() : route.abort()));
   try {
     await context.setOffline(true);
     await waitForState(game(page), "offline");
-  } finally { await context.setOffline(false); }
+  } finally {
+    await context.setOffline(false);
+  }
   await waitForState(game(page), "ready");
   expect(asked).toBe(2);
 });
 
-test("signed out, each button on the game page asks first, and the one pressed is kept after signing in", async ({ page }, info) => {
+test("signed out, each button on the game page asks first, and the one pressed is kept after signing in", async ({
+  page,
+}, info) => {
   const { finish, db, id, phone, password, button: inCard } = await player(page, info, "720");
   const bell = "Get updates about Test Orbit Hop";
   try {
@@ -105,13 +114,19 @@ test("signed out, each button on the game page asks first, and the one pressed i
     await inCard(words.gettingIn.signIn).click();
     await expect(page).toHaveURL("/g/test-orbit-hop");
     await waitForState(button(page, bell), "on");
-    expect(await db.gameFollow.findMany({ where: { userId: id }, select: { gameId: true } })).toEqual([{ gameId: "seed-game-orbit" }]);
+    expect(await db.gameFollow.findMany({ where: { userId: id }, select: { gameId: true } })).toEqual([
+      { gameId: "seed-game-orbit" },
+    ]);
     expect(await db.makerFollow.count({ where: { followerId: id } })).toBe(0);
     expect(await db.gameMark.count({ where: { userId: id } })).toBe(0);
-  } finally { await finish(); }
+  } finally {
+    await finish();
+  }
 });
 
-test("a report on a game that doesn't send keeps what was written and sends once on the next press", async ({ page }, info) => {
+test("a report on a game that doesn't send keeps what was written and sends once on the next press", async ({
+  page,
+}, info) => {
   const { finish, db, id } = await player(page, info, "721");
   try {
     await openApp(page, "/g/test-tide-racer");
@@ -128,8 +143,12 @@ test("a report on a game that doesn't send keeps what was written and sends once
     expect(await db.gameReport.count({ where: { userId: id } })).toBe(0);
     await report.getByRole("button", { name: /^(Try again|Send report)$/ }).click();
     await waitForState(report, "thanks");
-    expect(await db.gameReport.findMany({ where: { userId: id }, select: { reason: true, note: true } })).toEqual([{ reason: "ads", note: "After each race." }]);
-  } finally { await finish(); }
+    expect(await db.gameReport.findMany({ where: { userId: id }, select: { reason: true, note: true } })).toEqual([
+      { reason: "ads", note: "After each race." },
+    ]);
+  } finally {
+    await finish();
+  }
 });
 
 test("keys alone open the inner pages of a game, and Escape goes back a page at a time", async ({ page }) => {
@@ -137,8 +156,10 @@ test("keys alone open the inner pages of a game, and Escape goes back a page at 
   await waitForState(page.locator("[data-current=true] .clip"), "playing");
   await page.keyboard.press("i");
   await waitForState(game(page), "ready");
-  const address = new URL(page.url()).pathname, all = button(page, w.allAchievements);
-  for (let step = 0; step < 80 && !await all.evaluate(el => el === document.activeElement); step++) await page.keyboard.press(tabKey(page));
+  const address = new URL(page.url()).pathname,
+    all = button(page, w.allAchievements);
+  for (let step = 0; step < 80 && !(await all.evaluate(el => el === document.activeElement)); step++)
+    await page.keyboard.press(tabKey(page));
   await expect(all).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(address + "/achievements");

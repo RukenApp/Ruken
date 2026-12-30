@@ -40,13 +40,10 @@ function passes(problem: unknown): boolean {
   return marks.retryable === true || problem.message.startsWith("Network connection lost");
 }
 
-const pause = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
+const pause = (ms: number) => new Promise<void>(done => setTimeout(done, ms));
 
 /** `wait` is how a retry pauses; tests pass one that does not. */
-export function r2FileStore(
-  bucket: R2Bucket,
-  options: { wait?: (ms: number) => Promise<void> } = {},
-): FileStore {
+export function r2FileStore(bucket: R2Bucket, options: { wait?: (ms: number) => Promise<void> } = {}): FileStore {
   const wait = options.wait ?? pause;
 
   return {
@@ -56,9 +53,7 @@ export function r2FileStore(
     },
     async get(key, range?: ByteRange) {
       const object = await bucket.get(key, range === undefined ? undefined : { range });
-      return object === null
-        ? null
-        : { file: describe(object), body: object.body };
+      return object === null ? null : { file: describe(object), body: object.body };
     },
     async put(key, bytes) {
       // Only buffered writes can be safely replayed on transient errors.
@@ -77,10 +72,7 @@ export function r2FileStore(
       const stream = new FixedLengthStream(size);
       const abort = new AbortController();
       try {
-        await Promise.all([
-          body.pipeTo(stream.writable, { signal: abort.signal }),
-          bucket.put(key, stream.readable),
-        ]);
+        await Promise.all([body.pipeTo(stream.writable, { signal: abort.signal }), bucket.put(key, stream.readable)]);
       } finally {
         abort.abort();
       }
@@ -96,7 +88,7 @@ export function r2FileStore(
       do {
         // exactOptionalPropertyTypes: the first page has no cursor to pass, not an undefined one.
         const page = await bucket.list(cursor === undefined ? { prefix } : { prefix, cursor });
-        const keys = page.objects.map((object) => object.key);
+        const keys = page.objects.map(object => object.key);
         if (keys.length > 0) await bucket.delete(keys);
         gone += keys.length;
         cursor = page.truncated ? page.cursor : undefined;
@@ -113,7 +105,7 @@ export function r2FileStore(
       let cursor: string | undefined;
       do {
         const page = await bucket.list(cursor === undefined ? { prefix } : { prefix, cursor });
-        keys.push(...page.objects.map((object) => object.key));
+        keys.push(...page.objects.map(object => object.key));
         cursor = page.truncated ? page.cursor : undefined;
       } while (cursor !== undefined);
       return keys;

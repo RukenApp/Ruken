@@ -2,7 +2,10 @@
 
 /** A number, or that it is too small to say. */
 export type Said = number | string;
-export interface Group { key: string; share: Said }
+export interface Group {
+  key: string;
+  share: Said;
+}
 
 export interface Deeper {
   /** From this Chicago day on, when that is after the days asked for began. */

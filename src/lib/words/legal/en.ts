@@ -1,4 +1,16 @@
-import { ADULT_AGE, MIN_AGE, MIN_AGE_QUEBEC, YOUNGER_PLACES, CODE_LIFETIME_MS, DELETION_WAIT_DAYS, KEY_UNUSED_DAYS, PENDING_MS, SESSION_SECONDS, STAFF_SESSION_SECONDS, WELCOME_BACK_MAX_AGE_SECONDS } from "../../account-rules.ts";
+import {
+  ADULT_AGE,
+  MIN_AGE,
+  MIN_AGE_QUEBEC,
+  YOUNGER_PLACES,
+  CODE_LIFETIME_MS,
+  DELETION_WAIT_DAYS,
+  KEY_UNUSED_DAYS,
+  PENDING_MS,
+  SESSION_SECONDS,
+  STAFF_SESSION_SECONDS,
+  WELCOME_BACK_MAX_AGE_SECONDS,
+} from "../../account-rules.ts";
 import { words as common } from "../en.ts";
 
 const sessionDays = SESSION_SECONDS / 86400;
@@ -10,17 +22,18 @@ export const words = {
   locale: "en",
   terms: {
     title: "Terms",
-    draft: "This is a draft. A lawyer has not checked it yet. It says how Ruken works today, and it will change before Ruken's public launch.",
+    draft:
+      "This is a draft. A lawyer has not checked it yet. It says how Ruken works today, and it will change before Ruken's public launch.",
     intro: "These are the rules for using Ruken. By making an account, you agree to them.",
     short: [
-        "One account per person. Sign in with your phone number or email, and a password. Keep your code to yourself: Ruken never asks for it.",
-        "Games run in your browser. Your saves stay with your account. A game can be taken down; if it is, your saves are kept.",
-        "Extras and season passes are yours to keep, even if the maker takes them out of the store. They can't be refunded.",
-        `Free until Ruken launches. ${common.join.price}`,
-        "Reviews, talks, clips and your page are yours. You let Ruken show them on Ruken. We take down what breaks the rules.",
-        "Makers own their games and agree to the maker deal in Studio. Every game is played by a person before it goes out.",
-        "Tell us with Report a problem. We can pause an account that breaks the rules, and we tell you why. If it's about harm to a child, we may only say it was something we don't allow.",
-      ],
+      "One account per person. Sign in with your phone number or email, and a password. Keep your code to yourself: Ruken never asks for it.",
+      "Games run in your browser. Your saves stay with your account. A game can be taken down; if it is, your saves are kept.",
+      "Extras and season passes are yours to keep, even if the maker takes them out of the store. They can't be refunded.",
+      `Free until Ruken launches. ${common.join.price}`,
+      "Reviews, talks, clips and your page are yours. You let Ruken show them on Ruken. We take down what breaks the rules.",
+      "Makers own their games and agree to the maker deal in Studio. Every game is played by a person before it goes out.",
+      "Tell us with Report a problem. We can pause an account that breaks the rules, and we tell you why. If it's about harm to a child, we may only say it was something we don't allow.",
+    ],
     what: {
       title: "What Ruken is",
       bullets: [
@@ -50,10 +63,7 @@ export const words = {
     },
     membership: {
       title: "Membership",
-      bullets: [
-        "Free until Ruken launches. You don't give a card or payment method to join.",
-        common.join.price,
-      ],
+      bullets: ["Free until Ruken launches. You don't give a card or payment method to join.", common.join.price],
     },
     games: {
       title: "Games on Ruken",
@@ -67,11 +77,7 @@ export const words = {
     rules: {
       title: "What no game may have",
       after: "A person at Ruken checks for these before a game goes on Ruken. A game that breaks them comes off.",
-      bullets: [
-        "No pornography.",
-        "No gambling.",
-        "No ads. A game can't show ads of any kind.",
-      ],
+      bullets: ["No pornography.", "No gambling.", "No ads. A game can't show ads of any kind."],
     },
     fair: {
       title: "Play fair",
@@ -104,16 +110,17 @@ export const words = {
   },
   privacy: {
     title: "Privacy",
-    draft: "This is a draft. A lawyer has not checked it yet. It says what Ruken does today, and it will change before Ruken's public launch.",
+    draft:
+      "This is a draft. A lawyer has not checked it yet. It says what Ruken does today, and it will change before Ruken's public launch.",
     short: [
-        "You can watch the feed without an account.",
-        "To make an account, we need your phone number or email, a password and your date of birth.",
-        `We don't keep your birthday. We keep only the day you turn ${ADULT_AGE}.`,
-        "Membership is free until Ruken launches. We don't take a card or payment method.",
-        "We count how long members play each game, so we can pay the people who made it.",
-        "Ruken has no ads, and no game on Ruken may have ads. We don't sell what we know about you.",
-        `You can delete your account at any time. ${DELETION_WAIT_DAYS} days later, we remove your details, except the records listed under Deleting your account.`,
-      ],
+      "You can watch the feed without an account.",
+      "To make an account, we need your phone number or email, a password and your date of birth.",
+      `We don't keep your birthday. We keep only the day you turn ${ADULT_AGE}.`,
+      "Membership is free until Ruken launches. We don't take a card or payment method.",
+      "We count how long members play each game, so we can pay the people who made it.",
+      "Ruken has no ads, and no game on Ruken may have ads. We don't sell what we know about you.",
+      `You can delete your account at any time. ${DELETION_WAIT_DAYS} days later, we remove your details, except the records listed under Deleting your account.`,
+    ],
     keep: {
       title: "What we keep",
       bullets: [
@@ -144,7 +151,8 @@ export const words = {
       ],
     },
     // The owner's own yes to both, word for word (2026-12-22). The page has one from the day of `SHARES_SINCE`, and the other from the day of `FANS_SINCE`. Both days are theirs to set.
-    shares: "Who shares your studio's money. We keep who shares it, each person's percent, and who said yes. Anyone can see your share on the studio's money page. We keep it after you delete your account, without your name.",
+    shares:
+      "Who shares your studio's money. We keep who shares it, each person's percent, and who said yes. Anyone can see your share on the studio's money page. We keep it after you delete your account, without your name.",
     fans: "Who brought you. If you join from a maker's link, we keep which maker it was, so we can pay them. They see how many people joined, never who.",
     // The owner's own yes to all three, word for word (2026-12-27). The page has them from the day of `DEEPER_SINCE`.
     deeper: {
@@ -159,7 +167,8 @@ export const words = {
     // The owner's own yes, word for word (2026-12-28). The page has it wherever people can start studios.
     moved: "If you move a game to a studio, we keep that you had it before and when you moved it.",
     // The owner's own yes, word for word (2026-12-28). The page has it from the day of `EDITORS_SINCE`.
-    editors: "If you change a studio's game, we keep what you changed and when, and the team can see it was you. If an Owner sends a change back, we keep what they wrote until you send it again. When you leave the team, your name comes off what you changed.",
+    editors:
+      "If you change a studio's game, we keep what you changed and when, and the team can see it was you. If an Owner sends a change back, we keep what they wrote until you send it again. When you leave the team, your name comes off what you changed.",
     /** As the owner approved them on 2026-12-28. They show from the day in `HISTORY_SINCE` in features/studios/gate.ts. */
     history: [
       "When you or your team change a game, we keep what changed, when, and who did it. If it was done with a key made for a helper or a script, we keep the key's name too. If we sent new files from GitHub for them, we keep that. For words, answers, prices, colors and where the files came from, we also keep what was there before. We keep who sent it for a check, when players got it, if we checked it, and if it was undone, when and by whom. Each change stays for up to a year. In a studio, its Owners and the people who can edit can see the changes and who made them. When you leave a team, your name and your keys' names come off the changes there.",
@@ -167,12 +176,14 @@ export const words = {
     ],
     notices: {
       keep: "If you make games, we email you when something happens with them or your studio, like a question, a review, a sale, someone joining your team or news from Ruken. You pick what we send in your Studio. We keep what you picked and when, and when we last sent you news. We delete all of it with your account.",
-      resend: "Resend sends our emails: codes, notes about your account, news about games you make or your studio, and a teen's ask to their parent.",
+      resend:
+        "Resend sends our emails: codes, notes about your account, news about games you make or your studio, and a teen's ask to their parent.",
     },
     // The owner's own yes, word for word (2026-12-29). The page has them from the day of `PLAYER_EMAILS_SINCE`.
     playerEmails: {
       keep: "If you're 18 or older and have an email on your account, we email you when you get into a playtest or a game on your wishlist comes out. You can turn either off in Settings. We keep what you picked and when, and when we last sent you this news. We delete all of it with your account.",
-      resend: "Resend sends our emails: codes, notes about your account, news about your playtests and wishlist, news about games you make or your studio, and a teen's ask to their parent.",
+      resend:
+        "Resend sends our emails: codes, notes about your account, news about your playtests and wishlist, news about games you make or your studio, and a teen's ask to their parent.",
     },
     // Not read by the owner yet. The page has these only where someone can be paid, which is nowhere real.
     paid: [
@@ -209,7 +220,8 @@ export const words = {
     },
     play: {
       title: "What you play",
-      beat: (seconds: number) => `While you play, your browser tells us every ${seconds} seconds if you're still playing: the tab is showing, the game is on screen, and the game has your keys and taps.`,
+      beat: (seconds: number) =>
+        `While you play, your browser tells us every ${seconds} seconds if you're still playing: the tab is showing, the game is on screen, and the game has your keys and taps.`,
       bullets: [
         "Each time you press Play, we keep which game, when, and your account if you're signed in.",
         "This is how we measure play time. Members' play time decides how their money is shared between makers, and which games come first in the feed.",
@@ -306,9 +318,9 @@ export const words = {
     choices: {
       title: "Your choices",
       bullets: [
-        "Delete your account: go to You, then \"Delete my account\".",
-        "Change your password: go to You, then \"Change password\".",
-        "Remove a computer: go to You, then \"Your computers\", then \"Remove\".",
+        'Delete your account: go to You, then "Delete my account".',
+        'Change your password: go to You, then "Change password".',
+        'Remove a computer: go to You, then "Your computers", then "Remove".',
         "Stop texts: reply STOP.",
       ],
     },
@@ -344,14 +356,27 @@ export const words = {
   storage: {
     consent: { purpose: "Remembers the day and your two choices.", duration: "One year." },
     language: { purpose: "Remembers the language you picked.", duration: "One year." },
-    video: { purpose: "Video quality. We keep your choice on this device so clips play the way you picked.", duration: "Until you clear it." },
-    session: { purpose: "Keeps you signed in.", duration: `Up to ${sessionDays} days after you last used Ruken, or until you sign out.` },
+    video: {
+      purpose: "Video quality. We keep your choice on this device so clips play the way you picked.",
+      duration: "Until you clear it.",
+    },
+    session: {
+      purpose: "Keeps you signed in.",
+      duration: `Up to ${sessionDays} days after you last used Ruken, or until you sign out.`,
+    },
     staff: {
-      purpose: "Staff sign-in. If you work at Ruken, we keep a second sign-in on this device while you use the staff pages.",
+      purpose:
+        "Staff sign-in. If you work at Ruken, we keep a second sign-in on this device while you use the staff pages.",
       duration: `Up to ${STAFF_SESSION_SECONDS / 3600} hours, or until you sign out.`,
     },
-    signup: { purpose: "Keeps your sign-up going while you type the code we texted.", duration: `${pendingMinutes} minutes.` },
-    welcome: { purpose: 'Says "Welcome back" once, after you undo deleting your account.', duration: `${WELCOME_BACK_MAX_AGE_SECONDS / 60} minutes.` },
+    signup: {
+      purpose: "Keeps your sign-up going while you type the code we texted.",
+      duration: `${pendingMinutes} minutes.`,
+    },
+    welcome: {
+      purpose: 'Says "Welcome back" once, after you undo deleting your account.',
+      duration: `${WELCOME_BACK_MAX_AGE_SECONDS / 60} minutes.`,
+    },
   },
   cookiePage: {
     title: "Cookies",
@@ -361,7 +386,11 @@ export const words = {
       "No ads, so no ad cookies.",
     ],
     choices: { title: "Your choices" },
-    working: { title: "Keeps Ruken working", line: "Signing in, your language and your cookie choices.", always: "Always on" },
+    working: {
+      title: "Keeps Ruken working",
+      line: "Signing in, your language and your cookie choices.",
+      always: "Always on",
+    },
     breaks: { title: "Finds what breaks", line: "Tells us when a screen fails, so we can fix it." },
     likes: { title: "Shows what people like", line: "Which screens people use, never who you are." },
     use: {

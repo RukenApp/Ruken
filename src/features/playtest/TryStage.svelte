@@ -13,12 +13,26 @@
 </div>
 
 <style>
-  .try { position: fixed; inset: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto; background: var(--felt-deep); }
+  .try {
+    position: fixed;
+    inset: 0;
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+    background: var(--felt-deep);
+  }
   /* The player is fixed to the screen. Layout containment makes this row the screen it is fixed to. */
-  .stage { position: relative; contain: layout; min-height: 0; }
+  .stage {
+    position: relative;
+    contain: layout;
+    min-height: 0;
+  }
   p {
-    margin: 0; padding: var(--space-2) var(--space-4) calc(var(--space-2) + env(safe-area-inset-bottom));
-    background: var(--felt-raised); color: var(--chalk); text-align: center; overflow-wrap: anywhere;
+    margin: 0;
+    padding: var(--space-2) var(--space-4) calc(var(--space-2) + env(safe-area-inset-bottom));
+    background: var(--felt-raised);
+    color: var(--chalk);
+    text-align: center;
+    overflow-wrap: anywhere;
     font: var(--weight-text) var(--text-sm) / var(--line-tight) var(--font-text);
   }
 </style>

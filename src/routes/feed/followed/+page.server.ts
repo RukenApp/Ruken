@@ -10,7 +10,10 @@ export const load: PageServerLoad = async ({ locals, setHeaders, parent, cookies
   const tabWords = pickActionWords(languages).followed;
   const { viewer, root } = locals;
   if (!viewer) return { tabWords, first: null };
-  const { page, following } = await feedOf(root, fileReader(locals, cookies)).followedPage(viewer.userId, viewer.ageBand);
+  const { page, following } = await feedOf(root, fileReader(locals, cookies)).followedPage(
+    viewer.userId,
+    viewer.ageBand,
+  );
   const unseenLabel = page.unseen ? pickSendWords(languages).yourTurn.unseenLabel : undefined;
   return { tabWords, unseenLabel, first: await withBadges(page, locals), following };
 };

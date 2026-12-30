@@ -83,9 +83,7 @@ describe("the next decision day", () => {
       at: new Date("2027-03-19T16:00:00Z"),
     });
     // They go back on Sunday 7 November 2027: Friday 5 November is EDT, Friday 12 November EST.
-    expect(nextDecisionDay(new Date("2027-11-05T15:59:59Z"), s)?.at).toEqual(
-      new Date("2027-11-05T16:00:00Z"),
-    );
+    expect(nextDecisionDay(new Date("2027-11-05T15:59:59Z"), s)?.at).toEqual(new Date("2027-11-05T16:00:00Z"));
     expect(nextDecisionDay(new Date("2027-11-05T16:00:00Z"), s)).toMatchObject({
       day: "2027-11-12",
       at: new Date("2027-11-12T17:00:00Z"),
@@ -202,8 +200,8 @@ describe("the decision days that are due", () => {
 
   it("names every Friday whose noon has passed, oldest first, with its seats", () => {
     const due = decisionDaysDue(new Date("2026-12-11T17:00:00Z"), ON);
-    expect(due.map((one) => one.day)).toEqual(["2026-11-27", "2026-12-04", "2026-12-11"]);
-    expect(due.map((one) => one.seats)).toEqual([10, 10, 10]);
+    expect(due.map(one => one.day)).toEqual(["2026-11-27", "2026-12-04", "2026-12-11"]);
+    expect(due.map(one => one.seats)).toEqual([10, 10, 10]);
     expect(due[0]?.at.toISOString()).toBe("2026-11-27T17:00:00.000Z");
   });
 });

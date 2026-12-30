@@ -4,21 +4,33 @@ import { waitForState } from "../../support/wait.ts";
 import { checkPage } from "../inbox/check-page.ts";
 import { question } from "./help.ts";
 
-test("a studio page's own top row stays clear of the menu, and the app's row takes its place with no connection", async ({ page, context }, info) => {
+test("a studio page's own top row stays clear of the menu, and the app's row takes its place with no connection", async ({
+  page,
+  context,
+}, info) => {
   const { finish } = await question(page, info, undefined, ["956"]);
   try {
     // One page with the menu, and one without it.
-    for (const [path, menu] of [["/make", true], ["/studio/creator", false]] as const) {
+    for (const [path, menu] of [
+      ["/make", true],
+      ["/studio/creator", false],
+    ] as const) {
       await openApp(page, path);
       await waitForState(pageRoot(page), "ready");
-      const own = page.locator("[data-room-top]"), back = own.getByRole("link", { name: "Studio" });
+      const own = page.locator("[data-room-top]"),
+        back = own.getByRole("link", { name: "Studio" });
       await checkPage(page);
       await expect(page.locator("header.top")).toHaveCount(1);
-      const link = (await back.boundingBox())!, bar = page.locator("[data-pad-menubar]");
+      const link = (await back.boundingBox())!,
+        bar = page.locator("[data-pad-menubar]");
       await expect(bar).toHaveCount(menu ? 1 : 0);
       if (menu) {
         const places = (await bar.boundingBox())!;
-        const apart = link.x >= places.x + places.width || link.x + link.width <= places.x || link.y >= places.y + places.height || link.y + link.height <= places.y;
+        const apart =
+          link.x >= places.x + places.width ||
+          link.x + link.width <= places.x ||
+          link.y >= places.y + places.height ||
+          link.y + link.height <= places.y;
         expect(apart, "Back is clear of the menu").toBe(true);
       }
       await context.setOffline(true);
@@ -32,5 +44,8 @@ test("a studio page's own top row stays clear of the menu, and the app's row tak
       await back.click();
       await expect(page).toHaveURL(/\/studio$/);
     }
-  } finally { await context.setOffline(false); await finish(); }
+  } finally {
+    await context.setOffline(false);
+    await finish();
+  }
 });

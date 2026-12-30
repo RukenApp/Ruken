@@ -6,5 +6,6 @@ import { storePaymentsOf } from "../../features/store/store.ts";
  * nothing is read where nobody takes a payment. A purchase asks again in its own transaction, `db`.
  */
 export const buyingOf = (root: Parameters<typeof storePaymentsOf>[0]) => ({
-  payments: storePaymentsOf(root), paused: async (db?: Parameters<typeof switches>[0]) => !(await switches(db)).buying,
+  payments: storePaymentsOf(root),
+  paused: async (db?: Parameters<typeof switches>[0]) => !(await switches(db)).buying,
 });

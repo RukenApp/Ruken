@@ -3,8 +3,23 @@ import { inAsked } from "../../lib/words/asked.ts";
 import { pickComputersWords } from "../../lib/words/computers/index.ts";
 import { createHash, randomBytes } from "node:crypto";
 import type { Clock } from "../../lib/clock.ts";
-import { type AccountDatabase, saveComputerRequest, deleteOldestExpired, computerRequest, dropComputerRequest,
-  saveComputerAnswer, exchangeComputerKey, computerByHash, touchComputer, setComputerName, saveHelperAnswer, exchangeHelperKey, helperByHash, saveHelperKey, lockComputers } from "./repository.ts";
+import {
+  type AccountDatabase,
+  saveComputerRequest,
+  deleteOldestExpired,
+  computerRequest,
+  dropComputerRequest,
+  saveComputerAnswer,
+  exchangeComputerKey,
+  computerByHash,
+  touchComputer,
+  setComputerName,
+  saveHelperAnswer,
+  exchangeHelperKey,
+  helperByHash,
+  saveHelperKey,
+  lockComputers,
+} from "./repository.ts";
 import { KEY_NAME_MAX, type Scope } from "./helper-keys.ts";
 import type { TeamRole } from "./teams.ts";
 import type { Place } from "../../lib/server/root.ts";
@@ -46,7 +61,8 @@ export const WORDS = {
   tooManyKeys: cli.problem.too_many_keys,
   tooManyYes: cli.problem.limited,
   signInAgain: "Sign in again: npx @ruken/cli sign-in",
-  letInAgain: "This computer was let in before it could use your own Ruken, like your inbox and library. Let it in again: npx @ruken/cli sign-in",
+  letInAgain:
+    "This computer was let in before it could use your own Ruken, like your inbox and library. Let it in again: npx @ruken/cli sign-in",
 } as const;
 
 /**
@@ -55,7 +71,8 @@ export const WORDS = {
  */
 export const PLAYER_KEYS_SINCE = "2026-12-31T00:00:00Z";
 /** Whether a computer that was let in then may. One from before was let in by a page that spoke of games alone, and its person lets it in again. */
-export const keyPlays = (production: boolean, letInAt: Date, since = PLAYER_KEYS_SINCE) => !production || letInAt >= new Date(since);
+export const keyPlays = (production: boolean, letInAt: Date, since = PLAYER_KEYS_SINCE) =>
+  !production || letInAt >= new Date(since);
 
 // No I, O, 0 or 1: nobody mistakes one for another when reading a code off a screen.
 const CODE_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ";
@@ -152,8 +169,7 @@ function placeOfJson(json: string | null): Place {
 // ---- Signing in --------------------------------------------------------------------------------------------------
 
 export type StartResult =
-  | { ok: true; code: string; deviceSecret: string; expiresAt: Date }
-  | { ok: false; status: 429; problem: string };
+  { ok: true; code: string; deviceSecret: string; expiresAt: Date } | { ok: false; status: 429; problem: string };
 
 /** Makes a code for a computer that wants in. At most 10 an hour from one address. */
 export async function startSignIn(
@@ -174,12 +190,12 @@ export async function startSignIn(
     const code = `${randomLetters(4)}-${randomLetters(4)}`;
     try {
       await saveComputerRequest(prisma, {
-          code,
-          deviceSecretHash: sha256(deviceSecret),
-          name: input.name.trim().slice(0, NAME_MAX) || cli.defaultName,
-          startedFrom: JSON.stringify(input.startedFrom),
-          createdAt: new Date(now),
-          expiresAt,
+        code,
+        deviceSecretHash: sha256(deviceSecret),
+        name: input.name.trim().slice(0, NAME_MAX) || cli.defaultName,
+        startedFrom: JSON.stringify(input.startedFrom),
+        createdAt: new Date(now),
+        expiresAt,
       });
       return { ok: true, code, deviceSecret, expiresAt };
     } catch (error) {
@@ -203,18 +219,13 @@ export interface SignInAsked {
 }
 
 export type LookResult =
-  | { found: true; asked: SignInAsked }
-  | { found: false; reason: "wrong" | "ran_out" | "answered" | "too_many_wrong" };
+  { found: true; asked: SignInAsked } | { found: false; reason: "wrong" | "ran_out" | "answered" | "too_many_wrong" };
 
 /**
  * Looks up the code a maker typed or followed a link with. A wrong code is counted against the address, and 5 wrong ones
  * refuse it for 10 minutes. A code the computer has already been answered on cannot be answered twice.
  */
-export async function lookAtSignIn(
-  deps: ComputerDeps,
-  typed: string,
-  clientAddress: string,
-): Promise<LookResult> {
+export async function lookAtSignIn(deps: ComputerDeps, typed: string, clientAddress: string): Promise<LookResult> {
   const { prisma, clock, limiter } = deps;
   const wrongKey = `api:computer-wrong-code:${clientAddress}`;
   if ((await limiter.count(wrongKey, WRONG_CODES_PER_ADDRESS)) >= WRONG_CODES_PER_ADDRESS.max) {
@@ -243,7 +254,8 @@ export async function lookAtSignIn(
   };
 }
 
-export type AnswerResult = "yes" | "no" | "wrong" | "ran_out" | "answered" | "too_many_computers" | "limited" | "too_many_keys" | "no_role";
+export type AnswerResult =
+  "yes" | "no" | "wrong" | "ran_out" | "answered" | "too_many_computers" | "limited" | "too_many_keys" | "no_role";
 
 /** The maker presses Yes or No on a code. Only the first answer counts. */
 export async function answerSignIn(
@@ -293,9 +305,14 @@ export async function finishSignIn(
   }
   if (row.answer === null) return { status: "waiting" };
   if (row.answer === "role" && row.helperOfId && row.makerId && row.role) {
-    const { helperOfId, makerId, role } = row, key = makeKey();
+    const { helperOfId, makerId, role } = row,
+      key = makeKey();
     const result = await exchangeHelperKey(prisma, clock, { ...row, helperOfId, makerId, role }, sha256(key));
-    return result === "saved" ? { status: "yes", key, userId: helperOfId } : result === "full" ? { status: "no", problem: WORDS.tooManyKeys } : { status: "gone", problem: WORDS.wrongCode };
+    return result === "saved"
+      ? { status: "yes", key, userId: helperOfId }
+      : result === "full"
+        ? { status: "no", problem: WORDS.tooManyKeys }
+        : { status: "gone", problem: WORDS.wrongCode };
   }
   if (row.answer === "no" || row.userId === null) {
     await dropComputerRequest(prisma, row.id);
@@ -338,11 +355,15 @@ export async function readKey(
 // ---- Keys with a role ------------------------------------------------------------------------------------------------
 
 /** Makes one key on the site, for a script or an AI helper on another computer. It is shown this once. */
-export async function makeHelperKey({ prisma, clock, limiter }: ComputerDeps, input: { userId: string; makerId: string; role: TeamRole; name: string }) {
+export async function makeHelperKey(
+  { prisma, clock, limiter }: ComputerDeps,
+  input: { userId: string; makerId: string; role: TeamRole; name: string },
+) {
   const name = input.name.replace(/\s+/g, " ").trim();
   if (!name) return { problem: "name" as const };
   if (name.length > KEY_NAME_MAX) return { problem: "long" as const };
-  if (!(await limiter.hit(`api:computer-yes:${input.userId}`, YES_PER_MAKER)).allowed) return { problem: "many" as const };
+  if (!(await limiter.hit(`api:computer-yes:${input.userId}`, YES_PER_MAKER)).allowed)
+    return { problem: "many" as const };
   const key = makeKey();
   const saved = await prisma.$transaction(async tx => {
     await lockComputers(tx, input.userId);
@@ -361,12 +382,7 @@ export interface ComputerRow {
 }
 
 /** Renames one of the maker's own computers. Returns false when it is not theirs or the name is empty. */
-export async function renameComputer(
-  deps: ComputerDeps,
-  userId: string,
-  id: string,
-  name: string,
-): Promise<boolean> {
+export async function renameComputer(deps: ComputerDeps, userId: string, id: string, name: string): Promise<boolean> {
   const cleaned = name.trim().slice(0, NAME_MAX);
   if (cleaned === "") return false;
   const done = await setComputerName(deps.prisma, userId, id, cleaned);

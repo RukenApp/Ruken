@@ -10,7 +10,9 @@ export const WAIT_BUDGET_MS = 10_000;
 export function waitOrLeave(leaving: AbortSignal): AbortSignal {
   const either = new AbortController();
   for (const signal of [leaving, AbortSignal.timeout(WAIT_BUDGET_MS)]) {
-    const stop = () => { either.abort(signal.reason); };
+    const stop = () => {
+      either.abort(signal.reason);
+    };
     if (signal.aborted) stop();
     else signal.addEventListener("abort", stop, { once: true });
   }
@@ -25,5 +27,5 @@ export interface Clock {
 
 export const realClock: Clock = {
   setTimeout: (run, ms) => globalThis.setTimeout(run, ms),
-  clearTimeout: (id) => globalThis.clearTimeout(id as ReturnType<typeof setTimeout>),
+  clearTimeout: id => globalThis.clearTimeout(id as ReturnType<typeof setTimeout>),
 };

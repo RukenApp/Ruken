@@ -126,9 +126,7 @@ const paddingAfter = (size: number): number => (BLOCK - (size % BLOCK)) % BLOCK;
  * full path; a pax global header (`g`) is skipped. An entry whose `bytes` was not asked for is skipped as the next
  * one is read, so it is never held in memory.
  */
-export async function* tarEntries(
-  gzipped: ReadableStream<Uint8Array<ArrayBuffer>>,
-): AsyncGenerator<TarEntry> {
+export async function* tarEntries(gzipped: ReadableStream<Uint8Array<ArrayBuffer>>): AsyncGenerator<TarEntry> {
   const input = new ByteReader(gzipped.pipeThrough(new DecompressionStream("gzip")));
   try {
     let longPath: string | null = null;
@@ -136,7 +134,7 @@ export async function* tarEntries(
       const header = new Uint8Array(BLOCK);
       const got = await input.fill(header);
       // Two empty blocks end an archive. Some writers stop without them: the stream's end ends it too.
-      if (got === 0 || header.every((byte) => byte === 0)) return;
+      if (got === 0 || header.every(byte => byte === 0)) return;
       if (got < BLOCK) throw new Error(ENDED_EARLY);
 
       const size = sizeOf(header);

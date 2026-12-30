@@ -11,6 +11,6 @@ export const DELETE: RequestHandler = async ({ request, url, locals }) => {
   const person = locals.choiceOf;
   const said: { whose?: unknown; ago?: unknown } | null = await request.json().catch(() => null);
   if (!person || said?.whose !== eventsMark(person)) return new Response(null, { status: 401, headers: noStore });
-  await forgetEvents(person, undefined, Number.isInteger(said.ago) ? said.ago as number : 0);
+  await forgetEvents(person, undefined, Number.isInteger(said.ago) ? (said.ago as number) : 0);
   return new Response(null, { status: 204, headers: noStore });
 };

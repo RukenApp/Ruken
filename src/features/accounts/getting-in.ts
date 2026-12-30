@@ -5,7 +5,12 @@ export function dialedNumber(dialing: string, phone: string) {
   return trimmed.startsWith("+") ? trimmed : dialing + " " + trimmed;
 }
 
-export function rejectedCode(challenge: ReturnType<typeof code.create>, digits: string, tries: number, outcome: string) {
+export function rejectedCode(
+  challenge: ReturnType<typeof code.create>,
+  digits: string,
+  tries: number,
+  outcome: string,
+) {
   if (outcome === "failed" || outcome === "short") {
     return { challenge: code.create(), digits, tries, reason: outcome };
   }

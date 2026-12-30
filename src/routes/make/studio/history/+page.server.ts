@@ -10,6 +10,13 @@ export const load: PageServerLoad = async event => {
   const { root, person, studio } = event.locals;
   if (!historyOpen(root)) error(404);
   const { userId, name } = maker(event, "private, no-store");
-  return { menu: false, keep: keepAs(event), name, team: !!studio, as: studio?.id ?? "me", now: systemClock.epochMs(),
-    list: await historyOf(userId, { personId: person!.userId, edits: studio?.role === "edit" }) };
+  return {
+    menu: false,
+    keep: keepAs(event),
+    name,
+    team: !!studio,
+    as: studio?.id ?? "me",
+    now: systemClock.epochMs(),
+    list: await historyOf(userId, { personId: person!.userId, edits: studio?.role === "edit" }),
+  };
 };

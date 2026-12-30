@@ -6,10 +6,18 @@ import { LAYOUTS } from "../support/phone.ts";
 import { storyHasSettled, storyPath, type StoryEntry } from "./support/story.ts";
 import { waitForState } from "../support/wait.ts";
 
-const { entries } = JSON.parse(readFileSync("storybook-static/index.json", "utf8")) as { entries: Record<string, StoryEntry> };
-const path = (title: string, name: string) => storyPath(Object.values(entries).find(row => row.title === title && row.name === name)!.id);
+const { entries } = JSON.parse(readFileSync("storybook-static/index.json", "utf8")) as {
+  entries: Record<string, StoryEntry>;
+};
+const path = (title: string, name: string) =>
+  storyPath(Object.values(entries).find(row => row.title === title && row.name === name)!.id);
 
-for (const [name, state] of [["Fan clips empty", "empty"], ["Fan clips", "some"], ["Fan clips maker", "some"], ["Fan clips maker off", "off-maker"]] as const) {
+for (const [name, state] of [
+  ["Fan clips empty", "empty"],
+  ["Fan clips", "some"],
+  ["Fan clips maker", "some"],
+  ["Fan clips maker off", "off-maker"],
+] as const) {
   test("Game page / " + name, async ({ page }) => {
     await page.goto(path("Games/Game page", name));
     const tile = page.locator("[data-fans]");
@@ -52,7 +60,12 @@ for (const { viewport } of Object.values(LAYOUTS)) {
   }
 }
 
-for (const [name, state] of [["live fans", "on"], ["live fans off", "off"], ["live fans question", "asking"], ["live clips alone", "on"]] as const) {
+for (const [name, state] of [
+  ["live fans", "on"],
+  ["live fans off", "off"],
+  ["live fans question", "asking"],
+  ["live clips alone", "on"],
+] as const) {
   test("In the feed / " + name, async ({ page }) => {
     await page.goto(path("Studio/Adding a game", name));
     const switchRow = page.locator("[data-fan-switch]");

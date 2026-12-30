@@ -6,7 +6,11 @@
   import { pickMoneyWords } from "../../../lib/words/money/index.ts";
   import type { About } from "./ask.ts";
 
-  let { about = $bindable(), onasked, heading }: {
+  let {
+    about = $bindable(),
+    onasked,
+    heading,
+  }: {
     /** What is asked about, while the card is open. */ about?: About;
     /** Reads the page again, with the question that was just sent. */ onasked: () => Promise<void>;
     /** What gets the focus when the button that was pressed is gone. */ heading: () => HTMLElement | undefined;
@@ -23,7 +27,7 @@
 
 {#if about}
   {#await import("./LineAsk.svelte") then { default: LineAsk }}
-    <LineAsk {about} onsent={reload} onclose={() => about = undefined} />
-  {:catch}<Toast message={ask.failed} kind="note" ongone={() => about = undefined} />{/await}
+    <LineAsk {about} onsent={reload} onclose={() => (about = undefined)} />
+  {:catch}<Toast message={ask.failed} kind="note" ongone={() => (about = undefined)} />{/await}
 {/if}
 {#if sent}{#key sent}<Toast message={ask.sent} />{/key}{/if}

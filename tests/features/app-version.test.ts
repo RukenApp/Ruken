@@ -4,7 +4,11 @@ import { downloads } from "../../src/features/pages/apps/downloads.ts";
 import type { RukenApp } from "../../src/lib/in-app.ts";
 
 const file = (version: string) => ({ file: "Ruken-mac.dmg", version, bytes: 9, sha256: "" });
-const app = (version: string, system: RukenApp["system"] = "mac", kind: RukenApp["kind"] = "computer"): RukenApp => ({ kind, system, version });
+const app = (version: string, system: RukenApp["system"] = "mac", kind: RukenApp["kind"] = "computer"): RukenApp => ({
+  kind,
+  system,
+  version,
+});
 
 describe("a computer app behind the file Ruken gives out", () => {
   it.each([
@@ -27,14 +31,22 @@ describe("a computer app behind the file Ruken gives out", () => {
   });
 
   it("never finds the files given out today too old", () => {
-    for (const system of ["mac", "windows", "linux"] as const) expect(Bun.semver.order(downloads[system]!.version, OLDEST)).toBeGreaterThanOrEqual(0);
+    for (const system of ["mac", "windows", "linux"] as const)
+      expect(Bun.semver.order(downloads[system]!.version, OLDEST)).toBeGreaterThanOrEqual(0);
   });
 });
 
 describe("where it says so", () => {
   it.each([
-    ["/feed", true, true], ["/feed/followed", true, true], ["/feedback", false, true], ["/g/moss", false, true], ["/", false, true],
-    ["/play/moss", false, false], ["/try/abc", false, false], ["/make/moss/play", false, false], ["/make/moss", false, true],
+    ["/feed", true, true],
+    ["/feed/followed", true, true],
+    ["/feedback", false, true],
+    ["/g/moss", false, true],
+    ["/", false, true],
+    ["/play/moss", false, false],
+    ["/try/abc", false, false],
+    ["/make/moss/play", false, false],
+    ["/make/moss", false, true],
   ] as const)("%s", (path, newer, tooOld) => {
     expect(showsOn(path, "newer")).toBe(newer);
     expect(showsOn(path, "too old")).toBe(tooOld);

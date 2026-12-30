@@ -17,7 +17,7 @@ export const load: PageServerLoad = async ({ locals, url, setHeaders, request, c
     const inbox = await inboxPage(locals.viewer, options, filter);
     if (inbox.rows.length) return { ...common, inbox, state: "ready" as const };
     const unmatched = filter !== "everything" && (await inboxPage(locals.viewer, options)).rows.length > 0;
-    return { ...common, inbox, state: unmatched ? "nomatch" as const : "empty" as const };
+    return { ...common, inbox, state: unmatched ? ("nomatch" as const) : ("empty" as const) };
   } catch (error) {
     captureException(error);
     return { ...common, state: "failed" as const };

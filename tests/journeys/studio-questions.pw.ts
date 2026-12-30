@@ -3,7 +3,9 @@ import { openApp, pageRoot } from "../support/phone.ts";
 import { studio } from "../support/studio.ts";
 import { waitForState } from "../support/wait.ts";
 
-test("a maker answers the nine questions with each rule refused in its own words and Finish later keeps every answer", async ({ page }, info) => {
+test("a maker answers the nine questions with each rule refused in its own words and Finish later keeps every answer", async ({
+  page,
+}, info) => {
   const { slug, db, id, button, next, connect, pick, slot, video, pictures, finish } = await studio(page, info, "734");
   const field = page.getByRole("textbox").first();
   const refuse = async (text: string) => {
@@ -101,11 +103,22 @@ test("a maker answers the nine questions with each rule refused in its own words
     await button("I agree").click();
     await waitForState(page.locator("#check"), "ready");
     expect(await db.makerAgreement.count({ where: { userId: id, version: "4" } })).toBe(1);
-    expect(await db.game.findUnique({ where: { slug }, include: { _count: { select: { clips: true, pictures: true } } } }))
-      .toMatchObject({ name: slug, oneLine: "Save the frogs.", repoFullName: "preview-maker/sample-game",
-        about: "Jump over the pond.", genres: ["jumping"], moods: ["cute", "funny"], playsOn: "phone_and_computer",
-        serverAreas: ["anywhere"], ageRating: "age_12", contentNote: "One song.", contentAnswers: { rightAway: true },
-        _count: { clips: 1, pictures: 3 } });
+    expect(
+      await db.game.findUnique({ where: { slug }, include: { _count: { select: { clips: true, pictures: true } } } }),
+    ).toMatchObject({
+      name: slug,
+      oneLine: "Save the frogs.",
+      repoFullName: "preview-maker/sample-game",
+      about: "Jump over the pond.",
+      genres: ["jumping"],
+      moods: ["cute", "funny"],
+      playsOn: "phone_and_computer",
+      serverAreas: ["anywhere"],
+      ageRating: "age_12",
+      contentNote: "One song.",
+      contentAnswers: { rightAway: true },
+      _count: { clips: 1, pictures: 3 },
+    });
     await waitForState(pageRoot(page), "ready");
     await page.getByRole("link", { name: "Change One line" }).click();
     await waitForState(page.locator("#q-line"), "typing");
@@ -116,7 +129,9 @@ test("a maker answers the nine questions with each rule refused in its own words
     await button("Save").click();
     await waitForState(page.locator("#check"), "ready");
     expect((await db.game.findUniqueOrThrow({ where: { slug } })).oneLine).toBe("Catch the frogs.");
-  } finally { await finish(); }
+  } finally {
+    await finish();
+  }
 });
 
 test("the content answers set the age mark and a refused answer blocks Next", async ({ page }, info) => {
@@ -142,7 +157,9 @@ test("the content answers set the age mark and a refused answer blocks Next", as
     await expect(button("Next")).toBeDisabled();
     await page.getByRole("radio", { name: "With play money", exact: true }).click();
     await expect(button("Next")).toBeEnabled();
-  } finally { await finish(); }
+  } finally {
+    await finish();
+  }
 });
 
 test("Next accepts the default content answers and a saved release minute stays selected", async ({ page }, info) => {
@@ -165,5 +182,7 @@ test("Next accepts the default content answers and a saved release minute stays 
     await button("Save").click();
     await waitForState(page.locator("#q-line"), "typing");
     expect((await db.game.findUniqueOrThrow({ where: { slug } })).releasedAt).toEqual(releasedAt);
-  } finally { await finish(); }
+  } finally {
+    await finish();
+  }
 });

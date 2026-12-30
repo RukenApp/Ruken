@@ -13,12 +13,22 @@
   function back(message?: string) {
     // Only the query string is appended to the resolved local path.
     // eslint-disable-next-line svelte/no-navigation-without-resolve
-    void goto(resolve("/g/[slug]/reviews", params) + (message ? "?notice=" + encodeURIComponent(message) : ""), { replace: true, state: { fromPlay } });
+    void goto(resolve("/g/[slug]/reviews", params) + (message ? "?notice=" + encodeURIComponent(message) : ""), {
+      replace: true,
+      state: { fromPlay },
+    });
   }
 </script>
+
 {#if data.game.state === "ready"}
-  <ReviewShell look={data.game.look} name={data.game.name} heading={data.reviews.mine ? w.change : w.write} {fromPlay}
-    onback={() => back()} onkeep={() => goto(resolve("/play/[slug]", params))}>
+  <ReviewShell
+    look={data.game.look}
+    name={data.game.name}
+    heading={data.reviews.mine ? w.change : w.write}
+    {fromPlay}
+    onback={() => back()}
+    onkeep={() => goto(resolve("/play/[slug]", params))}
+  >
     {#key data.reviews.slug}<ReviewForm data={data.reviews} ondone={back} />{/key}
   </ReviewShell>
 {/if}

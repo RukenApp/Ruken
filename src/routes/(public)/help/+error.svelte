@@ -10,5 +10,10 @@
   const w = pickHelpWords(app.locale);
 </script>
 
-<MessagePage icon="search" title={page.status === 404 ? w.missing : app.pageBroke.title}
-  line={page.status === 404 ? w.moved : app.pageBroke.line} action={w.home} onaction={() => goto(resolve("/(public)/help"))} />
+<MessagePage
+  icon="search"
+  title={page.status === 404 ? w.missing : app.pageBroke.title}
+  line={page.status === 404 ? w.moved : app.pageBroke.line}
+  action={w.home}
+  onaction={() => goto(resolve("/(public)/help"))}
+/>

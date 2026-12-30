@@ -15,16 +15,45 @@ const id = () => "k" + crypto.randomUUID().replaceAll("-", "").slice(0, 23);
 
 /** A Checker in their first week, a Lead, and a talk someone wrote on a seeded game. */
 async function learning(page: Page, info: TestInfo, area: string) {
-  const lead = await settingsFixture(page, info, area), { db } = lead, context = page.context();
-  const member = id(), name = "Rae " + member.slice(-6).replace(/\d/g, "x"), writer = id(), session = { id: crypto.randomUUID(), token: crypto.randomUUID() };
-  const leadCookies = await context.cookies(), madeAt = new Date(Date.now() - 60_000), title = "Tips " + member;
-  await db.user.create({ data: { id: member, name, email: member + "@test.ruken.invalid", sessions: { create: { ...session, expiresAt: new Date(Date.now() + 3600_000) } } } });
+  const lead = await settingsFixture(page, info, area),
+    { db } = lead,
+    context = page.context();
+  const member = id(),
+    name = "Rae " + member.slice(-6).replace(/\d/g, "x"),
+    writer = id(),
+    session = { id: crypto.randomUUID(), token: crypto.randomUUID() };
+  const leadCookies = await context.cookies(),
+    madeAt = new Date(Date.now() - 60_000),
+    title = "Tips " + member;
+  await db.user.create({
+    data: {
+      id: member,
+      name,
+      email: member + "@test.ruken.invalid",
+      sessions: { create: { ...session, expiresAt: new Date(Date.now() + 3600_000) } },
+    },
+  });
   await db.user.create({ data: { id: writer, name: "Mo", email: writer + "@test.ruken.invalid" } });
-  const talk = await db.talk.create({ data: { gameId: "seed-game-orbit", userId: writer, title, body: "How do I jump?", madeAt, changedAt: madeAt } });
-  return { db, member, name, lead: lead.id, talk, title,
+  const talk = await db.talk.create({
+    data: { gameId: "seed-game-orbit", userId: writer, title, body: "How do I jump?", madeAt, changedAt: madeAt },
+  });
+  return {
+    db,
+    member,
+    name,
+    lead: lead.id,
+    talk,
+    title,
     async asLearner() {
       await context.clearCookies();
-      await context.addCookies([{ name: "rk_session", url: "http://localhost:4173", httpOnly: true, value: encodeURIComponent(session.token + "." + await makeSignature(session.token, secret)) }]);
+      await context.addCookies([
+        {
+          name: "rk_session",
+          url: "http://localhost:4173",
+          httpOnly: true,
+          value: encodeURIComponent(session.token + "." + (await makeSignature(session.token, secret))),
+        },
+      ]);
       await passStaffDoor(db, context, member, { id: session.id });
       await db.staffMember.update({ where: { userId: member }, data: { aloneAt: null } });
     },
@@ -48,7 +77,9 @@ async function learning(page: Page, info: TestInfo, area: string) {
 test("a first-week call is looked over", async ({ page }, info) => {
   const { db, member, name, talk, asLearner, asLead, finish } = await learning(page, info, "886");
   try {
-    await db.talkReport.create({ data: { talkId: talk.id, userId: "seed-member-one", reason: "scam", madeAt: talk.madeAt, changedAt: talk.madeAt } });
+    await db.talkReport.create({
+      data: { talkId: talk.id, userId: "seed-member-one", reason: "scam", madeAt: talk.madeAt, changedAt: talk.madeAt },
+    });
     await asLearner();
     // The call is real: the talk goes.
     await openApp(page, "/staff/reports/post/talk/" + talk.id);
@@ -62,8 +93,13 @@ test("a first-week call is looked over", async ({ page }, info) => {
     await expect(room(page)).toContainText("Waiting for someone to look it over");
     await checkPage(page);
     // Nothing here lets them look it over themselves.
-    const { id: call } = await db.staffRecord.findFirstOrThrow({ where: { actorId: member, action: "report.post.take_down" } });
-    const own = await page.request.put("/api/staff/look-over/" + call, { data: { agreed: true }, headers: { origin: "http://localhost:4173", "Idempotency-Key": crypto.randomUUID() } });
+    const { id: call } = await db.staffRecord.findFirstOrThrow({
+      where: { actorId: member, action: "report.post.take_down" },
+    });
+    const own = await page.request.put("/api/staff/look-over/" + call, {
+      data: { agreed: true },
+      headers: { origin: "http://localhost:4173", "Idempotency-Key": crypto.randomUUID() },
+    });
     expect(own.status()).toBe(404);
 
     await asLead();
@@ -93,7 +129,14 @@ test("a first-week call is looked over", async ({ page }, info) => {
     await press(page, "I don't agree").click();
     await expect(card(page)).toContainText("Say why first.");
     await card(page).getByRole("textbox").fill("It is only a question.");
-    await page.route("**/api/staff/look-over/*", async route => { await route.fetch(); await route.abort(); }, { times: 1 });
+    await page.route(
+      "**/api/staff/look-over/*",
+      async route => {
+        await route.fetch();
+        await route.abort();
+      },
+      { times: 1 },
+    );
     await press(page, "I don't agree").click();
     await expect(card(page).getByRole("alert")).toHaveText("We couldn’t confirm your decision. Try again.");
     await press(page, "I don't agree").click();
@@ -103,7 +146,9 @@ test("a first-week call is looked over", async ({ page }, info) => {
     await expect(page.locator("[data-calls]")).toBeFocused();
     await expect(room(page)).toContainText(`didn't agree: "It is only a question."`);
     expect((await db.talk.findUniqueOrThrow({ where: { id: talk.id } })).hiddenAt).not.toBeNull();
-    expect(await db.staffLookOver.findMany({ where: { recordId: call }, select: { agreed: true } })).toEqual([{ agreed: false }]);
+    expect(await db.staffLookOver.findMany({ where: { recordId: call }, select: { agreed: true } })).toEqual([
+      { agreed: false },
+    ]);
 
     // The week ends, once someone says so.
     await cardGivesFocusBack(page, "Let them work alone");
@@ -114,21 +159,39 @@ test("a first-week call is looked over", async ({ page }, info) => {
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(name + " works alone");
     await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
     await expect(press(page, "Let them work alone")).toHaveCount(0);
-    expect((await db.staffRecord.findMany({ where: { subjectId: member, room: "people" }, orderBy: { at: "asc" } })).map(({ action }) => action)).toEqual(["staff.look_over", "staff.alone"]);
-  } finally { await finish(); }
+    expect(
+      (await db.staffRecord.findMany({ where: { subjectId: member, room: "people" }, orderBy: { at: "asc" } })).map(
+        ({ action }) => action,
+      ),
+    ).toEqual(["staff.look_over", "staff.alone"]);
+  } finally {
+    await finish();
+  }
 });
 
 test("a practice call changes nothing", async ({ page }, info) => {
   const { db, member, talk, title, asLearner, finish } = await learning(page, info, "887");
   try {
-    await db.staffRecord.create({ data: { actor: "person", actorId: "seed-staff-lead", job: "lead", room: "reports", at: new Date(), action: "report.post.leave_up", subjectKind: "talk", subjectId: talk.id, why: "It asks for help." } });
+    await db.staffRecord.create({
+      data: {
+        actor: "person",
+        actorId: "seed-staff-lead",
+        job: "lead",
+        room: "reports",
+        at: new Date(),
+        action: "report.post.leave_up",
+        subjectKind: "talk",
+        subjectId: talk.id,
+        why: "It asks for help.",
+      },
+    });
     await asLearner();
     await plugInPad(page);
     await openApp(page, "/staff/first-week");
     await press(page, "Practice").click();
     await expect(page).toHaveURL("/staff/practice");
     // The newest case is first, and the journeys beside this one make calls too.
-    for (let i = 0; i < 15 && !await page.getByText(title).count(); i++) {
+    for (let i = 0; i < 15 && !(await page.getByText(title).count()); i++) {
       await waitForState(room(page), "ready");
       await page.locator("[data-call]").first().click();
       await press(page, "Next one").click();
@@ -154,5 +217,7 @@ test("a practice call changes nothing", async ({ page }, info) => {
     await expect(room(page)).toContainText(`${before + 1} done`);
     await expect(room(page)).not.toContainText("Waiting for someone");
     await checkPage(page);
-  } finally { await finish(); }
+  } finally {
+    await finish();
+  }
 });

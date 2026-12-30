@@ -2,10 +2,18 @@ import type { ActionWords } from "./shape.ts";
 
 export const words = {
   taste: {
-    title: "Ver mais ou menos jogos assim?", genre: "O tipo", mood: "O clima",
-    stopLine: "Ele não vai aparecer de novo no seu feed.", gone: "Você não vai ver este jogo no seu feed de novo.",
-    game: "Este jogo", maker: "O autor", more: "Mais", less: "Menos", report: "Denunciar este jogo",
-    stop: "Parar de me mostrar este jogo", notLearning: "Seu feed não está aprendendo agora.",
+    title: "Ver mais ou menos jogos assim?",
+    genre: "O tipo",
+    mood: "O clima",
+    stopLine: "Ele não vai aparecer de novo no seu feed.",
+    gone: "Você não vai ver este jogo no seu feed de novo.",
+    game: "Este jogo",
+    maker: "O autor",
+    more: "Mais",
+    less: "Menos",
+    report: "Denunciar este jogo",
+    stop: "Parar de me mostrar este jogo",
+    notLearning: "Seu feed não está aprendendo agora.",
   },
   followed: {
     empty: { title: "Nenhum autor ainda", line: "Siga um autor e os jogos dele aparecem aqui." },
@@ -18,7 +26,8 @@ export const words = {
   updates: (game: string) => `As atualizações de ${game} vão chegar na sua caixa de entrada`,
   stopped: (game: string) => `Sem mais atualizações de ${game}`,
   lookAgain: {
-    asked: "Vamos olhar de novo e avisar na sua caixa de entrada.", kept: "Olhamos de novo. Nossa decisão continua a mesma.",
+    asked: "Vamos olhar de novo e avisar na sua caixa de entrada.",
+    kept: "Olhamos de novo. Nossa decisão continua a mesma.",
     later: "Você já pediu nova análise vezes demais hoje. Tente de novo amanhã.",
     gone: "Isto mudou enquanto você escrevia. Abra esta página de novo para ver como está agora.",
   },

@@ -16,7 +16,11 @@ export const GET: RequestHandler = async ({ params, request, cookies, locals: { 
   const store = await storeOf(params.slug, viewer, buyingOf(root));
   if (!store) return new Response(null, { status: 404, headers });
   const languages = [languageOfRequest(request, cookies)];
-  const theirs = store.rows.length ? await inTheirs(params.slug, { request, cookies }) : null, rows = store.rows.map(row => extraIn(row, theirs));
+  const theirs = store.rows.length ? await inTheirs(params.slug, { request, cookies }) : null,
+    rows = store.rows.map(row => extraIn(row, theirs));
   // Only a store with nothing in it names the maker, and that line isn't drawn in a game.
-  return Response.json({ ...pageOf({ ...store, rows }, "", pickStoreWords(languages), pickWords(languages).locale), line: undefined }, { headers });
+  return Response.json(
+    { ...pageOf({ ...store, rows }, "", pickStoreWords(languages), pickWords(languages).locale), line: undefined },
+    { headers },
+  );
 };

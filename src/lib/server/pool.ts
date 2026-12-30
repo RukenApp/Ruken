@@ -8,7 +8,11 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import pg from "pg";
 import { poolOptions, type RequestConnection } from "./db.ts";
 
-type Take = (error: Error | undefined, client: pg.PoolClient | undefined, release: (error?: Error | boolean) => void) => void;
+type Take = (
+  error: Error | undefined,
+  client: pg.PoolClient | undefined,
+  release: (error?: Error | boolean) => void,
+) => void;
 type Opened = (error?: Error | null) => void;
 /** Told why a connection didn't open: safe to send on, since it never names the database or where it is. */
 type Report = (why: Error) => void;
@@ -16,7 +20,11 @@ type Report = (why: Error) => void;
 /** `pg` and the system put the database's address, name and user in their words, so only their short code is kept. */
 function whyOf(error: unknown): Error {
   const code = (error as { code?: unknown } | undefined)?.code;
-  return new Error(typeof code === "string" && /^[A-Z0-9_]{2,40}$/.test(code) ? `It failed with ${code}.` : "It failed without a code.");
+  return new Error(
+    typeof code === "string" && /^[A-Z0-9_]{2,40}$/.test(code)
+      ? `It failed with ${code}.`
+      : "It failed without a code.",
+  );
 }
 
 /** The connections that are opening now, and why the last one that didn't open failed. */
@@ -46,7 +54,7 @@ class Openings {
       this.failed(new Error(`It was still opening after ${this.#waitMs / 1000} seconds.`));
     }, this.#waitMs);
     this.now.add(client);
-    return (error) => {
+    return error => {
       if (!this.now.delete(client)) return false;
       clearTimeout(limit);
       if (error && !late) this.failed(whyOf(error));
@@ -67,8 +75,14 @@ function watched(Base: typeof pg.Client, openings: Openings) {
     override connect(opened?: Opened): Promise<pg.Client> | void {
       if (!opened) return super.connect();
       // `pg` can say twice that it failed.
-      const once: Opened = (error) => { if (this.#ended(error)) opened(error); };
-      try { super.connect(once); } catch (error) { once(error as Error); }
+      const once: Opened = error => {
+        if (this.#ended(error)) opened(error);
+      };
+      try {
+        super.connect(once);
+      } catch (error) {
+        once(error as Error);
+      }
     }
   };
 }
@@ -88,13 +102,15 @@ export class FirstFreePool extends pg.Pool {
     super({ ...options, Client: watched((options.Client ?? pg.Client) as typeof pg.Client, openings) });
     this.#waitMs = options.connectionTimeoutMillis;
     this.#openings = openings;
-    this.on("connect", (client) => {
+    this.on("connect", client => {
       this.#open.add(client);
-      client.once("error", () => { this.#broken.add(client); });
+      client.once("error", () => {
+        this.#broken.add(client);
+      });
     });
     // `pg` says "remove" only once the socket says it closed, which it may never do, or say twice. So a broken connection
     // is also noticed when it breaks while it is free, and when it is given back.
-    this.on("remove", (client) => this.#lost(client));
+    this.on("remove", client => this.#lost(client));
     this.on("error", (_error, client) => this.#lost(client));
     // `pg` says this just before the connection is free, or gone.
     this.on("release", (error, client) => {
@@ -107,7 +123,9 @@ export class FirstFreePool extends pg.Pool {
   override connect(take: Take): void;
   override connect(take?: Take): Promise<pg.PoolClient> | void {
     if (take === undefined) {
-      return new Promise((resolve, reject) => this.connect((error, client) => client ? resolve(client) : reject(error)));
+      return new Promise((resolve, reject) =>
+        this.connect((error, client) => (client ? resolve(client) : reject(error))),
+      );
     }
     if (this.ending) return super.connect(take);
     const waiting: Take = (...taken) => {
@@ -119,9 +137,16 @@ export class FirstFreePool extends pg.Pool {
     const limit = setTimeout(() => {
       this.#waiting.splice(this.#waiting.indexOf(waiting), 1);
       const seconds = this.#waitMs / 1000;
-      take(new Error(this.#open.size === 0
-        ? `No database connection opened within ${seconds} seconds.`
-        : `Every open database connection was busy for ${seconds} seconds.`, { cause: this.#openings.lastFailure }), undefined, () => {});
+      take(
+        new Error(
+          this.#open.size === 0
+            ? `No database connection opened within ${seconds} seconds.`
+            : `Every open database connection was busy for ${seconds} seconds.`,
+          { cause: this.#openings.lastFailure },
+        ),
+        undefined,
+        () => {},
+      );
     }, this.#waitMs);
     this.#waiting.push(waiting);
     this.#ask();
@@ -154,7 +179,9 @@ export class FirstFreePool extends pg.Pool {
   /** A query may have been waiting for this one, so another is opened in its place, once `pg` has let go of it. */
   #lost(client: pg.ClientBase) {
     if (this.#open.delete(client) && this.#waiting.length > 0)
-      queueMicrotask(() => { if (this.#waiting.length > 0) this.#ask(); });
+      queueMicrotask(() => {
+        if (this.#waiting.length > 0) this.#ask();
+      });
   }
 
   #takeFree() {
@@ -164,5 +191,7 @@ export class FirstFreePool extends pg.Pool {
 
 /** Opens nothing yet: the request's first query does. `report` hears of the first connection that didn't open. */
 export function connectRequest(connectionString: string, report: Report): Promise<RequestConnection> {
-  return new PrismaPg(new FirstFreePool(poolOptions(connectionString), report), { disposeExternalPool: true }).connect();
+  return new PrismaPg(new FirstFreePool(poolOptions(connectionString), report), {
+    disposeExternalPool: true,
+  }).connect();
 }

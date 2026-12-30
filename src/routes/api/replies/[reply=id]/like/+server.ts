@@ -9,5 +9,6 @@ export const PUT: RequestHandler = async ({ request, url, locals, params }) => {
   if (!viewer) return empty(401);
   if (!match(params.reply)) return empty(404);
   return command(request, readSwitch, (id, input) =>
-    likePost(talkRepository(), viewer, id, { replyId: params.reply }, input));
+    likePost(talkRepository(), viewer, id, { replyId: params.reply }, input),
+  );
 };

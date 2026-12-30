@@ -20,8 +20,12 @@
   {#each topics as topic (topic)}
     <div class="group">
       <h2>{c.topics[topic]}</h2>
-      <Chips label={c.topics[topic]} chips={Object.keys(CONTENT[topic]).map(value => ({ value, label: c.choices[value as keyof typeof c.choices] }))}
-        value={[form.contentAnswers[topic]]} onpick={value => form.contentAnswers = { ...form.contentAnswers, [topic]: value }} />
+      <Chips
+        label={c.topics[topic]}
+        chips={Object.keys(CONTENT[topic]).map(value => ({ value, label: c.choices[value as keyof typeof c.choices] }))}
+        value={[form.contentAnswers[topic]]}
+        onpick={value => (form.contentAnswers = { ...form.contentAnswers, [topic]: value })}
+      />
       {#if form.contentAnswers[topic] === "explicit"}<FieldError text={c.explicit} />
       {:else if form.contentAnswers[topic] === "real"}<FieldError text={c.gambling} />{/if}
     </div>
@@ -30,7 +34,17 @@
   {#if age !== "refused"}
     <div class="panel group" role="status">
       <h2>{words.gamePage.ages[age]}</h2>
-      <p>{[...topics.map(t => form.contentAnswers[t]).filter(value => value !== "none").map(value => c.choices[value]), form.contentNote].filter(Boolean).join(" · ")}</p>
+      <p>
+        {[
+          ...topics
+            .map(t => form.contentAnswers[t])
+            .filter(value => value !== "none")
+            .map(value => c.choices[value]),
+          form.contentNote,
+        ]
+          .filter(Boolean)
+          .join(" · ")}
+      </p>
     </div>
   {/if}
 </div>

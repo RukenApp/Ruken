@@ -39,7 +39,9 @@ test("a maker connects GitHub, picks a project, copies the game, and sees each r
     await button("Try again").click();
     await waitForState(files, "copied");
     await expect(files).toContainText("Copied. It starts.");
-  } finally { await finish(); }
+  } finally {
+    await finish();
+  }
 });
 
 test("each engine's Short guide opens beside the question, and what was typed there stays", async ({ page }, info) => {
@@ -50,7 +52,14 @@ test("each engine's Short guide opens beside the question, and what was typed th
     await connect();
     await pick("sample-game");
     await page.getByRole("textbox").first().fill("web/build");
-    for (const [engine, id] of [["Custom web", "web-game"], ["Godot", "godot"], ["Unity", "unity"], ["Unreal", "unreal"], ["GameMaker", "gamemaker"], ["Bevy", "bevy"]]) {
+    for (const [engine, id] of [
+      ["Custom web", "web-game"],
+      ["Godot", "godot"],
+      ["Unity", "unity"],
+      ["Unreal", "unreal"],
+      ["GameMaker", "gamemaker"],
+      ["Bevy", "bevy"],
+    ]) {
       await page.getByRole("radio", { name: engine, exact: true }).click();
       await expect(page.getByRole("link", { name: "Short guide" })).toHaveAttribute("href", "/help/" + id);
     }
@@ -62,5 +71,7 @@ test("each engine's Short guide opens beside the question, and what was typed th
     await expect(page.getByRole("textbox").first()).toHaveValue("web/build");
     await page.getByRole("radio", { name: "Something else", exact: true }).click();
     await expect(page.getByRole("link", { name: "Not sure? Ask us" })).toHaveAttribute("href", "/help/topic/making");
-  } finally { await finish(); }
+  } finally {
+    await finish();
+  }
 });

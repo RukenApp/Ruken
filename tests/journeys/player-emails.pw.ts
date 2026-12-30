@@ -7,11 +7,23 @@ import { waitForState } from "../support/wait.ts";
 import { checkAxe } from "./inbox/check-page.ts";
 import { words } from "../../src/lib/words/playernews/en.ts";
 
-test("a player picks what Ruken emails them, is told when it didn't save, and hears once that they got into a playtest", async ({ page, request }, info) => {
-  const account = await settingsFixture(page, info, "920"), { db, id } = account;
-  const card = page.locator("[data-player-emails]"), one = (kind: keyof typeof words.kinds) => page.getByRole("switch", { name: words.kinds[kind].title });
+test("a player picks what Ruken emails them, is told when it didn't save, and hears once that they got into a playtest", async ({
+  page,
+  request,
+}, info) => {
+  const account = await settingsFixture(page, info, "920"),
+    { db, id } = account;
+  const card = page.locator("[data-player-emails]"),
+    one = (kind: keyof typeof words.kinds) => page.getByRole("switch", { name: words.kinds[kind].title });
   const kept = () => db.playerNotices.findUnique({ where: { userId: id }, select: { playtest: true, wishlist: true } });
-  const run = async () => expect((await request.post("/jobs/notices", { headers: { authorization: "Bearer local-journeys-only", "content-type": "application/json" } })).status()).toBe(200);
+  const run = async () =>
+    expect(
+      (
+        await request.post("/jobs/notices", {
+          headers: { authorization: "Bearer local-journeys-only", "content-type": "application/json" },
+        })
+      ).status(),
+    ).toBe(200);
   const toldAt = async () => (await db.playerNotices.findUnique({ where: { userId: id } }))?.toldAt ?? null;
   try {
     await plugInPad(page);
@@ -53,7 +65,15 @@ test("a player picks what Ruken emails them, is told when it didn't save, and he
     await openApp(page, "/settings");
     await expect(row).toContainText(words.count(1));
 
-    await db.playtester.create({ data: { gameId: "seed-game-soon", userId: id, state: "in", via: "invite", decidedAt: new Date(Date.now() - 3600_000) } });
+    await db.playtester.create({
+      data: {
+        gameId: "seed-game-soon",
+        userId: id,
+        state: "in",
+        via: "invite",
+        decidedAt: new Date(Date.now() - 3600_000),
+      },
+    });
     await run();
     await expect.poll(toldAt).not.toBeNull();
     const first = await toldAt();

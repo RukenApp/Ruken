@@ -9,8 +9,11 @@ export const POST: RequestHandler = async ({ request, url, locals }) => {
   const { viewer, root } = locals;
   if (!viewer) return new Response(null, { status: 401, headers: noStore });
   // The same press sent again finds what the first one left, so its key is not kept.
-  const answer = await command(request, fields => Object.keys(fields).length ? null : fields,
-    () => membershipOf(root).press(viewer.userId, "keep"));
+  const answer = await command(
+    request,
+    fields => (Object.keys(fields).length ? null : fields),
+    () => membershipOf(root).press(viewer.userId, "keep"),
+  );
   answer.headers.set("cache-control", noStore["cache-control"]);
   return answer;
 };

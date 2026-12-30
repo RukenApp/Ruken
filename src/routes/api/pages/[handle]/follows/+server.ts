@@ -18,9 +18,11 @@ export const GET: RequestHandler = async ({ locals, params, url, request, getCli
   if (raw !== null && !after) return empty(400);
   try {
     const limit = await itemLimit(locals.viewer, getClientAddress, locals.root.auth.secret, "follows");
-    if (!limit.allowed) return new Response(null, {
-      status: 429, headers: { ...noStore, "retry-after": String(limit.retryAfterSeconds) },
-    });
+    if (!limit.allowed)
+      return new Response(null, {
+        status: 429,
+        headers: { ...noStore, "retry-after": String(limit.retryAfterSeconds) },
+      });
     const list = await followsPage(params.handle, locals.viewer, tab, q, after);
     return list ? Response.json(list, { headers: noStore }) : empty(404);
   } catch {

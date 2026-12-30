@@ -7,17 +7,29 @@ import { waitForState } from "../../support/wait.ts";
 
 test("the maker keeps fan clips, hides them and brings them back from the game page", async ({ page }, info) => {
   await plugInPad(page);
-  const fixture = await studio(page, info, "873"), { db, slug } = fixture;
-  const tile = page.locator("[data-fans]"), card = page.locator("[data-fan-switch]");
-  const toggle = card.getByRole("switch"), dialog = page.getByRole("dialog");
+  const fixture = await studio(page, info, "873"),
+    { db, slug } = fixture;
+  const tile = page.locator("[data-fans]"),
+    card = page.locator("[data-fan-switch]");
+  const toggle = card.getByRole("switch"),
+    dialog = page.getByRole("dialog");
   try {
     // Only an adult who knows the address can open it. No shared feed ever sees this game.
     const { pull } = await completeGame(page, fixture, false);
-    await db.game.update({ where: { slug }, data: {
-      state: "live", livePullId: pull.id, ageRating: "age_18", contentMarks: ["gore"], releasedAt: new Date(0), changedAt: null,
-    } });
+    await db.game.update({
+      where: { slug },
+      data: {
+        state: "live",
+        livePullId: pull.id,
+        ageRating: "age_18",
+        contentMarks: ["gore"],
+        releasedAt: new Date(0),
+        changedAt: null,
+      },
+    });
     const clip = await earlierClip(db, await grownUp(db), pull.gameId);
-    const path = "/g/" + slug, change = tile.getByRole("link", { name: "Change" });
+    const path = "/g/" + slug,
+      change = tile.getByRole("link", { name: "Change" });
     await openApp(page, path);
     await waitForState(tile, "some");
     await expect(tile).toContainText("Fan clips and streams are on for your game.");
@@ -45,5 +57,7 @@ test("the maker keeps fan clips, hides them and brings them back from the game p
     await waitForState(tile, "some");
     await tile.getByRole("button", { name: /Test Creator/ }).press("Enter");
     await expect(page).toHaveURL("/c/" + clip);
-  } finally { await fixture.finish(); }
+  } finally {
+    await fixture.finish();
+  }
 });

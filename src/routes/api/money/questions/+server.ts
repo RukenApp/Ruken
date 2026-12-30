@@ -17,8 +17,10 @@ export const POST: RequestHandler = async ({ request, url, locals }) => {
     if (!locals.viewer) return empty(locals.held ? 403 : 401);
     const fields = await fieldsOf(request);
     if (fields instanceof Response) return fields;
-    const { statement, line, says: typed, ...more } = fields, says = questionIn(typed);
-    if (typeof statement !== "string" || typeof line !== "string" || !says || Object.keys(more).length) return empty(400);
+    const { statement, line, says: typed, ...more } = fields,
+      says = questionIn(typed);
+    if (typeof statement !== "string" || typeof line !== "string" || !says || Object.keys(more).length)
+      return empty(400);
     const outcome = match(statement) ? await askAboutLine(locals.viewer.userId, { statement, line, says }) : null;
     return outcome ? Response.json({ outcome }) : empty(404);
   }

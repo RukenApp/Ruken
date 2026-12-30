@@ -9,6 +9,8 @@ export const DELETE: RequestHandler = async event => {
   if (!gate(event.locals.root, "/api/v1/streams/[place=place]")) return empty(404);
   return creator(event, async ({ userId }) => {
     const { place } = event.params;
-    return match(place) && await unlinkChannel(userId, place) ? empty(204) : problem(404, pickCreatorsWords("en").missing);
+    return match(place) && (await unlinkChannel(userId, place))
+      ? empty(204)
+      : problem(404, pickCreatorsWords("en").missing);
   });
 };

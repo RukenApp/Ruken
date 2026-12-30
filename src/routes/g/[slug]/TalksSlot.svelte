@@ -11,7 +11,11 @@
 
 {#if list}
   {@const slug = list.slug}
-  <TalksTile {list} now={list.now} onstart={() => go(resolve("/g/[slug]/talks/new", { slug }))}
+  <TalksTile
+    {list}
+    now={list.now}
+    onstart={() => go(resolve("/g/[slug]/talks/new", { slug }))}
     onall={() => go(resolve("/g/[slug]/talks", { slug }))}
-    onopen={talk => go(resolve("/g/[slug]/talks/[talk=id]", { slug, talk }))} />
+    onopen={talk => go(resolve("/g/[slug]/talks/[talk=id]", { slug, talk }))}
+  />
 {/if}

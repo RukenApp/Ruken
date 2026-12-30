@@ -25,7 +25,12 @@ type Sizes = { width: number; height: number; durationMs: number; sizes: number[
 
 /** Hold the post first. A later alarm, a deletion or a replacement can all win while the files are read.
  * A restored post keeps its state, even on failure. It stays hidden until it has its sizes. */
-export const recordEncoding = ({ postId, round, state }: Pending, tries: number, result: Sizes | ClipFailed | null, now: Date) =>
+export const recordEncoding = (
+  { postId, round, state }: Pending,
+  tries: number,
+  result: Sizes | ClipFailed | null,
+  now: Date,
+) =>
   prisma().$transaction(async tx => {
     const [post] = await tx.$queryRaw<{ creatorUserId: string; gameId: string }[]>`
       SELECT "creatorUserId", "gameId" FROM "CreatorPost" WHERE id = ${postId} AND state = ${state}::"CreatorPostState" FOR NO KEY UPDATE`;
@@ -45,19 +50,38 @@ export const recordEncoding = ({ postId, round, state }: Pending, tries: number,
       return count === 1;
     }
     const { width, height, durationMs, sizes } = result;
-    const { count } = await tx.fanClip.updateMany({ where, data: { tries, width, height, durationMs, sizes, encodedAt: now } });
+    const { count } = await tx.fanClip.updateMany({
+      where,
+      data: { tries, width, height, durationMs, sizes, encodedAt: now },
+    });
     if (count && state === "making") {
       await tx.creatorPost.update({ where: { id: postId }, data: { state: "waiting" } });
-      await tx.aiLook.create({ data: { kind: "fan_clip", thingId: clipIdOf(postId, round), personId: post.creatorUserId, state: "waiting", at: now, dueAt: now } });
+      await tx.aiLook.create({
+        data: {
+          kind: "fan_clip",
+          thingId: clipIdOf(postId, round),
+          personId: post.creatorUserId,
+          state: "waiting",
+          at: now,
+          dueAt: now,
+        },
+      });
     }
     return count === 1;
   });
 
 /** A new lock can win between committing the sizes and releasing playback. Never remove its marker or its source. */
-export const releaseRebuilt = ({ postId, round }: Pending, release: (stillHeld: () => Promise<unknown>) => Promise<void>) => prisma().$transaction(async tx => {
-  const held = await tx.$queryRaw<{ id: string }[]>`
+export const releaseRebuilt = (
+  { postId, round }: Pending,
+  release: (stillHeld: () => Promise<unknown>) => Promise<void>,
+) =>
+  prisma().$transaction(
+    async tx => {
+      const held = await tx.$queryRaw<{ id: string }[]>`
     SELECT p.id FROM "CreatorPost" p JOIN "FanClip" c ON c."postId" = p.id
     WHERE p.id = ${postId} AND p.state IN ('shown', 'sent_back', 'taken_down')
       AND c.round = ${round} AND c."encodedAt" IS NOT NULL FOR NO KEY UPDATE OF p`;
-  if (held.length) await release(() => tx.$queryRaw`SELECT 1`);
-}, { maxWait: 10_000, timeout: 60_000 });
+      if (held.length) await release(() => tx.$queryRaw`SELECT 1`);
+    },
+    { maxWait: 10_000, timeout: 60_000 },
+  );

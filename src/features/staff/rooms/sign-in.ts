@@ -24,7 +24,11 @@ export function staffRoute(id: string | null): "door" | "api" | "page" | null {
 }
 
 /** The staff session this request carries. Only a request to a staff address keeps it from going idle. */
-export async function staffOf(viewer: Member | null, cookies: Pick<Cookies, "get">, use: boolean): Promise<Staff | null> {
+export async function staffOf(
+  viewer: Member | null,
+  cookies: Pick<Cookies, "get">,
+  use: boolean,
+): Promise<Staff | null> {
   const token = viewer && cookies.get(STAFF_COOKIE);
   return token ? accessRows().session(token, viewer, use) : null;
 }
@@ -33,12 +37,21 @@ export const isStaffAccount = (userId: string) => accessRows().isStaffAccount(us
 
 export function keepStaffCookie(cookies: Cookies, url: URL, token: string) {
   cookies.set(STAFF_COOKIE, token, {
-    path: "/", httpOnly: true, sameSite: "strict", secure: cookiePolicy(url.origin).secure, maxAge: STAFF_SESSION_SECONDS,
+    path: "/",
+    httpOnly: true,
+    sameSite: "strict",
+    secure: cookiePolicy(url.origin).secure,
+    maxAge: STAFF_SESSION_SECONDS,
   });
 }
 
 export function dropStaffCookie(cookies: Cookies, url: URL) {
-  cookies.delete(STAFF_COOKIE, { path: "/", httpOnly: true, sameSite: "strict", secure: cookiePolicy(url.origin).secure });
+  cookies.delete(STAFF_COOKIE, {
+    path: "/",
+    httpOnly: true,
+    sameSite: "strict",
+    secure: cookiePolicy(url.origin).secure,
+  });
 }
 
 /** What a code app scans. It leaves out SHA1, 6 digits and 30 seconds, which are what the format means without them. */
@@ -50,7 +63,7 @@ export function staffDoor(root: Root, clock = systemClock) {
   const rows = accessRows(clock);
   return {
     async open(viewer: Member | null): Promise<Door> {
-      const standing = viewer && await rows.standing(viewer.userId, viewer.sessionId);
+      const standing = viewer && (await rows.standing(viewer.userId, viewer.sessionId));
       if (!viewer || !standing) return { state: "password", name: null };
       const { name, handle, userId } = viewer;
       if (standing.ended) return { state: "out" };
@@ -69,13 +82,20 @@ export function staffDoor(root: Root, clock = systemClock) {
      * The members' own sign-in, for staff alone. For any other number a password nobody has is tried in place of the typed
      * one, so what it answers, counts and takes is what a wrong password does, and nobody is signed in.
      */
-    async password(typed: { viewer: Member | null; country: string; phone: string; password: string; address: string; request: Request }) {
+    async password(typed: {
+      viewer: Member | null;
+      country: string;
+      phone: string;
+      password: string;
+      address: string;
+      request: Request;
+    }) {
       const { viewer, country, phone, password, address, request } = typed;
-      const known = viewer && !phone && await rows.isStaffAccount(viewer.userId);
+      const known = viewer && !phone && (await rows.isStaffAccount(viewer.userId));
       const number = known ? await rows.numberOf(viewer.userId) : typedNumber(country, phone);
       if (!number) return "badphone";
       const fits = password.length > 0 && password.length <= 128;
-      const tried = await rows.hasStaffNumber(number) && fits ? password : crypto.randomUUID();
+      const tried = (await rows.hasStaffNumber(number)) && fits ? password : crypto.randomUUID();
       const answer = await accountsOf(root, undefined, clock, request).signIn(number, tried, address);
       if (typeof answer !== "string" || answer === "wrongpw") return answer;
       // The members' lock is an hour on the number and not this door's own, so it reads as too many tries.
@@ -83,7 +103,8 @@ export function staffDoor(root: Root, clock = systemClock) {
     },
 
     /** The six numbers: the first ones finish set-up, and later ones sign in. */
-    setUp: (viewer: Member, code: string) => rows.finishSetUp(viewer.userId, viewer.sessionId, code, root.staff.sealKey),
+    setUp: (viewer: Member, code: string) =>
+      rows.finishSetUp(viewer.userId, viewer.sessionId, code, root.staff.sealKey),
     code: (viewer: Member, code: string) => rows.signIn(viewer.userId, viewer.sessionId, code, root.staff.sealKey),
     /**
      * Runs one command typed on a computer that carries the person's own key, with six numbers of its own. Its staff session is over when
@@ -94,10 +115,14 @@ export function staffDoor(root: Root, clock = systemClock) {
       if (made.outcome !== "in") return { no: made.outcome } as const;
       try {
         const staff = await rows.session(made.token, member, false);
-        return staff ? { done: await run(staff) } as const : { no: "refused" } as const;
+        return staff ? ({ done: await run(staff) } as const) : ({ no: "refused" } as const);
       } finally {
         // What was decided is kept by now, and nobody holds the token, so a session that won't end here goes idle by itself.
-        await rows.end(made.token).catch(cause => console.error("staff: a command's session didn't end", cause instanceof Error ? cause.name : ""));
+        await rows
+          .end(made.token)
+          .catch(cause =>
+            console.error("staff: a command's session didn't end", cause instanceof Error ? cause.name : ""),
+          );
       }
     },
     lostPhone: (userId: string) => rows.askLostPhone(userId),

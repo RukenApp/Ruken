@@ -20,7 +20,13 @@ export interface MakeAccountDeps {
  */
 export async function makeAccount(
   deps: MakeAccountDeps,
-  input: { userId: string; number: string; passwordHash: string; adultOn: Date; /** What their link said, "" without one. Left out while anyone can join. */ invite?: string | null },
+  input: {
+    userId: string;
+    number: string;
+    passwordHash: string;
+    adultOn: Date;
+    /** What their link said, "" without one. Left out while anyone can join. */ invite?: string | null;
+  },
 ): Promise<boolean> {
   return await saveCredential(deps.db, input, hashNumber(input.number, deps.secret), new Date(deps.clock.epochMs()));
 }

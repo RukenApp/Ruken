@@ -6,6 +6,18 @@
 <span class="count" aria-hidden="true" data-state={count > 0 ? "some" : "none"}>{count > 99 ? "99+" : count}</span>
 
 <style>
-  .count { display: inline-grid; place-items: center; min-width: var(--icon-small); height: var(--icon-small); padding: 0 var(--space-1); border-radius: var(--radius-chip); background: var(--pip); color: var(--chalk); font: var(--weight-strong) var(--text-xs) / 1 var(--font-text); }
-  [data-state="none"] { display: none; }
+  .count {
+    display: inline-grid;
+    place-items: center;
+    min-width: var(--icon-small);
+    height: var(--icon-small);
+    padding: 0 var(--space-1);
+    border-radius: var(--radius-chip);
+    background: var(--pip);
+    color: var(--chalk);
+    font: var(--weight-strong) var(--text-xs) / 1 var(--font-text);
+  }
+  [data-state="none"] {
+    display: none;
+  }
 </style>

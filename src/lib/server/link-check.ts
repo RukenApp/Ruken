@@ -11,8 +11,24 @@ export interface LinkChecker {
 
 /** Addresses that hide where they lead. A site's own short address (youtu.be, discord.gg) says whose it is. */
 const SHORTENERS = [
-  "adf.ly", "bit.ly", "bl.ink", "buff.ly", "cutt.ly", "goo.gl", "is.gd", "lnkd.in", "ow.ly", "rb.gy", "rebrand.ly",
-  "s.id", "shorturl.at", "t.co", "t.ly", "tiny.cc", "tinyurl.com", "v.gd",
+  "adf.ly",
+  "bit.ly",
+  "bl.ink",
+  "buff.ly",
+  "cutt.ly",
+  "goo.gl",
+  "is.gd",
+  "lnkd.in",
+  "ow.ly",
+  "rb.gy",
+  "rebrand.ly",
+  "s.id",
+  "shorturl.at",
+  "t.co",
+  "t.ly",
+  "tiny.cc",
+  "tinyurl.com",
+  "v.gd",
 ];
 
 const isOn = (host: string, site: string) => host === site || host.endsWith("." + site);
@@ -32,10 +48,12 @@ function looksLikeRuken(host: string): boolean {
   if (isOn(host, "ruken.io")) return false;
   const read = host.replace(/0/g, "o").replace(/[1l]/g, "i").replace(/3/g, "e");
   const [name = "", ending] = read.split(".").slice(-2);
-  return /(^|[.-])ruken[.-]?io($|[.-])/.test(read)
+  return (
+    /(^|[.-])ruken[.-]?io($|[.-])/.test(read) ||
     // `ruken` on another ending, two-part endings such as `co.uk` included.
-    || /(^|\.)ruken\.((co|com|net|org)\.)?[a-z]+$/.test(read)
-    || (ending === "io" && (name.includes("ruken") || oneSlipApart(name, "ruken")));
+    /(^|\.)ruken\.((co|com|net|org)\.)?[a-z]+$/.test(read) ||
+    (ending === "io" && (name.includes("ruken") || oneSlipApart(name, "ruken")))
+  );
 }
 
 /** The first thing wrong with an address, as a short code, or null when nothing is. */
@@ -55,7 +73,7 @@ function problemOf(address: string): string | null {
   if (url.port) return "port";
   if (/(^|\.)xn--/.test(host)) return "punycode";
   if (looksLikeRuken(host)) return "looks_like_ruken";
-  return SHORTENERS.some((site) => isOn(host, site)) ? "short_link" : null;
+  return SHORTENERS.some(site => isOn(host, site)) ? "short_link" : null;
 }
 
 /** The rules that need no network. A short link is not wrong, only unreadable, so a person looks. */
@@ -80,7 +98,8 @@ export function createFakeLinkChecker(): LinkChecker {
     name: "fake",
     async check(link) {
       const found = await local.check(link);
-      if (found.verdict !== "fine" || !isOn(new URL(link.url).hostname.replace(/\.+$/, ""), UNSAFE_TEST_HOST)) return found;
+      if (found.verdict !== "fine" || !isOn(new URL(link.url).hostname.replace(/\.+$/, ""), UNSAFE_TEST_HOST))
+        return found;
       return { verdict: "no", sure: 100, saw: "unsafe_site" };
     },
   };

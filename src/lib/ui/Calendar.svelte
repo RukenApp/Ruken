@@ -52,9 +52,13 @@
 
 <div class="cal" data-state={from === undefined ? "none" : range && to === undefined ? "half" : "picked"}>
   <div class="top">
-    <button class="step" type="button" aria-label={words.calendar.before} onclick={() => step(-1)}><Icon name="back" size="small" /></button>
+    <button class="step" type="button" aria-label={words.calendar.before} onclick={() => step(-1)}>
+      <Icon name="back" size="small" />
+    </button>
     <b aria-live="polite">{words.calendar.title(monthName, year)}</b>
-    <button class="step" type="button" aria-label={words.calendar.after} onclick={() => step(1)}><Icon name="next" size="small" /></button>
+    <button class="step" type="button" aria-label={words.calendar.after} onclick={() => step(1)}>
+      <Icon name="next" size="small" />
+    </button>
   </div>
   <div class="grid" role="group" aria-label={label}>
     {#each words.calendar.days as name (name)}<span class="head" aria-hidden="true">{name}</span>{/each}
@@ -68,19 +72,66 @@
         disabled={(first !== undefined && day < first) || (last !== undefined && day > last)}
         aria-pressed={day === from || day === to}
         aria-label={words.calendar.day(monthName, at + 1)}
-        onclick={() => pick(day)}>{at + 1}</button>
+        onclick={() => pick(day)}
+      >
+        {at + 1}
+      </button>
     {/each}
   </div>
 </div>
 
 <style>
-  .cal { display: grid; gap: var(--space-3); width: 100%; max-width: var(--card-width-upright); }
-  .top { display: flex; align-items: center; justify-content: space-between; font: var(--weight-strong) var(--text-md) / 1 var(--font-text); }
-  .step { display: grid; place-items: center; width: var(--target-small); height: var(--target-small); border: 0; border-radius: var(--radius-round); background: var(--felt-raised); color: var(--chalk); cursor: pointer; }
-  .grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--space-1); }
-  .head { text-align: center; color: var(--sage); font: var(--weight-strong) var(--text-xs) / 2 var(--font-text); }
-  .day { min-height: var(--day); border: 0; border-radius: var(--radius-chip); background: none; color: var(--chalk); font: var(--weight-strong) var(--text-md) / 1 var(--font-text); cursor: pointer; }
-  .day:disabled { color: var(--past); cursor: default; }
-  .run { background: var(--felt-raised); }
-  .on { background: var(--pay); color: var(--chalk); }
+  .cal {
+    display: grid;
+    gap: var(--space-3);
+    width: 100%;
+    max-width: var(--card-width-upright);
+  }
+  .top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font: var(--weight-strong) var(--text-md) / 1 var(--font-text);
+  }
+  .step {
+    display: grid;
+    place-items: center;
+    width: var(--target-small);
+    height: var(--target-small);
+    border: 0;
+    border-radius: var(--radius-round);
+    background: var(--felt-raised);
+    color: var(--chalk);
+    cursor: pointer;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: var(--space-1);
+  }
+  .head {
+    text-align: center;
+    color: var(--sage);
+    font: var(--weight-strong) var(--text-xs) / 2 var(--font-text);
+  }
+  .day {
+    min-height: var(--day);
+    border: 0;
+    border-radius: var(--radius-chip);
+    background: none;
+    color: var(--chalk);
+    font: var(--weight-strong) var(--text-md) / 1 var(--font-text);
+    cursor: pointer;
+  }
+  .day:disabled {
+    color: var(--past);
+    cursor: default;
+  }
+  .run {
+    background: var(--felt-raised);
+  }
+  .on {
+    background: var(--pay);
+    color: var(--chalk);
+  }
 </style>

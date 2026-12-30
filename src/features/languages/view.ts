@@ -27,4 +27,7 @@ export const leftIn = ({ lines }: Pick<MyLanguage, "lines">) => {
 };
 
 /** For the tile on a game's home: how many languages players can read, and how many there are, with English in both. */
-export const languageTally = (rows: readonly Pick<MyLanguage, "live">[]) => ({ on: rows.filter(({ live }) => live).length + 1, all: rows.length + 1 });
+export const languageTally = (rows: readonly Pick<MyLanguage, "live">[]) => ({
+  on: rows.filter(({ live }) => live).length + 1,
+  all: rows.length + 1,
+});

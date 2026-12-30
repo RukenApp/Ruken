@@ -50,7 +50,9 @@
     const clip = video;
     ratio = 16 / 9;
     if (!clip) return;
-    const measure = () => { if (clip.videoHeight) ratio = clip.videoWidth / clip.videoHeight; };
+    const measure = () => {
+      if (clip.videoHeight) ratio = clip.videoWidth / clip.videoHeight;
+    };
     measure();
     clip.addEventListener("loadedmetadata", measure);
     return () => clip.removeEventListener("loadedmetadata", measure);
@@ -72,7 +74,9 @@
   });
 
   function controls() {
-    return [...dialog?.querySelectorAll<HTMLButtonElement>("button:not(:disabled)") ?? []].filter(button => isShown(button));
+    return [...(dialog?.querySelectorAll<HTMLButtonElement>("button:not(:disabled)") ?? [])].filter(button =>
+      isShown(button),
+    );
   }
   function step(by: number) {
     at = Math.min(items.length - 1, Math.max(0, at + by));
@@ -83,10 +87,12 @@
     });
   }
   function keys(event: KeyboardEvent): void {
-    if (event.altKey && event.key !== "Tab" || event.metaKey || event.ctrlKey) return;
+    if ((event.altKey && event.key !== "Tab") || event.metaKey || event.ctrlKey) return;
     // The pad can move between the video buttons without unloading the video.
     // Up and down always leave that row, returning left/right to the gallery.
-    const videoRow = !event.isTrusted && document.activeElement?.closest(".clip") &&
+    const videoRow =
+      !event.isTrusted &&
+      document.activeElement?.closest(".clip") &&
       (event.key === "ArrowLeft" || event.key === "ArrowRight");
     if (videoRow) {
       const row = controls().filter(button => button.closest(".clip"));
@@ -123,7 +129,16 @@
       {#key at}
         {#if item.kind === "video"}
           <div class="media">
-            <ClipPlayer bind:video wide={item.src} poster={item.poster} label={item.label} {now} controls solidSound onstate={state => phase = state} />
+            <ClipPlayer
+              bind:video
+              wide={item.src}
+              poster={item.poster}
+              label={item.label}
+              {now}
+              controls
+              solidSound
+              onstate={state => (phase = state)}
+            />
             {#if lined}<span class="along"><ClipLine {video} time /></span>{/if}
           </div>
         {:else}
@@ -132,13 +147,19 @@
       {/key}
     </div>
     <header class="top">
-      <span class="dots" aria-hidden="true">{#each items.keys() as i (i)}<i class:on={i === at}></i>{/each}</span>
+      <span class="dots" aria-hidden="true">
+        {#each items.keys() as i (i)}<i class:on={i === at}></i>{/each}
+      </span>
       <span class="count" role="status">{words.viewer.count(at + 1, items.length)}</span>
       <IconButton icon="share" label={words.common.share} onclick={onshare} />
       <IconButton icon="close" label={words.common.close} onclick={() => (open = false)} />
     </header>
-    {#if at > 0}<span class="side back"><IconButton icon="back" label={words.viewer.back} onclick={() => step(-1)} /></span>{/if}
-    {#if at < items.length - 1}<span class="side next"><IconButton icon="next" label={words.viewer.next} onclick={() => step(1)} /></span>{/if}
+    {#if at > 0}<span class="side back">
+        <IconButton icon="back" label={words.viewer.back} onclick={() => step(-1)} />
+      </span>{/if}
+    {#if at < items.length - 1}<span class="side next">
+        <IconButton icon="next" label={words.viewer.next} onclick={() => step(1)} />
+      </span>{/if}
     <div class="strip" bind:this={strip}>
       {#each items as each, i (i)}
         <ClipThumb kind={each.kind} length={each.length} label={each.label} on={i === at} onclick={() => step(i - at)}>
@@ -151,53 +172,189 @@
 
 <style>
   /* The viewer itself holds the focus as it opens, so no ring shows until a key or the pad moves it (as Card). */
-  .viewer:focus, .viewer:focus-visible { outline: none; }
-  .viewer { width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: var(--window-top) 0 0; border: 0; overflow: hidden; background: var(--felt-deep); color: var(--chalk); }
-  .viewer[open] { display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); }
-  .viewer::backdrop { background: var(--felt-deep); }
-  .top { grid-area: 1 / 1; display: flex; align-items: center; justify-content: flex-end; gap: var(--space-3); padding: var(--space-3) var(--space-4); }
-  .count { position: absolute; width: var(--thin-line); height: var(--thin-line); overflow: hidden; clip-path: inset(50%); }
-  .dots { display: none; }
-  .frame { grid-area: 2 / 1; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; margin-inline: var(--space-4); }
-  .picture { display: block; width: 100%; height: 100%; }
-  .picture :global(> *) { width: 100%; height: 100%; object-fit: contain; }
+  .viewer:focus,
+  .viewer:focus-visible {
+    outline: none;
+  }
+  .viewer {
+    width: 100vw;
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    padding: var(--window-top) 0 0;
+    border: 0;
+    overflow: hidden;
+    background: var(--felt-deep);
+    color: var(--chalk);
+  }
+  .viewer[open] {
+    display: grid;
+    grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
+  }
+  .viewer::backdrop {
+    background: var(--felt-deep);
+  }
+  .top {
+    grid-area: 1 / 1;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--space-3);
+    padding: var(--space-3) var(--space-4);
+  }
+  .count {
+    position: absolute;
+    width: var(--thin-line);
+    height: var(--thin-line);
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .dots {
+    display: none;
+  }
+  .frame {
+    grid-area: 2 / 1;
+    display: grid;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    place-items: center;
+    margin-inline: var(--space-4);
+  }
+  .picture {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  .picture :global(> *) {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
   /* A video's box is as big as its own shape can be there, so its buttons and its line sit on the picture. */
-  .video { --under: 0rem; container-type: size; }
+  .video {
+    --under: 0rem;
+    container-type: size;
+  }
   /* An upright video is too narrow for its buttons, line and time, so their row is as wide as the screen lets it be there. */
-  .media { --row: max(100% - 2 * var(--space-3), min(100cqw - 2 * var(--space-3), var(--viewer-row))); position: relative; width: min(100cqw, (100cqh - 2 * var(--under)) * var(--ratio)); aspect-ratio: var(--ratio); }
-  .media > :global(.clip) { min-height: 0; overflow: visible; background: none; }
-  .media :global(video) { object-fit: contain; border-radius: var(--viewer-radius); }
-  .media :global(.sound), .along { position: absolute; right: calc((100% - var(--row)) / 2); bottom: calc(var(--space-3) - var(--under)); left: calc((100% - var(--row)) / 2); }
-  .media :global(.sound > :last-child) { margin-left: auto; }
-  .along { display: grid; align-items: center; height: var(--target); margin-inline: calc(var(--target) + var(--space-3)); pointer-events: none; }
-  .side { position: absolute; top: 50%; transform: translateY(-50%); }
-  .back { left: var(--space-6); }
-  .next { right: var(--space-6); }
-  .strip { grid-area: 3 / 1; display: flex; justify-content: safe center; gap: var(--space-2); overflow-x: auto; padding: var(--space-3) var(--space-4) var(--space-4); scrollbar-width: none; }
-  .strip :global(.thumb) { flex: none; width: var(--viewer-thumb); --pg-accent: var(--pay-light); }
-  .strip :global(.thumb:not(.on, :focus-visible)) { opacity: 0.55; }
+  .media {
+    --row: max(100% - 2 * var(--space-3), min(100cqw - 2 * var(--space-3), var(--viewer-row)));
+    position: relative;
+    width: min(100cqw, (100cqh - 2 * var(--under)) * var(--ratio));
+    aspect-ratio: var(--ratio);
+  }
+  .media > :global(.clip) {
+    min-height: 0;
+    overflow: visible;
+    background: none;
+  }
+  .media :global(video) {
+    object-fit: contain;
+    border-radius: var(--viewer-radius);
+  }
+  .media :global(.sound),
+  .along {
+    position: absolute;
+    right: calc((100% - var(--row)) / 2);
+    bottom: calc(var(--space-3) - var(--under));
+    left: calc((100% - var(--row)) / 2);
+  }
+  .media :global(.sound > :last-child) {
+    margin-left: auto;
+  }
+  .along {
+    display: grid;
+    align-items: center;
+    height: var(--target);
+    margin-inline: calc(var(--target) + var(--space-3));
+    pointer-events: none;
+  }
+  .side {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+  }
+  .back {
+    left: var(--space-6);
+  }
+  .next {
+    right: var(--space-6);
+  }
+  .strip {
+    grid-area: 3 / 1;
+    display: flex;
+    justify-content: safe center;
+    gap: var(--space-2);
+    overflow-x: auto;
+    padding: var(--space-3) var(--space-4) var(--space-4);
+    scrollbar-width: none;
+  }
+  .strip :global(.thumb) {
+    flex: none;
+    width: var(--viewer-thumb);
+    --pg-accent: var(--pay-light);
+  }
+  .strip :global(.thumb:not(.on, :focus-visible)) {
+    opacity: 0.55;
+  }
   /* On an upright phone the picture goes from edge to edge, its buttons stand under it and the strip does the moving. */
   @media (max-width: 37.5rem) and (orientation: portrait) {
-    .frame { margin-inline: 0; }
-    .video { --under: 5rem; }
-    .side { display: none; }
-    .strip { justify-content: flex-start; }
+    .frame {
+      margin-inline: 0;
+    }
+    .video {
+      --under: 5rem;
+    }
+    .side {
+      display: none;
+    }
+    .strip {
+      justify-content: flex-start;
+    }
   }
   /* A computer has room for the arrows beside the picture. */
   @media (min-width: 68.75rem) and (min-height: 37.5rem) {
-    .frame { margin-inline: calc(var(--target) + var(--space-6)); }
-    .back { left: var(--space-3); }
-    .next { right: var(--space-3); }
+    .frame {
+      margin-inline: calc(var(--target) + var(--space-6));
+    }
+    .back {
+      left: var(--space-3);
+    }
+    .next {
+      right: var(--space-3);
+    }
   }
   /* Sideways there is no room for the strip: dots say where you are, and the arrows stand beside the picture. */
   @media (max-height: 31.25rem) and (orientation: landscape) {
-    .top { padding-block: var(--space-2); }
-    .frame { margin: 0 var(--target-big) var(--space-2); }
-    .strip { display: none; }
-    .back { left: var(--space-2); }
-    .next { right: var(--space-2); }
-    .dots { position: absolute; left: 50%; display: flex; gap: var(--space-2); transform: translateX(-50%); }
-    .dots i { width: var(--dot-small); height: var(--dot-small); border-radius: var(--radius-round); background: var(--quiet-line); }
-    .dots .on { background: var(--pay-light); }
+    .top {
+      padding-block: var(--space-2);
+    }
+    .frame {
+      margin: 0 var(--target-big) var(--space-2);
+    }
+    .strip {
+      display: none;
+    }
+    .back {
+      left: var(--space-2);
+    }
+    .next {
+      right: var(--space-2);
+    }
+    .dots {
+      position: absolute;
+      left: 50%;
+      display: flex;
+      gap: var(--space-2);
+      transform: translateX(-50%);
+    }
+    .dots i {
+      width: var(--dot-small);
+      height: var(--dot-small);
+      border-radius: var(--radius-round);
+      background: var(--quiet-line);
+    }
+    .dots .on {
+      background: var(--pay-light);
+    }
   }
 </style>

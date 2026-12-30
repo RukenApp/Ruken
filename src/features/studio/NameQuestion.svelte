@@ -9,7 +9,12 @@
   import { slugOf, slugProblem } from "../games/games.browser.ts";
   import { post, type Form } from "./answers.ts";
 
-  let { form = $bindable(), slug, checking = $bindable(), as = "me" }: { form: Form; slug: string; checking: string; /** Whose a new game is. */ as?: string } = $props();
+  let {
+    form = $bindable(),
+    slug,
+    checking = $bindable(),
+    as = "me",
+  }: { form: Form; slug: string; checking: string; /** Whose a new game is. */ as?: string } = $props();
   const { questions: q, studio: w } = pickMakerWords(getWords().locale);
   let custom = $state(untrack(() => !!slug));
   let suggestion = $state("");
@@ -33,7 +38,12 @@
     const { signal } = controller;
     const timer = setTimeout(async () => {
       try {
-        const result = await post<{ slug: string }>("/api/make/new?as=" + as, { check: true, slug: value }, w.failed, signal);
+        const result = await post<{ slug: string }>(
+          "/api/make/new?as=" + as,
+          { check: true, slug: value },
+          w.failed,
+          signal,
+        );
         if (signal.aborted) return;
         checking = result.slug === value ? "free" : "taken";
         if (result.slug !== value) suggestion = result.slug;
@@ -43,22 +53,51 @@
         issue = e instanceof Error ? e.message : w.failed;
       }
     }, 200);
-    return () => { clearTimeout(timer); controller.abort(); };
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
   });
 </script>
 
-<TextField label={w.name} bind:value={() => form.name, value => {
-  form.name = value;
-  if (!custom) form.slug = slugOf(value) ?? (value.trim() ? "game" : "");
-}} hint={w.letters([...form.name].length, 60)} />
+<TextField
+  label={w.name}
+  bind:value={
+    () => form.name,
+    value => {
+      form.name = value;
+      if (!custom) form.slug = slugOf(value) ?? (value.trim() ? "game" : "");
+    }
+  }
+  hint={w.letters([...form.name].length, 60)}
+/>
 <div class="group" aria-live="polite">
   {#if form.draft}
-    <TextField label={w.slug} bind:value={() => form.slug, value => { custom = true; form.slug = value; }} hint={w.pageAddress(form.slug)} />
+    <TextField
+      label={w.slug}
+      bind:value={
+        () => form.slug,
+        value => {
+          custom = true;
+          form.slug = value;
+        }
+      }
+      hint={w.pageAddress(form.slug)}
+    />
     {#if issue}<FieldError text={issue} />
     {:else if suggestion}
-      <Button variant="quiet" onclick={() => { custom = true; form.slug = suggestion; }}>{q.taken(form.slug, suggestion)}</Button>
+      <Button
+        variant="quiet"
+        onclick={() => {
+          custom = true;
+          form.slug = suggestion;
+        }}
+      >
+        {q.taken(form.slug, suggestion)}
+      </Button>
     {:else if checking}<strong>{checking === "free" ? q.free : w.checking}</strong>{/if}
   {:else}
-    <strong>{w.pageAddress(slug)}</strong><p>{q.fixed}</p>
+    <strong>{w.pageAddress(slug)}</strong>
+    <p>{q.fixed}</p>
   {/if}
 </div>

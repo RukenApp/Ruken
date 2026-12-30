@@ -7,9 +7,10 @@ import { createServer, type Socket } from "node:net";
 
 const [portWord, ...command] = process.argv.slice(2);
 const port = Number(portWord);
-if (!Number.isInteger(port) || command.length === 0) throw new Error("Give the port to listen on, then the command to run.");
+if (!Number.isInteger(port) || command.length === 0)
+  throw new Error("Give the port to listen on, then the command to run.");
 const held: Socket[] = [];
-const server = createServer((socket) => {
+const server = createServer(socket => {
   held.push(socket);
   socket.on("error", () => {});
 }).listen(port, "127.0.0.1", () => {
@@ -17,7 +18,7 @@ const server = createServer((socket) => {
   const stop = () => app.kill("SIGTERM");
   process.on("SIGTERM", stop);
   process.on("SIGINT", stop);
-  app.on("exit", (code) => {
+  app.on("exit", code => {
     for (const socket of held) socket.destroy();
     server.close();
     process.exit(code ?? 0);

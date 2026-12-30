@@ -17,7 +17,7 @@ function later<T>() {
   return { promise, settle, fail };
 }
 
-const tick = () => new Promise((done) => setTimeout(done, 0));
+const tick = () => new Promise(done => setTimeout(done, 0));
 
 describe("startLoad", () => {
   it("is ready when the fetch brings something, and empty when it brings nothing", async () => {
@@ -73,7 +73,7 @@ describe("startCommand", () => {
     const yes = later<boolean>();
     const sent: string[] = [];
     let n = 0;
-    const save = startCommand((id) => (sent.push(id), yes.promise), { newId: () => `id-${++n}` });
+    const save = startCommand(id => (sent.push(id), yes.promise), { newId: () => `id-${++n}` });
     save.tap();
     expect(save.machine.state).toBe("sending");
     await tick();
@@ -89,7 +89,7 @@ describe("startCommand", () => {
     const sent: string[] = [];
     let call = 0;
     let n = 0;
-    const save = startCommand((id) => (sent.push(id), answers[call++]!.promise), { newId: () => `id-${++n}` });
+    const save = startCommand(id => (sent.push(id), answers[call++]!.promise), { newId: () => `id-${++n}` });
     save.tap();
     answers[0]!.settle(false);
     await tick();
@@ -103,7 +103,7 @@ describe("startCommand", () => {
 
   it("asks to sign in first when signed out, and sends nothing", () => {
     const sent: string[] = [];
-    const save = startCommand((id) => (sent.push(id), Promise.resolve(true)), { signedIn: () => false });
+    const save = startCommand(id => (sent.push(id), Promise.resolve(true)), { signedIn: () => false });
     save.tap();
     expect(save.machine.state).toBe("askSignIn");
     expect(sent).toEqual([]);
@@ -112,9 +112,9 @@ describe("startCommand", () => {
   it("leaving mid-request: the save still goes to the server, and the gone screen hears neither done nor failed", async () => {
     const yes = later<boolean>();
     const sent: string[] = [];
-    const save = startCommand((id) => (sent.push(id), yes.promise), { newId: () => "kept" });
+    const save = startCommand(id => (sent.push(id), yes.promise), { newId: () => "kept" });
     const seen: string[] = [];
-    save.machine.subscribe((state) => seen.push(state));
+    save.machine.subscribe(state => seen.push(state));
     save.tap();
     save.leave();
     yes.settle(true);
@@ -129,7 +129,7 @@ describe("startCommand", () => {
     const answers = [later<boolean>(), later<boolean>()];
     const sent: string[] = [];
     let call = 0;
-    const save = startCommand((id) => (sent.push(id), answers[call++]!.promise), { newId: () => "kept", clock });
+    const save = startCommand(id => (sent.push(id), answers[call++]!.promise), { newId: () => "kept", clock });
     save.tap();
     clock.advance(WAIT_BUDGET_MS - 1);
     expect(save.machine.state).toBe("sending");
@@ -170,7 +170,8 @@ describe("waitOrLeave, in a browser without AbortSignal.any", () => {
   }
 
   it("stops when the screen goes", () => {
-    const screen = new AbortController(), { signal } = make(screen.signal);
+    const screen = new AbortController(),
+      { signal } = make(screen.signal);
     expect(signal.aborted).toBe(false);
     screen.abort("gone");
     expect(signal).toMatchObject({ aborted: true, reason: "gone" });

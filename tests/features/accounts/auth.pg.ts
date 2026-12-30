@@ -1,10 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, spyOn } from "bun:test";
-import {
-  createAuth,
-  PUBLIC_ROUTE_HEADER,
-  sessionInfo,
-  type Auth,
-} from "../../../src/features/accounts/auth.ts";
+import { createAuth, PUBLIC_ROUTE_HEADER, sessionInfo, type Auth } from "../../../src/features/accounts/auth.ts";
 let hasMoney = false;
 import { cookiePolicy, WELCOME_BACK_COOKIE } from "../../../src/features/accounts/cookies.ts";
 
@@ -78,7 +73,7 @@ beforeAll(async () => {
     texter,
     cookies,
     clock,
-    log: (line) => logged.push(line),
+    log: line => logged.push(line),
     runInBackground,
   });
 });
@@ -123,7 +118,7 @@ async function post(
 function cookieHeaderFrom(response: Response): string {
   return response.headers
     .getSetCookie()
-    .map((line) => line.split(";")[0] ?? "")
+    .map(line => line.split(";")[0] ?? "")
     .join("; ");
 }
 
@@ -153,8 +148,8 @@ async function accountWith(
   return user.id;
 }
 
-const codesTo = (number: string) => texter.codes.filter((code) => code.to === number);
-const textsTo = (number: string) => texter.sent.filter((text) => text.to === number);
+const codesTo = (number: string) => texter.codes.filter(code => code.to === number);
+const textsTo = (number: string) => texter.sent.filter(text => text.to === number);
 
 beforeEach(() => {
   // A site that has not told us about money yet counts every account as having some; these tests mean the plain case.
@@ -195,7 +190,7 @@ describe("what the public /api/auth route lets through", () => {
     "/send-verification-email",
     "/change-email",
     "/update-user",
-  ])("answers 404 for %s, so a code never signs anyone in from outside", async (path) => {
+  ])("answers 404 for %s, so a code never signs anyone in from outside", async path => {
     expect((await forwarded(path)).status).toBe(404);
   });
 
@@ -259,25 +254,45 @@ describe("a code to sign up", () => {
     for (const phoneNumber of ["3125551234", "+1312", "+1 312 555 1234", "", "abc"]) {
       expect((await post("/phone-number/send-otp", { phoneNumber })).status).toBe(400);
     }
-    expect(texter.codes.filter((code) => !code.to.startsWith("+13125"))).toEqual([]);
+    expect(texter.codes.filter(code => !code.to.startsWith("+13125"))).toEqual([]);
   });
 
   it("texts in the language the person picked, else in the one of the page that asked", async () => {
     spoken.push("zz", "yy");
-    const worded = (locale: string) => ({ ...messages, locale, already: { ...messages.already, body: (site: string) => `Ruken: ${locale} ${site}` } });
+    const worded = (locale: string) => ({
+      ...messages,
+      locale,
+      already: { ...messages.already, body: (site: string) => `Ruken: ${locale} ${site}` },
+    });
     addWords({ "./messages/zz.ts": worded("zz"), "./messages/yy.ts": worded("yy") });
     const zz = createAuth({
-      prisma: db(), hasMoney: async () => false, secret: SECRET, production: true, baseURL: ORIGIN, mailer: capture, texter, cookies, clock,
-      log: (line) => logged.push(line), runInBackground, language: "yy",
+      prisma: db(),
+      hasMoney: async () => false,
+      secret: SECRET,
+      production: true,
+      baseURL: ORIGIN,
+      mailer: capture,
+      texter,
+      cookies,
+      clock,
+      log: line => logged.push(line),
+      runInBackground,
+      language: "yy",
     });
     try {
-      const picked = nextNumber(), none = nextNumber();
+      const picked = nextNumber(),
+        none = nextNumber();
       const id = await accountWith(picked);
       await accountWith(none);
       await db().user.update({ where: { id }, data: { language: "zz" } });
       for (const phoneNumber of [picked, none]) await post("/phone-number/send-otp", { phoneNumber }, { auth: zz });
-      expect([textsTo(picked), textsTo(none)].map(texts => texts.map(({ body }) => body))).toEqual([[`Ruken: zz ${ORIGIN}`], [`Ruken: yy ${ORIGIN}`]]);
-    } finally { spoken.splice(1); }
+      expect([textsTo(picked), textsTo(none)].map(texts => texts.map(({ body }) => body))).toEqual([
+        [`Ruken: zz ${ORIGIN}`],
+        [`Ruken: yy ${ORIGIN}`],
+      ]);
+    } finally {
+      spoken.splice(1);
+    }
   });
 
   it("sends a number that has an account no code, one text that says so, and writes the same row", async () => {
@@ -294,8 +309,7 @@ describe("a code to sign up", () => {
     expect(textsTo(taken)).toEqual([{ to: taken, line: "account", body: messages.already.body(ORIGIN) }]);
     expect(codesTo(free)).toHaveLength(1);
     // Both leave a code for better-auth to check, so the form can check a typed code the same way for both.
-    for (const identifier of [taken, free])
-      expect(await db().verification.count({ where: { identifier } })).toBe(1);
+    for (const identifier of [taken, free]) expect(await db().verification.count({ where: { identifier } })).toBe(1);
   });
 
   it("makes the account, with a session and a cookie a script cannot read, when the code is typed", async () => {
@@ -340,7 +354,7 @@ describe("a code to sign up", () => {
     await post("/phone-number/send-otp", { phoneNumber: number });
     clock.advance(31_000);
     await post("/phone-number/send-otp", { phoneNumber: number });
-    const [older, newer] = codesTo(number).map((entry) => entry.code);
+    const [older, newer] = codesTo(number).map(entry => entry.code);
 
     expect(codesTo(number)).toHaveLength(2);
     if (older === newer) return; // one in a million, and then neither tells the other apart
@@ -411,23 +425,19 @@ describe("sign-in with a phone number and a password", () => {
     const statuses: number[] = [];
     for (let attempt = 0; attempt < 6; attempt += 1)
       statuses.push(
-        (await post("/sign-in/phone-number", { phoneNumber: number, password: "wrong horse!" }, { ip }))
-          .status,
+        (await post("/sign-in/phone-number", { phoneNumber: number, password: "wrong horse!" }, { ip })).status,
       );
 
     expect(statuses).toEqual([401, 401, 401, 401, 401, 429]);
     // Another number from the same client, and the same number from another client, still get an answer.
     expect(
-      (await post("/sign-in/phone-number", { phoneNumber: nextNumber(), password: "wrong horse!" }, { ip }))
-        .status,
+      (await post("/sign-in/phone-number", { phoneNumber: nextNumber(), password: "wrong horse!" }, { ip })).status,
     ).toBe(401);
-    expect(
-      (await post("/sign-in/phone-number", { phoneNumber: number, password: "wrong horse!" })).status,
-    ).toBe(401);
+    expect((await post("/sign-in/phone-number", { phoneNumber: number, password: "wrong horse!" })).status).toBe(401);
     // The counter is kept under the keyed hash of the number, never the number itself.
-    const keys = (
-      await db().rateLimit.findMany({ where: { key: { contains: ip } }, select: { key: true } })
-    ).map((row) => row.key);
+    const keys = (await db().rateLimit.findMany({ where: { key: { contains: ip } }, select: { key: true } })).map(
+      row => row.key,
+    );
     expect(keys.join("\n")).not.toContain(number.slice(2));
   });
 
@@ -436,11 +446,10 @@ describe("sign-in with a phone number and a password", () => {
     const statuses: number[] = [];
     for (let attempt = 0; attempt < 31; attempt += 1)
       statuses.push(
-        (await post("/sign-in/phone-number", { phoneNumber: nextNumber(), password: "wrong horse!" }, { ip }))
-          .status,
+        (await post("/sign-in/phone-number", { phoneNumber: nextNumber(), password: "wrong horse!" }, { ip })).status,
       );
 
-    expect(statuses.slice(0, 30).every((status) => status === 401)).toBe(true);
+    expect(statuses.slice(0, 30).every(status => status === 401)).toBe(true);
     expect(statuses[30]).toBe(429);
     // Each of the 30 checks a password, which is slow on purpose, and a busy computer needs more than five seconds for them.
   }, 30_000);
@@ -462,7 +471,7 @@ describe("the counters better-auth and our own limits share", () => {
     const ip = nextIp();
     const old = ["api:test:over", `${ip}|/get-session`];
     const lastRequest = BigInt(now - day.windowMs - fiveMinutes);
-    await db().rateLimit.createMany({ data: old.map((key) => ({ key, count: 1, lastRequest })) });
+    await db().rateLimit.createMany({ data: old.map(key => ({ key, count: 1, lastRequest })) });
 
     // better-auth clears old rows when a window of its own has ended and the client comes back.
     expect((await ok(ip)).status).toBe(200);
@@ -507,7 +516,7 @@ describe("session cookie on https", () => {
     httpsAuth = createAuth({
       prisma: db(),
       secret: SECRET,
-    production: true,
+      production: true,
       baseURL: HTTPS_ORIGIN,
       mailer: { send: () => Promise.resolve(true) },
       texter: createCaptureTexter(),
@@ -533,13 +542,10 @@ describe("session cookie on https", () => {
     );
 
     expect(response.status).toBe(200);
-    const sessionLines = response.headers
-      .getSetCookie()
-      .filter((line) => line.startsWith("__Host-rk_session="));
+    const sessionLines = response.headers.getSetCookie().filter(line => line.startsWith("__Host-rk_session="));
     expect(sessionLines).toHaveLength(1);
     expect(sessionLines[0]).toMatch(sessionLine);
   });
-
 });
 
 describe("forgot password", () => {
@@ -578,12 +584,10 @@ describe("forgot password", () => {
     expect((await finish(number, code)).status).toBe(200);
 
     expect(await sessionInfo(theAuth(), new Headers({ cookie }))).toBeNull();
-    expect((await post("/sign-in/phone-number", { phoneNumber: number, password: PASSWORD })).status).toBe(
-      401,
+    expect((await post("/sign-in/phone-number", { phoneNumber: number, password: PASSWORD })).status).toBe(401);
+    expect((await post("/sign-in/phone-number", { phoneNumber: number, password: "a brand new horse" })).status).toBe(
+      200,
     );
-    expect(
-      (await post("/sign-in/phone-number", { phoneNumber: number, password: "a brand new horse" })).status,
-    ).toBe(200);
     expect(textsTo(number)).toEqual([{ to: number, line: "account", body: messages.passwordChanged.body(ORIGIN) }]);
     // The code works once.
     expect((await finish(number, code, "yet another horse")).status).toBe(400);
@@ -603,9 +607,7 @@ describe("forgot password", () => {
     await request(number);
     const wrong = await finish(number, "000000");
     expect(wrong.status).toBe(400);
-    expect(
-      await db().rateLimit.count({ where: { key: { startsWith: "api:auth:wrong-code:" } } }),
-    ).toBeGreaterThan(0);
+    expect(await db().rateLimit.count({ where: { key: { startsWith: "api:auth:wrong-code:" } } })).toBeGreaterThan(0);
   });
 
   it("refuses a new password that is too short or too long", async () => {
@@ -614,9 +616,7 @@ describe("forgot password", () => {
       await accountWith(number);
       await request(number);
       expect((await finish(number, codesTo(number)[0]?.code ?? "", newPassword)).status).toBe(400);
-      expect((await post("/sign-in/phone-number", { phoneNumber: number, password: PASSWORD })).status).toBe(
-        200,
-      );
+      expect((await post("/sign-in/phone-number", { phoneNumber: number, password: PASSWORD })).status).toBe(200);
     }
   });
 
@@ -660,7 +660,7 @@ describe("forgot password", () => {
     await request(number);
 
     expect(codesTo(number)).toEqual([]);
-    expect(mail.map((message) => message.to)).toEqual(["pay@example.test"]);
+    expect(mail.map(message => message.to)).toEqual(["pay@example.test"]);
   });
 
   it("logs a code that could not be sent by Twilio's code only, never the number", async () => {
@@ -669,7 +669,7 @@ describe("forgot password", () => {
     const failing = createAuth({
       prisma: db(),
       secret: SECRET,
-    production: true,
+      production: true,
       baseURL: ORIGIN,
       mailer: capture,
       texter: {
@@ -678,7 +678,7 @@ describe("forgot password", () => {
       },
       cookies,
       clock,
-      log: (line) => logged.push(line),
+      log: line => logged.push(line),
       runInBackground,
     });
     logged.length = 0;
@@ -702,7 +702,7 @@ describe("account sign-in pause", () => {
   beforeAll(() => {
     const failing: Texter = {
       ...pauseTexter,
-      send: (message) => {
+      send: message => {
         // As Twilio fails a send it will not make: its status and its code, never the number.
         if (textFails) return Promise.reject(new TextError(400, 21610));
         return pauseTexter.send(message);
@@ -711,13 +711,13 @@ describe("account sign-in pause", () => {
     pauseAuth = createAuth({
       prisma: db(),
       secret: SECRET,
-    production: true,
+      production: true,
       baseURL: ORIGIN,
       mailer: capture,
       texter: failing,
       cookies,
       clock: pauseClock,
-      log: (line) => pauseLog.push(line),
+      log: line => pauseLog.push(line),
       runInBackground,
     });
   });
@@ -733,12 +733,11 @@ describe("account sign-in pause", () => {
   }
 
   async function failTimes(number: string, count: number): Promise<void> {
-    for (let index = 0; index < count; index += 1)
-      expect((await signIn(number, "wrong horse")).status).toBe(401);
+    for (let index = 0; index < count; index += 1) expect((await signIn(number, "wrong horse")).status).toBe(401);
   }
 
   const noticesTo = (number: string) =>
-    pauseTexter.sent.filter((text) => text.to === number && text.body === messages.signInPaused.body(ORIGIN));
+    pauseTexter.sent.filter(text => text.to === number && text.body === messages.signInPaused.body(ORIGIN));
 
   it("refuses the right password too, for an hour, after ten wrong ones", async () => {
     const number = await accountWithPassword();
@@ -775,11 +774,26 @@ describe("account sign-in pause", () => {
     const known = await accountWithPassword();
     for (const number of [known, nextNumber()]) {
       // The site builds its auth again for each request, so nothing made for an earlier one is there to use.
-      const fresh = createAuth({ prisma: db(), secret: SECRET, production: true, baseURL: ORIGIN, mailer: capture, texter,
-        cookies, clock: pauseClock, log: () => {}, runInBackground });
+      const fresh = createAuth({
+        prisma: db(),
+        secret: SECRET,
+        production: true,
+        baseURL: ORIGIN,
+        mailer: capture,
+        texter,
+        cookies,
+        clock: pauseClock,
+        log: () => {},
+        runInBackground,
+      });
       const { password } = await fresh.$context;
-      const hash = spyOn(password, "hash"), verify = spyOn(password, "verify");
-      const answer = await post("/sign-in/phone-number", { phoneNumber: number, password: "wrong horse" }, { auth: fresh });
+      const hash = spyOn(password, "hash"),
+        verify = spyOn(password, "verify");
+      const answer = await post(
+        "/sign-in/phone-number",
+        { phoneNumber: number, password: "wrong horse" },
+        { auth: fresh },
+      );
       expect(answer.status).toBe(401);
       expect([verify.mock.calls.length, hash.mock.calls.length]).toEqual([1, 0]);
     }
@@ -820,17 +834,16 @@ describe("account sign-in pause", () => {
     await failTimes(number, SIGN_IN_FAILURE_LIMIT);
 
     expect(
-      (await post("/phone-number/request-password-reset", { phoneNumber: number }, { auth: thePauseAuth() }))
-        .status,
+      (await post("/phone-number/request-password-reset", { phoneNumber: number }, { auth: thePauseAuth() })).status,
     ).toBe(200);
-    expect(pauseTexter.codes.filter((code) => code.to === number)).toHaveLength(1);
+    expect(pauseTexter.codes.filter(code => code.to === number)).toHaveLength(1);
   });
 
   it("is lifted by a finished password reset", async () => {
     const number = await accountWithPassword();
     await failTimes(number, SIGN_IN_FAILURE_LIMIT);
     await post("/phone-number/request-password-reset", { phoneNumber: number }, { auth: thePauseAuth() });
-    const otp = pauseTexter.codes.filter((code) => code.to === number)[0]?.code ?? "";
+    const otp = pauseTexter.codes.filter(code => code.to === number)[0]?.code ?? "";
 
     expect(
       (
@@ -859,7 +872,7 @@ describe("account sign-in pause", () => {
     expect(noticesTo(number)[0]?.line).toBe("account");
     await signIn(number, PASSWORD);
     expect(noticesTo(number)).toHaveLength(1);
-    expect(pauseTexter.sent.filter((text) => text.to === stranger)).toHaveLength(0);
+    expect(pauseTexter.sent.filter(text => text.to === stranger)).toHaveLength(0);
   });
 
   it("still answers a wrong password the usual way when the notice cannot be sent, and logs it by its code", async () => {
@@ -869,7 +882,7 @@ describe("account sign-in pause", () => {
     try {
       expect((await signIn(number, "wrong horse")).status).toBe(401);
       await settleBackground();
-    expect(pauseLog).toContain("sign-in pause notice not sent: TWILIO 400 21610");
+      expect(pauseLog).toContain("sign-in pause notice not sent: TWILIO 400 21610");
     } finally {
       textFails = false;
     }
@@ -884,17 +897,10 @@ describe("account sign-in pause", () => {
       await post("/sign-in/phone-number", { password: "wrong horse" }, { auth: thePauseAuth() });
       // A body better-auth refuses (400) was counted before the check and is given back after it.
       expect(
-        (
-          await post(
-            "/sign-in/phone-number",
-            { phoneNumber: "not a number", password: "x" },
-            { auth: thePauseAuth() },
-          )
-        ).status,
+        (await post("/sign-in/phone-number", { phoneNumber: "not a number", password: "x" }, { auth: thePauseAuth() }))
+          .status,
       ).toBe(400);
-      expect(
-        (await post("/sign-in/phone-number", { phoneNumber: number }, { auth: thePauseAuth() })).status,
-      ).toBe(400);
+      expect((await post("/sign-in/phone-number", { phoneNumber: number }, { auth: thePauseAuth() })).status).toBe(400);
     }
 
     expect((await signIn(number, PASSWORD)).status).toBe(200);
@@ -904,10 +910,10 @@ describe("account sign-in pause", () => {
     const number = await accountWithPassword();
 
     const answers = await Promise.all(Array.from({ length: 30 }, () => signIn(number, "wrong horse")));
-    const statuses = answers.map((answer) => answer.status);
+    const statuses = answers.map(answer => answer.status);
 
-    expect(statuses.filter((status) => status === 401)).toHaveLength(SIGN_IN_FAILURE_LIMIT);
-    expect(statuses.filter((status) => status === 429)).toHaveLength(30 - SIGN_IN_FAILURE_LIMIT);
+    expect(statuses.filter(status => status === 401)).toHaveLength(SIGN_IN_FAILURE_LIMIT);
+    expect(statuses.filter(status => status === 429)).toHaveLength(30 - SIGN_IN_FAILURE_LIMIT);
     expect((await signIn(number, PASSWORD)).status).toBe(429);
   });
 
@@ -916,7 +922,7 @@ describe("account sign-in pause", () => {
     const signedIn = await signIn(number, PASSWORD);
     const cookie = cookieHeaderFrom(signedIn);
     await post("/phone-number/request-password-reset", { phoneNumber: number }, { auth: thePauseAuth() });
-    const otp = pauseTexter.codes.filter((code) => code.to === number)[0]?.code ?? "";
+    const otp = pauseTexter.codes.filter(code => code.to === number)[0]?.code ?? "";
 
     textFails = true;
     try {
@@ -944,12 +950,21 @@ describe("account sign-in pause", () => {
     await db().computerKey.create({
       data: { userId, name: "Dana's MacBook", keyHash: `hash-${userId}-${crypto.randomUUID()}` },
     });
-    await db().helperKey.create({ data: { userId, makerId: userId, name: "A script", keyHash: `helper-${crypto.randomUUID()}`, role: "owner", createdAt: new Date() } });
+    await db().helperKey.create({
+      data: {
+        userId,
+        makerId: userId,
+        name: "A script",
+        keyHash: `helper-${crypto.randomUUID()}`,
+        role: "owner",
+        createdAt: new Date(),
+      },
+    });
   }
 
   async function resetPassword(number: string, withAuth: Auth): Promise<number> {
     await post("/phone-number/request-password-reset", { phoneNumber: number }, { auth: withAuth });
-    const otp = pauseTexter.codes.filter((code) => code.to === number).at(-1)?.code ?? "";
+    const otp = pauseTexter.codes.filter(code => code.to === number).at(-1)?.code ?? "";
     return (
       await post(
         "/phone-number/reset-password",
@@ -984,13 +999,13 @@ describe("account sign-in pause", () => {
     const breaking = createAuth({
       prisma: failing,
       secret: SECRET,
-    production: true,
+      production: true,
       baseURL: ORIGIN,
       mailer: capture,
       texter: pauseTexter,
       cookies,
       clock: pauseClock,
-      log: (line) => pauseLog.push(line),
+      log: line => pauseLog.push(line),
       runInBackground,
     });
     expect(await resetPassword(number, breaking)).toBe(200);
@@ -1020,7 +1035,7 @@ describe("signing in while a deletion waits", () => {
   }
 
   const setsWelcomeBack = (response: Response) =>
-    response.headers.getSetCookie().some((line) => line.startsWith(`${WELCOME_BACK_COOKIE}=1;`));
+    response.headers.getSetCookie().some(line => line.startsWith(`${WELCOME_BACK_COOKIE}=1;`));
 
   it("restores the account within the 14 days and flags the welcome back", async () => {
     const { number, userId } = await deletingAccount(7);
@@ -1037,9 +1052,7 @@ describe("signing in while a deletion waits", () => {
     const { number } = await deletingAccount(7);
     const response = await post("/sign-in/phone-number", { phoneNumber: number, password: PASSWORD });
 
-    const line = response.headers
-      .getSetCookie()
-      .find((setCookie) => setCookie.startsWith(`${WELCOME_BACK_COOKIE}=`));
+    const line = response.headers.getSetCookie().find(setCookie => setCookie.startsWith(`${WELCOME_BACK_COOKIE}=`));
     expect(line).toMatch(/Max-Age=300/);
     expect(line).toMatch(/Path=\//);
     expect(line).toMatch(/HttpOnly/i);
@@ -1072,7 +1085,7 @@ describe("texts after the answer", () => {
     const stuckAuth = createAuth({
       prisma: db(),
       secret: SECRET,
-    production: true,
+      production: true,
       baseURL: ORIGIN,
       mailer: capture,
       texter: { ...stuck, send: never, sendCode: never },
@@ -1081,7 +1094,7 @@ describe("texts after the answer", () => {
     const taken = nextNumber();
     await accountWith(taken);
 
-    const timeout = new Promise<"timed out">((resolve) =>
+    const timeout = new Promise<"timed out">(resolve =>
       setTimeout(() => {
         resolve("timed out");
       }, 5_000),
@@ -1111,11 +1124,13 @@ describe("texts after the answer", () => {
     const defaultAuth = createAuth({
       prisma: db(),
       secret: SECRET,
-    production: true,
+      production: true,
       baseURL: ORIGIN,
       mailer: capture,
       texter: own,
-      runInBackground: (task) => { kept.push(task()); },
+      runInBackground: task => {
+        kept.push(task());
+      },
       cookies,
     });
     const number = nextNumber();
@@ -1130,7 +1145,7 @@ describe("texts after the answer", () => {
 
     expect(kept).toHaveLength(1);
     await Promise.all(kept);
-    expect(own.codes.map((code) => code.to)).toEqual([number]);
+    expect(own.codes.map(code => code.to)).toEqual([number]);
   });
 });
 
@@ -1155,9 +1170,7 @@ describe("sessionInfo", () => {
     });
 
     const info = await sessionInfo(theAuth(), new Headers({ cookie }));
-    const refreshed = (info?.setCookies ?? []).find((line) =>
-      line.startsWith(`${cookies.sessionCookieName}=`),
-    );
+    const refreshed = (info?.setCookies ?? []).find(line => line.startsWith(`${cookies.sessionCookieName}=`));
     expect(refreshed).toMatch(/Max-Age=2592000/);
   });
 });

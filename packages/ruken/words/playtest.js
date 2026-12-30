@@ -7,5 +7,6 @@ export const playtest = {
   tryUsage: `${PREFIX} try <game>`,
   /** @param {string} until */
   until: until => `It works until ${new Date(until).toLocaleDateString("en-US", { dateStyle: "long" })}.`,
-  waiting: "Asking", playing: "Playing",
+  waiting: "Asking",
+  playing: "Playing",
 };

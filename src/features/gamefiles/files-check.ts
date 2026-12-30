@@ -28,7 +28,10 @@ export function safePath(raw: string) {
 export function checkGameFiles(files: readonly PulledFile[], indexHtml: string | null) {
   // Whoever asked reads it in their language. What the game keeps is in English, and `refusalFor` says it to whoever reads it there.
   const refuse = (say: (words: MakerWordsShape["gameFiles"], language: string) => string) => {
-    const [problem, kept] = [asked(), "en"].map(language => say(pickMakerWords(language).gameFiles, language)) as [string, string];
+    const [problem, kept] = [asked(), "en"].map(language => say(pickMakerWords(language).gameFiles, language)) as [
+      string,
+      string,
+    ];
     return { ok: false as const, problem, kept };
   };
   if (!files.length) return refuse(w => w.noFolder);
@@ -43,12 +46,14 @@ export function checkGameFiles(files: readonly PulledFile[], indexHtml: string |
     if (!name || names.has(name)) return refuse(w => w.name(file.path.replaceAll("\0", "�")));
     names.add(name);
   }
-  if (files.length > MAX_GAME_FILES) return refuse((w, language) => w.count(count(files.length, language), count(MAX_GAME_FILES, language)));
+  if (files.length > MAX_GAME_FILES)
+    return refuse((w, language) => w.count(count(files.length, language), count(MAX_GAME_FILES, language)));
   const most = files.some(file => isUnrealEngine(file.path)) ? MAX_UNREAL_FILE_BYTES : MAX_FILE_BYTES;
   const big = files.find(file => file.size > most);
   if (big) return refuse((w, language) => w.size(big.path, megabytes(big.size, language), megabytes(most, language)));
   const totalBytes = files.reduce((sum, file) => sum + file.size, 0);
-  if (totalBytes > MAX_GAME_BYTES) return refuse((w, language) => w.total(megabytes(totalBytes, language), megabytes(MAX_GAME_BYTES, language)));
+  if (totalBytes > MAX_GAME_BYTES)
+    return refuse((w, language) => w.total(megabytes(totalBytes, language), megabytes(MAX_GAME_BYTES, language)));
   const slash = /\b(?:src|href)\s*=\s*["'](\/(?!\/)[^"'\s>]+)["']/i.exec(indexHtml)?.[1];
   if (slash) return refuse(w => w.slash(slash));
   return { ok: true as const, fileCount: files.length, totalBytes };
@@ -60,20 +65,32 @@ const MARKS = ["\uE000", "\uE001", "\uE002"];
 
 /** Why a game's files were refused, which it keeps in English, as whoever asked reads it. A sentence we don't know stays as it is. */
 export function refusalFor(kept: string) {
-  const english = pickMakerWords("en"), theirs = pickMakerWords(asked());
+  const english = pickMakerWords("en"),
+    theirs = pickMakerWords(asked());
   if (kept === english.questions.noPull) return theirs.questions.noPull;
   for (const which of REFUSALS) {
-    const say = english.gameFiles[which] as string | ((...said: string[]) => string), theirWords = theirs.gameFiles[which] as typeof say;
+    const say = english.gameFiles[which] as string | ((...said: string[]) => string),
+      theirWords = theirs.gameFiles[which] as typeof say;
     if (typeof say === "string" || typeof theirWords === "string") {
       if (kept === say) return theirs.gameFiles[which] as string;
       continue;
     }
     // Only this one says a path again without its first letter.
-    const start = which === "slash" ? "/" : "", shape = say(...MARKS.map(mark => start + mark)).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const parts = MARKS.reduce((all, mark, n) => all.replace(mark, `(?<said${n}>.+)`).replaceAll(mark, `\\k<said${n}>`), shape);
+    const start = which === "slash" ? "/" : "",
+      shape = say(...MARKS.map(mark => start + mark)).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const parts = MARKS.reduce(
+      (all, mark, n) => all.replace(mark, `(?<said${n}>.+)`).replaceAll(mark, `\\k<said${n}>`),
+      shape,
+    );
     const said = new RegExp(`^${parts}$`, "su").exec(kept)?.groups;
-    if (said) return theirWords(...Object.values(said).map((one, n) => which === "count" || which === "total" || which === "size" && n
-      ? one.replace(/^[\d,]+/, number => count(+number.replaceAll(",", ""))) : start + one));
+    if (said)
+      return theirWords(
+        ...Object.values(said).map((one, n) =>
+          which === "count" || which === "total" || (which === "size" && n)
+            ? one.replace(/^[\d,]+/, number => count(+number.replaceAll(",", "")))
+            : start + one,
+        ),
+      );
   }
   return kept;
 }

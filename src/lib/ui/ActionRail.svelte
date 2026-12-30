@@ -38,8 +38,15 @@
 
 <div class="rail over-clip" data-state={failed ? `failed-${failed}` : "rest"}>
   {#if remove}
-    <button type="button" class="item extra" data-action="remove" aria-label={remove.label}
-      aria-busy={remove.busy} aria-disabled={remove.busy} onclick={remove.onclick}>
+    <button
+      type="button"
+      class="item extra"
+      data-action="remove"
+      aria-label={remove.label}
+      aria-busy={remove.busy}
+      aria-disabled={remove.busy}
+      onclick={remove.onclick}
+    >
       <span class="round rk-glass"><Icon name="close" /></span><span class="count">{remove.text}</span>
     </button>
   {/if}
@@ -64,46 +71,115 @@
     </button>
   {/each}
   {#if sound}
-    <button class="item extra" type="button" aria-label={words.feed.settings + " · " + words.feed.taste} onclick={() => onaction?.("more")}
-      ><span class="round rk-glass"><Icon name="taste" /></span><span class="count">{words.feed.settings}</span></button
+    <button
+      class="item extra"
+      type="button"
+      aria-label={words.feed.settings + " · " + words.feed.taste}
+      onclick={() => onaction?.("more")}
     >
+      <span class="round rk-glass"><Icon name="taste" /></span><span class="count">{words.feed.settings}</span>
+    </button>
     <span class="item extra">{@render sound()}<span class="count">{words.feed.sound}</span></span>
   {/if}
 </div>
+
 <style>
   @media (orientation: landscape) and (31.25rem < height <= 35rem) {
-    .rail:has([data-action="remove"]) { --feed-round: var(--feed-round-compact); --feed-rail-gap: var(--thin-line); }
+    .rail:has([data-action="remove"]) {
+      --feed-round: var(--feed-round-compact);
+      --feed-rail-gap: var(--thin-line);
+    }
   }
-  .rail { display: flex; flex-direction: column; gap: var(--space-3); align-items: center; }
-  .item { display: flex; flex-direction: column; align-items: center; gap: var(--space-1); padding: 0; border: 0; background: none; color: var(--chalk); cursor: pointer; }
-  .round { display: grid; place-items: center; width: var(--target); height: var(--target); border-radius: var(--radius-round); }
-  .on[data-action="like"] .round { color: var(--pip); }
-  .on[data-action="repost"] { color: var(--pay-light); }
-  .item[aria-busy="true"] .round { opacity: .65; }
-  .count { background: var(--count-fill); padding: var(--thin-line) var(--space-1); border-radius: var(--radius-small); font: var(--weight-strong) var(--text-sm) / 1 var(--font-text); text-shadow: var(--glass-ink); }
+  .rail {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    align-items: center;
+  }
+  .item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-1);
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--chalk);
+    cursor: pointer;
+  }
+  .round {
+    display: grid;
+    place-items: center;
+    width: var(--target);
+    height: var(--target);
+    border-radius: var(--radius-round);
+  }
+  .on[data-action="like"] .round {
+    color: var(--pip);
+  }
+  .on[data-action="repost"] {
+    color: var(--pay-light);
+  }
+  .item[aria-busy="true"] .round {
+    opacity: 0.65;
+  }
+  .count {
+    background: var(--count-fill);
+    padding: var(--thin-line) var(--space-1);
+    border-radius: var(--radius-small);
+    font: var(--weight-strong) var(--text-sm) / 1 var(--font-text);
+    text-shadow: var(--glass-ink);
+  }
   /* A longer word reaches past its button on both sides, so the rail stays as wide as its buttons. */
-  .count:not(:lang(en)) { margin-inline: calc(-1 * var(--space-3)); }
-  .failed .round { box-shadow: inset 0 0 0 var(--line) var(--coral); }
-  @media (max-height: 31.25rem) and (orientation: landscape),
-         (min-width: 68.75rem) and (min-height: 37.5rem) {
-    .rail { flex-direction: row; align-items: flex-end; }
-    .count:not(:lang(en)) { margin-inline: 0; }
+  .count:not(:lang(en)) {
+    margin-inline: calc(-1 * var(--space-3));
   }
-  .more { display: none; }
-  .rail:has(.extra) { gap: var(--feed-rail-gap); }
-  .rail:has(.extra) :global(.round) { width: var(--feed-round); height: var(--feed-round); }
+  .failed .round {
+    box-shadow: inset 0 0 0 var(--line) var(--coral);
+  }
+  @media (max-height: 31.25rem) and (orientation: landscape), (min-width: 68.75rem) and (min-height: 37.5rem) {
+    .rail {
+      flex-direction: row;
+      align-items: flex-end;
+    }
+    .count:not(:lang(en)) {
+      margin-inline: 0;
+    }
+  }
+  .more {
+    display: none;
+  }
+  .rail:has(.extra) {
+    gap: var(--feed-rail-gap);
+  }
+  .rail:has(.extra) :global(.round) {
+    width: var(--feed-round);
+    height: var(--feed-round);
+  }
   @media (max-width: 37.5rem) and (orientation: portrait) {
-    .more { display: flex; }
-    .extra { display: none; }
+    .more {
+      display: flex;
+    }
+    .extra {
+      display: none;
+    }
   }
   @media (max-height: 45rem) {
-    .count { font-size: var(--text-xs); }
+    .count {
+      font-size: var(--text-xs);
+    }
   }
   @media (max-height: 38rem) {
-    .item { gap: var(--thin-line); }
+    .item {
+      gap: var(--thin-line);
+    }
   }
   @media (min-width: 68.75rem) and (min-height: 37.5rem) {
-    .item { gap: var(--space-1); }
-    .count { font-size: var(--text-sm); }
+    .item {
+      gap: var(--space-1);
+    }
+    .count {
+      font-size: var(--text-sm);
+    }
   }
 </style>

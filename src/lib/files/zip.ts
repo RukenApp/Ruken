@@ -28,7 +28,9 @@ export class ZipError extends Error {
 }
 
 const broken = () => new ZipError("broken");
-const END = 22, ENTRY = 46, LOCAL = 30;
+const END = 22,
+  ENTRY = 46,
+  LOCAL = 30;
 /** The list of files in a .zip. The most files a game has, each with a long name, need far less. */
 const LIST_LIMIT = 8_000_000;
 type Bytes = Uint8Array<ArrayBuffer>;
@@ -45,8 +47,11 @@ async function listOf(source: Ranged) {
   const tail = await bytesOf(source, source.size - length, length);
   for (let at = length - END; at >= 0; at--) {
     if (tail.getUint32(at, true) !== 0x06054b50 || at + END + tail.getUint16(at + 20, true) !== length) continue;
-    const count = tail.getUint16(at + 10, true), size = tail.getUint32(at + 12, true), offset = tail.getUint32(at + 16, true);
-    if (tail.getUint16(at + 8, true) !== count || size > LIST_LIMIT || offset + size > source.size - length + at) throw broken();
+    const count = tail.getUint16(at + 10, true),
+      size = tail.getUint32(at + 12, true),
+      offset = tail.getUint32(at + 16, true);
+    if (tail.getUint16(at + 8, true) !== count || size > LIST_LIMIT || offset + size > source.size - length + at)
+      throw broken();
     return { count, offset, list: await bytesOf(source, offset, size) };
   }
   throw broken();
@@ -56,7 +61,9 @@ async function listOf(source: Ranged) {
 function packed(source: Ranged, start: number, end: number, size: number): ReadableStream<Bytes> {
   let reader: ReadableStreamDefaultReader<Bytes> | undefined;
   const header = new Uint8Array(LOCAL);
-  let got = 0, skip = 0, left = size;
+  let got = 0,
+    skip = 0,
+    left = size;
   return new ReadableStream<Bytes>({
     async pull(controller) {
       reader ??= (await source.read(start, end - start)).getReader();
@@ -98,7 +105,8 @@ function packed(source: Ranged, start: number, end: number, size: number): Reada
  */
 function inflated(raw: ReadableStream<Bytes>): ReadableStream<Bytes> {
   let lost: { error: unknown } | undefined;
-  const from = raw.getReader(), inflater = createInflateRaw();
+  const from = raw.getReader(),
+    inflater = createInflateRaw();
   async function* pieces() {
     try {
       for (;;) {
@@ -114,18 +122,26 @@ function inflated(raw: ReadableStream<Bytes>): ReadableStream<Bytes> {
   const source = Readable.from(pieces(), { highWaterMark: 1 });
   source.on("error", error => inflater.destroy(error));
   const out = source.pipe(inflater)[Symbol.asyncIterator]() as AsyncIterator<Bytes>;
-  return new ReadableStream<Bytes>({
-    async pull(controller) {
-      let next;
-      try { next = await out.next(); } catch { throw lost ? lost.error : broken(); }
-      if (next.done) controller.close(); else controller.enqueue(new Uint8Array(next.value));
+  return new ReadableStream<Bytes>(
+    {
+      async pull(controller) {
+        let next;
+        try {
+          next = await out.next();
+        } catch {
+          throw lost ? lost.error : broken();
+        }
+        if (next.done) controller.close();
+        else controller.enqueue(new Uint8Array(next.value));
+      },
+      async cancel(reason) {
+        source.destroy();
+        inflater.destroy();
+        await from.cancel(reason).catch(() => {});
+      },
     },
-    async cancel(reason) {
-      source.destroy();
-      inflater.destroy();
-      await from.cancel(reason).catch(() => {});
-    },
-  }, { highWaterMark: 0 });
+    { highWaterMark: 0 },
+  );
 }
 
 /** Lets through exactly `size` bytes, so a small .zip can't unpack into more than it said. */
@@ -137,7 +153,9 @@ function exactly(size: number) {
       if (left < 0) throw broken();
       controller.enqueue(piece);
     },
-    flush() { if (left) throw broken(); },
+    flush() {
+      if (left) throw broken();
+    },
   });
 }
 
@@ -146,32 +164,59 @@ export async function zipEntries(source: Ranged): Promise<ZipEntry[]> {
   if (source.size < END) throw broken();
   const { count, offset, list } = await listOf(source);
   const utf8 = new TextDecoder("utf-8", { fatal: true });
-  const found: { path: string; kind: ZipEntry["kind"]; size: number; packedSize: number; method: number; start: number }[] = [];
+  const found: {
+    path: string;
+    kind: ZipEntry["kind"];
+    size: number;
+    packedSize: number;
+    method: number;
+    start: number;
+  }[] = [];
   let at = 0;
   for (let i = 0; i < count; i++) {
     if (at + ENTRY > list.byteLength || list.getUint32(at, true) !== 0x02014b50) throw broken();
-    const madeOn = list.getUint8(at + 5), flags = list.getUint16(at + 8, true), method = list.getUint16(at + 10, true);
-    const packedSize = list.getUint32(at + 20, true), size = list.getUint32(at + 24, true), start = list.getUint32(at + 42, true);
-    const nameEnd = at + ENTRY + list.getUint16(at + 28, true), next = nameEnd + list.getUint16(at + 30, true) + list.getUint16(at + 32, true);
+    const madeOn = list.getUint8(at + 5),
+      flags = list.getUint16(at + 8, true),
+      method = list.getUint16(at + 10, true);
+    const packedSize = list.getUint32(at + 20, true),
+      size = list.getUint32(at + 24, true),
+      start = list.getUint32(at + 42, true);
+    const nameEnd = at + ENTRY + list.getUint16(at + 28, true),
+      next = nameEnd + list.getUint16(at + 30, true) + list.getUint16(at + 32, true);
     if (next > list.byteLength) throw broken();
     let path: string;
     // Some Windows programs write folders with a backslash.
-    try { path = utf8.decode(new Uint8Array(list.buffer, at + ENTRY, nameEnd - at - ENTRY)).replaceAll("\\", "/"); } catch { throw broken(); }
+    try {
+      path = utf8.decode(new Uint8Array(list.buffer, at + ENTRY, nameEnd - at - ENTRY)).replaceAll("\\", "/");
+    } catch {
+      throw broken();
+    }
     // Bit 0 says that it has a password. Unix keeps what kind of file it is in the top half of its own facts.
     if (flags & 1) throw new ZipError("locked");
     const type = madeOn === 3 || madeOn === 19 ? list.getUint32(at + 38, true) >>> 28 : 0;
     const kind = type === 10 ? "link" : path.endsWith("/") || type === 4 ? "directory" : "file";
-    if (kind === "file" && (method !== 0 && method !== 8 || method === 0 && size !== packedSize || !packedSize && size)) throw broken();
+    if (
+      kind === "file" &&
+      ((method !== 0 && method !== 8) || (method === 0 && size !== packedSize) || (!packedSize && size))
+    )
+      throw broken();
     if (start + LOCAL + packedSize > offset) throw broken();
     found.push({ path, kind, size, packedSize, method, start });
     at = next;
   }
   const starts = [...found.map(({ start }) => start), offset].sort((a, b) => a - b);
   return found.map(({ path, kind, size, packedSize, method, start }) => ({
-    path, kind, size,
+    path,
+    kind,
+    size,
     stream() {
       if (!size) return new Response(new Uint8Array(0)).body as ReadableStream<Bytes>;
-      const raw = packed(source, start, starts.find(one => one > start)!, packedSize);
+      const raw = packed(
+        source,
+        start,
+        starts.find(one => one > start)!,
+        packedSize,
+      );
       return (method ? inflated(raw) : raw).pipeThrough(exactly(size));
     },
   }));

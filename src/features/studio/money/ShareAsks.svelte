@@ -7,15 +7,20 @@
   import "../studio.css";
 
   let { asks }: { asks: SharesOnMoney["asks"] } = $props();
-  const w = pickMoneyWords(getWords().locale), { shares } = w;
+  const w = pickMoneyWords(getWords().locale),
+    { shares } = w;
 </script>
 
 {#if asks.length}
   <div class="panel" data-asks>
     {#each asks as { id, asker, handle, answer } (id)}
       {@const says = answer === "yes" ? shares.saidYes : answer === "no" ? shares.saidNo : shares.wantsLine}
-      <Row title={shares.wants(asker ?? w.statement.left)} line={handle ? "@" + handle + " · " + says : says}
-        value={answer ? undefined : shares.look} href={"/studio/money/shares/" + id} />
+      <Row
+        title={shares.wants(asker ?? w.statement.left)}
+        line={handle ? "@" + handle + " · " + says : says}
+        value={answer ? undefined : shares.look}
+        href={"/studio/money/shares/" + id}
+      />
     {/each}
   </div>
 {/if}

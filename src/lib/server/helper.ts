@@ -3,7 +3,11 @@
 import type { Service } from "./ai-cost.ts";
 
 /** One of Ruken's public pages, as words. `id` is its path. */
-export interface HelpPage { readonly id: string; readonly title: string; readonly text: string }
+export interface HelpPage {
+  readonly id: string;
+  readonly title: string;
+  readonly text: string;
+}
 
 /** Why the helper wants a person to take over. */
 export const PERSON_WHY = ["asked", "money", "account", "danger", "young", "legal"] as const;
@@ -27,7 +31,8 @@ export type Helped =
       readonly page: string | null;
       readonly person: PersonWhy | null;
       /** For staff: what this is about, and what a person might answer. */
-      readonly gist: string | null; readonly draft: string | null;
+      readonly gist: string | null;
+      readonly draft: string | null;
       readonly costMicros: number;
     }
   /** No answer we can use. */
@@ -45,11 +50,25 @@ export function createFakeHelper(): Helper {
   return {
     name: "fake",
     async help({ said, pages }) {
-      const asked = said.findLast(({ from }) => from === "member")?.words ?? "", none = { words: null, page: null, person: null, gist: null, draft: null, costMicros: 0 };
+      const asked = said.findLast(({ from }) => from === "member")?.words ?? "",
+        none = { words: null, page: null, person: null, gist: null, draft: null, costMicros: 0 };
       if (asked === FAKE_DOWN) return { got: "down", costMicros: 0 };
       const page = pages.find(({ id }) => id === "/help/acode");
-      if (/\bcode\b/i.test(asked) && page) return { got: "said", ...none, words: "Check the phone number is right. Then tap Send it again.", page: page.id };
-      if (/\bpayout\b/i.test(asked)) return { got: "said", ...none, person: "money", gist: "They ask about a payout.", draft: "Thanks for asking. We're looking at your payout now." };
+      if (/\bcode\b/i.test(asked) && page)
+        return {
+          got: "said",
+          ...none,
+          words: "Check the phone number is right. Then tap Send it again.",
+          page: page.id,
+        };
+      if (/\bpayout\b/i.test(asked))
+        return {
+          got: "said",
+          ...none,
+          person: "money",
+          gist: "They ask about a payout.",
+          draft: "Thanks for asking. We're looking at your payout now.",
+        };
       return { got: "said", ...none };
     },
   };

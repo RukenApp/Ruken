@@ -18,14 +18,19 @@ function smallest(sizes: readonly number[]) {
 export function pickSize({ sizes, boxShortPx, pixelRatio, saveData, best, kbps }: SizeInput): number {
   const floor = smallest(sizes);
   const target = boxShortPx * Math.min(pixelRatio, 2);
-  const need = sizes.find((size) => size >= target) ?? sizes.at(-1)!;
-  const ceiling = saveData ? 240 : best ? 1080 : kbps === null ? 480 :
-    VERSIONS.findLast((v) => v.videoKbps + v.audioKbps <= 0.7 * kbps)?.short ?? floor;
-  return sizes.findLast((size) => size <= Math.min(need, ceiling)) ?? floor;
+  const need = sizes.find(size => size >= target) ?? sizes.at(-1)!;
+  const ceiling = saveData
+    ? 240
+    : best
+      ? 1080
+      : kbps === null
+        ? 480
+        : (VERSIONS.findLast(v => v.videoKbps + v.audioKbps <= 0.7 * kbps)?.short ?? floor);
+  return sizes.findLast(size => size <= Math.min(need, ceiling)) ?? floor;
 }
 
 export function nextSmallerSize(sizes: readonly number[], current: number): number {
-  return sizes.findLast((size) => size < current) ?? smallest(sizes);
+  return sizes.findLast(size => size < current) ?? smallest(sizes);
 }
 
 type Download = Pick<PerformanceResourceTiming, "transferSize" | "encodedBodySize" | "duration">;
@@ -44,7 +49,11 @@ export function createClipRate() {
 }
 
 /** For a small file: only the time its bytes took. The wait before the first byte would count as a slow connection. */
-export const bodyOnly = ({ transferSize, encodedBodySize, responseStart, responseEnd }: PerformanceResourceTiming): Download =>
-  ({ transferSize, encodedBodySize, duration: responseEnd - responseStart });
+export const bodyOnly = ({
+  transferSize,
+  encodedBodySize,
+  responseStart,
+  responseEnd,
+}: PerformanceResourceTiming): Download => ({ transferSize, encodedBodySize, duration: responseEnd - responseStart });
 
 export const clipRate = createClipRate();

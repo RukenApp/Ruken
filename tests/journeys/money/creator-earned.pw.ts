@@ -15,7 +15,8 @@ async function posting(browser: Browser, page: Page, info: TestInfo, hand: "keys
   try {
     const game = await db.game.findFirstOrThrow({ where: { makerUserId: maker } });
     await creatorMonth(db, leo, null, maker, game.id);
-    const phone = await on(leo), at = handOn(phone, hand);
+    const phone = await on(leo),
+      at = handOn(phone, hand);
     if (hand === "pad") await plugInPad(phone);
     await openApp(phone, "/studio/creator");
     await at.press(phone.getByRole("link", { name: "What you earned" }));

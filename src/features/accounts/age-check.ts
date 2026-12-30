@@ -1,5 +1,5 @@
 export const outcomes = ["passed", "borderline", "failed", "banned_face"] as const;
-export type AgeOutcome = typeof outcomes[number];
+export type AgeOutcome = (typeof outcomes)[number];
 export interface AgeResult {
   sessionId: string;
   outcome: AgeOutcome;

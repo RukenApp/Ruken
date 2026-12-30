@@ -8,7 +8,9 @@
   const { studio: w, media } = pickMakerWords(getWords().locale);
   const shapes = ["upright", "wide", "pictures"] as const;
   const uploading = $state({ upright: false, wide: false, pictures: false });
-  $effect(() => { busy = shapes.some(shape => uploading[shape]); });
+  $effect(() => {
+    busy = shapes.some(shape => uploading[shape]);
+  });
 </script>
 
 <p>{w.play}</p>

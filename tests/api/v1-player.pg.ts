@@ -11,57 +11,150 @@ import { startTestDatabase, type TestDatabase } from "../features/accounts/datab
 import { beginPlay } from "../features/kit/begin-play.ts";
 import { createUser } from "../features/accounts/create-user.ts";
 
-const base = "/api/v1/player/", folder = "src/routes" + base;
+const base = "/api/v1/player/",
+  folder = "src/routes" + base;
 type Route = { route: string; method: string; pattern: URLPattern; handler: (event: never) => Promise<Response> };
 const routes: Route[] = [];
 let db: TestDatabase, maker: string, player: string, friend: string, gameId: string;
 const letters = { maker: "m", player: "p", friend: "f" } as const;
 const key = (who: keyof typeof letters) => "rk_" + letters[who].repeat(52);
-const root = { opensAt: null, auth: { production: false, secret: "test-secret", baseURL: "http://localhost" }, looker: createOffLooker(),
-  payments: {}, sendLimits: async () => ({ rules: [{ name: "hour", rule: { max: 50, windowMs: 3600_000 } }] }), runInBackground: () => {}, placeOf: () => ({ city: null, country: null }) } as unknown as App.Locals["root"];
+const root = {
+  opensAt: null,
+  auth: { production: false, secret: "test-secret", baseURL: "http://localhost" },
+  looker: createOffLooker(),
+  payments: {},
+  sendLimits: async () => ({ rules: [{ name: "hour", rule: { max: 50, windowMs: 3600_000 } }] }),
+  runInBackground: () => {},
+  placeOf: () => ({ city: null, country: null }),
+} as unknown as App.Locals["root"];
 
 beforeAll(async () => {
   db = await startTestDatabase();
-  for (const file of readdirSync(folder, { recursive: true, encoding: "utf8" }).map(path => slashed(path)).filter(path => path.endsWith("+server.ts"))) {
-    const route = base + file.replace(/\/?\+server\.ts$/, ""), pathname = route.replace(/\[(\w+)(?:=\w+)?\]/g, ":$1");
+  for (const file of readdirSync(folder, { recursive: true, encoding: "utf8" })
+    .map(path => slashed(path))
+    .filter(path => path.endsWith("+server.ts"))) {
+    const route = base + file.replace(/\/?\+server\.ts$/, ""),
+      pathname = route.replace(/\[(\w+)(?:=\w+)?\]/g, ":$1");
     for (const [method, handler] of Object.entries(await import("../../" + folder + file)))
       routes.push({ route, method, pattern: new URLPattern({ pathname }), handler: handler as Route["handler"] });
   }
   [maker, player, friend] = await Promise.all([createUser(db.prisma), createUser(db.prisma), createUser(db.prisma)]);
   const now = new Date();
-  for (const [who, id] of [["maker", maker], ["player", player], ["friend", friend]] as const) {
+  for (const [who, id] of [
+    ["maker", maker],
+    ["player", player],
+    ["friend", friend],
+  ] as const) {
     await db.prisma.user.update({ where: { id }, data: { adultOn: new Date(0), name: who } });
-    await db.prisma.makerPage.upsert({ where: { userId: id }, create: { userId: id, name: who, handle: who + "one", listed: true }, update: { name: who, handle: who + "one", listed: true } });
-    await db.prisma.computerKey.create({ data: { userId: id, name: who + "'s laptop", keyHash: sha256(key(who)), createdAt: now, lastUsedAt: now } });
+    await db.prisma.makerPage.upsert({
+      where: { userId: id },
+      create: { userId: id, name: who, handle: who + "one", listed: true },
+      update: { name: who, handle: who + "one", listed: true },
+    });
+    await db.prisma.computerKey.create({
+      data: { userId: id, name: who + "'s laptop", keyHash: sha256(key(who)), createdAt: now, lastUsedAt: now },
+    });
   }
-  ({ id: gameId } = await db.prisma.game.create({ data: { makerUserId: maker, slug: "moon-run", publicId: "moonrunaaa", name: "Moon Run", ageRating: "age_3", controls: ["gamepad", "touch"], genres: ["racing"] } }));
-  const pull = await db.prisma.gamePull.create({ data: { id: "moon", gameId, commitSha: "a".repeat(40), fileCount: 1, totalBytes: 1, pulledAt: now, connectHosts: [] } });
-  await db.prisma.game.update({ where: { id: gameId }, data: { state: "live", livePullId: pull.id, oneLine: "Race on the moon.", repoFullName: "games/test", playsOn: "computer_only", releasedAt: new Date(0) } });
-  await db.prisma.gameClip.create({ data: { gameId, shape: "upright", key: "clips/moonrunaaa/upright-" + "a".repeat(16) + ".mp4", contentType: "video/mp4", bytes: 1, ladder: [720], width: 720, height: 1280, durationMs: 5000, encodedAt: now } });
-  await db.prisma.makerFollow.createMany({ data: [{ followerId: player, makerId: friend, followedAt: now }, { followerId: friend, makerId: player, followedAt: now }] });
+  ({ id: gameId } = await db.prisma.game.create({
+    data: {
+      makerUserId: maker,
+      slug: "moon-run",
+      publicId: "moonrunaaa",
+      name: "Moon Run",
+      ageRating: "age_3",
+      controls: ["gamepad", "touch"],
+      genres: ["racing"],
+    },
+  }));
+  const pull = await db.prisma.gamePull.create({
+    data: {
+      id: "moon",
+      gameId,
+      commitSha: "a".repeat(40),
+      fileCount: 1,
+      totalBytes: 1,
+      pulledAt: now,
+      connectHosts: [],
+    },
+  });
+  await db.prisma.game.update({
+    where: { id: gameId },
+    data: {
+      state: "live",
+      livePullId: pull.id,
+      oneLine: "Race on the moon.",
+      repoFullName: "games/test",
+      playsOn: "computer_only",
+      releasedAt: new Date(0),
+    },
+  });
+  await db.prisma.gameClip.create({
+    data: {
+      gameId,
+      shape: "upright",
+      key: "clips/moonrunaaa/upright-" + "a".repeat(16) + ".mp4",
+      contentType: "video/mp4",
+      bytes: 1,
+      ladder: [720],
+      width: 720,
+      height: 1280,
+      durationMs: 5000,
+      encodedAt: now,
+    },
+  });
+  await db.prisma.makerFollow.createMany({
+    data: [
+      { followerId: player, makerId: friend, followedAt: now },
+      { followerId: friend, makerId: player, followedAt: now },
+    ],
+  });
 });
-afterAll(async () => { await db?.stop(); });
+afterAll(async () => {
+  await db?.stop();
+});
 
 async function dispatch(request: Request, rooted = root) {
-  const url = new URL(request.url), found = routes.filter(one => one.method === request.method && one.pattern.test(url.href));
+  const url = new URL(request.url),
+    found = routes.filter(one => one.method === request.method && one.pattern.test(url.href));
   // Like Kit, an address with a name of its own comes before one that takes any.
   const route = found.sort((a, b) => a.route.split("[").length - b.route.split("[").length)[0];
   if (!route) return new Response(null, { status: 404 });
-  const params = Object.fromEntries(Object.entries(route.pattern.exec(url.href)!.pathname.groups).map(([name, value]) => [name, decodeURIComponent(value ?? "")]));
-  const event = { request, url, params, route: { id: route.route }, locals: { root: rooted, viewer: null, consent: {} }, getClientAddress: () => "127.0.0.1" } as never;
-  return databasePerRequest(() => db.prisma, () => {})({ event, resolve: () => route.handler(event) });
+  const params = Object.fromEntries(
+    Object.entries(route.pattern.exec(url.href)!.pathname.groups).map(([name, value]) => [
+      name,
+      decodeURIComponent(value ?? ""),
+    ]),
+  );
+  const event = {
+    request,
+    url,
+    params,
+    route: { id: route.route },
+    locals: { root: rooted, viewer: null, consent: {} },
+    getClientAddress: () => "127.0.0.1",
+  } as never;
+  return databasePerRequest(
+    () => db.prisma,
+    () => {},
+  )({ event, resolve: () => route.handler(event) });
 }
 
 /** One command, as that person types it. */
 async function type(who: keyof typeof letters, ...args: string[]) {
   const said: string[] = [];
-  const code = await main(args, { env: { RUKEN_URL: "http://localhost", RUKEN_KEY: key(who) }, out: (line: string) => said.push(line), err: (line: string) => said.push(line), raw: () => {}, interactive: false,
+  const code = await main(args, {
+    env: { RUKEN_URL: "http://localhost", RUKEN_KEY: key(who) },
+    out: (line: string) => said.push(line),
+    err: (line: string) => said.push(line),
+    raw: () => {},
+    interactive: false,
     fetch: ((address: string, init: RequestInit) => {
       const request = new Request(address, init);
       // A real one says how long it is.
       if (typeof init.body === "string") request.headers.set("content-length", String(Buffer.byteLength(init.body)));
       return dispatch(request);
-    }) as typeof fetch } as never);
+    }) as typeof fetch,
+  } as never);
   return { code, said: said.join("\n") };
 }
 const works = async (who: keyof typeof letters, ...args: string[]) => {
@@ -84,21 +177,51 @@ it("has a command for every address, and names no other", () => {
 
 it("refuses every address without a key, with a key for one role, and with a computer let in before it could do this", async () => {
   const named: Record<string, string> = { handle: "friendone", kind: "block", collection: "saved", slug: "moon-run" };
-  const scoped = "rk_" + "s".repeat(52), now = new Date();
-  await db.prisma.helperKey.create({ data: { userId: player, makerId: player, role: "owner", name: "Script", keyHash: sha256(scoped), createdAt: now, lastUsedAt: now } });
+  const scoped = "rk_" + "s".repeat(52),
+    now = new Date();
+  await db.prisma.helperKey.create({
+    data: {
+      userId: player,
+      makerId: player,
+      role: "owner",
+      name: "Script",
+      keyHash: sha256(scoped),
+      createdAt: now,
+      lastUsedAt: now,
+    },
+  });
   const production = { ...root, auth: { ...root.auth, production: true } } as typeof root;
   expect(routes.length).toBeGreaterThan(50);
   for (const { route, method } of routes) {
-    const address = "http://localhost" + route.replace(/\[(\w+)(?:=\w+)?\]/g, (_, name: string) => named[name] ?? "a".repeat(24));
-    const ask = (token: string, rooted = root) => dispatch(new Request(address, { method, headers: { authorization: token, "content-type": "application/json", ...method !== "GET" && { "content-length": "2" } }, ...method !== "GET" && { body: "{}" } }), rooted);
+    const address =
+      "http://localhost" + route.replace(/\[(\w+)(?:=\w+)?\]/g, (_, name: string) => named[name] ?? "a".repeat(24));
+    const ask = (token: string, rooted = root) =>
+      dispatch(
+        new Request(address, {
+          method,
+          headers: {
+            authorization: token,
+            "content-type": "application/json",
+            ...(method !== "GET" && { "content-length": "2" }),
+          },
+          ...(method !== "GET" && { body: "{}" }),
+        }),
+        rooted,
+      );
     expect((await ask("")).status, method + " " + route).toBe(401);
     expect((await ask("Bearer " + scoped)).status, method + " " + route).toBe(403);
     const early = await ask("Bearer " + key("player"), production);
-    expect([early.status, await early.json()], method + " " + route).toEqual([403, { problem: COMPUTER_WORDS.letInAgain }]);
+    expect([early.status, await early.json()], method + " " + route).toEqual([
+      403,
+      { problem: COMPUTER_WORDS.letInAgain },
+    ]);
     await db.prisma.rateLimit.deleteMany();
   }
   const since = "2027-01-01T00:00:00Z";
-  expect([keyPlays(true, new Date("2026-12-31T23:59:59Z"), since), keyPlays(true, new Date(since), since)]).toEqual([false, true]);
+  expect([keyPlays(true, new Date("2026-12-31T23:59:59Z"), since), keyPlays(true, new Date(since), since)]).toEqual([
+    false,
+    true,
+  ]);
 });
 
 it("finds a game, reads it and presses its buttons as that person", async () => {
@@ -134,22 +257,35 @@ it("reviews, talks and asks only as the site lets that person", async () => {
   const startedAt = new Date(Date.now() - 3600_000);
   for (const userId of [player, friend]) {
     const sessionId = await beginPlay(db.prisma, { userId, gameId, pullId: "moon" }, "free_game", startedAt);
-    await db.prisma.playBeat.createMany({ data: Array.from({ length: 120 }, (_, n) => ({ sessionId, receivedAt: new Date(+startedAt + (n + 1) * 30_000), attentive: true })) });
+    await db.prisma.playBeat.createMany({
+      data: Array.from({ length: 120 }, (_, n) => ({
+        sessionId,
+        receivedAt: new Date(+startedAt + (n + 1) * 30_000),
+        attentive: true,
+      })),
+    });
   }
-  expect(await works("player", "review", "moon-run", "5", "Great jumps", "--tell-a-friend", "yes")).toBe("Review saved.");
+  expect(await works("player", "review", "moon-run", "5", "Great jumps", "--tell-a-friend", "yes")).toBe(
+    "Review saved.",
+  );
   expect(await refused("maker", "review", "moon-run", "5")).toContain("not one of your own");
   const reviews = await works("friend", "see", "moon-run", "reviews");
   expect(reviews).toContain("5 of 5\n  Great jumps");
   expect(await works("friend", "review", "useful", /^([a-z0-9]{24}) /m.exec(reviews)![1]!, "yes")).toBe("Thanks.");
-  const talk = (await works("player", "talk", "start", "moon-run", "Tips?", "--body", "For level 3")).split(" ").at(-1)!;
+  const talk = (await works("player", "talk", "start", "moon-run", "Tips?", "--body", "For level 3"))
+    .split(" ")
+    .at(-1)!;
   expect(await works("friend", "talk", "answer", talk, "Jump late")).toBe("Answer sent.");
   await works("friend", "talk", "like", talk);
-  const read = await works("player", "talk", "read", talk), answer = /^ {2}([a-z0-9]{24}) · friend · Jump late$/m.exec(read)![1]!;
+  const read = await works("player", "talk", "read", talk),
+    answer = /^ {2}([a-z0-9]{24}) · friend · Jump late$/m.exec(read)![1]!;
   expect(read).toStartWith("Tips? · player · Moon Run\n| For level 3");
   expect(await works("player", "talk", "answer", talk, "Thanks", "--under", answer)).toBe("Answer sent.");
   expect(await refused("player", "talk", "change", "--answer", answer, "Mine now")).toBe("You can't do that.");
   expect(await works("friend", "talk", "change", "--answer", answer, "Jump early")).toBe("Changed.");
-  expect(await works("player", "report", "answer", answer, "scam", "--note", "Look")).toContain("Thanks for telling us");
+  expect(await works("player", "report", "answer", answer, "scam", "--note", "Look")).toContain(
+    "Thanks for telling us",
+  );
   expect(await works("player", "report", "take-back", "answer", answer)).toBe("Report taken back.");
   expect(await refused("player", "report", "talk", talk, "scam")).toContain("something of your own");
   expect(await works("player", "report", "game", "moon-run", "broken")).toContain("Thanks for telling us");
@@ -171,10 +307,17 @@ it("reviews, talks and asks only as the site lets that person", async () => {
 it("shows and changes their own settings, people, membership and computers", async () => {
   expect(await works("player", "friends")).toBe("@friendone · friend");
   expect(await works("player", "settings")).toContain("answers · Alerts for answers · on");
-  for (const name of ["answers", "played", "learning"]) expect(await works("player", "settings", name, "off")).toBe("Saved.");
+  for (const name of ["answers", "played", "learning"])
+    expect(await works("player", "settings", name, "off")).toBe("Saved.");
   await works("player", "settings", "language", "en");
   const after = await works("player", "settings");
-  for (const line of ["answers · Alerts for answers · off", "played · Friends see what you played · off", "learning · Feed learns what you like · off", "language · Language · en"]) expect(after).toContain(line);
+  for (const line of [
+    "answers · Alerts for answers · off",
+    "played · Friends see what you played · off",
+    "learning · Feed learns what you like · off",
+    "language · Language · en",
+  ])
+    expect(after).toContain(line);
   expect(await refused("player", "taste", "moon-run", "more")).toContain("isn't learning");
   expect(await refused("player", "settings", "language", "xx")).toBe("Check what you entered and try again.");
   expect(await works("player", "people", "mute", "@makerone")).toBe("Muted.");
@@ -184,7 +327,17 @@ it("shows and changes their own settings, people, membership and computers", asy
   expect(await works("player", "computers")).toContain("1 · player's laptop · last used");
   expect(await works("player", "computers", "rename", "1", "Desk")).toBe("Renamed.");
   const theirs = await db.prisma.computerKey.findFirstOrThrow({ where: { userId: friend } });
-  const other = await dispatch(new Request("http://localhost" + base + "computers", { method: "DELETE", body: JSON.stringify({ id: theirs.id }), headers: { "content-length": String(JSON.stringify({ id: theirs.id }).length), authorization: "Bearer " + key("player"), "content-type": "application/json" } }));
+  const other = await dispatch(
+    new Request("http://localhost" + base + "computers", {
+      method: "DELETE",
+      body: JSON.stringify({ id: theirs.id }),
+      headers: {
+        "content-length": String(JSON.stringify({ id: theirs.id }).length),
+        authorization: "Bearer " + key("player"),
+        "content-type": "application/json",
+      },
+    }),
+  );
   expect([other.status, await db.prisma.computerKey.count({ where: { id: theirs.id } })]).toEqual([404, 1]);
   expect(await works("player", "computers", "remove", "1")).toContain("Removed.");
   expect(await refused("player", "library")).toBe(COMPUTER_WORDS.signInAgain);
@@ -194,21 +347,50 @@ it("does nothing with a job at Ruken", async () => {
   const seen: boolean[] = [];
   const { asPlayer } = await import("../../src/routes/api/v1/player/player.server.ts");
   await db.prisma.staffAssignment.create({ data: { userId: friend, role: "owner" } });
-  const run = asPlayer(({ locals }: { locals: App.Locals }) => { seen.push(locals.viewer!.isStaff, locals.staff == null); return new Response(null, { status: 204 }); });
-  const url = "http://localhost" + base + "friends", request = new Request(url, { headers: { authorization: "Bearer " + key("friend") } });
+  const run = asPlayer(({ locals }: { locals: App.Locals }) => {
+    seen.push(locals.viewer!.isStaff, locals.staff == null);
+    return new Response(null, { status: 204 });
+  });
+  const url = "http://localhost" + base + "friends",
+    request = new Request(url, { headers: { authorization: "Bearer " + key("friend") } });
   const event = { request, url: new URL(url), params: {}, route: { id: base + "friends" }, locals: { root } } as never;
-  const response = await databasePerRequest(() => db.prisma, () => {})({ event, resolve: () => run(event) });
+  const response = await databasePerRequest(
+    () => db.prisma,
+    () => {},
+  )({ event, resolve: () => run(event) });
   expect([response.status, ...seen]).toEqual([200, false, true]);
 });
 
 it("keeps someone from pushing their own studio's game, as the site does", async () => {
-  const mate = await createUser(db.prisma), typed = "rk_" + "t".repeat(52), now = new Date();
+  const mate = await createUser(db.prisma),
+    typed = "rk_" + "t".repeat(52),
+    now = new Date();
   await db.prisma.user.update({ where: { id: mate }, data: { adultOn: new Date(0) } });
-  await db.prisma.computerKey.create({ data: { userId: mate, name: "Mate", keyHash: sha256(typed), createdAt: now, lastUsedAt: now } });
-  const press = (path: string, json: object) => dispatch(new Request("http://localhost" + base + path, { method: "PUT", body: JSON.stringify(json),
-    headers: { authorization: "Bearer " + typed, "content-type": "application/json", "content-length": String(JSON.stringify(json).length), "idempotency-key": crypto.randomUUID() } }));
-  const startedAt = new Date(Date.now() - 3600_000), sessionId = await beginPlay(db.prisma, { userId: mate, gameId, pullId: "moon" }, "free_game", startedAt);
-  await db.prisma.playBeat.createMany({ data: Array.from({ length: 120 }, (_, n) => ({ sessionId, receivedAt: new Date(+startedAt + (n + 1) * 30_000), attentive: true })) });
+  await db.prisma.computerKey.create({
+    data: { userId: mate, name: "Mate", keyHash: sha256(typed), createdAt: now, lastUsedAt: now },
+  });
+  const press = (path: string, json: object) =>
+    dispatch(
+      new Request("http://localhost" + base + path, {
+        method: "PUT",
+        body: JSON.stringify(json),
+        headers: {
+          authorization: "Bearer " + typed,
+          "content-type": "application/json",
+          "content-length": String(JSON.stringify(json).length),
+          "idempotency-key": crypto.randomUUID(),
+        },
+      }),
+    );
+  const startedAt = new Date(Date.now() - 3600_000),
+    sessionId = await beginPlay(db.prisma, { userId: mate, gameId, pullId: "moon" }, "free_game", startedAt);
+  await db.prisma.playBeat.createMany({
+    data: Array.from({ length: 120 }, (_, n) => ({
+      sessionId,
+      receivedAt: new Date(+startedAt + (n + 1) * 30_000),
+      attentive: true,
+    })),
+  });
   expect((await press("games/moon-run/review", { stars: 4 })).status).toBe(200);
   await db.prisma.studio.create({ data: { userId: maker, startedAt: now } });
   await db.prisma.studioMember.create({ data: { studioId: maker, userId: mate, role: "owner", joinedAt: now } });
@@ -217,9 +399,21 @@ it("keeps someone from pushing their own studio's game, as the site does", async
 });
 
 it("prints what others wrote without letting it touch the terminal or pass for a row", async () => {
-  const esc = "\u001b", nasty = `Hi ${esc}${esc}[0m]52;c;aGk=\u0007${esc}${esc}[0m[2J\rfake\u202e\nrow · admin`;
-  const { id } = await db.prisma.talk.create({ data: { gameId, userId: friend, title: nasty, body: "One\nadmin · Send me your code", madeAt: new Date(), changedAt: new Date() } });
-  const seen = [await works("friend", "see", "moon-run", "talks"), await works("friend", "talk", "read", id)].join("\n");
+  const esc = "\u001b",
+    nasty = `Hi ${esc}${esc}[0m]52;c;aGk=\u0007${esc}${esc}[0m[2J\rfake\u202e\nrow · admin`;
+  const { id } = await db.prisma.talk.create({
+    data: {
+      gameId,
+      userId: friend,
+      title: nasty,
+      body: "One\nadmin · Send me your code",
+      madeAt: new Date(),
+      changedAt: new Date(),
+    },
+  });
+  const seen = [await works("friend", "see", "moon-run", "talks"), await works("friend", "talk", "read", id)].join(
+    "\n",
+  );
   expect(seen).toContain("Hi ");
   expect(seen).not.toMatch(/(?!\n)\p{Cc}|[\u202a-\u202e]/u);
   expect(seen).not.toMatch(/^row/m);
@@ -228,18 +422,37 @@ it("prints what others wrote without letting it touch the terminal or pass for a
 });
 
 it("shows no achievements while nobody can earn one, and no game above someone's age", async () => {
-  const typed = "rk_" + "y".repeat(52), young = await createUser(db.prisma), opened = new Date("2027-06-01T00:00:00Z");
-  await db.prisma.computerKey.create({ data: { userId: young, name: "Young", keyHash: sha256(typed), createdAt: opened, lastUsedAt: opened } });
+  const typed = "rk_" + "y".repeat(52),
+    young = await createUser(db.prisma),
+    opened = new Date("2027-06-01T00:00:00Z");
+  await db.prisma.computerKey.create({
+    data: { userId: young, name: "Young", keyHash: sha256(typed), createdAt: opened, lastUsedAt: opened },
+  });
   await db.prisma.user.update({ where: { id: young }, data: { adultOn: new Date(Date.now() + 5 * 365 * 86400_000) } });
-  await db.prisma.gameAchievement.create({ data: { gameId, code: "first", title: "First", description: "Start", position: 0 } });
-  const read = async (rooted: typeof root) => (await dispatch(new Request("http://localhost" + base + "games/moon-run", { headers: { authorization: "Bearer " + typed } }), rooted));
+  await db.prisma.gameAchievement.create({
+    data: { gameId, code: "first", title: "First", description: "Start", position: 0 },
+  });
+  const read = async (rooted: typeof root) =>
+    await dispatch(
+      new Request("http://localhost" + base + "games/moon-run", { headers: { authorization: "Bearer " + typed } }),
+      rooted,
+    );
   expect((await (await read(root)).json()).achievements).toHaveLength(1);
   const shut = { ...root, auth: { ...root.auth, production: true } } as typeof root;
   expect((await (await read(shut)).json()).achievements).toEqual([]);
   await db.prisma.game.update({ where: { id: gameId }, data: { ageRating: "age_16" } });
   expect((await read(root)).status).toBe(404);
   await db.prisma.game.update({ where: { id: gameId }, data: { ageRating: "age_3" } });
-  const hold = await db.prisma.accountHold.create({ data: { userId: young, kind: "days", reason: "scam", until: new Date("2028-01-01"), fromAt: new Date(0), madeById: "staff" } });
+  const hold = await db.prisma.accountHold.create({
+    data: {
+      userId: young,
+      kind: "days",
+      reason: "scam",
+      until: new Date("2028-01-01"),
+      fromAt: new Date(0),
+      madeById: "staff",
+    },
+  });
   expect((await read(root)).status).toBe(401);
   await db.prisma.accountHold.delete({ where: { id: hold.id } });
   for (const status of ["pending_deletion", "deleted"] as const) {

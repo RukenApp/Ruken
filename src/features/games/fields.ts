@@ -3,16 +3,17 @@ import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import languages from "./library/languages.json" with { type: "json" };
 import serverAreas from "./library/server-areas.json" with { type: "json" };
 
-
 export { serverAreas };
 /** What a game can be in, each by its name in `language`. In English they are ours. */
 export function languageNames(language: string): Record<string, string> {
   if (language === "en") return languages;
   const names = new Intl.DisplayNames(language, { type: "language" });
-  return Object.fromEntries(Object.entries(languages).map(([code, english]) => {
-    const [first = "", ...rest] = names.of(code) ?? english;
-    return [code, first.toLocaleUpperCase(language) + rest.join("")];
-  }));
+  return Object.fromEntries(
+    Object.entries(languages).map(([code, english]) => {
+      const [first = "", ...rest] = names.of(code) ?? english;
+      return [code, first.toLocaleUpperCase(language) + rest.join("")];
+    }),
+  );
 }
 const w = inAsked(language => pickMakerWords(language).questions);
 export const SLUG_MAX = 40;
@@ -39,8 +40,14 @@ export function nameProblem(name: string) {
 }
 
 export function slugOf(name: string) {
-  const slug = name.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-").replace(/^-/, "").slice(0, SLUG_MAX).replace(/-$/, "");
+  const slug = name
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-/, "")
+    .slice(0, SLUG_MAX)
+    .replace(/-$/, "");
   return slug.length >= 3 ? slug : null;
 }
 
@@ -70,7 +77,10 @@ export function aboutProblem(about: string) {
 
 const HOST_NAME = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+(:\d{1,5})?$/;
 export function connectHostsFrom(text: string) {
-  const hosts = text.split("\n").map(line => line.trim().toLowerCase()).filter(Boolean);
+  const hosts = text
+    .split("\n")
+    .map(line => line.trim().toLowerCase())
+    .filter(Boolean);
   if (hosts.length > 5 || new Set(hosts).size !== hosts.length || !hosts.every(host => HOST_NAME.test(host)))
     return { problem: w.hosts };
   return { hosts };
@@ -89,8 +99,10 @@ export function websites(input: unknown) {
 }
 
 /** Whether a game has files that can be sent: it says where they come from, and what came passed our checks. */
-export const hasFiles = (game: { repoFullName: string | null; zipName: string | null; madeWith: string | null; pullProblem: string | null }, copied: boolean) =>
-  !!((game.repoFullName || game.zipName) && game.madeWith && copied && !game.pullProblem);
+export const hasFiles = (
+  game: { repoFullName: string | null; zipName: string | null; madeWith: string | null; pullProblem: string | null },
+  copied: boolean,
+) => !!((game.repoFullName || game.zipName) && game.madeWith && copied && !game.pullProblem);
 
 /** Where a game's files come from. `zipName` is the .zip we already have: its name never comes from the request. */
 export function filesFrom(input: Record<string, unknown>, zipName: string | null = null) {
@@ -101,24 +113,43 @@ export function filesFrom(input: Record<string, unknown>, zipName: string | null
   };
   if (zipName) return { repoFullName: null, repoBranch: null, repoFolder: "", zipName, ...made() };
   const repoBranch = input.repoBranch === null ? null : text(input.repoBranch);
-  const repoFullName = text(input.repoFullName), repoFolder = text(input.repoFolder ?? "");
-  if (!/^[A-Za-z0-9_.-]{1,39}\/[A-Za-z0-9_.-]{1,100}$/.test(repoFullName) ||
-      repoFullName.split("/").some(part => /^\.+$/.test(part))) throw new GameError(w.repo);
-  if (repoBranch !== null && (!repoBranch || repoBranch.length > 200 || repoBranch.includes("..") ||
-      [...repoBranch].some(c => c <= " " || c === "\x7f"))) throw new GameError(w.branch);
-  if (repoFolder.length > 200 || repoFolder.startsWith("/") || repoFolder.endsWith("/") ||
-      repoFolder.split("/").includes("..")) throw new GameError(w.folder);
+  const repoFullName = text(input.repoFullName),
+    repoFolder = text(input.repoFolder ?? "");
+  if (
+    !/^[A-Za-z0-9_.-]{1,39}\/[A-Za-z0-9_.-]{1,100}$/.test(repoFullName) ||
+    repoFullName.split("/").some(part => /^\.+$/.test(part))
+  )
+    throw new GameError(w.repo);
+  if (
+    repoBranch !== null &&
+    (!repoBranch ||
+      repoBranch.length > 200 ||
+      repoBranch.includes("..") ||
+      [...repoBranch].some(c => c <= " " || c === "\x7f"))
+  )
+    throw new GameError(w.branch);
+  if (
+    repoFolder.length > 200 ||
+    repoFolder.startsWith("/") ||
+    repoFolder.endsWith("/") ||
+    repoFolder.split("/").includes("..")
+  )
+    throw new GameError(w.folder);
   return { repoFullName, repoBranch, repoFolder, zipName: null, ...made() };
 }
 
 export function picks(value: unknown, allowed: string[]) {
-  if (!Array.isArray(value) || new Set(value).size !== value.length ||
-      !value.every(code => typeof code === "string" && allowed.includes(code))) throw new GameError(w.invalid);
+  if (
+    !Array.isArray(value) ||
+    new Set(value).size !== value.length ||
+    !value.every(code => typeof code === "string" && allowed.includes(code))
+  )
+    throw new GameError(w.invalid);
   return value as string[];
 }
 
 export const playsOnFromControls = (controls: readonly string[]) =>
-  controls.includes("touch") ? "phone_and_computer" as const : "computer_only" as const;
+  controls.includes("touch") ? ("phone_and_computer" as const) : ("computer_only" as const);
 
 export function factFields(input: Record<string, unknown>) {
   const controls = picks(input.controls ?? [], ["gamepad", "touch", "keyboard_mouse"]);
@@ -128,8 +159,11 @@ export function factFields(input: Record<string, unknown>) {
   const codes = picks(input.languages ?? [], Object.keys(languages));
   const goodToKnow = picks(input.goodToKnow ?? [], ["one_hand", "needs_sound", "subtitles", "flashing_lights"]);
   return {
-    controls: ["gamepad", ...controls.filter(code => code !== "gamepad")], playsOn: playsOnFromControls(controls),
-    playerModes, serverAreas: areas, languages: ["en", ...codes.filter(code => code !== "en")],
+    controls: ["gamepad", ...controls.filter(code => code !== "gamepad")],
+    playsOn: playsOnFromControls(controls),
+    playerModes,
+    serverAreas: areas,
+    languages: ["en", ...codes.filter(code => code !== "en")],
     goodToKnow,
   };
 }

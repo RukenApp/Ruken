@@ -5,40 +5,74 @@ import { createOpenAiLooker } from "../../../src/lib/server/openai.ts";
 
 // Every reply is made up, in the shape OpenAI's reference gives. Each test passes its own `fetch`, so nothing goes over the network.
 const words: Look = {
-  rules: "Judge it.", wrote: "Great game", around: { game: "Orbit", ages: "7 and up" }, pictures: [],
-  questions: [{ name: "child", ask: "Is it about a child?" }, { name: "scam", ask: "Is it a scam?" }],
+  rules: "Judge it.",
+  wrote: "Great game",
+  around: { game: "Orbit", ages: "7 and up" },
+  pictures: [],
+  questions: [
+    { name: "child", ask: "Is it about a child?" },
+    { name: "scam", ask: "Is it a scam?" },
+  ],
 };
 const png = { bytes: new Uint8Array([1, 2, 3]), contentType: "image/png" };
 const picture: Look = { ...words, wrote: "", around: {}, pictures: [png] };
 const clip: Look = { ...words, pictures: Array.from({ length: 30 }, () => png), stills: true };
 
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
-const answered = (answers: unknown, usage: unknown = { input_tokens: 42 }) => json(200, { model: "gpt-6-luna", answers, usage });
-const failed = (status: number, error: Record<string, unknown> = {}) => json(status, { error: { message: "SECRET-WORDS", type: null, param: null, code: null, ...error } });
+const answered = (answers: unknown, usage: unknown = { input_tokens: 42 }) =>
+  json(200, { model: "gpt-6-luna", answers, usage });
+const failed = (status: number, error: Record<string, unknown> = {}) =>
+  json(status, { error: { message: "SECRET-WORDS", type: null, param: null, code: null, ...error } });
 
 function openAi(reply: () => Response | Promise<Response>) {
-  const sent: { url: string; init: RequestInit }[] = [], waits: number[] = [];
+  const sent: { url: string; init: RequestInit }[] = [],
+    waits: number[] = [];
   let ring = () => {};
   const looker = createOpenAiLooker({
     key: "made-up-key",
-    fetch: async (url, init) => { sent.push({ url, init }); return reply(); },
-    clock: { setTimeout: (run, ms) => { waits.push(ms); ring = run; return ms; }, clearTimeout: () => {} },
+    fetch: async (url, init) => {
+      sent.push({ url, init });
+      return reply();
+    },
+    clock: {
+      setTimeout: (run, ms) => {
+        waits.push(ms);
+        ring = run;
+        return ms;
+      },
+      clearTimeout: () => {},
+    },
   });
   if (looker.name !== "vendor") throw new Error("This isn't the one that calls OpenAI");
-  return { looker, sent, waits, timeUp: () => ring(), body: () => JSON.parse(sent[0]!.init.body as string) as Record<string, unknown> };
+  return {
+    looker,
+    sent,
+    waits,
+    timeUp: () => ring(),
+    body: () => JSON.parse(sent[0]!.init.body as string) as Record<string, unknown>,
+  };
 }
 
 describe("a look", () => {
   it("sends the rules, the words as data and the questions, and nothing else", async () => {
     const { looker, sent, body } = openAi(() => answered([]));
     await looker.look(words);
-    expect(sent.map(({ url, init }) => [url, init.method, init.redirect])).toEqual([["https://api.openai.com/v1/decisions", "POST", "manual"]]);
-    expect(sent[0]!.init.headers).toEqual({ Authorization: "Bearer made-up-key", "Content-Type": "application/json", "User-Agent": "ruken" });
+    expect(sent.map(({ url, init }) => [url, init.method, init.redirect])).toEqual([
+      ["https://api.openai.com/v1/decisions", "POST", "manual"],
+    ]);
+    expect(sent[0]!.init.headers).toEqual({
+      Authorization: "Bearer made-up-key",
+      "Content-Type": "application/json",
+      "User-Agent": "ruken",
+    });
     expect(body()).toEqual({
       model: "gpt-6-luna",
       input: [
         { role: "developer", content: "Judge it." },
-        { role: "user", content: [{ type: "input_json", data: { wrote: "Great game", around: { game: "Orbit", ages: "7 and up" } } }] },
+        {
+          role: "user",
+          content: [{ type: "input_json", data: { wrote: "Great game", around: { game: "Orbit", ages: "7 and up" } } }],
+        },
       ],
       questions: [
         { type: "predicate", name: "child", instructions: "Is it about a child?" },
@@ -53,7 +87,8 @@ describe("a look", () => {
     const one = openAi(() => answered([]));
     await one.looker.look(picture);
     expect(one.body().input).toEqual([
-      { role: "developer", content: "Judge it." }, { role: "user", content: [{ type: "input_json", data: { wrote: "", around: {} } }, image] },
+      { role: "developer", content: "Judge it." },
+      { role: "user", content: [{ type: "input_json", data: { wrote: "", around: {} } }, image] },
     ]);
     const two = openAi(() => answered([]));
     const both = { ...picture, pictures: [png, { bytes: new Uint8Array([4]), contentType: "image/jpeg" }] };
@@ -62,14 +97,25 @@ describe("a look", () => {
     expect(sentOf(two)).toEqual([image, { ...image, image_url: "data:image/jpeg;base64,BA==" }]);
     const stills = openAi(() => answered([]));
     await stills.looker.look({ ...both, stills: true });
-    expect(sentOf(stills)).toEqual([{ ...image, detail: "low" }, { ...image, detail: "low", image_url: "data:image/jpeg;base64,BA==" }]);
+    expect(sentOf(stills)).toEqual([
+      { ...image, detail: "low" },
+      { ...image, detail: "low", image_url: "data:image/jpeg;base64,BA==" },
+    ]);
   });
 
   it("reads each answer by its name, rounded down, and what it cost, rounded up", async () => {
-    const { looker } = openAi(() => answered([{ type: "predicate", name: "scam", probability: 0.949 }, { type: "predicate", name: "child", probability: 0.5 }]));
+    const { looker } = openAi(() =>
+      answered([
+        { type: "predicate", name: "scam", probability: 0.949 },
+        { type: "predicate", name: "child", probability: 0.5 },
+      ]),
+    );
     expect(await looker.look(words)).toEqual({ got: "answers", answers: { child: 50, scam: 94 }, costMicros: 5 });
     // Over 272,000 tokens the whole call costs twice as much.
-    for (const [input_tokens, costMicros] of [[272_000, 27_200], [272_001, 54_401]])
+    for (const [input_tokens, costMicros] of [
+      [272_000, 27_200],
+      [272_001, 54_401],
+    ])
       expect(await openAi(() => answered([], { input_tokens })).looker.look(words)).toMatchObject({ costMicros });
   });
 
@@ -132,7 +178,8 @@ describe("a look", () => {
     ["that it is too big a call", 413, {}, "unread"],
     ["that our question is wrong", 400, { param: "questions[0].ask" }, "mistake"],
   ] as const)("reads a picture turned down with %s", async (_, status, error, got) => {
-    for (const look of [picture, clip]) expect(await openAi(() => failed(status, error)).looker.look(look)).toMatchObject({ got });
+    for (const look of [picture, clip])
+      expect(await openAi(() => failed(status, error)).looker.look(look)).toMatchObject({ got });
     expect(await openAi(() => failed(status, error)).looker.glance(picture)).toEqual({ got });
   });
 
@@ -148,7 +195,11 @@ describe("a look", () => {
     }
   });
 
-  it.each([["words", words, 8_000], ["a picture", picture, 15_000], ["a clip", clip, 20_000]] as const)("stops waiting for %s", async (_, look, ms) => {
+  it.each([
+    ["words", words, 8_000],
+    ["a picture", picture, 15_000],
+    ["a clip", clip, 20_000],
+  ] as const)("stops waiting for %s", async (_, look, ms) => {
     const { looker, sent, waits, timeUp } = openAi(() => new Promise(() => {}));
     const asked = looker.look(look);
     timeUp();
@@ -163,22 +214,35 @@ describe("a look", () => {
     await Promise.resolve();
     stuck.timeUp();
     expect(await asked).toMatchObject({ got: "later" });
-    const { looker } = openAi(() => { throw new Error("SECRET-WORDS"); });
+    const { looker } = openAi(() => {
+      throw new Error("SECRET-WORDS");
+    });
     expect(await looker.look(words)).toEqual({ got: "later", costMicros: looker.most(words) });
     expect(await looker.glance(words)).toEqual({ got: "later" });
   });
 
   it("never lets out what was sent, what OpenAI said or the key", async () => {
     const said = { type: "predicate", name: "SECRET-WORDS", probability: 0.5, text: "SECRET-WORDS" };
-    for (const reply of [() => failed(400, { param: "SECRET-WORDS" }), () => failed(500), () => answered([said]), () => { throw new Error("SECRET-WORDS"); }]) {
-      const { looker } = openAi(reply), look = { ...words, wrote: "SECRET-WORDS" };
-      expect(JSON.stringify([await looker.look(look), await looker.glance(look)])).not.toMatch(/SECRET-WORDS|made-up-key/);
+    for (const reply of [
+      () => failed(400, { param: "SECRET-WORDS" }),
+      () => failed(500),
+      () => answered([said]),
+      () => {
+        throw new Error("SECRET-WORDS");
+      },
+    ]) {
+      const { looker } = openAi(reply),
+        look = { ...words, wrote: "SECRET-WORDS" };
+      expect(JSON.stringify([await looker.look(look), await looker.glance(look)])).not.toMatch(
+        /SECRET-WORDS|made-up-key/,
+      );
     }
   });
 });
 
 it("says the most a look can cost: a token for each byte, and 5,000 for each picture or still", () => {
-  const { looker } = openAi(() => answered([])), least = looker.most(words);
+  const { looker } = openAi(() => answered([])),
+    least = looker.most(words);
   expect(mostOf(looker, words)).toBe(least);
   expect(looker.most({ ...words, pictures: [png] }) - least).toBe(500);
   expect(looker.most({ ...words, pictures: [png, png] }) - least).toBe(1_000);
@@ -190,15 +254,24 @@ it("says the most a look can cost: a token for each byte, and 5,000 for each pic
 });
 
 describe("the free checker", () => {
-  const flagged = (...names: string[]) => json(200, { results: [{ flagged: true, categories: Object.fromEntries(names.map(name => [name, true])), category_scores: {} }] });
+  const flagged = (...names: string[]) =>
+    json(200, {
+      results: [
+        { flagged: true, categories: Object.fromEntries(names.map(name => [name, true])), category_scores: {} },
+      ],
+    });
 
   it("sends only the member's own words, or only the picture", async () => {
-    const one = openAi(() => flagged()), two = openAi(() => flagged());
+    const one = openAi(() => flagged()),
+      two = openAi(() => flagged());
     await one.looker.glance(words);
     await two.looker.glance(picture);
     expect([one.sent[0]!.url, one.waits]).toEqual(["https://api.openai.com/v1/moderations", [8_000]]);
     expect(one.body()).toEqual({ model: "omni-moderation-latest", input: "Great game" });
-    expect(two.body()).toEqual({ model: "omni-moderation-latest", input: [{ type: "image_url", image_url: { url: "data:image/png;base64,AQID" } }] });
+    expect(two.body()).toEqual({
+      model: "omni-moderation-latest",
+      input: [{ type: "image_url", image_url: { url: "data:image/png;base64,AQID" } }],
+    });
   });
 
   it("sends no clip, so a person looks", async () => {
@@ -208,9 +281,20 @@ describe("the free checker", () => {
   });
 
   it.each([
-    [["sexual/minors", "sexual"], ["child", "sexual"]], [["harassment"], ["attack"]], [["harassment/threatening"], ["attack"]], [["hate"], ["attack"]],
-    [["hate/threatening"], ["attack"]], [["violence/graphic", "violence"], ["gore"]], [["violence"], []], [[], []],
-    [["self-harm"], ["self_harm"]], [["self-harm/intent"], ["self_harm"]], [["self-harm/instructions"], []],
+    [
+      ["sexual/minors", "sexual"],
+      ["child", "sexual"],
+    ],
+    [["harassment"], ["attack"]],
+    [["harassment/threatening"], ["attack"]],
+    [["hate"], ["attack"]],
+    [["hate/threatening"], ["attack"]],
+    [["violence/graphic", "violence"], ["gore"]],
+    [["violence"], []],
+    [[], []],
+    [["self-harm"], ["self_harm"]],
+    [["self-harm/intent"], ["self_harm"]],
+    [["self-harm/instructions"], []],
   ])("knows %p as %p", async (names, flags) => {
     const { looker } = openAi(() => flagged(...names));
     expect(await looker.glance(words)).toEqual({ got: "flags", flags: flags as never });
@@ -218,26 +302,57 @@ describe("the free checker", () => {
 });
 
 describe("the words said in a clip", () => {
-  const sound = { bytes: new Uint8Array([1, 2, 3]), ms: 30_000 }, said = (text: unknown, usage: unknown = { type: "duration", seconds: 30 }) => json(200, { text, languages: [], usage });
+  const sound = { bytes: new Uint8Array([1, 2, 3]), ms: 30_000 },
+    said = (text: unknown, usage: unknown = { type: "duration", seconds: 30 }) =>
+      json(200, { text, languages: [], usage });
 
   it("sends the sound alone, as a file, and to no other address", async () => {
     const { looker, sent, waits } = openAi(() => said("Hello"));
     await looker.hear(sound);
-    const [{ url, init }] = sent as [typeof sent[number]], form = init.body as FormData, file = form.get("file") as File;
-    expect([url, init.method, init.redirect, waits]).toEqual(["https://api.openai.com/v1/audio/transcriptions", "POST", "manual", [10_000]]);
+    const [{ url, init }] = sent as [(typeof sent)[number]],
+      form = init.body as FormData,
+      file = form.get("file") as File;
+    expect([url, init.method, init.redirect, waits]).toEqual([
+      "https://api.openai.com/v1/audio/transcriptions",
+      "POST",
+      "manual",
+      [10_000],
+    ]);
     // The type of a form comes with its own line, so nobody else names one.
     expect(init.headers).toEqual({ Authorization: "Bearer made-up-key", "User-Agent": "ruken" });
     expect([...form.keys()].sort()).toEqual(["file", "model", "response_format"]);
-    expect([form.get("model"), form.get("response_format"), file.name, file.type, [...new Uint8Array(await file.arrayBuffer())]]).toEqual(["gpt-transcribe", "json", "sound.m4a", "audio/mp4", [1, 2, 3]]);
+    expect([
+      form.get("model"),
+      form.get("response_format"),
+      file.name,
+      file.type,
+      [...new Uint8Array(await file.arrayBuffer())],
+    ]).toEqual(["gpt-transcribe", "json", "sound.m4a", "audio/mp4", [1, 2, 3]]);
   });
 
   it("answers the words and what they cost by the second, and no words when nobody speaks", async () => {
-    expect(await openAi(() => said(" Free coins! ")).looker.hear(sound)).toEqual({ got: "words", words: "Free coins!", costMicros: 2_250 });
-    for (const nothing of ["", " \n"]) expect(await openAi(() => said(nothing)).looker.hear(sound)).toEqual({ got: "words", words: "", costMicros: 2_250 });
+    expect(await openAi(() => said(" Free coins! ")).looker.hear(sound)).toEqual({
+      got: "words",
+      words: "Free coins!",
+      costMicros: 2_250,
+    });
+    for (const nothing of ["", " \n"])
+      expect(await openAi(() => said(nothing)).looker.hear(sound)).toEqual({
+        got: "words",
+        words: "",
+        costMicros: 2_250,
+      });
   });
 
   it("counts the most it could have cost when the answer doesn't say, a minute at a time", async () => {
-    for (const usage of [undefined, null, {}, { type: "tokens", input_tokens: 4 }, { seconds: "30" }, { seconds: -1 }]) {
+    for (const usage of [
+      undefined,
+      null,
+      {},
+      { type: "tokens", input_tokens: 4 },
+      { seconds: "30" },
+      { seconds: -1 },
+    ]) {
       const { looker } = openAi(() => json(200, { text: "Hello", usage }));
       expect(await looker.hear(sound)).toEqual({ got: "words", words: "Hello", costMicros: 4_500 });
     }
@@ -246,24 +361,38 @@ describe("the words said in a clip", () => {
   });
 
   it("never takes an answer it can't read for a clip where nobody speaks", async () => {
-    for (const reply of [() => new Response("<html>"), () => json(200, null), () => said(null), () => said("a".repeat(8_001))])
+    for (const reply of [
+      () => new Response("<html>"),
+      () => json(200, null),
+      () => said(null),
+      () => said("a".repeat(8_001)),
+    ])
       expect(await openAi(reply).looker.hear(sound)).toMatchObject({ got: "unread" });
   });
 
   it.each([
-    ["too fast", 429, {}, "later", 0], ["no credit", 429, { code: "credit_balance_exhausted" }, "money", 0], ["a bad key", 401, {}, "key", 0],
-    ["an error of theirs", 500, {}, "later", 4_500], ["a refusal", 400, { code: "content_policy_violation" }, "refused", 4_500],
-    ["a sound it can't open", 400, { code: "invalid_value", param: "file" }, "unread", 4_500], ["too big a file", 413, {}, "unread", 4_500],
+    ["too fast", 429, {}, "later", 0],
+    ["no credit", 429, { code: "credit_balance_exhausted" }, "money", 0],
+    ["a bad key", 401, {}, "key", 0],
+    ["an error of theirs", 500, {}, "later", 4_500],
+    ["a refusal", 400, { code: "content_policy_violation" }, "refused", 4_500],
+    ["a sound it can't open", 400, { code: "invalid_value", param: "file" }, "unread", 4_500],
+    ["too big a file", 413, {}, "unread", 4_500],
     ["our own mistake", 400, { param: "response_format" }, "mistake", 4_500],
   ] as const)("%s", async (_, status, error, got, costMicros) => {
     expect(await openAi(() => failed(status, error)).looker.hear(sound)).toEqual({ got, costMicros });
   });
 
   it("stops waiting, and tries later when there is no line", async () => {
-    const stuck = openAi(() => new Promise(() => {})), asked = stuck.looker.hear(sound);
+    const stuck = openAi(() => new Promise(() => {})),
+      asked = stuck.looker.hear(sound);
     stuck.timeUp();
     expect(await asked).toEqual({ got: "later", costMicros: 4_500 });
     expect(stuck.sent[0]!.init.signal!.aborted).toBe(true);
-    expect(await openAi(() => { throw new Error("SECRET-WORDS"); }).looker.hear(sound)).toEqual({ got: "later", costMicros: 4_500 });
+    expect(
+      await openAi(() => {
+        throw new Error("SECRET-WORDS");
+      }).looker.hear(sound),
+    ).toEqual({ got: "later", costMicros: 4_500 });
   });
 });

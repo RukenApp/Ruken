@@ -14,6 +14,13 @@ export const GET: RequestHandler = async ({ locals: { root, viewer }, params, re
   if (!viewer) error(401);
   const page = await shown(statementPage(params.statement, viewer.userId, undefined, gate(root, "pool")));
   if (!page) error(503);
-  const w = pickMoneyWords(languageOfRequest(request, cookies)), { name, body } = statementFile(page, w, moneyFormat(w.locale));
-  return new Response(body, { headers: { "cache-control": "private, no-store", "content-type": "text/csv; charset=utf-8", "content-disposition": `attachment; filename="${name}"` } });
+  const w = pickMoneyWords(languageOfRequest(request, cookies)),
+    { name, body } = statementFile(page, w, moneyFormat(w.locale));
+  return new Response(body, {
+    headers: {
+      "cache-control": "private, no-store",
+      "content-type": "text/csv; charset=utf-8",
+      "content-disposition": `attachment; filename="${name}"`,
+    },
+  });
 };

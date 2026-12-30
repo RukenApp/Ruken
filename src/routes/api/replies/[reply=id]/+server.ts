@@ -10,7 +10,12 @@ export const PUT: RequestHandler = async ({ request, url, locals, params }) => {
   if (!viewer) return empty(401);
   if (!match(params.reply)) return empty(404);
   return command(request, readEdit, (id, input) =>
-    andLook(locals.root, viewer.userId, editReply(talkRepository(undefined, undefined, locals.root.looker), viewer, id, params.reply, input)));
+    andLook(
+      locals.root,
+      viewer.userId,
+      editReply(talkRepository(undefined, undefined, locals.root.looker), viewer, id, params.reply, input),
+    ),
+  );
 };
 
 export const DELETE: RequestHandler = async ({ request, url, locals, params }) => {
@@ -18,6 +23,5 @@ export const DELETE: RequestHandler = async ({ request, url, locals, params }) =
   const viewer = locals.viewer;
   if (!viewer) return empty(401);
   if (!match(params.reply)) return empty(404);
-  return keyed(request, id =>
-    deletePost(talkRepository(), viewer, id, { replyId: params.reply }));
+  return keyed(request, id => deletePost(talkRepository(), viewer, id, { replyId: params.reply }));
 };

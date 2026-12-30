@@ -19,17 +19,19 @@ export function updatesOf(owner: MakerGame, clock: Clock = systemClock) {
       return repo.edit(owner, "updates", clock, async (store, game) => {
         const old = id === undefined ? undefined : (await store.updates()).find(post => post.id === id);
         if (id !== undefined && !old) throw new GameError(words.questions.missing, 404);
-        const title = text(input.title === undefined ? old?.heldTitle ?? old?.title ?? "" : input.title).trim();
-        const body = text(input.body === undefined ? old?.heldBody ?? old?.body ?? "" : input.body).trim();
+        const title = text(input.title === undefined ? (old?.heldTitle ?? old?.title ?? "") : input.title).trim();
+        const body = text(input.body === undefined ? (old?.heldBody ?? old?.body ?? "") : input.body).trim();
         if (!title || [...title].length > 60) throw new GameError(words.media.title);
         if (!body || [...body].length > 500) throw new GameError(words.media.body);
-        const pictureKey = input.pictureKey === undefined
-          ? (old?.heldTitle ? old.heldPictureKey : old?.pictureKey) ?? null
-          : input.pictureKey === null ? null : text(input.pictureKey);
+        const pictureKey =
+          input.pictureKey === undefined
+            ? ((old?.heldTitle ? old.heldPictureKey : old?.pictureKey) ?? null)
+            : input.pictureKey === null
+              ? null
+              : text(input.pictureKey);
         if (pictureKey !== null && pictureKey !== old?.pictureKey && pictureKey !== old?.heldPictureKey) {
           const rows = await store.pictures();
-          if (![...rows.public, ...rows.held].some(p => p.key === pictureKey))
-            throw new GameError(words.media.picture);
+          if (![...rows.public, ...rows.held].some(p => p.key === pictureKey)) throw new GameError(words.media.picture);
         }
         if (input.tellFollowers !== undefined && typeof input.tellFollowers !== "boolean")
           throw new GameError(words.questions.offline);
@@ -39,9 +41,17 @@ export function updatesOf(owner: MakerGame, clock: Clock = systemClock) {
         if (!old) return store.createPost(post, live, now);
         const held = live && !old.waiting;
         // Whether followers hear of it is no part of what an Owner is asked about, so it can't change on news that is out.
-        if (held && game.hand?.edits && post.tellFollowers !== old.tellFollowers) throw new GameError(pickChangesWords(asked()).wrong.owner, 403);
-        if (held && old.heldTitle === null && old.heldBody === null && old.heldPictureKey === null &&
-          title === old.title && body === old.body && pictureKey === old.pictureKey) {
+        if (held && game.hand?.edits && post.tellFollowers !== old.tellFollowers)
+          throw new GameError(pickChangesWords(asked()).wrong.owner, 403);
+        if (
+          held &&
+          old.heldTitle === null &&
+          old.heldBody === null &&
+          old.heldPictureKey === null &&
+          title === old.title &&
+          body === old.body &&
+          pictureKey === old.pictureKey
+        ) {
           await store.saveTell(old.id, post.tellFollowers, now);
           return { ...old, tellFollowers: post.tellFollowers };
         }
@@ -49,24 +59,45 @@ export function updatesOf(owner: MakerGame, clock: Clock = systemClock) {
       });
     },
     /** An Owner puts news back to what it said before a line of its history: at once when players had that before. */
-    undo: (id: number) => repo.edit(owner, "updates", clock, async (store, game, games) => {
-      forOwner(game);
-      const found = await games.lineOf(game.id, id), newer = () => new GameError(pickHistoryWords(asked()).wrong.newer, 409);
-      if (!found?.newest || !hasUndo(found.line)) throw newer();
-      const { line } = found;
-      const post = (await store.updates()).find(post => post.id === line.subjectId), before = line.before as { title: string; body: string }, live = game.state === "live";
-      if (!post) throw newer();
-      const changed = post.heldTitle !== null || post.heldBody !== null || post.heldPictureKey !== null, pictureKey = changed ? post.heldPictureKey : post.pictureKey;
-      if (!same(line.after, { title: post.heldTitle ?? post.title, body: post.heldBody ?? post.body, picture: pictureKey })) throw newer();
-      const next = { title: before.title, body: before.body, pictureKey, tellFollowers: post.tellFollowers }, now = new Date(clock.epochMs());
-      const atOnce = undoneAtOnce(line, live), had = next.title === post.title && next.body === post.body && pictureKey === post.pictureKey;
-      if (changed && had) await store.dropHeld(post.id);
-      else await store.editPost(post.id, next, live && !post.waiting && !atOnce, now);
-      return { atOnce: atOnce || changed && had };
-    }, id),
-    remove: (id: string) => repo.edit(owner, "updates", clock, async (store, game) => {
-      mayTakeOut(game, !(await store.updates()).find(post => post.id === id)?.waiting);
-      await store.deletePost(id);
-    }),
+    undo: (id: number) =>
+      repo.edit(
+        owner,
+        "updates",
+        clock,
+        async (store, game, games) => {
+          forOwner(game);
+          const found = await games.lineOf(game.id, id),
+            newer = () => new GameError(pickHistoryWords(asked()).wrong.newer, 409);
+          if (!found?.newest || !hasUndo(found.line)) throw newer();
+          const { line } = found;
+          const post = (await store.updates()).find(post => post.id === line.subjectId),
+            before = line.before as { title: string; body: string },
+            live = game.state === "live";
+          if (!post) throw newer();
+          const changed = post.heldTitle !== null || post.heldBody !== null || post.heldPictureKey !== null,
+            pictureKey = changed ? post.heldPictureKey : post.pictureKey;
+          if (
+            !same(line.after, {
+              title: post.heldTitle ?? post.title,
+              body: post.heldBody ?? post.body,
+              picture: pictureKey,
+            })
+          )
+            throw newer();
+          const next = { title: before.title, body: before.body, pictureKey, tellFollowers: post.tellFollowers },
+            now = new Date(clock.epochMs());
+          const atOnce = undoneAtOnce(line, live),
+            had = next.title === post.title && next.body === post.body && pictureKey === post.pictureKey;
+          if (changed && had) await store.dropHeld(post.id);
+          else await store.editPost(post.id, next, live && !post.waiting && !atOnce, now);
+          return { atOnce: atOnce || (changed && had) };
+        },
+        id,
+      ),
+    remove: (id: string) =>
+      repo.edit(owner, "updates", clock, async (store, game) => {
+        mayTakeOut(game, !(await store.updates()).find(post => post.id === id)?.waiting);
+        await store.deletePost(id);
+      }),
   };
 }

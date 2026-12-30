@@ -23,11 +23,20 @@ export const CREATOR_POOL_SINCE: string | null = null;
 export const PEOPLE_LOOK_SINCE: string | null = null;
 
 export const SINCE: Readonly<Record<Gate, string | null>> = {
-  peopleLook: PEOPLE_LOOK_SINCE, uploads: FAN_CLIPS_SINCE, young: YOUNG_CLIPS_SINCE, streams: STREAMS_SINCE, playerHere: TWITCH_PLAYER_SINCE, brings: BRINGS_SINCE, pool: CREATOR_POOL_SINCE,
+  peopleLook: PEOPLE_LOOK_SINCE,
+  uploads: FAN_CLIPS_SINCE,
+  young: YOUNG_CLIPS_SINCE,
+  streams: STREAMS_SINCE,
+  playerHere: TWITCH_PLAYER_SINCE,
+  brings: BRINGS_SINCE,
+  pool: CREATOR_POOL_SINCE,
 };
 
 type Doors = readonly Gate[];
-const posts: Doors = ["uploads", "streams"], clips: Doors = ["uploads"], streams: Doors = ["streams"], pool: Doors = ["pool"];
+const posts: Doors = ["uploads", "streams"],
+  clips: Doors = ["uploads"],
+  streams: Doors = ["streams"],
+  pool: Doors = ["pool"];
 /**
  * Every address of creators, as its folder is called, and the doors it is behind. One of them open is enough. With none in its list an
  * address is never there in production. A unit adds its own, and `tests/architecture.test.ts` refuses a route that isn't here.
@@ -103,7 +112,13 @@ export const DOOR_OF: Record<PostKind, Gate> = { clip: "uploads", stream: "strea
  * reads anything, and what links to one asks it too, so nothing points at a page that isn't there. An address for both kinds asks again
  * with the kind of the post once it has read that, as each kind has a door of its own.
  */
-export function gate(root: { auth: { production: boolean } }, door: Gate | Address, kind?: PostKind, since = SINCE, clock = systemClock): boolean {
+export function gate(
+  root: { auth: { production: boolean } },
+  door: Gate | Address,
+  kind?: PostKind,
+  since = SINCE,
+  clock = systemClock,
+): boolean {
   // Anything but a clear no is production.
   if (root.auth.production === false) return true;
   const today = new Date(clock.epochMs()).toISOString().slice(0, 10);

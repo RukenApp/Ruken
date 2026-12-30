@@ -20,18 +20,30 @@ const FILE = previewFile(sampleRepo);
 export async function seedHomeGame(db: PrismaClient) {
   const { id, publicId, pullId, slug, name, oneLine, maker } = HOME_GAME;
   await db.user.upsert({
-    where: { id: MAKER }, update: {},
+    where: { id: MAKER },
+    update: {},
     create: {
-      id: MAKER, name: maker, email: `home-maker@${TEST_EMAIL_DOMAIN}`, countryCode: "US", adultOn: new Date("2000-01-01"),
+      id: MAKER,
+      name: maker,
+      email: `home-maker@${TEST_EMAIL_DOMAIN}`,
+      countryCode: "US",
+      adultOn: new Date("2000-01-01"),
       makerPage: { create: { handle: "test-home-maker", name: maker, listed: false } },
     },
   });
   await db.game.upsert({ where: { id }, update: { slug }, create: { id, publicId, slug, name, makerUserId: MAKER } });
   const bytes = FILE.bytes.length;
   await db.gamePull.upsert({
-    where: { id: pullId }, update: {},
+    where: { id: pullId },
+    update: {},
     create: {
-      id: pullId, gameId: id, commitSha: "b".padStart(40, "0"), fileCount: 1, totalBytes: bytes, connectHosts: [], pulledAt: START,
+      id: pullId,
+      gameId: id,
+      commitSha: "b".padStart(40, "0"),
+      fileCount: 1,
+      totalBytes: bytes,
+      connectHosts: [],
+      pulledAt: START,
       createdAt: START,
       files: { create: { path: FILE.path, bytes, contentType: servedTypeFor(FILE.path).contentType } },
       scan: { create: { scannedAt: START, ...scanFiles([FILE], { playsOffline: true, connectHosts: [] }) } },
@@ -39,31 +51,63 @@ export async function seedHomeGame(db: PrismaClient) {
   });
   for (const { file, ...picture } of PICTURES) {
     await db.gamePicture.upsert({
-      where: { key: picture.key }, update: {},
-      create: { gameId: id, ...picture, contentType: "image/jpeg", bytes: statSync(file).size, width: 800, height: 450 },
+      where: { key: picture.key },
+      update: {},
+      create: {
+        gameId: id,
+        ...picture,
+        contentType: "image/jpeg",
+        bytes: statSync(file).size,
+        width: 800,
+        height: 450,
+      },
     });
   }
   const { id: clipId, shape, key, file, metadata } = CLIP;
   await db.gameClip.upsert({
-    where: { id: clipId }, update: {},
+    where: { id: clipId },
+    update: {},
     create: { id: clipId, gameId: id, shape, key, contentType: "video/mp4", bytes: statSync(file).size, ...metadata },
   });
-  await db.game.update({ where: { id }, data: {
-    state: "live", livePullId: pullId, oneLine, about: oneLine, releasedAt: START, ageRating: "age_3",
-    playsOn: "phone_and_computer", repoFullName: sampleRepo, madeWith: "custom_web", playsOffline: true,
-    controls: ["gamepad", "touch", "keyboard_mouse"], playerModes: ["alone"], languages: ["en"], genres: ["jumping"],
-    moods: ["cozy"], serverAreas: ["anywhere"], goodToKnow: ["one_hand"],
-    contentAnswers: {
-      fighting: "none", scary: "none", language: "none", drugs: "none", nudity: "none", gambling: "none", jokes: "none", lootBoxes: "none",
+  await db.game.update({
+    where: { id },
+    data: {
+      state: "live",
+      livePullId: pullId,
+      oneLine,
+      about: oneLine,
+      releasedAt: START,
+      ageRating: "age_3",
+      playsOn: "phone_and_computer",
+      repoFullName: sampleRepo,
+      madeWith: "custom_web",
+      playsOffline: true,
+      controls: ["gamepad", "touch", "keyboard_mouse"],
+      playerModes: ["alone"],
+      languages: ["en"],
+      genres: ["jumping"],
+      moods: ["cozy"],
+      serverAreas: ["anywhere"],
+      goodToKnow: ["one_hand"],
+      contentAnswers: {
+        fighting: "none",
+        scary: "none",
+        language: "none",
+        drugs: "none",
+        nudity: "none",
+        gambling: "none",
+        jokes: "none",
+        lootBoxes: "none",
+      },
     },
-  } });
+  });
 }
 
 /** Puts the game's clip, pictures and files where the app reads them. */
 export async function uploadHomeGame(put: (key: string, bytes: Uint8Array, contentType: string) => Promise<unknown>) {
   const send = (key: string, bytes: Uint8Array) => put(key, bytes, servedTypeFor(key).contentType);
   await send(CLIP.key, readFileSync(CLIP.file));
-  for (const name of [...CLIP.metadata.ladder.map((size) => `${size}.mp4`), "poster.jpg", "facts.json"])
+  for (const name of [...CLIP.metadata.ladder.map(size => `${size}.mp4`), "poster.jpg", "facts.json"])
     await send(ladderFolderOf(CLIP.key) + name, readFileSync(join(CLIP.folder, name)));
   for (const { key, file } of PICTURES) await send(key, readFileSync(file));
   await send(`files/${HOME_GAME.publicId}/${HOME_GAME.pullId}/${FILE.path}`, FILE.bytes);

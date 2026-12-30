@@ -7,22 +7,45 @@
   import { visit as navigate, words, type Home } from "./controls.svelte.ts";
 
   let { visit = navigate, ...home }: Home & { visit?: (path: string) => void } = $props();
-  const w = words(), settings = getWords();
+  const w = words(),
+    settings = getWords();
 </script>
 
 <section>
-  <header><h1>{w.title}</h1><IconButton icon="gear" label={settings.feed.settings} onclick={() => visit("/settings")} /></header>
+  <header>
+    <h1>{w.title}</h1>
+    <IconButton icon="gear" label={settings.feed.settings} onclick={() => visit("/settings")} />
+  </header>
   <OwnLibrary {...home} {visit} />
   {#if !home.load}
     <div class="links">
-      {#each ["saved", "liked", "reposts"] as const as key (key)}<Row title={w.lists[key]} onclick={() => visit("/me/" + key)} />{/each}
+      {#each ["saved", "liked", "reposts"] as const as key (key)}<Row
+          title={w.lists[key]}
+          onclick={() => visit("/me/" + key)}
+        />{/each}
     </div>
   {/if}
 </section>
 
 <style>
-  section { max-width: calc(2 * var(--card-width-upright)); margin: auto; display: grid; gap: var(--space-4); }
-  header { display: flex; align-items: center; justify-content: space-between; }
-  h1 { margin: 0; font: var(--weight-text) var(--title-md) / var(--line-tight) var(--pg-font); }
-  .links { background: var(--felt-raised); border-radius: var(--radius-box); padding: var(--space-2); }
+  section {
+    max-width: calc(2 * var(--card-width-upright));
+    margin: auto;
+    display: grid;
+    gap: var(--space-4);
+  }
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  h1 {
+    margin: 0;
+    font: var(--weight-text) var(--title-md) / var(--line-tight) var(--pg-font);
+  }
+  .links {
+    background: var(--felt-raised);
+    border-radius: var(--radius-box);
+    padding: var(--space-2);
+  }
 </style>

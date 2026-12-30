@@ -8,6 +8,11 @@ export const load: PageServerLoad = async ({ locals, request, cookies, setHeader
   setHeaders({ ...noStore, "x-robots-tag": "noindex" });
   if (!locals.viewer) redirect(303, "/sign-in?next=%2Finbox%2Falerts");
   const languages = [languageOfRequest(request, cookies)];
-  return { title: pickInboxWords(languages).pings.title, menu: true, topRow: false, backTo: "/inbox",
-    alerts: await alerts(locals.viewer) };
+  return {
+    title: pickInboxWords(languages).pings.title,
+    menu: true,
+    topRow: false,
+    backTo: "/inbox",
+    alerts: await alerts(locals.viewer),
+  };
 };

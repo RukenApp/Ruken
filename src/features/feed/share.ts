@@ -19,4 +19,4 @@ export function destination(fallback: string, by = false) {
 export const playPath = (game: string, post?: string, by = false) =>
   "/play/" + encodeURIComponent(game) + fromPost(post) + (by ? (post ? "&" : "?") + "by=feed" : "");
 
-export const fromPost = (post?: string) => post ? "?from=" + encodeURIComponent(post) : "";
+export const fromPost = (post?: string) => (post ? "?from=" + encodeURIComponent(post) : "");

@@ -5,7 +5,9 @@ import { clip, player } from "../support/feed-actions.ts";
 import { hold } from "../support/hold.ts";
 import { pageHasSettled, waitForState } from "../support/wait.ts";
 
-test("a player likes, saves, and reposts a clip, a failed save goes back, and a double tap saves once", async ({ page }, info) => {
+test("a player likes, saves, and reposts a clip, a failed save goes back, and a double tap saves once", async ({
+  page,
+}, info) => {
   const { finish, id, db } = await player(page, info, "701");
   try {
     await clip(page, "test-orbit-hop");
@@ -17,7 +19,10 @@ test("a player likes, saves, and reposts a clip, a failed save goes back, and a 
     for (const kind of ["like", "save", "repost"]) {
       const button = page.locator(`[data-action="${kind}"]`);
       await waitForState(button, "off");
-      await button.evaluate((el: HTMLButtonElement) => { el.click(); el.click(); });
+      await button.evaluate((el: HTMLButtonElement) => {
+        el.click();
+        el.click();
+      });
       if (kind === "save") {
         await waitForState(button, "failed");
         await expect(button).toHaveAttribute("aria-pressed", "false");
@@ -31,10 +36,15 @@ test("a player likes, saves, and reposts a clip, a failed save goes back, and a 
       await waitForState(button, "off");
     }
     expect(await db.commandReceipt.count({ where: { userId: id } })).toBe(6);
-  } finally { await finish(); }
+  } finally {
+    await finish();
+  }
 });
 
-test("a like made with no connection waits and is saved once when the connection returns", async ({ page, context }, info) => {
+test("a like made with no connection waits and is saved once when the connection returns", async ({
+  page,
+  context,
+}, info) => {
   const { finish, id, db } = await player(page, info, "702");
   try {
     await clip(page);
@@ -48,7 +58,10 @@ test("a like made with no connection waits and is saved once when the connection
     await waitForState(button, "on");
     expect(await db.commandReceipt.count({ where: { userId: id } })).toBe(1);
     expect(await db.gameMark.count({ where: { userId: id } })).toBe(1);
-  } finally { await context.setOffline(false); await finish(); }
+  } finally {
+    await context.setOffline(false);
+    await finish();
+  }
 });
 
 test("the taste card keeps more and less of a game and its maker and reports the game", async ({ page }, info) => {
@@ -94,14 +107,21 @@ test("the taste card keeps more and less of a game and its maker and reports the
     await expect(more).toBeFocused();
     expect(await db.feedTaste.count({ where: { userId: id, kind: "game" } })).toBe(1);
     expect(await db.gameReport.count({ where: { userId: id } })).toBe(2);
-  } finally { await finish(); }
+  } finally {
+    await finish();
+  }
 });
 
 for (const teen of [true, false]) {
-  test(`reporting hides the game when ${teen ? "a teen has no parental approval" : "an adult has turned off feed learning"}`, async ({ page }, info) => {
+  test(`reporting hides the game when ${teen ? "a teen has no parental approval" : "an adult has turned off feed learning"}`, async ({
+    page,
+  }, info) => {
     const { finish, id, db } = await player(page, info, teen ? "708" : "709");
     try {
-      await db.user.update({ where: { id }, data: teen ? { adultOn: new Date("2099-01-01") } : { feedPersonal: false } });
+      await db.user.update({
+        where: { id },
+        data: teen ? { adultOn: new Date("2099-01-01") } : { feedPersonal: false },
+      });
       await clip(page, "test-orbit-hop");
       await page.getByRole("button", { name: /^(More|Settings · More or less like this)$/ }).click();
       await waitForState(page.locator("[data-taste]"), "ready");
@@ -117,13 +137,17 @@ for (const teen of [true, false]) {
         await waitForState(page.locator(".report"), "failed");
         await page.getByRole("button", { name: "Try again" }).click();
       }
-      await expect(page.getByRole("dialog", { name: "Thanks for telling us" }).locator('[data-state="thanks"]')).toBeVisible();
+      await expect(
+        page.getByRole("dialog", { name: "Thanks for telling us" }).locator('[data-state="thanks"]'),
+      ).toBeVisible();
       await page.getByRole("button", { name: "Done" }).click();
       await expect(page.locator('[data-slug="test-orbit-hop"]')).toHaveCount(0);
       expect(statuses).toEqual(teen ? [409] : [503, 409]);
       expect(await db.gameReport.count({ where: { userId: id } })).toBe(1);
       expect(await db.feedTaste.count({ where: { userId: id } })).toBe(0);
-    } finally { await finish(); }
+    } finally {
+      await finish();
+    }
   });
 }
 
@@ -139,11 +163,18 @@ test("a signed-out visitor tapping Like is asked to sign in and the like is kept
     await page.getByLabel(words.gettingIn.password).and(page.locator("input")).fill(password);
     await button(words.gettingIn.signIn).click();
     await waitForState(like, "on");
-    expect(await db.gameMark.findFirst({ where: { userId: id } })).toMatchObject({ kind: "like", gameId: "seed-game-orbit" });
-  } finally { await finish(); }
+    expect(await db.gameMark.findFirst({ where: { userId: id } })).toMatchObject({
+      kind: "like",
+      gameId: "seed-game-orbit",
+    });
+  } finally {
+    await finish();
+  }
 });
 
-test("signing in brings the language of the account, and a Like pressed in English is still kept", async ({ page }, info) => {
+test("signing in brings the language of the account, and a Like pressed in English is still kept", async ({
+  page,
+}, info) => {
   const { finish, db, id, phone, password, button } = await player(page, info, "716");
   try {
     await db.user.update({ where: { id }, data: { language: "es" } });
@@ -159,11 +190,16 @@ test("signing in brings the language of the account, and a Like pressed in Engli
     await waitForState(like, "on");
     await expect(page.locator("html")).toHaveAttribute("lang", /^es/);
     await expect(page.getByRole("tab", { name: spanish.feed.tabs.fresh })).toBeVisible();
-    expect(await db.gameMark.findFirst({ where: { userId: id } })).toMatchObject({ kind: "like", gameId: "seed-game-orbit" });
+    expect(await db.gameMark.findFirst({ where: { userId: id } })).toMatchObject({
+      kind: "like",
+      gameId: "seed-game-orbit",
+    });
     // The next page comes in it too.
     await page.reload();
     await expect(page.getByRole("tab", { name: spanish.feed.tabs.fresh })).toBeVisible();
-  } finally { await finish(); }
+  } finally {
+    await finish();
+  }
 });
 
 test("a Like tapped while a tab is on its way is kept after signing in", async ({ page }, info) => {
@@ -194,6 +230,11 @@ test("a Like tapped while a tab is on its way is kept after signing in", async (
     await page.getByLabel(words.gettingIn.password).and(page.locator("input")).fill(password);
     await button(words.gettingIn.signIn).click();
     await waitForState(like, "on");
-    expect(await db.gameMark.findFirst({ where: { userId: id } })).toMatchObject({ kind: "like", gameId: "seed-game-orbit" });
-  } finally { await finish(); }
+    expect(await db.gameMark.findFirst({ where: { userId: id } })).toMatchObject({
+      kind: "like",
+      gameId: "seed-game-orbit",
+    });
+  } finally {
+    await finish();
+  }
 });

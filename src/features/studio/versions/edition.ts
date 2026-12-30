@@ -27,7 +27,7 @@ export interface MyEdition {
 
 /** The questions about one, each on a page of its own. */
 export const EDITION_STEPS = ["words", "files", "ages"] as const;
-export type EditionStep = typeof EDITION_STEPS[number];
+export type EditionStep = (typeof EDITION_STEPS)[number];
 
 /** The look of each state, as the state pill has it. */
 export const EDITION_LOOKS = { draft: "retired", waiting: "waiting", sent_back: "sentBack", live: "live" } as const;

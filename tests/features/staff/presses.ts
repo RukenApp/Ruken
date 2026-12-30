@@ -16,4 +16,20 @@ import { presses as help } from "./presses/help.ts";
 import { presses as money } from "./presses/money.ts";
 import { presses as store } from "./presses/store.ts";
 
-export const presses = [...b, ...c, ...d, ...e, ...f, ...g, ...h, ...i, ...j, ...k, ...l, ...m, ...help, ...money, ...store];
+export const presses = [
+  ...b,
+  ...c,
+  ...d,
+  ...e,
+  ...f,
+  ...g,
+  ...h,
+  ...i,
+  ...j,
+  ...k,
+  ...l,
+  ...m,
+  ...help,
+  ...money,
+  ...store,
+];

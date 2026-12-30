@@ -24,9 +24,41 @@
 </article>
 
 <style>
-  article { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); justify-items: start; max-width: 45rem; }
-  a { display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--target-small); border-radius: var(--radius-chip); color: var(--pay-light); font: var(--weight-strong) var(--text-md) / var(--line-tight) var(--font-text); text-underline-offset: var(--space-1); }
-  img { display: block; width: 100%; height: auto; border-radius: var(--menu-radius); }
-  p { margin: 0; font: var(--weight-text) 1.1875rem / 1.6 var(--font-text); text-wrap: pretty; overflow-wrap: break-word; }
-  @media (max-width: 37.5rem) and (orientation: portrait) { img { border-radius: var(--radius-tile); } p { font-size: 1.125rem; } }
+  article {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-5);
+    justify-items: start;
+    max-width: 45rem;
+  }
+  a {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: var(--target-small);
+    border-radius: var(--radius-chip);
+    color: var(--pay-light);
+    font: var(--weight-strong) var(--text-md) / var(--line-tight) var(--font-text);
+    text-underline-offset: var(--space-1);
+  }
+  img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: var(--menu-radius);
+  }
+  p {
+    margin: 0;
+    font: var(--weight-text) 1.1875rem / 1.6 var(--font-text);
+    text-wrap: pretty;
+    overflow-wrap: break-word;
+  }
+  @media (max-width: 37.5rem) and (orientation: portrait) {
+    img {
+      border-radius: var(--radius-tile);
+    }
+    p {
+      font-size: 1.125rem;
+    }
+  }
 </style>

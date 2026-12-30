@@ -20,7 +20,7 @@ export function forgetAnalytics(): void {
   // PostHog may set its cookie for the whole site (a parent domain), so it is cleared on each, and on none.
   const parts = location.hostname.split(".");
   const domains = ["", ...parts.slice(0, -1).map((_, at) => `; Domain=${parts.slice(at).join(".")}`)];
-  for (const name of document.cookie.split(";").map((pair) => pair.split("=")[0]?.trim() ?? "")) {
+  for (const name of document.cookie.split(";").map(pair => pair.split("=")[0]?.trim() ?? "")) {
     if (isPostHogName(name)) for (const domain of domains) document.cookie = `${name}=; Path=/; Max-Age=0${domain}`;
   }
   for (const key of ["localStorage", "sessionStorage"] as const) {

@@ -28,7 +28,9 @@ export function afterVisiblePaint(mark: () => void) {
 export async function markInboxSeen(asOf: string, /** The Studio inbox of this studio, or of `me`. */ studio?: string) {
   try {
     const response = await fetch("/api/inbox/seen", {
-      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(studio ? { asOf, studio } : { asOf }),
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(studio ? { asOf, studio } : { asOf }),
     });
     return response.status === 204;
   } catch {
@@ -41,11 +43,13 @@ export { default as AlertsPage } from "./AlertsPage.svelte";
 
 export async function saveAlert(kind: string, on: boolean, id: string): Promise<boolean> {
   const response = await fetch("/api/inbox/alerts", {
-    method: "PUT", signal: AbortSignal.timeout(WAIT_BUDGET_MS), headers: { "content-type": "application/json", "Idempotency-Key": id },
+    method: "PUT",
+    signal: AbortSignal.timeout(WAIT_BUDGET_MS),
+    headers: { "content-type": "application/json", "Idempotency-Key": id },
     body: JSON.stringify({ kind, on }),
   });
   if (response.status !== 200) throw new Error("Alert save failed");
-  const result = await response.json() as { on?: unknown };
+  const result = (await response.json()) as { on?: unknown };
   if (typeof result.on !== "boolean") throw new Error("Invalid alert response");
   return result.on;
 }

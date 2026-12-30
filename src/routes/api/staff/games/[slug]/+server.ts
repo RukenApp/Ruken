@@ -1,5 +1,12 @@
 import type { RequestHandler } from "./$types";
-import { DECIDE_GAME_BYTES, decideGame, noStore, review, staffLoad, staffPress } from "../../../../../features/staff/staff.ts";
+import {
+  DECIDE_GAME_BYTES,
+  decideGame,
+  noStore,
+  review,
+  staffLoad,
+  staffPress,
+} from "../../../../../features/staff/staff.ts";
 
 export const GET: RequestHandler = async event =>
   Response.json(await staffLoad(event, "to_check", access => review(access, event.locals.root)), { headers: noStore });

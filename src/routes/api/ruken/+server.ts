@@ -9,5 +9,7 @@ export const POST: RequestHandler = async ({ request, url, locals }) => {
   if (!helpChatOpen(locals.root)) return empty(404);
   const viewer = locals.viewer;
   if (!viewer) return empty(401);
-  return helpCommand(request, readSaid, async (id, words) => tellRuken(locals.root, viewer, id, words, null, (await switches()).ai_help));
+  return helpCommand(request, readSaid, async (id, words) =>
+    tellRuken(locals.root, viewer, id, words, null, (await switches()).ai_help),
+  );
 };

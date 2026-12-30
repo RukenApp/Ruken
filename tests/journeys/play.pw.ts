@@ -5,7 +5,9 @@ import { PAD, plugInPad, pressPad, walkTo } from "../support/pad.ts";
 import { player, playing, screen } from "../support/playing.ts";
 import { waitForState } from "../support/wait.ts";
 
-test("a game loads in a cross-origin sandboxed iframe with draggable R tab, Play card, restart, and problem report", async ({ page }) => {
+test("a game loads in a cross-origin sandboxed iframe with draggable R tab, Play card, restart, and problem report", async ({
+  page,
+}) => {
   await plugInPad(page);
   await page.addInitScript(() => {
     if (parent === window) return;
@@ -50,7 +52,7 @@ test("a game loads in a cross-origin sandboxed iframe with draggable R tab, Play
     const { width, height } = page.viewportSize()!;
     await page.mouse.move(box.x + 20, box.y + 20);
     await page.mouse.down();
-    await page.mouse.move(width - 24, height * .65, { steps: 6 });
+    await page.mouse.move(width - 24, height * 0.65, { steps: 6 });
     await expect(tab).toHaveAttribute("data-dragging", "yes");
     await page.mouse.up();
     await expect(tab).toHaveAttribute("data-edge", "right");
@@ -96,12 +98,16 @@ test("a game loads in a cross-origin sandboxed iframe with draggable R tab, Play
     await button(w.back).click();
     await expect(page).toHaveURL("/g/test-orbit-hop");
     await waitForState(page.locator("[data-game-page]"), "ready");
-  } finally { await member.cleanup(); }
+  } finally {
+    await member.cleanup();
+  }
 });
 
 test("someone with a gamepad pauses a game and types what is wrong with it", async ({ page }) => {
   await plugInPad(page);
-  const member = await player(page), field = page.getByRole("textbox"), keys = page.getByRole("group", { name: "Keyboard" });
+  const member = await player(page),
+    field = page.getByRole("textbox"),
+    keys = page.getByRole("group", { name: "Keyboard" });
   try {
     await openApp(page, "/play/test-orbit-hop");
     await playing(page);
@@ -119,5 +125,7 @@ test("someone with a gamepad pauses a game and types what is wrong with it", asy
     await pressPad(page, PAD.menu);
     await expect(keys).toHaveCount(0);
     await waitForState(screen(page), "paused");
-  } finally { await member.cleanup(); }
+  } finally {
+    await member.cleanup();
+  }
 });

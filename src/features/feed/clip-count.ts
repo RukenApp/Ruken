@@ -4,7 +4,8 @@
 type Fact = "shown" | "watched" | "played";
 export const WATCHED_MS = 3000;
 /** The most the server takes at once, and the longest anything waits. */
-const FULL = 10, WAIT_MS = 10_000;
+const FULL = 10,
+  WAIT_MS = 10_000;
 /** A gap between two of a video's ticks is time it played only when it is short: a tab that slept in between watched nothing. */
 const TICK_MS = 1000;
 const CLIP = /\/media\/clips\/([a-z2-7]{10})\/mp4\/((?:upright|wide)-[0-9a-f]{16})\//;
@@ -16,7 +17,8 @@ export function clipOf(address: string): string | null {
 }
 
 export function clipTally(send: (clips: ({ clip: string } & Partial<Record<Fact, true>>)[]) => void) {
-  const said = new Set<string>(), waiting = new Map<string, Partial<Record<Fact, true>>>();
+  const said = new Set<string>(),
+    waiting = new Map<string, Partial<Record<Fact, true>>>();
   let playing: { clip: string; at: number; ms: number } | undefined;
   function flush() {
     if (!waiting.size) return;
@@ -49,7 +51,12 @@ export function clipTally(send: (clips: ({ clip: string } & Partial<Record<Fact,
 
 const tally = clipTally(clips => {
   // A count that is lost is only a count.
-  void fetch("/api/feed/clips", { method: "POST", keepalive: true, headers: { "content-type": "application/json" }, body: JSON.stringify({ clips }) }).catch(() => {});
+  void fetch("/api/feed/clips", {
+    method: "POST",
+    keepalive: true,
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ clips }),
+  }).catch(() => {});
 });
 
 let counting = false;
@@ -59,16 +66,22 @@ export function countClips() {
   counting = true;
   const current = "[data-feed] [data-current=true]";
   // A video's own events don't bubble, and can still be heard on the way down.
-  document.addEventListener("timeupdate", ({ target }) => {
-    if (!(target instanceof HTMLVideoElement) || target.paused || !target.closest(current)) return;
-    const clip = clipOf(target.poster);
-    if (clip) tally.tick(clip, performance.now());
-  }, true);
+  document.addEventListener(
+    "timeupdate",
+    ({ target }) => {
+      if (!(target instanceof HTMLVideoElement) || target.paused || !target.closest(current)) return;
+      const clip = clipOf(target.poster);
+      if (clip) tally.tick(clip, performance.now());
+    },
+    true,
+  );
   addEventListener("ruken:play", () => {
     const clip = clipOf(document.querySelector<HTMLVideoElement>(current + " video")?.poster ?? "");
     if (clip) tally.tapped(clip);
   });
   addEventListener("pagehide", tally.flush);
-  document.addEventListener("visibilitychange", () => { if (document.hidden) tally.flush(); });
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) tally.flush();
+  });
   setInterval(tally.flush, WAIT_MS);
 }

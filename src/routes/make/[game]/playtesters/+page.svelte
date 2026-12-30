@@ -8,5 +8,11 @@
 </script>
 
 {#key data.room}
-  <PlaytestersRoom initial={data.room} friends={data.friends} onchanged={invalidateAll} origin={page.url.origin} onback={() => goto(resolve("/g/[slug]", { slug: data.room.slug }))} />
+  <PlaytestersRoom
+    initial={data.room}
+    friends={data.friends}
+    onchanged={invalidateAll}
+    origin={page.url.origin}
+    onback={() => goto(resolve("/g/[slug]", { slug: data.room.slug }))}
+  />
 {/key}

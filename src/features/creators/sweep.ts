@@ -19,8 +19,11 @@ async function clearUploads(files: FileStore) {
   let left = 1000;
   for (let i = 0; i < listed.length && left; i += 1000) {
     for (const { id, round } of await abandoned(listed.slice(i, i + 1000))) {
-      try { await files.deleteAll(`fan/${id}/${round}/`); }
-      catch { captureException(new Error("An abandoned fan clip could not be deleted")); }
+      try {
+        await files.deleteAll(`fan/${id}/${round}/`);
+      } catch {
+        captureException(new Error("An abandoned fan clip could not be deleted"));
+      }
       if (--left === 0) return;
     }
   }
@@ -33,8 +36,11 @@ export async function sweepCreators(root: AppRoot, clock: Clock = systemClock): 
   await forgetOld(now);
   await endOldStops(now);
   for (const { id } of await dueChannels(now)) {
-    try { await sweepChannel(id, now); }
-    catch { captureException(new Error("A creator channel could not be cleared")); }
+    try {
+      await sweepChannel(id, now);
+    } catch {
+      captureException(new Error("A creator channel could not be cleared"));
+    }
   }
   await clearUnsent(root.files, clock);
   await clearUploads(root.files);
@@ -42,7 +48,10 @@ export async function sweepCreators(root: AppRoot, clock: Clock = systemClock): 
   if (!keys.length || !gate(root, "uploads", undefined, undefined, clock)) return;
   const encoder = encoderOf(root);
   for (const key of keys) {
-    try { await encoder.line(key); }
-    catch { captureException(new Error("A fan clip could not join the encoder line")); }
+    try {
+      await encoder.line(key);
+    } catch {
+      captureException(new Error("A fan clip could not join the encoder line"));
+    }
   }
 }

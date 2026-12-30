@@ -22,9 +22,7 @@ export const WADA_COLOURS: readonly WadaColour[] = colours.map(({ name, hex, com
 
 /** The hex of each colour in a combination, in the data file's order; empty for a number the book lacks. */
 export function coloursOf(combination: number): string[] {
-  return WADA_COLOURS.filter((colour) => colour.combinations.includes(combination)).map(
-    (colour) => colour.hex,
-  );
+  return WADA_COLOURS.filter(colour => colour.combinations.includes(combination)).map(colour => colour.hex);
 }
 
 /** The least contrast, as WCAG's ratio, between any text and what it sits on (design 5.3: readable or not offered). */
@@ -86,16 +84,15 @@ export function offeredTheme(id: number): Theme | null {
 
 /** Every combination that has a readable arrangement, in number order. */
 export const themes = once((): readonly Theme[] =>
-  Array.from({ length: COMBINATION_COUNT }, (_, index) => offeredTheme(index + 1)).filter((theme) => theme !== null));
+  Array.from({ length: COMBINATION_COUNT }, (_, index) => offeredTheme(index + 1)).filter(theme => theme !== null),
+);
 
 // Colour arithmetic shared by the app and its tests: how readable one colour is on another.
 
 /** WCAG 2.x relative luminance of a six-digit hex colour. */
 function luminance(hex: string): number {
-  const channels = [1, 3, 5].map((start) => parseInt(hex.slice(start, start + 2), 16) / 255);
-  const [red = 0, green = 0, blue = 0] = channels.map((c) =>
-    c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4,
-  );
+  const channels = [1, 3, 5].map(start => parseInt(hex.slice(start, start + 2), 16) / 255);
+  const [red = 0, green = 0, blue = 0] = channels.map(c => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
   return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
 }
 
@@ -106,7 +103,7 @@ export function contrast(foreground: string, background: string): number {
 }
 
 export function offeredThemes() {
-  return themes().map((theme) => ({ id: theme.id, look: lookOf(theme) }));
+  return themes().map(theme => ({ id: theme.id, look: lookOf(theme) }));
 }
 
 export function pageLook(themeId: number): PageLook | null {
@@ -116,13 +113,21 @@ export function pageLook(themeId: number): PageLook | null {
 
 function lookOf({ ground: bg, text, button: main }: Theme): PageLook {
   // Round to the exact sRGB bytes the browser paints before checking contrast.
-  const mix = (percent: number) => "#" + [1, 3, 5].map(start => {
-    const from = parseInt(bg.slice(start, start + 2), 16);
-    const to = parseInt(text.slice(start, start + 2), 16);
-    return Math.round((from * (100 - percent) + to * percent) / 100).toString(16).padStart(2, "0");
-  }).join("");
+  const mix = (percent: number) =>
+    "#" +
+    [1, 3, 5]
+      .map(start => {
+        const from = parseInt(bg.slice(start, start + 2), 16);
+        const to = parseInt(text.slice(start, start + 2), 16);
+        return Math.round((from * (100 - percent) + to * percent) / 100)
+          .toString(16)
+          .padStart(2, "0");
+      })
+      .join("");
   const card = [8, 6, 4, 2].map(mix).find(colour => contrast(text, colour) >= MIN_CONTRAST) ?? bg;
-  const soft = [85, 90, 95].map(mix).find(colour =>
-    contrast(colour, bg) >= MIN_CONTRAST && contrast(colour, card) >= MIN_CONTRAST) ?? text;
+  const soft =
+    [85, 90, 95]
+      .map(mix)
+      .find(colour => contrast(colour, bg) >= MIN_CONTRAST && contrast(colour, card) >= MIN_CONTRAST) ?? text;
   return { bg, text, main, accent: main, card, soft, font: "var(--font-display)", titleWeight: 400 };
 }

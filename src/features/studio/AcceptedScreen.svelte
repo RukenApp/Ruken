@@ -16,11 +16,17 @@
   const { studio: w, rooms: r } = pickMakerWords(locale);
   let seen: Promise<boolean>;
   let failed = $state(false);
-  const mark = () => post("/api/make/" + game.slug + "/state", { action: "seen" }, w.failed).then(() => true, () => false);
-  onMount(() => { if (!sample) seen = mark(); });
+  const mark = () =>
+    post("/api/make/" + game.slug + "/state", { action: "seen" }, w.failed).then(
+      () => true,
+      () => false,
+    );
+  onMount(() => {
+    if (!sample) seen = mark();
+  });
   async function home() {
     if (sample) return;
-    if (await seen || await mark()) location.assign("/make/" + game.slug);
+    if ((await seen) || (await mark())) location.assign("/make/" + game.slug);
     else failed = true;
   }
 </script>
@@ -36,6 +42,12 @@
 </section>
 
 <style>
-  #golive { justify-items: center; text-align: center; padding-block: var(--target-big); }
-  #golive h1 { font-size: var(--title-accepted); }
+  #golive {
+    justify-items: center;
+    text-align: center;
+    padding-block: var(--target-big);
+  }
+  #golive h1 {
+    font-size: var(--title-accepted);
+  }
 </style>

@@ -78,7 +78,7 @@ export class TextNotSetUp extends TextError {
  */
 export function textFailureCode(error: unknown): string {
   if (!(error instanceof TextError)) return "unknown error";
-  return [error.code, error.responseCode, error.twilioCode].filter((part) => part !== null).join(" ");
+  return [error.code, error.responseCode, error.twilioCode].filter(part => part !== null).join(" ");
 }
 
 /**
@@ -95,14 +95,16 @@ const onlyThisText = (error: unknown) =>
  * A text that a phone company drops later is no failure here: Twilio had already said yes to it.
  */
 export function watchedTexter(texter: Texter, report: (problem: Error) => void): Texter {
-  const watched = <Arguments extends unknown[], Result>(send: (...given: Arguments) => Promise<Result>) => async (...given: Arguments) => {
-    try {
-      return await send(...given);
-    } catch (error) {
-      if (!onlyThisText(error)) report(new Error(`Texts aren't going out: ${textFailureCode(error)}`));
-      throw error;
-    }
-  };
+  const watched =
+    <Arguments extends unknown[], Result>(send: (...given: Arguments) => Promise<Result>) =>
+    async (...given: Arguments) => {
+      try {
+        return await send(...given);
+      } catch (error) {
+        if (!onlyThisText(error)) report(new Error(`Texts aren't going out: ${textFailureCode(error)}`));
+        throw error;
+      }
+    };
   return { ...texter, send: watched(texter.send), sendCode: watched(texter.sendCode) };
 }
 
@@ -117,8 +119,8 @@ export function isMadeUpNumber(number: string): boolean {
 function parseAllowlist(value: string | undefined): Set<string> | null {
   const numbers = (value ?? "")
     .split(",")
-    .map((number) => number.trim())
-    .filter((number) => number !== "");
+    .map(number => number.trim())
+    .filter(number => number !== "");
   return numbers.length === 0 ? null : new Set(numbers);
 }
 
@@ -142,8 +144,15 @@ export function createTwilioTexter(options: TwilioTexterOptions): Texter {
   // Kept in a constant and called as a plain function: Workers refuse a `fetch` called as a method of
   // another object ("Illegal invocation").
   const call = (url: string, init: RequestInit) => {
-    if (!options.accountSid || !options.apiKey || !options.apiSecret || !options.verifyService ||
-        !options.services.account || !options.services.news) throw new TextNotSetUp();
+    if (
+      !options.accountSid ||
+      !options.apiKey ||
+      !options.apiSecret ||
+      !options.verifyService ||
+      !options.services.account ||
+      !options.services.news
+    )
+      throw new TextNotSetUp();
     return (options.fetch ?? fetch)(url, init);
   };
   const apiBase = options.apiBase ?? "https://api.twilio.com";
@@ -195,7 +204,10 @@ export function createTwilioTexter(options: TwilioTexterOptions): Texter {
       if (!cancel.ok && cancel.status !== 404) throw await failed(cancel);
       const verification = { To: number, Channel: "sms", CustomCode: code };
       // In English, Twilio goes on picking the words by the number's country, as it does when nothing is asked for.
-      let answer = await post(verifications, language === "en" ? verification : { ...verification, Locale: language === "zh-Hans" ? "zh-CN" : language });
+      let answer = await post(
+        verifications,
+        language === "en" ? verification : { ...verification, Locale: language === "zh-Hans" ? "zh-CN" : language },
+      );
       // A language Verify doesn't have is a 404, and nothing went.
       if (answer.status === 404 && language !== "en") answer = await post(verifications, verification);
       if (!answer.ok) throw await failed(answer);
@@ -253,6 +265,6 @@ export function createFakeTexter(): FakeTexter {
       return Promise.resolve();
     },
     changedHands: () => Promise.resolve("no"),
-    last: (number) => messages.get(number) ?? null,
+    last: number => messages.get(number) ?? null,
   };
 }

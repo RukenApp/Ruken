@@ -83,6 +83,12 @@ async function post(args, ctx) {
 
 export const media = [
   { name: "clips", usage: words.clips, common: true, summary: "List, add or remove a clip.", run: collection("clips") },
-  { name: "pictures", usage: words.pictures, common: true, summary: "List, add or remove a picture.", run: collection("pictures") },
+  {
+    name: "pictures",
+    usage: words.pictures,
+    common: true,
+    summary: "List, add or remove a picture.",
+    run: collection("pictures"),
+  },
   { name: "post", usage: words.post, common: false, summary: "Read or write what's new.", run: post },
 ];

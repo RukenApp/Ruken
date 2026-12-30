@@ -7,8 +7,12 @@ export const PUT: RequestHandler = async ({ request, url, locals, params }) => {
   if (!helpChatOpen(locals.root)) return empty(404);
   const viewer = locals.viewer;
   if (!viewer) return empty(401);
-  return helpCommand(request, fields => {
-    const { state } = fields;
-    return Object.keys(fields).length === 1 && (state === "fixed" || state === "person") ? state : null;
-  }, (id, state) => press(viewer, id, params.chat, state));
+  return helpCommand(
+    request,
+    fields => {
+      const { state } = fields;
+      return Object.keys(fields).length === 1 && (state === "fixed" || state === "person") ? state : null;
+    },
+    (id, state) => press(viewer, id, params.chat, state),
+  );
 };

@@ -51,12 +51,12 @@
   data-state={now}
   role="group"
   aria-label={pick}
-  ondragover={(event) => {
+  ondragover={event => {
     event.preventDefault();
     over = true;
   }}
   ondragleave={() => (over = false)}
-  ondrop={(event) => {
+  ondrop={event => {
     event.preventDefault();
     over = false;
     take(event.dataTransfer?.files);
@@ -76,19 +76,63 @@
     <FieldError text={words.file.failed} />
     <Button variant="quiet" onclick={onretry}><Icon name="restart" size="small" />{words.common.tryAgain}</Button>
   {:else}
-    <input bind:this={input} class="hidden" type="file" {accept} tabindex="-1" aria-hidden="true" onchange={(event) => take(event.currentTarget.files)} />
+    <input
+      bind:this={input}
+      class="hidden"
+      type="file"
+      {accept}
+      tabindex="-1"
+      aria-hidden="true"
+      onchange={event => take(event.currentTarget.files)}
+    />
     <span class="mark"><Icon name="up" /></span>
-    <Button onclick={() => input?.click()}>{over ? words.file.drop : now === "refused" ? words.file.another : pick}</Button>
+    <Button onclick={() => input?.click()}>
+      {over ? words.file.drop : now === "refused" ? words.file.another : pick}
+    </Button>
     {#if hint}<p class="quiet">{hint}</p>{/if}
     {#if now === "refused" && why}<FieldError text={words.file.why[why]} />{/if}
   {/if}
 </div>
 
 <style>
-  .drop { display: grid; justify-items: center; align-content: center; gap: var(--space-3); width: 100%; min-height: var(--list-height); padding: var(--space-5); border-radius: var(--radius-drop); background: var(--felt-raised); box-shadow: inset 0 0 0 var(--line) var(--drop-edge); text-align: center; }
-  .over { background: var(--felt-deep); box-shadow: inset 0 0 0 var(--ring-width) var(--pay-light); }
-  .hidden { display: none; }
-  .mark { display: grid; place-items: center; width: var(--drop-mark); height: var(--drop-mark); border-radius: var(--radius-round); corner-shape: var(--corner-round); background: var(--felt); color: var(--pay-light); }
-  .name { margin: 0; font: var(--weight-strong) var(--text-md) / var(--line-tight) var(--font-text); overflow-wrap: anywhere; }
-  .quiet { margin: 0; color: var(--sage); font: var(--weight-text) var(--text-sm) / 1 var(--font-text); }
+  .drop {
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    gap: var(--space-3);
+    width: 100%;
+    min-height: var(--list-height);
+    padding: var(--space-5);
+    border-radius: var(--radius-drop);
+    background: var(--felt-raised);
+    box-shadow: inset 0 0 0 var(--line) var(--drop-edge);
+    text-align: center;
+  }
+  .over {
+    background: var(--felt-deep);
+    box-shadow: inset 0 0 0 var(--ring-width) var(--pay-light);
+  }
+  .hidden {
+    display: none;
+  }
+  .mark {
+    display: grid;
+    place-items: center;
+    width: var(--drop-mark);
+    height: var(--drop-mark);
+    border-radius: var(--radius-round);
+    corner-shape: var(--corner-round);
+    background: var(--felt);
+    color: var(--pay-light);
+  }
+  .name {
+    margin: 0;
+    font: var(--weight-strong) var(--text-md) / var(--line-tight) var(--font-text);
+    overflow-wrap: anywhere;
+  }
+  .quiet {
+    margin: 0;
+    color: var(--sage);
+    font: var(--weight-text) var(--text-sm) / 1 var(--font-text);
+  }
 </style>

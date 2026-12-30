@@ -14,11 +14,29 @@ const MEDIA = { binding: "MEDIA" };
 
 /** Every key that can carry a binding, in either the top level or an environment. */
 const BINDING_KEYS = [
-  "hyperdrive", "r2_buckets", "media", "services", "durable_objects", "kv_namespaces", "d1_databases", "queues",
-  "vars", "ai", "browser", "images", "analytics_engine_datasets", "vectorize", "workflows", "send_email",
-  "dispatch_namespaces", "mtls_certificates", "version_metadata", "tail_consumers", "secrets_store_secrets",
+  "hyperdrive",
+  "r2_buckets",
+  "media",
+  "services",
+  "durable_objects",
+  "kv_namespaces",
+  "d1_databases",
+  "queues",
+  "vars",
+  "ai",
+  "browser",
+  "images",
+  "analytics_engine_datasets",
+  "vectorize",
+  "workflows",
+  "send_email",
+  "dispatch_namespaces",
+  "mtls_certificates",
+  "version_metadata",
+  "tail_consumers",
+  "secrets_store_secrets",
 ];
-const bindingKeys = (level: Record<string, unknown>) => BINDING_KEYS.filter((key) => key in level).sort();
+const bindingKeys = (level: Record<string, unknown>) => BINDING_KEYS.filter(key => key in level).sort();
 
 describe("wrangler.jsonc", () => {
   it("is the ruken Worker, answering on workers.dev with logs off", () => {
@@ -40,7 +58,9 @@ describe("wrangler.jsonc", () => {
   });
 
   it("turns on no Workers Cache, which would keep a picture public for a year after its page is taken down", () => {
-    const files = [...new Bun.Glob("**/*wrangler*.{json,jsonc,toml}").scanSync({ cwd: "cloudflare" })].map((file) => `cloudflare/${file}`);
+    const files = [...new Bun.Glob("**/*wrangler*.{json,jsonc,toml}").scanSync({ cwd: "cloudflare" })].map(
+      file => `cloudflare/${file}`,
+    );
     expect(files.length).toBeGreaterThan(2);
     for (const file of ["wrangler.jsonc", ...files]) expect(JSON.stringify(readJsonc(file))).not.toContain('"cache":');
   });
@@ -57,7 +77,8 @@ describe("wrangler.jsonc", () => {
   it("runs beside the database, in production and in every preview, and leaves static files near the visitor", () => {
     const preview = readJsonc("cloudflare/preview/app.wrangler.jsonc") as Record<string, unknown>;
     for (const level of [config, production, preview]) expect(level.placement).toEqual({ region: "aws:us-east-2" });
-    for (const { assets } of [config, preview] as { assets: object }[]) expect(assets).not.toHaveProperty("run_worker_first");
+    for (const { assets } of [config, preview] as { assets: object }[])
+      expect(assets).not.toHaveProperty("run_worker_first");
   });
 
   it("keeps V1's crons", () => {
@@ -83,7 +104,12 @@ describe("wrangler.jsonc", () => {
 
   it("keeps V1's encoder container and its migration tag, and never deletes the class", () => {
     expect(production.containers).toEqual([
-      { class_name: "ClipEncoder", image: "./cloudflare/encoder/Dockerfile", max_instances: 3, instance_type: "standard-2" },
+      {
+        class_name: "ClipEncoder",
+        image: "./cloudflare/encoder/Dockerfile",
+        max_instances: 3,
+        instance_type: "standard-2",
+      },
     ]);
     expect(production.migrations).toEqual([{ tag: "encoder-1", new_sqlite_classes: ["ClipEncoder"] }]);
     expect(JSON.stringify(config)).not.toContain("deleted_classes");

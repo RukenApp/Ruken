@@ -4,9 +4,17 @@ import { openApp } from "../support/phone.ts";
 import { waitForState } from "../support/wait.ts";
 import { words } from "../../src/lib/words/en.ts";
 
-test("Delete my account starts the 14-day wait, a sign-in keeps the account, and the purge hands live games to Ruken", async ({ page, request }, info) => {
-  const { db, id, sessionId, phone, password, numberHash, another, button, finish } = await settingsFixture(page, info, "212");
-  const w = words.settings, a = words.gettingIn;
+test("Delete my account starts the 14-day wait, a sign-in keeps the account, and the purge hands live games to Ruken", async ({
+  page,
+  request,
+}, info) => {
+  const { db, id, sessionId, phone, password, numberHash, another, button, finish } = await settingsFixture(
+    page,
+    info,
+    "212",
+  );
+  const w = words.settings,
+    a = words.gettingIn;
   const gameId = crypto.randomUUID();
   const day = 86400000;
   const settings = page.locator('[data-settings="settings"]');
@@ -19,14 +27,34 @@ test("Delete my account starts the 14-day wait, a sign-in keeps the account, and
     await expect(settings.getByRole("button")).toHaveCount(0);
   }
   try {
-    const publicId = Array.from(crypto.getRandomValues(new Uint8Array(10)), b => "abcdefghijklmnopqrstuvwxyz234567"[b % 32]).join("");
-    await db.game.create({ data: {
-      id: gameId, publicId, slug: "handoff-" + publicId, makerUserId: id, name: "Orbit",
-      oneLine: "Fly home.", playsOn: "phone_and_computer", repoFullName: "acme/game", ageRating: "age_12",
-    } });
-    const pull = await db.gamePull.create({ data: {
-      id: crypto.randomUUID(), gameId, commitSha: "a".repeat(40), fileCount: 1, totalBytes: 10n, connectHosts: [], pulledAt: new Date(),
-    } });
+    const publicId = Array.from(
+      crypto.getRandomValues(new Uint8Array(10)),
+      b => "abcdefghijklmnopqrstuvwxyz234567"[b % 32],
+    ).join("");
+    await db.game.create({
+      data: {
+        id: gameId,
+        publicId,
+        slug: "handoff-" + publicId,
+        makerUserId: id,
+        name: "Orbit",
+        oneLine: "Fly home.",
+        playsOn: "phone_and_computer",
+        repoFullName: "acme/game",
+        ageRating: "age_12",
+      },
+    });
+    const pull = await db.gamePull.create({
+      data: {
+        id: crypto.randomUUID(),
+        gameId,
+        commitSha: "a".repeat(40),
+        fileCount: 1,
+        totalBytes: 10n,
+        connectHosts: [],
+        pulledAt: new Date(),
+      },
+    });
     await db.game.update({ where: { id: gameId }, data: { state: "live", livePullId: pull.id } });
     await another("iPad");
     await db.computerKey.create({ data: { userId: id, keyHash: numberHash, name: "Desk" } });
@@ -50,8 +78,10 @@ test("Delete my account starts the 14-day wait, a sign-in keeps the account, and
     expect((await db.user.findUniqueOrThrow({ where: { id } })).status).toBe("active");
 
     await remove();
-    await db.deletionRequest.updateMany({ where: { userId: id, cancelledAt: null },
-      data: { requestedAt: new Date(Date.now() - 15 * day), purgeAfter: new Date(Date.now() - day) } });
+    await db.deletionRequest.updateMany({
+      where: { userId: id, cancelledAt: null },
+      data: { requestedAt: new Date(Date.now() - 15 * day), purgeAfter: new Date(Date.now() - day) },
+    });
     const expired = await page.request.get("/settings", { maxRedirects: 0 });
     expect(expired.status()).toBe(303);
     const destination = new URL(expired.headers().location!, page.url());
@@ -62,10 +92,16 @@ test("Delete my account starts the 14-day wait, a sign-in keeps the account, and
     });
     expect(job.status()).toBe(200);
     expect(await db.user.findUnique({ where: { id } })).toMatchObject({ status: "deleted", phoneNumber: null });
-    expect(await db.game.findUnique({ where: { id: gameId } })).toMatchObject({ state: "live", makerUserId: "ruken-custodian" });
+    expect(await db.game.findUnique({ where: { id: gameId } })).toMatchObject({
+      state: "live",
+      makerUserId: "ruken-custodian",
+    });
   } finally {
     // GamePull is append-only. Retire this synthetic game with the disposable database.
-    await db.game.updateMany({ where: { id: gameId }, data: { state: "draft", livePullId: null, makerUserId: "seed-maker-moss" } });
+    await db.game.updateMany({
+      where: { id: gameId },
+      data: { state: "draft", livePullId: null, makerUserId: "seed-maker-moss" },
+    });
     await finish();
   }
 });

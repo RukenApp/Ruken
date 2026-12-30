@@ -8,29 +8,40 @@ import { waitForState } from "../../support/wait.ts";
 import { test } from "../people/member-test.ts";
 
 test("a member reports a fan clip and staff takes it down", async ({ page, browser, baseURL }, info) => {
-  let creator: Page | null = null, reviewer: Page | null = null;
+  let creator: Page | null = null,
+    reviewer: Page | null = null;
   // The post and report keep both accounts. Studio releases their phone numbers and sessions.
   type Studio = Awaited<ReturnType<typeof studio>>;
-  let author: Studio | null = null, reporter: Studio | null = null;
+  let author: Studio | null = null,
+    reporter: Studio | null = null;
   let checker: Awaited<ReturnType<typeof player>> | null = null;
   const outside: string[] = [];
   try {
     creator = await browser.newPage(info.project.use);
     reviewer = await browser.newPage(info.project.use);
     for (const who of [page, reviewer, creator]) {
-      await who.context().route(url => /^https?:$/.test(url.protocol) && (url.origin !== baseURL ||
-        url.pathname.includes("/streams/fake/") || url.pathname.includes("/creators/stream/")), route => {
-        outside.push(route.request().url());
-        return route.abort();
-      });
+      await who.context().route(
+        url =>
+          /^https?:$/.test(url.protocol) &&
+          (url.origin !== baseURL ||
+            url.pathname.includes("/streams/fake/") ||
+            url.pathname.includes("/creators/stream/")),
+        route => {
+          outside.push(route.request().url());
+          return route.abort();
+        },
+      );
     }
     author = await studio(creator, info, "904");
     reporter = await studio(page, info, "905");
     checker = await player(reviewer, info, "906");
     const { db } = author;
-    const post = await earlierClip(db, author.id, "seed-game-night"), path = "/c/" + post;
+    const post = await earlierClip(db, author.id, "seed-game-night"),
+      path = "/c/" + post;
     for (const who of [page, reviewer, creator]) {
-      await who.route(`**/media/fan/${post}/1/*.mp4*`, route => route.fulfill({ path: "tests/support/maker-clip.mp4", contentType: "video/mp4" }));
+      await who.route(`**/media/fan/${post}/1/*.mp4*`, route =>
+        route.fulfill({ path: "tests/support/maker-clip.mp4", contentType: "video/mp4" }),
+      );
     }
     await openApp(page, path);
     await expect(page.locator(`[data-post="${post}"]`)).toContainText("Test Night");
@@ -43,7 +54,8 @@ test("a member reports a fan clip and staff takes it down", async ({ page, brows
 
     await passStaffDoor(db, reviewer.context(), checker.id, { id: checker.sessionId });
     await openApp(reviewer, "/staff/reports");
-    const room = reviewer.locator("[data-staff-room=reports]"), report = "/staff/reports/clip/" + post;
+    const room = reviewer.locator("[data-staff-room=reports]"),
+      report = "/staff/reports/clip/" + post;
     await waitForState(room, "ready");
     await room.locator(`a[href="${report}"]`).click();
     await expect(reviewer).toHaveURL(report);
@@ -70,8 +82,14 @@ test("a member reports a fan clip and staff takes it down", async ({ page, brows
   } finally {
     if (author) {
       const { db } = author;
-      await db.creatorReport.updateMany({ where: { post: { creatorUserId: author.id }, closedAt: null }, data: { closedAt: new Date(), closedAs: "gone" } });
-      await db.creatorPost.updateMany({ where: { creatorUserId: author.id, state: "shown" }, data: { state: "deleted" } });
+      await db.creatorReport.updateMany({
+        where: { post: { creatorUserId: author.id }, closedAt: null },
+        data: { closedAt: new Date(), closedAs: "gone" },
+      });
+      await db.creatorPost.updateMany({
+        where: { creatorUserId: author.id, state: "shown" },
+        data: { state: "deleted" },
+      });
       if (checker) await takeOffStaff(db, checker.id);
     }
     await Promise.all([checker?.finish(), reporter?.finish(), author?.finish(), reviewer?.close(), creator?.close()]);

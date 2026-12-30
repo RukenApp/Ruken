@@ -16,5 +16,11 @@
 
 {#if ask}
   {@const { about, go, back } = ask}
-  <ReasonCard title={w.locking} lines={[about, w.lockLine, lock === "owner" ? w.lockNextOwner : w.lockNext]} go={w.lockYes} onpick={() => close(go)} onclose={() => close(back)} />
+  <ReasonCard
+    title={w.locking}
+    lines={[about, w.lockLine, lock === "owner" ? w.lockNextOwner : w.lockNext]}
+    go={w.lockYes}
+    onpick={() => close(go)}
+    onclose={() => close(back)}
+  />
 {/if}

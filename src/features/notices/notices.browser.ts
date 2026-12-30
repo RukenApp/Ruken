@@ -7,7 +7,9 @@ export { isSoon, type NoticeChoices, type NoticeKind } from "./kinds.ts";
 
 async function save(to: string, kind: string, on: boolean): Promise<boolean> {
   const response = await fetch(to, {
-    method: "PUT", headers: { "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID() }, body: JSON.stringify({ kind, on }),
+    method: "PUT",
+    headers: { "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID() },
+    body: JSON.stringify({ kind, on }),
     signal: AbortSignal.timeout(WAIT_BUDGET_MS),
   });
   if (!response.ok) throw new Error("Not saved");
@@ -19,7 +21,12 @@ export const savePick = (kind: NoticeKind, on: boolean) => save("/api/notices", 
 export const savePlayerPick = (kind: PlayerKind, on: boolean) => save("/api/notices/player", kind, on);
 
 export interface PlayerEmailsProps {
-  choices: PlayerChoices; onback: () => void; onclose: () => void; onlanguage: () => void;
+  choices: PlayerChoices;
+  onback: () => void;
+  onclose: () => void;
+  onlanguage: () => void;
   initial?: "rest" | "saving" | "failed";
 }
-export const PlayerEmails = import.meta.glob<Component<PlayerEmailsProps>>("./PlayerEmails.svelte", { import: "default" })["./PlayerEmails.svelte"]!;
+export const PlayerEmails = import.meta.glob<Component<PlayerEmailsProps>>("./PlayerEmails.svelte", {
+  import: "default",
+})["./PlayerEmails.svelte"]!;

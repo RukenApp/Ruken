@@ -6,6 +6,5 @@ export const POST: RequestHandler = async ({ request, url, locals }) => {
   if (request.headers.get("origin") !== url.origin) return new Response(null, { status: 403, headers: noStore });
   const viewer = locals.viewer;
   if (!viewer) return empty(401);
-  return command(request, readRemoval, async (id, game) =>
-    game === 404 ? 404 : removeFromYourTurn(viewer, id, game));
+  return command(request, readRemoval, async (id, game) => (game === 404 ? 404 : removeFromYourTurn(viewer, id, game)));
 };

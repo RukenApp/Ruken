@@ -12,12 +12,14 @@ import { segment } from "./media.js";
 function deeper({ since, feed, clips, ...groups }, ctx) {
   const w = words.deeper;
   if (since) ctx.out(w.since(since));
-  for (const key of /** @type {const} */ (["shown", "watched", "played", "stayed"])) ctx.out(`${w.feed[key]}: ${feed[key]}`);
+  for (const key of /** @type {const} */ (["shown", "watched", "played", "stayed"]))
+    ctx.out(`${w.feed[key]}: ${feed[key]}`);
   for (const { shape, n, shown, tapped, best } of clips) ctx.out(w.clip(shape, n, shown, tapped, best));
   for (const what of /** @type {const} */ (["sources", "devices", "places"])) {
     /** @type {Record<string,string>} */
     const names = w[what].names;
-    for (const { key, share } of groups[what]) ctx.out(`${w[what].title}: ${names[key] ?? key} ${share}${typeof share === "number" ? "%" : ""}`);
+    for (const { key, share } of groups[what])
+      ctx.out(`${w[what].title}: ${names[key] ?? key} ${share}${typeof share === "number" ? "%" : ""}`);
   }
 }
 
@@ -29,7 +31,8 @@ async function run([game, days = "7"], ctx) {
   /** @type {Record<string,any>} */
   const labels = words;
   for (const [key, delta] of Object.entries(row.change)) {
-    const change = delta === null ? "" : ` (${Number(delta) > 0 ? "+" : ""}${delta}${key === "timePerPlayerMs" ? " ms" : "%"})`;
+    const change =
+      delta === null ? "" : ` (${Number(delta) > 0 ? "+" : ""}${delta}${key === "timePerPlayerMs" ? " ms" : "%"})`;
     ctx.out(`${labels[key]}: ${row[key]}${change}`);
   }
   for (const [key, value] of Object.entries(row.retention))
@@ -40,4 +43,6 @@ async function run([game, days = "7"], ctx) {
   for (const { day, people } of row.daily) ctx.out(`${day} · ${people}`);
 }
 
-export const numbers = [{ name: "numbers", usage: words.usage, common: false, summary: "See how many people played and came back.", run }];
+export const numbers = [
+  { name: "numbers", usage: words.usage, common: false, summary: "See how many people played and came back.", run },
+];

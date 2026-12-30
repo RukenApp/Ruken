@@ -38,11 +38,11 @@ function searchOver(games: ListedGame[]) {
   const search = createSearch({
     members: async () => [],
     liveGames: () => Promise.resolve(games),
-    makersOf: (ids) => {
+    makersOf: ids => {
       asked.push([...ids]);
       return Promise.resolve(new Map([...MAKERS].filter(([id]) => ids.includes(id))));
     },
-    media: (key) => `https://media.test/${key}`,
+    media: key => `https://media.test/${key}`,
   });
   return { search, asked };
 }
@@ -67,7 +67,7 @@ describe("search", () => {
   it("finds a game by its name, whatever the case or accents", async () => {
     const { search } = searchOver([game("cafe", "Café Rush"), game("other", "Other")]);
     const found = await search.find("cafe");
-    expect(found.games.map((item) => item.slug)).toEqual(["cafe"]);
+    expect(found.games.map(item => item.slug)).toEqual(["cafe"]);
     expect(found.games[0]).toEqual({
       slug: "cafe",
       name: "Café Rush",
@@ -85,8 +85,9 @@ describe("search", () => {
       game("b", "Game", { clips: { upright: [], wide } }),
       game("c", "Game", { makerUserId: "maker-b", clips: { upright: [], wide: [] } }),
     ]);
-    expect((await search.find("game")).games.map((item) => item.still)).toEqual([
-      "https://media.test/clips/mp4/up-up/poster.jpg", "https://media.test/clips/mp4/wide-up/poster.jpg",
+    expect((await search.find("game")).games.map(item => item.still)).toEqual([
+      "https://media.test/clips/mp4/up-up/poster.jpg",
+      "https://media.test/clips/mp4/wide-up/poster.jpg",
     ]);
     expect((await search.find("sunny")).makers).toEqual([]);
   });
@@ -98,13 +99,19 @@ describe("search", () => {
       game("mid-name", "Big Rocket"),
     ]);
     const found = await search.find("rocket");
-    expect(found.games.map((item) => item.slug)).toEqual(["by-name", "mid-name", "by-line"]);
+    expect(found.games.map(item => item.slug)).toEqual(["by-name", "mid-name", "by-line"]);
   });
 
   it("finds a maker by name or address, with or without the @, with their photo's whole address", async () => {
     const { search } = searchOver([game("a", "A"), game("b", "B", { makerUserId: "maker-b" })]);
     expect((await search.find("night")).makers).toEqual([
-      { handle: "night-owl", name: "Night Owl", photo: "https://media.test/photos/owl.png", following: false, games: 1 },
+      {
+        handle: "night-owl",
+        name: "Night Owl",
+        photo: "https://media.test/photos/owl.png",
+        following: false,
+        games: 1,
+      },
     ]);
     expect((await search.find("@sun")).makers).toEqual([
       { handle: "sunny", name: "Sunny Days", photo: null, following: false, games: 1 },
@@ -112,7 +119,12 @@ describe("search", () => {
   });
 
   it("counts a maker's games, and only the ones this viewer's age lets them find", async () => {
-    const { search } = searchOver([game("a", "A"), game("b", "B"), game("c", "C", { ageRating: "age_16" }), game("d", "D", { makerUserId: "maker-b" })]);
+    const { search } = searchOver([
+      game("a", "A"),
+      game("b", "B"),
+      game("c", "C", { ageRating: "age_16" }),
+      game("d", "D", { makerUserId: "maker-b" }),
+    ]);
     expect((await search.find("night", "under16")).makers.map(maker => maker.games)).toEqual([2]);
     expect((await search.find("night")).makers.map(maker => maker.games)).toEqual([3]);
   });
@@ -121,16 +133,37 @@ describe("search", () => {
     const games = [game("a", "Day one"), game("b", "Day two", { makerUserId: "maker-b" })];
     const asked: string[][] = [];
     const search = createSearch({
-      members: async () => [], liveGames: async () => games, media: key => key,
-      makersOf: async () => new Map([["maker-a", { ...MAKERS.get("maker-a")!, name: "Day Owl" }], ["maker-b", MAKERS.get("maker-b")!]]),
-      followed: async (_viewer, ids) => { asked.push(ids); return new Set(["maker-b"]); },
+      members: async () => [],
+      liveGames: async () => games,
+      media: key => key,
+      makersOf: async () =>
+        new Map([
+          ["maker-a", { ...MAKERS.get("maker-a")!, name: "Day Owl" }],
+          ["maker-b", MAKERS.get("maker-b")!],
+        ]),
+      followed: async (_viewer, ids) => {
+        asked.push(ids);
+        return new Set(["maker-b"]);
+      },
     });
     const makers = async (viewer: string | null) =>
       (await search.find("day", null, viewer)).makers.map(({ handle, following }) => [handle, following]);
-    expect(await makers("someone")).toEqual([["night-owl", false], ["sunny", true]]);
-    expect(await makers("maker-a")).toEqual([["night-owl", undefined], ["sunny", true]]);
-    expect(await makers(null)).toEqual([["night-owl", false], ["sunny", false]]);
-    expect(asked).toEqual([["maker-a", "maker-b"], ["maker-a", "maker-b"]]);
+    expect(await makers("someone")).toEqual([
+      ["night-owl", false],
+      ["sunny", true],
+    ]);
+    expect(await makers("maker-a")).toEqual([
+      ["night-owl", undefined],
+      ["sunny", true],
+    ]);
+    expect(await makers(null)).toEqual([
+      ["night-owl", false],
+      ["sunny", false],
+    ]);
+    expect(asked).toEqual([
+      ["maker-a", "maker-b"],
+      ["maker-a", "maker-b"],
+    ]);
   });
 
   it("finds games by the whole word for their genre or mood, after those whose name or line has it", async () => {
@@ -149,7 +182,7 @@ describe("search", () => {
 
   it("finds a maker's games by the maker's name", async () => {
     const { search } = searchOver([game("a", "Alpha"), game("b", "Beta", { makerUserId: "maker-b" })]);
-    expect((await search.find("sunny")).games.map((item) => item.slug)).toEqual(["b"]);
+    expect((await search.find("sunny")).games.map(item => item.slug)).toEqual(["b"]);
   });
 
   it("finds no maker row for an unlisted maker, by name or by address, and still finds their game by the name", async () => {
@@ -169,7 +202,7 @@ describe("search", () => {
     expect(await search.find("night")).toEqual({ games: [], makers: [], members: [], memberState: "signed-out" });
   });
 
-  it.each(["age_18", "eighteen"])("excludes a game rated %s and its maker", async (ageRating) => {
+  it.each(["age_18", "eighteen"])("excludes a game rated %s and its maker", async ageRating => {
     const { search } = searchOver([
       game("adults", "Night Club", { ageRating }),
       game("sun", "Sun", { makerUserId: "maker-b" }),
@@ -198,7 +231,7 @@ describe("search", () => {
   it(`reads only the first ${String(SEARCH_LONGEST)} letters of a search`, async () => {
     const long = "a".repeat(SEARCH_LONGEST);
     const { search } = searchOver([game("long", long)]);
-    expect((await search.find(`${long}zzz`)).games.map((item) => item.slug)).toEqual(["long"]);
+    expect((await search.find(`${long}zzz`)).games.map(item => item.slug)).toEqual(["long"]);
   });
 });
 
@@ -207,20 +240,19 @@ it("a matching line beats a matching maker even when the maker starts with the q
     game("a", "Alpha"),
     game("z", "Zulu", { makerUserId: "maker-b", oneLine: "Stay until midnight." }),
   ]);
-  expect((await search.find("night")).games.map((item) => item.slug)).toEqual(["z", "a"]);
+  expect((await search.find("night")).games.map(item => item.slug)).toEqual(["z", "a"]);
 });
 
 it("limits listed maker rows and breaks equal names by handle regardless of database order", async () => {
   const ids = Array.from({ length: SEARCH_MAX + 2 }, (_, i) => String(i).padStart(2, "0"));
   const search = createSearch({
     members: async () => [],
-    liveGames: async () => ids.map((id) => game(id, "Game", { makerUserId: id })),
-    makersOf: async (keys) => new Map([...keys].reverse().map((handle) => [
-      handle, { handle, name: "Studio", listed: true, photoKey: null },
-    ])),
-    media: (key) => key,
+    liveGames: async () => ids.map(id => game(id, "Game", { makerUserId: id })),
+    makersOf: async keys =>
+      new Map([...keys].reverse().map(handle => [handle, { handle, name: "Studio", listed: true, photoKey: null }])),
+    media: key => key,
   });
-  expect((await search.find("studio")).makers.map((maker) => maker.handle)).toEqual(ids.slice(0, SEARCH_MAX));
+  expect((await search.find("studio")).makers.map(maker => maker.handle)).toEqual(ids.slice(0, SEARCH_MAX));
 });
 
 it("hides age-restricted games and their makers before matching", async () => {
@@ -229,7 +261,7 @@ it("hides age-restricted games and their makers before matching", async () => {
     game("adult", "Game", { ageRating: "age_18", makerUserId: "maker-b" }),
   ]);
   for (const band of [null, "under16", "under18", "adult"] as const) {
-    expect((await search.find("game", band)).games.map((g) => g.slug)).toEqual(band === "under16" ? [] : ["older"]);
+    expect((await search.find("game", band)).games.map(g => g.slug)).toEqual(band === "under16" ? [] : ["older"]);
     expect((await search.find("night", band)).makers).toHaveLength(band === "under16" ? 0 : 1);
     expect((await search.find("sunny", band)).makers).toEqual([]);
   }
@@ -237,21 +269,28 @@ it("hides age-restricted games and their makers before matching", async () => {
 
 describe("member discovery", () => {
   const member = { name: "Night Sky", handle: "sky", photoKey: "sky.jpg", following: true, adult: true };
-  function setup(rows: typeof member[] | null) {
+  function setup(rows: (typeof member)[] | null) {
     let reads = 0;
     const search = createSearch({
       liveGames: async () => [game("night", "Night")],
       makersOf: async () => new Map([["maker-a", MAKERS.get("maker-a")!]]),
-      members: async () => { reads++; return rows; },
+      members: async () => {
+        reads++;
+        return rows;
+      },
       media: key => "/" + key,
     });
     return { search, reads: () => reads };
   }
 
   it("orders starts before word starts, skips substrings and makers and caps the group", async () => {
-    const { search } = setup([member, { ...member, name: "A Night", handle: "late" },
-      { ...member, name: "At Midnight", handle: "late-night" }, { ...member, handle: "night-owl" },
-      ...Array.from({ length: 22 }, (_, i) => ({ ...member, name: "Z Night", handle: "z" + i }))]);
+    const { search } = setup([
+      member,
+      { ...member, name: "A Night", handle: "late" },
+      { ...member, name: "At Midnight", handle: "late-night" },
+      { ...member, handle: "night-owl" },
+      ...Array.from({ length: 22 }, (_, i) => ({ ...member, name: "Z Night", handle: "z" + i })),
+    ]);
     const { members } = await search.find("night", null, "me");
     expect(members).toHaveLength(20);
     expect(members.slice(0, 2).map(row => row.handle)).toEqual(["sky", "late"]);

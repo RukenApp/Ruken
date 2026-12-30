@@ -34,11 +34,7 @@ function todayInChicago(clock: Clock): Temporal.PlainDate {
  */
 function birthdayAt(birth: Temporal.PlainDate, years: number): Temporal.PlainDate {
   const year = birth.year + years;
-  if (
-    birth.month === 2 &&
-    birth.day === 29 &&
-    !Temporal.PlainDate.from({ year, month: 1, day: 1 }).inLeapYear
-  ) {
+  if (birth.month === 2 && birth.day === 29 && !Temporal.PlainDate.from({ year, month: 1, day: 1 }).inLeapYear) {
     return Temporal.PlainDate.from({ year, month: 3, day: 1 });
   }
   return Temporal.PlainDate.from({ year, month: birth.month, day: birth.day });
@@ -82,8 +78,13 @@ export function isAdultOn(adultOn: Date | null, clock: Clock): boolean {
 }
 
 /** Whether someone has reached the lowest age to have an account where they live. One whose age isn't known hasn't. */
-export function isOldEnough(person: { adultOn: Date | null; countryCode: string | null; regionCode: string | null }, clock: Clock): boolean {
-  return person.adultOn !== null && hasTurned(strictestAgeIn(person.countryCode, person.regionCode), person.adultOn, clock);
+export function isOldEnough(
+  person: { adultOn: Date | null; countryCode: string | null; regionCode: string | null },
+  clock: Clock,
+): boolean {
+  return (
+    person.adultOn !== null && hasTurned(strictestAgeIn(person.countryCode, person.regionCode), person.adultOn, clock)
+  );
 }
 
 export function ageBand(adultOn: Date | null, clock: Clock) {

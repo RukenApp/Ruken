@@ -7,7 +7,9 @@ export interface RukenApp {
   readonly behindClock?: true;
 }
 declare global {
-  interface Window { readonly rukenApp?: RukenApp }
+  interface Window {
+    readonly rukenApp?: RukenApp;
+  }
 }
 
 /** The app this page is open in. None in a browser, and none on the server, which can't tell. */

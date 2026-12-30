@@ -22,7 +22,11 @@ export const PUT: RequestHandler = async ({ request, url, locals, params }) => {
     if (!isPoolReply(reply) || Object.keys(more).length) return empty(400);
     const { userId } = locals.viewer;
     const limit = await takeShareChange(userId);
-    if (!limit.allowed) return new Response(null, { status: 429, headers: { "cache-control": "private, no-store", "retry-after": String(limit.retryAfterSeconds) } });
+    if (!limit.allowed)
+      return new Response(null, {
+        status: 429,
+        headers: { "cache-control": "private, no-store", "retry-after": String(limit.retryAfterSeconds) },
+      });
     const outcome = await answerPool(params.ask, userId, reply);
     return outcome === "missing" ? empty(404) : Response.json({ outcome });
   }

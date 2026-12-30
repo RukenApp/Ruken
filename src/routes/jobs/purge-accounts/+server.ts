@@ -12,6 +12,12 @@ export const POST: RequestHandler = async ({ request, locals }) => {
   const headers = { "cache-control": "private, no-store" };
   if (!hasJobSecret(request, locals.root.jobs.secret)) return new Response(null, { status: 404, headers });
   if (!locals.root.auth.secret) return new Response(null, { status: 503, headers });
-  return Response.json({ purged: await accountsOf(locals.root).purge(moneyFor(locals.root),
-    (tx, userId, now) => closeCreator(tx, userId, now, lockReportedPost)) }, { headers });
+  return Response.json(
+    {
+      purged: await accountsOf(locals.root).purge(moneyFor(locals.root), (tx, userId, now) =>
+        closeCreator(tx, userId, now, lockReportedPost),
+      ),
+    },
+    { headers },
+  );
 };

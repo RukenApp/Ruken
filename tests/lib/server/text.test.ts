@@ -42,10 +42,7 @@ function stub(...answers: Response[]): { fetch: Fetch; calls: Call[] } {
 
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
 
-function texterWith(
-  fake: Fetch,
-  extra: Partial<TwilioTexterOptions> = {},
-): ReturnType<typeof createTwilioTexter> {
+function texterWith(fake: Fetch, extra: Partial<TwilioTexterOptions> = {}): ReturnType<typeof createTwilioTexter> {
   return createTwilioTexter({
     accountSid: "AC1",
     apiKey: "SK1",
@@ -163,9 +160,15 @@ describe("Texter.send", () => {
   it("says it isn't set up, and asks Twilio nothing, when a setting is missing, which Twilio's own 503 never says", async () => {
     const message = { to: REAL_LOOKING, line: "news", body: "Hello" } as const;
     const { fetch, calls } = stub(json(503, {}));
-    expect(await texterWith(fetch, { apiKey: "" }).send(message).catch((error: unknown) => error)).toBeInstanceOf(TextNotSetUp);
+    expect(
+      await texterWith(fetch, { apiKey: "" })
+        .send(message)
+        .catch((error: unknown) => error),
+    ).toBeInstanceOf(TextNotSetUp);
     expect(calls).toHaveLength(0);
-    const busy: unknown = await texterWith(fetch).send(message).catch((error: unknown) => error);
+    const busy: unknown = await texterWith(fetch)
+      .send(message)
+      .catch((error: unknown) => error);
     expect(busy).toBeInstanceOf(TextError);
     expect(busy).not.toBeInstanceOf(TextNotSetUp);
   });
@@ -194,7 +197,7 @@ describe("Texter.sendCode (Verify)", () => {
     const { fetch: fake, calls } = stub(json(200, { status: "canceled" }), json(201, { sid: "VE123" }));
     const result = await texterWith(fake).sendCode(REAL_LOOKING, "482913");
 
-    expect(calls.map((call) => call.url)).toEqual([
+    expect(calls.map(call => call.url)).toEqual([
       "https://verify.twilio.com/v2/Services/VA1/Verifications/%2B13125551234",
       "https://verify.twilio.com/v2/Services/VA1/Verifications",
     ]);
@@ -206,12 +209,21 @@ describe("Texter.sendCode (Verify)", () => {
   });
 
   it("asks for the words in the person's language, and sends without it when Verify doesn't have that one", async () => {
-    const { fetch: fake, calls } = stub(json(404, {}), json(201, { sid: "VE1" }), json(404, {}), json(404, {}), json(201, { sid: "VE2" }));
+    const { fetch: fake, calls } = stub(
+      json(404, {}),
+      json(201, { sid: "VE1" }),
+      json(404, {}),
+      json(404, {}),
+      json(201, { sid: "VE2" }),
+    );
     const texter = texterWith(fake);
     await texter.sendCode(REAL_LOOKING, "482913", "zh-Hans");
     expect(formOf(calls[1])).toEqual({ To: REAL_LOOKING, Channel: "sms", CustomCode: "482913", Locale: "zh-CN" });
     expect(await texter.sendCode(REAL_LOOKING, "482913", "xx")).toEqual({ sent: true, providerId: "VE2" });
-    expect([formOf(calls[3]).Locale, formOf(calls[4])]).toEqual(["xx", { To: REAL_LOOKING, Channel: "sms", CustomCode: "482913" }]);
+    expect([formOf(calls[3]).Locale, formOf(calls[4])]).toEqual([
+      "xx",
+      { To: REAL_LOOKING, Channel: "sms", CustomCode: "482913" },
+    ]);
   });
 
   it("sends the code when nothing was open to cancel (404)", async () => {
@@ -248,10 +260,7 @@ describe("Texter.sendCode (Verify)", () => {
   });
 
   it("throws a TextError when Verify refuses, with no code in it", async () => {
-    const { fetch: fake } = stub(
-      json(404, { code: 20404 }),
-      json(429, { code: 60203, message: "too many 482913" }),
-    );
+    const { fetch: fake } = stub(json(404, { code: 20404 }), json(429, { code: 60203, message: "too many 482913" }));
     const error: unknown = await texterWith(fake)
       .sendCode(REAL_LOOKING, "482913")
       .catch((caught: unknown) => caught);
@@ -338,7 +347,13 @@ describe("watchedTexter", () => {
   const news = { to: REAL_LOOKING, line: "news", body: "Ruken: hello" } as const;
   const watch = (answer: () => Response, extra?: Partial<TwilioTexterOptions>) => {
     const report = vi.fn<(problem: Error) => void>();
-    const texter = watchedTexter(texterWith(vi.fn<Fetch>(() => Promise.resolve(answer())), extra), report);
+    const texter = watchedTexter(
+      texterWith(
+        vi.fn<Fetch>(() => Promise.resolve(answer())),
+        extra,
+      ),
+      report,
+    );
     return { texter, heard: () => report.mock.calls.map(([problem]) => problem.message) };
   };
 
@@ -366,7 +381,9 @@ describe("watchedTexter", () => {
   it("says nothing of a text that went, or of one number that was refused", async () => {
     const good = watch(() => json(201, { sid: "SM1" }));
     expect(await good.texter.send(news)).toEqual({ sent: true, providerId: "SM1" });
-    const stopped = watch(() => json(400, { code: 21610 })), often = watch(() => json(429, { code: 60203 })), blocked = watch(() => json(403, { code: 60410 }));
+    const stopped = watch(() => json(400, { code: 21610 })),
+      often = watch(() => json(429, { code: 60203 })),
+      blocked = watch(() => json(403, { code: 60410 }));
     await stopped.texter.send(news).catch(() => {});
     await often.texter.sendCode(REAL_LOOKING, "482913").catch(() => {});
     await blocked.texter.sendCode(REAL_LOOKING, "482913").catch(() => {});

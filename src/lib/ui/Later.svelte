@@ -10,7 +10,14 @@
 
   const words = getWords();
 
-  let { open = $bindable(false), early = false, load, instead, onclose, ...rest }: {
+  let {
+    open = $bindable(false),
+    early = false,
+    load,
+    instead,
+    onclose,
+    ...rest
+  }: {
     open?: boolean;
     early?: boolean;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- The card's own file checks what it is given.
@@ -32,7 +39,9 @@
   let coming: Promise<void> | undefined;
   function bring() {
     failed = false;
-    coming ??= load().then((card) => void (Shown = card.default), missed).finally(() => (coming = undefined));
+    coming ??= load()
+      .then(card => void (Shown = card.default), missed)
+      .finally(() => (coming = undefined));
   }
   let asked: Element | null = null;
   /** Try again goes away with its line, so the focus returns to the press that asked, where the card finds it to give it back. */
@@ -55,4 +64,10 @@
 </script>
 
 {#if Shown}<Shown bind:open {onclose} {...rest} />
-{:else if open && failed}<Toast kind="failed" place="top" message={words.list.didntLoad} onretry={again} ongone={shut} />{/if}
+{:else if open && failed}<Toast
+    kind="failed"
+    place="top"
+    message={words.list.didntLoad}
+    onretry={again}
+    ongone={shut}
+  />{/if}

@@ -11,11 +11,19 @@ export type { AiView } from "../finding.ts";
 
 /** One of the week's five calls: what it was about as that is now, what the AI said, and whether a person agreed. */
 export interface Spot {
-  id: string; at: string; agreed: boolean | null;
+  id: string;
+  at: string;
+  agreed: boolean | null;
   /** Why it isn't this person's to check, or null when it is. */
   own: Own;
   /** Null when what it was about is gone. */
-  thing: { kind: keyof StaffWords["queue"]["kinds"]; name: string; words: string; changed: boolean; href: string | null } | null;
+  thing: {
+    kind: keyof StaffWords["queue"]["kinds"];
+    name: string;
+    words: string;
+    changed: boolean;
+    href: string | null;
+  } | null;
   /** The words for what it would do: with a game sent in, or with anything else. */
   would: "does" | "game";
   said: Extract<AiView, { verdict: unknown }>;
@@ -29,14 +37,18 @@ export interface OurAiView {
     /** The limit can be changed by the person looking. */
     owner: boolean;
     /** What a Lead asked the Owner for. The Owner has it in their own room. */
-    asks: LimitAsk[]; now: number;
+    asks: LimitAsk[];
+    now: number;
     /** In cents. `held` is set aside for calls that aren't over. */
-    limit: number; spent: number; held: number;
+    limit: number;
+    spent: number;
+    held: number;
     /** `today`: today's share of the limit is used up. */
     state: "none" | "reached" | "today" | "close" | "fine";
     /** What stopped itself and waits for the Owner. */
     stopped: Stopped[];
-    checked: number; disagreed: number;
+    checked: number;
+    disagreed: number;
     answers: { decisions: Answers; writer: Answers };
     /** New pictures are checked. Without a service they show at once. */
     pictures: boolean;
@@ -46,7 +58,19 @@ export interface OurAiView {
      * `hides` is whether it may hide a clearly bad one by itself, and `stopped` that it stopped that itself. `hid` is how many it hid in
      * the last 30 days, and `back` how many of those staff put back.
      */
-    looks: { on: boolean; shut: Shut | null; out: boolean; paid: number; free: number; missed: number; agreed: number; of: number; hides: "on" | "off" | "stopped"; hid: number; back: number };
+    looks: {
+      on: boolean;
+      shut: Shut | null;
+      out: boolean;
+      paid: number;
+      free: number;
+      missed: number;
+      agreed: number;
+      of: number;
+      hides: "on" | "off" | "stopped";
+      hid: number;
+      back: number;
+    };
   } | null;
 }
 

@@ -9,7 +9,7 @@ function game(id: string, daysAgo: number, beats = 0): Orderable {
   return { id, liveSince: new Date(NOW - daysAgo * DAY), beats };
 }
 
-const idsOf = (games: Orderable[]) => games.map((one) => one.id);
+const idsOf = (games: Orderable[]) => games.map(one => one.id);
 
 describe("feedOrder", () => {
   it("puts games under seven days old first, newest first, then the rest, most played first", () => {
@@ -37,9 +37,9 @@ describe("feedOrder", () => {
   });
 
   it("gives the same order whatever order the games came in", () => {
-    const tied = ["a", "b", "c", "d", "e", "f"].map((id) => game(id, 20, 10));
+    const tied = ["a", "b", "c", "d", "e", "f"].map(id => game(id, 20, 10));
     const reversed = [...tied].reverse();
-    const shuffled = [3, 0, 5, 1, 4, 2].flatMap((place) => tied.slice(place, place + 1));
+    const shuffled = [3, 0, 5, 1, 4, 2].flatMap(place => tied.slice(place, place + 1));
     const expected = idsOf(feedOrder(tied, NOW, "2026-11-21"));
 
     expect(idsOf(feedOrder(reversed, NOW, "2026-11-21"))).toEqual(expected);
@@ -47,7 +47,7 @@ describe("feedOrder", () => {
   });
 
   it("lets tied games change places from one day's seed to the next", () => {
-    const tied = ["a", "b", "c", "d", "e", "f"].map((id) => game(id, 20, 10));
+    const tied = ["a", "b", "c", "d", "e", "f"].map(id => game(id, 20, 10));
     const orders = new Set<string>();
     for (let day = 1; day <= 10; day += 1) {
       orders.add(idsOf(feedOrder(tied, NOW, `2026-11-${String(day).padStart(2, "0")}`)).join());

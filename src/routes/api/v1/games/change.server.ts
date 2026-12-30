@@ -1,6 +1,12 @@
 import { gameFilesOf } from "../../../../features/gamefiles/gamefiles.ts";
 import {
-  filesFrom, GameError, mustBeWhole, ownGameOr404, setShowsPlayerCount, slugOf, type MakerGame,
+  filesFrom,
+  GameError,
+  mustBeWhole,
+  ownGameOr404,
+  setShowsPlayerCount,
+  slugOf,
+  type MakerGame,
 } from "../../../../features/games/games.ts";
 import { pickMakerWords } from "../../../../lib/words/maker/index.ts";
 import { newGamesOpen } from "../../new-games.server.ts";
@@ -14,13 +20,19 @@ const marks = ["sex_or_nudity", "gore", "drugs", "none"];
 export async function changeFiles({ event, game, userId, service }: GameCall, files: unknown) {
   if (!files || typeof files !== "object" || Array.isArray(files)) return bad();
   const { repo, branch, folder } = files as Record<string, unknown>;
-  if (typeof repo !== "string" || (branch !== undefined && branch !== null && typeof branch !== "string") ||
-      (folder !== undefined && typeof folder !== "string")) return bad();
+  if (
+    typeof repo !== "string" ||
+    (branch !== undefined && branch !== null && typeof branch !== "string") ||
+    (folder !== undefined && typeof folder !== "string")
+  )
+    return bad();
   const github = gameFilesOf(event.locals.root);
   const words = pickMakerWords("en");
   try {
     const input = filesFrom({
-      repoFullName: repo, repoBranch: branch || null, repoFolder: folder ?? "",
+      repoFullName: repo,
+      repoBranch: branch || null,
+      repoFolder: folder ?? "",
       madeWith: game.heldAnswers?.files?.madeWith ?? game.madeWith ?? "other",
       connectHosts: game.heldAnswers?.other_websites ?? game.connectHosts,
     });
@@ -41,8 +53,9 @@ export async function changeFiles({ event, game, userId, service }: GameCall, fi
 export async function change(call: GameCall, body: Record<string, unknown> | null) {
   if (!body) return bad();
   const { game, userId, service } = call;
-  const keys = Object.keys(body).filter(key =>
-    !(key === "contentMarks" && body.ageRating !== undefined) && !(key === "note" && body.content !== undefined));
+  const keys = Object.keys(body).filter(
+    key => !(key === "contentMarks" && body.ageRating !== undefined) && !(key === "note" && body.content !== undefined),
+  );
   if (keys.length > 1) return problem(400, "Change one thing at a time.");
   const [key] = keys;
   const { name, oneLine, websites, ageRating, contentMarks, playerCount } = body;
@@ -56,7 +69,10 @@ export async function change(call: GameCall, body: Record<string, unknown> | nul
       }
       case "oneLine":
         if (typeof oneLine !== "string") return bad();
-        return await service.answers(game.slug, userId, { question: "line", oneLine: oneLine.replace(/\s*[\r\n]+\s*/g, " ") });
+        return await service.answers(game.slug, userId, {
+          question: "line",
+          oneLine: oneLine.replace(/\s*[\r\n]+\s*/g, " "),
+        });
       case "about":
       case "kind":
         return await service.answers(game.slug, userId, { question: key, [key]: body[key] });
@@ -66,7 +82,9 @@ export async function change(call: GameCall, body: Record<string, unknown> | nul
         const { note, ...answers } = content as Record<string, unknown>;
         if (note !== undefined && body.note !== undefined) return bad();
         return await service.answers(game.slug, userId, {
-          question: "whats-in", contentAnswers: answers, contentNote: note === undefined ? body.note : note,
+          question: "whats-in",
+          contentAnswers: answers,
+          contentNote: note === undefined ? body.note : note,
         });
       }
       case "release":
@@ -80,26 +98,37 @@ export async function change(call: GameCall, body: Record<string, unknown> | nul
       case "offline":
       case "alsoTrue":
         return await service.changeField(game.slug, userId, key, body[key]);
-      case "files": return await changeFiles(call, body.files);
+      case "files":
+        return await changeFiles(call, body.files);
       case "websites": {
         if (!Array.isArray(websites) || websites.some(value => typeof value !== "string")) return bad();
         const has = !!(game.repoFullName || game.zipName || game.heldAnswers?.files);
         if (has && game.pendingSince) await newGamesOpen();
         await service.answers(game.slug, userId, { question: "websites", connectHosts: websites });
-        if (has) await gameFilesOf(call.event.locals.root).refresh(await ownGameOr404(service, game.slug, userId), newGamesOpen);
+        if (has)
+          await gameFilesOf(call.event.locals.root).refresh(
+            await ownGameOr404(service, game.slug, userId),
+            newGamesOpen,
+          );
         return;
       }
       case "ageRating":
       case "contentMarks":
         if (ageRating !== undefined && (typeof ageRating !== "string" || !ages.includes(ageRating))) return bad();
-        if (contentMarks !== undefined && (!Array.isArray(contentMarks) || contentMarks.some(m => !marks.includes(m)))) return bad();
-        return await service.declareRating(game.slug, userId, ageRating as NonNullable<MakerGame["ageRating"]> | undefined,
-          contentMarks as MakerGame["contentMarks"] | undefined);
+        if (contentMarks !== undefined && (!Array.isArray(contentMarks) || contentMarks.some(m => !marks.includes(m))))
+          return bad();
+        return await service.declareRating(
+          game.slug,
+          userId,
+          ageRating as NonNullable<MakerGame["ageRating"]> | undefined,
+          contentMarks as MakerGame["contentMarks"] | undefined,
+        );
       case "playerCount":
         if (typeof playerCount !== "boolean") return bad();
         if (game.state !== "live") return problem(400, "This game isn't live.");
         return await setShowsPlayerCount(game, playerCount);
-      default: return bad();
+      default:
+        return bad();
     }
   } catch (error) {
     if (!(error instanceof GameError)) throw error;

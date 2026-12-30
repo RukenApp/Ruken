@@ -11,6 +11,10 @@
 </script>
 
 {#if store}
-  <StoreTile {store} retry={invalidateAll} onall={() => go(resolve("/g/[slug]/store", params))}
-    onbuy={code => go(resolve(`/g/[slug]/store?buy=${code}`, params))} />
+  <StoreTile
+    {store}
+    retry={invalidateAll}
+    onall={() => go(resolve("/g/[slug]/store", params))}
+    onbuy={code => go(resolve(`/g/[slug]/store?buy=${code}`, params))}
+  />
 {/if}

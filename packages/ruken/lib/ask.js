@@ -19,7 +19,12 @@ import { Told } from "./told.js";
  * @param {{ idempotencyKey?: string, code?: string, json?: unknown, bytes?: Uint8Array, type?: string, signedIn?: boolean, onProgress?: (sent: number, all: number) => void }} [options]
  * @returns {Promise<{ status: number, body: any }>}
  */
-export async function ask(ctx, method, path, { idempotencyKey, code, json, bytes, type, signedIn = true, onProgress } = {}) {
+export async function ask(
+  ctx,
+  method,
+  path,
+  { idempotencyKey, code, json, bytes, type, signedIn = true, onProgress } = {},
+) {
   const address = rukenAddress(ctx.env);
   /** @type {Record<string, string>} */
   const headers = { accept: "application/json" };

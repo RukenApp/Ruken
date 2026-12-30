@@ -17,8 +17,13 @@
 <Story asChild name="First clip playing">
   <Stage clip>
     <SoundCue>
-      <IconButton overClip icon={$sound.muted ? "muted" : "sound"} label={$sound.muted ? words.sound.turnOn : words.sound.turnOff}
-        on={!$sound.muted} onclick={() => sound.keepSound($sound.muted)} />
+      <IconButton
+        overClip
+        icon={$sound.muted ? "muted" : "sound"}
+        label={$sound.muted ? words.sound.turnOn : words.sound.turnOff}
+        on={!$sound.muted}
+        onclick={() => sound.keepSound($sound.muted)}
+      />
     </SoundCue>
   </Stage>
 </Story>

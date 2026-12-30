@@ -9,76 +9,287 @@
   overflow-wrap: anywhere;
 }
 /* The room's own top row and column reach the edges, so the frame adds none beside them. */
-.page .main:has(> .studio) { padding-inline: 0; }
-@media (max-height: 31.25rem) and (orientation: landscape) { .studio { --top-row-height: calc(var(--target-small) + 2 * var(--space-2) + var(--window-top)); } }
-.studio, .studio .stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); }
-.studio .group { display: grid; gap: var(--space-2); min-width: 0; grid-template-columns: minmax(0, 1fr); }
+.page .main:has(> .studio) {
+  padding-inline: 0;
+}
+@media (max-height: 31.25rem) and (orientation: landscape) {
+  .studio {
+    --top-row-height: calc(var(--target-small) + 2 * var(--space-2) + var(--window-top));
+  }
+}
+.studio,
+.studio .stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+}
+.studio .group {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
 /* Over a question's choices a heading is only their label. */
-.studio:is(.question, #r-post) h2:not(dialog *), .studio[data-pool] h2:not(.panel *, dialog *) { color: var(--sage); font: var(--weight-strong) var(--text-md) / var(--line-tight) var(--font-text); }
-.studio .panel { --field-bg: var(--felt); padding: var(--space-5); background: var(--felt-raised); border-radius: var(--radius-tile); }
-.studio :is(h1,h2,p) { margin: 0; }
-.studio h1 { font: var(--weight-text) var(--title-room) / var(--line-tight) var(--font-display); text-wrap: balance; }
-.studio.question h1 { font-size: var(--title-question); }
-.studio#home h1 { font-size: var(--title-studio); }
-.studio :is(h1, a, button, input, textarea, select, summary) { scroll-margin-top: calc(var(--top-row-height) + var(--space-3)); }
-.studio h2 { font: var(--weight-text) var(--text-xl) / var(--line-tight) var(--font-display); text-wrap: balance; }
-.studio .rk-field input, .studio textarea.rk-field { font-size: var(--text-lg); }
-.studio .hint { color: var(--sage); }
-.studio .split { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
-.studio a { display: inline-flex; min-width: var(--target-small); align-items: center; min-height: var(--target-small); color: var(--pay-light); font-weight: var(--weight-strong); }
+.studio:is(.question, #r-post) h2:not(dialog *),
+.studio[data-pool] h2:not(.panel *, dialog *) {
+  color: var(--sage);
+  font: var(--weight-strong) var(--text-md) / var(--line-tight) var(--font-text);
+}
+.studio .panel {
+  --field-bg: var(--felt);
+  padding: var(--space-5);
+  background: var(--felt-raised);
+  border-radius: var(--radius-tile);
+}
+.studio :is(h1, h2, p) {
+  margin: 0;
+}
+.studio h1 {
+  font: var(--weight-text) var(--title-room) / var(--line-tight) var(--font-display);
+  text-wrap: balance;
+}
+.studio.question h1 {
+  font-size: var(--title-question);
+}
+.studio#home h1 {
+  font-size: var(--title-studio);
+}
+.studio :is(h1, a, button, input, textarea, select, summary) {
+  scroll-margin-top: calc(var(--top-row-height) + var(--space-3));
+}
+.studio h2 {
+  font: var(--weight-text) var(--text-xl) / var(--line-tight) var(--font-display);
+  text-wrap: balance;
+}
+.studio .rk-field input,
+.studio textarea.rk-field {
+  font-size: var(--text-lg);
+}
+.studio .hint {
+  color: var(--sage);
+}
+.studio .split {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.studio a {
+  display: inline-flex;
+  min-width: var(--target-small);
+  align-items: center;
+  min-height: var(--target-small);
+  color: var(--pay-light);
+  font-weight: var(--weight-strong);
+}
 /* A link that is drawn as a button. */
-.studio a.act { justify-content: center; gap: var(--space-2); padding: 0 var(--space-4); border-radius: var(--radius-field); background: var(--felt-raised); color: var(--chalk); line-height: var(--line-tight); text-align: center; text-decoration: none; }
-.studio .panel a.act { background: var(--felt); }
-.studio a.act.main, .studio .panel a.act.main { background: var(--pay); }
-.studio a.act.big { min-height: var(--target); border-radius: var(--radius-button); font-size: var(--text-lg); }
-.studio .rk-chip { max-width: 100%; padding-block: var(--space-2); overflow-wrap: anywhere; }
-.studio .rk-pick-item, .studio .day { min-height: var(--target-small); }
-.studio .rk-choice .words { min-width: 0; }
-.studio .pill { white-space: normal; }
+.studio a.act {
+  justify-content: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-field);
+  background: var(--felt-raised);
+  color: var(--chalk);
+  line-height: var(--line-tight);
+  text-align: center;
+  text-decoration: none;
+}
+.studio .panel a.act {
+  background: var(--felt);
+}
+.studio a.act.main,
+.studio .panel a.act.main {
+  background: var(--pay);
+}
+.studio a.act.big {
+  min-height: var(--target);
+  border-radius: var(--radius-button);
+  font-size: var(--text-lg);
+}
+.studio .rk-chip {
+  max-width: 100%;
+  padding-block: var(--space-2);
+  overflow-wrap: anywhere;
+}
+.studio .rk-pick-item,
+.studio .day {
+  min-height: var(--target-small);
+}
+.studio .rk-choice .words {
+  min-width: 0;
+}
+.studio .pill {
+  white-space: normal;
+}
 /* A panel has the colour of a button, so a button on it takes the page's. */
-.studio .panel button.copy:not([data-state="copied"]) { background: var(--felt); }
-.studio .cal .grid { gap: 0; }
-.studio .cal .day.on { color: var(--chalk); }
+.studio .panel button.copy:not([data-state="copied"]) {
+  background: var(--felt);
+}
+.studio .cal .grid {
+  gap: 0;
+}
+.studio .cal .day.on {
+  color: var(--chalk);
+}
 @media (max-width: 37.5rem) {
-  .studio .cal { width: min(100vw, calc(100% + 2 * var(--space-3))); justify-self: center; }
+  .studio .cal {
+    width: min(100vw, calc(100% + 2 * var(--space-3)));
+    justify-self: center;
+  }
 }
-.studio .cover { width: 100%; aspect-ratio: 16/9; object-fit: cover; border-radius: var(--radius-box); }
-.studio [data-talk] .button:disabled { cursor: not-allowed; }
-.studio [data-talk] .button[data-state="failed"] { box-shadow: none; }
-.studio .button[data-state="disabled"], .studio :where([data-talk]) .button:disabled { opacity: 1; color: var(--sage); background: var(--felt-raised); }
-.studio.rooms { --room: var(--room-width-wide); }
-.studio.rooms:is(#check, #sentback) { --room: var(--room-width-check); }
-@media (min-width: 37.5625rem) and (max-width: 68.6875rem) and (orientation: portrait) { .studio, .studio.rooms, .studio.rooms:is(#check, #sentback) { --room: var(--room-width-tablet); } }
-.studio .sheet { display: grid; gap: var(--space-3); grid-template-columns: minmax(0, 1fr); }
-.studio .row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-4); }
-.studio .row + .row { border-top: var(--line) solid var(--wash); padding-top: var(--space-3); }
-.studio .issue, .studio .panel .remove { color: var(--wrong); }
-.studio .tiles, .studio .columns { display: grid; gap: var(--space-4); grid-template-columns: minmax(0, 1fr); }
-.studio .columns, .studio .stack { align-content: start; }
-.studio a.tile { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--space-4); color: var(--chalk); text-decoration: none; }
-.studio .tile b { font-size: var(--text-lg); }
-.studio .tile .hint { font-weight: var(--weight-text); }
-.studio .tile:hover { box-shadow: inset 0 0 0 var(--line) var(--pay-light); }
-.studio a { gap: var(--space-1); }
+.studio .cover {
+  width: 100%;
+  aspect-ratio: 16/9;
+  object-fit: cover;
+  border-radius: var(--radius-box);
+}
+.studio [data-talk] .button:disabled {
+  cursor: not-allowed;
+}
+.studio [data-talk] .button[data-state="failed"] {
+  box-shadow: none;
+}
+.studio .button[data-state="disabled"],
+.studio :where([data-talk]) .button:disabled {
+  opacity: 1;
+  color: var(--sage);
+  background: var(--felt-raised);
+}
+.studio.rooms {
+  --room: var(--room-width-wide);
+}
+.studio.rooms:is(#check, #sentback) {
+  --room: var(--room-width-check);
+}
+@media (min-width: 37.5625rem) and (max-width: 68.6875rem) and (orientation: portrait) {
+  .studio,
+  .studio.rooms,
+  .studio.rooms:is(#check, #sentback) {
+    --room: var(--room-width-tablet);
+  }
+}
+.studio .sheet {
+  display: grid;
+  gap: var(--space-3);
+  grid-template-columns: minmax(0, 1fr);
+}
+.studio .row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-4);
+}
+.studio .row + .row {
+  border-top: var(--line) solid var(--wash);
+  padding-top: var(--space-3);
+}
+.studio .issue,
+.studio .panel .remove {
+  color: var(--wrong);
+}
+.studio .tiles,
+.studio .columns {
+  display: grid;
+  gap: var(--space-4);
+  grid-template-columns: minmax(0, 1fr);
+}
+.studio .columns,
+.studio .stack {
+  align-content: start;
+}
+.studio a.tile {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--space-4);
+  color: var(--chalk);
+  text-decoration: none;
+}
+.studio .tile b {
+  font-size: var(--text-lg);
+}
+.studio .tile .hint {
+  font-weight: var(--weight-text);
+}
+.studio .tile:hover {
+  box-shadow: inset 0 0 0 var(--line) var(--pay-light);
+}
+.studio a {
+  gap: var(--space-1);
+}
 @media (min-width: 48rem) {
-  .studio.rooms .columns { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); align-items: start; gap: var(--space-6); }
-  .studio .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .studio.rooms .columns {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    align-items: start;
+    gap: var(--space-6);
+  }
+  .studio .tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
-.studio.social .panel { padding: var(--space-4); }
-.studio.social .review { border: 0; padding-top: 0; }
-.studio.social .button.quiet { background: var(--felt); }
-.studio.social .button { white-space: normal; max-width: 100%; }
-.studio.social .split { justify-content: start; }
+.studio.social .panel {
+  padding: var(--space-4);
+}
+.studio.social .review {
+  border: 0;
+  padding-top: 0;
+}
+.studio.social .button.quiet {
+  background: var(--felt);
+}
+.studio.social .button {
+  white-space: normal;
+  max-width: 100%;
+}
+.studio.social .split {
+  justify-content: start;
+}
 /* The last row of a question about an extra or an achievement. On a phone it stays at the foot of the screen, with what is wrong above the buttons. */
-.studio > .foot > :is([role="alert"], .hint) { flex: 1 0 100%; }
-@media (max-width: 37.5rem) and (orientation: portrait), (max-height: 31.25rem) and (orientation: landscape) {
-  .studio:has(> .foot) { display: flex; flex-direction: column; gap: var(--space-3); min-height: calc(100dvh - var(--top-row-height)); margin-bottom: calc(-1 * var(--menu-clear, 0rem)); padding-block: var(--space-2) 0; }
-  .studio > .foot > .button { padding-inline: var(--space-3); }
-  .studio > .foot > .hint { font-size: var(--text-sm); }
-  .studio > .foot { order: 1; position: sticky; bottom: 0; z-index: var(--layer-top); margin: auto calc(-1 * var(--space-3)) 0; padding: var(--space-3); background: var(--felt); box-shadow: 0 calc(-1 * var(--thin-line)) 0 var(--wash); }
-  :where(html:has(.studio > .foot)) { scroll-padding-bottom: calc(2 * var(--target)); }
-  :where(html:has(.studio > .foot > [role="alert"])) { scroll-padding-bottom: calc(3 * var(--target)); }
-  :where(html:has(.studio > .foot > .hint)) { scroll-padding-bottom: calc(4 * var(--target)); }
+.studio > .foot > :is([role="alert"], .hint) {
+  flex: 1 0 100%;
 }
-@media (max-width: 37.5rem) and (orientation: portrait) { .studio > .foot > .main { flex: 1; } }
-@media (max-height: 31.25rem) and (orientation: landscape) { .studio > .foot { justify-content: end; } }
+@media (max-width: 37.5rem) and (orientation: portrait), (max-height: 31.25rem) and (orientation: landscape) {
+  .studio:has(> .foot) {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    min-height: calc(100dvh - var(--top-row-height));
+    margin-bottom: calc(-1 * var(--menu-clear, 0rem));
+    padding-block: var(--space-2) 0;
+  }
+  .studio > .foot > .button {
+    padding-inline: var(--space-3);
+  }
+  .studio > .foot > .hint {
+    font-size: var(--text-sm);
+  }
+  .studio > .foot {
+    order: 1;
+    position: sticky;
+    bottom: 0;
+    z-index: var(--layer-top);
+    margin: auto calc(-1 * var(--space-3)) 0;
+    padding: var(--space-3);
+    background: var(--felt);
+    box-shadow: 0 calc(-1 * var(--thin-line)) 0 var(--wash);
+  }
+  :where(html:has(.studio > .foot)) {
+    scroll-padding-bottom: calc(2 * var(--target));
+  }
+  :where(html:has(.studio > .foot > [role="alert"])) {
+    scroll-padding-bottom: calc(3 * var(--target));
+  }
+  :where(html:has(.studio > .foot > .hint)) {
+    scroll-padding-bottom: calc(4 * var(--target));
+  }
+}
+@media (max-width: 37.5rem) and (orientation: portrait) {
+  .studio > .foot > .main {
+    flex: 1;
+  }
+}
+@media (max-height: 31.25rem) and (orientation: landscape) {
+  .studio > .foot {
+    justify-content: end;
+  }
+}

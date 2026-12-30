@@ -1,11 +1,25 @@
 import { expect, it } from "bun:test";
-import { daysAfter, fadesAfter, nextStep, saidReason, STEP_REASONS, STRIKE_REASONS, strikeState } from "../../../src/features/accounts/standing.ts";
+import {
+  daysAfter,
+  fadesAfter,
+  nextStep,
+  saidReason,
+  STEP_REASONS,
+  STRIKE_REASONS,
+  strikeState,
+} from "../../../src/features/accounts/standing.ts";
 
-const given = new Date("2026-12-22T10:00:00Z"), later = (days: number) => daysAfter(given, days);
+const given = new Date("2026-12-22T10:00:00Z"),
+  later = (days: number) => daysAfter(given, days);
 const strike = (at = given, liftedAt: Date | null = null) => ({ fadesAt: fadesAfter(at), liftedAt });
 
 it("goes from a warning to 7 days, 30 days and gone for good", () => {
-  const steps = [0, 1, 2, 3, 4].map(count => nextStep(Array.from({ length: count }, () => strike()), later(1)));
+  const steps = [0, 1, 2, 3, 4].map(count =>
+    nextStep(
+      Array.from({ length: count }, () => strike()),
+      later(1),
+    ),
+  );
   expect(steps).toEqual(["warning", "seven", "thirty", "forGood", "forGood"]);
 });
 
@@ -26,5 +40,6 @@ it("gives no strike for the three reasons that go straight to gone for good", ()
 
 it("never says out loud that an account was suspended for harming a child", () => {
   expect(saidReason("child_safety")).toBe("other");
-  for (const reason of STRIKE_REASONS.filter(reason => reason !== "child_safety")) expect(saidReason(reason)).toBe(reason);
+  for (const reason of STRIKE_REASONS.filter(reason => reason !== "child_safety"))
+    expect(saidReason(reason)).toBe(reason);
 });

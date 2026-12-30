@@ -3,14 +3,21 @@ import { player } from "../support/feed-actions.ts";
 import { openApp, pageRoot, tabKey } from "../support/phone.ts";
 import { waitForState } from "../support/wait.ts";
 
-test("a friend's game shows in Your turn with a dot, Remove takes it away only at the server's yes, and Undo brings it back", async ({ page }, info) => {
+test("a friend's game shows in Your turn with a dot, Remove takes it away only at the server's yes, and Undo brings it back", async ({
+  page,
+}, info) => {
   const { db, id, finish } = await player(page, info, "713");
   const release = Promise.withResolvers<void>();
   try {
     const gameId = "seed-game-orbit";
-    await db.gameSend.createMany({ data: ["seed-member-two", "seed-maker-pixel"].map(fromId => ({
-      fromId, toId: id, gameId, sentAt: new Date(),
-    })) });
+    await db.gameSend.createMany({
+      data: ["seed-member-two", "seed-maker-pixel"].map(fromId => ({
+        fromId,
+        toId: id,
+        gameId,
+        sentAt: new Date(),
+      })),
+    });
     await openApp(page, "/feed");
     const tab = page.getByRole("tab", { name: "Your turn" });
     await expect(tab).toHaveAttribute("data-new", "true");
@@ -38,7 +45,7 @@ test("a friend's game shows in Your turn with a dot, Remove takes it away only a
       const more = page.locator('[data-action="more"]');
       await more.press("Enter");
       await waitForState(page.locator("[data-taste]"), "ready");
-      for (let i = 0; i < 20 && !await remove.evaluate(el => el === document.activeElement); i++)
+      for (let i = 0; i < 20 && !(await remove.evaluate(el => el === document.activeElement)); i++)
         await page.keyboard.press(tabKey(page));
       await expect(remove).toBeFocused();
       await page.keyboard.press("Enter");
@@ -86,7 +93,9 @@ test("a game a friend's age may not see is left out of their Your turn", async (
   const { db, id, finish } = await player(page, info, "714");
   try {
     await db.user.update({ where: { id }, data: { adultOn: new Date("2030-01-01") } });
-    await db.gameSend.create({ data: { fromId: "seed-member-two", toId: id, gameId: "seed-game-night", sentAt: new Date() } });
+    await db.gameSend.create({
+      data: { fromId: "seed-member-two", toId: id, gameId: "seed-game-night", sentAt: new Date() },
+    });
     await openApp(page, "/feed/followed");
     const tab = page.getByRole("tab", { name: "Your turn" });
     await expect(tab).not.toHaveAttribute("data-new");

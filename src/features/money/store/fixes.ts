@@ -10,7 +10,9 @@ import type { OddMoney } from "./odd.ts";
  * A maker's: above zero they get more, below zero less, and Ruken bears the other side. `about` is the month it puts right, and
  * `says` is what they read. The books': above zero the provider holds more than we wrote. One of 0 only settles what it is about.
  */
-export type Fix = { cents: number } & ({ makerUserId: string; about: Month; says: string } | { makerUserId?: undefined });
+export type Fix = { cents: number } & (
+  { makerUserId: string; about: Month; says: string } | { makerUserId?: undefined }
+);
 
 /**
  * `early`: nothing was paid yet, and an entry before the first payment would stop the daily job. `nothing`: 0 for a maker. `month`: it
@@ -21,17 +23,20 @@ export class FixRefused extends Error {
   override readonly name = "FixRefused";
   // Written out, because plain Node runs the preview's seed and can't read a field in the parameters.
   readonly problem: FixProblem;
-  constructor(problem: FixProblem) { super(problem); this.problem = problem; }
+  constructor(problem: FixProblem) {
+    super(problem);
+    this.problem = problem;
+  }
 }
 
 /** Why a fix can't be made now, or null. For the one who asks, and again with the yes. Only under the ledger's lock, but for a page that only looks. */
 export async function fixProblem(tx: LedgerTx, fix: Fix, now: Date): Promise<FixProblem | null> {
-  if (!await tx.moneyIn.findFirst({ select: { id: true } })) return "early";
+  if (!(await tx.moneyIn.findFirst({ select: { id: true } }))) return "early";
   if (fix.makerUserId === undefined) return null;
   if (!fix.cents) return "nothing";
   if (fix.about > monthOf(now.getTime())) return "month";
   if (await isGone(tx, fix.makerUserId)) return "gone";
-  return fix.cents < 0 && await takenFrom(tx, fix.makerUserId, -fix.cents, now) < -fix.cents ? "owed" : null;
+  return fix.cents < 0 && (await takenFrom(tx, fix.makerUserId, -fix.cents, now)) < -fix.cents ? "owed" : null;
 }
 
 /** The same for a page, before anybody asks. */
@@ -47,12 +52,32 @@ export async function addFix(tx: LedgerTx, askId: string, fix: Fix, now: Date): 
   if (await tx.journalEntry.count({ where: { idempotencyKey: `fix:${askId}` } })) return;
   const problem = await fixProblem(tx, fix, now);
   if (problem) throw new FixRefused(problem);
-  const period = await openMonth(tx, monthOf(now.getTime())), cents = BigInt(fix.cents);
-  const lines: LedgerLine[] = fix.makerUserId === undefined ? [["coinflow:held", cents], ["platform:costs", -cents]] : [["platform:costs", cents], [`studios:${period}`, -cents]];
+  const period = await openMonth(tx, monthOf(now.getTime())),
+    cents = BigInt(fix.cents);
+  const lines: LedgerLine[] =
+    fix.makerUserId === undefined
+      ? [
+          ["coinflow:held", cents],
+          ["platform:costs", -cents],
+        ]
+      : [
+          ["platform:costs", cents],
+          [`studios:${period}`, -cents],
+        ];
   await postEntry(tx, { key: `fix:${askId}`, period, kind: "correction", lines });
-  if (fix.makerUserId !== undefined) await tx.studioLine.create({ data: {
-    makerUserId: fix.makerUserId, period, kind: "fix", refId: askId, cents: fix.cents, says: fix.says, aboutPeriod: fix.about, at: now,
-  } });
+  if (fix.makerUserId !== undefined)
+    await tx.studioLine.create({
+      data: {
+        makerUserId: fix.makerUserId,
+        period,
+        kind: "fix",
+        refId: askId,
+        cents: fix.cents,
+        says: fix.says,
+        aboutPeriod: fix.about,
+        at: now,
+      },
+    });
 }
 
 /** The ask for a payday. */
@@ -71,13 +96,26 @@ export const GIVE_BACK_ASK = "money_give_back";
  * What each of these rows looked like when a fix last settled it, by the id the daily job names it by. The yes to a fix about one is what settles it, so
  * nothing else is written. A row nobody settled isn't in it.
  */
-export async function settledAs(rows: readonly { id: string }[], db: LedgerTx = prisma()): Promise<Map<string, Partial<Omit<OddMoney, "id">>>> {
+export async function settledAs(
+  rows: readonly { id: string }[],
+  db: LedgerTx = prisma(),
+): Promise<Map<string, Partial<Omit<OddMoney, "id">>>> {
   if (!rows.length) return new Map();
-  const asks = await db.staffAsk.findMany({ where: { kind: FIX_ASK, answer: "yes", subjectKind: ODD_MONEY, subjectId: { in: rows.map(({ id }) => id) } }, orderBy: [{ answeredAt: "asc" }, { id: "asc" }], select: { subjectId: true, payload: true } });
-  return new Map(asks.map(({ subjectId, payload }) => [subjectId!, (payload as { settles?: Partial<Omit<OddMoney, "id">> } | null)?.settles ?? {}]));
+  const asks = await db.staffAsk.findMany({
+    where: { kind: FIX_ASK, answer: "yes", subjectKind: ODD_MONEY, subjectId: { in: rows.map(({ id }) => id) } },
+    orderBy: [{ answeredAt: "asc" }, { id: "asc" }],
+    select: { subjectId: true, payload: true },
+  });
+  return new Map(
+    asks.map(({ subjectId, payload }) => [
+      subjectId!,
+      (payload as { settles?: Partial<Omit<OddMoney, "id">> } | null)?.settles ?? {},
+    ]),
+  );
 }
 /** Which of these rows a fix settled. */
-export const settledOf = async (rows: readonly { id: string }[], db?: LedgerTx): Promise<Set<string>> => new Set((await settledAs(rows, db)).keys());
+export const settledOf = async (rows: readonly { id: string }[], db?: LedgerTx): Promise<Set<string>> =>
+  new Set((await settledAs(rows, db)).keys());
 /** Those of the rows that don't fit which nobody has settled yet. For payments and refunds, which never change. */
 export async function notSettled<Odd extends { id: string }>(odd: Odd[], db?: LedgerTx): Promise<Odd[]> {
   const settled = await settledOf(odd, db);

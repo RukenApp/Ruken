@@ -6,14 +6,22 @@ const SIGN = /[\u3000-\u303f\uff00-\uffef]$/;
 const STOP = /[.:!?]$/;
 
 /** Lines one after the other: with a space between them, or none where Chinese and Japanese have none. Empty ones are left out. */
-export const together = (...lines: (string | number | false | null | undefined)[]) => lines.filter(line => line || line === 0).map(String)
-  .reduce((said, line) => said + (!said || SIGN.test(said) || LETTER.test(line) && !STOP.test(said) ? "" : " ") + line, "");
+export const together = (...lines: (string | number | false | null | undefined)[]) =>
+  lines
+    .filter(line => line || line === 0)
+    .map(String)
+    .reduce(
+      (said, line) => said + (!said || SIGN.test(said) || (LETTER.test(line) && !STOP.test(said)) ? "" : " ") + line,
+      "",
+    );
 
 /** What stands between two pieces on a page that `together` can't join, because one is a link or bold. */
-export const gapIn = (locale: string) => /^(ja|zh)/.test(locale) ? "" : " ";
+export const gapIn = (locale: string) => (/^(ja|zh)/.test(locale) ? "" : " ");
 
 /** A number with one decimal, the language's way: 4.5, or 4,5. */
-export const tenths = (value: number, locale: string) => value.toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+export const tenths = (value: number, locale: string) =>
+  value.toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
 /** A percent the language's way: 12.5 makes "12.5%", or "12,5 %". */
-export const percentOf = (value: number, locale: string) => (value / 100).toLocaleString(locale, { style: "percent", maximumFractionDigits: 3 });
+export const percentOf = (value: number, locale: string) =>
+  (value / 100).toLocaleString(locale, { style: "percent", maximumFractionDigits: 3 });

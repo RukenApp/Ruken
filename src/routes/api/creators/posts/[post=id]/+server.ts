@@ -9,7 +9,11 @@ export const PUT: RequestHandler = async ({ request, url, locals, params }) => {
   if (!locals.viewer) return empty(401);
   const body = await fieldsOf(request);
   if (body instanceof Response) return body;
-  if (Object.keys(body).some(key => key !== "says" && key !== "send") || body.send !== undefined && body.send !== true) return empty(400);
+  if (
+    Object.keys(body).some(key => key !== "says" && key !== "send") ||
+    (body.send !== undefined && body.send !== true)
+  )
+    return empty(400);
   if (body.says !== null && typeof body.says !== "string") return empty(400);
   const says = body.says?.trim() || null;
   if (says && ([...says].length > SAYS_MOST || says.includes("\0"))) return empty(400);
@@ -25,6 +29,6 @@ export const PUT: RequestHandler = async ({ request, url, locals, params }) => {
 export const DELETE: RequestHandler = async ({ request, url, locals, params }) => {
   if (request.headers.get("origin") !== url.origin) return new Response(null, { status: 403, headers: noStore });
   const { root, viewer } = locals;
-  const removed = viewer && await deletePost(root, viewer.userId, params.post, lockReportedPost);
+  const removed = viewer && (await deletePost(root, viewer.userId, params.post, lockReportedPost));
   return new Response(null, { status: removed ? 204 : 404, headers: { "cache-control": "private, no-store" } });
 };

@@ -1,7 +1,12 @@
 import { expect, it } from "bun:test";
 import { heard, typedHandle } from "../../../src/features/money/shares.ts";
 
-it.each([["@PixelFern", "pixelfern"], ["  pixelfern ", "pixelfern"], ["pixel-fern", "pixel-fern"], ["@", ""]])("reads the address %j as %j", (typed, handle) => {
+it.each([
+  ["@PixelFern", "pixelfern"],
+  ["  pixelfern ", "pixelfern"],
+  ["pixel-fern", "pixel-fern"],
+  ["@", ""],
+])("reads the address %j as %j", (typed, handle) => {
   expect(typedHandle(typed)).toBe(handle);
 });
 

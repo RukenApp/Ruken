@@ -1,7 +1,14 @@
 import type { RequestHandler } from "@sveltejs/kit";
 import { ownsAs } from "../../../features/accounts/accounts.ts";
 import { isLocked } from "../../../features/childsafety/childsafety.ts";
-import { clipsBehind, pictureAccess, isLadderKey, BANNER_KEY, PHOTO_KEY, PICTURE_KEY } from "../../../features/games/games.ts";
+import {
+  clipsBehind,
+  pictureAccess,
+  isLadderKey,
+  BANNER_KEY,
+  PHOTO_KEY,
+  PICTURE_KEY,
+} from "../../../features/games/games.ts";
 import { mayLockPosts } from "../../../features/looks/looks.ts";
 import { mediaAccess } from "../../../features/profiles/profiles.ts";
 import { may } from "../../../features/staff/staff.ts";
@@ -10,17 +17,32 @@ import { missing, sendFile } from "../../../lib/files/send.ts";
 
 export const GET: RequestHandler = async ({ locals, params, request }) => {
   const key = params.key ?? "";
-  const { viewer, staff } = locals, { files, looks } = locals.root, mayLock = mayLockPosts(looks), isTheirs = PHOTO_KEY.test(key) || BANNER_KEY.test(key);
-  const access = PICTURE_KEY.test(key) ? await pictureAccess(key, viewer) ?? await extraPicture(key, viewer)
-    // Only a staff session whose job may decide what is held. `Viewer.isStaff` is a member's own, which opens nothing here.
-    : isTheirs
+  const { viewer, staff } = locals,
+    { files, looks } = locals.root,
+    mayLock = mayLockPosts(looks),
+    isTheirs = PHOTO_KEY.test(key) || BANNER_KEY.test(key);
+  const access = PICTURE_KEY.test(key)
+    ? ((await pictureAccess(key, viewer)) ?? (await extraPicture(key, viewer)))
+    : // Only a staff session whose job may decide what is held. `Viewer.isStaff` is a member's own, which opens nothing here.
+      isTheirs
       ? await mediaAccess(key, viewer && ownsAs(viewer), !!staff && may(staff.job, staff.ticks, "reports"))
-    // A lock deletes a clip's sizes a moment after it. Once staff can lock one, its case says no in that moment too, which is one more read for each size.
-    : isLadderKey(key) && !(mayLock && await isLocked(clipsBehind(key))) ? "public" : null;
+      : // A lock deletes a clip's sizes a moment after it. Once staff can lock one, its case says no in that moment too, which is one more read for each size.
+        isLadderKey(key) && !(mayLock && (await isLocked(clipsBehind(key))))
+        ? "public"
+        : null;
   if (!access) return missing();
-  return sendFile(files, key, request, access === "private"
-    ? { "cache-control": "private, no-store", vary: "Cookie" }
-    : { "cache-control": mayLock ? "public, max-age=3600, stale-while-revalidate=86400" : "public, max-age=31536000, immutable" });
+  return sendFile(
+    files,
+    key,
+    request,
+    access === "private"
+      ? { "cache-control": "private, no-store", vary: "Cookie" }
+      : {
+          "cache-control": mayLock
+            ? "public, max-age=3600, stale-while-revalidate=86400"
+            : "public, max-age=31536000, immutable",
+        },
+  );
 };
 
 export const HEAD = GET;

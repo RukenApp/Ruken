@@ -16,8 +16,15 @@ const w = inAsked(language => pickVersionWords(language).zip);
 const home = "uploads/";
 const gone = () => new GameError(w.expired, 409, "files");
 
-export interface Landed { name: string; bytes: number }
-interface Info { name: string; size: number; /** Its files are the game's already. */ landed?: Landed }
+export interface Landed {
+  name: string;
+  bytes: number;
+}
+interface Info {
+  name: string;
+  size: number;
+  /** Its files are the game's already. */ landed?: Landed;
+}
 export type Upload = Info & Ranged;
 
 const idAt = (now: number) => String(now) + "-" + randomKey();
@@ -40,9 +47,17 @@ export function uploadsOf(files: FileStore, { publicId }: Pick<MakerGame, "publi
   return {
     /** Makes room for a .zip. One that was going up for this game before is dropped. */
     async start(input: Record<string, unknown>) {
-      const name = [...text(input.name).replace(/\p{Cc}/gu, "").trim()].slice(-200).join(""), { size } = input;
+      const name = [
+          ...text(input.name)
+            .replace(/\p{Cc}/gu, "")
+            .trim(),
+        ]
+          .slice(-200)
+          .join(""),
+        { size } = input;
       if (!/.\.zip$/i.test(name)) throw new GameError(w.notZip, 400, "files");
-      if (typeof size !== "number" || !Number.isSafeInteger(size) || size < 1) throw new GameError(w.broken, 400, "files");
+      if (typeof size !== "number" || !Number.isSafeInteger(size) || size < 1)
+        throw new GameError(w.broken, 400, "files");
       if (size > MAX_GAME_BYTES) throw new GameError(w.big(megabytes(size)) + ". " + w.bigLine, 413, "files");
       await files.deleteAll(all);
       const id = idAt(clock.epochMs());
@@ -50,54 +65,69 @@ export function uploadsOf(files: FileStore, { publicId }: Pick<MakerGame, "publi
       return { id, part: PART_BYTES };
     },
     async part(id: string, n: number, request: Request) {
-      const { size } = await infoOf(id), length = partSize(size, n);
-      if (length < 1 || checkedLength(request, PART_BYTES, () => w.broken) !== length || !request.body) throw new GameError(w.broken, 400, "files");
+      const { size } = await infoOf(id),
+        length = partSize(size, n);
+      if (length < 1 || checkedLength(request, PART_BYTES, () => w.broken) !== length || !request.body)
+        throw new GameError(w.broken, 400, "files");
       await files.putStream(keyOf(id, n), request.body, length);
     },
     /** The whole .zip, once every part is here. */
     async whole(id: string): Promise<Upload> {
-      const info = await infoOf(id), count = Math.ceil(info.size / PART_BYTES);
+      const info = await infoOf(id),
+        count = Math.ceil(info.size / PART_BYTES);
       const heads = await Promise.all(Array.from({ length: count }, (_, n) => files.head(keyOf(id, n))));
       if (heads.some((head, n) => head?.size !== partSize(info.size, n))) throw gone();
-      return { ...info, async read(offset, length) {
-        let at = offset, reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
-        const end = offset + length;
-        return new ReadableStream({
-          async pull(controller) {
-            for (;;) {
-              if (!reader) {
-                if (at >= end) return controller.close();
-                const n = Math.floor(at / PART_BYTES), from = at - n * PART_BYTES;
-                const part = await files.get(keyOf(id, n), { offset: from, length: Math.min(end - at, PART_BYTES - from) });
-                if (!part) throw gone();
-                reader = part.body.getReader();
+      return {
+        ...info,
+        async read(offset, length) {
+          let at = offset,
+            reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
+          const end = offset + length;
+          return new ReadableStream({
+            async pull(controller) {
+              for (;;) {
+                if (!reader) {
+                  if (at >= end) return controller.close();
+                  const n = Math.floor(at / PART_BYTES),
+                    from = at - n * PART_BYTES;
+                  const part = await files.get(keyOf(id, n), {
+                    offset: from,
+                    length: Math.min(end - at, PART_BYTES - from),
+                  });
+                  if (!part) throw gone();
+                  reader = part.body.getReader();
+                }
+                const { done, value } = await reader.read();
+                if (done) {
+                  reader = undefined;
+                  continue;
+                }
+                at += value.length;
+                return controller.enqueue(value as Uint8Array<ArrayBuffer>);
               }
-              const { done, value } = await reader.read();
-              if (done) {
-                reader = undefined;
-                continue;
-              }
-              at += value.length;
-              return controller.enqueue(value as Uint8Array<ArrayBuffer>);
-            }
-          },
-          cancel: reason => reader?.cancel(reason),
-        });
-      } };
+            },
+            cancel: reason => reader?.cancel(reason),
+          });
+        },
+      };
     },
     landed: async (id: string) => (await infoOf(id)).landed ?? null,
     /** Deletes the parts and keeps that they are the game's files, for whoever asks again because the answer got lost. */
     async settle(id: string, landed: Landed) {
-      const { name, size } = await infoOf(id), at = folder(id);
+      const { name, size } = await infoOf(id),
+        at = folder(id);
       await files.put(at + "info", new TextEncoder().encode(JSON.stringify({ name, size, landed } satisfies Info)));
       for (let n = 0; n * PART_BYTES < size; n++) await files.delete(at + n);
     },
-    drop: async (id: string) => { await files.deleteAll(folder(id)); },
+    drop: async (id: string) => {
+      await files.deleteAll(folder(id));
+    },
   };
 }
 
 /** Deletes the parts of every .zip that nobody finished sending within a day. */
 export async function dropOldUploads(files: FileStore, clock: Clock = systemClock) {
   const folders = new Set((await files.list(home)).map(key => key.split("/").slice(0, 3).join("/") + "/"));
-  for (const folder of folders) if (!(madeAt(folder.split("/")[2]!) > clock.epochMs() - DAY)) await files.deleteAll(folder);
+  for (const folder of folders)
+    if (!(madeAt(folder.split("/")[2]!) > clock.epochMs() - DAY)) await files.deleteAll(folder);
 }

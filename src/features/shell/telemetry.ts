@@ -83,10 +83,10 @@ export function startTelemetry(
       if (analyticsStarted === start) analyticsStarted = null;
     });
   }
-  follow(errorsStarted, (state) => {
+  follow(errorsStarted, state => {
     if (generation === mine) tell("errors", state);
   });
-  follow(analyticsStarted, (state) => {
+  follow(analyticsStarted, state => {
     if (generation === mine) tell("analytics", state);
   });
 }

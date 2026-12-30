@@ -41,7 +41,8 @@ describe("a listed app", () => {
 });
 
 it("a file that isn't listed, or isn't there, is missing, and an unlisted one is never looked for", async () => {
-  for (const name of ["Ruken-windows.exe", "../Ruken-mac.dmg", "ruken-mac.dmg", "constructor", ""]) expect((await ask(name)).status).toBe(404);
+  for (const name of ["Ruken-windows.exe", "../Ruken-mac.dmg", "ruken-mac.dmg", "constructor", ""])
+    expect((await ask(name)).status).toBe(404);
   expect(files.reads).toEqual([]);
   await files.delete("apps/1.2.3/Ruken-mac.dmg");
   expect((await ask()).status).toBe(404);

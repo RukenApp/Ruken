@@ -6,11 +6,17 @@ import { fakeClock } from "../../support/clock.ts";
 function network() {
   let connected = false;
   const events = new EventTarget();
-  const queue = commandQueue(() => connected, resume => events.addEventListener("online", resume, { once: true }));
-  return { queue, set(online: boolean) {
-    connected = online;
-    if (online) events.dispatchEvent(new Event("online"));
-  } };
+  const queue = commandQueue(
+    () => connected,
+    resume => events.addEventListener("online", resume, { once: true }),
+  );
+  return {
+    queue,
+    set(online: boolean) {
+      connected = online;
+      if (online) events.dispatchEvent(new Event("online"));
+    },
+  };
 }
 
 it("gives each queued tap its full wait budget, drains in order and retries with the original id", async () => {
@@ -18,11 +24,16 @@ it("gives each queued tap its full wait budget, drains in order and retries with
   const clock = fakeClock();
   let n = 0;
   const sent: string[] = [];
-  const make = () => startCommand(id => {
-    sent.push(id);
-    return sent.length === 1 ? new Promise<boolean>(() => {}) : Promise.resolve(true);
-  }, { queue: net.queue, newId: () => String(++n), clock, budget: 10 });
-  const first = make(), second = make();
+  const make = () =>
+    startCommand(
+      id => {
+        sent.push(id);
+        return sent.length === 1 ? new Promise<boolean>(() => {}) : Promise.resolve(true);
+      },
+      { queue: net.queue, newId: () => String(++n), clock, budget: 10 },
+    );
+  const first = make(),
+    second = make();
   first.tap();
   first.tap();
   first.retry();
@@ -58,12 +69,20 @@ it("still delivers a queued tap after leaving, without notifying the old screen 
   const net = network();
   const clock = fakeClock();
   const sent: string[] = [];
-  const first = startCommand(id => {
-    sent.push(id);
-    throw new Error("offline");
-  }, { queue: net.queue, newId: () => "a", clock });
-  const next = startCommand(id => { sent.push(id); return Promise.resolve(true); },
-    { queue: net.queue, newId: () => "b", clock });
+  const first = startCommand(
+    id => {
+      sent.push(id);
+      throw new Error("offline");
+    },
+    { queue: net.queue, newId: () => "a", clock },
+  );
+  const next = startCommand(
+    id => {
+      sent.push(id);
+      return Promise.resolve(true);
+    },
+    { queue: net.queue, newId: () => "b", clock },
+  );
   first.tap();
   first.leave();
   next.tap();

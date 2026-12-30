@@ -4,7 +4,8 @@ import { problem, readJson } from "../../../api.server.ts";
 import { onGame } from "../../../games/game-call.server.ts";
 
 export const GET = onGame(async ({ game }) =>
-  Response.json({ updates: (await updatesOf(game).list()).map(updateForMaker) }));
+  Response.json({ updates: (await updatesOf(game).list()).map(updateForMaker) }),
+);
 
 export const POST = onGame(async ({ event, game }) => {
   const body = await readJson(event.request);

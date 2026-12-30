@@ -40,7 +40,9 @@ export async function editable(event: RequestEvent) {
 /** What a room says someone earned. Null while nobody can be paid, and the rest of the room still shows when it can't be read. */
 export async function earned<T>({ root }: App.Locals, read: () => Promise<T>): Promise<T | "failed" | null> {
   if (!moneyOn(root)) return null;
-  try { return await read(); } catch (cause) {
+  try {
+    return await read();
+  } catch (cause) {
     // What the database says can hold amounts, so only the kind of it is told.
     captureException(new Error("What was earned didn't load: " + (cause instanceof Error ? cause.name : "unknown")));
     return "failed";
@@ -48,7 +50,11 @@ export async function earned<T>({ root }: App.Locals, read: () => Promise<T>): P
 }
 
 /** What each extra made its maker, who alone opens these rooms, by its id. Nothing when it can't be said. */
-export async function earnedPerExtra(locals: App.Locals, game: MakerGame, extras: readonly { sold: number }[]): Promise<Record<string, number>> {
+export async function earnedPerExtra(
+  locals: App.Locals,
+  game: MakerGame,
+  extras: readonly { sold: number }[],
+): Promise<Record<string, number>> {
   if (!extras.some(({ sold }) => sold)) return {};
   const yours = await earned(locals, () => earnedByExtra(game, game.makerUserId));
   return yours === "failed" || !yours ? {} : yours;
@@ -56,8 +62,11 @@ export async function earnedPerExtra(locals: App.Locals, game: MakerGame, extras
 
 /** Why no player sees what a game sells now: its maker took the game off, Ruken turned its store off, or nobody can buy on Ruken yet.
     Nothing for a game Ruken took down: the game is the reason, and none of these would open its store. */
-export async function storeClosed({ root }: App.Locals, { id, state }: Pick<MakerGame, "id" | "state">): Promise<Closed> {
+export async function storeClosed(
+  { root }: App.Locals,
+  { id, state }: Pick<MakerGame, "id" | "state">,
+): Promise<Closed> {
   if (state === "taken_down") return null;
   if (state === "taken_off") return "gameOff";
-  return await storeIsOff(id) ? "ruken" : storePaymentsOf(root).name === "off" ? "notOpen" : null;
+  return (await storeIsOff(id)) ? "ruken" : storePaymentsOf(root).name === "off" ? "notOpen" : null;
 }

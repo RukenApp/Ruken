@@ -12,4 +12,5 @@ export interface CreatorNews {
   at: Date;
 }
 /** What a creator was told about their posts and channels in the last 90 days, the newest first. `post` is null once they deleted it. B5 shows it. */
-export const noticesOf = (userId: string, clock: Clock = systemClock): Promise<CreatorNews[]> => noticesFor(userId, new Date(clock.epochMs()));
+export const noticesOf = (userId: string, clock: Clock = systemClock): Promise<CreatorNews[]> =>
+  noticesFor(userId, new Date(clock.epochMs()));

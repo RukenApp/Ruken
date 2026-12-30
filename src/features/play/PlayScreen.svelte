@@ -14,11 +14,35 @@
   import PlayCard, { type Panel } from "./PlayCard.svelte";
 
   type State = Loading | "playing" | "paused" | "needs-browser";
-  let { game, frameUrl, session, onback, playFrom, reporter, threads, sample }: {
-    game: GamePreview; frameUrl: string; /** It runs on threads, which some browsers don't give a game here. */ threads?: boolean; session: { id: string; token: string }; onback: () => void;
-    playFrom?: PlayFrom; reporter?: MakeReporter;
-    sample?: { state: State; place?: TabPlace; dragging?: boolean; panel?: Panel; muted?: boolean; note?: GameNote;
-      offline?: boolean; full?: boolean; noControls?: boolean; report?: "busy" | "failed" | "picked" };
+  let {
+    game,
+    frameUrl,
+    session,
+    onback,
+    playFrom,
+    reporter,
+    threads,
+    sample,
+  }: {
+    game: GamePreview;
+    frameUrl: string;
+    /** It runs on threads, which some browsers don't give a game here. */ threads?: boolean;
+    session: { id: string; token: string };
+    onback: () => void;
+    playFrom?: PlayFrom;
+    reporter?: MakeReporter;
+    sample?: {
+      state: State;
+      place?: TabPlace;
+      dragging?: boolean;
+      panel?: Panel;
+      muted?: boolean;
+      note?: GameNote;
+      offline?: boolean;
+      full?: boolean;
+      noControls?: boolean;
+      report?: "busy" | "failed" | "picked";
+    };
   } = $props();
 
   let now = $state<State>(untrack(() => sample?.state ?? "getting-ready"));
@@ -27,19 +51,27 @@
   let side = $state(untrack(() => sample?.place?.side ?? FIRST_PLACE.side));
   let ready = $state(untrack(() => !!sample && !sample.noControls));
   let muted = $state(untrack(() => sample?.muted ?? false));
-  let full = $state(false), canFull = $state(false), offline = $state(false);
-  let moving = $state(false), unfit = false, loaded = false, restarting = false;
+  let full = $state(false),
+    canFull = $state(false),
+    offline = $state(false);
+  let moving = $state(false),
+    unfit = false,
+    loaded = false,
+    restarting = false;
   let from = $state<string>();
   let failures = 0;
   let attempt = $state(0);
   const active = $derived(now === "playing" || now === "paused");
   let look = () => {};
   // One note at a time, and only over a game being played: the paused card would cover it.
-  let notes = $state.raw<GameNote[]>(untrack(() => sample?.note ? [sample.note] : []));
+  let notes = $state.raw<GameNote[]>(untrack(() => (sample?.note ? [sample.note] : [])));
   const note = $derived(now === "playing" ? notes[0] : undefined);
   let PlayNote = $state.raw<typeof import("./PlayNote.svelte").default>();
   let NeedsBrowser = $state.raw<typeof import("./NeedsBrowser.svelte").default>();
-  const tell = (...next: GameNote[]) => { notes = [...notes, ...next]; load(); };
+  const tell = (...next: GameNote[]) => {
+    notes = [...notes, ...next];
+    load();
+  };
   const reports = untrack(() => reporter?.(session, next => tell(next)));
   onMount(() => reports?.close);
 
@@ -66,7 +98,13 @@
 
   /** Fetched with the first note, when the connection has just brought it. If it doesn't come, the next note asks again. */
   function load() {
-    if (!PlayNote) void import("./PlayNote.svelte").then(file => { PlayNote = file.default; }, () => {});
+    if (!PlayNote)
+      void import("./PlayNote.svelte").then(
+        file => {
+          PlayNote = file.default;
+        },
+        () => {},
+      );
   }
   function start() {
     if (loaded && !moving && now === "getting-ready") {
@@ -83,7 +121,14 @@
   /** A game this browser can't run never gets as far as its frame. */
   function needsBrowser() {
     now = "needs-browser";
-    void import("./NeedsBrowser.svelte").then(file => { NeedsBrowser = file.default; }, () => { now = "failed"; });
+    void import("./NeedsBrowser.svelte").then(
+      file => {
+        NeedsBrowser = file.default;
+      },
+      () => {
+        now = "failed";
+      },
+    );
   }
   function retry() {
     if (unfit) return needsBrowser();
@@ -137,13 +182,20 @@
   /** Reads what this person owns again. It finds a payment whose answer was lost. */
   async function recheck() {
     if (!store?.there) return;
-    const extras = await store.read(), before = known;
+    const extras = await store.read(),
+      before = known;
     known = true;
     own(extras, before);
   }
   async function ask(code: string) {
     const free = () => now === "playing" && !!store?.there && !owned.includes(code);
-    if (!await asks.take(free, async () => { await recheck(); return store!.mayOpen(code); })) return;
+    if (
+      !(await asks.take(free, async () => {
+        await recheck();
+        return store!.mayOpen(code);
+      }))
+    )
+      return;
     buying = { code, opened: true };
     openedAt = performance.now();
     pause();
@@ -170,7 +222,9 @@
   function hold() {
     resting = true;
     clearTimeout(rest);
-    rest = setTimeout(() => { resting = false; }, REST_MS);
+    rest = setTimeout(() => {
+      resting = false;
+    }, REST_MS);
   }
   // What someone does in that second goes on as ever, and starts it again. A held key or direction repeats, and a gamepad's moves
   // come as arrow keys. Escape closes the card, so it doesn't count.
@@ -178,7 +232,12 @@
     if (!resting) return;
     const events = new AbortController();
     const steer = (event: Event) => {
-      if (event instanceof KeyboardEvent ? event.key === "Escape" : event instanceof PointerEvent && !event.buttons && performance.now() - openedAt > MOVES_MS) return;
+      if (
+        event instanceof KeyboardEvent
+          ? event.key === "Escape"
+          : event instanceof PointerEvent && !event.buttons && performance.now() - openedAt > MOVES_MS
+      )
+        return;
       hold();
     };
     for (const type of ["keydown", "pointerdown", "pointermove", "touchmove"])
@@ -195,7 +254,9 @@
     const finger = early.find(one => one.pointerId === pointerId);
     if (!finger) return;
     finger.lifted = true;
-    setTimeout(() => { early = early.filter(one => one !== finger); }, CLICK_MS);
+    setTimeout(() => {
+      early = early.filter(one => one !== finger);
+    }, CLICK_MS);
   }
   function press(event: MouseEvent) {
     // A key's click and a gamepad's come with no pointer, and `detail` 0.
@@ -228,7 +289,10 @@
     else if (now === "paused") void keep();
   }
   async function fullscreen() {
-    if (sample) { full = !full; return; }
+    if (sample) {
+      full = !full;
+      return;
+    }
     try {
       if (document.fullscreenElement) await document.exitFullscreen();
       else await document.documentElement.requestFullscreen();
@@ -258,7 +322,8 @@
     moving = !sample && playFrom !== "grown" && !matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (moving && playFrom && playFrom !== "grown") {
       const { left, top, width, height } = playFrom;
-      if (width && height) from = `translate(${left}px, ${top}px) scale(${width / innerWidth}, ${height / innerHeight})`;
+      if (width && height)
+        from = `translate(${left}px, ${top}px) scale(${width / innerWidth}, ${height / innerHeight})`;
     }
     const events = new AbortController();
     const options = { signal: events.signal };
@@ -272,8 +337,15 @@
     let stopped = false;
     const report = createBeatReporter(performance.now(), async attentive => {
       const response = await fetch("/api/play/beat", {
-        method: "POST", keepalive: true, headers: { "content-type": "application/json" },
-        body: JSON.stringify({ session: session.id, token: session.token, attentive, touch: navigator.maxTouchPoints > 1 }),
+        method: "POST",
+        keepalive: true,
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          session: session.id,
+          token: session.token,
+          attentive,
+          touch: navigator.maxTouchPoints > 1,
+        }),
       }).catch(() => null);
       const result = beatResult(response);
       stopped = result.stopped;
@@ -282,65 +354,160 @@
     look = () => {
       if (stopped) return;
       void report(performance.now(), {
-        paused: now !== "playing", tabShowing: !document.hidden,
-        ...frame?.attending() ?? { frameFocused: false, frameOnScreen: false },
+        paused: now !== "playing",
+        tabShowing: !document.hidden,
+        ...(frame?.attending() ?? { frameFocused: false, frameOnScreen: false }),
       });
     };
     const timer = setInterval(look, 1000);
     document.addEventListener("visibilitychange", look, options);
-    return () => { clearInterval(timer); events.abort(); };
+    return () => {
+      clearInterval(timer);
+      events.abort();
+    };
   });
 </script>
 
-<svelte:window onclickcapture={press} onpointerdowncapture={down} onpointerupcapture={up} onpointercancelcapture={up} onblur={reclaim} onfocusin={reclaim} />
+<svelte:window
+  onclickcapture={press}
+  onpointerdowncapture={down}
+  onpointerupcapture={up}
+  onpointercancelcapture={up}
+  onblur={reclaim}
+  onfocusin={reclaim}
+/>
 {#snippet extras()}
-  {@render store?.list({ read: recheck, onbuy: code => { buying = { code, opened: false }; } })}
+  {@render store?.list({
+    read: recheck,
+    onbuy: code => {
+      buying = { code, opened: false };
+    },
+  })}
 {/snippet}
-<main data-play-screen="" data-pad-menu="" data-state={now} data-moving={moving ? "yes" : "no"}
-  data-buying={buying && (resting ? "resting" : "open")}>
+<main
+  data-play-screen=""
+  data-pad-menu=""
+  data-state={now}
+  data-moving={moving ? "yes" : "no"}
+  data-buying={buying && (resting ? "resting" : "open")}
+>
   {#if sample && active}
     <video muted autoplay playsinline loop src={game.clips[0]?.src} aria-hidden="true"></video>
   {:else if !sample && (active || now === "getting-ready")}
     {#key attempt}
-      <GameFrame bind:this={frame} {frameUrl} title={game.name} paused={now === "paused"}
-        {onready} onearn={reports?.earn} onsay={reports?.say} onbuy={ask} onloaded={() => { loaded = true; start(); }} onfailed={fail} />
+      <GameFrame
+        bind:this={frame}
+        {frameUrl}
+        title={game.name}
+        paused={now === "paused"}
+        {onready}
+        onearn={reports?.earn}
+        onsay={reports?.say}
+        onbuy={ask}
+        onloaded={() => {
+          loaded = true;
+          start();
+        }}
+        onfailed={fail}
+      />
     {/key}
   {/if}
   <!-- Here from the start and empty: a screen reader says only what comes into a line it knows. It stands before the tab, which is
        drawn over the note. -->
   <div role="status">
-    {#if PlayNote}<PlayNote {note} stays={!!sample?.note} ongone={() => { notes = notes.slice(1); }} />{/if}
+    {#if PlayNote}<PlayNote
+        {note}
+        stays={!!sample?.note}
+        ongone={() => {
+          notes = notes.slice(1);
+        }}
+      />{/if}
   </div>
   {#if now === "playing"}
     <EdgeTab bind:this={tab} initial={sample?.place} dragging={sample?.dragging} onopen={open} />
   {:else if now === "paused"}
     {#if !buying?.opened}
-      <PlayCard {game} {side} {muted} {ready} {offline} {canFull} {full} initial={sample?.panel} sample={sample?.report}
+      <PlayCard
+        {game}
+        {side}
+        {muted}
+        {ready}
+        {offline}
+        {canFull}
+        {full}
+        initial={sample?.panel}
+        sample={sample?.report}
         shop={store?.words && { ...store.words, list: extras, onwhole: store.whole }}
-        onfull={fullscreen} onmute={mute} onkeep={keep} {onback} onrestart={restart} />
+        onfull={fullscreen}
+        onmute={mute}
+        onkeep={keep}
+        {onback}
+        onrestart={restart}
+      />
     {/if}
     <!-- Nobody types before the first pause, so it comes then. -->
-    {#await import("../../lib/ui/GamepadKeyboard.svelte") then { default: GamepadKeyboard }}<GamepadKeyboard />{:catch}{/await}
+    {#await import("../../lib/ui/GamepadKeyboard.svelte") then { default: GamepadKeyboard }}<GamepadKeyboard
+      />{:catch}{/await}
   {:else if now === "needs-browser"}
-    {#if NeedsBrowser}<NeedsBrowser name={game.name} {onback} />{:else}<GameLoadingCard {game} now="getting-ready" {onback} onretry={retry} ontold={() => {}} />{/if}
+    {#if NeedsBrowser}<NeedsBrowser name={game.name} {onback} />{:else}<GameLoadingCard
+        {game}
+        now="getting-ready"
+        {onback}
+        onretry={retry}
+        ontold={() => {}}
+      />{/if}
   {:else}
     {#key now}
-      <div class="entry" class:moving class:clip={!!from} style:--from={from} onanimationend={event => {
-        if (event.target === event.currentTarget) { moving = false; start(); }
-      }}>
-        <GameLoadingCard {game} {now} {onback} onretry={retry} ontold={() => now = "told-maker"} />
+      <div
+        class="entry"
+        class:moving
+        class:clip={!!from}
+        style:--from={from}
+        onanimationend={event => {
+          if (event.target === event.currentTarget) {
+            moving = false;
+            start();
+          }
+        }}
+      >
+        <GameLoadingCard {game} {now} {onback} onretry={retry} ontold={() => (now = "told-maker")} />
       </div>
     {/key}
   {/if}
   {#if buying && store}{@render store.card({ ...buying, onbought: endBuy, onclose: () => endBuy() })}{/if}
 </main>
+
 <style>
-  main, .entry, video { position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden; }
-  main { position: fixed; background: var(--felt-deep); }
-  video { object-fit: cover; }
+  main,
+  .entry,
+  video {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+  }
+  main {
+    position: fixed;
+    background: var(--felt-deep);
+  }
+  video {
+    object-fit: cover;
+  }
   /* Looks as dead as it is, for the second in which a press does nothing. */
-  main[data-buying="resting"] :global(dialog .button) { opacity: .45; }
-  .moving { animation: grow var(--move-card) var(--move-ease); }
-  .clip { transform-origin: top left; }
-  @keyframes grow { from { transform: var(--from, scale(.85)); border-radius: var(--radius-card); } }
+  main[data-buying="resting"] :global(dialog .button) {
+    opacity: 0.45;
+  }
+  .moving {
+    animation: grow var(--move-card) var(--move-ease);
+  }
+  .clip {
+    transform-origin: top left;
+  }
+  @keyframes grow {
+    from {
+      transform: var(--from, scale(0.85));
+      border-radius: var(--radius-card);
+    }
+  }
 </style>

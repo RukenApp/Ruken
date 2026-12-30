@@ -9,7 +9,10 @@ import { test } from "./member-test.ts";
 import { button, remove, target, top } from "./person.ts";
 
 test("a visitor who presses More is asked to sign in, and comes back to the page", async ({ page }) => {
-  for (const [name, path] of [[words.common.signIn, "sign-in"], [words.signInAsk.make, "sign-up"]] as const) {
+  for (const [name, path] of [
+    [words.common.signIn, "sign-in"],
+    [words.signInAsk.make, "sign-up"],
+  ] as const) {
     await openApp(page, "/@" + target);
     await button(page, people.menu.more).click();
     await expect(page.getByRole("dialog", { name: words.signInAsk.title })).toBeVisible();
@@ -19,7 +22,8 @@ test("a visitor who presses More is asked to sign in, and comes back to the page
 });
 
 test("a member follows someone from their page, and blocking them ends it", async ({ page }, info) => {
-  const { db, id, finish } = await player(page, info, "847"), follow = top(page).locator(".follow").first();
+  const { db, id, finish } = await player(page, info, "847"),
+    follow = top(page).locator(".follow").first();
   const following = () => db.makerFollow.count({ where: { followerId: id } });
   try {
     await openApp(page, "/@" + target);
@@ -29,7 +33,10 @@ test("a member follows someone from their page, and blocking them ends it", asyn
     await page.reload();
     await expect(follow).toHaveAttribute("aria-pressed", "true");
     await button(page, people.menu.more).click();
-    await page.getByRole("dialog").getByRole("button", { name: new RegExp("^" + people.menu.block) }).click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: new RegExp("^" + people.menu.block) })
+      .click();
     await button(page, people.menu.block).click();
     await expect(top(page)).toHaveAttribute("data-relation", "blocked");
     expect(await following()).toBe(0);
@@ -43,9 +50,14 @@ test("a member follows someone from their page, and blocking them ends it", asyn
   }
 });
 
-test("a page report that doesn't send keeps its answer, is sent once, and can be taken back", async ({ page }, info) => {
-  const { db, id, finish } = await player(page, info, "848"), card = page.locator("[data-report]"), r = profiles.pageReport;
-  const reason = page.getByRole("radio", { name: r.reasons.scam }), api = `**/api/pages/${target}/report`;
+test("a page report that doesn't send keeps its answer, is sent once, and can be taken back", async ({
+  page,
+}, info) => {
+  const { db, id, finish } = await player(page, info, "848"),
+    card = page.locator("[data-report]"),
+    r = profiles.pageReport;
+  const reason = page.getByRole("radio", { name: r.reasons.scam }),
+    api = `**/api/pages/${target}/report`;
   const reports = () => db.pageReport.count({ where: { userId: id } });
   const open = async () => {
     await button(page, people.menu.more).click();
@@ -63,7 +75,11 @@ test("a page report that doesn't send keeps its answer, is sent once, and can be
     await expect(reason).toBeChecked();
     expect(await reports()).toBe(0);
     await page.unroute(api);
-    await page.getByRole("dialog").getByRole("button", { name: words.common.tryAgain }).or(button(page, words.report.send)).click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: words.common.tryAgain })
+      .or(button(page, words.report.send))
+      .click();
     await waitForState(card, "thanks");
     expect(await reports()).toBe(1);
     await button(page, words.common.done).click();

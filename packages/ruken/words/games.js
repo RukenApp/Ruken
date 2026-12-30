@@ -20,8 +20,8 @@ function howTo(game, question) {
 
 export const games = {
   offline: "Say yes or no.",
-/** @param {Record<string, string[]>} topics */
-  content: (topics) =>
+  /** @param {Record<string, string[]>} topics */
+  content: topics =>
     [
       "Say what's in your game, each with one of its answers:",
       ...Object.entries(topics).map(([topic, answers]) => `  ${topic}: ${answers.join(", ")}`),
@@ -40,11 +40,11 @@ export const games = {
   /** @param {string} name @param {string} address */
   oneName: (name, address) => `${name} (${address})`,
   /** @param {string} words */
-  stateLine: (words) => `Where it is: ${words}`,
+  stateLine: words => `Where it is: ${words}`,
   /** @param {string} reason */
-  reasonLine: (reason) => `Why: ${reason}`,
+  reasonLine: reason => `Why: ${reason}`,
   /** @param {string} question */
-  nextQuestion: (question) => `Next to answer: ${question}`,
+  nextQuestion: question => `Next to answer: ${question}`,
   nothingLeft: "Every question is answered.",
   /** @param {string} title @param {string} words */
   fixLine: (title, words) => `To fix: ${title}. ${words}`,
@@ -53,21 +53,20 @@ export const games = {
     `${shape === "upright" ? "Upright" : "Wide"} video: ${added ? (waits ? "added, waiting for review" : "added") : "not added yet"}`,
   waitsForReview: "It is waiting for review.",
   /** @param {string} line */
-  lineLine: (line) => `One line: ${line}`,
+  lineLine: line => `One line: ${line}`,
   /** @param {string} rating @param {string | null} held */
-  ratingLine: (rating, held) =>
-    `Who it is for: ${rating}${held === null ? "" : `. Waiting for review: ${held}`}`,
+  ratingLine: (rating, held) => `Who it is for: ${rating}${held === null ? "" : `. Waiting for review: ${held}`}`,
   /** @param {string} repo @param {string | null} branch @param {string} folder */
   filesLine: (repo, branch, folder) =>
     `Files: ${repo}${branch === null ? "" : `, branch ${branch}`}${folder === "" ? "" : `, folder ${folder}`}`,
   /** @param {string} name */
-  zipLine: (name) => `Files: ${name}`,
+  zipLine: name => `Files: ${name}`,
   /** @param {string} size @param {string} most */
   zipTooBig: (size, most) => `That .zip is ${size}. Games can be up to ${most}. Make it smaller, then try again.`,
   /** @param {string} name @param {string} game */
   zipIn: (name, game) => `Sent. It starts. See ${name} with: ${PREFIX} game ${game}`,
   /** @param {string} game */
-  zipNext: (game) => `Players keep the version they have until you send this one for review: ${PREFIX} update ${game}`,
+  zipNext: game => `Players keep the version they have until you send this one for review: ${PREFIX} update ${game}`,
   versionsUsage: `${PREFIX} versions <game>, or ${PREFIX} versions use <game> <version, like 1.3>`,
   noVersions: "You haven't sent a version yet.",
   /** @param {{ label: string, name: string | null, size: string, days: number, state: string, ready: boolean }} row */
@@ -83,9 +82,9 @@ export const games = {
     return [label, ...(name ? [name] : []), said[state], ago, size].join(" · ");
   },
   /** @param {string} label */
-  playersHave: (label) => `Players have ${label} again.`,
+  playersHave: label => `Players have ${label} again.`,
   /** @param {string[]} hosts */
-  websitesLine: (hosts) => `Other websites: ${hosts.length === 0 ? "none" : hosts.join(", ")}`,
+  websitesLine: hosts => `Other websites: ${hosts.length === 0 ? "none" : hosts.join(", ")}`,
   /** What it says about itself, by the names `set` takes. What the server didn't mention has no line. @param {Record<string, any>} game */
   answerLines: ({ madeWith, plays, players, servers, languages, offline }) =>
     [
@@ -97,9 +96,9 @@ export const games = {
       ["Works offline", typeof offline === "boolean" ? (offline ? "yes" : "no") : offline],
     ].flatMap(([title, said]) => (said === undefined ? [] : [`${title}: ${said || "not answered"}`])),
   /** @param {boolean} on */
-  playerCountLine: (on) => `Player count on its page: ${on ? "on" : "off"}`,
+  playerCountLine: on => `Player count on its page: ${on ? "on" : "off"}`,
   /** @param {string} problem */
-  copyProblem: (problem) => `Last copy from GitHub: ${problem}`,
+  copyProblem: problem => `Last copy from GitHub: ${problem}`,
   needsGame: `Say which game. ${PREFIX} games lists them.`,
   videoUsage: `${PREFIX} video <game> upright|wide <file>`,
   keepOldUsage: `${PREFIX} keep-old <game> upright|wide|age`,
@@ -111,9 +110,9 @@ export const games = {
   tooBig: (size, most) =>
     `That video is ${size}. Videos can be up to ${most}. Make it shorter or smaller, then try again.`,
   /** @param {string} file */
-  cantFind: (file) => `I can't find ${file}.`,
+  cantFind: file => `I can't find ${file}.`,
   /** @param {string} file */
-  cantRead: (file) => `I can't read ${file}.`,
+  cantRead: file => `I can't read ${file}.`,
   /** @param {string} file @param {string} size */
   sending: (file, size) => `Sending ${file} (${size})`,
   /** @param {string} name @param {string} shape @param {string} game */
@@ -122,7 +121,7 @@ export const games = {
   /** @param {string} name @param {string} shape @param {string} game */
   sentIn: (name, shape, game) => `Added. ${name}'s ${shape} video is in. See it with: ${PREFIX} game ${game}`,
   /** @param {string} name */
-  keptOld: (name) => `Kept the old one. Players of ${name} still see what they saw.`,
+  keptOld: name => `Kept the old one. Players of ${name} still see what they saw.`,
   newUsage: `${PREFIX} new "<name>"`,
   setUsage: `${PREFIX} set <game> name|line|age|marks|websites|about|kind|plays|players|servers|languages|offline|alsoTrue|content|release|madeWith|address <value> [--note <words>]`,
   filesUsage: `${PREFIX} files <game> <owner/repo> [--branch <branch>] [--folder <folder>], or ${PREFIX} files <game> <game.zip>`,
@@ -140,7 +139,7 @@ export const games = {
   needsValue: "Say what to set it to.",
   badAge: "Who is it for? Say 3, 7, 12, 16 or 18.",
   /** @param {string} word */
-  badMark: (word) => `I don't know the mark "${word}". Say sex, gore, drugs or none.`,
+  badMark: word => `I don't know the mark "${word}". Say sex, gore, drugs or none.`,
   badOnOff: "Say on or off.",
   /** @param {string} name @param {string} game */
   started: (name, game) =>
@@ -148,15 +147,14 @@ export const games = {
   /** @param {string} name @param {string} game */
   saved: (name, game) => `Saved. See ${name} with: ${PREFIX} game ${game}`,
   /** @param {string} game */
-  needsMarks: (game) =>
+  needsMarks: game =>
     `Choose its 18+ marks too: ${PREFIX} set ${game} age 18 --marks <marks>. Marks are sex, gore, drugs or none.`,
   /** @param {string} name @param {boolean} on */
   playerCountSet: (name, on) => `Done. ${name} ${on ? "shows" : "no longer shows"} its player count.`,
   /** @param {string} name @param {string} game */
   sentForReview: (name, game) => `Sent. ${name} waits for review. See it with: ${PREFIX} game ${game}`,
   /** @param {string} name @param {string} game */
-  sentNewVersion: (name, game) =>
-    `Sent. ${name}'s new version waits for review. See it with: ${PREFIX} game ${game}`,
+  sentNewVersion: (name, game) => `Sent. ${name}'s new version waits for review. See it with: ${PREFIX} game ${game}`,
   /** @param {string} name @param {string} game */
   sentChanges: (name, game) =>
     `Sent. What you changed in ${name} waits for review, with the files it already has. See it with: ${PREFIX} game ${game}`,
@@ -170,10 +168,13 @@ export const games = {
   openQuestion: (problem, game, question) => `${problem} Next: ${howTo(game, question)}`,
   /** @param {string} game @param {string[]} missing */
   stillToAnswer: (game, missing) =>
-    ["Still to answer before you can send it:", ...missing.map((question) => `  ${howTo(game, question)}`)].join("\n"),
+    ["Still to answer before you can send it:", ...missing.map(question => `  ${howTo(game, question)}`)].join("\n"),
   /** @param {string} game @param {string[]} missing */
   newFilesNeed: (game, missing) =>
-    ["What you change can go for review by itself. New files also need:", ...missing.map((question) => `  ${howTo(game, question)}`)].join("\n"),
+    [
+      "What you change can go for review by itself. New files also need:",
+      ...missing.map(question => `  ${howTo(game, question)}`),
+    ].join("\n"),
   /** @param {string} game @param {string} question @param {string[]} now @param {string[]} choices */
   choices: (game, question, now, choices) => {
     const one = question === "madeWith";
@@ -190,14 +191,14 @@ export const games = {
   /** @param {string} name @param {string} game */
   putBack: (name, game) => `Put back. ${name} waits for review. See it with: ${PREFIX} game ${game}`,
   /** @param {string} name */
-  askedAgain: (name) => `We'll look at ${name} again. We'll tell you in your Studio inbox.`,
+  askedAgain: name => `We'll look at ${name} again. We'll tell you in your Studio inbox.`,
   /** @param {string} name */
-  filesDeleted: (name) => `Deleted the files ${name} left behind.`,
+  filesDeleted: name => `Deleted the files ${name} left behind.`,
   /** @param {string} name */
-  thrownAway: (name) => `${name} is thrown away.`,
+  thrownAway: name => `${name} is thrown away.`,
   /** @param {string} name */
-  typeName: (name) => `Type the game's name (${name}) to go on:`,
+  typeName: name => `Type the game's name (${name}) to go on:`,
   notConfirmed: "That wasn't the name, so nothing was done.",
   /** @param {string} name */
-  keepNothing: (name) => `Nothing was waiting for ${name}.`,
+  keepNothing: name => `Nothing was waiting for ${name}.`,
 };

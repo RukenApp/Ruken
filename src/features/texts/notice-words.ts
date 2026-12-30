@@ -9,14 +9,22 @@ type Texts = MessageWords["texts"];
 const NAME_MAX = 24;
 const short = (name: string) => {
   const letters = Array.from(name);
-  return letters.length <= NAME_MAX ? name : letters.slice(0, NAME_MAX - 3).join("").trimEnd() + "...";
+  return letters.length <= NAME_MAX
+    ? name
+    : letters
+        .slice(0, NAME_MAX - 3)
+        .join("")
+        .trimEnd() + "...";
 };
 
 export const playtestText = (w: Texts, host: string, { game, slug }: { game: string; slug: string }) =>
   fitText(name => w.playtest(name, `${host}/g/${slug}`), game);
 
-export const extraText = (w: Texts, host: string, { maker, extra, game, slug }: { maker: string; extra: string; game: string; slug: string }) =>
-  fitText(name => w.extra(short(maker), name, short(game), `${host}/g/${slug}`), extra, w.extra("", "", "", ""));
+export const extraText = (
+  w: Texts,
+  host: string,
+  { maker, extra, game, slug }: { maker: string; extra: string; game: string; slug: string },
+) => fitText(name => w.extra(short(maker), name, short(game), `${host}/g/${slug}`), extra, w.extra("", "", "", ""));
 
 export const wishlistText = (w: Texts, host: string, { game, slug }: { game: string; slug: string }) =>
   fitText(name => w.wishlist(name, `${host}/g/${slug}`), game);

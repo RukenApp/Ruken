@@ -4,10 +4,15 @@ import { layoutProblems } from "../support/layout.ts";
 import { LAYOUTS } from "../support/phone.ts";
 import { storyHasSettled, storyPath, type StoryEntry } from "./support/story.ts";
 
-const short = [{ width: 360, height: 540 }, { width: 844, height: 320 }];
+const short = [
+  { width: 360, height: 540 },
+  { width: 844, height: 320 },
+];
 const index: { entries: Record<string, StoryEntry> } = JSON.parse(readFileSync("storybook-static/index.json", "utf8"));
 
-for (const story of Object.values(index.entries).filter(entry => entry.type === "story" && entry.title === "Games/Game page")) {
+for (const story of Object.values(index.entries).filter(
+  entry => entry.type === "story" && entry.title === "Games/Game page",
+)) {
   test(`Games/Game page / ${story.name} fits short screens`, async ({ page }) => {
     for (const size of short) {
       await page.setViewportSize(size);
@@ -25,7 +30,9 @@ for (const story of Object.values(index.entries).filter(entry => entry.type === 
   });
 }
 
-test("Games/Game page / the wide trailer leaves Play in view and one more game keeps its tile size", async ({ page }) => {
+test("Games/Game page / the wide trailer leaves Play in view and one more game keeps its tile size", async ({
+  page,
+}) => {
   for (const { viewport } of Object.values(LAYOUTS)) {
     await page.setViewportSize(viewport);
     await page.goto(storyPath("games-game-page--game-page-screen-ready"));
@@ -64,7 +71,9 @@ test("Games/Game page / an earned achievement carries a tick, and is never New",
   await expect(award("Night owl").locator(".got")).toHaveCount(0);
 });
 
-test("Games/Game page / each number says what it is, and the maker sees the bar for their own game", async ({ page }) => {
+test("Games/Game page / each number says what it is, and the maker sees the bar for their own game", async ({
+  page,
+}) => {
   await page.goto(storyPath("games-game-page--game-page-screen-ready"));
   await storyHasSettled(page);
   await expect(page.locator(".numbers > div")).toHaveCount(4);
@@ -80,11 +89,14 @@ test("Games/Game page / each number says what it is, and the maker sees the bar 
 
 test("the viewer keeps its buttons on the video, and says where you are at every size", async ({ page }) => {
   const viewer = page.locator("dialog.viewer");
-  for (const { viewport: { width, height } } of Object.values(LAYOUTS)) {
+  for (const {
+    viewport: { width, height },
+  } of Object.values(LAYOUTS)) {
     await page.setViewportSize({ width, height });
     await page.goto(storyPath("clips-clips--media-viewer-a-video"));
     await storyHasSettled(page);
-    const sideways = height < 500, upright = width < 600;
+    const sideways = height < 500,
+      upright = width < 600;
     // One video on a plain page, with no larger copy of it behind.
     await expect(viewer.locator(".frame video, .frame img")).toHaveCount(1);
     await expect(viewer.locator(".strip")).toBeVisible({ visible: !sideways });
@@ -111,13 +123,21 @@ test("the review form keeps Post in view, and Play's menu gives its buttons one 
   await page.goto(storyPath("games-reviews--play-card-open"));
   await storyHasSettled(page);
   const buttons = page.locator("[data-play-card] .controls .button");
-  const boxes = await buttons.evaluateAll(all => all.map(el => el.getBoundingClientRect()).map(({ y, width }) => [Math.round(y), Math.round(width)]));
+  const boxes = await buttons.evaluateAll(all =>
+    all.map(el => el.getBoundingClientRect()).map(({ y, width }) => [Math.round(y), Math.round(width)]),
+  );
   expect(boxes.length).toBeGreaterThan(1);
   for (const box of boxes) expect(box).toEqual(boxes[0]!);
   // A long name wraps beside "Game paused", and the menu doesn't scroll sideways.
   const card = page.locator("[data-play-card]");
-  await card.locator("h2").evaluate(el => { el.textContent = "The Extraordinary Adventures of Moss and Orbit Hop!"; });
-  for (const size of [{ width: 844, height: 390 }, { width: 667, height: 375 }, { width: 568, height: 320 }]) {
+  await card.locator("h2").evaluate(el => {
+    el.textContent = "The Extraordinary Adventures of Moss and Orbit Hop!";
+  });
+  for (const size of [
+    { width: 844, height: 390 },
+    { width: 667, height: 375 },
+    { width: 568, height: 320 },
+  ]) {
     await page.setViewportSize(size);
     expect(await card.evaluate(el => el.scrollWidth - el.clientWidth), size.width + " wide").toBeLessThanOrEqual(0);
     await expect(card.locator("header strong")).toHaveCSS("flex-shrink", "0");
@@ -143,10 +163,16 @@ test("the viewer keeps the line, the time and the buttons apart on an upright vi
     await page.setViewportSize(size);
     await page.goto(storyPath("clips-clips--media-viewer-an-upright-video"));
     await storyHasSettled(page);
-    await expect.poll(() => viewer.locator("video").evaluate((video: HTMLVideoElement) => video.videoHeight > video.videoWidth)).toBe(true);
+    await expect
+      .poll(() => viewer.locator("video").evaluate((video: HTMLVideoElement) => video.videoHeight > video.videoWidth))
+      .toBe(true);
     const at = size.width + "x" + size.height;
-    const track = (await viewer.locator(".track").boundingBox())!, time = (await viewer.locator(".along small").boundingBox())!;
-    const [first, last] = [(await viewer.locator(".sound button").first().boundingBox())!, (await viewer.locator(".sound button").last().boundingBox())!];
+    const track = (await viewer.locator(".track").boundingBox())!,
+      time = (await viewer.locator(".along small").boundingBox())!;
+    const [first, last] = [
+      (await viewer.locator(".sound button").first().boundingBox())!,
+      (await viewer.locator(".sound button").last().boundingBox())!,
+    ];
     expect(track.width, at).toBeGreaterThan(40);
     expect(time.height, at).toBeLessThan(24);
     expect(track.x, at).toBeGreaterThanOrEqual(first.x + first.width);
@@ -173,22 +199,29 @@ test("a name in Search keeps its words whole beside Following on the narrowest p
   await page.goto(storyPath("feed-searchpage--members-ready"));
   await storyHasSettled(page);
   for (const name of ["Moss Williams", "Thunderstorm Interactive"]) {
-    const lines = await page.locator(".person .words b").first().evaluate((el, name) => {
-      el.textContent = name;
-      const text = el.firstChild!, range = document.createRange();
-      return name.split(" ").map(word => {
-        range.setStart(text, name.indexOf(word));
-        range.setEnd(text, name.indexOf(word) + word.length);
-        return new Set([...range.getClientRects()].map(({ top }) => top)).size;
-      });
-    }, name);
+    const lines = await page
+      .locator(".person .words b")
+      .first()
+      .evaluate((el, name) => {
+        el.textContent = name;
+        const text = el.firstChild!,
+          range = document.createRange();
+        return name.split(" ").map(word => {
+          range.setStart(text, name.indexOf(word));
+          range.setEnd(text, name.indexOf(word) + word.length);
+          return new Set([...range.getClientRects()].map(({ top }) => top)).size;
+        });
+      }, name);
     expect(lines, name).toEqual([1, 1]);
   }
   // One word too long for the row breaks inside its card.
-  await page.locator(".person .words").first().evaluate(el => {
-    el.children[0]!.textContent = "M".repeat(40);
-    el.children[1]!.textContent = "@" + "m".repeat(30);
-  });
+  await page
+    .locator(".person .words")
+    .first()
+    .evaluate(el => {
+      el.children[0]!.textContent = "M".repeat(40);
+      el.children[1]!.textContent = "@" + "m".repeat(30);
+    });
   const card = (await page.locator(".person").first().boundingBox())!;
   for (const words of await page.locator(".person").first().locator(".words > *").all()) {
     const box = (await words.boundingBox())!;
@@ -199,7 +232,7 @@ test("a name in Search keeps its words whole beside Following on the narrowest p
 
 test("the report card that came on Try again gives the focus back to its button", async ({ page }) => {
   let online = false;
-  await page.route(/\/GameReport.*\.js/, route => online ? route.continue() : route.abort());
+  await page.route(/\/GameReport.*\.js/, route => (online ? route.continue() : route.abort()));
   await page.goto(storyPath("games-game-page--game-page-screen-signed-out"));
   await storyHasSettled(page);
   const opener = page.getByRole("button", { name: "Report this game" });

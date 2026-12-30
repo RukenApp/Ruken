@@ -7,7 +7,12 @@ function open() {
   const frame = { postMessage: (...args: unknown[]) => sent.push(args) } as unknown as Window;
   const bridge = gameBridge(origin + "/g-aaaaaaaaaa/pass/", frame);
   const event = { source: frame, origin, timeStamp: 0, data: { ruken: 1, type: "ruken:ready" } as unknown };
-  return { bridge, event, sent, read: (data: object, timeStamp = 0) => bridge.read({ ...event, timeStamp, data: { ruken: 1, ...data } }) };
+  return {
+    bridge,
+    event,
+    sent,
+    read: (data: object, timeStamp = 0) => bridge.read({ ...event, timeStamp, data: { ruken: 1, ...data } }),
+  };
 }
 
 it("reads only the game's own window and origin, and targets commands there", () => {
@@ -16,8 +21,14 @@ it("reads only the game's own window and origin, and targets commands there", ()
   expect(bridge.read({ ...event, source: {} as Window })).toBeNull();
   expect(bridge.read({ ...event, source: null })).toBeNull();
   expect(bridge.read({ ...event, origin: origin + ".other" })).toBeNull();
-  const commands: GameCommand[] = [{ type: "ruken:pause" }, { type: "ruken:resume" }, { type: "ruken:mute", muted: true },
-    { type: "ruken:restart" }, { type: "ruken:owned", codes: ["frog-island"] }, { type: "ruken:buy-card", open: true }];
+  const commands: GameCommand[] = [
+    { type: "ruken:pause" },
+    { type: "ruken:resume" },
+    { type: "ruken:mute", muted: true },
+    { type: "ruken:restart" },
+    { type: "ruken:owned", codes: ["frog-island"] },
+    { type: "ruken:buy-card", open: true },
+  ];
   for (const command of commands) bridge.send(command);
   expect(sent).toEqual(commands.map(command => [{ ...command, ruken: 1 }, origin]));
 });
@@ -25,10 +36,14 @@ it("reads only the game's own window and origin, and targets commands there", ()
 it("reads each thing a game may say, and leaves out whatever else came with it", () => {
   const { read } = open();
   const said = [
-    { type: "ruken:ready", sound: true }, { type: "ruken:ready", sound: false }, { type: "ruken:ready" },
-    { type: "ruken:achievement", code: "coin-keeper" }, { type: "ruken:event", code: "level-3-done" },
+    { type: "ruken:ready", sound: true },
+    { type: "ruken:ready", sound: false },
+    { type: "ruken:ready" },
+    { type: "ruken:achievement", code: "coin-keeper" },
+    { type: "ruken:event", code: "level-3-done" },
     { type: "ruken:buy", code: "a".repeat(40) },
-    { type: "ruken:stat", code: "best-time", value: 4213 }, { type: "ruken:stat", code: "low", value: -1_000_000_000 },
+    { type: "ruken:stat", code: "best-time", value: 4213 },
+    { type: "ruken:stat", code: "low", value: -1_000_000_000 },
   ];
   for (const message of said) expect(read({ ...message, user: "someone", price: 0 })).toEqual(message as never);
 });
@@ -40,8 +55,24 @@ it("drops an unknown type, a bad code, a bad number and a bad shape", () => {
   for (const type of ["ruken:open-buy", "ruken:owned", "ruken:pause", "earn", "", undefined, null])
     expect(read({ type, code: "coin-keeper", value: 1 })).toBeNull();
   for (const sound of ["yes", 1, null]) expect(read({ type: "ruken:ready", sound })).toBeNull();
-  for (const code of [undefined, null, 7, ["a"], "", "Coin", "coin_keeper", "coin keeper", "-coin", "coin-", "a--b", "a\n", "é", "a".repeat(41)])
-    for (const type of ["ruken:achievement", "ruken:event", "ruken:buy", "ruken:stat"]) expect(read({ type, code, value: 1 })).toBeNull();
+  for (const code of [
+    undefined,
+    null,
+    7,
+    ["a"],
+    "",
+    "Coin",
+    "coin_keeper",
+    "coin keeper",
+    "-coin",
+    "coin-",
+    "a--b",
+    "a\n",
+    "é",
+    "a".repeat(41),
+  ])
+    for (const type of ["ruken:achievement", "ruken:event", "ruken:buy", "ruken:stat"])
+      expect(read({ type, code, value: 1 })).toBeNull();
   for (const value of [undefined, null, "4", 1.5, NaN, Infinity, 1_000_000_001, -1_000_000_001])
     expect(read({ type: "ruken:stat", code: "best-time", value })).toBeNull();
 });
@@ -61,8 +92,12 @@ it("drops anything past 20 messages in one second, and counts nothing that isn't
 it("counts stats apart, so a stat on every frame holds nothing else back, and 40 is the most in all", () => {
   const { read } = open();
   const stat = { type: "ruken:stat", code: "best-time", value: 1 };
-  const rest = [{ type: "ruken:ready", sound: true }, { type: "ruken:achievement", code: "coin-keeper" },
-    { type: "ruken:event", code: "level-3-done" }, { type: "ruken:buy", code: "frog-island" }];
+  const rest = [
+    { type: "ruken:ready", sound: true },
+    { type: "ruken:achievement", code: "coin-keeper" },
+    { type: "ruken:event", code: "level-3-done" },
+    { type: "ruken:buy", code: "frog-island" },
+  ];
   const through = (messages: object[]) => messages.filter(message => read(message, 500)).length;
   expect(through(Array.from({ length: 60 }, () => stat))).toBe(20);
   expect(through(Array.from({ length: 60 }, (_, i) => rest[i % 4]!))).toBe(20);

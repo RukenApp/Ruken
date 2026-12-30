@@ -13,7 +13,19 @@ export { markPost, markedPosts } from "./marks.ts";
 export { markLimit, watchLimit } from "./store/marks.ts";
 export { noticesOf, type CreatorNews } from "./notices.ts";
 export { isLive, onAir } from "./on-air.ts";
-export { countPost, deletePost, fanClipsToEncode, postForAddress, postsOfGame, postsOfPeople, postsOfPerson, sendClip, startClip, takePosts, type NoClip } from "./posts.ts";
+export {
+  countPost,
+  deletePost,
+  fanClipsToEncode,
+  postForAddress,
+  postsOfGame,
+  postsOfPeople,
+  postsOfPerson,
+  sendClip,
+  startClip,
+  takePosts,
+  type NoClip,
+} from "./posts.ts";
 export * from "./reports.ts";
 export { isSample } from "./samples.ts";
 export { hideSignIn, signInPath, signInQuery } from "./sign-in.ts";

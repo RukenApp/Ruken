@@ -19,12 +19,45 @@
 </script>
 
 {#if shell}
-  <button type="button" aria-label={w.rooms} aria-expanded={shell.open} data-state={shell.open ? "open" : "closed"}
-    onclick={event => shell.show(event.currentTarget)}><Icon name="rooms" /><span aria-hidden="true">{w.rooms}</span></button>
+  <button
+    type="button"
+    aria-label={w.rooms}
+    aria-expanded={shell.open}
+    data-state={shell.open ? "open" : "closed"}
+    onclick={event => shell.show(event.currentTarget)}
+  >
+    <Icon name="rooms" /><span aria-hidden="true">{w.rooms}</span>
+  </button>
 {/if}
 
 <style>
-  button { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); min-width: var(--target); min-height: var(--target); padding: 0 var(--space-4); border: 0; border-radius: var(--radius-button); background: var(--felt-raised); color: var(--chalk); font: var(--weight-strong) var(--text-md) / 1 var(--font-text); cursor: pointer; }
-  @media (max-width: 37.5rem) { button { padding: 0; border-radius: var(--radius-round); } span { display: none; } }
-  @media (min-width: 62.5rem) { button { display: none; } }
+  button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    min-width: var(--target);
+    min-height: var(--target);
+    padding: 0 var(--space-4);
+    border: 0;
+    border-radius: var(--radius-button);
+    background: var(--felt-raised);
+    color: var(--chalk);
+    font: var(--weight-strong) var(--text-md) / 1 var(--font-text);
+    cursor: pointer;
+  }
+  @media (max-width: 37.5rem) {
+    button {
+      padding: 0;
+      border-radius: var(--radius-round);
+    }
+    span {
+      display: none;
+    }
+  }
+  @media (min-width: 62.5rem) {
+    button {
+      display: none;
+    }
+  }
 </style>

@@ -15,14 +15,18 @@ import { words as emailWords } from "../../src/lib/words/email/en.ts";
 import { words as newsWords } from "../../src/lib/words/playernews/en.ts";
 
 // Settings when something is wrong with what somebody typed, or with the connection.
-const w = words.settings, a = words.gettingIn, mail = emailWords.settings;
+const w = words.settings,
+  a = words.gettingIn,
+  mail = emailWords.settings;
 type Account = Awaited<ReturnType<typeof settingsFixture>>;
 /** A box by its label, which can also hold a Show button, a count or what is wrong. */
 const field = (page: Page, name: string) => page.getByLabel(name).and(page.locator("input"));
-const row = (page: Page, name: string) => page.locator("dialog[open] button.row").filter({ hasText: name, hasNotText: newsWords.title });
+const row = (page: Page, name: string) =>
+  page.locator("dialog[open] button.row").filter({ hasText: name, hasNotText: newsWords.title });
 const step = (page: Page, name: string) => page.locator(`[data-settings="${name}"]`);
 const says = (page: Page, line: string) => expect(page.getByRole("alert")).toHaveText(line);
-const teen = ({ db, id }: Account) => db.user.update({ where: { id }, data: { adultOn: new Date(Date.now() + 500 * 86400_000) } });
+const teen = ({ db, id }: Account) =>
+  db.user.update({ where: { id }, data: { adultOn: new Date(Date.now() + 500 * 86400_000) } });
 const passwordIs = async ({ db, id }: Account, password: string) =>
   verifyPassword({ password, hash: (await db.account.findFirstOrThrow({ where: { userId: id } })).password! });
 
@@ -32,27 +36,38 @@ test("every row of Settings opens its card, and Back returns to Settings", async
     await teen(account);
     for (const section of sections) {
       // An adult's alone, and a child's old link leads back.
-      const adults = section === "texts" || section === "emails", shown = adults ? "/settings" : "/settings/" + section;
+      const adults = section === "texts" || section === "emails",
+        shown = adults ? "/settings" : "/settings/" + section;
       await openApp(page, "/settings/" + section);
       await expect(page).toHaveURL(shown);
       await expect(page.getByRole("dialog").last()).toBeVisible();
       await pageHasSettled(page, "dialog[open]");
       await checkPage(page);
       if (adults) continue;
-      await page.getByRole("dialog").last().getByRole("button", { name: section === "language" ? words.common.close : words.common.back, exact: true }).click();
+      await page
+        .getByRole("dialog")
+        .last()
+        .getByRole("button", { name: section === "language" ? words.common.close : words.common.back, exact: true })
+        .click();
       await expect(page).toHaveURL("/settings");
       await waitForState(step(page, "settings"), "rest");
     }
     await page.context().clearCookies({ name: "rk_session" });
     await openApp(page, "/settings/name");
     await expect(page).toHaveURL("/sign-in?next=/settings/name");
-  } finally { await account.finish(); }
+  } finally {
+    await account.finish();
+  }
 });
 
-test("a new phone number is turned down for a wrong password, a taken number or a wrong code, and nothing changes until it is right", async ({ page }, info) => {
+test("a new phone number is turned down for a wrong password, a taken number or a wrong code, and nothing changes until it is right", async ({
+  page,
+}, info) => {
   // The browser is signed in as the last of the two.
-  const other = await settingsFixture(page, info, "833"), account = await settingsFixture(page, info, "832");
-  const { db, id, phone, password, button, text, readCode, mayAskAgain } = account, next = phone.replace("+1832", "+1834");
+  const other = await settingsFixture(page, info, "833"),
+    account = await settingsFixture(page, info, "832");
+  const { db, id, phone, password, button, text, readCode, mayAskAgain } = account,
+    next = phone.replace("+1832", "+1834");
   try {
     await somewhereElse(page);
     await openApp(page, "/settings/phone");
@@ -99,7 +114,8 @@ test("a new phone number is turned down for a wrong password, a taken number or 
 });
 
 test("someone who forgot their password gets a code in Settings and picks a new one", async ({ page }, info) => {
-  const account = await settingsFixture(page, info, "835"), { db, id, sessionId, another, button, readCode, finish } = account;
+  const account = await settingsFixture(page, info, "835"),
+    { db, id, sessionId, another, button, readCode, finish } = account;
   try {
     await another("iPad");
     await somewhereElse(page);
@@ -133,12 +149,19 @@ test("someone who forgot their password gets a code in Settings and picks a new 
     expect(await db.session.findMany({ where: { userId: id }, select: { id: true } })).toEqual([{ id: sessionId }]);
     await button(words.common.done).click();
     await waitForState(step(page, "settings"), "rest");
-  } finally { await finish(); }
+  } finally {
+    await finish();
+  }
 });
 
-test("a name or address that can't be used says why, and what was typed waits for the connection", async ({ page }, info) => {
-  const other = await settingsFixture(page, info, "837"), account = await settingsFixture(page, info, "836");
-  const { db, id, button, finish } = account, taken = "river" + id.slice(0, 8), address = page.getByLabel(a.address).and(page.locator("input"));
+test("a name or address that can't be used says why, and what was typed waits for the connection", async ({
+  page,
+}, info) => {
+  const other = await settingsFixture(page, info, "837"),
+    account = await settingsFixture(page, info, "836");
+  const { db, id, button, finish } = account,
+    taken = "river" + id.slice(0, 8),
+    address = page.getByLabel(a.address).and(page.locator("input"));
   try {
     await db.makerPage.create({ data: { userId: other.id, name: "River", handle: taken } });
     await openApp(page, "/settings/name");
@@ -146,7 +169,8 @@ test("a name or address that can't be used says why, and what was typed waits fo
     await says(page, w.badaddr);
     await address.fill(taken);
     await says(page, words.field.addressTaken);
-    const free = page.getByRole("group", { name: words.field.tryOne }).getByRole("button").first(), picked = (await free.textContent())!.slice(1);
+    const free = page.getByRole("group", { name: words.field.tryOne }).getByRole("button").first(),
+      picked = (await free.textContent())!.slice(1);
     await free.click();
     await expect(page.getByRole("alert")).toHaveCount(0);
     await expect(address).toHaveValue(picked);
@@ -162,22 +186,31 @@ test("a name or address that can't be used says why, and what was typed waits fo
     await button(words.cookies.save).click();
     await waitForState(page.locator("form[data-settings]"), "saved");
     await expect(page.getByText(w.page(picked))).toBeVisible();
-    expect(await db.makerPage.findUniqueOrThrow({ where: { userId: id } })).toMatchObject({ name: "River", handle: picked });
+    expect(await db.makerPage.findUniqueOrThrow({ where: { userId: id } })).toMatchObject({
+      name: "River",
+      handle: picked,
+    });
   } finally {
     await other.finish();
     await finish();
   }
 });
 
-test("someone with only an email changes it, forgets the password and adds a phone, with every code by email", async ({ page }, info) => {
-  const account = await settingsFixture(page, info, "838"), { db, id, phone, password, button, text, readCode, mayAskAgain, finish } = account;
+test("someone with only an email changes it, forgets the password and adds a phone, with every code by email", async ({
+  page,
+}, info) => {
+  const account = await settingsFixture(page, info, "838"),
+    { db, id, phone, password, button, text, readCode, mayAskAgain, finish } = account;
   const [first, second] = ["rosa", "rosa.new"].map(name => name + phone.slice(1) + "@example.com") as [string, string];
   const enter = async (code: string) => {
     await field(page, words.code.label).or(field(page, emailWords.code.label)).fill(code);
     await button(words.code.check).click();
   };
   try {
-    await db.user.update({ where: { id }, data: { phoneNumber: null, phoneNumberVerified: false, email: first, emailVerified: true } });
+    await db.user.update({
+      where: { id },
+      data: { phoneNumber: null, phoneNumberVerified: false, email: first, emailVerified: true },
+    });
     await somewhereElse(page);
     await openApp(page, "/settings");
     await expect(row(page, w.phone)).toContainText(w.add);
@@ -225,17 +258,37 @@ test("someone with only an email changes it, forgets the password and adds a pho
     await expect(page.getByText(mail.addedLine.email(phone))).toBeVisible();
     await button(words.common.done).click();
     await expect(row(page, w.phone)).toContainText(phone.slice(-4));
-    expect(await db.user.findUniqueOrThrow({ where: { id } })).toMatchObject({ phoneNumber: phone, phoneNumberVerified: true, email: second, emailVerified: true });
-  } finally { await finish(); }
+    expect(await db.user.findUniqueOrThrow({ where: { id } })).toMatchObject({
+      phoneNumber: phone,
+      phoneNumberVerified: true,
+      email: second,
+      emailVerified: true,
+    });
+  } finally {
+    await finish();
+  }
 });
 
-test("a teen whose parent said yes turns learning off, and a choice that doesn't save goes back", async ({ page }, info) => {
-  const account = await settingsFixture(page, info, "839"), { db, id, finish } = account;
-  const learn = page.getByRole("switch", { name: w.learn }), feed = page.locator('[data-you="feed"]');
+test("a teen whose parent said yes turns learning off, and a choice that doesn't save goes back", async ({
+  page,
+}, info) => {
+  const account = await settingsFixture(page, info, "839"),
+    { db, id, finish } = account;
+  const learn = page.getByRole("switch", { name: w.learn }),
+    feed = page.locator('[data-you="feed"]');
   try {
     await teen(account);
     const at = new Date();
-    await db.parentAsk.create({ data: { teenUserId: id, askedAt: at, answeredAt: at, answer: "yes", phoneHash: "d".repeat(64), tokenHash: id.replaceAll("-", "").repeat(2) } });
+    await db.parentAsk.create({
+      data: {
+        teenUserId: id,
+        askedAt: at,
+        answeredAt: at,
+        answer: "yes",
+        phoneHash: "d".repeat(64),
+        tokenHash: id.replaceAll("-", "").repeat(2),
+      },
+    });
     await openApp(page, "/settings");
     await row(page, w.feed).click();
     await expect(learn).toBeChecked();
@@ -259,7 +312,9 @@ test("a teen whose parent said yes turns learning off, and a choice that doesn't
   }
 });
 
-test("a deletion can be backed out of, says when it didn't go through, and waits for a staff role to go", async ({ page }, info) => {
+test("a deletion can be backed out of, says when it didn't go through, and waits for a staff role to go", async ({
+  page,
+}, info) => {
   const { db, id, button, finish } = await settingsFixture(page, info, "840");
   const active = async () => expect((await db.user.findUniqueOrThrow({ where: { id } })).status).toBe("active");
   try {
@@ -289,7 +344,8 @@ test("a deletion can be backed out of, says when it didn't go through, and waits
 });
 
 test("a device that wasn't signed out stays on the list, and says so", async ({ page }, info) => {
-  const { db, another, finish } = await settingsFixture(page, info, "841"), device = page.locator(".device").filter({ hasText: w.device.tablet });
+  const { db, another, finish } = await settingsFixture(page, info, "841"),
+    device = page.locator(".device").filter({ hasText: w.device.tablet });
   try {
     const { id } = await another("iPad");
     await openApp(page, "/settings/devices");
@@ -303,11 +359,14 @@ test("a device that wasn't signed out stays on the list, and says so", async ({ 
     await expect(page.getByText(w.signedOut)).toBeVisible();
     await expect(page.getByText(w.only)).toBeVisible();
     expect(await db.session.count({ where: { id } })).toBe(0);
-  } finally { await finish(); }
+  } finally {
+    await finish();
+  }
 });
 
 test("No keeps a computer out, and a code that is wrong or was answered says so", async ({ page, request }, info) => {
-  const { db, id, button, finish } = await settingsFixture(page, info, "842"), link = computers;
+  const { db, id, button, finish } = await settingsFixture(page, info, "842"),
+    link = computers;
   try {
     await somewhereElse(page);
     await openApp(page, "/me/link?code=ZZZZ-ZZZZ");
@@ -319,15 +378,22 @@ test("No keeps a computer out, and a code that is wrong or was answered says so"
     await expect(page.getByText(link.stopped)).toBeVisible();
     await openApp(page, "/me/link?code=" + start.code);
     await says(page, link.problem.answered);
-    expect((await request.post("/api/v1/sign-in/finish", { data: { code: start.code, deviceSecret: start.deviceSecret } })).ok()).toBe(false);
+    expect(
+      (
+        await request.post("/api/v1/sign-in/finish", { data: { code: start.code, deviceSecret: start.deviceSecret } })
+      ).ok(),
+    ).toBe(false);
     expect(await db.computerKey.count({ where: { userId: id } })).toBe(0);
     await button(link.back).click();
     await waitForState(step(page, "settings"), "rest");
-  } finally { await finish(); }
+  } finally {
+    await finish();
+  }
 });
 
 test("a Settings card whose code doesn't come says so, and Try again opens it", async ({ page }, info) => {
-  const { button, finish } = await settingsFixture(page, info, "843"), code = /\/_app\/immutable\/.+\.js$/;
+  const { button, finish } = await settingsFixture(page, info, "843"),
+    code = /\/_app\/immutable\/.+\.js$/;
   try {
     // What friends see has its own code, so none of the other cards' is here yet.
     await openApp(page, "/settings/friends");
@@ -338,11 +404,14 @@ test("a Settings card whose code doesn't come says so, and Try again opens it", 
     await page.unroute(code);
     await button(words.common.tryAgain).click();
     await expect(button(words.language.name)).toBeVisible();
-  } finally { await finish(); }
+  } finally {
+    await finish();
+  }
 });
 
 async function nameWith(hand: Hand, page: Page, info: TestInfo) {
-  const { db, id, button, finish } = await settingsFixture(page, info, hand === "keys" ? "844" : "845"), hands = handOn(page, hand);
+  const { db, id, button, finish } = await settingsFixture(page, info, hand === "keys" ? "844" : "845"),
+    hands = handOn(page, hand);
   try {
     if (hand === "pad") await plugInPad(page);
     await openApp(page, "/settings");
@@ -357,7 +426,9 @@ async function nameWith(hand: Hand, page: Page, info: TestInfo) {
     await waitForState(step(page, "settings"), "rest");
     await expect(row(page, w.name)).toContainText("river");
     expect((await db.makerPage.findUniqueOrThrow({ where: { userId: id } })).handle).toBe("r" + id.slice(0, 5));
-  } finally { await finish(); }
+  } finally {
+    await finish();
+  }
 }
 test("keys alone can change a name in Settings", ({ page }, info) => nameWith("keys", page, info));
 test("a gamepad alone can change a name in Settings", ({ page }, info) => nameWith("pad", page, info));

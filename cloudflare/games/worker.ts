@@ -16,7 +16,8 @@ function previewAncestor(request: Request, pattern: string, host: string): strin
   if (!source || !URL.canParse(source)) return "'none'";
   const { origin, hostname } = new URL(source);
   return new RegExp(pattern).test(origin) && hostname.slice(hostname.indexOf(".")) === host.slice(host.indexOf("."))
-    ? origin : "'none'";
+    ? origin
+    : "'none'";
 }
 
 export default {
@@ -32,7 +33,7 @@ export default {
     }
     const response = await handleGameRequest(request, {
       files: r2FileStore(env.GAME_FILES),
-      passSecret: siteOrigin ? env.PLAY_PASS_SECRET ?? "" : "",
+      passSecret: siteOrigin ? (env.PLAY_PASS_SECRET ?? "") : "",
       siteOrigin: siteOrigin || "'none'",
       pathHost,
       nowMs: Date.now(),

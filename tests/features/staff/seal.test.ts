@@ -20,7 +20,9 @@ describe("the code app's seal", () => {
 
   it("is AES-256-GCM over the account's id, with the tag at the end", async () => {
     const { sealed, iv } = await seal(KEY, "user-1", SECRET);
-    const decipher = createDecipheriv("aes-256-gcm", KEY, iv).setAAD(Buffer.from("user-1")).setAuthTag(sealed.slice(-16));
+    const decipher = createDecipheriv("aes-256-gcm", KEY, iv)
+      .setAAD(Buffer.from("user-1"))
+      .setAuthTag(sealed.slice(-16));
     expect(Buffer.concat([decipher.update(sealed.slice(0, -16)), decipher.final()])).toEqual(Buffer.from(SECRET));
   });
 
@@ -33,7 +35,7 @@ describe("the code app's seal", () => {
   });
 
   it("takes its IV from the random bytes it is handed", async () => {
-    const row = await seal(KEY, "user-1", SECRET, (count) => new Uint8Array(count).fill(9));
+    const row = await seal(KEY, "user-1", SECRET, count => new Uint8Array(count).fill(9));
     expect(row.iv).toEqual(new Uint8Array(12).fill(9));
     expect(await open(KEY, "user-1", row)).toEqual(SECRET);
   });
@@ -56,12 +58,17 @@ describe("the code app's seal", () => {
   it("refuses a malformed row", async () => {
     const { sealed, iv } = await seal(KEY, "user-1", SECRET);
     for (const row of [
-      { sealed: new Uint8Array(0), iv }, { sealed: sealed.slice(0, 15), iv }, { sealed: sealed.slice(0, -1), iv },
-      { sealed, iv: new Uint8Array(0) }, { sealed, iv: iv.slice(0, 11) }, { sealed, iv: new Uint8Array([...iv, 0]) },
-    ]) expect(await open(KEY, "user-1", row)).toBeNull();
+      { sealed: new Uint8Array(0), iv },
+      { sealed: sealed.slice(0, 15), iv },
+      { sealed: sealed.slice(0, -1), iv },
+      { sealed, iv: new Uint8Array(0) },
+      { sealed, iv: iv.slice(0, 11) },
+      { sealed, iv: new Uint8Array([...iv, 0]) },
+    ])
+      expect(await open(KEY, "user-1", row)).toBeNull();
   });
 
-  it.each([0, 16, 24, 31, 33])("throws for a key of %p bytes, sealing or opening", async (length) => {
+  it.each([0, 16, 24, 31, 33])("throws for a key of %p bytes, sealing or opening", async length => {
     const row = await seal(KEY, "user-1", SECRET);
     await expect(seal(new Uint8Array(length), "user-1", SECRET)).rejects.toThrow();
     await expect(open(new Uint8Array(length), "user-1", row)).rejects.toThrow();

@@ -12,7 +12,44 @@ import { aiStops, looksOn, setAside } from "../record/record.ts";
 import { wordOf, wordWithoutChild, type Said } from "./levels.ts";
 import type { Word } from "./ports.ts";
 import { lookAt } from "./questions.ts";
-import { allOf, claim, cleanFan, close, closeOld, count, finish, FREE, giveUp, handOn, HEARD, heldOn, holdReturned, isFile, isOld, isPicture, isPost, isResting, keep, keepLock, keepReport, later, mayPayFor, mayReturn, PAID, printWith, read, rest, saidBefore, shutOut, tellOfFlood, tidy, wantFiles, type Kept, type Row, type SeenPost } from "./repository.ts";
+import {
+  allOf,
+  claim,
+  cleanFan,
+  close,
+  closeOld,
+  count,
+  finish,
+  FREE,
+  giveUp,
+  handOn,
+  HEARD,
+  heldOn,
+  holdReturned,
+  isFile,
+  isOld,
+  isPicture,
+  isPost,
+  isResting,
+  keep,
+  keepLock,
+  keepReport,
+  later,
+  mayPayFor,
+  mayReturn,
+  PAID,
+  printWith,
+  read,
+  rest,
+  saidBefore,
+  shutOut,
+  tellOfFlood,
+  tidy,
+  wantFiles,
+  type Kept,
+  type Row,
+  type SeenPost,
+} from "./repository.ts";
 
 // Looks at what people post, once they have their answer (AI moderation spec, sections 2, 7 and 8). A post waits in its own row
 // until its look is over, so a run may stop anywhere and lose nothing.
@@ -30,7 +67,8 @@ const SOON_MS = 13_000;
 const SWEEP_MS = 60_000;
 /** A row this late was left behind, and anybody's next post takes it along. */
 const LATE_MS = 5 * 60_000;
-const AT_ONCE = 3, AGAIN_MS = 2_000;
+const AT_ONCE = 3,
+  AGAIN_MS = 2_000;
 
 /**
  * How a post is looked at now, or null while the looks are off. The free checker goes on while the paid looks rest. `care` asks whether its
@@ -39,16 +77,20 @@ const AT_ONCE = 3, AGAIN_MS = 2_000;
 type How = { paid: boolean; care: boolean; messages: boolean };
 async function howNow(looker: Looker, now: Date): Promise<How | null> {
   const { looks, rests, care, messages } = await looksOn(looker);
-  return looks ? { paid: !rests && !await isResting(now), care, messages } : null;
+  return looks ? { paid: !rests && !(await isResting(now)), care, messages } : null;
 }
 
 /**
  * What the chat between a player and a maker says that our AI checks messages for now, or null while nothing checks them. It names scams
  * only while a clear one would be hidden: the paid looks run and hiding is on. The free checker knows of harm to a child alone.
  */
-export async function checksMessages(looker: Pick<Looker, "name">, clock: Pick<Clock, "epochMs"> = systemClock): Promise<MessageChecks | null> {
+export async function checksMessages(
+  looker: Pick<Looker, "name">,
+  clock: Pick<Clock, "epochMs"> = systemClock,
+): Promise<MessageChecks | null> {
   if (looker.name === "off") return null;
-  const now = new Date(clock.epochMs()), { messages, hide, rests } = await looksOn(looker);
+  const now = new Date(clock.epochMs()),
+    { messages, hide, rests } = await looksOn(looker);
   if (!messages) return null;
   const [shut, resting, { stopOf }] = await Promise.all([shutOut(looker, now), isResting(now), aiStops(now)]);
   return shut ? null : hide && !rests && !resting && !stopOf("words") ? "all" : "harm";
@@ -56,12 +98,18 @@ export async function checksMessages(looker: Pick<Looker, "name">, clock: Pick<C
 
 /** What a call came to, as one code. A refused or unread question about a child counts as the whole call: it decides everything. */
 function codeOf(said: Said, word: Word) {
-  const child = said.got === "answers" ? said.answers.child ?? "unread" : said.got;
+  const child = said.got === "answers" ? (said.answers.child ?? "unread") : said.got;
   return child === "refused" || child === "unread" ? child : "reason" in word ? word.reason : word.say;
 }
 
-async function lookAtRow({ looker, looks, files, auth, clock, wait, until, since }: Run, row: Row, how: How | null): Promise<unknown> {
-  const printOf = printWith(looks), now = () => new Date(clock.epochMs()), held = heldOn(row) ?? await holdReturned(row, { looks }, now());
+async function lookAtRow(
+  { looker, looks, files, auth, clock, wait, until, since }: Run,
+  row: Row,
+  how: How | null,
+): Promise<unknown> {
+  const printOf = printWith(looks),
+    now = () => new Date(clock.epochMs()),
+    held = heldOn(row) ?? (await holdReturned(row, { looks }, now()));
   // Possible harm to a child that we know of goes to the Owner, whatever became of the switch, the key or the post. No other row is taken while the looks are off.
   if (held) return handOn(row, held, files, now());
   if (!how || looker.name === "off") return;
@@ -73,9 +121,15 @@ async function lookAtRow({ looker, looks, files, auth, clock, wait, until, since
   const post = await read(row, files, clock, fan && !!auth && gate({ auth }, "young", undefined, since, clock));
   if (post === "unclean") return giveUp(row, looker, now());
   if (!post) return close(row, "skipped", now());
-  let look = lookAt(post.thing, now(), how.care), sound = post.sound, again = false, unheard = false;
-  const at = now(), printed = (sent: typeof look) => printOf(allOf({ ...sent, sound: post.sound?.bytes }));
-  const print = printed(look), plain = how.care ? printed(lookAt(post.thing, at)) : print, words = printOf(post.wrote);
+  let look = lookAt(post.thing, now(), how.care),
+    sound = post.sound,
+    again = false,
+    unheard = false;
+  const at = now(),
+    printed = (sent: typeof look) => printOf(allOf({ ...sent, sound: post.sound?.bytes }));
+  const print = printed(look),
+    plain = how.care ? printed(lookAt(post.thing, at)) : print,
+    words = printOf(post.wrote);
   const before = await saidBefore(row, { print, plain, words }, at);
   // A person let just these words stay up, for this post or another. Whether this writer needs help is still asked, as that is about a person.
   if (before.leftUp && !how.care) return close(row, "done", now());
@@ -84,7 +138,18 @@ async function lookAtRow({ looker, looks, files, auth, clock, wait, until, since
     const word = (before.notHarm ? wordWithoutChild : wordOf)(...answer);
     return before.leftUp && word.say !== "owner" ? { say: "fine" } : word;
   };
-  const about = <K extends Pick<Kept, "scores">>(kept: K) => ({ changedAt: post.changedAt, wrote: post.wrote, place: post.place, was: post.was, sent: post.thing.pictures, print, plain, words, word: judged(row.kind, look.wrote, kept.scores), kept });
+  const about = <K extends Pick<Kept, "scores">>(kept: K) => ({
+    changedAt: post.changedAt,
+    wrote: post.wrote,
+    place: post.place,
+    was: post.was,
+    sent: post.thing.pictures,
+    print,
+    plain,
+    words,
+    word: judged(row.kind, look.wrote, kept.scores),
+    kept,
+  });
   if (before.kept) {
     const answer = about(before.kept);
     await keep(row, answer, now());
@@ -93,32 +158,55 @@ async function lookAtRow({ looker, looks, files, auth, clock, wait, until, since
   if (isOld(row, now())) return giveUp(row, looker, now());
   // Someone who posts more than that in a day gets the free checker for the rest, at once, so harm to a child is always looked for.
   // It can't see that in a picture, so staff get those. They hear of a lot of posts, and never of a lot of new names: only the last one shows.
-  const mayPay = await mayPayFor(row, clock), isSeen = fan || isPicture(row.kind) || isFile(row.kind);
+  const mayPay = await mayPayFor(row, clock),
+    isSeen = fan || isPicture(row.kind) || isFile(row.kind);
   if (!mayPay && isSeen) return giveUp(row, looker, now());
   if (!mayPay && isPost(row.kind)) await tellOfFlood(row, now());
 
   for (;;) {
-    const at = now(), aside = mayPay && how.paid ? await setAside({ lane: isSeen ? "pictures" : "words", micros: mostOf(looker, sound ?? look), at }) : "free";
+    const at = now(),
+      aside =
+        mayPay && how.paid
+          ? await setAside({ lane: isSeen ? "pictures" : "words", micros: mostOf(looker, sound ?? look), at })
+          : "free";
     // Whatever stops the money, a call that cost too much included, the free checker goes on. It hides only possible harm to a child.
     const hold = typeof aside === "string" ? null : aside;
     // It takes no clip, so one waits up to a day for money, and a person decides without our AI.
     if (!hold && (fan || row.kind === "clip")) return later(row, now());
-    const { costMicros, ...got } = !hold ? { ...await looker.glance(look), costMicros: 0 } : sound ? await looker.hear(sound) : await looker.look(look);
-    const call = (answer: string) => ({ at, port: "decisions" as const, adapter: looker.name, purpose: !hold ? FREE : sound ? HEARD : PAID,
-      subjectKind: row.kind, subjectId: row.thingId, answer });
+    const { costMicros, ...got } = !hold
+      ? { ...(await looker.glance(look)), costMicros: 0 }
+      : sound
+        ? await looker.hear(sound)
+        : await looker.look(look);
+    const call = (answer: string) => ({
+      at,
+      port: "decisions" as const,
+      adapter: looker.name,
+      purpose: !hold ? FREE : sound ? HEARD : PAID,
+      subjectKind: row.kind,
+      subjectId: row.thingId,
+      answer,
+    });
     // The sound of a clip comes first, as what is said in it goes with its stills. Those words are kept nowhere, so another try hears it again.
-    if (got.got === "words" || sound && got.got === "unread") {
+    if (got.got === "words" || (sound && got.got === "unread")) {
       await count(row, hold, call(got.got), costMicros);
-      if (got.got === "words") look = lookAt({ ...post.thing, wrote: fan ? [post.thing.wrote, got.words].filter(Boolean).join("\n") : got.words }, at, how.care);
+      if (got.got === "words")
+        look = lookAt(
+          { ...post.thing, wrote: fan ? [post.thing.wrote, got.words].filter(Boolean).join("\n") : got.words },
+          at,
+          how.care,
+        );
       else unheard = true;
       sound = null;
       continue;
     }
     if (got.got === "answers" || got.got === "flags" || got.got === "refused" || got.got === "unread") {
-      const scores: Said = unheard && got.got === "answers" ? { ...got, answers: { ...got.answers, sound: "unread" } } : got;
-      const word = judged(row.kind, look.wrote, scores), code = codeOf(scores, word);
+      const scores: Said =
+        unheard && got.got === "answers" ? { ...got, answers: { ...got.answers, sound: "unread" } } : got;
+      const word = judged(row.kind, look.wrote, scores),
+        code = codeOf(scores, word);
       // One that couldn't be read or heard says nothing about the same words next time. Nor does the free checker, but for harm to a child.
-      const kept = { said: code === "unread" || unheard || !hold && word.say !== "owner" ? null : print, scores };
+      const kept = { said: code === "unread" || unheard || (!hold && word.say !== "owner") ? null : print, scores };
       const aiCallId = await count(row, hold, call(code), costMicros, about(kept));
       return finish(row, { files, looker, peopleLook }, about({ ...kept, aiCallId }), now());
     }
@@ -136,11 +224,18 @@ async function lookAtRow({ looker, looks, files, auth, clock, wait, until, since
  * there is no checker, it asks nothing and takes only what holds possible harm to a child already. With `whose` it runs after an answer,
  * so it leaves the clips.
  */
-async function lookAtRows(run: Run, most: number, whose?: { personId?: string; lateMs?: number }, only?: string): Promise<number> {
+async function lookAtRows(
+  run: Run,
+  most: number,
+  whose?: { personId?: string; lateMs?: number },
+  only?: string,
+): Promise<number> {
   let taken = 0;
   for (; taken < most && run.clock.epochMs() <= run.until; taken++) {
     const fans = !whose && !!run.auth && gate({ auth: run.auth }, "uploads", undefined, run.since, run.clock);
-    const now = new Date(run.clock.epochMs()), how = run.looker.name === "off" ? null : await howNow(run.looker, now), row = await claim(now, { ...whose, harmOnly: !how, messages: how?.messages, clips: !whose, fans, only });
+    const now = new Date(run.clock.epochMs()),
+      how = run.looker.name === "off" ? null : await howNow(run.looker, now),
+      row = await claim(now, { ...whose, harmOnly: !how, messages: how?.messages, clips: !whose, fans, only });
     if (!row) break;
     try {
       await lookAtRow(run, row, how);
@@ -155,7 +250,13 @@ async function lookAtRows(run: Run, most: number, whose?: { personId?: string; l
 }
 
 /** The encoder waits for one submitted round. The hourly job can claim the same row if this request never arrives. */
-export function lookAtClip(root: LookRoot, thingId: string, clock = systemClock, wait = pause, since?: Run["since"]): Promise<number> {
+export function lookAtClip(
+  root: LookRoot,
+  thingId: string,
+  clock = systemClock,
+  wait = pause,
+  since?: Run["since"],
+): Promise<number> {
   return lookAtRows({ ...root, since, clock, wait, until: clock.epochMs() + SWEEP_MS }, 1, undefined, thingId);
 }
 
@@ -176,7 +277,12 @@ async function lockReturned({ looks, files, clock }: Run, personId?: string): Pr
 }
 
 /** Looks at what this person just posted, and at a few posts that were left behind, after the answer they get. */
-export function lookSoon(root: LookRoot & Pick<AppRoot, "runInBackground">, personId: string, clock = systemClock, wait = pause): void {
+export function lookSoon(
+  root: LookRoot & Pick<AppRoot, "runInBackground">,
+  personId: string,
+  clock = systemClock,
+  wait = pause,
+): void {
   const { looker, looks, files } = root;
   root.runInBackground(async () => {
     const run = { looker, looks, files, clock, wait, until: clock.epochMs() + SOON_MS };
@@ -188,18 +294,30 @@ export function lookSoon(root: LookRoot & Pick<AppRoot, "runInBackground">, pers
 }
 
 /** Hands on what saving a post answered. Once it is saved, it is looked at. */
-export async function andLook(root: Parameters<typeof lookSoon>[0], personId: string, saving: Promise<Answer>): Promise<Answer> {
+export async function andLook(
+  root: Parameters<typeof lookSoon>[0],
+  personId: string,
+  saving: Promise<Answer>,
+): Promise<Answer> {
   const answer = await saving;
   if (typeof answer === "object" && "result" in answer) lookSoon(root, personId);
   return answer;
 }
 
 /** Keeps the number of a report the Owner made, and a copy of what the post says by now when that hides it. The hourly job tries that copy again. */
-export async function reportWords(caseId: string, number: string, by: Decider, { files, looks }: Pick<AppRoot, "files" | "looks">, clock = systemClock): Promise<"done" | "gone" | "off"> {
+export async function reportWords(
+  caseId: string,
+  number: string,
+  by: Decider,
+  { files, looks }: Pick<AppRoot, "files" | "looks">,
+  clock = systemClock,
+): Promise<"done" | "gone" | "off"> {
   const { result, more } = await keepReport(caseId, number, by, { looks }, clock);
   try {
     if (more) await handOn(more.about, more.held, files, new Date(clock.epochMs()));
-  } catch { captureException(new Error("The newer words of a reported post have no case yet")); }
+  } catch {
+    captureException(new Error("The newer words of a reported post have no case yet"));
+  }
   return result;
 }
 
@@ -211,7 +329,13 @@ export const mayLockPosts = ({ postLockSince }: Pick<AppRoot["looks"], "postLock
  * words. After `done` and `waits` nobody else can see the post. With `waits` our store couldn't keep the copy yet, so the Owner has no
  * case, and the hourly job tries that again. Any other answer changed nothing. `off`: the Privacy page doesn't cover it yet.
  */
-export async function lockPost(seen: SeenPost, by: Decider, room: "held" | "reports", { files, looks }: Pick<AppRoot, "files" | "looks">, clock = systemClock) {
+export async function lockPost(
+  seen: SeenPost,
+  by: Decider,
+  room: "held" | "reports",
+  { files, looks }: Pick<AppRoot, "files" | "looks">,
+  clock = systemClock,
+) {
   if (!mayLockPosts(looks)) return "off";
   const { result, more } = await keepLock(seen, by, room, { looks }, clock);
   try {
@@ -228,21 +352,33 @@ export async function lockPost(seen: SeenPost, by: Decider, room: "held" | "repo
  * game wait, looks at what waits for a minute, deletes what was taken away during a look that is over or never ended, and tidies up.
  * Answers how many it took.
  */
-export async function sweepLooks({ looker, looks, files, auth }: LookRoot, clock = systemClock, wait = pause): Promise<number> {
-  const now = () => new Date(clock.epochMs()), run = { looker, looks, files, auth, clock, wait, until: clock.epochMs() + SWEEP_MS };
+export async function sweepLooks(
+  { looker, looks, files, auth }: LookRoot,
+  clock = systemClock,
+  wait = pause,
+): Promise<number> {
+  const now = () => new Date(clock.epochMs()),
+    run = { looker, looks, files, auth, clock, wait, until: clock.epochMs() + SWEEP_MS };
   await lockReturned(run);
   await closeOld(now());
   // If the alarm never reached the app, record its finished rounds before taking the hourly queue.
   if (auth && gate({ auth }, "uploads", undefined, undefined, clock)) {
-    try { await fanClipsToEncode(files, clock); }
-    catch { captureException(new Error("Fan clip sizes could not be recorded")); }
+    try {
+      await fanClipsToEncode(files, clock);
+    } catch {
+      captureException(new Error("Fan clip sizes could not be recorded"));
+    }
   }
   try {
     await lookAtGrown(looker, clock);
-  } catch { captureException(new Error("What someone put up before they turned 18 doesn't wait for a look yet")); }
+  } catch {
+    captureException(new Error("What someone put up before they turned 18 doesn't wait for a look yet"));
+  }
   try {
     await wantFiles(looker, clock);
-  } catch { captureException(new Error("What is new in a game doesn't wait for a look yet")); }
+  } catch {
+    captureException(new Error("What is new in a game doesn't wait for a look yet"));
+  }
   const taken = await lookAtRows(run, Infinity);
   await dropTaken(files, now());
   await finishRemovals(files, clock);

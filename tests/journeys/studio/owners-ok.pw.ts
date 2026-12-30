@@ -6,27 +6,116 @@ import { checkClear } from "../inbox/check-page.ts";
 
 type Person = Awaited<ReturnType<typeof someone>>;
 async function someone(page: Page, info: TestInfo, area: string, name: string) {
-  const fixture = await settingsFixture(page, info, area), handle = name.toLowerCase() + "-" + fixture.id.slice(0, 8);
+  const fixture = await settingsFixture(page, info, area),
+    handle = name.toLowerCase() + "-" + fixture.id.slice(0, 8);
   await fixture.db.user.update({ where: { id: fixture.id }, data: { name } });
   await fixture.db.makerPage.create({ data: { userId: fixture.id, name, handle, listed: true } });
   return { ...fixture, page, name, handle, button: (name: string) => page.getByRole("button", { name, exact: true }) };
 }
 const other = async (page: Page, info: TestInfo, area: string, name: string) =>
-  someone(await (await page.context().browser()!.newContext({ baseURL: info.project.use.baseURL, viewport: page.viewportSize() })).newPage(), info, area, name);
+  someone(
+    await (
+      await page.context().browser()!.newContext({ baseURL: info.project.use.baseURL, viewport: page.viewportSize() })
+    ).newPage(),
+    info,
+    area,
+    name,
+  );
 /** A studio of the first, where the second sees numbers, with a whole game that is live. */
 async function studioOf(owner: Person, other: Person) {
-  const { db } = owner, at = new Date(Date.now() - 60_000), clear = "none";
-  const { id } = await db.user.create({ data: { name: "Pixel Fern", email: `studio-${crypto.randomUUID()}@studio.invalid`, adultOn: new Date("2020-01-01"),
-    makerPage: { create: { name: "Pixel Fern", handle: "s-" + crypto.randomUUID().slice(0, 12), listed: true } }, studio: { create: { startedAt: at } } } });
-  await db.studioMember.createMany({ data: [{ userId: owner.id, role: "owner" as const }, { userId: other.id, role: "numbers" as const }].map(row => ({ ...row, studioId: id, joinedAt: at, working: true })) });
+  const { db } = owner,
+    at = new Date(Date.now() - 60_000),
+    clear = "none";
+  const { id } = await db.user.create({
+    data: {
+      name: "Pixel Fern",
+      email: `studio-${crypto.randomUUID()}@studio.invalid`,
+      adultOn: new Date("2020-01-01"),
+      makerPage: { create: { name: "Pixel Fern", handle: "s-" + crypto.randomUUID().slice(0, 12), listed: true } },
+      studio: { create: { startedAt: at } },
+    },
+  });
+  await db.studioMember.createMany({
+    data: [
+      { userId: owner.id, role: "owner" as const },
+      { userId: other.id, role: "numbers" as const },
+    ].map(row => ({ ...row, studioId: id, joinedAt: at, working: true })),
+  });
   await db.makerAgreement.create({ data: { userId: id, version: "4", acceptedAt: at } });
-  const letters = Array.from(crypto.getRandomValues(new Uint8Array(10)), byte => "abcdefghijklmnopqrstuvwxyz"[byte % 26]).join("");
-  const game = await db.game.create({ data: { publicId: letters, slug: "ok-" + letters, makerUserId: id, name: "Moss Runner", oneLine: "Run on moss.", about: "Run through the mossy hills.", playsOn: "phone_and_computer",
-    repoFullName: "acme/game", repoBranch: "main", madeWith: "godot", ageRating: "age_3", controls: ["gamepad", "keyboard_mouse", "touch"], playerModes: ["alone"], languages: ["en"], genres: ["jumping"], moods: ["cozy"], playsOffline: true,
-    contentAnswers: { fighting: clear, scary: clear, language: clear, drugs: clear, nudity: clear, gambling: clear, jokes: clear, lootBoxes: clear } } });
-  await db.gameClip.create({ data: { gameId: game.id, shape: "wide", position: 0, key: `clips/${letters}/wide-${"0".repeat(16)}.mp4`, contentType: "video/mp4", bytes: 1000, durationMs: 16000, width: 1280, height: 720, encodedAt: at, ladder: [720] } });
-  for (let position = 0; position < 3; position++) await db.gamePicture.create({ data: { gameId: game.id, position, key: `pictures/${letters}/${String(position).repeat(16)}.jpg`, alt: "", contentType: "image/jpeg", bytes: 10, width: 800, height: 450 } });
-  const pull = await db.gamePull.create({ data: { id: crypto.randomUUID(), gameId: game.id, commitSha: "a".repeat(40), fileCount: 1, totalBytes: 10n, connectHosts: [], pulledAt: at } });
+  const letters = Array.from(
+    crypto.getRandomValues(new Uint8Array(10)),
+    byte => "abcdefghijklmnopqrstuvwxyz"[byte % 26],
+  ).join("");
+  const game = await db.game.create({
+    data: {
+      publicId: letters,
+      slug: "ok-" + letters,
+      makerUserId: id,
+      name: "Moss Runner",
+      oneLine: "Run on moss.",
+      about: "Run through the mossy hills.",
+      playsOn: "phone_and_computer",
+      repoFullName: "acme/game",
+      repoBranch: "main",
+      madeWith: "godot",
+      ageRating: "age_3",
+      controls: ["gamepad", "keyboard_mouse", "touch"],
+      playerModes: ["alone"],
+      languages: ["en"],
+      genres: ["jumping"],
+      moods: ["cozy"],
+      playsOffline: true,
+      contentAnswers: {
+        fighting: clear,
+        scary: clear,
+        language: clear,
+        drugs: clear,
+        nudity: clear,
+        gambling: clear,
+        jokes: clear,
+        lootBoxes: clear,
+      },
+    },
+  });
+  await db.gameClip.create({
+    data: {
+      gameId: game.id,
+      shape: "wide",
+      position: 0,
+      key: `clips/${letters}/wide-${"0".repeat(16)}.mp4`,
+      contentType: "video/mp4",
+      bytes: 1000,
+      durationMs: 16000,
+      width: 1280,
+      height: 720,
+      encodedAt: at,
+      ladder: [720],
+    },
+  });
+  for (let position = 0; position < 3; position++)
+    await db.gamePicture.create({
+      data: {
+        gameId: game.id,
+        position,
+        key: `pictures/${letters}/${String(position).repeat(16)}.jpg`,
+        alt: "",
+        contentType: "image/jpeg",
+        bytes: 10,
+        width: 800,
+        height: 450,
+      },
+    });
+  const pull = await db.gamePull.create({
+    data: {
+      id: crypto.randomUUID(),
+      gameId: game.id,
+      commitSha: "a".repeat(40),
+      fileCount: 1,
+      totalBytes: 10n,
+      connectHosts: [],
+      pulledAt: at,
+    },
+  });
   await db.game.update({ where: { id: game.id }, data: { state: "live", livePullId: pull.id } });
   return { studio: id, id: game.id, slug: game.slug };
 }
@@ -46,13 +135,19 @@ async function finish(people: Person[]) {
       await db.inboxState.deleteMany({ where: { userId: { in: [studio, ...people.map(({ id }) => id)] } } });
       await db.studio.deleteMany({ where: { userId: studio } });
     }
-  } finally { for (const person of people) await person.finish(); }
+  } finally {
+    for (const person of people) await person.finish();
+  }
 }
 
-test("someone who can edit changes a game page, and nothing goes for a check until an Owner says yes to it", async ({ page }, info) => {
-  const mia = await someone(page, info, "641", "Mia"), leo = await other(page, info, "646", "Leo");
+test("someone who can edit changes a game page, and nothing goes for a check until an Owner says yes to it", async ({
+  page,
+}, info) => {
+  const mia = await someone(page, info, "641", "Mia"),
+    leo = await other(page, info, "646", "Leo");
   try {
-    const { studio, slug, id } = await studioOf(mia, leo), { db } = mia;
+    const { studio, slug, id } = await studioOf(mia, leo),
+      { db } = mia;
     // Mia lets Leo edit.
     await openApp(page, `/studio/team/${studio}`);
     await page.getByRole("button", { name: /^Leo / }).click();
@@ -91,14 +186,22 @@ test("someone who can edit changes a game page, and nothing goes for a check unt
     await checkClear(leo.page);
     await leo.button("Ask an Owner to OK it").click();
     await expect(leo.page.getByText("It's waiting for an Owner's OK. You can still change it.")).toBeVisible();
-    expect(await db.game.findUniqueOrThrow({ where: { id }, select: { pendingSince: true, about: true } })).toEqual({ pendingSince: null, about: "Run through the mossy hills." });
+    expect(await db.game.findUniqueOrThrow({ where: { id }, select: { pendingSince: true, about: true } })).toEqual({
+      pendingSince: null,
+      about: "Run through the mossy hills.",
+    });
     // Leo's own yes counts for nothing.
     const headers = { origin: new URL(page.url()).origin };
-    expect((await leo.page.request.post(`/api/make/${slug}/ok`, { headers, data: { say: "yes", seen: null } })).status()).toBe(403);
+    expect(
+      (await leo.page.request.post(`/api/make/${slug}/ok`, { headers, data: { say: "yes", seen: null } })).status(),
+    ).toBe(403);
 
     // Mia finds it in the Studio inbox and sends it back.
     await openApp(page, "/make/inbox");
-    await page.locator("[data-needs]").getByRole("link", { name: /Leo changed Moss Runner's page/ }).click();
+    await page
+      .locator("[data-needs]")
+      .getByRole("link", { name: /Leo changed Moss Runner's page/ })
+      .click();
     const look = page.locator("[data-ok-change]");
     await waitForState(look, "ready");
     await expect(look.locator("[data-part=about] mark")).toHaveText(/New: the windy cliffs\./);
@@ -126,9 +229,15 @@ test("someone who can edit changes a game page, and nothing goes for a check unt
 
     // It changes under Mia's eyes, so that yes isn't taken. The next one is.
     await openApp(page, "/make");
-    await page.locator("[data-asks]").getByRole("link", { name: /Leo changed Moss Runner's page/ }).click();
+    await page
+      .locator("[data-asks]")
+      .getByRole("link", { name: /Leo changed Moss Runner's page/ })
+      .click();
     await waitForState(look, "ready");
-    await leo.page.request.post(`/api/make/${slug}/answers`, { headers, data: { question: "about", about: "Run through the mossy hills. New: storms." } });
+    await leo.page.request.post(`/api/make/${slug}/answers`, {
+      headers,
+      data: { question: "about", about: "Run through the mossy hills. New: storms." },
+    });
     await mia.button("Yes, send it for a check").click();
     await waitForState(look, "failed");
     await expect(look).toContainText("It changed while you were looking.");
@@ -145,16 +254,25 @@ test("someone who can edit changes a game page, and nothing goes for a check unt
     await openApp(leo.page, `/make/${slug}`);
     await expect(leo.page.getByText("Ruken is checking it now. You can change it again after that.")).toBeVisible();
     await checkClear(leo.page);
-  } finally { await finish([mia, leo]); }
+  } finally {
+    await finish([mia, leo]);
+  }
 });
 
-test("someone who can edit writes an achievement, which an Owner sends back and then for a check", async ({ page }, info) => {
-  const mia = await someone(page, info, "650", "Mia"), leo = await other(page, info, "657", "Leo");
+test("someone who can edit writes an achievement, which an Owner sends back and then for a check", async ({
+  page,
+}, info) => {
+  const mia = await someone(page, info, "650", "Mia"),
+    leo = await other(page, info, "657", "Leo");
   try {
-    const { slug, id } = await studioOf(mia, leo), { db } = mia;
+    const { slug, id } = await studioOf(mia, leo),
+      { db } = mia;
     await db.studioMember.updateMany({ where: { userId: leo.id }, data: { edits: true } });
-    const award = await db.achievementDraft.create({ data: { gameId: id, code: "dry-feet", title: "Dry feet", description: "Finish the marsh.", hidden: false } });
-    const at = `/make/${slug}/achievements/${award.id}`, state = async () => (await db.achievementDraft.findUniqueOrThrow({ where: { id: award.id } })).state;
+    const award = await db.achievementDraft.create({
+      data: { gameId: id, code: "dry-feet", title: "Dry feet", description: "Finish the marsh.", hidden: false },
+    });
+    const at = `/make/${slug}/achievements/${award.id}`,
+      state = async () => (await db.achievementDraft.findUniqueOrThrow({ where: { id: award.id } })).state;
     await openApp(leo.page, at);
     await leo.button("Ask an Owner to OK it").click();
     await expect(leo.page.getByText("It's waiting for an Owner's OK. You can still change it.")).toBeVisible();
@@ -162,7 +280,10 @@ test("someone who can edit writes an achievement, which an Owner sends back and 
     expect(await state()).toBe("draft");
 
     await openApp(page, "/make");
-    await page.locator("[data-asks]").getByRole("link", { name: /Leo wrote "Dry feet" for Moss Runner/ }).click();
+    await page
+      .locator("[data-asks]")
+      .getByRole("link", { name: /Leo wrote "Dry feet" for Moss Runner/ })
+      .click();
     await expect(page).toHaveURL(at);
     await checkClear(page);
     await mia.button("Send it back to Leo").click();
@@ -177,7 +298,9 @@ test("someone who can edit writes an achievement, which an Owner sends back and 
     await db.user.update({ where: { id: leo.id }, data: { countryCode: "JP" } });
     await openApp(page, at);
     await mia.button("Send it back to Leo").click();
-    await expect(page.getByRole("dialog")).toContainText("Notes are off for this team, so tell them yourself what to change.");
+    await expect(page.getByRole("dialog")).toContainText(
+      "Notes are off for this team, so tell them yourself what to change.",
+    );
     await expect(page.getByLabel("What should change?")).toHaveCount(0);
     await checkClear(page);
     await mia.button("Send it back").click();
@@ -190,15 +313,28 @@ test("someone who can edit writes an achievement, which an Owner sends back and 
     await openApp(page, at);
     await mia.button("Yes, send it for a check").click();
     await expect.poll(state).toBe("waiting");
-  } finally { await finish([mia, leo]); }
+  } finally {
+    await finish([mia, leo]);
+  }
 });
 
 test("someone who can edit writes a language, which an Owner reads and sends for a check", async ({ page }, info) => {
-  const mia = await someone(page, info, "240", "Mia"), leo = await other(page, info, "252", "Leo");
+  const mia = await someone(page, info, "240", "Mia"),
+    leo = await other(page, info, "252", "Leo");
   try {
-    const { slug, id } = await studioOf(mia, leo), { db } = mia, at = `/make/${slug}/languages/fr`;
+    const { slug, id } = await studioOf(mia, leo),
+      { db } = mia,
+      at = `/make/${slug}/languages/fr`;
     await db.studioMember.updateMany({ where: { userId: leo.id }, data: { edits: true } });
-    await db.languageDraft.create({ data: { gameId: id, code: "fr", lines: [{ from: "Run through the mossy hills.", to: "Cours dans les collines moussues.", by: "maker", seen: true }] } });
+    await db.languageDraft.create({
+      data: {
+        gameId: id,
+        code: "fr",
+        lines: [
+          { from: "Run through the mossy hills.", to: "Cours dans les collines moussues.", by: "maker", seen: true },
+        ],
+      },
+    });
     const state = async () => (await db.languageDraft.findFirstOrThrow({ where: { gameId: id } })).state;
     await openApp(leo.page, at);
     await leo.button("Ask an Owner to OK it").click();
@@ -207,7 +343,10 @@ test("someone who can edit writes a language, which an Owner reads and sends for
     expect(await state()).toBe("draft");
 
     await openApp(page, "/make");
-    await page.locator("[data-asks]").getByRole("link", { name: /Français/ }).click();
+    await page
+      .locator("[data-asks]")
+      .getByRole("link", { name: /Français/ })
+      .click();
     await expect(page).toHaveURL(at);
     await checkClear(page);
     await mia.button("Send it back to Leo").click();
@@ -221,5 +360,7 @@ test("someone who can edit writes a language, which an Owner reads and sends for
     await openApp(page, at);
     await mia.button("Yes, send it for a check").click();
     await expect.poll(state).toBe("waiting");
-  } finally { await finish([mia, leo]); }
+  } finally {
+    await finish([mia, leo]);
+  }
 });

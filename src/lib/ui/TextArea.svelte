@@ -42,7 +42,15 @@
     if (focusNow) box?.focus();
   });
   const now = $derived(
-    error ? "wrong" : most !== undefined && value.length >= most ? "full" : focused ? "typing" : value === "" ? "blank" : "filled",
+    error
+      ? "wrong"
+      : most !== undefined && value.length >= most
+        ? "full"
+        : focused
+          ? "typing"
+          : value === ""
+            ? "blank"
+            : "filled",
   );
   watchInputWay();
 </script>
@@ -67,8 +75,7 @@
     aria-describedby={error || hint ? `${id}-line` : undefined}
     onfocus={() => (focused = true)}
     onblur={() => (focused = false)}
-    oninput={() => oninput?.(value)}
-  ></textarea>
+    oninput={() => oninput?.(value)}></textarea>
   <span class="under">
     {#if error}<FieldError id="{id}-line" text={error} />{:else if hint}<Hint id="{id}-line" text={hint} />{/if}
     {#if most !== undefined}<span class="count" aria-hidden="true">{words.field.count(value.length, most)}</span>{/if}
@@ -76,11 +83,39 @@
 </label>
 
 <style>
-  .field { display: grid; gap: var(--space-2); width: 100%; }
-  .label { font: var(--weight-strong) var(--text-md) / 1 var(--font-text); }
-  textarea { width: 100%; min-height: calc(var(--field-height) * 2); padding: var(--space-3) var(--space-4); border: 0; border-radius: var(--radius-field); font: var(--weight-text) var(--text-lg) / var(--line-text) var(--font-text); resize: vertical; }
-  .wrong { box-shadow: 0 0 0 var(--ring-width) var(--wrong); }
-  .under { display: flex; justify-content: space-between; gap: var(--space-3); }
-  .count { margin-left: auto; font: var(--weight-text) var(--text-xs) / 1 var(--font-text); color: var(--sage); }
-  @media (max-width: 37.5rem) and (orientation: portrait) { textarea { font-size: var(--text-md); } }
+  .field {
+    display: grid;
+    gap: var(--space-2);
+    width: 100%;
+  }
+  .label {
+    font: var(--weight-strong) var(--text-md) / 1 var(--font-text);
+  }
+  textarea {
+    width: 100%;
+    min-height: calc(var(--field-height) * 2);
+    padding: var(--space-3) var(--space-4);
+    border: 0;
+    border-radius: var(--radius-field);
+    font: var(--weight-text) var(--text-lg) / var(--line-text) var(--font-text);
+    resize: vertical;
+  }
+  .wrong {
+    box-shadow: 0 0 0 var(--ring-width) var(--wrong);
+  }
+  .under {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+  .count {
+    margin-left: auto;
+    font: var(--weight-text) var(--text-xs) / 1 var(--font-text);
+    color: var(--sage);
+  }
+  @media (max-width: 37.5rem) and (orientation: portrait) {
+    textarea {
+      font-size: var(--text-md);
+    }
+  }
 </style>

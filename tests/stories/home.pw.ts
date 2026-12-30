@@ -5,7 +5,10 @@ import { layoutProblems } from "../support/layout.ts";
 import { PAD, plugInPad, pressPad } from "../support/pad.ts";
 import { storyHasSettled, storyPath, tabKey } from "./support/story.ts";
 
-const PHONE = [360, 640] as const, SIDEWAYS = [844, 390] as const, TABLET = [820, 1180] as const, COMPUTER = [1440, 900] as const;
+const PHONE = [360, 640] as const,
+  SIDEWAYS = [844, 390] as const,
+  TABLET = [820, 1180] as const,
+  COMPUTER = [1440, 900] as const;
 const SIZES = [PHONE, SIDEWAYS, TABLET, COMPUTER];
 
 async function open(page: Page, name: string, [width, height]: readonly [number, number]) {
@@ -18,10 +21,20 @@ const play = (page: Page) => home(page).getByRole("link", { name: "Play", exact:
 const clip = (page: Page) => page.locator("[data-clip]");
 const card = (page: Page) => page.getByRole("dialog", { name: "Sign in first" });
 /** The words on every blue button in the window, whole or in part. */
-const blue = (page: Page) => page.locator("a, button").evaluateAll((all) => all.filter((el) => {
-  const box = el.getBoundingClientRect();
-  return el.checkVisibility() && box.top < innerHeight && box.bottom > 0 && getComputedStyle(el).backgroundColor === "rgb(0, 110, 184)";
-}).map((el) => el.textContent!.trim()));
+const blue = (page: Page) =>
+  page.locator("a, button").evaluateAll(all =>
+    all
+      .filter(el => {
+        const box = el.getBoundingClientRect();
+        return (
+          el.checkVisibility() &&
+          box.top < innerHeight &&
+          box.bottom > 0 &&
+          getComputedStyle(el).backgroundColor === "rgb(0, 110, 184)"
+        );
+      })
+      .map(el => el.textContent!.trim()),
+  );
 
 for (const size of SIZES) {
   test(`the first screen has one blue button, whole, at ${size.join("x")}`, async ({ page }) => {
@@ -40,13 +53,19 @@ for (const size of SIZES) {
   test(`no control of Home's is covered when it takes the focus at ${size.join("x")}`, async ({ page }) => {
     await open(page, "picked-today", size);
     for (const key of [tabKey(page), tabKey(page).replace("Tab", "Shift+Tab")]) {
-      const seen: string[] = [], hidden: string[] = [];
+      const seen: string[] = [],
+        hidden: string[] = [];
       for (let i = 0; i < 30; i++) {
         await page.keyboard.press(key);
         const at = await page.evaluate(() => {
-          const el = document.activeElement!, box = el.getBoundingClientRect(), row = document.querySelector("header.top")!;
+          const el = document.activeElement!,
+            box = el.getBoundingClientRect(),
+            row = document.querySelector("header.top")!;
           if (!el.closest("[data-home]")) return null;
-          return { name: el.textContent!.trim() || el.getAttribute("aria-label")!, hidden: box.top < row.getBoundingClientRect().bottom - 1 || box.bottom > innerHeight + 1 };
+          return {
+            name: el.textContent!.trim() || el.getAttribute("aria-label")!,
+            hidden: box.top < row.getBoundingClientRect().bottom - 1 || box.bottom > innerHeight + 1,
+          };
         });
         if (at) (at.hidden ? hidden : seen).push(at.name);
       }
@@ -66,13 +85,19 @@ test("Play asks a visitor to sign in, says what it costs, and gives the focus ba
   await expect(play(page)).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(card(page)).toBeVisible();
-  for (const [button, path] of [["Sign in", "/sign-in"], ["Make an account", "/sign-up"]] as const) {
+  for (const [button, path] of [
+    ["Sign in", "/sign-in"],
+    ["Make an account", "/sign-up"],
+  ] as const) {
     if (await card(page).isHidden()) await play(page).click();
     // The catalogue has no such page, so this answers for it. That the browser lands there, with the way back to the game, is what
     // counts. Only then can the story open again: WebKit refuses to while the browser is still on its way.
-    await page.route((url) => url.pathname === path, (route) => route.fulfill({ contentType: "text/html", body: button }));
+    await page.route(
+      url => url.pathname === path,
+      route => route.fulfill({ contentType: "text/html", body: button }),
+    );
     await card(page).getByRole("button", { name: button, exact: true }).click();
-    await page.waitForURL((url) => url.pathname === path);
+    await page.waitForURL(url => url.pathname === path);
     expect(new URL(page.url()).searchParams.get("next")).toBe("/play/floor-fifty");
     await open(page, "picked-today", COMPUTER);
   }
@@ -99,11 +124,14 @@ test("the clip starts by itself without its sound, and Pause stops it", async ({
   await expect(video).toHaveJSProperty("paused", true);
 });
 
-test("the clip shows its picture without the bars it was filmed with, and its controls stay whole", async ({ page }) => {
+test("the clip shows its picture without the bars it was filmed with, and its controls stay whole", async ({
+  page,
+}) => {
   for (const size of SIZES) {
     await open(page, "picked-today", size);
     await expect(clip(page)).toHaveAttribute("data-clip", "player");
-    const box = (await clip(page).boundingBox())!, video = (await clip(page).locator("video").boundingBox())!;
+    const box = (await clip(page).boundingBox())!,
+      video = (await clip(page).locator("video").boundingBox())!;
     expect(box.width / box.height).toBeCloseTo(1280 / 648, 1);
     expect(video.height).toBeCloseTo(box.height, 0);
     const pause = (await clip(page).getByRole("button", { name: "Pause" }).boundingBox())!;
@@ -113,40 +141,45 @@ test("the clip shows its picture without the bars it was filmed with, and its co
 
 test("with less motion the clip waits for a press, and nothing moves on the page when it comes", async ({ page }) => {
   const videos: string[] = [];
-  page.on("request", (request) => { if (request.url().includes(".mp4")) videos.push(request.url()); });
+  page.on("request", request => {
+    if (request.url().includes(".mp4")) videos.push(request.url());
+  });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await open(page, "picked-today", PHONE);
   await expect(clip(page)).toHaveAttribute("data-clip", "asks");
   await expect(clip(page).getByRole("img", { name: "A clip of Floor Fifty being played" })).toBeVisible();
   await expect(clip(page).locator("video")).toHaveCount(0);
   expect(videos).toEqual([]);
-  const before = await clip(page).boundingBox(), button = await play(page).boundingBox();
+  const before = await clip(page).boundingBox(),
+    button = await play(page).boundingBox();
   await clip(page).getByRole("button", { name: "Play the clip" }).press("Enter");
   await expect(clip(page)).toHaveAttribute("data-clip", "player");
   await expect(clip(page).getByRole("button", { name: "Pause" })).toBeVisible();
   expect([await clip(page).boundingBox(), await play(page).boundingBox()]).toEqual([before, button]);
   // The button a person pressed is gone, so the next key goes on from the clip.
   await page.keyboard.press(tabKey(page));
-  expect(await clip(page).evaluate((box) => box.contains(document.activeElement))).toBe(true);
+  expect(await clip(page).evaluate(box => box.contains(document.activeElement))).toBe(true);
 });
 
-test("the maker's pictures show beside the game on a computer, and a phone held upright never fetches them", async ({ page }) => {
+test("the maker's pictures show beside the game on a computer, and a phone held upright never fetches them", async ({
+  page,
+}) => {
   const fetched = new Set<string>();
-  page.on("request", (request) => fetched.add(new URL(request.url()).pathname));
+  page.on("request", request => fetched.add(new URL(request.url()).pathname));
   const pictures = page.locator("[data-pick] .stills img");
   await open(page, "our-pick-with-pictures", PHONE);
   await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
   await expect(home(page).getByText("Got a controller?")).toBeInViewport();
   await expect(pictures).toHaveCount(3);
   await expect(pictures.first()).toBeHidden();
-  const files = await pictures.evaluateAll((all) => all.map((img) => new URL((img as HTMLImageElement).src).pathname));
-  expect(files.filter((file) => fetched.has(file))).toEqual([]);
+  const files = await pictures.evaluateAll(all => all.map(img => new URL((img as HTMLImageElement).src).pathname));
+  expect(files.filter(file => fetched.has(file))).toEqual([]);
   await open(page, "our-pick-with-pictures", COMPUTER);
   for (const picture of await pictures.all()) {
     await picture.scrollIntoViewIfNeeded();
     await expect(picture).toBeVisible();
   }
-  await expect.poll(() => files.filter((file) => !fetched.has(file))).toEqual([]);
+  await expect.poll(() => files.filter(file => !fetched.has(file))).toEqual([]);
 });
 
 test("nobody can press the eight games that are coming", async ({ page }) => {

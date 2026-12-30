@@ -5,7 +5,7 @@ import { segment, upload } from "./media.js";
 
 /** @param {string[]} args @param {import("../lib/types.js").Ctx} ctx */
 async function run(args, ctx) {
-  const action = args.length === 1 ? "show" : args.shift() ?? "";
+  const action = args.length === 1 ? "show" : (args.shift() ?? "");
   const path = "/api/v1/games/" + segment(args.shift(), words.usage) + "/look";
   if (action === "show") {
     const result = await askOrTell(ctx, "GET", path);
@@ -27,4 +27,12 @@ async function run(args, ctx) {
   } else throw new Told(words.usage);
 }
 
-export const look = [{ name: "look", usage: words.usage, summary: "Choose the colours, font and banner for a live game.", common: false, run }];
+export const look = [
+  {
+    name: "look",
+    usage: words.usage,
+    summary: "Choose the colours, font and banner for a live game.",
+    common: false,
+    run,
+  },
+];

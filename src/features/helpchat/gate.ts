@@ -8,5 +8,8 @@ import { systemClock, type Clock } from "../../lib/clock.ts";
 export const HELP_CHAT_SINCE: string | null = null;
 
 /** A preview is always open, because nobody real is there and its helper is made up. */
-export const helpChatOpen = (root: { auth: { production: boolean } }, since: string | null = HELP_CHAT_SINCE, clock: Clock = systemClock) =>
-  !root.auth.production || since !== null && since <= new Date(clock.epochMs()).toISOString().slice(0, 10);
+export const helpChatOpen = (
+  root: { auth: { production: boolean } },
+  since: string | null = HELP_CHAT_SINCE,
+  clock: Clock = systemClock,
+) => !root.auth.production || (since !== null && since <= new Date(clock.epochMs()).toISOString().slice(0, 10));

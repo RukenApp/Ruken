@@ -24,7 +24,9 @@ const DAILY_FROM = 9;
 /** The kinds that are on for the account "u", whose choices are "n". */
 const wants = sql`array_remove(ARRAY[${Prisma.join(NOTICE_KINDS.map(kind => sql`CASE WHEN coalesce(n.${Prisma.raw(`"${kind}"`)}, ${kind !== "talks"}) THEN ${kind}::text END`))}], NULL)`;
 /** Whether the account "u" may be emailed: someone of 18 or over at an address they proved, not leaving, not closed for good and not on a break we gave them. */
-const reachable = (now: Date) => sql`u.status = 'active' AND u."emailVerified" AND u."adultOn" <= ${chicagoDayOf(now.getTime())}::date AND NOT EXISTS (
+const reachable = (
+  now: Date,
+) => sql`u.status = 'active' AND u."emailVerified" AND u."adultOn" <= ${chicagoDayOf(now.getTime())}::date AND NOT EXISTS (
   SELECT 1 FROM "AccountHold" h WHERE h."userId" = u.id AND h."liftedAt" IS NULL AND (h.until IS NULL OR h.until > ${now}))`;
 /** Written out, because the news is grouped by it and two parameters are never the same to Postgres. */
 const soon = sql`h.kind IN (${Prisma.raw(SOON.map(kind => `'${kind}'`).join(", "))})`;
@@ -37,27 +39,51 @@ export async function noticesOf(userId: string, { sells }: { sells: boolean }): 
   return {
     on: Object.fromEntries(NOTICE_KINDS.map(kind => [kind, !!row?.on.includes(kind)])) as NoticeChoices["on"],
     // Only an Owner of a studio has a team to hear about, and nobody has sales while nothing can be bought.
-    offered: NOTICE_KINDS.filter(kind => kind === "oks" || kind === "team" ? row?.owns : kind !== "sales" || sells),
+    offered: NOTICE_KINDS.filter(kind => (kind === "oks" || kind === "team" ? row?.owns : kind !== "sales" || sells)),
     email: row?.email ? maskedEmail(row.email) : null,
   };
 }
 
-export async function pickNotice({ userId }: Player, id: string, { kind, on }: { kind: NoticeKind; on: boolean }, clock: Clock = systemClock) {
-  return receipted({
-    userId, id, kind: "maker-notice", fingerprint: await fingerprint("maker-notice", { kind, on }),
-    limit: () => createRateLimiter(prisma(), clock).hit("api:notices:" + userId, { max: 30, windowMs: 60_000 }),
-  }, async (tx, changedAt) => {
-    const picked = { [kind]: on, changedAt };
-    await tx.makerNotices.upsert({ where: { userId }, create: { userId, ...picked }, update: picked });
-    return { result: { on } };
-  }, clock);
+export async function pickNotice(
+  { userId }: Player,
+  id: string,
+  { kind, on }: { kind: NoticeKind; on: boolean },
+  clock: Clock = systemClock,
+) {
+  return receipted(
+    {
+      userId,
+      id,
+      kind: "maker-notice",
+      fingerprint: await fingerprint("maker-notice", { kind, on }),
+      limit: () => createRateLimiter(prisma(), clock).hit("api:notices:" + userId, { max: 30, windowMs: 60_000 }),
+    },
+    async (tx, changedAt) => {
+      const picked = { [kind]: on, changedAt };
+      await tx.makerNotices.upsert({ where: { userId }, create: { userId, ...picked }, update: picked });
+      return { result: { on } };
+    },
+    clock,
+  );
 }
 
 /** What happened to one game, or to a studio when `slug` is null, and how often. `maker` is the studio, or null for their own games. */
-export interface News { kind: NoticeKind; maker: string | null; name: string; slug: string | null; n: number }
+export interface News {
+  kind: NoticeKind;
+  maker: string | null;
+  name: string;
+  slug: string | null;
+  n: number;
+}
 /** Someone with news, and what their row said when it was read. `soon` and `daily`: whether the news has any of that. */
 export interface Due {
-  userId: string; email: string; language: string | null; news: News[]; soon: boolean; daily: boolean; until: Date;
+  userId: string;
+  email: string;
+  language: string | null;
+  news: News[];
+  soon: boolean;
+  daily: boolean;
+  until: Date;
   was: { soonAt: Date | null; dailyAt: Date | null; changedAt: Date | null };
 }
 
@@ -69,7 +95,8 @@ function tellable(since: Date | null, clock: Clock) {
 
 /** The start of today's daily news, as a row holds it, or null before it. The job runs on the hour, and what it sent then says a minute earlier. */
 function dailyFrom(clock: Clock) {
-  const now = clock.now(), from = now.toZonedDateTimeISO(CALENDAR_ZONE).startOfDay().with({ hour: DAILY_FROM }).toInstant();
+  const now = clock.now(),
+    from = now.toZonedDateTimeISO(CALENDAR_ZONE).startOfDay().with({ hour: DAILY_FROM }).toInstant();
   return now.epochMilliseconds < from.epochMilliseconds ? null : new Date(from.epochMilliseconds - SETTLE_MS);
 }
 
@@ -78,9 +105,19 @@ function dailyFrom(clock: Clock) {
  * player's words or name. Nothing is told that is hidden, or from someone they blocked or who left, or from before `since`.
  */
 export async function dueNews(since: Date | null, clock: Clock = systemClock): Promise<Due[]> {
-  const now = clock.epochMs(), day = dailyFrom(clock), { oldest, until } = tellable(since, clock);
+  const now = clock.epochMs(),
+    day = dailyFrom(clock),
+    { oldest, until } = tellable(since, clock);
   const within = (at: Prisma.Sql) => sql`${at} > ${oldest} AND ${at} <= ${until}`;
-  type Row = News & { userId: string; email: string; language: string | null; soon: boolean; soonAt: Date | null; dailyAt: Date | null; changedAt: Date | null };
+  type Row = News & {
+    userId: string;
+    email: string;
+    language: string | null;
+    soon: boolean;
+    soonAt: Date | null;
+    dailyAt: Date | null;
+    changedAt: Date | null;
+  };
   const rows = await prisma().$queryRaw<Row[]>(sql`
     WITH person AS (
       SELECT u.id, u.email, u.language, n."soonAt", n."dailyAt", n."changedAt", ${wants} AS wants
@@ -131,7 +168,16 @@ export async function dueNews(since: Date | null, clock: Clock = systemClock): P
     ORDER BY min(min(h.at)) OVER (PARTITION BY p.id), p.id, array_position(${[...NOTICE_KINDS]}::text[], h.kind), name, g.slug`);
   const people = new Map<string, Due>();
   for (const { userId, email, language, soon, soonAt, dailyAt, changedAt, ...news } of rows) {
-    const one = people.get(userId) ?? { userId, email, language, news: [], soon: false, daily: false, until, was: { soonAt, dailyAt, changedAt } };
+    const one = people.get(userId) ?? {
+      userId,
+      email,
+      language,
+      news: [],
+      soon: false,
+      daily: false,
+      until,
+      was: { soonAt, dailyAt, changedAt },
+    };
     one.news.push(news);
     one[soon ? "soon" : "daily"] = true;
     people.set(userId, one);
@@ -141,7 +187,12 @@ export async function dueNews(since: Date | null, clock: Clock = systemClock): P
 
 /** Whether one more email about news may go today. */
 export const roomForNews = async (clock: Clock = systemClock) =>
-  (await createRateLimiter(prisma(), clock).hit("mail:maker-notices:" + new Date(clock.epochMs()).toISOString().slice(0, 10), MOST_A_DAY)).allowed;
+  (
+    await createRateLimiter(prisma(), clock).hit(
+      "mail:maker-notices:" + new Date(clock.epochMs()).toISOString().slice(0, 10),
+      MOST_A_DAY,
+    )
+  ).allowed;
 
 /**
  * Keeps that they are told, before the email goes. False when someone else told them, or when they picked something, changed their
@@ -151,20 +202,23 @@ export async function claimNews({ userId, email, soon, daily, until, was }: Due,
   return prisma().$transaction(async tx => {
     // Held first, so the insert reads what a deletion or a new address that was being saved left behind.
     await tx.$queryRaw`SELECT 1 FROM "User" WHERE id = ${userId} FOR SHARE`;
-    return await tx.$executeRaw(sql`
+    return (
+      (await tx.$executeRaw(sql`
       INSERT INTO "MakerNotices" ("userId", "soonAt", "dailyAt")
       SELECT u.id, ${soon ? until : was.soonAt}::timestamptz, ${daily ? until : was.dailyAt}::timestamptz FROM "User" u
       WHERE u.id = ${userId} AND u.email = ${email} AND ${reachable(new Date(clock.epochMs()))}
       ON CONFLICT ("userId") DO UPDATE SET "soonAt" = excluded."soonAt", "dailyAt" = excluded."dailyAt"
       WHERE "MakerNotices"."soonAt" IS NOT DISTINCT FROM ${was.soonAt}::timestamptz AND "MakerNotices"."dailyAt" IS NOT DISTINCT FROM ${was.dailyAt}::timestamptz
-        AND "MakerNotices"."changedAt" IS NOT DISTINCT FROM ${was.changedAt}::timestamptz`) === 1;
+        AND "MakerNotices"."changedAt" IS NOT DISTINCT FROM ${was.changedAt}::timestamptz`)) === 1
+    );
   });
 }
 
 /** The email surely didn't go, so the news waits for the next hour. */
 export async function unclaimNews({ userId, soon, daily, until, was }: Due) {
   await prisma().makerNotices.updateMany({
-    where: { userId, ...soon && { soonAt: until }, ...daily && { dailyAt: until } }, data: { soonAt: was.soonAt, dailyAt: was.dailyAt },
+    where: { userId, ...(soon && { soonAt: until }), ...(daily && { dailyAt: until }) },
+    data: { soonAt: was.soonAt, dailyAt: was.dailyAt },
   });
 }
 
@@ -172,20 +226,35 @@ export async function unclaimNews({ userId, soon, daily, until, was }: Due) {
 
 /** What someone picked, or null for someone with no address we may write to. */
 export async function playerNoticesOf(userId: string): Promise<PlayerChoices | null> {
-  const user = await prisma().user.findUnique({ where: { id: userId }, select: { email: true, emailVerified: true, playerNotices: { select: { playtest: true, wishlist: true } } } });
+  const user = await prisma().user.findUnique({
+    where: { id: userId },
+    select: { email: true, emailVerified: true, playerNotices: { select: { playtest: true, wishlist: true } } },
+  });
   if (!user?.emailVerified) return null;
   return { on: user.playerNotices ?? { playtest: true, wishlist: true }, email: maskedEmail(user.email) };
 }
 
-export async function pickPlayerNotice({ userId }: Player, id: string, { kind, on }: { kind: PlayerKind; on: boolean }, clock: Clock = systemClock) {
-  return receipted({
-    userId, id, kind: "player-notice", fingerprint: await fingerprint("player-notice", { kind, on }),
-    limit: () => createRateLimiter(prisma(), clock).hit("api:notices:" + userId, { max: 30, windowMs: 60_000 }),
-  }, async (tx, changedAt) => {
-    const picked = { [kind]: on, changedAt };
-    await tx.playerNotices.upsert({ where: { userId }, create: { userId, ...picked }, update: picked });
-    return { result: { on } };
-  }, clock);
+export async function pickPlayerNotice(
+  { userId }: Player,
+  id: string,
+  { kind, on }: { kind: PlayerKind; on: boolean },
+  clock: Clock = systemClock,
+) {
+  return receipted(
+    {
+      userId,
+      id,
+      kind: "player-notice",
+      fingerprint: await fingerprint("player-notice", { kind, on }),
+      limit: () => createRateLimiter(prisma(), clock).hit("api:notices:" + userId, { max: 30, windowMs: 60_000 }),
+    },
+    async (tx, changedAt) => {
+      const picked = { [kind]: on, changedAt };
+      await tx.playerNotices.upsert({ where: { userId }, create: { userId, ...picked }, update: picked });
+      return { result: { on } };
+    },
+    clock,
+  );
 }
 
 /**
@@ -198,10 +267,18 @@ export async function keepOuts(clock: Clock = systemClock) {
     WHERE state = 'live' AND "releasedAt" > ${oldest} AND "releasedAt" <= ${until} ON CONFLICT DO NOTHING`);
 }
 
-export interface PlayerNews { kind: PlayerKind; game: string; slug: string }
+export interface PlayerNews {
+  kind: PlayerKind;
+  game: string;
+  slug: string;
+}
 /** Someone with news, and what their row said when it was read. */
 export interface PlayerDue {
-  userId: string; email: string; language: string | null; news: PlayerNews[]; until: Date;
+  userId: string;
+  email: string;
+  language: string | null;
+  news: PlayerNews[];
+  until: Date;
   was: { toldAt: Date | null; changedAt: Date | null };
 }
 
@@ -209,9 +286,19 @@ export interface PlayerDue {
  * Everyone who got into a playtest, or whose wishlist game came out, since they were last told, whoever waited longest first. Each is about
  * a game they may see and still can play, and is from nobody they blocked or muted.
  */
-export async function duePlayerNews(since: Date | null, { opensAt, clock = systemClock }: { opensAt: Date | null; clock?: Clock }): Promise<PlayerDue[]> {
-  const now = new Date(clock.epochMs()), { oldest, until } = tellable(since, clock);
-  type Row = PlayerNews & { userId: string; email: string; language: string | null; toldAt: Date | null; changedAt: Date | null };
+export async function duePlayerNews(
+  since: Date | null,
+  { opensAt, clock = systemClock }: { opensAt: Date | null; clock?: Clock },
+): Promise<PlayerDue[]> {
+  const now = new Date(clock.epochMs()),
+    { oldest, until } = tellable(since, clock);
+  type Row = PlayerNews & {
+    userId: string;
+    email: string;
+    language: string | null;
+    toldAt: Date | null;
+    changedAt: Date | null;
+  };
   const rows = await prisma().$queryRaw<Row[]>(sql`
     WITH happened(person, kind, game, at) AS (
       SELECT p."userId", 'playtest', p."gameId", p."decidedAt" FROM "Playtester" p JOIN "Game" g ON g.id = p."gameId"
@@ -245,12 +332,14 @@ export async function claimPlayerNews({ userId, email, until, was }: PlayerDue, 
   return prisma().$transaction(async tx => {
     // Held first, so the insert reads what a deletion or a new address that was being saved left behind.
     await tx.$queryRaw`SELECT 1 FROM "User" WHERE id = ${userId} FOR SHARE`;
-    return await tx.$executeRaw(sql`
+    return (
+      (await tx.$executeRaw(sql`
       INSERT INTO "PlayerNotices" ("userId", "toldAt") SELECT u.id, ${until}::timestamptz FROM "User" u
       WHERE u.id = ${userId} AND u.email = ${email} AND ${reachable(new Date(clock.epochMs()))}
       ON CONFLICT ("userId") DO UPDATE SET "toldAt" = excluded."toldAt"
       WHERE "PlayerNotices"."toldAt" IS NOT DISTINCT FROM ${was.toldAt}::timestamptz
-        AND "PlayerNotices"."changedAt" IS NOT DISTINCT FROM ${was.changedAt}::timestamptz`) === 1;
+        AND "PlayerNotices"."changedAt" IS NOT DISTINCT FROM ${was.changedAt}::timestamptz`)) === 1
+    );
   });
 }
 

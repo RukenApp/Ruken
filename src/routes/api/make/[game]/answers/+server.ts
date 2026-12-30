@@ -19,7 +19,8 @@ export const POST: RequestHandler = async ({ request, url, locals, params }) => 
     if (input.question === "files") {
       const game = await ownGameOr404(games, slug, userId);
       // While a change waits in a game that isn't whole, only what it is made with was saved. Its files stay.
-      if (game.state !== "live" || !game.pendingSince || isWhole(game, systemClock)) await gameFilesOf(locals.root).refresh(game, newGamesOpen);
+      if (game.state !== "live" || !game.pendingSince || isWhole(game, systemClock))
+        await gameFilesOf(locals.root).refresh(game, newGamesOpen);
     }
     return saved;
   });

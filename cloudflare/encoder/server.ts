@@ -34,10 +34,10 @@ function run(program: string, args: string[], signal?: AbortSignal): Promise<str
     child.stdout.on("data", (chunk: Buffer) => (out += chunk.toString()));
     child.stderr.on("data", (chunk: Buffer) => (err += chunk.toString()));
     // One that never started has no number. Any other still has to close.
-    child.on("error", (problem) => {
+    child.on("error", problem => {
       if (child.pid === undefined) reject(problem);
     });
-    child.on("close", (code) => {
+    child.on("close", code => {
       if (code === 0) resolve(out);
       else reject(new Error(`${program} stopped (${String(code)}): ${err.slice(-500)}`));
     });
@@ -50,24 +50,30 @@ interface Probe {
 }
 
 /** The original's size and whether it has sound, from ffprobe. */
-async function describe(input: string, signal?: AbortSignal): Promise<{ width: number; height: number; hasAudio: boolean; durationMs: number; sizes: number[] }> {
+async function describe(
+  input: string,
+  signal?: AbortSignal,
+): Promise<{ width: number; height: number; hasAudio: boolean; durationMs: number; sizes: number[] }> {
   const probe = JSON.parse(
-    await run("ffprobe", [
-      "-v",
-      "error",
-      "-show_entries",
-      "stream=codec_type,width,height:stream_side_data=rotation:format=duration",
-      "-of",
-      "json",
-      input,
-    ], signal),
+    await run(
+      "ffprobe",
+      [
+        "-v",
+        "error",
+        "-show_entries",
+        "stream=codec_type,width,height:stream_side_data=rotation:format=duration",
+        "-of",
+        "json",
+        input,
+      ],
+      signal,
+    ),
   ) as Probe;
-  const video = probe.streams.find((stream) => stream.codec_type === "video");
+  const video = probe.streams.find(stream => stream.codec_type === "video");
   if (video?.width === undefined || video.height === undefined) throw new Error("The file has no video.");
-  const hasAudio = probe.streams.some((stream) => stream.codec_type === "audio");
+  const hasAudio = probe.streams.some(stream => stream.codec_type === "audio");
   const rotation = video.side_data_list?.find(data => data.rotation !== undefined)?.rotation ?? 0;
-  const [width, height] = Math.abs(rotation) % 180 === 90
-    ? [video.height, video.width] : [video.width, video.height];
+  const [width, height] = Math.abs(rotation) % 180 === 90 ? [video.height, video.width] : [video.width, video.height];
   const durationMs = Math.round(Number(probe.format.duration) * 1000);
   if (!Number.isSafeInteger(durationMs) || durationMs <= 0) throw new Error("Missing clip duration.");
   return { width, height, durationMs, hasAudio, sizes: versionsFor(width, height).map(v => v.short) };
@@ -96,7 +102,8 @@ function checkLength(ms: number): void {
 }
 
 async function encode(request: IncomingMessage, response: ServerResponse): Promise<void> {
-  const limit = Number(request.headers["x-limit-ms"]) || 0, signal = limit > 0 ? AbortSignal.timeout(limit) : undefined;
+  const limit = Number(request.headers["x-limit-ms"]) || 0,
+    signal = limit > 0 ? AbortSignal.timeout(limit) : undefined;
   const work = await mkdtemp(join(tmpdir(), "clip-"));
   try {
     const input = join(work, "original");
@@ -107,7 +114,11 @@ async function encode(request: IncomingMessage, response: ServerResponse): Promi
     });
     if (signal) checkLength(facts.durationMs);
     await mkdir(outDir);
-    await run("ffmpeg", ffmpegArgs({ input, outDir, ...facts, ...(signal && { cutSeconds: FAN_CLIP.cutSeconds }) }), signal);
+    await run(
+      "ffmpeg",
+      ffmpegArgs({ input, outDir, ...facts, ...(signal && { cutSeconds: FAN_CLIP.cutSeconds }) }),
+      signal,
+    );
     if (signal) {
       facts.durationMs = (await describe(join(outDir, "240.mp4"), signal)).durationMs;
       checkLength(facts.durationMs);
@@ -116,16 +127,22 @@ async function encode(request: IncomingMessage, response: ServerResponse): Promi
     signal?.throwIfAborted();
     await writeFile(join(outDir, "facts.json"), JSON.stringify(facts));
     response.writeHead(200, { "content-type": "application/gzip" });
-    const tar = spawn("tar", ["-cz", "-C", outDir, "."], { signal, killSignal: "SIGKILL", stdio: ["ignore", "pipe", "ignore"] });
+    const tar = spawn("tar", ["-cz", "-C", outDir, "."], {
+      signal,
+      killSignal: "SIGKILL",
+      stdio: ["ignore", "pipe", "ignore"],
+    });
     const closed = new Promise<number | null>(resolve => {
       tar.once("close", resolve);
       // Failed to spawn. Once a process exists, even an abort error must wait for close.
-      tar.once("error", () => { if (tar.pid === undefined) resolve(null); });
+      tar.once("error", () => {
+        if (tar.pid === undefined) resolve(null);
+      });
     });
     tar.on("error", problem => tar.stdout.destroy(problem));
     try {
       await pipeline(tar.stdout, response, { signal });
-      if (await closed !== 0) throw new Error("The clip archive failed");
+      if ((await closed) !== 0) throw new Error("The clip archive failed");
     } finally {
       if (tar.exitCode === null && tar.signalCode === null) tar.kill("SIGKILL");
       await closed;
@@ -133,7 +150,8 @@ async function encode(request: IncomingMessage, response: ServerResponse): Promi
   } catch (problem) {
     // Whatever failed once the time was over failed because it was stopped.
     const why = signal?.aborted ? "too_slow" : problem instanceof Refused ? problem.why : null;
-    if (!response.headersSent) response.writeHead(422, { "content-type": "text/plain; charset=utf-8", ...(why && { "x-refused": why }) });
+    if (!response.headersSent)
+      response.writeHead(422, { "content-type": "text/plain; charset=utf-8", ...(why && { "x-refused": why }) });
     response.end(why ?? (problem instanceof Error ? problem.message : String(problem)));
   } finally {
     await rm(work, { recursive: true, force: true });

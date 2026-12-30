@@ -9,5 +9,6 @@ export interface Send {
   to: string[];
 }
 
-export type ReadSent = (viewer: Pick<import("../accounts/accounts.browser.ts").Viewer, "userId" | "ageBand">) =>
-  Promise<{ gameId: string; _count: number }[]>;
+export type ReadSent = (
+  viewer: Pick<import("../accounts/accounts.browser.ts").Viewer, "userId" | "ageBand">,
+) => Promise<{ gameId: string; _count: number }[]>;

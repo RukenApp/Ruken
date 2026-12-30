@@ -4,7 +4,10 @@ import { words as w } from "../../src/lib/words/makerpages/en.ts";
 import { storyHasSettled, storyPath } from "./support/story.ts";
 
 test("For makers says what bringing a fan gives, only where makers can", async ({ page }) => {
-  for (const [story, times] of [["today", 0], ["with-fans", 1]] as const) {
+  for (const [story, times] of [
+    ["today", 0],
+    ["with-fans", 1],
+  ] as const) {
     await page.goto(storyPath("pages-choose-and-makers--for-makers-" + story));
     await storyHasSettled(page);
     await expect(page.locator("#the-page").getByText(w.makers.fan, { exact: true }), story).toHaveCount(times);

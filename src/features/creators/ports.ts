@@ -10,7 +10,18 @@ export type GameFans = {
   live?: { post: string; name: string; place: Place; watching: number | null }[];
   clips: { post: string; name: string; poster: string }[];
 };
-export type PostState = "draft" | "making" | "waiting" | "failed" | "sent_back" | "shown" | "live" | "ended" | "taken_down" | "locked" | "deleted";
+export type PostState =
+  | "draft"
+  | "making"
+  | "waiting"
+  | "failed"
+  | "sent_back"
+  | "shown"
+  | "live"
+  | "ended"
+  | "taken_down"
+  | "locked"
+  | "deleted";
 
 /**
  * Why nobody but its creator, and staff with a report of it, sees a post that is up. It is worked out each time and never stored. `game`: its
@@ -40,7 +51,12 @@ interface Seen {
  * here, and is in its files' address. `signed`: others see it too, so an address can be good for five minutes. `asked`: each piece of a file
  * asks again. Null: there is no file for them.
  */
-export type SeenPost = Seen & ({ readonly files: "signed"; readonly round: number } | { readonly files: "asked"; readonly round: number } | { readonly files: null; readonly round: null });
+export type SeenPost = Seen &
+  (
+    | { readonly files: "signed"; readonly round: number }
+    | { readonly files: "asked"; readonly round: number }
+    | { readonly files: null; readonly round: null }
+  );
 /** The only one whose files get an address that anybody signs. */
 export type SignedPost = Extract<SeenPost, { files: "signed" }>;
 
@@ -54,10 +70,18 @@ export interface PostCard {
   marks: { likes: number; saves: number; reposts: number; liked: boolean; saved: boolean; reposted: boolean };
   /** When people could first see it. */
   at: Date | null;
-  about: { says: string | null; durationMs: number | null; sizes: number[]; wide: boolean } |
+  about:
+    | { says: string | null; durationMs: number | null; sizes: number[]; wide: boolean }
     // Its channel's name, and when it began there. Both are null once its creator unlinks that. `endedAt` is null while it is live, and `title`
     // and `watching` are there only then.
-    { place: Place; channel: string | null; startedAt: Date | null; endedAt: Date | null; title: string | null; watching: number | null };
+    | {
+        place: Place;
+        channel: string | null;
+        startedAt: Date | null;
+        endedAt: Date | null;
+        title: string | null;
+        watching: number | null;
+      };
 }
 /** A post in the feed. `after` is the clip it follows, and is in its key, so no other item can have the same one. */
 export interface PlacedPost {
@@ -83,10 +107,26 @@ export interface Streams {
   pages(name: string, host: string): { channel: URL; frame: URL | null };
 }
 /** `title`: null when there is none, or only spaces. */
-export type Live = { name: string; startedAt: Date; title: string | null; watching: number | null; grownUps: "yes" | "no" | "unknown" };
+export type Live = {
+  name: string;
+  startedAt: Date;
+  title: string | null;
+  watching: number | null;
+  grownUps: "yes" | "no" | "unknown";
+};
 
 /** Where one of their clips stands, as its creator reads it: `data-post`. `asked-again` comes with the ask itself, and nothing answers it yet. */
-export type OwnState = "draft" | "making" | "failed" | "waiting" | "shown" | "sent-back" | "asked-again" | "taken-down" | "hidden" | "checking";
+export type OwnState =
+  | "draft"
+  | "making"
+  | "failed"
+  | "waiting"
+  | "shown"
+  | "sent-back"
+  | "asked-again"
+  | "taken-down"
+  | "hidden"
+  | "checking";
 /** A clip in its creator's own list. */
 export interface OwnClip {
   id: string;
@@ -120,8 +160,15 @@ export interface OwnClipPage extends OwnClip {
   video: string | null;
 }
 /** What is left of theirs behind a gate that is shut: enough to delete a clip or unlink a channel. `day` is Chicago's, as "2027-06-01". */
-export interface LeftClip { id: string; game: string; day: string }
-export interface LeftChannel { place: Place; name: string }
+export interface LeftClip {
+  id: string;
+  game: string;
+  day: string;
+}
+export interface LeftChannel {
+  place: Place;
+  name: string;
+}
 export interface CreatorStudio {
   earnings?: true;
   /** Null while clips aren't open. */

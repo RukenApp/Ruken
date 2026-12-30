@@ -12,15 +12,36 @@ const box = (page: Page) => page.getByRole("searchbox", { name: "Look up anyone"
 
 /** Someone on Help, and a member for them to find. Real accounts have ids of this shape, and the seeded ones don't. */
 async function helper(page: Page, info: TestInfo, area: string) {
-  const staff = await settingsFixture(page, info, area), { db, id } = staff;
+  const staff = await settingsFixture(page, info, area),
+    { db, id } = staff;
   await passStaffDoor(db, page.context(), id, { id: staff.sessionId }, "help");
   // Letters alone: an address with a phone number's worth of digits is not searched for again after Back.
-  const mark = crypto.randomUUID().replaceAll("-", "").slice(0, 12).replace(/\d/g, digit => "ghijklmnop"[Number(digit)]!), member = "a" + mark.padEnd(23, "0");
-  const phone = "+1" + area + "556" + staff.phone.slice(-4), name = "Marsh " + mark;
+  const mark = crypto
+      .randomUUID()
+      .replaceAll("-", "")
+      .slice(0, 12)
+      .replace(/\d/g, digit => "ghijklmnop"[Number(digit)]!),
+    member = "a" + mark.padEnd(23, "0");
+  const phone = "+1" + area + "556" + staff.phone.slice(-4),
+    name = "Marsh " + mark;
   await db.user.deleteMany({ where: { phoneNumber: phone } });
-  await db.user.create({ data: { id: member, name, email: member + "@test.ruken.invalid", phoneNumber: phone, phoneNumberVerified: true,
-    makerPage: { create: { handle: "marsh-" + mark, name } } } });
-  return { db, id, member, name, phone, handle: "marsh-" + mark,
+  await db.user.create({
+    data: {
+      id: member,
+      name,
+      email: member + "@test.ruken.invalid",
+      phoneNumber: phone,
+      phoneNumberVerified: true,
+      makerPage: { create: { handle: "marsh-" + mark, name } },
+    },
+  });
+  return {
+    db,
+    id,
+    member,
+    name,
+    phone,
+    handle: "marsh-" + mark,
     async finish() {
       await db.makerPage.deleteMany({ where: { userId: member } });
       await db.user.deleteMany({ where: { id: member } });
@@ -38,7 +59,8 @@ test("look up finds a member and opens their account", async ({ page }, info) =>
     await waitForState(room(page), "ready");
     await checkPage(page);
     // Keys alone: into the box, type, and Enter.
-    for (let i = 0; i < 24 && !await box(page).evaluate(el => el === document.activeElement); i++) await page.keyboard.press(tabKey(page));
+    for (let i = 0; i < 24 && !(await box(page).evaluate(el => el === document.activeElement)); i++)
+      await page.keyboard.press(tabKey(page));
     await page.keyboard.type("@" + handle);
     await page.keyboard.press("Enter");
     const found = page.getByRole("region", { name: "People" }).or(page.locator(".tile", { hasText: "People" }));
@@ -66,8 +88,16 @@ test("look up finds a member and opens their account", async ({ page }, info) =>
     expect(raw).toContain(member);
     expect(raw).not.toContain(phone.slice(2));
     expect(page.url()).not.toContain("?");
-    expect(await db.staffRecord.findMany({ where: { actorId: id, room: "find" }, select: { action: true, subjectId: true }, orderBy: { at: "asc" } }))
-      .toEqual([{ action: "account.miss", subjectId: null }, { action: "account.open", subjectId: member }]);
+    expect(
+      await db.staffRecord.findMany({
+        where: { actorId: id, room: "find" },
+        select: { action: true, subjectId: true },
+        orderBy: { at: "asc" },
+      }),
+    ).toEqual([
+      { action: "account.miss", subjectId: null },
+      { action: "account.open", subjectId: member },
+    ]);
 
     // An answer that never comes says so, and the pad asks again.
     await page.route("**/api/staff/find", route => route.abort(), { times: 1 });
@@ -111,16 +141,26 @@ test("look up finds a member and opens their account", async ({ page }, info) =>
     await expect(room(page)).toContainText(name);
     await pageHasSettled(page);
     await padReachesEverything(page);
-  } finally { await finish(); }
+  } finally {
+    await finish();
+  }
 });
 
 test("personal details wait for a why", async ({ page }, info) => {
   const { db, id, member, phone, finish } = await helper(page, info, "210");
-  const gate = page.locator("[data-why-gate]"), number = phone.replace(/^\+1(...)(...)/, "+1 $1 $2 ");
+  const gate = page.locator("[data-why-gate]"),
+    number = phone.replace(/^\+1(...)(...)/, "+1 $1 $2 ");
   try {
     await plugInPad(page);
     // Nothing in the page as it came, or in what the site sends for it, says the number or the place.
-    await db.session.create({ data: { userId: member, token: crypto.randomUUID(), expiresAt: new Date(Date.now() + 3600_000), userAgent: "phone|AUSTIN, TX" } });
+    await db.session.create({
+      data: {
+        userId: member,
+        token: crypto.randomUUID(),
+        expiresAt: new Date(Date.now() + 3600_000),
+        userAgent: "phone|AUSTIN, TX",
+      },
+    });
     const raw = await (await page.request.get("/staff/accounts/" + member)).text();
     const data = await (await page.request.get("/staff/accounts/" + member + "/__data.json")).text();
     for (const sent of [raw, data]) {
@@ -156,8 +196,17 @@ test("personal details wait for a why", async ({ page }, info) => {
     await expect(card.getByRole("radio", { name: "A help chat" })).toBeInViewport({ ratio: 1 });
     // While it is asked again, the reasons take no press.
     let answer = () => {};
-    const held = new Promise<void>(done => { answer = done; });
-    await page.route("**/details", async route => { await held; await route.continue(); }, { times: 1 });
+    const held = new Promise<void>(done => {
+      answer = done;
+    });
+    await page.route(
+      "**/details",
+      async route => {
+        await held;
+        await route.continue();
+      },
+      { times: 1 },
+    );
     await pressPad(page, PAD.a);
     await expect(card.locator("[inert]").getByText("Money")).toBeVisible();
     answer();
@@ -170,8 +219,12 @@ test("personal details wait for a why", async ({ page }, info) => {
     await expect(gate).toContainText("You said why: A help chat. This look is in the record.");
     await page.evaluate(() => scrollTo(0, 0));
     await checkPage(page);
-    expect(await db.staffRecord.findMany({ where: { actorId: id, action: "account.details" }, select: { subjectId: true, why: true } }))
-      .toEqual([{ subjectId: member, why: "A help chat" }]);
+    expect(
+      await db.staffRecord.findMany({
+        where: { actorId: id, action: "account.details" },
+        select: { subjectId: true, why: true },
+      }),
+    ).toEqual([{ subjectId: member, why: "A help chat" }]);
 
     // They hide again, and leaving hides them too.
     await gate.getByRole("button", { name: "Hide again" }).click();
@@ -186,12 +239,15 @@ test("personal details wait for a why", async ({ page }, info) => {
     await page.goBack();
     await waitForState(gate, "closed");
     await expect(page.locator("body")).not.toContainText(number);
-  } finally { await finish(); }
+  } finally {
+    await finish();
+  }
 });
 
 test("a staff note is kept", async ({ page }, info) => {
   const { db, member, finish } = await helper(page, info, "213");
-  const notes = page.locator("[data-staff-notes]"), said = "Wrote to them about the ads.";
+  const notes = page.locator("[data-staff-notes]"),
+    said = "Wrote to them about the ads.";
   try {
     await openApp(page, "/staff/accounts/" + member);
     await expect(notes).toContainText("No notes yet.");
@@ -206,7 +262,14 @@ test("a staff note is kept", async ({ page }, info) => {
     await expect(card).toContainText("Write something first.");
     await card.getByRole("textbox", { name: "Your note" }).fill(said);
     // The save arrives and its answer is lost: pressing again is still one note.
-    await page.route("**/api/staff/notes", async route => { await route.fetch(); await route.abort(); }, { times: 1 });
+    await page.route(
+      "**/api/staff/notes",
+      async route => {
+        await route.fetch();
+        await route.abort();
+      },
+      { times: 1 },
+    );
     await card.getByRole("button", { name: "Save note" }).click();
     await waitForState(notes, "failed");
     await card.getByRole("button", { name: "Save note" }).click();
@@ -219,7 +282,9 @@ test("a staff note is kept", async ({ page }, info) => {
     await openApp(page, "/staff/accounts/" + member);
     await expect(notes).toContainText(said);
     await expect(page.locator(".tile", { hasText: "What happened" })).toContainText("wrote a note on");
-  } finally { await finish(); }
+  } finally {
+    await finish();
+  }
 });
 
 test("an account that is gone and too many looks both say so on a staff page", async ({ page }, info) => {

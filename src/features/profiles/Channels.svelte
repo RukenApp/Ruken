@@ -6,8 +6,16 @@
   import { pickCreatorsWords } from "../../lib/words/creators/index.ts";
   import type { ProfileChannel } from "./ports.ts";
 
-  let { channels, languages, summary = false, own = false }: {
-    channels: ProfileChannel[]; languages?: readonly string[]; summary?: boolean; own?: boolean;
+  let {
+    channels,
+    languages,
+    summary = false,
+    own = false,
+  }: {
+    channels: ProfileChannel[];
+    languages?: readonly string[];
+    summary?: boolean;
+    own?: boolean;
   } = $props();
   const first = $derived(channels[0]?.live);
   const words = getWords();
@@ -24,8 +32,11 @@
       </a>
     {:else if channel.live}
       <div data-channel="on-air">
-        <Row title={place + " · " + channel.name} line={w.feed.liveNow + " · " + w.profile.playing(channel.live.game)}
-          href={resolve("/c/[post=id]", { post: channel.live.post })} />
+        <Row
+          title={place + " · " + channel.name}
+          line={w.feed.liveNow + " · " + w.profile.playing(channel.live.game)}
+          href={resolve("/c/[post=id]", { post: channel.live.post })}
+        />
       </div>
     {:else}
       <Row title={place + " · " + channel.name} line={w.profile.opens(place)} href={channel.href} external />
@@ -41,14 +52,57 @@
 </div>
 
 <style>
-  .channels { display: grid; gap: var(--space-2); min-width: 0; }
-  .summary { display: flex; flex-wrap: wrap; justify-content: center; }
-  a, .channels :global(.row) { background: var(--pg-card); color: var(--pg-text); overflow-wrap: anywhere; }
-  .channels :global(.row .line) { color: var(--pg-text); }
-  a { display: flex; align-items: center; justify-content: center; min-height: var(--target); padding: var(--space-2) var(--space-4);
-    gap: var(--space-2); font-weight: var(--weight-strong); border-radius: var(--radius-button); text-decoration: none; }
-  b { background: var(--pg-bg); border-radius: var(--radius-chip); padding: var(--space-1) var(--space-2); font-size: var(--text-sm); }
-  .live { flex-basis: 100%; color: var(--pg-bg); background: var(--pg-text); }
+  .channels {
+    display: grid;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+  .summary {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  a,
+  .channels :global(.row) {
+    background: var(--pg-card);
+    color: var(--pg-text);
+    overflow-wrap: anywhere;
+  }
+  .channels :global(.row .line) {
+    color: var(--pg-text);
+  }
+  a {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: var(--target);
+    padding: var(--space-2) var(--space-4);
+    gap: var(--space-2);
+    font-weight: var(--weight-strong);
+    border-radius: var(--radius-button);
+    text-decoration: none;
+  }
+  b {
+    background: var(--pg-bg);
+    border-radius: var(--radius-chip);
+    padding: var(--space-1) var(--space-2);
+    font-size: var(--text-sm);
+  }
+  .live {
+    flex-basis: 100%;
+    color: var(--pg-bg);
+    background: var(--pg-text);
+  }
   /* On a computer the details are a card, so what sits in it takes the page's colour, and starts at the left. */
-  @media (min-width: 68.75rem) and (min-height: 37.5rem) { .summary { justify-content: start; } .summary a:not(.live) { background: var(--pg-bg); } .summary b { background: var(--pg-card); } }
+  @media (min-width: 68.75rem) and (min-height: 37.5rem) {
+    .summary {
+      justify-content: start;
+    }
+    .summary a:not(.live) {
+      background: var(--pg-bg);
+    }
+    .summary b {
+      background: var(--pg-card);
+    }
+  }
 </style>

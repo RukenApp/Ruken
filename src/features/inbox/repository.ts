@@ -14,16 +14,25 @@ type Options = { opensAt: Date | null; clock?: Clock; production?: boolean; sinc
 const { sql } = Prisma;
 
 export function inboxLimit(userId: string, action: "read" | "seen" | "alerts", clock = systemClock) {
-  return createRateLimiter(prisma(), clock).hit(`api:inbox:${action}:${userId}`,
-    { max: action === "read" ? 120 : 30, windowMs: 60_000 });
+  return createRateLimiter(prisma(), clock).hit(`api:inbox:${action}:${userId}`, {
+    max: action === "read" ? 120 : 30,
+    windowMs: 60_000,
+  });
 }
 
-async function creatorRows(userId: string, root: { auth: { production: boolean } }, clock: Clock, now: Date, since: Options["since"]) {
+async function creatorRows(
+  userId: string,
+  root: { auth: { production: boolean } },
+  clock: Clock,
+  now: Date,
+  since: Options["since"],
+) {
   const clips = gate(root, "/studio/creator/clip/[post=id]", undefined, since, clock);
   const streams = gate(root, "/studio/creator/streams", undefined, since, clock);
   if (!clips && !streams) return Prisma.empty;
   const news = (await noticesOf(userId, clock)).filter(({ kind }) =>
-    kind === "streams_on" || kind === "streams_stopped" ? streams : clips);
+    kind === "streams_on" || kind === "streams_stopped" ? streams : clips,
+  );
   if (!news.length) return Prisma.empty;
   // Page and count the same events. A game's visibility today cannot erase an earlier decision.
   return sql`UNION ALL
@@ -34,7 +43,11 @@ async function creatorRows(userId: string, root: { auth: { production: boolean }
     WHERE c.at <= ${now}`;
 }
 
-async function noticeRows(viewer: Player, { opensAt, clock = systemClock, production = true, since: gates }: Options, filter: InboxFilter = "everything") {
+async function noticeRows(
+  viewer: Player,
+  { opensAt, clock = systemClock, production = true, since: gates }: Options,
+  filter: InboxFilter = "everything",
+) {
   const now = new Date(clock.epochMs());
   const since = new Date(now.getTime() - 90 * 86_400_000);
   const me = viewer.userId;
@@ -192,8 +205,12 @@ async function noticeRows(viewer: Player, { opensAt, clock = systemClock, produc
 const answers = sql`kind IN ('talk_reply','review_answer','help_answer','ruken_answer')`;
 const games = sql`kind IN ('playtest','wishlist_out','game_update')`;
 
-export async function inboxPage(viewer: Player, options: Options,
-  filter: InboxFilter = "everything", cursor: Cursor | null = null) {
+export async function inboxPage(
+  viewer: Player,
+  options: Options,
+  filter: InboxFilter = "everything",
+  cursor: Cursor | null = null,
+) {
   const { body, now } = await noticeRows(viewer, options, filter);
   const where = filter === "answers" ? answers : filter === "games" ? games : sql`true`;
   const before = cursor ? sql`AND (at, key) < (${new Date(cursor.at)}, ${cursor.key})` : Prisma.empty;
@@ -208,10 +225,17 @@ export async function inboxPage(viewer: Player, options: Options,
     ) page ON true
     LEFT JOIN "MakerPage" p ON p."userId" = actor AND (p.listed OR kind = 'help_answer') AND actor <> 'ruken-custodian'
     ORDER BY at DESC, key DESC`);
-  const rows = records.slice(0, 20).flatMap(({ key, at, kind, name, photoKey, href, game, slug, targetId, n, extra }) =>
-    at ? [{ key, at: at.toISOString(), kind, name, photoKey, href, game, slug, targetId, n, extra }] : []);
-  return { rows, next: records.length > 20 ? encodeCursor(rows[19]!) : null,
-    asOf: now.toISOString(), seenAt: (records[0]?.seenAt ?? new Date(0)).toISOString() };
+  const rows = records
+    .slice(0, 20)
+    .flatMap(({ key, at, kind, name, photoKey, href, game, slug, targetId, n, extra }) =>
+      at ? [{ key, at: at.toISOString(), kind, name, photoKey, href, game, slug, targetId, n, extra }] : [],
+    );
+  return {
+    rows,
+    next: records.length > 20 ? encodeCursor(rows[19]!) : null,
+    asOf: now.toISOString(),
+    seenAt: (records[0]?.seenAt ?? new Date(0)).toISOString(),
+  };
 }
 
 export async function inboxNew(viewer: Player, options: Options) {
@@ -241,28 +265,42 @@ export async function markSeen(viewer: Player, asOf: Date, clock = systemClock, 
 }
 
 export const ALERT_KINDS = ["answers", "playtests", "wishlist", "updates", "likes"] as const;
-export type AlertKind = typeof ALERT_KINDS[number];
+export type AlertKind = (typeof ALERT_KINDS)[number];
 export type AlertChoices = Record<AlertKind, boolean>;
 const columns = {
-  answers: "pingAnswers", playtests: "pingPlaytests", wishlist: "pingWishlist", updates: "pingUpdates", likes: "pingLikes",
+  answers: "pingAnswers",
+  playtests: "pingPlaytests",
+  wishlist: "pingWishlist",
+  updates: "pingUpdates",
+  likes: "pingLikes",
 } as const;
 
 export async function alerts({ userId }: Player): Promise<AlertChoices> {
   const state = await prisma().inboxState.findUnique({ where: { userId } });
   return {
-    answers: state?.pingAnswers ?? true, playtests: state?.pingPlaytests ?? true, wishlist: state?.pingWishlist ?? true,
-    updates: state?.pingUpdates ?? false, likes: state?.pingLikes ?? false,
+    answers: state?.pingAnswers ?? true,
+    playtests: state?.pingPlaytests ?? true,
+    wishlist: state?.pingWishlist ?? true,
+    updates: state?.pingUpdates ?? false,
+    likes: state?.pingLikes ?? false,
   };
 }
 
 export async function setAlert({ userId }: Player, id: string, kind: AlertKind, on: boolean, clock = systemClock) {
-  return receipted({
-    userId, id, kind: "alert", fingerprint: await fingerprint("alert", { kind, on }),
-    limit: () => inboxLimit(userId, "alerts", clock),
-  }, async (tx, changedAt) => {
-    // Database defaults supply the other choices on the first write.
-    const update = { [columns[kind]]: on, changedAt };
-    await tx.inboxState.upsert({ where: { userId }, create: { userId, ...update }, update });
-    return { result: { on } };
-  }, clock);
+  return receipted(
+    {
+      userId,
+      id,
+      kind: "alert",
+      fingerprint: await fingerprint("alert", { kind, on }),
+      limit: () => inboxLimit(userId, "alerts", clock),
+    },
+    async (tx, changedAt) => {
+      // Database defaults supply the other choices on the first write.
+      const update = { [columns[kind]]: on, changedAt };
+      await tx.inboxState.upsert({ where: { userId }, create: { userId, ...update }, update });
+      return { result: { on } };
+    },
+    clock,
+  );
 }

@@ -11,7 +11,7 @@ import {
 
 function read(raw: string | undefined) {
   const lines: string[] = [];
-  return { settings: readFeedPublic(raw, (line) => lines.push(line)), lines };
+  return { settings: readFeedPublic(raw, line => lines.push(line)), lines };
 }
 
 describe("FEED_PUBLIC", () => {
@@ -42,9 +42,7 @@ describe("FEED_PUBLIC", () => {
   });
 
   it("a bad or missing setting falls to its safe side alone, and the line names it and not its value", () => {
-    const { settings, lines } = read(
-      JSON.stringify({ learned: "yes", teenPersonal: true, windowDays: 4321 }),
-    );
+    const { settings, lines } = read(JSON.stringify({ learned: "yes", teenPersonal: true, windowDays: 4321 }));
 
     expect(settings).toEqual({ learned: false, teenPersonal: true, windowDays: 7 });
     expect(lines).toEqual([
@@ -57,14 +55,12 @@ describe("FEED_PUBLIC", () => {
 
   it("windowDays must be a whole number of days from 1 to 365", () => {
     for (const bad of [0, -1, 1.5, 366, "30", null]) {
-      expect(
-        read(JSON.stringify({ learned: true, teenPersonal: false, windowDays: bad })).settings.windowDays,
-      ).toBe(7);
+      expect(read(JSON.stringify({ learned: true, teenPersonal: false, windowDays: bad })).settings.windowDays).toBe(7);
     }
     for (const good of [1, 365]) {
-      expect(
-        read(JSON.stringify({ learned: true, teenPersonal: false, windowDays: good })).settings.windowDays,
-      ).toBe(good);
+      expect(read(JSON.stringify({ learned: true, teenPersonal: false, windowDays: good })).settings.windowDays).toBe(
+        good,
+      );
     }
   });
 });
@@ -129,9 +125,7 @@ describe("who is asking, from the browser and the account", () => {
 
   it("Learn from what I do off, or an account locked off (under 18, or of unknown age), is the crowd", async () => {
     expect(await askingOf(ON, { userId: "user-1", consented: true }, learning("off"))).toEqual(CROWD);
-    expect(await askingOf(ON, { userId: "user-1", consented: true }, learning("locked", false))).toEqual(
-      CROWD,
-    );
+    expect(await askingOf(ON, { userId: "user-1", consented: true }, learning("locked", false))).toEqual(CROWD);
   });
 
   it("a teen with a parent's yes is the full viewer only while teenPersonal is on", async () => {
@@ -140,11 +134,7 @@ describe("who is asking, from the browser and the account", () => {
       id: "teen-1",
     });
     expect(
-      await askingOf(
-        { ...ON, teenPersonal: false },
-        { userId: "teen-1", consented: true },
-        learning("on", false),
-      ),
+      await askingOf({ ...ON, teenPersonal: false }, { userId: "teen-1", consented: true }, learning("on", false)),
     ).toEqual(CROWD);
     // Learn from what I do off is the crowd for a teen with a yes too.
     expect(await askingOf(ON, { userId: "teen-1", consented: true }, learning("off", false))).toEqual(CROWD);
@@ -154,15 +144,14 @@ describe("who is asking, from the browser and the account", () => {
     reads.length = 0;
     expect(await askingOf(ON, { userId: "user-1", consented: false }, learning("on"))).toEqual(CROWD);
     expect(await askingOf(ON, { userId: null, consented: true }, learning("on"))).toEqual(CROWD);
-    expect(
-      await askingOf({ ...ON, learned: false }, { userId: "user-1", consented: true }, learning("on")),
-    ).toEqual(CROWD);
+    expect(await askingOf({ ...ON, learned: false }, { userId: "user-1", consented: true }, learning("on"))).toEqual(
+      CROWD,
+    );
     expect(reads).toEqual([]);
   });
 
   it("an account that cannot be read is the crowd", async () => {
-    const broken = (): Promise<{ learning: "on"; adult: boolean }> =>
-      Promise.reject(new Error("no database"));
+    const broken = (): Promise<{ learning: "on"; adult: boolean }> => Promise.reject(new Error("no database"));
     expect(await askingOf(ON, { userId: "user-1", consented: true }, broken)).toEqual(CROWD);
   });
 });

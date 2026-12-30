@@ -63,11 +63,13 @@
   /** The field after this one in its card or page, else the next control there (the main button). */
   function after(from: Field): HTMLElement | null {
     const where = from.closest("dialog") ?? document;
-    const all = [...where.querySelectorAll<HTMLElement>("input:not([type=hidden]):not([disabled]), textarea:not([disabled]), button:not([disabled]), a[href]")].filter(
-      (one) => !host?.contains(one) && isShown(one, { visibility: true }),
-    );
+    const all = [
+      ...where.querySelectorAll<HTMLElement>(
+        "input:not([type=hidden]):not([disabled]), textarea:not([disabled]), button:not([disabled]), a[href]",
+      ),
+    ].filter(one => !host?.contains(one) && isShown(one, { visibility: true }));
     const rest = all.slice(all.indexOf(from) + 1);
-    return rest.find((one) => one.matches("input, textarea, .rk-pick")) ?? rest[0] ?? null;
+    return rest.find(one => one.matches("input, textarea, .rk-pick")) ?? rest[0] ?? null;
   }
 
   function putAway(then: "field" | "next"): void {
@@ -104,8 +106,17 @@
 
   const name = (key: Key) =>
     "type" in key
-      ? capitals ? key.type.toUpperCase() : key.type
-      : { shift: words.keyboard.letters, numbers: words.keyboard.numbers, letters: words.keyboard.letters, space: words.keyboard.space, delete: words.keyboard.delete, done: words.keyboard.done }[key.job];
+      ? capitals
+        ? key.type.toUpperCase()
+        : key.type
+      : {
+          shift: words.keyboard.letters,
+          numbers: words.keyboard.numbers,
+          letters: words.keyboard.letters,
+          space: words.keyboard.space,
+          delete: words.keyboard.delete,
+          done: words.keyboard.done,
+        }[key.job];
 
   const me = Symbol("keyboard");
   $effect(() => {
@@ -180,7 +191,7 @@
   aria-label={words.keyboard.label}
   data-pad-scope={open ? "" : undefined}
   data-state={!open ? "closed" : numbers || layout === "numbers" ? "numbers" : "letters"}
-  onkeydown={(event) => {
+  onkeydown={event => {
     if (event.key !== "Escape" || !open) return;
     event.preventDefault();
     event.stopPropagation();
@@ -189,55 +200,194 @@
 >
   {#if open}
     <div class="keys">
-    <p class="hints" aria-hidden="true">
-      <span><svg class="pic" viewBox="0 0 32 32"><circle class="off" cx="16" cy="6.5" r="4.3" /><circle class="lit" cx="16" cy="25.5" r="5.6" /><circle class="off" cx="6.5" cy="16" r="4.3" /><circle class="off" cx="25.5" cy="16" r="4.3" /></svg>{words.keyboard.type}</span>
-      <span><svg class="pic" viewBox="0 0 32 32"><circle class="off" cx="16" cy="6.5" r="4.3" /><circle class="off" cx="16" cy="25.5" r="4.3" /><circle class="lit" cx="6.5" cy="16" r="5.6" /><circle class="off" cx="25.5" cy="16" r="4.3" /></svg>{words.keyboard.delete}</span>
-      <span><svg class="pic" viewBox="0 0 32 32"><rect class="line" x="4" y="7" width="24" height="18" rx="9" /><path class="line" d="M11 13h10M11 16h10M11 19h10" /></svg>{words.keyboard.done}</span>
-      <span><svg class="pic" viewBox="0 0 32 32"><path class="lit" d="M12 2.5h8v9.5h9.5v8H20v9.5h-8V20H2.5v-8H12z" /><path class="arrow" d="M16 5.5l2.6 3.6h-5.2zM16 26.5l2.6-3.6h-5.2zM5.5 16l3.6-2.6v5.2zM26.5 16l-3.6-2.6v5.2z" /></svg>{words.keyboard.move}</span>
-    </p>
-    {#each rows as row, at (at)}
-      <div class="r">
-        {#each row as key, i (i)}
-          <button
-            class="k"
-            class:job={"job" in key}
-            class:ok={"job" in key && key.job === "done"}
-            class:space={"job" in key && key.job === "space"}
-            class:on={"job" in key && key.job === "shift" && capitals}
-            type="button"
-            class:del={"job" in key && key.job === "delete"}
-            aria-label={"job" in key && key.job === "shift" ? words.keyboard.shift : "job" in key && key.job === "delete" ? words.keyboard.delete : undefined}
-            aria-pressed={"job" in key && key.job === "shift" ? capitals : undefined}
-            data-job={"job" in key ? key.job : undefined}
-            onclick={() => void press(key)}
-          >
-            {#if "job" in key && key.job === "delete"}<Icon name="del" size="small" />{/if}<span class="word">{name(key)}</span>
-          </button>
-        {/each}
-      </div>
-    {/each}
+      <p class="hints" aria-hidden="true">
+        <span>
+          <svg class="pic" viewBox="0 0 32 32">
+            <circle class="off" cx="16" cy="6.5" r="4.3" /><circle class="lit" cx="16" cy="25.5" r="5.6" /><circle
+              class="off"
+              cx="6.5"
+              cy="16"
+              r="4.3"
+            /><circle class="off" cx="25.5" cy="16" r="4.3" />
+          </svg>{words.keyboard.type}
+        </span>
+        <span>
+          <svg class="pic" viewBox="0 0 32 32">
+            <circle class="off" cx="16" cy="6.5" r="4.3" /><circle class="off" cx="16" cy="25.5" r="4.3" /><circle
+              class="lit"
+              cx="6.5"
+              cy="16"
+              r="5.6"
+            /><circle class="off" cx="25.5" cy="16" r="4.3" />
+          </svg>{words.keyboard.delete}
+        </span>
+        <span>
+          <svg class="pic" viewBox="0 0 32 32">
+            <rect class="line" x="4" y="7" width="24" height="18" rx="9" /><path
+              class="line"
+              d="M11 13h10M11 16h10M11 19h10"
+            />
+          </svg>{words.keyboard.done}
+        </span>
+        <span>
+          <svg class="pic" viewBox="0 0 32 32">
+            <path class="lit" d="M12 2.5h8v9.5h9.5v8H20v9.5h-8V20H2.5v-8H12z" /><path
+              class="arrow"
+              d="M16 5.5l2.6 3.6h-5.2zM16 26.5l2.6-3.6h-5.2zM5.5 16l3.6-2.6v5.2zM26.5 16l-3.6-2.6v5.2z"
+            />
+          </svg>{words.keyboard.move}
+        </span>
+      </p>
+      {#each rows as row, at (at)}
+        <div class="r">
+          {#each row as key, i (i)}
+            <button
+              class="k"
+              class:job={"job" in key}
+              class:ok={"job" in key && key.job === "done"}
+              class:space={"job" in key && key.job === "space"}
+              class:on={"job" in key && key.job === "shift" && capitals}
+              type="button"
+              class:del={"job" in key && key.job === "delete"}
+              aria-label={"job" in key && key.job === "shift"
+                ? words.keyboard.shift
+                : "job" in key && key.job === "delete"
+                  ? words.keyboard.delete
+                  : undefined}
+              aria-pressed={"job" in key && key.job === "shift" ? capitals : undefined}
+              data-job={"job" in key ? key.job : undefined}
+              onclick={() => void press(key)}
+            >
+              {#if "job" in key && key.job === "delete"}<Icon name="del" size="small" />{/if}<span class="word">
+                {name(key)}
+              </span>
+            </button>
+          {/each}
+        </div>
+      {/each}
     </div>
   {/if}
 </div>
 
 <style>
-  .host { position: fixed; inset: auto 0 0 0; width: 100%; max-width: none; margin: 0; padding: 0; border: 0; background: none; overflow: visible; }
-  .keys { display: grid; gap: var(--space-2); padding: var(--space-3) var(--space-3) var(--space-4); background: var(--keys-bg); }
-  .hints { display: flex; justify-content: center; flex-wrap: wrap; gap: var(--space-1) var(--space-3); margin: 0; color: var(--chalk); font: var(--weight-strong) var(--text-xs) / 1 var(--font-text); }
-  .hints span { display: inline-flex; align-items: center; gap: var(--space-2); }
-  .pic { width: var(--hint-key); height: var(--hint-key); }
-  .lit { fill: var(--chalk); }
-  .off { fill: none; stroke: var(--chalk); stroke-opacity: 0.55; stroke-width: 1.6; }
-  .line { fill: none; stroke: var(--chalk); stroke-width: 1.7; stroke-linecap: round; }
-  .arrow { fill: var(--felt-deep); }
-  .r { display: flex; gap: var(--space-2); }
-  .k { flex: 1 1 0; display: inline-flex; align-items: center; justify-content: center; gap: var(--space-1); min-width: 0; min-height: var(--key-height); padding: 0; border: 0; border-radius: var(--radius-chip); background: var(--key); color: var(--chalk); font: var(--weight-strong) var(--text-lg) / 1 var(--font-text); cursor: pointer; }
-  .job { flex-grow: 1.6; min-width: min-content; font-size: var(--text-sm); }
-  .job:not(:lang(en)) { padding: 0 var(--space-1); }
-  .space { flex-grow: 5; }
-  .ok, .on { background: var(--key-on); }
+  .host {
+    position: fixed;
+    inset: auto 0 0 0;
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    overflow: visible;
+  }
+  .keys {
+    display: grid;
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-3) var(--space-4);
+    background: var(--keys-bg);
+  }
+  .hints {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-3);
+    margin: 0;
+    color: var(--chalk);
+    font: var(--weight-strong) var(--text-xs) / 1 var(--font-text);
+  }
+  .hints span {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .pic {
+    width: var(--hint-key);
+    height: var(--hint-key);
+  }
+  .lit {
+    fill: var(--chalk);
+  }
+  .off {
+    fill: none;
+    stroke: var(--chalk);
+    stroke-opacity: 0.55;
+    stroke-width: 1.6;
+  }
+  .line {
+    fill: none;
+    stroke: var(--chalk);
+    stroke-width: 1.7;
+    stroke-linecap: round;
+  }
+  .arrow {
+    fill: var(--felt-deep);
+  }
+  .r {
+    display: flex;
+    gap: var(--space-2);
+  }
+  .k {
+    flex: 1 1 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-1);
+    min-width: 0;
+    min-height: var(--key-height);
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-chip);
+    background: var(--key);
+    color: var(--chalk);
+    font: var(--weight-strong) var(--text-lg) / 1 var(--font-text);
+    cursor: pointer;
+  }
+  .job {
+    flex-grow: 1.6;
+    min-width: min-content;
+    font-size: var(--text-sm);
+  }
+  .job:not(:lang(en)) {
+    padding: 0 var(--space-1);
+  }
+  .space {
+    flex-grow: 5;
+  }
+  .ok,
+  .on {
+    background: var(--key-on);
+  }
   /* Ten keys across leave Delete no room for its word on an upright phone: its picture says it, and its name is read. */
-  @media (max-width: 37.5rem) and (orientation: portrait) { .host[data-state="letters"] .del .word { display: none; } }
-  @media (orientation: landscape) { .host { left: 50%; right: auto; width: min(var(--keyboard-width), 100%); transform: translateX(-50%); } .keys { border-radius: var(--radius-card-phone); border-bottom-left-radius: var(--radius-none); border-bottom-right-radius: var(--radius-none); } }
-  @media (max-height: 31.25rem) and (orientation: landscape) { .keys { gap: var(--space-1); padding: var(--space-2); } .r { gap: var(--space-1); } .k { min-height: var(--key-height-sideways); font-size: var(--text-md); } }
+  @media (max-width: 37.5rem) and (orientation: portrait) {
+    .host[data-state="letters"] .del .word {
+      display: none;
+    }
+  }
+  @media (orientation: landscape) {
+    .host {
+      left: 50%;
+      right: auto;
+      width: min(var(--keyboard-width), 100%);
+      transform: translateX(-50%);
+    }
+    .keys {
+      border-radius: var(--radius-card-phone);
+      border-bottom-left-radius: var(--radius-none);
+      border-bottom-right-radius: var(--radius-none);
+    }
+  }
+  @media (max-height: 31.25rem) and (orientation: landscape) {
+    .keys {
+      gap: var(--space-1);
+      padding: var(--space-2);
+    }
+    .r {
+      gap: var(--space-1);
+    }
+    .k {
+      min-height: var(--key-height-sideways);
+      font-size: var(--text-md);
+    }
+  }
 </style>

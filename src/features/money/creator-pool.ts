@@ -11,7 +11,8 @@ export const POOL_PERCENTS: readonly number[] = [0, 5, 10, 15, 20];
 export const CLIP_PERCENTS: readonly number[] = [70, 50, 30];
 /** Whether someone may ask for this. */
 export const isPoolDeal = (wanted: { percent: unknown; clips: unknown }): wanted is PoolDeal =>
-  (POOL_PERCENTS as readonly unknown[]).includes(wanted.percent) && (CLIP_PERCENTS as readonly unknown[]).includes(wanted.clips);
+  (POOL_PERCENTS as readonly unknown[]).includes(wanted.percent) &&
+  (CLIP_PERCENTS as readonly unknown[]).includes(wanted.clips);
 
 /** A deal everyone agreed to. It is never edited: a change is a new one, from a later month. */
 export interface AgreedDeal extends PoolDeal {
@@ -21,12 +22,16 @@ export interface AgreedDeal extends PoolDeal {
 }
 /** What a studio gives in a month: the newest deal whose first month has come. Of two from one month the last one agreed to counts. Null when there never was one. */
 export function dealIn(month: Month, versions: readonly AgreedDeal[]): PoolDeal | null {
-  const newest = versions.filter(({ from }) => from <= month)
-    .sort((a, b) => a.from !== b.from ? (a.from < b.from ? 1 : -1) : b.at.getTime() - a.at.getTime() || (a.id < b.id ? 1 : -1))[0];
+  const newest = versions
+    .filter(({ from }) => from <= month)
+    .sort((a, b) =>
+      a.from !== b.from ? (a.from < b.from ? 1 : -1) : b.at.getTime() - a.at.getTime() || (a.id < b.id ? 1 : -1),
+    )[0];
   return newest ? { percent: newest.percent, clips: newest.clips } : null;
 }
 /** Whether this would change nothing. Off is off, however it would be split. */
-export const sameDeal = (now: PoolDeal | null, wanted: PoolDeal) => (now?.percent ?? 0) === wanted.percent && (!wanted.percent || now?.clips === wanted.clips);
+export const sameDeal = (now: PoolDeal | null, wanted: PoolDeal) =>
+  (now?.percent ?? 0) === wanted.percent && (!wanted.percent || now?.clips === wanted.clips);
 
 /** The asker can take the question back. Everyone else says yes or no. */
 const REPLIES = ["yes", "no", "take_back"] as const;
@@ -39,7 +44,11 @@ export const isPoolReply = (said: unknown): said is PoolReply => (REPLIES as rea
  * who shares is closing their account, so nobody can get their yes. `wait`: someone said no, and nobody is asked again before that day.
  * `today`: someone was asked today already and didn't answer.
  */
-export type PoolAskAnswer = { asked: string; agreed: boolean } | { problem: "missing" | "shares" | "same" | "leaving" | "today" } | { problem: "open"; id: string } | { problem: "wait"; from: Day };
+export type PoolAskAnswer =
+  | { asked: string; agreed: boolean }
+  | { problem: "missing" | "shares" | "same" | "leaving" | "today" }
+  | { problem: "open"; id: string }
+  | { problem: "wait"; from: Day };
 /** Where the question is after a press. `over`: it had ended. `stuck`: someone in it is closing their account. The last three change nothing. */
 export type PoolAskNow = "open" | "agreed" | "taken_back" | "missing" | "over" | "stuck";
 
@@ -97,7 +106,9 @@ export interface PoolPage extends StudioPool {
 }
 export interface PoolsOnMoney {
   asks: { id: string; asker: string | null; answer: "yes" | "no" | null }[];
-  own: (Pick<StudioPool, "now" | "next" | "from" | "ended"> & {
-    games: (Omit<PoolGame, "creators" | "clips" | "streams"> & { creators: number })[];
-  }) | null;
+  own:
+    | (Pick<StudioPool, "now" | "next" | "from" | "ended"> & {
+        games: (Omit<PoolGame, "creators" | "clips" | "streams"> & { creators: number })[];
+      })
+    | null;
 }

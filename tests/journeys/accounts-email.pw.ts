@@ -8,10 +8,13 @@ import { words as emailWords } from "../../src/lib/words/email/en.ts";
 import { words as newsWords } from "../../src/lib/words/playernews/en.ts";
 
 // Joining, signing in and the rest with an email address and no phone number.
-const w = words.gettingIn, by = emailWords.gettingIn, mail = emailWords.settings;
+const w = words.gettingIn,
+  by = emailWords.gettingIn,
+  mail = emailWords.settings;
 /** A box by its label, which can also hold a Show button, a count or what is wrong. */
 const field = (page: Page, name: string) => page.getByLabel(name).and(page.locator("input"));
-const byEmail = (page: Page) => page.getByRole("group", { name: emailWords.way }).getByRole("button", { name: emailWords.ways.email }).click();
+const byEmail = (page: Page) =>
+  page.getByRole("group", { name: emailWords.way }).getByRole("button", { name: emailWords.ways.email }).click();
 /** A made-up inbox no other journey running now can have: `phone` is this journey's own. */
 const inboxFor = (phone: string, name: string) => `${name}${phone.slice(1)}@example.com`;
 async function pick(page: Page, label: string | RegExp, choice: string) {
@@ -20,10 +23,14 @@ async function pick(page: Page, label: string | RegExp, choice: string) {
   await page.locator(".choice").filter({ hasText: choice }).first().click();
 }
 
-test("a teen joins with an email, asks a parent by email, forgets the password and signs back in", async ({ page, baseURL }, info) => {
+test("a teen joins with an email, asks a parent by email, forgets the password and signs back in", async ({
+  page,
+  baseURL,
+}, info) => {
   const { db, phone, readCode, text, button, state, cleanup } = accountFixture(page, info, "616");
   await page.setExtraHTTPHeaders({ "cf-connecting-ip": "203.0.113." + Number(phone.slice(-2)) });
-  const email = inboxFor(phone, "river"), parent = inboxFor(phone, "parent");
+  const email = inboxFor(phone, "river"),
+    parent = inboxFor(phone, "parent");
   try {
     await openApp(page, "/sign-up?next=%2Ffeed");
     await byEmail(page);
@@ -58,7 +65,12 @@ test("a teen joins with an email, asks a parent by email, forgets the password a
     await expect.poll(async () => (await text(parent))?.body).toContain(baseURL + "/parent/");
     await button(w.games).click();
     await expect(page).toHaveURL(/\/feed$/);
-    expect(await db.user.findUniqueOrThrow({ where: { email } })).toMatchObject({ phoneNumber: null, emailVerified: true, countryCode: "US", regionCode: "TX" });
+    expect(await db.user.findUniqueOrThrow({ where: { email } })).toMatchObject({
+      phoneNumber: null,
+      emailVerified: true,
+      countryCode: "US",
+      regionCode: "TX",
+    });
 
     await page.context().clearCookies();
     await openApp(page, "/sign-in?next=%2Ffeed");
@@ -88,7 +100,9 @@ test("someone with a phone number adds an email in Settings, then signs in with 
   // Five changes an hour come from one place, so each browser is somewhere else.
   await page.setExtraHTTPHeaders({ "cf-connecting-ip": "203.0.113." + (100 + Number(phone.slice(-2))) });
   const email = inboxFor(phone, "dana");
-  const row = page.locator("dialog[open] button.row").filter({ hasText: words.field.email, hasNotText: newsWords.title });
+  const row = page
+    .locator("dialog[open] button.row")
+    .filter({ hasText: words.field.email, hasNotText: newsWords.title });
   try {
     await openApp(page, "/settings");
     await expect(row).toContainText(words.settings.add);
@@ -114,8 +128,14 @@ test("someone with a phone number adds an email in Settings, then signs in with 
     await field(page, w.password).fill(password);
     await button(w.signIn).click();
     await expect(page).toHaveURL(/\/feed$/);
-    expect(await db.user.findUniqueOrThrow({ where: { id } })).toMatchObject({ phoneNumber: phone, email, emailVerified: true });
-  } finally { await finish(); }
+    expect(await db.user.findUniqueOrThrow({ where: { id } })).toMatchObject({
+      phoneNumber: phone,
+      email,
+      emailVerified: true,
+    });
+  } finally {
+    await finish();
+  }
 });
 
 test("a closed country takes an email to tell, and China points to email", async ({ page }, info) => {
@@ -185,7 +205,11 @@ test("an adult in Australia joins with an email, and someone of 17 can't", async
     await expect(page.getByRole("dialog").getByRole("button", { name: w.country + ", Australia" })).toBeVisible();
     await button(w.done).click();
     await expect(page).toHaveURL(/\/feed$/);
-    expect(await db.user.findUniqueOrThrow({ where: { email } })).toMatchObject({ phoneNumber: null, countryCode: "AU", regionCode: null });
+    expect(await db.user.findUniqueOrThrow({ where: { email } })).toMatchObject({
+      phoneNumber: null,
+      countryCode: "AU",
+      regionCode: null,
+    });
   } finally {
     await db.makerPage.deleteMany({ where: { user: { email } } });
     await db.user.deleteMany({ where: { email } });

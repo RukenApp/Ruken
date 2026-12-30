@@ -11,7 +11,10 @@ import { waitForState } from "../support/wait.ts";
 const NOW = COVERED_SINCE === null ? "v2" : "v3";
 const saved = (choices: string) => new RegExp(`^${NOW}\\.\\d{4}-\\d{2}-\\d{2}\\.${choices}$`);
 
-test("the first-visit cookie notice saves choices, preserves focus across What always stays, and gates telemetry", async ({ page, context }) => {
+test("the first-visit cookie notice saves choices, preserves focus across What always stays, and gates telemetry", async ({
+  page,
+  context,
+}) => {
   const sent = await catchPostHog(context);
   await plugInPad(page);
   await openApp(page, "/feed", "unset");
@@ -29,7 +32,9 @@ test("the first-visit cookie notice saves choices, preserves focus across What a
   await button(words.language.button + " " + words.language.name).click();
   await page.getByRole("button", { name: words.language.name, exact: true }).click();
   // WebKit tells the context about a cookie the page set a moment after it is set, so reads after a save wait for it.
-  await expect.poll(async () => (await context.cookies()).find((cookie) => cookie.name === "rk_lang")?.value).toBe(words.locale);
+  await expect
+    .poll(async () => (await context.cookies()).find(cookie => cookie.name === "rk_lang")?.value)
+    .toBe(words.locale);
   await switches.last().click();
   await button(words.cookies.keep).press("Enter");
   await waitForState(notice, "keep");
@@ -46,7 +51,9 @@ test("the first-visit cookie notice saves choices, preserves focus across What a
   await page.keyboard.press("Enter");
   await expect(root).toHaveAttribute("data-consent-notice", "closed");
   await expect(page.locator("[data-page] .content :focus")).toHaveCount(1);
-  await expect.poll(async () => (await context.cookies()).find((cookie) => cookie.name === "rk_consent")?.value).toMatch(saved("01"));
+  await expect
+    .poll(async () => (await context.cookies()).find(cookie => cookie.name === "rk_consent")?.value)
+    .toMatch(saved("01"));
   await expect(root).toHaveAttribute("data-analytics", "on");
   await expect(root).toHaveAttribute("data-errors", "off");
   await page.reload();
@@ -74,10 +81,12 @@ test("Save replaces V1 HttpOnly consent and keeps both services on across reload
   await notice.getByRole("switch").last().click();
   await notice.getByRole("button", { name: words.cookies.save, exact: true }).click();
   await expect(root).toHaveAttribute("data-consent-notice", "closed");
-  await expect.poll(async () => (await context.cookies()).find((cookie) => cookie.name === "rk_consent")).toMatchObject({
-    value: expect.stringMatching(saved("11")),
-    httpOnly: false,
-  });
+  await expect
+    .poll(async () => (await context.cookies()).find(cookie => cookie.name === "rk_consent"))
+    .toMatchObject({
+      value: expect.stringMatching(saved("11")),
+      httpOnly: false,
+    });
   await expect(root).toHaveAttribute("data-analytics", "on");
   await expect(root).toHaveAttribute("data-errors", "on");
   await page.reload();
@@ -92,23 +101,36 @@ test("a direct Cookies visit can replace V1 HttpOnly consent", async ({ page, co
   await page.getByRole("switch", { name: new RegExp(legal.cookiePage.breaks.title) }).click();
   await waitForState(page.getByRole("group", { name: legal.cookiePage.choices.title }), "done");
   await expect(page.getByRole("status").getByText(legal.cookiePage.saved)).toBeVisible();
-  await expect.poll(async () => (await context.cookies()).find((cookie) => cookie.name === "rk_consent")).toMatchObject({
-    value: expect.stringMatching(saved("10")),
-    httpOnly: false,
-  });
+  await expect
+    .poll(async () => (await context.cookies()).find(cookie => cookie.name === "rk_consent"))
+    .toMatchObject({
+      value: expect.stringMatching(saved("10")),
+      httpOnly: false,
+    });
 });
 
-test("a browser that keeps no cookies is told so, starts nothing, and Save works once it keeps them", async ({ page, context }) => {
+test("a browser that keeps no cookies is told so, starts nothing, and Save works once it keeps them", async ({
+  page,
+  context,
+}) => {
   const sent = await catchPostHog(context);
   // What a browser does with its cookies blocked: a write is dropped without a word.
   await page.addInitScript(() => {
     const own = Object.getOwnPropertyDescriptor(Document.prototype, "cookie")!;
-    Object.defineProperty(document, "cookie", { configurable: true, get: () => own.get!.call(document) as string, set: () => undefined });
+    Object.defineProperty(document, "cookie", {
+      configurable: true,
+      get: () => own.get!.call(document) as string,
+      set: () => undefined,
+    });
   });
-  const keep = () => page.evaluate(() => { Reflect.deleteProperty(document, "cookie"); });
-  const record = async () => (await context.cookies()).find((cookie) => cookie.name === "rk_consent")?.value;
+  const keep = () =>
+    page.evaluate(() => {
+      Reflect.deleteProperty(document, "cookie");
+    });
+  const record = async () => (await context.cookies()).find(cookie => cookie.name === "rk_consent")?.value;
   await openApp(page, "/feed", "unset");
-  const root = pageRoot(page), notice = page.locator(".notice");
+  const root = pageRoot(page),
+    notice = page.locator(".notice");
   await waitForState(notice, "choices");
   await notice.getByRole("switch").last().click();
   await notice.getByRole("button", { name: words.cookies.save, exact: true }).click();
@@ -126,7 +148,8 @@ test("a browser that keeps no cookies is told so, starts nothing, and Save works
 
   // On Cookies the switch goes back to what is saved.
   await openApp(page, "/cookies", "preserve");
-  const choices = page.getByRole("group", { name: legal.cookiePage.choices.title }), likes = page.getByRole("switch", { name: new RegExp(legal.cookiePage.likes.title) });
+  const choices = page.getByRole("group", { name: legal.cookiePage.choices.title }),
+    likes = page.getByRole("switch", { name: new RegExp(legal.cookiePage.likes.title) });
   await expect(likes).toBeChecked();
   await likes.click();
   await waitForState(choices, "failed");
@@ -139,9 +162,13 @@ test("a browser that keeps no cookies is told so, starts nothing, and Save works
   await expect.poll(record).toMatch(saved("00"));
 });
 
-test("an older yes to Shows what people like is asked about once more when that switch speaks of games", async ({ page, context, baseURL }) => {
+test("an older yes to Shows what people like is asked about once more when that switch speaks of games", async ({
+  page,
+  context,
+  baseURL,
+}) => {
   await catchPostHog(context);
-  const record = async () => (await context.cookies()).find((cookie) => cookie.name === "rk_consent")?.value;
+  const record = async () => (await context.cookies()).find(cookie => cookie.name === "rk_consent")?.value;
   await context.addCookies([{ name: "rk_consent", value: "v2.2026-12-12.01", url: baseURL! }]);
   // On Cookies nothing covers the page, and a change to the other switch isn't an answer to this one.
   await openApp(page, "/cookies", "preserve");
@@ -196,15 +223,20 @@ test("only page visits with stale consent expire the cookie", async ({ request }
   }
 });
 
-test("on a public page the notice waits in the corner while the page stays open to read and press", async ({ page, context }) => {
+test("on a public page the notice waits in the corner while the page stays open to read and press", async ({
+  page,
+  context,
+}) => {
   const sent = await catchPostHog(context);
   await plugInPad(page);
   await openApp(page, "/", "unset");
-  const root = pageRoot(page), notice = page.locator(".notice");
+  const root = pageRoot(page),
+    notice = page.locator(".notice");
   const button = (name: string) => notice.getByRole("button", { name, exact: true });
   await waitForState(notice, "choices");
   await expect(page.locator(".dim")).toHaveCount(0);
-  const { width, height } = page.viewportSize()!, box = (await notice.boundingBox())!;
+  const { width, height } = page.viewportSize()!,
+    box = (await notice.boundingBox())!;
   expect(box.width).toBeLessThanOrEqual(420);
   if (height > width) expect(box.height).toBeLessThanOrEqual(height * 0.6);
   expect(box.y + box.height).toBeLessThanOrEqual(height);
@@ -212,9 +244,15 @@ test("on a public page the notice waits in the corner while the page stays open 
   await expect(page.getByRole("heading", { level: 1 })).toBeInViewport({ ratio: 1 });
   // On a computer Play, the page's main button, is clear of the card, down to a small laptop's window.
   if (width >= 1000) {
-    for (const size of [{ width: 1024, height: 640 }, { width: 1280, height: 633 }, { width: 1440, height: 780 }, { width, height }]) {
+    for (const size of [
+      { width: 1024, height: 640 },
+      { width: 1280, height: 633 },
+      { width: 1440, height: 780 },
+      { width, height },
+    ]) {
       await page.setViewportSize(size);
-      const play = (await page.locator("[data-pick]").getByRole("link").boundingBox())!, card = (await notice.boundingBox())!;
+      const play = (await page.locator("[data-pick]").getByRole("link").boundingBox())!,
+        card = (await notice.boundingBox())!;
       expect(play.y + play.height, JSON.stringify(size)).toBeLessThanOrEqual(size.height);
       expect(card.x + card.width, JSON.stringify(size)).toBeLessThanOrEqual(play.x);
     }
@@ -232,7 +270,8 @@ test("on a public page the notice waits in the corner while the page stays open 
   // Every link of the foot can be scrolled out from under the card, and a press reaches it.
   for (const link of await page.locator("footer").getByRole("link").all()) {
     await link.focus();
-    const at = (await link.boundingBox())!, card = (await notice.boundingBox())!;
+    const at = (await link.boundingBox())!,
+      card = (await notice.boundingBox())!;
     expect(at.y + at.height <= card.y || at.x + at.width <= card.x).toBe(true);
   }
   await page.locator("footer").getByRole("link", { name: "Terms" }).click();
@@ -243,6 +282,8 @@ test("on a public page the notice waits in the corner while the page stays open 
   await notice.getByRole("switch").last().click();
   await button(words.cookies.save).click();
   await expect(root).toHaveAttribute("data-consent-notice", "closed");
-  await expect.poll(async () => (await context.cookies()).find((cookie) => cookie.name === "rk_consent")?.value).toMatch(saved("01"));
+  await expect
+    .poll(async () => (await context.cookies()).find(cookie => cookie.name === "rk_consent")?.value)
+    .toMatch(saved("01"));
   await expect(root).toHaveAttribute("data-analytics", "on");
 });

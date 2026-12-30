@@ -6,7 +6,8 @@ export const outsideRepo = "preview-maker/star-quest";
 const missingRepo = "preview-maker/unfinished";
 const games = [sampleRepo, outsideRepo, missingRepo];
 export const previewConnection = {
-  installationId: 1n, accountLogin: "preview-maker",
+  installationId: 1n,
+  accountLogin: "preview-maker",
   repositories: games.map(fullName => ({ fullName, defaultBranch: "main" })),
 };
 
@@ -25,8 +26,14 @@ function archive(repo: string) {
   write(124, bytes.length.toString(8).padStart(11, "0"));
   write(148, "        0");
   write(257, "ustar");
-  write(148, header.reduce((sum, n) => sum + n, 0).toString(8).padStart(6, "0") + "\0 ");
-  const end = new Uint8Array(1024 + (512 - bytes.length % 512) % 512);
+  write(
+    148,
+    header
+      .reduce((sum, n) => sum + n, 0)
+      .toString(8)
+      .padStart(6, "0") + "\0 ",
+  );
+  const end = new Uint8Array(1024 + ((512 - (bytes.length % 512)) % 512));
   return new Blob([header, bytes, end]).stream().pipeThrough(new CompressionStream("gzip"));
 }
 
@@ -37,13 +44,23 @@ export function fakeGitHub(): GitHub & GitHubConnect {
       if (code !== "preview") throw new Error("Invalid preview code");
       return [previewConnection];
     },
-    async installationOf(repo) { return games.includes(repo) ? previewConnection.installationId : null; },
-    async branchesOf(repo) { return games.includes(repo) ? ["main"] : []; },
+    async installationOf(repo) {
+      return games.includes(repo) ? previewConnection.installationId : null;
+    },
+    async branchesOf(repo) {
+      return games.includes(repo) ? ["main"] : [];
+    },
     async commitOf(repo, branch) {
       if (!games.includes(repo) || (branch && branch !== "main")) throw new Error("Unknown preview branch");
-      return { sha: (games.indexOf(repo) + 1).toString().repeat(40), title: "Faster loading and a new boss", at: "2026-12-01T17:00:00Z" };
+      return {
+        sha: (games.indexOf(repo) + 1).toString().repeat(40),
+        title: "Faster loading and a new boss",
+        at: "2026-12-01T17:00:00Z",
+      };
     },
-    async tarball(repo) { return archive(repo); },
+    async tarball(repo) {
+      return archive(repo);
+    },
   };
 }
 
@@ -51,7 +68,9 @@ export function fakeGitHub(): GitHub & GitHubConnect {
 function readSample() {
   try {
     const games = import.meta.glob<string>("../../../tests/support/sample-game/index.html", {
-      eager: true, query: "?raw", import: "default",
+      eager: true,
+      query: "?raw",
+      import: "default",
     });
     const kits = import.meta.glob<string>("../../../static/kit.js", { eager: true, query: "?raw", import: "default" });
     return { html: Object.values(games)[0]!, kit: Object.values(kits)[0]! };
@@ -62,4 +81,7 @@ function readSample() {
 }
 const sample = readSample();
 // The sample has the script line a maker writes. Previews and tests play this branch's kit, not the live one.
-const starCatch = sample.html.replace('<script src="https://ruken.io/kit.js"></script>', () => `<script>${sample.kit}</script>`);
+const starCatch = sample.html.replace(
+  '<script src="https://ruken.io/kit.js"></script>',
+  () => `<script>${sample.kit}</script>`,
+);

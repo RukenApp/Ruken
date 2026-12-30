@@ -13,5 +13,5 @@ export function sessionLabel(request: Request, place: { country: string | null; 
 
 export function sessionDetails(agent: string | null) {
   const match = /^(phone|tablet|computer)\|([A-Z0-9, ]*)$/.exec(agent ?? "");
-  return { device: match ? match[1] as Device : deviceOf(agent ?? ""), place: match?.[2] ?? "" };
+  return { device: match ? (match[1] as Device) : deviceOf(agent ?? ""), place: match?.[2] ?? "" };
 }

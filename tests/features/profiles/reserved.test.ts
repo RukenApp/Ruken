@@ -17,7 +17,14 @@ it("reserves held for both address types before its page exists, and staff for p
 });
 
 it("keeps icon and manifest addresses out of maker handles", () => {
-  for (const name of ["icon.svg", "icon.png", "icon-32.png", "apple-touch-icon.png", "favicon.ico", "site.webmanifest"]) {
+  for (const name of [
+    "icon.svg",
+    "icon.png",
+    "icon-32.png",
+    "apple-touch-icon.png",
+    "favicon.ico",
+    "site.webmanifest",
+  ]) {
     expect(RESERVED_HANDLES.has(name), name).toBe(true);
   }
 });

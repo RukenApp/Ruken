@@ -8,6 +8,7 @@ describe("chicagoStartOf", () => {
   });
 
   it("is nothing for a day there isn't", () => {
-    for (const day of ["", "2026-02-30", "2026-13-01", "26-01-01", "2026-01-01T00:00", "today"]) expect(chicagoStartOf(day), day).toBeNull();
+    for (const day of ["", "2026-02-30", "2026-13-01", "26-01-01", "2026-01-01T00:00", "today"])
+      expect(chicagoStartOf(day), day).toBeNull();
   });
 });

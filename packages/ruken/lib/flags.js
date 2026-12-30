@@ -5,7 +5,8 @@ import { Told } from "./told.js";
  * @param {string[]} args @param {Record<string, (value: string) => object>} flags @param {string} usage
  */
 export function answers(args, flags, usage) {
-  const json = {}, seen = new Set();
+  const json = {},
+    seen = new Set();
   for (let n = 0; n < args.length; n += 2) {
     const [flag = "", value] = args.slice(n, n + 2);
     const read = Object.hasOwn(flags, flag) && !seen.has(flag) ? flags[flag] : undefined;

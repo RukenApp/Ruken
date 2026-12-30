@@ -7,5 +7,7 @@
   const w = pickStudiosWords(getWords().locale);
 </script>
 
-<svelte:head><title>{data.invitation ? w.join.title(data.invitation.by, data.invitation.studio) : w.join.gone}</title></svelte:head>
+<svelte:head>
+  <title>{data.invitation ? w.join.title(data.invitation.by, data.invitation.studio) : w.join.gone}</title>
+</svelte:head>
 <JoinStudio invitation={data.invitation} />

@@ -17,13 +17,21 @@ export const PICTURE_MAX_BYTES = 5_000_000;
 function header(bytes: Uint8Array) {
   const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const size = bytes.length;
-  if (size >= 24 && v.getUint32(0) === 0x89504e47 && v.getUint32(4) === 0x0d0a1a0a &&
-    v.getUint32(8) === 13 && v.getUint32(12) === 0x49484452) {
+  if (
+    size >= 24 &&
+    v.getUint32(0) === 0x89504e47 &&
+    v.getUint32(4) === 0x0d0a1a0a &&
+    v.getUint32(8) === 13 &&
+    v.getUint32(12) === 0x49484452
+  ) {
     return { ext: "png", contentType: "image/png", width: v.getUint32(16), height: v.getUint32(20) };
   }
   if (size >= 4 && v.getUint16(0) === 0xffd8) {
     for (let at = 2; at + 4 <= size && bytes[at] === 255;) {
-      if (bytes[at + 1] === 255) { at++; continue; }
+      if (bytes[at + 1] === 255) {
+        at++;
+        continue;
+      }
       const marker = v.getUint8(at + 1);
       const length = v.getUint16(at + 2);
       if (length < 2 || at + 2 + length > size || marker === 0xda || marker === 0xd9) break;
@@ -59,8 +67,14 @@ export function pictureInfo(bytes: Uint8Array, banner = false) {
  * Every game picture and banner is stored here, cleaned of extra data first. Its size is read from the clean copy, where no
  * words are left to hold a false one. `insert` writes its row.
  */
-export async function storePicture<T>(files: FileStore, game: MakerGame, upload: Uint8Array, random: () => string,
-  insert: (stored: Omit<ReturnType<typeof pictureInfo>, "ext"> & { key: string; bytes: number }) => Promise<T>, banner = false) {
+export async function storePicture<T>(
+  files: FileStore,
+  game: MakerGame,
+  upload: Uint8Array,
+  random: () => string,
+  insert: (stored: Omit<ReturnType<typeof pictureInfo>, "ext"> & { key: string; bytes: number }) => Promise<T>,
+  banner = false,
+) {
   if (upload.length > PICTURE_MAX_BYTES) throw new GameError(w.largePicture(upload.length), 413);
   const bytes = cleanPicture(upload);
   if (!bytes) throw new GameError(w.picture);
@@ -75,19 +89,24 @@ export function picturesOf(files: FileStore, owner: MakerGame, clock: Clock = sy
     list: () => repo.forGame(owner.id).pictures(),
     async upload(request: Request) {
       const bytes = await uploadBytes(request, PICTURE_MAX_BYTES, w.largePicture);
-      return storePicture(files, owner, bytes, random, stored => repo.edit(owner, "pictures", clock, async (store, game) => {
-        const position = nextPosition(await store.pictures(), PICTURES_MOST, w.picturesFull);
-        return store.addPicture(game.state === "live", {
-          ...stored, position, alt: inEnglish.alt(game.heldAnswers?.name ?? game.name, position + 1),
-        });
-      }));
+      return storePicture(files, owner, bytes, random, stored =>
+        repo.edit(owner, "pictures", clock, async (store, game) => {
+          const position = nextPosition(await store.pictures(), PICTURES_MOST, w.picturesFull);
+          return store.addPicture(game.state === "live", {
+            ...stored,
+            position,
+            alt: inEnglish.alt(game.heldAnswers?.name ?? game.name, position + 1),
+          });
+        }),
+      );
     },
     async remove(key: string, undo?: Parameters<typeof keepForUndo>[0]) {
       const { game, item, held, unused } = await repo.edit(owner, "pictures", clock, async (store, game) => {
         const rows = await store.pictures();
         const held = isHeld(rows, key);
         mayTakeOut(game, !held);
-        if (!held && (game.state === "live" || game.state === "waiting") && rows.public.length <= 3) throw new GameError(w.keepPictures);
+        if (!held && (game.state === "live" || game.state === "waiting") && rows.public.length <= 3)
+          throw new GameError(w.keepPictures);
         const item = (held ? rows.held : rows.public).find(row => row.key === key)!;
         const unused = await store.removePicture(held, key);
         return { game, item, held, unused };

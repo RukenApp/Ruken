@@ -18,14 +18,21 @@ import type { PageServerLoad } from "./$types";
 export const load: PageServerLoad = async ({ locals, params, parent, request, cookies, url }) => {
   const { game, languages } = await parent();
   const adult = game.state === "ready" && game.age === "age_18";
-  const result = adult && locals.viewer && url.searchParams.has("checked") ? await checkResult(locals.viewer) : undefined;
-  const editor = game.state === "ready" && locals.viewer && url.searchParams.get("edit") === "1"
-    ? await themeEditor(params.slug, editsAs(locals.viewer), ownsAs(locals.viewer)) : null;
-  const first = async () => withBadges(await feedOf(locals.root).pageForSlug(params.slug, ...await feedViewer(locals)), locals);
+  const result =
+    adult && locals.viewer && url.searchParams.has("checked") ? await checkResult(locals.viewer) : undefined;
+  const editor =
+    game.state === "ready" && locals.viewer && url.searchParams.get("edit") === "1"
+      ? await themeEditor(params.slug, editsAs(locals.viewer), ownsAs(locals.viewer))
+      : null;
+  const first = async () =>
+    withBadges(await feedOf(locals.root).pageForSlug(params.slug, ...(await feedViewer(locals))), locals);
   const now = new Date(systemClock.epochMs());
   const soon = game.state === "ready" && !!game.released && game.released > now;
   // By a try link they can't use. Its card says the game isn't out, so an old address says nothing once it is.
-  const tried = url.searchParams.has("try") && game.state === "ready" && eligible({ state: "live", releasedAt: game.released }, now, locals.root.opensAt);
+  const tried =
+    url.searchParams.has("try") &&
+    game.state === "ready" &&
+    eligible({ state: "live", releasedAt: game.released }, now, locals.root.opensAt);
   const [look, behind, actions, reviews, talks, thread, noHelp, aiChecks, store] = await Promise.all([
     game.state === "ready" ? playtests(locals.root).viewOf(params.slug, locals.viewer) : null,
     game.state === "ready" && !editor && !adult ? first() : null,
@@ -35,11 +42,33 @@ export const load: PageServerLoad = async ({ locals, params, parent, request, co
     game.state === "ready" && !editor && locals.viewer ? openThreadId(locals.viewer, params.slug) : null,
     game.state === "ready" && !editor ? helpShut(locals.viewer, params.slug) : false,
     game.state === "ready" && !editor && locals.viewer ? checksMessages(locals.root.looker) : null,
-    game.state === "ready" && !editor ? storeSlot(tileOf, params.slug, game.maker, languages, { locals, request, cookies }) : null,
+    game.state === "ready" && !editor
+      ? storeSlot(tileOf, params.slug, game.maker, languages, { locals, request, cookies })
+      : null,
   ]);
   const unseenLabel = behind?.unseen ? pickSendWords(languages).yourTurn.unseenLabel : undefined;
   const asks = !!actions && !actions.own;
   const fans = game.state === "ready" && !editor && !soon && gate(locals.root, "/api/games/[slug]/fan-clips");
   const counts = deeperOpen(locals.root);
-  return { counts, by: counts ? handedOn(request.headers.get("referer"), url.origin) : null, ...(fans && { fans: params.slug }), openHelpThreadId: asks ? thread : null, noHelp, aiChecksHelp: asks ? aiChecks : null, editor, first: behind, unseenLabel, result, look, tried, soon, now, actions, reviews, talks, storeTile: store, staff: !!locals.viewer?.isStaff };
+  return {
+    counts,
+    by: counts ? handedOn(request.headers.get("referer"), url.origin) : null,
+    ...(fans && { fans: params.slug }),
+    openHelpThreadId: asks ? thread : null,
+    noHelp,
+    aiChecksHelp: asks ? aiChecks : null,
+    editor,
+    first: behind,
+    unseenLabel,
+    result,
+    look,
+    tried,
+    soon,
+    now,
+    actions,
+    reviews,
+    talks,
+    storeTile: store,
+    staff: !!locals.viewer?.isStaff,
+  };
 };

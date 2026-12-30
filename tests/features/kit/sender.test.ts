@@ -19,21 +19,57 @@ afterEach(() => {
 
 /** A play whose server gives these answers in turn, then 204, with everything it says counted. A wait ends when the test says so. */
 function open(...answers: (Response | null)[]) {
-  const sent: object[] = [], waits: number[] = [], gone: AbortSignal[] = [], person = { hidden: false, saysYes: true };
-  let go = () => {}, hide = () => {};
-  const page = { hidden: () => person.hidden, leaving(flush: () => void, signal: AbortSignal) { hide = flush; gone.push(signal); } };
-  const { say } = createReporter({ id: "play", token: "secret" }, () => {}, { stats: true, events: true, saysYes: () => person.saysYes }, {
-    send: async body => {
-      const { stats, events } = body as { stats: object; events: object };
-      expect(body).toEqual({ session: "play", token: "secret", kind: "signals", stats, events });
-      sent.push({ stats, events });
-      return answers.length ? answers.shift()! : kept();
+  const sent: object[] = [],
+    waits: number[] = [],
+    gone: AbortSignal[] = [],
+    person = { hidden: false, saysYes: true };
+  let go = () => {},
+    hide = () => {};
+  const page = {
+    hidden: () => person.hidden,
+    leaving(flush: () => void, signal: AbortSignal) {
+      hide = flush;
+      gone.push(signal);
     },
-    wait: ms => { waits.push(ms); return new Promise<void>(resolve => { go = resolve; }); },
-    load: async () => ({ ...sender, createSender: (play, kept, how) => sender.createSender(play, kept, how, page) }),
-  });
-  return { say, sent, waits, gone, person, async wait() { await settle(); go(); await settle(); },
-    async hide() { await settle(); person.hidden = true; hide(); await settle(); } };
+  };
+  const { say } = createReporter(
+    { id: "play", token: "secret" },
+    () => {},
+    { stats: true, events: true, saysYes: () => person.saysYes },
+    {
+      send: async body => {
+        const { stats, events } = body as { stats: object; events: object };
+        expect(body).toEqual({ session: "play", token: "secret", kind: "signals", stats, events });
+        sent.push({ stats, events });
+        return answers.length ? answers.shift()! : kept();
+      },
+      wait: ms => {
+        waits.push(ms);
+        return new Promise<void>(resolve => {
+          go = resolve;
+        });
+      },
+      load: async () => ({ ...sender, createSender: (play, kept, how) => sender.createSender(play, kept, how, page) }),
+    },
+  );
+  return {
+    say,
+    sent,
+    waits,
+    gone,
+    person,
+    async wait() {
+      await settle();
+      go();
+      await settle();
+    },
+    async hide() {
+      await settle();
+      person.hidden = true;
+      hide();
+      await settle();
+    },
+  };
 }
 
 it("gathers ten seconds of what a game says into one report, and sends nothing when it says nothing", async () => {
@@ -62,7 +98,10 @@ it("never sends an event again when its answer was lost, and always a stat", asy
     play.say("boss");
     await play.wait();
     expect(play.waits).toEqual([GATHER_MS, 2000]);
-    expect(play.sent).toEqual([{ stats: { score: [5, 5] }, events: { "level-done": 1 } }, { stats: { score: [3, 5] }, events: { boss: 1 } }]);
+    expect(play.sent).toEqual([
+      { stats: { score: [5, 5] }, events: { "level-done": 1 } },
+      { stats: { score: [3, 5] }, events: { boss: 1 } },
+    ]);
   }
 });
 
@@ -102,7 +141,10 @@ it("sends what is said once the page is hidden after a second, and gathers for t
   await play.hide();
   play.say("score", 2);
   await play.wait();
-  expect(play.sent).toEqual([{ stats: { score: [1, 1] }, events: {} }, { stats: { score: [2, 2] }, events: {} }]);
+  expect(play.sent).toEqual([
+    { stats: { score: [1, 1] }, events: {} },
+    { stats: { score: [2, 2] }, events: {} },
+  ]);
   play.person.hidden = false;
   play.say("score", 3);
   await play.wait();
@@ -141,18 +183,47 @@ it("sends no event once the person says no, also none that waited for the server
 
 /** A play whose sender doesn't come, until `comes` says it does. */
 function without() {
-  const sent: object[] = [], waits: number[] = [], state = { comes: false, asked: 0 };
+  const sent: object[] = [],
+    waits: number[] = [],
+    state = { comes: false, asked: 0 };
   let go = () => {};
-  const reporter = createReporter({ id: "play", token: "secret" }, () => {}, { stats: true, events: false }, {
-    send: async body => { sent.push(body); return kept(); },
-    wait: ms => { waits.push(ms); return new Promise<void>(resolve => { go = resolve; }); },
-    load: async () => {
-      state.asked++;
-      if (!state.comes) throw new Error("It didn't come");
-      return { ...sender, createSender: (play, kept, how) => sender.createSender(play, kept, how, { hidden: () => false, leaving() {} }) };
+  const reporter = createReporter(
+    { id: "play", token: "secret" },
+    () => {},
+    { stats: true, events: false },
+    {
+      send: async body => {
+        sent.push(body);
+        return kept();
+      },
+      wait: ms => {
+        waits.push(ms);
+        return new Promise<void>(resolve => {
+          go = resolve;
+        });
+      },
+      load: async () => {
+        state.asked++;
+        if (!state.comes) throw new Error("It didn't come");
+        return {
+          ...sender,
+          createSender: (play, kept, how) =>
+            sender.createSender(play, kept, how, { hidden: () => false, leaving() {} }),
+        };
+      },
     },
-  });
-  return { ...reporter, sent, waits, state, async wait() { await settle(); go(); await settle(); } };
+  );
+  return {
+    ...reporter,
+    sent,
+    waits,
+    state,
+    async wait() {
+      await settle();
+      go();
+      await settle();
+    },
+  };
 }
 
 it("keeps one report's worth while what sends it doesn't come, asks for it less and less often, and then sends that", async () => {
@@ -171,7 +242,10 @@ it("keeps one report's worth while what sends it doesn't come, asks for it less 
 
 it("stops asking for what sends it after a few tries, and once the game has closed", async () => {
   const play = without();
-  for (let i = 0; i < LOAD_TRIES * 2; i++) { play.say("score", i); await play.wait(); }
+  for (let i = 0; i < LOAD_TRIES * 2; i++) {
+    play.say("score", i);
+    await play.wait();
+  }
   expect([play.state.asked, play.waits]).toEqual([LOAD_TRIES, [2000, 4000, 8000, 16_000]]);
 
   const left = without();
@@ -212,28 +286,47 @@ it("stops for good once the play is over or isn't this person's", async () => {
 
 it("sends no more codes or times than the server takes, and keeps what waited longest", async () => {
   const play = open(busy());
-  for (let i = 0; i < 30; i++) { play.say("stat-" + i, i); play.say("event-" + i); }
+  for (let i = 0; i < 30; i++) {
+    play.say("stat-" + i, i);
+    play.say("event-" + i);
+  }
   for (let i = 0; i < TIMES_MAX + 5; i++) play.say("event-0");
   await play.wait();
   for (let i = 30; i < 60; i++) play.say("stat-" + i, i);
   play.say("stat-0", 100);
   await play.wait();
   const [first, second] = play.sent as { stats: object; events: Record<string, number> }[];
-  expect([Object.keys(first!.stats).length, Object.keys(first!.events).length, first!.events["event-0"]]).toEqual([20, 20, TIMES_MAX]);
+  expect([Object.keys(first!.stats).length, Object.keys(first!.events).length, first!.events["event-0"]]).toEqual([
+    20,
+    20,
+    TIMES_MAX,
+  ]);
   expect(second!.stats).toEqual({ ...first!.stats, "stat-0": [0, 100] });
 });
 
 it("sends only what this play may, which is nothing in a test play", async () => {
   const real = globalThis.document;
   let listens = 0;
-  const at = { hidden: false, addEventListener: () => { listens++; } };
+  const at = {
+    hidden: false,
+    addEventListener: () => {
+      listens++;
+    },
+  };
   Object.assign(globalThis, { document: at });
   try {
     const said = async (takes?: { stats: boolean; events: boolean; saysYes?: () => boolean }) => {
-      const sent: object[] = [], waits: (() => void)[] = [];
+      const sent: object[] = [],
+        waits: (() => void)[] = [];
       const reporter = createReporter({ id: "play", token: "secret" }, () => {}, takes, {
-        send: async body => { sent.push(body); return kept(); },
-        wait: () => new Promise<void>(resolve => { waits.push(resolve); }),
+        send: async body => {
+          sent.push(body);
+          return kept();
+        },
+        wait: () =>
+          new Promise<void>(resolve => {
+            waits.push(resolve);
+          }),
       });
       reporter.say("score", 1);
       reporter.say("level-done");
@@ -246,11 +339,17 @@ it("sends only what this play may, which is nothing in a test play", async () =>
     expect(await said()).toEqual([]);
     expect(await said({ stats: false, events: false })).toEqual([]);
     expect(listens).toBe(0);
-    expect(await said({ stats: true, events: false })).toMatchObject([{ kind: "signals", stats: { score: [1, 1] }, events: {} }]);
-    expect(await said({ stats: true, events: true })).toMatchObject([{ kind: "signals", stats: { score: [1, 1] }, events: { "level-done": 1 } }]);
+    expect(await said({ stats: true, events: false })).toMatchObject([
+      { kind: "signals", stats: { score: [1, 1] }, events: {} },
+    ]);
+    expect(await said({ stats: true, events: true })).toMatchObject([
+      { kind: "signals", stats: { score: [1, 1] }, events: { "level-done": 1 } },
+    ]);
     // They said no in another tab since the play began.
     const [body] = await said({ stats: true, events: true, saysYes: () => false });
     expect(body).toMatchObject({ kind: "signals", stats: { score: [1, 1] } });
     expect(body).toHaveProperty("events", {});
-  } finally { Object.assign(globalThis, { document: real }); }
+  } finally {
+    Object.assign(globalThis, { document: real });
+  }
 });

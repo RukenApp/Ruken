@@ -44,7 +44,8 @@ export function fitsText(text: string, wide = false): boolean {
  * wider encoding. A name that does gives a text no second part.
  */
 export function fitText(say: (name: string) => string, name: string, own = say("")): string {
-  const wide = gsmPlaces(own) === null, whole = say(name);
+  const wide = gsmPlaces(own) === null,
+    whole = say(name);
   if (fitsText(whole, wide)) return whole;
   // Cut by whole characters (an emoji is one), one at a time, because cutting can also remove the character that
   // forced the wider encoding, which raises the limit.

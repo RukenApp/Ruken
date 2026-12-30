@@ -9,9 +9,14 @@ import type { LedgerTx } from "./ledger.ts";
  * `settled`: a dispute that fits now though a fix settled it, so posting it could count its money twice.
  */
 export interface OddMoney {
-  id: string; what: "payment" | "refund" | "dispute"; why: "amount" | "clash" | "payment" | "settled"; cents: number; number: string;
+  id: string;
+  what: "payment" | "refund" | "dispute";
+  why: "amount" | "clash" | "payment" | "settled";
+  cents: number;
+  number: string;
   /** Only a dispute's: the provider's number of its payment, and how it stands. `open` is also one that was answered, as no money moves with that. */
-  paymentId?: string; state?: "open" | "won" | "lost";
+  paymentId?: string;
+  state?: "open" | "won" | "lost";
 }
 
 /**
@@ -27,5 +32,8 @@ export async function oddPosts(db: LedgerTx = prisma()): Promise<OddMoney[]> {
   const refunds = await db.$queryRaw<Row[]>(Prisma.sql`
     SELECT r."id", m."paymentId" AS "number", r."cents" FROM "MembershipRefund" r JOIN "MoneyIn" m ON m."kind" = 'membership' AND m."sourceId" = r."chargeId"
     WHERE m."cents" <> r."cents" AND NOT EXISTS (SELECT 1 FROM "JournalEntry" e WHERE e."idempotencyKey" = 'refund:' || r."id") ORDER BY r."at", r."id"`);
-  return [...payments.map(row => ({ ...row, what: "payment" as const, why: "clash" as const })), ...refunds.map(row => ({ ...row, what: "refund" as const, why: "amount" as const }))];
+  return [
+    ...payments.map(row => ({ ...row, what: "payment" as const, why: "clash" as const })),
+    ...refunds.map(row => ({ ...row, what: "refund" as const, why: "amount" as const })),
+  ];
 }

@@ -24,7 +24,7 @@ export const VERSIONS: readonly Version[] = [
 /** The versions an original of this size gets: 240 always, and each bigger one its short side reaches. */
 export function versionsFor(width: number, height: number): Version[] {
   const short = Math.min(width, height);
-  return VERSIONS.filter((version) => version.short === 240 || version.short <= short);
+  return VERSIONS.filter(version => version.short === 240 || version.short <= short);
 }
 
 // ffmpeg autorotates before filtering. Choose the axis from the displayed picture and round the other side to even.

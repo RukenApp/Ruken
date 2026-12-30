@@ -4,12 +4,22 @@ import { waitForState } from "../../support/wait.ts";
 import { checkPage } from "../inbox/check-page.ts";
 import { question } from "./help.ts";
 
-test("a playtest stops while its game is off Ruken, and goes on when the game is back", async ({ page, browser }, info) => {
+test("a playtest stops while its game is off Ruken, and goes on when the game is back", async ({
+  page,
+  browser,
+}, info) => {
   const friend = await browser.newPage({ ...info.project.use });
-  const { db, base: { gameId, userId }, finish } = await question(page, info, friend, ["766", "767"]);
-  const token = Buffer.from(crypto.getRandomValues(new Uint8Array(16))).toString("base64url"), at = new Date();
+  const {
+    db,
+    base: { gameId, userId },
+    finish,
+  } = await question(page, info, friend, ["766", "767"]);
+  const token = Buffer.from(crypto.getRandomValues(new Uint8Array(16))).toString("base64url"),
+    at = new Date();
   try {
-    const { slug } = await db.game.findUniqueOrThrow({ where: { id: gameId } }), room = page.locator("[data-playtesters]"), notes = friend.locator("[data-playtest]");
+    const { slug } = await db.game.findUniqueOrThrow({ where: { id: gameId } }),
+      room = page.locator("[data-playtesters]"),
+      notes = friend.locator("[data-playtest]");
     const press = async (what: string, yes: string) => {
       await page.getByRole("button", { name: what, exact: true }).click();
       await page.getByRole("dialog").getByRole("button", { name: yes, exact: true }).click();

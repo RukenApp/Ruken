@@ -7,7 +7,8 @@
   import { editPath, type Game } from "./rooms.ts";
   import RoomTop from "../shell/RoomTop.svelte";
   import "./studio.css";
-  let { game, report }: { game: Game; report: { fileCount: number; totalBytes: number; unlistedHosts: string[] } } = $props();
+  let { game, report }: { game: Game; report: { fileCount: number; totalBytes: number; unlistedHosts: string[] } } =
+    $props();
   const { rooms: r, checks, gameFiles: w } = pickMakerWords(getWords().locale);
   const found = $derived(report.unlistedHosts.length > 0);
 </script>
@@ -16,11 +17,14 @@
 <section id="autocheck" class="studio rk-solid" data-state={found ? "found" : "clean"}>
   <h1>{r.machine}</h1>
   <div class="panel sheet">
-    <div class="row"><b>{checks.files(report.fileCount, Math.ceil(report.totalBytes / 10000) / 100)}</b><Icon name="check" /></div>
+    <div class="row">
+      <b>{checks.files(report.fileCount, Math.ceil(report.totalBytes / 10000) / 100)}</b><Icon name="check" />
+    </div>
     {#if found}
       <h2>{w.unlisted}</h2>
       {#each report.unlistedHosts as host, i (host)}
-        <div class="row"><span>{host}</span>
+        <div class="row">
+          <span>{host}</span>
           <a href={resolve(editPath(game.slug, "files", "check") + "&host=" + i)}>{w.add}</a>
         </div>
       {/each}

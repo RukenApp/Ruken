@@ -19,7 +19,8 @@ const flags = {
 
 /** @param {string[]} args @param {import("../lib/types.js").Ctx} ctx */
 async function run(args, ctx) {
-  const [action = "", game, target, ...rest] = args, { usage } = words;
+  const [action = "", game, target, ...rest] = args,
+    { usage } = words;
   const path = `/api/v1/games/${segment(args.length === 1 ? action : game, usage)}/achievements`;
   if (args.length === 1) {
     const { achievements } = await askOrTell(ctx, "GET", path);
@@ -30,15 +31,20 @@ async function run(args, ctx) {
   if (!target?.trim()) throw new Told(usage);
   const one = path + "/" + segment(target, usage);
   let saved;
-  if (action === "add") saved = await askOrTell(ctx, "POST", path, { json: { ...answers(rest, flags, usage), name: target } });
-  else if (action === "change" && rest.length) saved = await askOrTell(ctx, "PATCH", one, { json: answers(rest, flags, usage) });
+  if (action === "add")
+    saved = await askOrTell(ctx, "POST", path, { json: { ...answers(rest, flags, usage), name: target } });
+  else if (action === "change" && rest.length)
+    saved = await askOrTell(ctx, "PATCH", one, { json: answers(rest, flags, usage) });
   else if (action === "send" && !rest.length) {
     // In a studio someone else may have written it, so what goes is what is shown here, and nothing that came after it.
-    const { achievements } = await askOrTell(ctx, "GET", path), award = achievements.find((/** @type {{ code: string }} */ { code }) => code === target);
+    const { achievements } = await askOrTell(ctx, "GET", path),
+      award = achievements.find((/** @type {{ code: string }} */ { code }) => code === target);
     if (!award) throw new Told(words.missing);
     const { name, how, secret } = award.change ?? award;
     ctx.out(plain(words.row(award)));
-    const sent = await askOrTell(ctx, "POST", one + "/state", { json: { action, shown: { code: target, name, how, secret } } });
+    const sent = await askOrTell(ctx, "POST", one + "/state", {
+      json: { action, shown: { code: target, name, how, secret } },
+    });
     ctx.out(plain(words.now(sent)));
     ctx.out(making.asked);
     return;

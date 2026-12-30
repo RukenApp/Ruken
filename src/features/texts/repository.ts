@@ -40,15 +40,29 @@ export async function choicesOf(userId: string): Promise<TextChoices> {
 }
 
 /** `shown` is every word the person read beside the switch. It is kept with a yes, and so is their time zone. */
-export async function chooseText({ userId }: Player, id: string, { kind, on, zone }: { kind: TextKind; on: boolean; zone: string | null },
-  shown: string, clock = systemClock) {
-  return receipted({
-    userId, id, kind: "text-choice", fingerprint: await fingerprint("text-choice", { kind, on, zone }),
-    limit: () => createRateLimiter(prisma(), clock).hit("api:texts:" + userId, { max: 30, windowMs: 60_000 }),
-  }, async (tx, at) => {
-    await tx.textChoice.create({ data: { userId, kind, yes: on, by: "settings", at, ...on && { words: shown, zone } } });
-    return { result: { on } };
-  }, clock);
+export async function chooseText(
+  { userId }: Player,
+  id: string,
+  { kind, on, zone }: { kind: TextKind; on: boolean; zone: string | null },
+  shown: string,
+  clock = systemClock,
+) {
+  return receipted(
+    {
+      userId,
+      id,
+      kind: "text-choice",
+      fingerprint: await fingerprint("text-choice", { kind, on, zone }),
+      limit: () => createRateLimiter(prisma(), clock).hit("api:texts:" + userId, { max: 30, windowMs: 60_000 }),
+    },
+    async (tx, at) => {
+      await tx.textChoice.create({
+        data: { userId, kind, yes: on, by: "settings", at, ...(on && { words: shown, zone }) },
+      });
+      return { result: { on } };
+    },
+    clock,
+  );
 }
 
 /** Someone texted STOP to one of our numbers. It turns every notice off. A number that is no account's changes nothing. */
@@ -56,10 +70,16 @@ export async function heardStop(phoneNumber: string, line: TextLine, clock = sys
   const at = new Date(clock.epochMs());
   await prisma().$transaction(async tx => {
     // Held, so a STOP and a deletion of the account can't pass each other.
-    const [user] = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM "User" WHERE "phoneNumber" = ${phoneNumber} FOR UPDATE`;
+    const [user] = await tx.$queryRaw<
+      { id: string }[]
+    >`SELECT id FROM "User" WHERE "phoneNumber" = ${phoneNumber} FOR UPDATE`;
     if (!user) return;
     const stop = { phoneNumber, at };
-    await tx.textStop.upsert({ where: { userId_line: { userId: user.id, line } }, create: { userId: user.id, line, ...stop }, update: stop });
+    await tx.textStop.upsert({
+      where: { userId_line: { userId: user.id, line } },
+      create: { userId: user.id, line, ...stop },
+      update: stop,
+    });
     await tx.$executeRaw(sql`INSERT INTO "TextChoice" ("userId", kind, yes, by, at)
       SELECT ${user.id}, kind, false, 'stop', ${at} FROM (SELECT DISTINCT ON (kind) kind, yes FROM "TextChoice"
         WHERE "userId" = ${user.id} ORDER BY kind, id DESC) newest WHERE yes`);
@@ -78,17 +98,29 @@ export async function zonesToText(): Promise<string[]> {
 }
 
 export interface Due {
-  userId: string; phoneNumber: string; kind: Exclude<TextKind, "answer">; key: string;
-  game: string; slug: string; maker: string; extra: string | null; language: string | null;
+  userId: string;
+  phoneNumber: string;
+  kind: Exclude<TextKind, "answer">;
+  key: string;
+  game: string;
+  slug: string;
+  maker: string;
+  extra: string | null;
+  language: string | null;
 }
 
 /**
  * The notices nobody was texted yet, oldest first, for people whose zone is one of these. Each came after the person's yes, is about a
  * game they may see, and is from nobody they blocked or muted. New extras of one game make one text, about the newest.
  */
-export async function dueTexts(zones: string[], { opensAt, clock = systemClock }: { opensAt: Date | null; clock?: Clock }): Promise<Due[]> {
+export async function dueTexts(
+  zones: string[],
+  { opensAt, clock = systemClock }: { opensAt: Date | null; clock?: Clock },
+): Promise<Due[]> {
   if (!zones.length) return [];
-  const now = new Date(clock.epochMs()), fresh = new Date(now.getTime() - FRESH_MS), today = chicagoDayOf(now.getTime());
+  const now = new Date(clock.epochMs()),
+    fresh = new Date(now.getTime() - FRESH_MS),
+    today = chicagoDayOf(now.getTime());
   return prisma().$queryRaw<Due[]>(sql`
     WITH wanting AS (
       SELECT u.id, u."phoneNumber", u.language, c.kind, c.at FROM (
@@ -135,12 +167,14 @@ export async function claimText({ userId, phoneNumber, kind, key }: Due, clock =
   return prisma().$transaction(async tx => {
     // Held first, so the insert reads what a STOP, a new number or a deletion that was being saved left behind.
     await tx.$queryRaw`SELECT 1 FROM "User" WHERE id = ${userId} FOR SHARE`;
-    return await tx.$executeRaw(sql`
+    return (
+      (await tx.$executeRaw(sql`
     INSERT INTO "TextSent" (id, "userId", kind, key, line, "sentAt")
     SELECT ${crypto.randomUUID()}, u.id, ${kind}, ${key}, 'news', ${at} FROM "User" u
     WHERE u.id = ${userId} AND ${welcome(at)} AND u."phoneNumber" = ${phoneNumber}
       AND ${saidYes(sql`u.id`, sql`${kind}::"NoticeTextKind"`)} AND ${notStopped("news")}
-    ON CONFLICT ("userId", kind, key) DO NOTHING`) === 1;
+    ON CONFLICT ("userId", kind, key) DO NOTHING`)) === 1
+    );
   });
 }
 
@@ -148,7 +182,11 @@ export async function claimText({ userId, phoneNumber, kind, key }: Due, clock =
  * Keeps that somebody is texted about one of our own answers, before it goes. Answers the number it goes to and the language they picked, or null when they never asked
  * for it, said STOP to the number our own texts come from, or were texted about this answer already.
  */
-export async function claimAnswer(userId: string, messageId: string, clock = systemClock): Promise<{ phoneNumber: string; language: string | null } | null> {
+export async function claimAnswer(
+  userId: string,
+  messageId: string,
+  clock = systemClock,
+): Promise<{ phoneNumber: string; language: string | null } | null> {
   const at = new Date(clock.epochMs());
   return prisma().$transaction(async tx => {
     await tx.$queryRaw`SELECT 1 FROM "User" WHERE id = ${userId} FOR SHARE`;
@@ -159,7 +197,10 @@ export async function claimAnswer(userId: string, messageId: string, clock = sys
       AND ${saidYes(sql`u.id`, sql`'answer'::"NoticeTextKind"`)} AND ${notStopped("account")}
     ON CONFLICT ("userId", kind, key) DO NOTHING`);
     if (!sent) return null;
-    const { phoneNumber, language } = await tx.user.findUniqueOrThrow({ where: { id: userId }, select: { phoneNumber: true, language: true } });
+    const { phoneNumber, language } = await tx.user.findUniqueOrThrow({
+      where: { id: userId },
+      select: { phoneNumber: true, language: true },
+    });
     return phoneNumber === null ? null : { phoneNumber, language };
   });
 }

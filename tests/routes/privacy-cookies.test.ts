@@ -32,7 +32,10 @@ test("Privacy and Cookies name exactly the browser writes, including ones withou
       // EdgeTab keeps its place in memory. Only the old parser's comment mentions this key.
       if (path.endsWith("/menu-tab.ts") && name === "rk_menu_tab" && !/["']rk_menu_tab/.test(source)) continue;
       // Better Auth's cache is disabled and sign-in never requests a temporary session.
-      if (path.endsWith("/accounts/auth.ts") && ["rk_session_data", "rk_account_data", "rk_dont_remember"].includes(name)) {
+      if (
+        path.endsWith("/accounts/auth.ts") &&
+        ["rk_session_data", "rk_account_data", "rk_dont_remember"].includes(name)
+      ) {
         expect(source).toContain("cookieCache: { enabled: false }");
         continue;
       }
@@ -45,7 +48,8 @@ test("Privacy and Cookies name exactly the browser writes, including ones withou
         expect(read("src/features/accounts/auth.ts")).toContain("session_token: { name: cookies.sessionCookieName }");
         written.add(cookiePolicy("http://localhost").sessionCookieName);
       } else if (key === "WELCOME_BACK_COOKIE") written.add(WELCOME_BACK_COOKIE);
-      else if (path.endsWith("/shell/forget-events.ts") && key === "owed(whose)") written.add(/const owed = .* => "(\w+):" \+ whose;/.exec(source)![1]!);
+      else if (path.endsWith("/shell/forget-events.ts") && key === "owed(whose)")
+        written.add(/const owed = .* => "(\w+):" \+ whose;/.exec(source)![1]!);
       else {
         const literal = /^["']([^"']+)["']$/.exec(key)?.[1];
         const constant = source.match(new RegExp("const " + key + ' = "([^"]+)"'))?.[1];
@@ -73,6 +77,8 @@ test("Privacy and Cookies name exactly the browser writes, including ones withou
 test("legal words contain no contact details, games host or credentials", () => {
   for (const path of files("src/lib/words/legal")) {
     // The command's own name on npm is the one "@" that isn't an email address.
-    expect(read(path).replaceAll("npx @ruken/cli", "")).not.toMatch(/@|(?:\d[ .()+-]*){10}|https?:\/\/|\b[\w-]+\.(?:dev|io|com|net|games)\b|SECRET|PRIVATE|GAME_ADDRESS_PATTERN/i);
+    expect(read(path).replaceAll("npx @ruken/cli", "")).not.toMatch(
+      /@|(?:\d[ .()+-]*){10}|https?:\/\/|\b[\w-]+\.(?:dev|io|com|net|games)\b|SECRET|PRIVATE|GAME_ADDRESS_PATTERN/i,
+    );
   }
 });

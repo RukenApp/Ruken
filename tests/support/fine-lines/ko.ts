@@ -6,20 +6,30 @@ const brand = { "left in English": "A name, which Korean writes the same way" };
 const command = { "leaves out": "The command is there: only the English words after it are not" };
 const file = { "left in English": "A file's name, in plain letters so that every computer can save it" };
 
-const months = Object.fromEntries(Array.from({ length: 12 }, (_, month) =>
-  [`:field.months.${month}`, { "number English doesn't": "Korean names its months by number: January is 1월" }]));
+const months = Object.fromEntries(
+  Array.from({ length: 12 }, (_, month) => [
+    `:field.months.${month}`,
+    { "number English doesn't": "Korean names its months by number: January is 1월" },
+  ]),
+);
 
 export const fine: Fine = {
   ...months,
   ":join.quarterly": { "number English doesn't, 3": "A plan for a quarter is sold as 3개월 (3 months) in Korean" },
-  ":cardForm.applePay": brand, ":cardForm.googlePay": brand, ":song.from": brand,
-  "maker:checks.noReview": { "word list's word": "The review here is Ruken's own check of a game, 검토, not a player's review" },
+  ":cardForm.applePay": brand,
+  ":cardForm.googlePay": brand,
+  ":song.from": brand,
+  "maker:checks.noReview": {
+    "word list's word": "The review here is Ruken's own check of a game, 검토, not a player's review",
+  },
   "maker:checks.action": typed("The values a staff tool sends"),
   "maker:checks.game": typed("The field a staff tool sends"),
   "maker:checks.wrong": typed("The fields a staff tool sends"),
   "maker:checks.seen": typed("The fields a staff tool sends"),
   "maker:gameFiles.lfs": { "English in it: Hub": "The end of GitHub, which the test cuts in two at Git" },
-  "maker:gameFiles.slash": { "English in it: qoell": "The test's made-up path without its first letter, as in English" },
+  "maker:gameFiles.slash": {
+    "English in it: qoell": "The test's made-up path without its first letter, as in English",
+  },
   "maker:questions.hints.godot": menu("Export and Web"),
   "maker:questions.hints.unreal": menu("Shipping"),
   "maker:questions.hints.unity": menu("Web"),
@@ -37,18 +47,25 @@ export const fine: Fine = {
   "helpers:cli.noKey": typed("The command ruken keys"),
   "numbers:sheet.name": typed("ruken and .csv are parts of a file's name"),
   "profiles:makerPage.https": typed("https://"),
-  "profiles:makerPage.sites.google": brand, "profiles:makerPage.sites.apple": brand, "profiles:makerPage.sites.epic": brand,
-  "profiles:pageEditor.theme": { "left in English": "Wada is the name of the book the colours come from, with its number" },
+  "profiles:makerPage.sites.google": brand,
+  "profiles:makerPage.sites.apple": brand,
+  "profiles:makerPage.sites.epic": brand,
+  "profiles:pageEditor.theme": {
+    "left in English": "Wada is the name of the book the colours come from, with its number",
+  },
   "company:press.facts.first.text": brand,
   "company:press.taken": { "number English doesn't, 12": "December is 12월 in Korean" },
   "studios:invite.example": typed("leo is an example of a name"),
-  "studios:cli.ownStudio": command, "studios:cli.noStudio": command, "studios:cli.noInvite": command,
+  "studios:cli.ownStudio": command,
+  "studios:cli.noStudio": command,
+  "studios:cli.noInvite": command,
   "selling:wrong.noCode": typed("frog-island is an example of a code"),
   "selling:wrong.noChange": typed("The command take-off"),
   "selling:kit.lines.owns": typed("true and false are values in the maker's code"),
   "selling:kit.lines.onpause": typed("paused and true are words in the maker's code"),
   "selling:kit.lines.onmute": typed("muted and true are words in the maker's code"),
-  "money:statement.file.name": file, "moneypages:statement.file.name": file,
+  "money:statement.file.name": file,
+  "moneypages:statement.file.name": file,
   "help:answers.mblack.lines.2": typed("/game.js is an example of a file's name"),
   "help:answers.web-game.lines.0": typed("npm run build"),
   "help:answers.web-game.lines.1": typed("dist is a folder's name"),
@@ -65,7 +82,10 @@ export const fine: Fine = {
   "help:engines.ship.0": { "English in it: Desktop": "GitHub Desktop is the name of an app" },
   "help:engines.fix.web-game.0": typed("game.js is an example of a file's name"),
   "help:engines.fix.godot.1": menu("Compatibility"),
-  "help:engines.fix.unity.0": { ...menu("native C/C++ multithreading"), "word list's word": "Player Settings is a menu in Unity, no player of a game" },
+  "help:engines.fix.unity.0": {
+    ...menu("native C/C++ multithreading"),
+    "word list's word": "Player Settings is a menu in Unity, no player of a game",
+  },
   "help:engines.fix.unity.1": typed("Build is a folder's name"),
   "help:engines.fix.gamemaker.0": typed("zip is the kind of file"),
   "help:engines.fix.gamemaker.1": typed("show_message is code"),

@@ -10,21 +10,66 @@ import { checkPage } from "../inbox/check-page.ts";
 // A line is never deleted, and every journey writes to the same record, so each test finds its own lines by the name of
 // a game only it has.
 async function fixture(page: Page, info: TestInfo, area: string) {
-  const account = await settingsFixture(page, info, area), { db, id, sessionId } = account;
+  const account = await settingsFixture(page, info, area),
+    { db, id, sessionId } = account;
   await db.user.update({ where: { id }, data: { name: "Theo" } });
-  const letters = Array.from(crypto.getRandomValues(new Uint8Array(10)), n => "abcdefghijklmnopqrstuvwxyz234567"[n % 32]).join("");
-  const slug = "record-" + letters, name = "Tide " + letters, at = new Date();
-  const game = await db.game.create({ data: { publicId: letters, slug, name, makerUserId: "seed-maker-pixel", oneLine: "Catch the wave.",
-    ageRating: "age_7", repoFullName: "example/waves", playsOn: "computer_only", state: "waiting", pendingSince: at } });
-  await db.gamePull.create({ data: { id: slug, gameId: game.id, pulledAt: at, commitSha: "a".repeat(40), fileCount: 1, totalBytes: 288,
-    connectHosts: [], files: { create: { path: "index.html", bytes: 288, contentType: "text/html" } },
-    scan: { create: { flags: [], outsideHosts: [], saidOffline: true, scannedAt: at } } } });
+  const letters = Array.from(
+    crypto.getRandomValues(new Uint8Array(10)),
+    n => "abcdefghijklmnopqrstuvwxyz234567"[n % 32],
+  ).join("");
+  const slug = "record-" + letters,
+    name = "Tide " + letters,
+    at = new Date();
+  const game = await db.game.create({
+    data: {
+      publicId: letters,
+      slug,
+      name,
+      makerUserId: "seed-maker-pixel",
+      oneLine: "Catch the wave.",
+      ageRating: "age_7",
+      repoFullName: "example/waves",
+      playsOn: "computer_only",
+      state: "waiting",
+      pendingSince: at,
+    },
+  });
+  await db.gamePull.create({
+    data: {
+      id: slug,
+      gameId: game.id,
+      pulledAt: at,
+      commitSha: "a".repeat(40),
+      fileCount: 1,
+      totalBytes: 288,
+      connectHosts: [],
+      files: { create: { path: "index.html", bytes: 288, contentType: "text/html" } },
+      scan: { create: { flags: [], outsideHosts: [], saidOffline: true, scannedAt: at } },
+    },
+  });
   await db.game.update({ where: { id: game.id }, data: { pendingPullId: slug, changedAt: at } });
   const room = page.locator('[data-staff-room="record"]');
-  return { db, id, slug, name, room,
+  return {
+    db,
+    id,
+    slug,
+    name,
+    room,
     row: (words: string) => room.getByRole("listitem").filter({ hasText: words }),
-    line: (more: object) => db.staffRecord.create({ data: { at: new Date(), actor: "person", actorId: id, job: "checker", action: "game.let_in",
-      room: "games", subjectKind: "game", subjectId: game.id, ...more } }),
+    line: (more: object) =>
+      db.staffRecord.create({
+        data: {
+          at: new Date(),
+          actor: "person",
+          actorId: id,
+          job: "checker",
+          action: "game.let_in",
+          room: "games",
+          subjectKind: "game",
+          subjectId: game.id,
+          ...more,
+        },
+      }),
     /** Works as a Checker. With the Record's tick they see every line, and no journey beside this one meets a new Lead or Owner. */
     async checks(seesAll: boolean) {
       await passStaffDoor(db, page.context(), id, { id: sessionId }, "checker");
@@ -35,7 +80,10 @@ async function fixture(page: Page, info: TestInfo, area: string) {
       await room.getByRole("searchbox").press("Enter");
     },
     async finish() {
-      await db.game.update({ where: { id: game.id }, data: { state: "thrown_away", livePullId: null, pendingSince: null, pendingPullId: null } });
+      await db.game.update({
+        where: { id: game.id },
+        data: { state: "thrown_away", livePullId: null, pendingSince: null, pendingPullId: null },
+      });
       await db.staffTick.deleteMany({ where: { userId: id } });
       await takeOffStaff(db, id);
       // A decision on a game is kept, and so is who made it. The account stays, with no session and no number.
@@ -71,7 +119,8 @@ test("every press shows in the Record", async ({ page }, info) => {
     await checkPage(page);
     // The pad picks a filter, and the lines follow it.
     const chip = (label: string) => room.getByRole("radio", { name: label, exact: true });
-    for (let i = 0; i < 40 && !await chip("Everything").evaluate(el => el === document.activeElement); i++) await page.keyboard.press(tabKey(page));
+    for (let i = 0; i < 40 && !(await chip("Everything").evaluate(el => el === document.activeElement)); i++)
+      await page.keyboard.press(tabKey(page));
     await expect(chip("Everything")).toBeFocused();
     await pressPad(page, PAD.right);
     await expect(chip("What staff did")).toBeFocused();
@@ -89,7 +138,9 @@ test("every press shows in the Record", async ({ page }, info) => {
     await chip("Our AI").click();
     await search("no such thing " + slug);
     await waitForState(room, "empty");
-    await expect(room.getByRole("status").filter({ hasText: "No lines for that. Type a staff member's name" })).toBeVisible();
+    await expect(
+      room.getByRole("status").filter({ hasText: "No lines for that. Type a staff member's name" }),
+    ).toBeVisible();
     await checkPage(page);
     // An answer that never comes says so, and Try again asks for the same thing.
     await page.route("**/api/staff/record*", route => route.abort(), { times: 1 });
@@ -98,7 +149,9 @@ test("every press shows in the Record", async ({ page }, info) => {
     await room.getByRole("button", { name: "Try again" }).click();
     await waitForState(room, "ready");
     await expect(row("")).toHaveCount(1);
-  } finally { await finish(); }
+  } finally {
+    await finish();
+  }
 });
 
 test("a Checker sees only their own lines", async ({ page }, info) => {
@@ -119,9 +172,13 @@ test("a Checker sees only their own lines", async ({ page }, info) => {
     // Neither the search nor the address behind it hands out somebody else's line.
     await search("take down");
     await waitForState(room, "empty");
-    const answer = await page.request.get("/api/staff/record?show=presses", { headers: { "staff-search": encodeURIComponent(name) } });
+    const answer = await page.request.get("/api/staff/record?show=presses", {
+      headers: { "staff-search": encodeURIComponent(name) },
+    });
     expect(await answer.text()).not.toContain("game.take_down");
-  } finally { await finish(); }
+  } finally {
+    await finish();
+  }
 });
 
 test("the focus stays with the lines when a control goes away", async ({ page }, info) => {
@@ -133,7 +190,8 @@ test("the focus stays with the lines when a control goes away", async ({ page },
     await openApp(page, "/staff/record");
     await waitForState(room, "ready");
     const lose = () => page.route("**/api/staff/record*", route => route.abort(), { times: 1 });
-    const again = room.getByRole("button", { name: "Try again" }), box = room.getByRole("searchbox");
+    const again = room.getByRole("button", { name: "Try again" }),
+      box = room.getByRole("searchbox");
     await lose();
     await room.getByRole("button", { name: "Show older" }).focus();
     await page.keyboard.press("Enter");
@@ -169,14 +227,16 @@ test("the focus stays with the lines when a control goes away", async ({ page },
     await page.keyboard.press("Enter");
     await waitForState(room, "empty");
     await expect(room.getByRole("status").filter({ hasText: "You have no lines for that." })).toBeFocused();
-  } finally { await finish(); }
+  } finally {
+    await finish();
+  }
 });
 
 test("the Record saves as a file", async ({ page }, info) => {
   const { db, id, checks, search, row, room, line, name, finish } = await fixture(page, info, "870");
   try {
     await checks(true);
-    await line({ action: "game.take_down", why: "=1+1, \"copied\"" });
+    await line({ action: "game.take_down", why: '=1+1, "copied"' });
     await line({});
     await openApp(page, "/staff/record");
     await waitForState(room, "ready");
@@ -198,9 +258,15 @@ test("the Record saves as a file", async ({ page }, info) => {
     expect(rows[1]).toContain(`"Theo let ${name} in"`);
     expect(rows[2]).toContain(`"'=1+1, ""copied"""`);
     await checkPage(page);
-    expect(await db.staffRecord.findMany({ where: { actorId: id, action: "record.save" }, select: { room: true, detail: true } }))
-      .toEqual([{ room: "record", detail: { lines: 2, searched: true } }]);
+    expect(
+      await db.staffRecord.findMany({
+        where: { actorId: id, action: "record.save" },
+        select: { room: true, detail: true },
+      }),
+    ).toEqual([{ room: "record", detail: { lines: 2, searched: true } }]);
     await search("save");
     await expect(row("Theo saved the record as a file").first()).toBeVisible();
-  } finally { await finish(); }
+  } finally {
+    await finish();
+  }
 });

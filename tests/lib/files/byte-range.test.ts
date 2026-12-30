@@ -16,11 +16,11 @@ describe("parseRange", () => {
     expect(parseRange(header, 10)).toEqual(range);
   });
 
-  it.each(["bytes=0-1,4-5", "items=0-1"])("sends the whole file for %s", (header) => {
+  it.each(["bytes=0-1,4-5", "items=0-1"])("sends the whole file for %s", header => {
     expect(parseRange(header, 10)).toBe("none");
   });
 
-  it.each(["bytes=10-20", "bytes=5-2", "bytes=-", "bytes=-0", "bytes=abc"])("cannot satisfy %s", (header) => {
+  it.each(["bytes=10-20", "bytes=5-2", "bytes=-", "bytes=-0", "bytes=abc"])("cannot satisfy %s", header => {
     expect(parseRange(header, 10)).toBe("unsatisfiable");
   });
 });

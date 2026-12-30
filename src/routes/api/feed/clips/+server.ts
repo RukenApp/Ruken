@@ -16,7 +16,8 @@ export const POST: RequestHandler = async ({ request, url, locals, getClientAddr
   const { viewer } = locals;
   if (viewer?.isStaff) return empty(204);
   const limit = await clipCountLimit(viewer?.userId, getClientAddress, locals.root.auth.secret);
-  if (!limit.allowed) return new Response(null, { status: 429, headers: { ...noStore, "retry-after": String(limit.retryAfterSeconds) } });
+  if (!limit.allowed)
+    return new Response(null, { status: 429, headers: { ...noStore, "retry-after": String(limit.retryAfterSeconds) } });
   await countClipDays(seen, viewer?.userId ?? null);
   return empty(204);
 };

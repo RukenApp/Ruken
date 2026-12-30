@@ -26,8 +26,8 @@ it("keeps text and accents legible on both surfaces for every offered set and sw
         continue;
       }
       expect(page).toMatchObject({ bg, card, text, main: text, accent: readable(accent!) ? accent : text });
-      for (const ink of [page!.text, page!.soft, page!.accent]) for (const surface of [page!.bg, page!.card])
-        expect(contrast(ink, surface)).toBeGreaterThanOrEqual(4.5);
+      for (const ink of [page!.text, page!.soft, page!.accent])
+        for (const surface of [page!.bg, page!.card]) expect(contrast(ink, surface)).toBeGreaterThanOrEqual(4.5);
     }
   }
 });
@@ -35,7 +35,10 @@ it("keeps text and accents legible on both surfaces for every offered set and sw
 it("keeps the original page untouched, refuses bad swaps and ignores untrusted CSS", () => {
   expect(gameLook(null)).toBeNull();
   expect(gameLook({ ...look, order: [1, 0, 2, 3] })).toMatchObject({ bg: "#f68c50", card: "#f8ed43" });
-  for (const order of [[2, 1, 0, 3], [0, 2, 1, 3]]) {
+  for (const order of [
+    [2, 1, 0, 3],
+    [0, 2, 1, 3],
+  ]) {
     expect(() => readLook({ ...look, order })).toThrow("hard to read");
     expect(gameLook({ ...look, order })).toBeNull();
   }
@@ -45,8 +48,12 @@ it("keeps the original page untouched, refuses bad swaps and ignores untrusted C
 
 it("uses only the system serif stack and the two existing families", () => {
   for (const [font, family] of Object.entries({
-    young: "var(--font-display)", old: "ui-serif, Georgia, serif", plain: "var(--font-text)", bold: "var(--font-text)",
-  })) expect(gameLook({ ...look, font })).toMatchObject({ font: family, titleWeight: font === "bold" ? 800 : 400 });
+    young: "var(--font-display)",
+    old: "ui-serif, Georgia, serif",
+    plain: "var(--font-text)",
+    bold: "var(--font-text)",
+  }))
+    expect(gameLook({ ...look, font })).toMatchObject({ font: family, titleWeight: font === "bold" ? 800 : 400 });
 });
 
 it("recognizes banner formats by bytes and enforces both dimensions", () => {
@@ -54,7 +61,8 @@ it("recognizes banner formats by bytes and enforces both dimensions", () => {
     "89504e470d0a1a0a0000000d49484452000004b000000190",
     "ffd8ffe000041111ffc2000b08019004b001011100",
     "524946461600000057454250565038580a00000000000000af04008f0100",
-  ]) expect(pictureInfo(Buffer.from(hex, "hex"), true)).toMatchObject({ width: 1200, height: 400 });
+  ])
+    expect(pictureInfo(Buffer.from(hex, "hex"), true)).toMatchObject({ width: 1200, height: 400 });
   for (const dims of ["000004af00000190", "000004b00000018f"])
     expect(() => pictureInfo(Buffer.from("89504e470d0a1a0a0000000d49484452" + dims, "hex"), true)).toThrow("1200");
   expect(() => pictureInfo(new Uint8Array(24), true)).toThrow();

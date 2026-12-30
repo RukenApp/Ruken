@@ -10,6 +10,8 @@ export const POST: RequestHandler = async ({ request, url, locals, params }) => 
   if (!locals.viewer) return new Response(null, { status: 401, headers: noStore });
   return makerChange(params.game, locals, async game => {
     if (game.state === "taken_down") throw new GameError(pickMakerWords(asked()).questions.locked);
-    return gameFilesOf(locals.root).uploads(game).start(await bodyOf(request));
+    return gameFilesOf(locals.root)
+      .uploads(game)
+      .start(await bodyOf(request));
   });
 };

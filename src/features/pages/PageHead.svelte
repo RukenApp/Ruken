@@ -2,7 +2,13 @@
 <script lang="ts">
   import { jsonLd, type Facts } from "./json-ld.ts";
 
-  let { title: name, description, path, image, facts }: {
+  let {
+    title: name,
+    description,
+    path,
+    image,
+    facts,
+  }: {
     /** The page's own name. Ruken's is added to it, unless it is there already. */
     title: string;
     description: string;

@@ -24,10 +24,11 @@ test("the release-day countdown keeps the actions at their first-paint position"
   // The preview game comes out at 17:00 UTC. Compare the styled server page with a hydrated load.
   await page.clock.setFixedTime(new Date("2027-06-01T14:46:00Z"));
   const row = page.locator(".heading .actions");
-  const top = () => row.evaluate(async el => {
-    await document.fonts.ready;
-    return el.getBoundingClientRect().top;
-  });
+  const top = () =>
+    row.evaluate(async el => {
+      await document.fonts.ready;
+      return el.getBoundingClientRect().top;
+    });
   await page.route("**/*.js", route => route.abort());
   await page.goto("/g/test-soon");
   await waitForState(row.locator(".play"), "wishlist");
@@ -39,18 +40,45 @@ test("the release-day countdown keeps the actions at their first-paint position"
   expect(await top()).toBe(before);
 });
 
-test("a game page shows Comes out with Wishlist, takes it off with Undo, and offers Play when the day arrives", async ({ page }, info) => {
+test("a game page shows Comes out with Wishlist, takes it off with Undo, and offers Play when the day arrives", async ({
+  page,
+}, info) => {
   const member = await player(page);
   const { db } = accountFixture(page, info, "691");
-  const publicId = Array.from(crypto.getRandomValues(new Uint8Array(10)), n => "abcdefghijklmnopqrstuvwxyz234567"[n % 32]).join("");
+  const publicId = Array.from(
+    crypto.getRandomValues(new Uint8Array(10)),
+    n => "abcdefghijklmnopqrstuvwxyz234567"[n % 32],
+  ).join("");
   const slug = "soon-" + publicId;
-  const { id } = await db.game.create({ data: { makerUserId: "seed-maker-pixel", slug, publicId, name: "Moon Jump",
-    oneLine: "Jump to the stars.", repoFullName: "preview-maker/game", ageRating: "age_3", playsOn: "phone_and_computer" } });
+  const { id } = await db.game.create({
+    data: {
+      makerUserId: "seed-maker-pixel",
+      slug,
+      publicId,
+      name: "Moon Jump",
+      oneLine: "Jump to the stars.",
+      repoFullName: "preview-maker/game",
+      ageRating: "age_3",
+      playsOn: "phone_and_computer",
+    },
+  });
   try {
-    const pull = await db.gamePull.create({ data: { id: crypto.randomUUID(), gameId: id, commitSha: "a".repeat(40),
-      fileCount: 1, totalBytes: 10n, connectHosts: [], pulledAt: new Date() } });
+    const pull = await db.gamePull.create({
+      data: {
+        id: crypto.randomUUID(),
+        gameId: id,
+        commitSha: "a".repeat(40),
+        fileCount: 1,
+        totalBytes: 10n,
+        connectHosts: [],
+        pulledAt: new Date(),
+      },
+    });
     const day = 86400000;
-    await db.game.update({ where: { id }, data: { state: "live", livePullId: pull.id, releasedAt: new Date(Date.now() + 2 * day) } });
+    await db.game.update({
+      where: { id },
+      data: { state: "live", livePullId: pull.id, releasedAt: new Date(Date.now() + 2 * day) },
+    });
     await page.clock.install();
     await openApp(page, "/g/" + slug);
     await expect(page.getByText(/^Comes out /)).toBeVisible();
@@ -87,7 +115,9 @@ test("a game page shows Comes out with Wishlist, takes it off with Undo, and off
   }
 });
 
-test("a player follows the maker, turns the game's updates on and off, and reposts from the game page", async ({ page }) => {
+test("a player follows the maker, turns the game's updates on and off, and reposts from the game page", async ({
+  page,
+}) => {
   const member = await player(page);
   const bell = "Get updates about Test Orbit Hop";
   try {
@@ -121,26 +151,48 @@ test("a player follows the maker, turns the game's updates on and off, and repos
     await pressed(page, "Repost", true);
     await button(page, "Share").click();
     await expect(page.getByRole("dialog", { name: /Share Test Orbit Hop/ })).toBeVisible();
-  } finally { await member.cleanup(); }
+  } finally {
+    await member.cleanup();
+  }
 });
 
 async function person(db: PrismaClient, page: Page, phone?: string) {
-  const id = crypto.randomUUID(), token = crypto.randomUUID(), handle = "player-" + id.slice(0, 8);
-  await db.user.create({ data: {
-    id, name: handle, email: id + "@test.ruken.invalid", adultOn: new Date("2000-01-01"),
-    makerPage: { create: { name: handle, handle } },
-    ...(phone ? { phoneNumber: phone, phoneNumberVerified: true,
-      accounts: { create: { providerId: "credential", accountId: id, password: await hashPassword("eight123") } } }
-      : { sessions: { create: { token, expiresAt: new Date("2099-01-01") } } }),
-  } });
+  const id = crypto.randomUUID(),
+    token = crypto.randomUUID(),
+    handle = "player-" + id.slice(0, 8);
+  await db.user.create({
+    data: {
+      id,
+      name: handle,
+      email: id + "@test.ruken.invalid",
+      adultOn: new Date("2000-01-01"),
+      makerPage: { create: { name: handle, handle } },
+      ...(phone
+        ? {
+            phoneNumber: phone,
+            phoneNumberVerified: true,
+            accounts: { create: { providerId: "credential", accountId: id, password: await hashPassword("eight123") } },
+          }
+        : { sessions: { create: { token, expiresAt: new Date("2099-01-01") } } }),
+    },
+  });
   if (phone) return { id, handle };
   const signature = await makeSignature(token, secret);
-  await page.context().addCookies([{ name: "rk_session", value: encodeURIComponent(token + "." + signature),
-    url: "http://localhost:4173", httpOnly: true }]);
+  await page.context().addCookies([
+    {
+      name: "rk_session",
+      value: encodeURIComponent(token + "." + signature),
+      url: "http://localhost:4173",
+      httpOnly: true,
+    },
+  ]);
   return { id, handle };
 }
 
-test("a player follows a maker from the maker's page and the two become friends when followed back", async ({ page, browser }, info) => {
+test("a player follows a maker from the maker's page and the two become friends when followed back", async ({
+  page,
+  browser,
+}, info) => {
   const { db, phone } = accountFixture(page, info, "692");
   const other = await browser.newPage({ viewport: page.viewportSize() });
   const maker = await person(db, other);

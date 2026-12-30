@@ -1,5 +1,13 @@
 import { describe, expect, it } from "bun:test";
-import { downloadNamed, downloads, isSystem, keyOf, megabytes, systemOf, SYSTEMS } from "../../../src/features/pages/apps/downloads.ts";
+import {
+  downloadNamed,
+  downloads,
+  isSystem,
+  keyOf,
+  megabytes,
+  systemOf,
+  SYSTEMS,
+} from "../../../src/features/pages/apps/downloads.ts";
 import { words as w } from "../../../src/lib/words/apps/en.ts";
 
 describe("the files Ruken gives out", () => {
@@ -16,18 +24,34 @@ describe("the files Ruken gives out", () => {
     const one = { file: "Ruken-mac.dmg", version: "1.2.3", bytes: 9, sha256: "" };
     expect(downloadNamed("Ruken-mac.dmg", { mac: one })).toBe(one);
     expect(keyOf(one)).toBe("apps/1.2.3/Ruken-mac.dmg");
-    for (const name of ["", "Ruken-windows.exe", "../Ruken-mac.dmg", "constructor"]) expect(downloadNamed(name, { mac: one })).toBeUndefined();
+    for (const name of ["", "Ruken-windows.exe", "../Ruken-mac.dmg", "constructor"])
+      expect(downloadNamed(name, { mac: one })).toBeUndefined();
   });
 });
 
 describe("the reader's device", () => {
   it.each([
-    ["Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.0 Safari/605.1.15", "mac"],
-    ["Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36", "windows"],
+    [
+      "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.0 Safari/605.1.15",
+      "mac",
+    ],
+    [
+      "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36",
+      "windows",
+    ],
     ["Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36", "linux"],
-    ["Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Mobile Safari/537.36", "android"],
-    ["Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.0 Mobile/15E148 Safari/604.1", "iphone"],
-    ["Mozilla/5.0 (X11; CrOS x86_64 14541.0.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36", null],
+    [
+      "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Mobile Safari/537.36",
+      "android",
+    ],
+    [
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.0 Mobile/15E148 Safari/604.1",
+      "iphone",
+    ],
+    [
+      "Mozilla/5.0 (X11; CrOS x86_64 14541.0.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36",
+      null,
+    ],
     ["", null],
   ] as const)("%s", (agent, system) => expect(systemOf(agent)).toBe(system));
 

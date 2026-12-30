@@ -21,5 +21,8 @@ test("muting hides their posts and can be undone", async ({ page }, info) => {
     await openApp(page, "/g/test-orbit-hop/reviews");
     await waitForState(list, "ready");
     await expect(list).toContainText(review);
-  } finally { await remove(page, "mute"); await account.finish(); }
+  } finally {
+    await remove(page, "mute");
+    await account.finish();
+  }
 });

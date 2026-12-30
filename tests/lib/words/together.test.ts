@@ -21,9 +21,19 @@ describe("lines one after the other", () => {
 });
 
 it("a number with one decimal is written the language's way", () => {
-  expect([tenths(4.5, "en"), tenths(4, "en"), tenths(4.5, "pt-BR"), tenths(4.5, "ja")]).toEqual(["4.5", "4.0", "4,5", "4.5"]);
+  expect([tenths(4.5, "en"), tenths(4, "en"), tenths(4.5, "pt-BR"), tenths(4.5, "ja")]).toEqual([
+    "4.5",
+    "4.0",
+    "4,5",
+    "4.5",
+  ]);
 });
 
 it("a percent too", () => {
-  expect([percentOf(12.5, "en"), percentOf(3, "en"), percentOf(12.5, "pt-BR"), percentOf(3, "fr").replace(/\s/, " ")]).toEqual(["12.5%", "3%", "12,5%", "3 %"]);
+  expect([
+    percentOf(12.5, "en"),
+    percentOf(3, "en"),
+    percentOf(12.5, "pt-BR"),
+    percentOf(3, "fr").replace(/\s/, " "),
+  ]).toEqual(["12.5%", "3%", "12,5%", "3 %"]);
 });

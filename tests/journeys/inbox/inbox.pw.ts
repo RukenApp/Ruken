@@ -8,19 +8,33 @@ test("a member sees what happened, new first", async ({ page }, info) => {
   try {
     const talkId = await talk();
     const { madeAt } = posted;
-    const { id: reviewId } = await db.playerReview.create({ data: { gameId, userId, stars: 4, playedSeconds: 900, ...posted } });
+    const { id: reviewId } = await db.playerReview.create({
+      data: { gameId, userId, stars: 4, playedSeconds: 900, ...posted },
+    });
     await db.reviewAnswer.create({ data: { reviewId, userId: "seed-maker-pixel", words: "Thanks!", ...posted } });
     await db.reviewVote.create({ data: { reviewId, userId: actor, helpful: true, votedAt: madeAt } });
     await db.talkLike.create({ data: { talkId, userId: actor, likedAt: madeAt } });
     await db.makerFollow.create({ data: { followerId: actor, makerId: userId, followedAt: madeAt } });
-    await db.playtester.create({ data: { gameId: "seed-game-soon", userId, state: "in", via: "invite", decidedAt: madeAt } });
+    await db.playtester.create({
+      data: { gameId: "seed-game-soon", userId, state: "in", via: "invite", decidedAt: madeAt },
+    });
     await db.wishlist.create({ data: { gameId, userId, addedAt: beforeRelease } });
     await db.gameFollow.create({ data: { userId, gameId, followedAt: beforeRelease } });
-    await db.parentAsk.create({ data: { teenUserId: userId, askedAt: beforeRelease, answeredAt: madeAt, answer: "yes",
-      phoneHash: "c".repeat(64), tokenHash: userId.replaceAll("-", "").repeat(2) } });
+    await db.parentAsk.create({
+      data: {
+        teenUserId: userId,
+        askedAt: beforeRelease,
+        answeredAt: madeAt,
+        answer: "yes",
+        phoneHash: "c".repeat(64),
+        tokenHash: userId.replaceAll("-", "").repeat(2),
+      },
+    });
     await db.inboxState.create({ data: { userId, seenAt: new Date(+madeAt - 1), changedAt: madeAt } });
     const marks: string[] = [];
-    page.on("request", request => { if (request.url().endsWith("/api/inbox/seen")) marks.push(request.postDataJSON().asOf); });
+    page.on("request", request => {
+      if (request.url().endsWith("/api/inbox/seen")) marks.push(request.postDataJSON().asOf);
+    });
     const preload = await page.request.get("/inbox");
     expect(preload.headers()["cache-control"]).toContain("private, no-store");
     expect((await db.inboxState.findUniqueOrThrow({ where: { userId } })).seenAt).toEqual(new Date(+madeAt - 1));
@@ -30,15 +44,25 @@ test("a member sees what happened, new first", async ({ page }, info) => {
     expect(await layoutProblems(page)).toEqual([]);
     expect(await tileTitleOffsets(page)).toEqual([0, 0]);
     const groups = screen.locator("ul");
-    for (const text of ["answered you in a talk", "answered your review", "liked your review", "liked your talk",
-      "started following you", "You can playtest", "Your parent said yes"]) await expect(groups.first()).toContainText(text);
+    for (const text of [
+      "answered you in a talk",
+      "answered your review",
+      "liked your review",
+      "liked your talk",
+      "started following you",
+      "You can playtest",
+      "Your parent said yes",
+    ])
+      await expect(groups.first()).toContainText(text);
     await expect(groups.last()).toContainText("is out now");
     await expect(groups.last()).toContainText("has an update");
     expect(marks).toHaveLength(1);
     expect((await db.inboxState.findUniqueOrThrow({ where: { userId } })).seenAt.toISOString()).toBe(marks[0]);
     await open();
     await expect(screen.locator("h2")).toHaveText(["Earlier"]);
-  } finally { await finish(); }
+  } finally {
+    await finish();
+  }
 });
 
 test("Answers and Games show only their rows", async ({ page }, info) => {
@@ -67,10 +91,15 @@ test("Answers and Games show only their rows", async ({ page }, info) => {
     await db.talk.deleteMany({ where: { userId } });
     await db.wishlist.deleteMany({ where: { userId } });
     const followerId = crypto.randomUUID();
-    await db.user.create({ data: { id: followerId, name: "Sam", email: followerId + "@test.ruken.invalid", adultOn: new Date("2035-01-01") } });
+    await db.user.create({
+      data: { id: followerId, name: "Sam", email: followerId + "@test.ruken.invalid", adultOn: new Date("2035-01-01") },
+    });
     try {
       await db.makerFollow.create({ data: { followerId, makerId: userId, followedAt: new Date() } });
-      for (const [name, message] of [["Answers", "No answers yet"], ["Games", "No game news yet"]] as const) {
+      for (const [name, message] of [
+        ["Answers", "No answers yet"],
+        ["Games", "No game news yet"],
+      ] as const) {
         await screen.getByRole("button", { name }).click();
         await waitForState(screen, "nomatch");
         await expect(screen).toContainText(message);
@@ -83,7 +112,9 @@ test("Answers and Games show only their rows", async ({ page }, info) => {
       await db.makerFollow.deleteMany({ where: { followerId } });
       await db.user.delete({ where: { id: followerId } });
     }
-  } finally { await finish(); }
+  } finally {
+    await finish();
+  }
 });
 
 test("Show more adds the next rows", async ({ page }, info) => {
@@ -107,5 +138,7 @@ test("Show more adds the next rows", async ({ page }, info) => {
     await expect(screen.locator("li a").nth(40)).toBeFocused();
     await expect(screen.locator(".below")).toHaveText(Array.from({ length: 41 }, (_, i) => "Answer " + i));
     await expect(more).toHaveCount(0);
-  } finally { await finish(); }
+  } finally {
+    await finish();
+  }
 });

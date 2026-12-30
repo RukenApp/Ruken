@@ -12,17 +12,35 @@ const button = (page: Page, name: string) => page.getByRole("button", { name, ex
 
 /** A maker with a statement that is final today, and someone on Money. A statement is never deleted, so the maker stays, with an id of this run. */
 async function aMonth(browser: Browser, page: Page, info: TestInfo) {
-  const { db, cleanup } = accountFixture(page, info, "817"), base = info.project.use.baseURL!, newId = () => "q" + crypto.randomUUID().replaceAll("-", "").slice(0, 23);
-  const [maker, noor] = [newId(), newId()], contexts: Awaited<ReturnType<Browser["newContext"]>>[] = [];
-  for (const [id, name] of [[maker, "Pixel Fern"], [noor, "Noor"]] as const) await db.user.create({ data: { id, name, email: id + "@test.ruken.invalid", adultOn: new Date("2020-01-01") } });
+  const { db, cleanup } = accountFixture(page, info, "817"),
+    base = info.project.use.baseURL!,
+    newId = () => "q" + crypto.randomUUID().replaceAll("-", "").slice(0, 23);
+  const [maker, noor] = [newId(), newId()],
+    contexts: Awaited<ReturnType<Browser["newContext"]>>[] = [];
+  for (const [id, name] of [
+    [maker, "Pixel Fern"],
+    [noor, "Noor"],
+  ] as const)
+    await db.user.create({ data: { id, name, email: id + "@test.ruken.invalid", adultOn: new Date("2020-01-01") } });
   // The seed's months stay as they are: this one is long before anybody paid.
-  const period = `${1800 + Math.floor(Math.random() * 100)}-${String(1 + Math.floor(Math.random() * 12)).padStart(2, "0")}`, statement = await aStatement(db, { maker, period });
-  return { db, maker, statement,
+  const period = `${1800 + Math.floor(Math.random() * 100)}-${String(1 + Math.floor(Math.random() * 12)).padStart(2, "0")}`,
+    statement = await aStatement(db, { maker, period });
+  return {
+    db,
+    maker,
+    statement,
     async on(userId: string, staff = false) {
-      const token = crypto.randomUUID(), context = await browser.newContext({ ...info.project.use });
+      const token = crypto.randomUUID(),
+        context = await browser.newContext({ ...info.project.use });
       contexts.push(context);
       await db.session.create({ data: { userId, token, expiresAt: new Date(Date.now() + 3600_000) } });
-      await context.addCookies([{ name: "rk_session", url: base, value: encodeURIComponent(token + "." + createHmac("sha256", secret).update(token).digest("base64")) }]);
+      await context.addCookies([
+        {
+          name: "rk_session",
+          url: base,
+          value: encodeURIComponent(token + "." + createHmac("sha256", secret).update(token).digest("base64")),
+        },
+      ]);
       if (staff) await passStaffDoor(db, context, userId, { token }, "money");
       return context.newPage();
     },
@@ -40,9 +58,11 @@ async function aMonth(browser: Browser, page: Page, info: TestInfo) {
 }
 
 test("a maker asks about a line and reads Ruken's answer", async ({ page, browser }, info) => {
-  const { db, maker, noor, statement, on, finish } = await aMonth(browser, page, info), path = "/studio/money/statements/" + statement;
+  const { db, maker, noor, statement, on, finish } = await aMonth(browser, page, info),
+    path = "/studio/money/statements/" + statement;
   try {
-    const [phone, desk] = [await on(maker), await on(noor, true)], card = phone.getByRole("dialog", { name: "Ask about this line" });
+    const [phone, desk] = [await on(maker), await on(noor, true)],
+      card = phone.getByRole("dialog", { name: "Ask about this line" });
     await openApp(phone, path);
     await waitForState(phone.locator('[data-statement="ready"]'), "ready");
     await checkPage(phone);
@@ -51,8 +71,12 @@ test("a maker asks about a line and reads Ruken's answer", async ({ page, browse
     await checkPage(phone);
     await button(phone, "Send").click();
     await expect(card).toHaveCount(0);
-    await expect(phone.getByRole("status").filter({ hasText: "Sent. A person answers in your Studio inbox." })).toBeVisible();
-    await expect(phone.locator('[data-asked="waiting"]')).toHaveText(/You asked: Which month did they pay for\?\s*Asked · waiting for an answer/);
+    await expect(
+      phone.getByRole("status").filter({ hasText: "Sent. A person answers in your Studio inbox." }),
+    ).toBeVisible();
+    await expect(phone.locator('[data-asked="waiting"]')).toHaveText(
+      /You asked: Which month did they pay for\?\s*Asked · waiting for an answer/,
+    );
     await expect(button(phone, "Ask about Bring a fan · 4 fans")).toHaveCount(0);
     const { id } = await db.statementQuestion.findFirstOrThrow({ where: { userId: maker } });
 
@@ -89,6 +113,10 @@ test("a maker asks about a line and reads Ruken's answer", async ({ page, browse
     await checkPage(phone);
     // It is nobody else's.
     expect((await desk.request.get(path)).status()).toBe(404);
-    expect(await db.staffRecord.findMany({ where: { subjectId: maker }, select: { action: true, actorId: true } })).toEqual([{ action: "question.answer", actorId: noor }]);
-  } finally { await finish(); }
+    expect(
+      await db.staffRecord.findMany({ where: { subjectId: maker }, select: { action: true, actorId: true } }),
+    ).toEqual([{ action: "question.answer", actorId: noor }]);
+  } finally {
+    await finish();
+  }
 });

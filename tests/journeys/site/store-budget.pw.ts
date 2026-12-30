@@ -29,5 +29,7 @@ test("the play page's script stays within its limit", async ({ page }) => {
     console.log({ page: "/play/[slug]", bytes });
     expect(bytes).toBeGreaterThan(0);
     expect(bytes).toBeLessThan(PLAY_SCRIPT_LIMIT);
-  } finally { await member.cleanup(); }
+  } finally {
+    await member.cleanup();
+  }
 });

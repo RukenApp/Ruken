@@ -7,7 +7,7 @@ it("adds the selected dialing code only to local numbers, even after pasting spa
   expect(dialedNumber("+65", " 91234567 ")).toBe("+65 91234567");
 });
 
-it.each(["failed", "short"])("keeps all six digits and allows retry after %s", (reason) => {
+it.each(["failed", "short"])("keeps all six digits and allows retry after %s", reason => {
   const checking = code.create();
   checking.send("check");
   const result = rejectedCode(checking, "012345", 2, reason);

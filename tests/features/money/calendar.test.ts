@@ -1,6 +1,19 @@
 import { describe, expect, it } from "bun:test";
 import {
-  addDays, addMonths, closesOn, finalFrom, isMonth, isWorkingDay, lastPaydayBy, longUntil, monthOf, monthOfDay, paydayOf, startOf, toMonth, waysFixedAt,
+  addDays,
+  addMonths,
+  closesOn,
+  finalFrom,
+  isMonth,
+  isWorkingDay,
+  lastPaydayBy,
+  longUntil,
+  monthOf,
+  monthOfDay,
+  paydayOf,
+  startOf,
+  toMonth,
+  waysFixedAt,
 } from "../../../src/features/money/calendar.ts";
 
 const at = (iso: string) => new Date(iso);
@@ -17,7 +30,12 @@ describe("months and days", () => {
   });
 
   it("counts months and days across the end of a year and through a leap February", () => {
-    expect([0, 2, 11, -11].map(months => String(addMonths(toMonth("2026-11"), months)))).toEqual(["2026-11", "2027-01", "2027-10", "2025-12"]);
+    expect([0, 2, 11, -11].map(months => String(addMonths(toMonth("2026-11"), months)))).toEqual([
+      "2026-11",
+      "2027-01",
+      "2027-10",
+      "2025-12",
+    ]);
     expect(addDays("2026-12-31", 1)).toBe("2027-01-01");
     expect(addDays("2027-03-01", -1)).toBe("2027-02-28");
     expect(addDays("2028-02-28", 1)).toBe("2028-02-29");
@@ -45,12 +63,16 @@ describe("US bank holidays", () => {
   // Written out by hand. One on a Saturday is kept on the Friday, and one on a Sunday on the Monday.
   it.each([
     [2026, ["01-01", "01-19", "02-16", "05-25", "06-19", "07-03", "09-07", "10-12", "11-11", "11-26", "12-25"]],
-    [2027, ["01-01", "01-18", "02-15", "05-31", "06-18", "07-05", "09-06", "10-11", "11-11", "11-25", "12-24", "12-31"]],
+    [
+      2027,
+      ["01-01", "01-18", "02-15", "05-31", "06-18", "07-05", "09-06", "10-11", "11-11", "11-25", "12-24", "12-31"],
+    ],
     [2028, ["01-17", "02-21", "05-29", "06-19", "07-04", "09-04", "10-09", "11-10", "11-23", "12-25"]],
   ])("are the only weekdays of %s nobody works", (year, holidays) => {
     const off: string[] = [];
     for (let day = `${year}-01-01`; day <= `${year}-12-31`; day = addDays(day, 1)) {
-      const weekday = new Date(day).getUTCDay(), weekend = weekday === 0 || weekday === 6;
+      const weekday = new Date(day).getUTCDay(),
+        weekend = weekday === 0 || weekday === 6;
       if (weekend) expect(isWorkingDay(day), day).toBe(false);
       else if (!isWorkingDay(day)) off.push(day.slice(5));
     }
@@ -73,8 +95,13 @@ describe("the dates of a month", () => {
     ["2028-01", "2028-02-15", "the 15th is a Tuesday in a leap February"],
   ])("pays %s on %s, as %s", (month, day) => expect(paydayOf(toMonth(month))).toBe(day));
 
-  it.each([["2027-05-16", "2027-04-15"], ["2027-05-17", "2027-05-17"], ["2027-06-14", "2027-05-17"], ["2027-06-15", "2027-06-15"], ["2027-01-14", "2026-12-15"]])(
-    "finds the last payday by %s: %s", (day, payday) => expect(lastPaydayBy(day)).toBe(payday));
+  it.each([
+    ["2027-05-16", "2027-04-15"],
+    ["2027-05-17", "2027-05-17"],
+    ["2027-06-14", "2027-05-17"],
+    ["2027-06-15", "2027-06-15"],
+    ["2027-01-14", "2026-12-15"],
+  ])("finds the last payday by %s: %s", (day, payday) => expect(lastPaydayBy(day)).toBe(payday));
 
   it("fixes ways to be paid at midnight as the 10th begins, in winter and in summer", () => {
     expect(waysFixedAt(toMonth("2026-11"))).toEqual(at("2026-12-10T06:00:00Z"));
@@ -103,7 +130,8 @@ describe("a payment for longer than a month", () => {
 
   it("is an ordinary one at exactly 31 times 24 hours, though the clocks going forward end it a day later", () => {
     // From 23:30 on 4 March there to 00:30 on 5 April, which are 32 days apart.
-    const starts = at("2027-03-05T05:30:00Z"), ends = at("2027-04-05T05:30:00Z");
+    const starts = at("2027-03-05T05:30:00Z"),
+      ends = at("2027-04-05T05:30:00Z");
     expect(ends.getTime() - starts.getTime()).toBe(31 * 24 * 3_600_000);
     expect(longUntil(starts, ends)).toBeNull();
     expect(longUntil(starts, new Date(ends.getTime() + 60_000))).toBe("2027-04-05");

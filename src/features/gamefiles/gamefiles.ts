@@ -1,7 +1,15 @@
 import type { AppRoot } from "../../lib/server/root.ts";
 import { asked } from "../../lib/words/asked.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
-import { GameError, hasChanges, mergedAnswers, mustBeWhole, recordClips, type MakerGame, type StillOpen } from "../games/games.ts";
+import {
+  GameError,
+  hasChanges,
+  mergedAnswers,
+  mustBeWhole,
+  recordClips,
+  type MakerGame,
+  type StillOpen,
+} from "../games/games.ts";
 import { editionFilesOf } from "./editions.ts";
 import { githubOf } from "./github.ts";
 import { pullGame } from "./pull.ts";
@@ -35,13 +43,16 @@ export function gameFilesOf(root: Pick<AppRoot, "auth" | "github" | "files">) {
      * it can be tried again as it is.
      */
     async land(game: MakerGame, id: string, stillOpen: StillOpen, editionId?: string) {
-      const uploads = uploadsOf(root.files, game), before = await uploads.landed(id);
+      const uploads = uploadsOf(root.files, game),
+        before = await uploads.landed(id);
       if (before) return before;
       // It would take the place of what waits. A .zip says "other" itself when nobody said what the game is made with.
-      if (!editionId && game.state === "live" && game.pendingSince) mustBeWhole({ ...game, madeWith: game.madeWith ?? "other" });
+      if (!editionId && game.state === "live" && game.pendingSince)
+        mustBeWhole({ ...game, madeWith: game.madeWith ?? "other" });
       try {
         const upload = await uploads.whole(id);
-        const pull = editionId ? await editionFilesOf(root, game, editionId).zip(upload)
+        const pull = editionId
+          ? await editionFilesOf(root, game, editionId).zip(upload)
           : await landZip({ files: root.files, repository: gameFilesRepository(undefined, stillOpen) }, game, upload);
         const landed = { name: upload.name, bytes: pull.totalBytes };
         // The files are the game's from here on, whatever happens to the parts.
@@ -51,7 +62,7 @@ export function gameFilesOf(root: Pick<AppRoot, "auth" | "github" | "files">) {
         if (!(error instanceof GameError)) throw error;
         if (error.status === 400) await uploads.drop(id);
         // Asked twice at once, the first can have landed while this one was at work.
-        const meanwhile = error.status === 409 && await uploads.landed(id).catch(() => null);
+        const meanwhile = error.status === 409 && (await uploads.landed(id).catch(() => null));
         if (meanwhile) return meanwhile;
         throw error;
       }
@@ -70,14 +81,22 @@ export function gameFilesOf(root: Pick<AppRoot, "auth" | "github" | "files">) {
       const from = { ...game, ...mergedAnswers(game) };
       if (from.repoFullName || !from.zipName) return false;
       if (send) await recordClips(root.files, game.id);
-      return await copyFiles({ files: root.files, repository: gameFilesRepository(undefined, stillOpen) }, game, send) && send;
+      return (
+        (await copyFiles({ files: root.files, repository: gameFilesRepository(undefined, stillOpen) }, game, send)) &&
+        send
+      );
     },
     /** Whether what is newest on GitHub waits for a check already, as when the answer to sending it got lost. Its scan follows the answers of now. */
     async sentAlready(game: MakerGame) {
       const { pendingSince, pendingPullId, livePullId, pullProblem, toFix } = game;
       if (!pendingSince || !pendingPullId || pendingPullId === livePullId || pullProblem || toFix.length) return false;
       const [newest, was] = await Promise.all([this.newest(game), repository.scanned(pendingPullId)]);
-      if (!newest || was?.commitSha !== newest.sha || was.connectHosts.join() !== (game.heldAnswers?.other_websites ?? game.connectHosts).join()) return false;
+      if (
+        !newest ||
+        was?.commitSha !== newest.sha ||
+        was.connectHosts.join() !== (game.heldAnswers?.other_websites ?? game.connectHosts).join()
+      )
+        return false;
       await copyFiles({ files: root.files, repository }, game);
       return true;
     },
@@ -87,7 +106,14 @@ export function gameFilesOf(root: Pick<AppRoot, "auth" | "github" | "files">) {
      */
     async sendSame(game: MakerGame, stillOpen: StillOpen, send: () => Promise<unknown>) {
       const from = game.pendingPullId ?? game.livePullId;
-      if (game.state !== "live" || !from || game.pullProblem || game.toFix.some(part => part === "files") || !hasChanges(game)) return false;
+      if (
+        game.state !== "live" ||
+        !from ||
+        game.pullProblem ||
+        game.toFix.some(part => part === "files") ||
+        !hasChanges(game)
+      )
+        return false;
       const [newest, was] = await Promise.all([this.newest(game), repository.copied(from)]);
       if (!newest || was?.commitSha !== newest.sha) return false;
       if (was.connectHosts.join() !== { ...game, ...mergedAnswers(game) }.connectHosts.join()) {
@@ -95,7 +121,11 @@ export function gameFilesOf(root: Pick<AppRoot, "auth" | "github" | "files">) {
         if (!was.scan) return false;
         mustBeWhole(game);
       }
-      if (!was.scan || !await copyFiles({ files: root.files, repository: gameFilesRepository(undefined, stillOpen) }, game, true)) await send();
+      if (
+        !was.scan ||
+        !(await copyFiles({ files: root.files, repository: gameFilesRepository(undefined, stillOpen) }, game, true))
+      )
+        await send();
       return true;
     },
     /** What is newest on GitHub for this game. Null for a game whose files come in a .zip. */
@@ -108,7 +138,11 @@ export function gameFilesOf(root: Pick<AppRoot, "auth" | "github" | "files">) {
     },
     /** Fetches a game's files, and sends the game too with `send`. When they go to a person, `stillOpen` is asked again first. */
     async pull(game: MakerGame, stillOpen: StillOpen, send = false) {
-      return pullGame({ github: await githubOf(root), files: root.files, repository: gameFilesRepository(undefined, stillOpen) }, game, send);
+      return pullGame(
+        { github: await githubOf(root), files: root.files, repository: gameFilesRepository(undefined, stillOpen) },
+        game,
+        send,
+      );
     },
   };
 }

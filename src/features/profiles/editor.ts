@@ -15,14 +15,23 @@ import { offeredTheme } from "./themes.ts";
 
 type Result = { problem: string; suggestions?: string[] } | null;
 
-export function pageEditor(userId: string, files: FileStore, checkers: Checkers, rows = editorRepository(userId),
-  languages: readonly string[] = []) {
+export function pageEditor(
+  userId: string,
+  files: FileStore,
+  checkers: Checkers,
+  rows = editorRepository(userId),
+  languages: readonly string[] = [],
+) {
   const { makerPage: words, takenDown } = pickProfileWords(languages);
   const missing = { problem: words.missing };
   /** Saves words of theirs, which wait for a look once they are new. */
-  const write = (data: { handle: string } | { name: string } | { oneLine: string }, handle?: string) => rows.update(data, handle, checkers.looker);
-  async function picture(kind: "photo" | "banner", upload: { bytes: Uint8Array; contentType: string } | null,
-    random = () => crypto.randomUUID().replaceAll("-", "").slice(-16)): Promise<Result> {
+  const write = (data: { handle: string } | { name: string } | { oneLine: string }, handle?: string) =>
+    rows.update(data, handle, checkers.looker);
+  async function picture(
+    kind: "photo" | "banner",
+    upload: { bytes: Uint8Array; contentType: string } | null,
+    random = () => crypto.randomUUID().replaceAll("-", "").slice(-16),
+  ): Promise<Result> {
     if (!upload) {
       await discard(kind, await rows.clearPicture(kind));
       return null;
@@ -114,23 +123,31 @@ export function pageEditor(userId: string, files: FileStore, checkers: Checkers,
       if ("problem" in link) return link;
       const { saved, check } = await rows.saveLink(link, id, checkers.looker);
       if (!saved) return id === undefined ? { problem: words.limit } : missing;
-      if (check) await rows.settle(check, "link", checkers.links.name, await askCheck(() => checkers.links.check({ url: link.url })), checkers.looker);
+      if (check)
+        await rows.settle(
+          check,
+          "link",
+          checkers.links.name,
+          await askCheck(() => checkers.links.check({ url: link.url })),
+          checkers.looker,
+        );
       return null;
     },
     async hidden(id: string, hidden: boolean): Promise<Result> {
       return (await rows.hide(id, hidden)).count ? null : missing;
     },
     async move(id: string, direction: "up" | "down"): Promise<Result> {
-      return await rows.move(id, direction) ? null : missing;
+      return (await rows.move(id, direction)) ? null : missing;
     },
     async remove(id: string): Promise<Result> {
       return (await rows.remove(id)).count ? null : missing;
     },
     async takeDown(address: string): Promise<Result> {
       const handle = address.trim().replace(/^(?:https:\/\/)?(?:ruken\.io\/)?@?/, "");
-      return await rows.update({ listed: false }, handle) ? null : { problem: words.confirm };
+      return (await rows.update({ listed: false }, handle)) ? null : { problem: words.confirm };
     },
     /** Changes nothing while Ruken has the page down. */
-    putBack: async (): Promise<Result> => await rows.putBack() ? null : { problem: pickWords(languages).common.sentence(takenDown.title) },
+    putBack: async (): Promise<Result> =>
+      (await rows.putBack()) ? null : { problem: pickWords(languages).common.sentence(takenDown.title) },
   };
 }

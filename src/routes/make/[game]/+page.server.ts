@@ -22,7 +22,9 @@ export const load: PageServerLoad = async event => {
   const edits = !!game.hand?.edits;
   if (game.state === "draft") {
     // Its files and the agreement are for an Owner, so someone who can edit goes past them. The check page says what is left.
-    const next = edits ? firstUnanswered({ ...game, hasFiles: true }) ?? "check" : firstUnanswered(game) ?? (await games.hasAgreed(userId) ? "check" : "agreement");
+    const next = edits
+      ? (firstUnanswered({ ...game, hasFiles: true }) ?? "check")
+      : (firstUnanswered(game) ?? ((await games.hasAgreed(userId)) ? "check" : "agreement"));
     redirect(303, "/make/" + game.slug + "/" + next);
   }
   const checks = createChecks(event.locals.root);
@@ -32,23 +34,71 @@ export const load: PageServerLoad = async event => {
     captureException(cause);
     return null;
   };
-  const live = game.state === "live", since = daysOf("7d", null).start;
+  const live = game.state === "live",
+    since = daysOf("7d", null).start;
   const [asked, store, awards, languages, pulse, fans, versions, editions, week, reviews, talks] = await Promise.all([
     askedOf(game),
-    edits ? undefined : Promise.all([makingExtras(event.locals.root.files, game).list(), storeClosed(event.locals, game)]).then(([extras, closed]) => ({ ...tally(extras), closed }), failed),
+    edits
+      ? undefined
+      : Promise.all([makingExtras(event.locals.root.files, game).list(), storeClosed(event.locals, game)]).then(
+          ([extras, closed]) => ({ ...tally(extras), closed }),
+          failed,
+        ),
     reportsOpen(event.locals.root) ? makingAchievements(game).list().then(awardTally, failed) : undefined,
     makingLanguages(game, event.locals.root).list().then(languageTally, failed),
-    game.state === "live" && !edits ? pulseCard(event.locals.root, game.id).catch(cause => { failed(cause); return undefined; }) : undefined,
+    game.state === "live" && !edits
+      ? pulseCard(event.locals.root, game.id).catch(cause => {
+          failed(cause);
+          return undefined;
+        })
+      : undefined,
     !edits && (game.state === "live" || game.state === "taken_off")
-      ? fanSetting(event.locals.root, event.locals.viewer!, game.id).catch(cause => { failed(cause); return undefined; }) : undefined,
+      ? fanSetting(event.locals.root, event.locals.viewer!, game.id).catch(cause => {
+          failed(cause);
+          return undefined;
+        })
+      : undefined,
     live && !edits ? games.versions(game.slug, userId).catch(failed) : null,
     live && !edits ? myEditions(game).catch(failed) : null,
-    live ? weekOf([game.id]).then(weeks => weeks.get(game.id)?.played, cause => { failed(cause); return undefined; }) : undefined,
+    live
+      ? weekOf([game.id]).then(
+          weeks => weeks.get(game.id)?.played,
+          cause => {
+            failed(cause);
+            return undefined;
+          },
+        )
+      : undefined,
     live ? makerReviewTally(game.id, since).catch(failed) : null,
     live ? makerTalkTally(game, since).catch(failed) : null,
   ]);
   // Its try link and its versions are an Owner's, as its files are.
-  const testing = game.state === "live" && !edits && eligible(game, new Date(systemClock.epochMs()), event.locals.root.opensAt);
-  const trying = !edits && tries(event.locals.root).has(game) && (!!game.pendingPullId || game.state !== "live" || testing);
-  return { menu: false, looks: false as const, trying, testing, game: roomGame(game), asked, accepted: edits ? null : accepted, reason, waiting, fixes, byAi, look, store, awards, languages, pulse, version: versions?.find(({ state }) => state === "live")?.label, editions: editions ?? [], played: week, reviews, talks, ...(fans && { fans }) };
+  const testing =
+    game.state === "live" && !edits && eligible(game, new Date(systemClock.epochMs()), event.locals.root.opensAt);
+  const trying =
+    !edits && tries(event.locals.root).has(game) && (!!game.pendingPullId || game.state !== "live" || testing);
+  return {
+    menu: false,
+    looks: false as const,
+    trying,
+    testing,
+    game: roomGame(game),
+    asked,
+    accepted: edits ? null : accepted,
+    reason,
+    waiting,
+    fixes,
+    byAi,
+    look,
+    store,
+    awards,
+    languages,
+    pulse,
+    version: versions?.find(({ state }) => state === "live")?.label,
+    editions: editions ?? [],
+    played: week,
+    reviews,
+    talks,
+    ...(fans && { fans }),
+  };
 };

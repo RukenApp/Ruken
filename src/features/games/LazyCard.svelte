@@ -6,7 +6,12 @@
   import Spinner from "../../lib/ui/Spinner.svelte";
   import { getWords } from "../../lib/ui/words.ts";
 
-  let { load, title, onclose, children }: { load: () => Promise<T>; title: string; onclose: (() => void) | undefined; children: Snippet<[T]> } = $props();
+  let {
+    load,
+    title,
+    onclose,
+    children,
+  }: { load: () => Promise<T>; title: string; onclose: (() => void) | undefined; children: Snippet<[T]> } = $props();
   const words = getWords();
   let tries = $state(0);
 </script>

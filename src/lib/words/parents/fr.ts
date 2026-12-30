@@ -16,10 +16,13 @@ export const words = {
   change: "Finalement, dire non",
   thanksYes: "Merci, tu as dit oui",
   thanksNo: "Merci, tu as dit non",
-  yesDone: (name: string) => `Ruken peut maintenant apprendre quels jeux plaisent à ${name}. Tu peux fermer cette page. Pour changer ta réponse, rouvre le même lien.`,
+  yesDone: (name: string) =>
+    `Ruken peut maintenant apprendre quels jeux plaisent à ${name}. Tu peux fermer cette page. Pour changer ta réponse, rouvre le même lien.`,
   held: "Ton oui est enregistré. Tu peux fermer cette page. Pour changer ta réponse, rouvre le même lien.",
-  noDone: (name: string) => `${name} peut quand même regarder et jouer, avec les mêmes jeux que tout le monde. Tu peux fermer cette page.`,
+  noDone: (name: string) =>
+    `${name} peut quand même regarder et jouer, avec les mêmes jeux que tout le monde. Tu peux fermer cette page.`,
   gone: "Ce lien ne marche plus",
-  ended: "Ton ado t'a peut-être envoyé un lien plus récent, a supprimé son compte ou a eu 18 ans. Tu peux fermer cette page.",
+  ended:
+    "Ton ado t'a peut-être envoyé un lien plus récent, a supprimé son compte ou a eu 18 ans. Tu peux fermer cette page.",
   failed: "Ça n'a pas marché. Vérifie ton Wi-Fi ou tes données mobiles, puis réessaie.",
 } satisfies ParentsWords;

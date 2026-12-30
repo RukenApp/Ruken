@@ -72,7 +72,7 @@ export async function plugInPad(page: Page): Promise<void> {
         },
         up: (index: number) => !(buttons[index]?.pressed ?? false),
         frames: (count: number) =>
-          new Promise<void>((done) => {
+          new Promise<void>(done => {
             const step = (left: number) => {
               if (left === 0) done();
               else
@@ -96,29 +96,41 @@ interface StandIn {
 
 /** Press for one reading, then let the page see the release. Held presses use the unit test's simulated frames. */
 export async function pressPad(page: Page, button: number, from?: string): Promise<void> {
-  await page.evaluate(async ({ button, from }) => {
-    // Start the walk's move in the same browser task as focus. Between separate calls the
-    // previous feed slide can settle and move focus back to Play before the pad is read.
-    if (from !== undefined) {
-      const one = document.querySelector<HTMLElement & { scrollIntoViewIfNeeded(): void }>(`[data-tab-stop="${from}"]`);
-      one?.focus();
-      // WebKit scrolls to a focused control a moment later. On a busy machine the pad is read first, finds the
-      // control off screen and starts over from the screen's main one, so the scroll is made here.
-      one?.scrollIntoViewIfNeeded();
-    }
-    const pad = (window as unknown as { standInPad: StandIn }).standInPad;
-    pad.tap(button);
-    while (!pad.up(button)) await pad.frames(1);
-    await pad.frames(2);
-  }, { button, from }).catch((error: unknown) => {
-    // A press that opens another page takes this one away before its release can be seen.
-    if (!String(error).includes("Execution context was destroyed")) throw error;
-  });
+  await page
+    .evaluate(
+      async ({ button, from }) => {
+        // Start the walk's move in the same browser task as focus. Between separate calls the
+        // previous feed slide can settle and move focus back to Play before the pad is read.
+        if (from !== undefined) {
+          const one = document.querySelector<HTMLElement & { scrollIntoViewIfNeeded(): void }>(
+            `[data-tab-stop="${from}"]`,
+          );
+          one?.focus();
+          // WebKit scrolls to a focused control a moment later. On a busy machine the pad is read first, finds the
+          // control off screen and starts over from the screen's main one, so the scroll is made here.
+          one?.scrollIntoViewIfNeeded();
+        }
+        const pad = (window as unknown as { standInPad: StandIn }).standInPad;
+        pad.tap(button);
+        while (!pad.up(button)) await pad.frames(1);
+        await pad.frames(2);
+      },
+      { button, from },
+    )
+    .catch((error: unknown) => {
+      // A press that opens another page takes this one away before its release can be seen.
+      if (!String(error).includes("Execution context was destroyed")) throw error;
+    });
 }
 
 /** Holds a button down, or lets it go. */
 export const holdPad = (page: Page, button: number, down: boolean) =>
-  page.evaluate(({ button, down }) => { (window as unknown as { standInPad: StandIn }).standInPad.set(button, down); }, { button, down });
+  page.evaluate(
+    ({ button, down }) => {
+      (window as unknown as { standInPad: StandIn }).standInPad.set(button, down);
+    },
+    { button, down },
+  );
 
 /** Walks the pad's focus to a control the way a person would, towards where it is on the screen. */
 export async function walkTo(page: Page, control: Locator) {
@@ -152,9 +164,15 @@ export async function walkTo(page: Page, control: Locator) {
 export async function padTo(page: Page, target: Locator): Promise<void> {
   let last: number | undefined;
   for (let i = 0; i < 40; i++) {
-    const at = await target.evaluate((el) => {
-      const to = el.getBoundingClientRect(), from = document.activeElement!.getBoundingClientRect();
-      return { there: el === document.activeElement, level: to.top < from.bottom && to.bottom > from.top, up: to.top < from.top, left: to.left < from.left };
+    const at = await target.evaluate(el => {
+      const to = el.getBoundingClientRect(),
+        from = document.activeElement!.getBoundingClientRect();
+      return {
+        there: el === document.activeElement,
+        level: to.top < from.bottom && to.bottom > from.top,
+        up: to.top < from.top,
+        left: to.left < from.left,
+      };
     });
     if (at.there) break;
     const [on, back] = at.up ? [PAD.up, PAD.down] : [PAD.down, PAD.up];
@@ -174,7 +192,7 @@ export async function padReachesEverything(page: Page): Promise<void> {
   // The pad is read by the page's script, so a press before it has started is not seen.
   await pageHasSettled(page);
   await page.evaluate(() => {
-    document.querySelectorAll("[data-tab-stop]").forEach((one) => {
+    document.querySelectorAll("[data-tab-stop]").forEach(one => {
       one.removeAttribute("data-tab-stop");
     });
   });
@@ -195,7 +213,7 @@ export async function padReachesEverything(page: Page): Promise<void> {
     // The first key puts a card's gamepad hints away, which can make room for its text, and the text then lets go of the
     // focus. A Tab that lands on it before that would end the round early, with the controls after it never listed.
     if (step === 0) await pageHasSettled(page);
-    const id = await page.evaluate((n) => {
+    const id = await page.evaluate(n => {
       const focused = document.activeElement;
       if (!(focused instanceof HTMLElement) || focused === document.body) return null;
       if (focused.hasAttribute("data-tab-stop")) return focused.getAttribute("data-tab-stop");
@@ -212,21 +230,25 @@ export async function padReachesEverything(page: Page): Promise<void> {
   // A clip change remounts its controls. Reuse their stops so the walk can finish.
   const padStops = new Map<string, string>();
   const stopHere = async () => {
-    const stop = await page.evaluate((entries) => {
-      const focused = document.activeElement;
-      if (!(focused instanceof HTMLElement) || focused === document.body) return null;
-      const existing = focused.getAttribute("data-tab-stop");
-      if (existing !== null) return { id: existing, key: null };
+    const stop = await page.evaluate(
+      entries => {
+        const focused = document.activeElement;
+        if (!(focused instanceof HTMLElement) || focused === document.body) return null;
+        const existing = focused.getAttribute("data-tab-stop");
+        if (existing !== null) return { id: existing, key: null };
 
-      const label = (el: HTMLElement) => (el.getAttribute("aria-label") ?? el.innerText).trim();
-      const name = label(focused);
-      const peers = Array.from(document.getElementsByTagName(focused.tagName))
-        .filter(el => el instanceof HTMLElement && label(el) === name);
-      const key = JSON.stringify([focused.tagName, name, peers.indexOf(focused)]);
-      const id = new Map(entries).get(key) ?? `pad-${entries.length}`;
-      focused.setAttribute("data-tab-stop", id);
-      return { id, key };
-    }, [...padStops]);
+        const label = (el: HTMLElement) => (el.getAttribute("aria-label") ?? el.innerText).trim();
+        const name = label(focused);
+        const peers = Array.from(document.getElementsByTagName(focused.tagName)).filter(
+          el => el instanceof HTMLElement && label(el) === name,
+        );
+        const key = JSON.stringify([focused.tagName, name, peers.indexOf(focused)]);
+        const id = new Map(entries).get(key) ?? `pad-${entries.length}`;
+        focused.setAttribute("data-tab-stop", id);
+        return { id, key };
+      },
+      [...padStops],
+    );
     if (stop?.key) padStops.set(stop.key, stop.id);
     return stop?.id ?? null;
   };
@@ -259,15 +281,15 @@ export async function padReachesEverything(page: Page): Promise<void> {
     }
   }
   const missed = await page.evaluate(
-    (ids) =>
-      ids.flatMap((id) => {
+    ids =>
+      ids.flatMap(id => {
         const one = document.querySelector<HTMLElement>(`[data-tab-stop="${id}"]`);
         if (one?.matches("iframe[data-no-pad]")) return [];
         return one === null
           ? id
           : (one.getAttribute("aria-label") ?? one.innerText).trim() || one.outerHTML.slice(0, 400);
       }),
-    tabbed.filter((id) => !reached.has(id)),
+    tabbed.filter(id => !reached.has(id)),
   );
   expect(missed, `the pad cannot reach these on ${url}`).toEqual([]);
 }

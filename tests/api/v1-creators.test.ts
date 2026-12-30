@@ -9,7 +9,11 @@ import * as pay from "../../src/routes/api/v1/money/creators/+server.ts";
 it("closes every creator key route before reading the request, key or database", async () => {
   for (const handle of [clips, start, upload, send, drop, streams.GET, channel.DELETE, pay.GET]) {
     const response = await handle({ locals: { root: { auth: { production: true } } } } as never);
-    expect([response.status, response.headers.get("cache-control"), await response.text()]).toEqual([404, "private, no-store", ""]);
+    expect([response.status, response.headers.get("cache-control"), await response.text()]).toEqual([
+      404,
+      "private, no-store",
+      "",
+    ]);
   }
 });
 

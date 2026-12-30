@@ -21,7 +21,21 @@
   import { together } from "../../lib/words/together.ts";
 
   type Gate = ComponentProps<typeof LazyGrownUpGate>;
-  let { extra, failed = false, step, game, test = false, playing = false, opened, result, from, refresh, onplay, onbought, onclose }: {
+  let {
+    extra,
+    failed = false,
+    step,
+    game,
+    test = false,
+    playing = false,
+    opened,
+    result,
+    from,
+    refresh,
+    onplay,
+    onbought,
+    onclose,
+  }: {
     /** The extra as its store shows it, or nothing when it isn't in there. */
     extra?: ShownRow;
     /** The store didn't load, so nobody knows whether the extra is in there. */
@@ -45,7 +59,9 @@
     onclose: () => void;
   } = $props();
 
-  const words = getWords(), store = pickStoreWords(words.locale), w = store.card;
+  const words = getWords(),
+    store = pickStoreWords(words.locale),
+    w = store.card;
   const price = (cents: number) => makeFormat({ language: words.locale, timeZone: "UTC" }).price(cents, "USD");
 
   /** What the button says that only closes the card: where that leads. */
@@ -70,8 +86,12 @@
   let machine: ReturnType<typeof payment.create>;
   let now = $state<PaymentState>("choosing");
   /** Buying was turned off under an open card. A payment on its way, or one nobody has an answer to, keeps it. */
-  const stopped = () => sending || now === "unsure" ? "card" : "paused";
-  const turn = $derived(failed ? "unread" : said ?? (!extra ? "gone" : test || extra.owned || extra.paying ? "card" : step === "none" ? stopped() : step));
+  const stopped = () => (sending || now === "unsure" ? "card" : "paused");
+  const turn = $derived(
+    failed
+      ? "unread"
+      : (said ?? (!extra ? "gone" : test || extra.owned || extra.paying ? "card" : step === "none" ? stopped() : step)),
+  );
   function start(at: PaymentState) {
     machine = payment.create(at);
     machine.subscribe(next => (now = next));
@@ -92,14 +112,25 @@
     start(extra?.owned ? "paid" : extra?.paying ? "unsure" : "choosing");
   }
   begin();
-  untrack(() => { if (from) start(from); });
+  untrack(() => {
+    if (from) start(from);
+  });
   type Arrow = Parameters<typeof machine.send>[0];
   /** Only an arrow the drawing has, so a doubled press does nothing. */
-  const move = (arrow: Arrow) => { if (machine.can(arrow)) machine.send(arrow); };
+  const move = (arrow: Arrow) => {
+    if (machine.can(arrow)) machine.send(arrow);
+  };
 
   let here = true;
-  onMount(() => () => { here = false; });
-  const device = typeof window === "undefined" || !matchMedia("(pointer: coarse)").matches ? "computer" : Math.min(screen.width, screen.height) < 600 ? "phone" : "tablet";
+  onMount(() => () => {
+    here = false;
+  });
+  const device =
+    typeof window === "undefined" || !matchMedia("(pointer: coarse)").matches
+      ? "computer"
+      : Math.min(screen.width, screen.height) < 600
+        ? "phone"
+        : "tablet";
 
   // --- Paying ---
 
@@ -118,17 +149,21 @@
     if (!navigator.onLine) return doubt ? lost : { state: "offline" };
     try {
       const response = await fetch(`/api/extras/${extra!.id}/buy`, {
-        method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...how, version: offer.version }),
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ ...how, version: offer.version }),
         signal: AbortSignal.timeout(WAIT_BUDGET_MS),
       });
       if (response.ok) {
-        const answer = await response.json() as Bought;
+        const answer = (await response.json()) as Bought;
         // Buying that is off looks only at what is theirs, so it can't say that an earlier press won't be paid.
         return doubt && answer.state === "paused" ? lost : answer;
       }
       if (response.status === 401) return { state: "sign-in" };
       if (response.status === 404 && !doubt) return { state: "gone" };
-    } catch { /* It is lost. */ }
+    } catch {
+      /* It is lost. */
+    }
     // Too many presses, a broken server and a lost connection all leave the money unknown.
     return lost;
   }
@@ -144,26 +179,35 @@
     sending = checking = false;
     doubt = answer.state === "unsure";
     switch (answer.state) {
-      case "yours": return move("paid");
+      case "yours":
+        return move("paid");
       // A wallet hears of a card only when another tab's was turned down. Nothing was taken then either.
-      case "declined": return move(machine.can("declined") ? "declined" : "no");
-      case "wallet-no": return move("no");
-      case "ask-help": return move("askHelp");
-      case "offline": return move("offline");
+      case "declined":
+        return move(machine.can("declined") ? "declined" : "no");
+      case "wallet-no":
+        return move("no");
+      case "ask-help":
+        return move("askHelp");
+      case "offline":
+        return move("offline");
       case "unsure":
         offer = offerOf(answer);
         return move("unsure");
       case "changed":
         newest = answer.version;
         return renew();
-      default: said = answer.state;
+      default:
+        said = answer.state;
     }
   }
 
   /** Reads the store again. One that gives no answer leaves the card as it was, and doesn't hold it for longer than any wait. */
   async function reread() {
     reading = true;
-    await Promise.race([Promise.resolve(refresh?.()).catch(() => {}), new Promise(done => setTimeout(done, WAIT_BUDGET_MS))]);
+    await Promise.race([
+      Promise.resolve(refresh?.()).catch(() => {}),
+      new Promise(done => setTimeout(done, WAIT_BUDGET_MS)),
+    ]);
     await tick();
     reading = false;
   }
@@ -175,7 +219,7 @@
     await reread();
     if (!here) return;
     sending = false;
-    if (failed || extra && !extra.owned && !extra.paying && extra.version < newest) {
+    if (failed || (extra && !extra.owned && !extra.paying && extra.version < newest)) {
       said = "unread";
       return;
     }
@@ -196,16 +240,24 @@
     else if (event === "pay") void pay({ method: "card", token: testCard });
     else if (again) void pay(last);
   }
-  $effect(() => { if (testCard && now === "filling") move("complete"); });
+  $effect(() => {
+    if (testCard && now === "filling") move("complete");
+  });
 
   // --- The turns before it. Each comes back to this extra, with nothing started ---
 
   const back = $derived(`/g/${game.slug}/store?buy=${extra?.code}`);
   function account(path: "/sign-in" | "/sign-up") {
-    void goto(resolve(`${path}?next=${encodeURIComponent(back)}`), { shallow: true, reset: false, state: { account: true } });
+    void goto(resolve(`${path}?next=${encodeURIComponent(back)}`), {
+      shallow: true,
+      reset: false,
+      state: { account: true },
+    });
   }
   const join = () => void goto(resolve(`/join?next=${encodeURIComponent(back)}`), { replace: true });
-  $effect(() => { if (turn === "join" && !playing) join(); });
+  $effect(() => {
+    if (turn === "join" && !playing) join();
+  });
   $effect(() => {
     if (turn !== "age-check" || result !== "waiting") return;
     const timer = setInterval(() => void refresh?.(), 3000);
@@ -221,25 +273,71 @@
 </script>
 
 {#snippet form()}
-  <ChoiceList bind:value={testCard} label={w.testCard} choices={[{ value: "fake-card", title: w.works }, { value: "fake-declined", title: w.turnedDown }]} />
+  <ChoiceList
+    bind:value={testCard}
+    label={w.testCard}
+    choices={[
+      { value: "fake-card", title: w.works },
+      { value: "fake-declined", title: w.turnedDown },
+    ]}
+  />
 {/snippet}
 {#snippet wallet()}
-  <Button wide state={sending ? "busy" : "rest"} busyWord={reading ? w.checking : words.buy.paying} onclick={() => pay({ method: "crypto", token: "approved" })}>{w.walletYes}</Button>
-  <Button wide variant="quiet" state={sending ? "disabled" : "rest"} onclick={() => pay({ method: "crypto", token: "cancelled" })}>{w.walletNo}</Button>
+  <Button
+    wide
+    state={sending ? "busy" : "rest"}
+    busyWord={reading ? w.checking : words.buy.paying}
+    onclick={() => pay({ method: "crypto", token: "approved" })}
+  >
+    {w.walletYes}
+  </Button>
+  <Button
+    wide
+    variant="quiet"
+    state={sending ? "disabled" : "rest"}
+    onclick={() => pay({ method: "crypto", token: "cancelled" })}
+  >
+    {w.walletNo}
+  </Button>
 {/snippet}
 
 {#if turn === "card" && extra}
   <!-- What they have once it is paid for is the extra as it is today. -->
   {@const about = now === "paid" ? extra : offer}
-  <BuyCard bind:open name={about.name ?? extra.name} price={price(offer.priceCents)} {now} {device} checking={checking || reading} busy={sending} {form} {wallet} onevent={press} {onplay} {onclose}
+  <BuyCard
+    bind:open
+    name={about.name ?? extra.name}
+    price={price(offer.priceCents)}
+    {now}
+    {device}
+    checking={checking || reading}
+    busy={sending}
+    {form}
+    {wallet}
+    onevent={press}
+    {onplay}
+    {onclose}
     lines={{
-      ...w, noRefund: test ? undefined : w.noRefund, back: opened ? undefined : leave, stay: opened ? leave : undefined, says: about.says, picture: about.picture,
-      notes: [...(test ? [w.test] : []), ...(opened ? [w.opened(game.name)] : []), ...(changed && now === "choosing" ? [w.changed] : []), ...(offer.says === undefined ? [w.older] : [])],
-    }} />
+      ...w,
+      noRefund: test ? undefined : w.noRefund,
+      back: opened ? undefined : leave,
+      stay: opened ? leave : undefined,
+      says: about.says,
+      picture: about.picture,
+      notes: [
+        ...(test ? [w.test] : []),
+        ...(opened ? [w.opened(game.name)] : []),
+        ...(changed && now === "choosing" ? [w.changed] : []),
+        ...(offer.says === undefined ? [w.older] : []),
+      ],
+    }}
+  />
 {:else if turn === "unread"}
   <Card open title={extra?.name ?? store.title} {onclose}>
     <p role="alert" data-state={turn}>{together(words.common.sentence(store.page.failed), store.page.failedLine)}</p>
-    {#snippet actions()}<Button wide state={sending ? "busy" : "rest"} busyWord={words.common.loading} onclick={renew}>{store.page.retry}</Button>{/snippet}
+    {#snippet actions()}<Button wide state={sending ? "busy" : "rest"} busyWord={words.common.loading} onclick={renew}>
+        {store.page.retry}
+      </Button>{/snippet}
   </Card>
 {:else if turn === "gone" || turn === "paused" || turn === "store-off"}
   <Card open title={extra?.name ?? store.title} {onclose}>
@@ -255,7 +353,20 @@
     {/snippet}
   </Card>
 {:else if turn === "sign-in" && extra}
-  <SignInAskCard open line={w.signIn(extra.name)} {onclose} onsignin={() => account("/sign-in")} onmake={() => account("/sign-up")} />
+  <SignInAskCard
+    open
+    line={w.signIn(extra.name)}
+    {onclose}
+    onsignin={() => account("/sign-in")}
+    onmake={() => account("/sign-up")}
+  />
 {:else if turn === "age-check" && extra}
-  <LazyGrownUpGate marks={game.marks} initial={result} next={back + "&checked=1"} go={words.buy.title(extra.name)} {onclose} onplay={checked} />
+  <LazyGrownUpGate
+    marks={game.marks}
+    initial={result}
+    next={back + "&checked=1"}
+    go={words.buy.title(extra.name)}
+    {onclose}
+    onplay={checked}
+  />
 {/if}

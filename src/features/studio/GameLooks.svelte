@@ -9,8 +9,11 @@
   import "./studio.css";
 
   let { game }: { game: Game } = $props();
-  const { locale } = getWords(), { rooms: r, studio: w, social } = pickMakerWords(locale), s = pickStudiosWords(locale);
-  const live = $derived(game.state === "live"), base = $derived("/make/" + game.slug);
+  const { locale } = getWords(),
+    { rooms: r, studio: w, social } = pickMakerWords(locale),
+    s = pickStudiosWords(locale);
+  const live = $derived(game.state === "live"),
+    base = $derived("/make/" + game.slug);
 </script>
 
 <RoomTop href="/make" label={w.games} />

@@ -23,7 +23,9 @@
     void giveLostFocus(() => document.querySelector<HTMLDialogElement>("dialog[open]"));
   }
   let fromPeople = $state(false);
-  afterNavigate(({ from }) => { fromPeople = from?.url.pathname === "/settings/people"; });
+  afterNavigate(({ from }) => {
+    fromPeople = from?.url.pathname === "/settings/people";
+  });
   const studio = $derived(pickMakerWords(data.languages).studio);
   const list = $derived(pickPeopleWords(data.languages).list);
   const video = $derived(pickPeopleWords(data.languages).video);
@@ -47,22 +49,47 @@
 
 {#key screenTries}
   {#await settingsScreen()}
-    <Card open look="solid" title={words.feed.settings} onclose={() => visit("/feed")}
-      onlanguage={() => goto(resolve("/settings/[section]", { section: "language" }))}>
+    <Card
+      open
+      look="solid"
+      title={words.feed.settings}
+      onclose={() => visit("/feed")}
+      onlanguage={() => goto(resolve("/settings/[section]", { section: "language" }))}
+    >
       <Spinner />
     </Card>
   {:then screen}
     {#snippet lastPay(day: string)}{#if known}<LazyLastPayLines lastPay={known} {day} asked />{/if}{/snippet}
     {#key data.settings}
-      <screen.default settings={data.settings} games={data.games} gamesLabel={data.games ? studio.mine : studio.add}
-        {visit} {fromPeople} membershipLabel={membership.title} membershipValue={data.free ? membership.now : undefined} peopleLabel={list.title} peopleValue={list.count(data.settings.people ?? 0)}
+      <screen.default
+        settings={data.settings}
+        games={data.games}
+        gamesLabel={data.games ? studio.mine : studio.add}
+        {visit}
+        {fromPeople}
+        membershipLabel={membership.title}
+        membershipValue={data.free ? membership.now : undefined}
+        peopleLabel={list.title}
+        peopleValue={list.count(data.settings.people ?? 0)}
         friendsLabel={pickPeopleWords(data.languages).friendsSee.title}
-        textsLabel={data.texts ? texts.title : undefined} textsValue={data.texts ? texts.count(onOf(data.texts.on)) : undefined}
-        emailsLabel={data.emails ? emails.title : undefined} emailsValue={data.emails ? emails.count(onOf(data.emails.on)) : undefined} videoLabel={video.title} videoValue={video[pickedVideoQuality()]} kept={data.kept} lastPay={known ? lastPay : undefined} />
+        textsLabel={data.texts ? texts.title : undefined}
+        textsValue={data.texts ? texts.count(onOf(data.texts.on)) : undefined}
+        emailsLabel={data.emails ? emails.title : undefined}
+        emailsValue={data.emails ? emails.count(onOf(data.emails.on)) : undefined}
+        videoLabel={video.title}
+        videoValue={video[pickedVideoQuality()]}
+        kept={data.kept}
+        lastPay={known ? lastPay : undefined}
+      />
     {/key}
   {:catch}
-    <Card open look="solid" title={words.feed.settings} onclose={() => visit("/feed")}
-      onlanguage={() => goto(resolve("/settings/[section]", { section: "language" }))}>
+    <Card
+      open
+      look="solid"
+      title={words.feed.settings}
+      onclose={() => visit("/feed")}
+      onlanguage={() => goto(resolve("/settings/[section]", { section: "language" }))}
+    >
       <p role="alert">{words.buy.loadFailedLine}</p>
       <Button wide onclick={retryScreen}>{words.common.tryAgain}</Button>
     </Card>

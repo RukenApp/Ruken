@@ -1,6 +1,13 @@
 import { expect, it } from "bun:test";
 import {
-  readAnswer, readDecision, readPage, readPostReport, readReview, readVote, reviewScore, saveReview,
+  readAnswer,
+  readDecision,
+  readPage,
+  readPostReport,
+  readReview,
+  readVote,
+  reviewScore,
+  saveReview,
 } from "../../../src/features/reviews/reviews.ts";
 import { PUT, DELETE } from "../../../src/routes/api/games/[slug]/review/+server.ts";
 import { GET } from "../../../src/routes/api/games/[slug]/reviews/+server.ts";
@@ -11,8 +18,16 @@ import * as answer from "../../../src/routes/api/reviews/[review=id]/answer/repo
 it("accepts stars alone, counts Unicode characters and refuses invented play time and invalid post fields", () => {
   expect(readReview({ stars: 1 })).toEqual({ stars: 1, words: null, tellAFriend: null, showsPlayed: true });
   for (const stars of [0, 6, 1.1, "3", null]) expect(readReview({ stars })).toBeNull();
-  for (const fields of [{ words: "" }, { words: " " }, { words: "\0" }, { words: "x".repeat(501) },
-    { showsPlayed: 1 }, { tellAFriend: "yes" }, { playedSeconds: 900 }, { fromPlaytest: true }])
+  for (const fields of [
+    { words: "" },
+    { words: " " },
+    { words: "\0" },
+    { words: "x".repeat(501) },
+    { showsPlayed: 1 },
+    { tellAFriend: "yes" },
+    { playedSeconds: 900 },
+    { fromPlaytest: true },
+  ])
     expect(readReview({ stars: 2, ...fields })).toBeNull();
   const words = "🪁".repeat(500);
   expect(readReview({ stars: 5, words })?.words).toBe(words);
@@ -36,8 +51,11 @@ it("treats blank report notes as absent and rejects invalid text", () => {
 it("withholds the score until three and excludes unanswered recommendations from the denominator", () => {
   const group = { stars: 5, tellAFriend: true, _count: 2, fromPlaytest: true };
   expect(reviewScore([group])).toMatchObject({ mean: null, tellAFriend: null, playtestOnly: true });
-  const score = reviewScore([group, { ...group, stars: 2, tellAFriend: false, _count: 1 },
-    { ...group, stars: 4, tellAFriend: null, _count: 2 }]);
+  const score = reviewScore([
+    group,
+    { ...group, stars: 2, tellAFriend: false, _count: 1 },
+    { ...group, stars: 4, tellAFriend: null, _count: 2 },
+  ]);
   expect(score).toMatchObject({ mean: 4, count: 5, tellAFriend: 67 });
   expect(score.bars.map(bar => bar.percent)).toEqual([40, 40, 0, 20, 0]);
 });
@@ -45,10 +63,21 @@ it("withholds the score until three and excludes unanswered recommendations from
 it("resolves the game before sending the device id and review to the port", async () => {
   const input = readReview({ stars: 3 });
   const viewer = { userId: "one", ageBand: "adult" } as const;
-  expect(await saveReview({ game: async () => ({ id: "game" }), save: async (player, id, change) => {
-    expect([player, id, change]).toEqual([viewer, "key", { kind: "review", gameId: "game", input }]);
-    return { result: { id: "review" } };
-  } }, viewer, "key", "slug", input)).toEqual({ result: { id: "review" } });
+  expect(
+    await saveReview(
+      {
+        game: async () => ({ id: "game" }),
+        save: async (player, id, change) => {
+          expect([player, id, change]).toEqual([viewer, "key", { kind: "review", gameId: "game", input }]);
+          return { result: { id: "review" } };
+        },
+      },
+      viewer,
+      "key",
+      "slug",
+      input,
+    ),
+  ).toEqual({ result: { id: "review" } });
 });
 
 it("checks origin, session, address, JSON and key before database access and ignores DELETE bodies", async () => {
@@ -57,10 +86,19 @@ it("checks origin, session, address, JSON and key before database access and ign
   for (const handler of [PUT, DELETE, vote, review.PUT, review.DELETE, answer.PUT, answer.DELETE]) {
     const remove = handler === DELETE || handler === review.DELETE || handler === answer.DELETE;
     const body = handler === PUT ? { stars: 5 } : handler === vote ? { vote: "yes" } : { reason: "other" };
-    async function check(status: number, origin = url.origin, viewer = true, params = good,
-      type = "application/json", data = JSON.stringify(body)) {
-      const request = new Request(url, { method: remove ? "DELETE" : "PUT", body: data,
-        headers: { origin, "content-type": type, "Idempotency-Key": "invalid" } });
+    async function check(
+      status: number,
+      origin = url.origin,
+      viewer = true,
+      params = good,
+      type = "application/json",
+      data = JSON.stringify(body),
+    ) {
+      const request = new Request(url, {
+        method: remove ? "DELETE" : "PUT",
+        body: data,
+        headers: { origin, "content-type": type, "Idempotency-Key": "invalid" },
+      });
       const result = await handler({ url, request, locals: { viewer }, params } as never);
       expect(result.status).toBe(status);
       expect(result.headers.get("cache-control")).toBe("no-store");

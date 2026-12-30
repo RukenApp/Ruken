@@ -6,8 +6,16 @@ import { load } from "../../../src/routes/studio/creator/post/+page.server.ts";
 
 const url = new URL("https://ruken.test");
 function event(production: boolean, body: unknown, origin = url.origin) {
-  return { url, request: new Request(url, { method: "PUT", headers: { origin, "content-type": "application/json" }, body: JSON.stringify(body) }),
-    locals: { root: { auth: { production } }, viewer: { userId: "me" } }, params: { post: "mine" } } as never;
+  return {
+    url,
+    request: new Request(url, {
+      method: "PUT",
+      headers: { origin, "content-type": "application/json" },
+      body: JSON.stringify(body),
+    }),
+    locals: { root: { auth: { production } }, viewer: { userId: "me" } },
+    params: { post: "mine" },
+  } as never;
 }
 
 it("with uploads shut even the game's search and a signed-in creator's own writes are missing", async () => {
@@ -19,12 +27,23 @@ it("with uploads shut even the game's search and a signed-in creator's own write
 });
 
 it("refuses a cross-site write before reading a file or looking up a post", async () => {
-  for (const route of [POST, file, words]) expect((await route(event(false, {}, "https://elsewhere.test"))).status).toBe(403);
+  for (const route of [POST, file, words])
+    expect((await route(event(false, {}, "https://elsewhere.test"))).status).toBe(403);
 });
 
 it("rejects a malformed draft, an extra instruction or more than 100 letters before saving", async () => {
-  for (const body of [{}, { game: "moss", bytes: "1", type: "video/mp4" }, { game: "moss", bytes: 1, type: "video/mp4", state: "shown" }])
+  for (const body of [
+    {},
+    { game: "moss", bytes: "1", type: "video/mp4" },
+    { game: "moss", bytes: 1, type: "video/mp4", state: "shown" },
+  ])
     expect((await POST(event(false, body))).status).toBe(400);
-  for (const body of [{}, { says: "a".repeat(101) }, { says: "a\0b" }, { says: null, send: "yes" }, { says: "hi", state: "shown" }])
+  for (const body of [
+    {},
+    { says: "a".repeat(101) },
+    { says: "a\0b" },
+    { says: null, send: "yes" },
+    { says: "hi", state: "shown" },
+  ])
     expect((await words(event(false, body))).status).toBe(400);
 });

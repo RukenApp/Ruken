@@ -27,10 +27,10 @@
 </script>
 
 <div data-state={typing ? "typing" : "fields"}>
-<Card bind:open title="Make an account">
-  <PhoneField />
-  <BirthdayField label="Your birthday" {years} />
-  <TextField label="Your name" bind:value={name} autocomplete="name" />
-  {#snippet actions()}<Button wide>Make my account</Button>{/snippet}
-</Card>
+  <Card bind:open title="Make an account">
+    <PhoneField />
+    <BirthdayField label="Your birthday" {years} />
+    <TextField label="Your name" bind:value={name} autocomplete="name" />
+    {#snippet actions()}<Button wide>Make my account</Button>{/snippet}
+  </Card>
 </div>

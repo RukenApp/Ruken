@@ -17,15 +17,11 @@ export class MemoryFileStore implements FileStore {
     return Promise.resolve(stored === undefined ? null : { size: stored.bytes.length, etag: stored.etag });
   }
 
-  get(
-    key: string,
-    range?: ByteRange,
-  ): Promise<{ file: StoredFile; body: ReadableStream<Uint8Array> } | null> {
+  get(key: string, range?: ByteRange): Promise<{ file: StoredFile; body: ReadableStream<Uint8Array> } | null> {
     this.reads.push(key);
     const stored = this.#files.get(key);
     if (stored === undefined) return Promise.resolve(null);
-    const bytes =
-      range === undefined ? stored.bytes : stored.bytes.slice(range.offset, range.offset + range.length);
+    const bytes = range === undefined ? stored.bytes : stored.bytes.slice(range.offset, range.offset + range.length);
     const body = new ReadableStream<Uint8Array>({
       start(controller) {
         controller.enqueue(bytes);
@@ -75,7 +71,7 @@ export class MemoryFileStore implements FileStore {
     } catch (refusal) {
       return Promise.reject(refusal instanceof Error ? refusal : new Error(String(refusal)));
     }
-    return Promise.resolve([...this.#files.keys()].some((key) => key.startsWith(prefix)));
+    return Promise.resolve([...this.#files.keys()].some(key => key.startsWith(prefix)));
   }
 
   list(prefix: string): Promise<string[]> {
@@ -84,7 +80,7 @@ export class MemoryFileStore implements FileStore {
     } catch (refusal) {
       return Promise.reject(refusal instanceof Error ? refusal : new Error(String(refusal)));
     }
-    return Promise.resolve([...this.#files.keys()].filter((key) => key.startsWith(prefix)));
+    return Promise.resolve([...this.#files.keys()].filter(key => key.startsWith(prefix)));
   }
 
   /** Every key held, in the order they were first stored. For assertions only; the real store has no such call. */

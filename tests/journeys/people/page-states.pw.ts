@@ -6,10 +6,14 @@ import { checkPage } from "../inbox/check-page.ts";
 
 test("a page that didn't load offers Try again", async ({ page }) => {
   const path = "/@test-player-one";
-  await page.route(path, async route => {
-    const response = await route.fetch({ url: "http://localhost:4174" + path });
-    await route.fulfill({ response });
-  }, { times: 1 });
+  await page.route(
+    path,
+    async route => {
+      const response = await route.fetch({ url: "http://localhost:4174" + path });
+      await route.fulfill({ response });
+    },
+    { times: 1 },
+  );
   await openApp(page, path);
   await waitForState(page.locator("[data-maker-page]"), "failed");
   await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
@@ -49,21 +53,32 @@ test("a failed Show more keeps the first games and retries the same page", async
   let tries = 0;
   await page.route("**/items?tab=reposts*", async route => {
     const offset = new URL(route.request().url()).searchParams.get("offset");
-    if (offset === "0") return route.fulfill({ json: { items: [{ name: "First", slug: "first", poster: null }], next: 20 } });
+    if (offset === "0")
+      return route.fulfill({ json: { items: [{ name: "First", slug: "first", poster: null }], next: 20 } });
     if (offset !== "20") return route.abort();
     if (++tries === 1) {
       await pending.promise;
       return route.fulfill({ status: 503 });
     }
-    return route.fulfill({ json: { items: [
-      { name: "First", slug: "first", poster: null }, { name: "Second", slug: "second", poster: null },
-    ], next: null } });
+    return route.fulfill({
+      json: {
+        items: [
+          { name: "First", slug: "first", poster: null },
+          { name: "Second", slug: "second", poster: null },
+        ],
+        next: null,
+      },
+    });
   });
   await openApp(page, "/@test-player-one");
   const reposts = page.locator('[data-person-tab="reposts"]');
   await waitForState(reposts, "ready");
   await reposts.getByRole("button", { name: "Show more" }).click();
-  try { await waitForState(reposts, "more"); } finally { pending.resolve(); }
+  try {
+    await waitForState(reposts, "more");
+  } finally {
+    pending.resolve();
+  }
   await waitForState(reposts, "more-failed");
   await expect(reposts.getByRole("link", { name: "First" })).toBeVisible();
   await reposts.getByRole("button", { name: "Try again" }).click();

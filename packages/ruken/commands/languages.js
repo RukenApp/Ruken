@@ -9,7 +9,8 @@ import { plain } from "./social.js";
 
 /** @param {string[]} args @param {import("../lib/types.js").Ctx} ctx */
 async function run(args, ctx) {
-  const [action = "", game, code = "", ...rest] = args, { usage } = words;
+  const [action = "", game, code = "", ...rest] = args,
+    { usage } = words;
   const path = `/api/v1/games/${segment(args.length === 1 ? action : game, usage)}/languages`;
   const all = async () => /** @type {{ ai: boolean, languages: Language[] }} */ (await askOrTell(ctx, "GET", path));
   if (args.length === 1) {
@@ -45,7 +46,8 @@ async function run(args, ctx) {
   if (action === "show" && !rest.length) read(await found());
   else if (action === "add" && !rest.length) told(await askOrTell(ctx, "POST", path, { json: { language: code } }));
   else if (action === "say" && rest.length === 2) {
-    const [number = "", to = ""] = rest, from = (await pick([number]))[0]?.from ?? "";
+    const [number = "", to = ""] = rest,
+      from = (await pick([number]))[0]?.from ?? "";
     const saved = await askOrTell(ctx, "PATCH", one, { json: { from, to } });
     ctx.out(plain(words.said(from, to)));
     told(saved);
@@ -65,7 +67,8 @@ async function run(args, ctx) {
     const saved = await askOrTell(ctx, "POST", one + "/send", { json: { seen: language.seen ?? undefined } });
     ctx.out(words.now(saved));
     ctx.out(saved.state === "waiting" ? making.asked : words.asked);
-  } else if (["translate", "take-off"].includes(action) && !rest.length) told(await askOrTell(ctx, "POST", one + "/" + action));
+  } else if (["translate", "take-off"].includes(action) && !rest.length)
+    told(await askOrTell(ctx, "POST", one + "/" + action));
   else if (action === "remove" && !rest.length) {
     await askOrTell(ctx, "DELETE", one);
     ctx.out(words.removed);

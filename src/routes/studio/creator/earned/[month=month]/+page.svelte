@@ -10,5 +10,6 @@
   const w = pickMoneyWords(getWords().locale);
   const reload = () => invalidate("studio:earned");
 </script>
+
 <svelte:head><title>{w.earned.title}</title></svelte:head>
 {#key data.page?.id}<EarnedMonth page={data.page} onretry={reload} onasked={reload} />{/key}

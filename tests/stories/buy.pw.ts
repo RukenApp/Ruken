@@ -6,12 +6,16 @@ import { checkAxe } from "../journeys/inbox/check-page.ts";
 import { LAYOUTS } from "../support/phone.ts";
 import { storyHasSettled, storyPath, type StoryEntry } from "./support/story.ts";
 
-const { entries } = JSON.parse(readFileSync("storybook-static/index.json", "utf8")) as { entries: Record<string, StoryEntry> };
+const { entries } = JSON.parse(readFileSync("storybook-static/index.json", "utf8")) as {
+  entries: Record<string, StoryEntry>;
+};
 const stories = Object.values(entries).filter(entry => entry.title === "Games/Buy");
 const card = (page: Page) => page.getByRole("dialog");
 const button = (page: Page, name: string) => card(page).getByRole("button", { name, exact: true });
-const state = (page: Page, name: string) => expect(card(page).locator(`.body [data-state="${name}"]`).first()).toBeAttached();
-const unsure = { state: "unsure", version: 1, priceCents: 299 }, yours = { state: "yours" };
+const state = (page: Page, name: string) =>
+  expect(card(page).locator(`.body [data-state="${name}"]`).first()).toBeAttached();
+const unsure = { state: "unsure", version: 1, priceCents: 299 },
+  yours = { state: "yours" };
 
 async function open(page: Page, name: string) {
   await page.goto(storyPath(stories.find(story => story.name === name)!.id));
@@ -25,7 +29,9 @@ async function answers(page: Page, ...list: (object | number | "lost")[]) {
     sent.push(route.request().postDataJSON());
     const answer = list.shift();
     if (answer === undefined || answer === "lost") return route.abort();
-    return typeof answer === "number" ? route.fulfill({ status: answer, headers: { "retry-after": "9" } }) : route.fulfill({ json: answer });
+    return typeof answer === "number"
+      ? route.fulfill({ status: answer, headers: { "retry-after": "9" } })
+      : route.fulfill({ json: answer });
   });
   return sent;
 }
@@ -34,11 +40,14 @@ async function fill(page: Page, which = "A card that works") {
   await card(page).getByRole("radio", { name: which }).click();
 }
 const ways = ["Apple Pay", "Google Pay", "Add a card", "Pay with crypto", "Pay $2.99", "Pay $3.99"];
-const noWayToPay = async (page: Page) => { for (const way of ways) await expect(button(page, way)).toHaveCount(0); };
+const noWayToPay = async (page: Page) => {
+  for (const way of ways) await expect(button(page, way)).toHaveCount(0);
+};
 /** The extra after its maker changed it, as the store reads it again. */
 const newer = { version: 2, priceCents: 399, name: "Frog Island", says: "Fifteen new levels on an island." };
 const REREAD = "**/stories/extra";
-const online = (page: Page, value: boolean) => page.evaluate(on => Object.defineProperty(navigator, "onLine", { value: on, configurable: true }), value);
+const online = (page: Page, value: boolean) =>
+  page.evaluate(on => Object.defineProperty(navigator, "onLine", { value: on, configurable: true }), value);
 const saysNothingTaken = /nothing was taken/i;
 
 for (const story of stories)
@@ -50,16 +59,35 @@ for (const story of stories)
     await expect(card(page).locator("input:not([type=radio])")).toHaveCount(0);
     for (const [name, { viewport }] of Object.entries(LAYOUTS)) {
       await page.setViewportSize(viewport);
-      for (const pay of await card(page).locator(".actions button").all()) await expect(pay, name).toBeInViewport({ ratio: 1 });
-      if (["choosing", "filling", "paying", "declined", "offline", "unsure", "walletPick", "walletWaiting", "walletScan", "walletNo"].includes(drawn))
+      for (const pay of await card(page).locator(".actions button").all())
+        await expect(pay, name).toBeInViewport({ ratio: 1 });
+      if (
+        [
+          "choosing",
+          "filling",
+          "paying",
+          "declined",
+          "offline",
+          "unsure",
+          "walletPick",
+          "walletWaiting",
+          "walletScan",
+          "walletNo",
+        ].includes(drawn)
+      )
         // Nobody pays in a maker's test, so there it says neither this nor who keeps the card safe.
-        await (story.name.endsWith("in a test") ? expect(card(page), name).not.toContainText(/refunded|Coinflow/)
-          : expect(card(page).locator(".actions").getByText("This can't be refunded."), name).toBeInViewport({ ratio: 1 }));
+        await (story.name.endsWith("in a test")
+          ? expect(card(page), name).not.toContainText(/refunded|Coinflow/)
+          : expect(card(page).locator(".actions").getByText("This can't be refunded."), name).toBeInViewport({
+              ratio: 1,
+            }));
       await checkAxe(page);
     }
   });
 
-test("on a phone every way to pay up to crypto shows without scrolling, also on a card a game opened", async ({ page }) => {
+test("on a phone every way to pay up to crypto shows without scrolling, also on a card a game opened", async ({
+  page,
+}) => {
   await page.setViewportSize(LAYOUTS.phone.viewport);
   for (const name of ["choosing", "choosing opened by the game"]) {
     await open(page, name);
@@ -72,7 +100,9 @@ test("on a phone every way to pay up to crypto shows without scrolling, also on 
   }
 });
 
-test("a payment nobody has an answer to shows the price it was started for, and no way to pay again", async ({ page }) => {
+test("a payment nobody has an answer to shows the price it was started for, and no way to pay again", async ({
+  page,
+}) => {
   await open(page, "unsure");
   await expect(card(page).locator(".total")).toHaveText("Total$2.99");
   await expect(card(page)).not.toContainText(saysNothingTaken);
@@ -89,15 +119,21 @@ test("a payment nobody has an answer to shows the price it was started for, and 
 
 test("a double press pays once, and the card stays until the answer is in", async ({ page }) => {
   await open(page, "choosing");
-  let answer!: () => void, asked = 0;
+  let answer!: () => void,
+    asked = 0;
   await page.route("**/api/extras/*/buy", async route => {
     asked++;
     expect(route.request().postDataJSON()).toEqual({ method: "card", token: "fake-card", version: 1 });
-    await new Promise<void>(resolve => { answer = resolve; });
+    await new Promise<void>(resolve => {
+      answer = resolve;
+    });
     await route.fulfill({ json: yours });
   });
   await fill(page);
-  await button(page, "Pay $2.99").evaluate((pay: HTMLButtonElement) => { pay.click(); pay.click(); });
+  await button(page, "Pay $2.99").evaluate((pay: HTMLButtonElement) => {
+    pay.click();
+    pay.click();
+  });
   await state(page, "paying");
   await expect(button(page, "Close")).toBeDisabled();
   await page.keyboard.press("Escape");
@@ -122,7 +158,9 @@ for (const answer of ["lost", 500, 429] as const)
       await expect.poll(() => sent.length).toBe(i);
       await state(page, "unsure");
       await expect(card(page)).toContainText("Twelve new levels");
-      await expect(card(page).getByRole("alert")).toHaveText("We couldn't tell if that went through. Check again to finish it: you won't pay twice.");
+      await expect(card(page).getByRole("alert")).toHaveText(
+        "We couldn't tell if that went through. Check again to finish it: you won't pay twice.",
+      );
       await expect(card(page)).not.toContainText(saysNothingTaken);
       if (i === 1) {
         await online(page, false);
@@ -175,9 +213,16 @@ test("a declined card takes another, and a new price is shown before anything is
 
 test("nothing can be paid for while the changed extra is being read", async ({ page }) => {
   const sent = await answers(page, { state: "changed", version: 2, priceCents: 399 }, yours);
-  let answer!: () => void, asked = 0;
-  const held = new Promise<void>(resolve => { answer = resolve; });
-  await page.route(REREAD, async route => { asked++; await held; await route.fulfill({ json: newer }); });
+  let answer!: () => void,
+    asked = 0;
+  const held = new Promise<void>(resolve => {
+    answer = resolve;
+  });
+  await page.route(REREAD, async route => {
+    asked++;
+    await held;
+    await route.fulfill({ json: newer });
+  });
   await open(page, "choosing in a store that changes");
   await button(page, "Apple Pay").click();
   await expect.poll(() => asked).toBe(1);
@@ -193,7 +238,10 @@ test("nothing can be paid for while the changed extra is being read", async ({ p
   await expect(card(page).locator(".total")).toHaveText("Total$3.99");
   await button(page, "Apple Pay").click();
   await state(page, "paid");
-  expect(sent).toEqual([{ method: "apple_pay", version: 1 }, { method: "apple_pay", version: 2 }]);
+  expect(sent).toEqual([
+    { method: "apple_pay", version: 1 },
+    { method: "apple_pay", version: 2 },
+  ]);
 });
 
 test("a changed extra that can't be read again can't be paid for", async ({ page }) => {
@@ -208,7 +256,9 @@ test("a changed extra that can't be read again can't be paid for", async ({ page
   await button(page, "Google Pay").click();
   for (const left of [3, 2, 1]) {
     await expect.poll(() => reads.length).toBe(left);
-    await expect(card(page).getByRole("alert")).toHaveText("The store didn't load. Check your Wi-Fi or data, then try again.");
+    await expect(card(page).getByRole("alert")).toHaveText(
+      "The store didn't load. Check your Wi-Fi or data, then try again.",
+    );
     await expect(card(page).locator(".actions button")).toHaveText(["Try again"]);
     await noWayToPay(page);
     await checkAxe(page);
@@ -239,7 +289,10 @@ test("a payment that was sent, a wallet's too, has no Back until it is answered"
     await expect(button(page, "Back"), name).toHaveCount(0);
   }
   let lose!: () => void;
-  const sent: unknown[] = [], held = new Promise<void>(resolve => { lose = resolve; });
+  const sent: unknown[] = [],
+    held = new Promise<void>(resolve => {
+      lose = resolve;
+    });
   await page.route("**/api/extras/*/buy", async route => {
     sent.push(route.request().postDataJSON());
     if (sent.length > 1) return route.fulfill({ json: yours });
@@ -287,7 +340,10 @@ test("buying that is turned off after a lost answer leaves the card unsure", asy
   await state(page, "paid");
 });
 
-for (const [way, place, waits] of [["this device", /^A wallet on this/, "walletWaiting"], ["a scan", /^A wallet on (?:my|another) phone$/, "walletScan"]] as const) {
+for (const [way, place, waits] of [
+  ["this device", /^A wallet on this/, "walletWaiting"],
+  ["a scan", /^A wallet on (?:my|another) phone$/, "walletScan"],
+] as const) {
   const pick = async (page: Page) => {
     await card(page).getByRole("button", { name: place }).click();
     await state(page, waits);
@@ -308,7 +364,8 @@ for (const [way, place, waits] of [["this device", /^A wallet on this/, "walletW
     await state(page, "unsure");
     await button(page, "Check again").click();
     await state(page, "paid");
-    const no = { method: "crypto", token: "cancelled", version: 1 }, yes = { ...no, token: "approved" };
+    const no = { method: "crypto", token: "cancelled", version: 1 },
+      yes = { ...no, token: "approved" };
     expect(sent).toEqual([no, yes, yes, yes]);
   });
   test(`crypto by ${way} says when a payment went wrong, and leaves nothing to press but Close`, async ({ page }) => {
@@ -323,8 +380,12 @@ for (const [way, place, waits] of [["this device", /^A wallet on this/, "walletW
 
 test("each answer that takes no payment opens what has to happen first", async ({ page }) => {
   for (const [answer, says] of [
-    [{ state: "gone" }, "This isn't in the store any more."], [404, "This isn't in the store any more."], [{ state: "paused" }, "Buying is off for a bit."], [{ state: "store-off" }, "Buying is off for a bit."],
-    [401, "Then Frog Island stays with your account. After you sign in, you go straight back to buying it."], [{ state: "age-check" }, "Didit checks you're 18 or over."],
+    [{ state: "gone" }, "This isn't in the store any more."],
+    [404, "This isn't in the store any more."],
+    [{ state: "paused" }, "Buying is off for a bit."],
+    [{ state: "store-off" }, "Buying is off for a bit."],
+    [401, "Then Frog Island stays with your account. After you sign in, you go straight back to buying it."],
+    [{ state: "age-check" }, "Didit checks you're 18 or over."],
   ] as const) {
     await page.unrouteAll();
     await answers(page, answer);
@@ -352,8 +413,13 @@ test("over a game, joining is asked first, with a way to stay", async ({ page })
 
 test("the button that only closes the card says where that leads", async ({ page }) => {
   for (const [story, buttons] of [
-    ["choosing", ["Pay $2.99"]], ["choosing opened by the game", ["Pay $2.99", "Keep playing"]], ["gone", ["Back to the store"]], ["gone over a game", ["Back to Extras"]], ["gone after the game opened it", ["Keep playing"]],
-    ["paused after the game opened it", ["Keep playing"]], ["unsure while buying is off", ["Check again", "Close"]],
+    ["choosing", ["Pay $2.99"]],
+    ["choosing opened by the game", ["Pay $2.99", "Keep playing"]],
+    ["gone", ["Back to the store"]],
+    ["gone over a game", ["Back to Extras"]],
+    ["gone after the game opened it", ["Keep playing"]],
+    ["paused after the game opened it", ["Keep playing"]],
+    ["unsure while buying is off", ["Check again", "Close"]],
     ["paid over a game", ["Play it now", "Back to Extras"]],
   ] as const) {
     await open(page, story);

@@ -5,8 +5,20 @@
   import { getWords } from "../lib/ui/words.ts";
   import { betaWords } from "../lib/words/invites/front.ts";
 
-  let { waiting = false, children }: { /** Someone on the wait list looks around. */ waiting?: boolean; children: Snippet } = $props();
-  Object.assign(page, { data: { inviteOnly: true, waiting: untrack(() => waiting), beta: betaWords(getWords().locale, untrack(() => waiting)) } });
+  let {
+    waiting = false,
+    children,
+  }: { /** Someone on the wait list looks around. */ waiting?: boolean; children: Snippet } = $props();
+  Object.assign(page, {
+    data: {
+      inviteOnly: true,
+      waiting: untrack(() => waiting),
+      beta: betaWords(
+        getWords().locale,
+        untrack(() => waiting),
+      ),
+    },
+  });
   onDestroy(() => Object.assign(page, { data: {} }));
 </script>
 

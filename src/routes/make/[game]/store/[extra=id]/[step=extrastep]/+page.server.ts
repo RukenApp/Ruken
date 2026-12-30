@@ -7,5 +7,9 @@ export const load: PageServerLoad = async event => {
   // A game its maker took off can only be read.
   if (page.closed === "gameOff") redirect(303, `/make/${page.slug}/store/${page.extra.id}`);
   // Only a new one that was not sent yet is asked question after question.
-  return { ...page, step: event.params.step, onechange: event.url.searchParams.has("onechange") || page.extra.state !== "draft" };
+  return {
+    ...page,
+    step: event.params.step,
+    onechange: event.url.searchParams.has("onechange") || page.extra.state !== "draft",
+  };
 };

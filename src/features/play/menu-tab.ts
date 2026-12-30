@@ -76,16 +76,11 @@ export function dragSpot(input: {
 }
 
 /** What an arrow key does to a tab at rest: left and right go to that side, up and down a tenth of the window. */
-export function tabByKey(
-  place: TabPlace,
-  key: string,
-  range: { least: number; most: number },
-): TabPlace | null {
+export function tabByKey(place: TabPlace, key: string, range: { least: number; most: number }): TabPlace | null {
   if (key === "ArrowLeft") return { ...place, side: "left" };
   if (key === "ArrowRight") return { ...place, side: "right" };
   if (key === "ArrowUp") return { ...place, height: clamp(place.height - KEY_STEP, range.least, range.most) };
-  if (key === "ArrowDown")
-    return { ...place, height: clamp(place.height + KEY_STEP, range.least, range.most) };
+  if (key === "ArrowDown") return { ...place, height: clamp(place.height + KEY_STEP, range.least, range.most) };
   return null;
 }
 

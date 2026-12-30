@@ -5,8 +5,16 @@ import { onGame } from "../../../games/game-call.server.ts";
 export const GET = onGame(async ({ game, event }) => {
   const rows = await picturesOf(event.locals.root.files, game).list();
   const pictures = [...rows.public, ...rows.held].sort((a, b) => a.position - b.position);
-  return Response.json({ pictures: pictures.map(({ position, bytes, width, height, key }) =>
-    ({ position, bytes, width, height, key, held: rows.held.some(row => row.key === key) })) });
+  return Response.json({
+    pictures: pictures.map(({ position, bytes, width, height, key }) => ({
+      position,
+      bytes,
+      width,
+      height,
+      key,
+      held: rows.held.some(row => row.key === key),
+    })),
+  });
 });
 
 export const POST = onGame(async ({ event, game, caller }) => {

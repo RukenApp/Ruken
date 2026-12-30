@@ -21,7 +21,8 @@
   import { startTelemetry, type Telemetry } from "../shell/telemetry.ts";
 
   // All in the one language the legal words are in, the buttons and the switches' own words too.
-  const words = pickLegalWords(getWords().locale), app = setWords(pickWords(words.locale));
+  const words = pickLegalWords(getWords().locale),
+    app = setWords(pickWords(words.locale));
   const tell = getServices();
 
   let { start }: { start: Choices } = $props();
@@ -50,7 +51,7 @@
   }
 
   const save = startCommand(async () => write());
-  const stop = save.machine.subscribe((state) => {
+  const stop = save.machine.subscribe(state => {
     now = state;
     if (state === "done") {
       const turnedOff = saved.analytics && !shown.analytics;
@@ -74,7 +75,8 @@
     forgetting = how === "gone" || saved.analytics ? "rest" : how;
     await tick();
     // The button that asked again has gone, and the focus with it.
-    if (again && document.activeElement === document.body) giveFocus([...list?.querySelectorAll("button") ?? []].at(-1));
+    if (again && document.activeElement === document.body)
+      giveFocus([...(list?.querySelectorAll("button") ?? [])].at(-1));
   }
 
   function change(key: keyof Choices, on: boolean): void {
@@ -90,10 +92,18 @@
     else save.tap();
   }
 
-  const stateOf = (key: keyof Choices) => (which !== key ? "rest" : now === "sending" ? "saving" : now === "failed" ? "failed" : "rest");
+  const stateOf = (key: keyof Choices) =>
+    which !== key ? "rest" : now === "sending" ? "saving" : now === "failed" ? "failed" : "rest";
 </script>
 
-<div bind:this={list} class="choices" lang={words.locale} role="group" aria-label={words.cookiePage.choices.title} data-state={now}>
+<div
+  bind:this={list}
+  class="choices"
+  lang={words.locale}
+  role="group"
+  aria-label={words.cookiePage.choices.title}
+  data-state={now}
+>
   <div class="always">
     <span class="words"><b>{words.cookiePage.working.title}</b><small>{words.cookiePage.working.line}</small></span>
     <span class="on">{words.cookiePage.working.always}</span>
@@ -103,14 +113,14 @@
     title={words.cookiePage.breaks.title}
     line={words.cookiePage.breaks.line}
     state={stateOf("errors")}
-    onchange={(on) => change("errors", on)}
+    onchange={on => change("errors", on)}
   />
   <Switch
     checked={shown.analytics}
     title={words.cookiePage.likes.title}
     line={words.cookiePage.likes.line}
     state={stateOf("analytics")}
-    onchange={(on) => change("analytics", on)}
+    onchange={on => change("analytics", on)}
   />
   {#if forgetting !== "rest"}
     <div class="undone">
@@ -119,24 +129,67 @@
         <Button variant="quiet" onclick={() => location.assign("/sign-in?next=/cookies")}>{app.common.signIn}</Button>
       {:else}
         {#if forgetting === "failed"}<FieldError text={app.cookies.notDeleted} />{/if}
-        <Button variant="quiet" state={forgetting === "busy" ? "busy" : "rest"} busyWord={app.common.sending} onclick={forget}>{app.common.tryAgain}</Button>
+        <Button
+          variant="quiet"
+          state={forgetting === "busy" ? "busy" : "rest"}
+          busyWord={app.common.sending}
+          onclick={forget}
+        >
+          {app.common.tryAgain}
+        </Button>
       {/if}
     </div>
   {/if}
 </div>
 {#if now === "done"}
-  {#key shown}<Toast message={words.cookiePage.saved} ongone={() => save.machine.can("settle") && save.machine.send("settle")} />{/key}
+  {#key shown}<Toast
+      message={words.cookiePage.saved}
+      ongone={() => save.machine.can("settle") && save.machine.send("settle")}
+    />{/key}
 {/if}
 
 <style>
-  .choices { display: grid; padding: var(--space-1) var(--space-5); border-radius: var(--radius-card); background: var(--felt-raised); }
-  .choices > :global(* + *) { border-top: var(--line) solid var(--quiet-line); }
-  .always { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); min-height: var(--target-big); padding: var(--space-2) 0; }
-  .words { flex: 1 1 7rem; display: grid; gap: var(--space-1); font: var(--weight-strong) var(--text-md) / var(--line-tight) var(--font-text); }
-  small { font-weight: var(--weight-text); color: var(--sage); }
-  .undone { display: grid; gap: var(--space-2); justify-items: start; padding: var(--space-3) 0; }
-  .on { flex: none; font: var(--weight-strong) var(--text-sm) / 1 var(--font-text); color: var(--sage); }
+  .choices {
+    display: grid;
+    padding: var(--space-1) var(--space-5);
+    border-radius: var(--radius-card);
+    background: var(--felt-raised);
+  }
+  .choices > :global(* + *) {
+    border-top: var(--line) solid var(--quiet-line);
+  }
+  .always {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: var(--target-big);
+    padding: var(--space-2) 0;
+  }
+  .words {
+    flex: 1 1 7rem;
+    display: grid;
+    gap: var(--space-1);
+    font: var(--weight-strong) var(--text-md) / var(--line-tight) var(--font-text);
+  }
+  small {
+    font-weight: var(--weight-text);
+    color: var(--sage);
+  }
+  .undone {
+    display: grid;
+    gap: var(--space-2);
+    justify-items: start;
+    padding: var(--space-3) 0;
+  }
+  .on {
+    flex: none;
+    font: var(--weight-strong) var(--text-sm) / 1 var(--font-text);
+    color: var(--sage);
+  }
   @media (max-width: 15rem) {
-    .choices { padding-inline: var(--space-3); }
+    .choices {
+      padding-inline: var(--space-3);
+    }
   }
 </style>

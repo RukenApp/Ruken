@@ -9,7 +9,10 @@
 </script>
 
 {#if asked?.ask?.back}
-  <div class="panel group" data-owner-said><h2>{w.mine.back(asked.ask.back.by)}</h2><p>{asked.ask.back.words}</p></div>
+  <div class="panel group" data-owner-said>
+    <h2>{w.mine.back(asked.ask.back.by)}</h2>
+    <p>{asked.ask.back.words}</p>
+  </div>
 {:else if asked?.waits}
   <p data-owner-said>{w.needs}</p>
 {/if}

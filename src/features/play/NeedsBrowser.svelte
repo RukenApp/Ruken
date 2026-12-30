@@ -6,12 +6,19 @@
   import { pickBrowserWords } from "../../lib/words/browser/index.ts";
 
   let { name, onback }: { name: string; onback: () => void } = $props();
-  const words = getWords(), w = pickBrowserWords(words.locale);
+  const words = getWords(),
+    w = pickBrowserWords(words.locale);
 </script>
+
 <Card open title={w.needs(name)} onclose={onback}>
   <p>{w.how}</p>
   <Button wide data-pad-first="" onclick={onback}>{words.gameLoading.back}</Button>
 </Card>
+
 <style>
-  p { margin: 0; color: var(--sage); font-size: var(--text-md); }
+  p {
+    margin: 0;
+    color: var(--sage);
+    font-size: var(--text-md);
+  }
 </style>

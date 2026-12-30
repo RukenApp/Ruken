@@ -4,8 +4,7 @@ import type { FileStore } from "../../../src/lib/files/store.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
 
 const bytesOf = (...values: number[]) => new Uint8Array(values);
-const readAll = async (body: ReadableStream<Uint8Array>) =>
-  new Uint8Array(await new Response(body).arrayBuffer());
+const readAll = async (body: ReadableStream<Uint8Array>) => new Uint8Array(await new Response(body).arrayBuffer());
 
 // The same rules for every store. The memory store is what every later test trusts, so it is held to them here.
 describe("the memory file store", () => {
@@ -155,8 +154,7 @@ describe("r2FileStore", () => {
     const bucket = {
       head: (...args: unknown[]) =>
         Promise.resolve((calls.push(["head", ...args]), args[0] === "here" ? object : null)),
-      get: (...args: unknown[]) =>
-        Promise.resolve((calls.push(["get", ...args]), args[0] === "here" ? object : null)),
+      get: (...args: unknown[]) => Promise.resolve((calls.push(["get", ...args]), args[0] === "here" ? object : null)),
       put: (...args: unknown[]) => Promise.resolve(calls.push(["put", ...args])),
       delete: (...args: unknown[]) => Promise.resolve(calls.push(["delete", ...args])),
       // R2 lists a page at a time; this stand-in has two keys under `files/a/`, listed in two pages of one.
@@ -222,7 +220,7 @@ describe("r2FileStore", () => {
         },
       };
       const store = r2FileStore(bucket as unknown as R2Bucket, {
-        wait: (ms) => Promise.resolve(void waits.push(ms)),
+        wait: ms => Promise.resolve(void waits.push(ms)),
       });
       return { store, tries, waits };
     }

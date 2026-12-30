@@ -19,7 +19,10 @@ interface Player {
 }
 
 /** The net amount the player's lines should have taken by now. A reversal never restores play found fake. */
-export function settlePlayer({ cents, fake, elsewhere }: Pick<Player, "cents" | "fake" | "elsewhere">, givenBack: boolean): number {
+export function settlePlayer(
+  { cents, fake, elsewhere }: Pick<Player, "cents" | "fake" | "elsewhere">,
+  givenBack: boolean,
+): number {
   return (givenBack ? cents : fake) - elsewhere;
 }
 
@@ -45,9 +48,18 @@ const MAKER_HERE = Prisma.sql`
 const HERE = Prisma.sql`${MAKER_HERE} AND NOT EXISTS (SELECT FROM "User" u WHERE u.id = p."creatorUserId" AND u.status = 'deleted')`;
 
 /** The row of a player is per game. The tap itself may have aged out by the time staff look. */
-export const playersToHold = (tx: LedgerTx, creator: string, studio: string, month: Month) => tx.$queryRaw<{
-  gameId: string; playerUserId: string; cents: number; held: number; left: number; made: Date; came: Date | null;
-}[]>(Prisma.sql`
+export const playersToHold = (tx: LedgerTx, creator: string, studio: string, month: Month) =>
+  tx.$queryRaw<
+    {
+      gameId: string;
+      playerUserId: string;
+      cents: number;
+      held: number;
+      left: number;
+      made: Date;
+      came: Date | null;
+    }[]
+  >(Prisma.sql`
   SELECT p."gameId", p."playerUserId", p.cents, holds.held, u."createdAt" AS made, b.at AS came,
     p.cents - greatest(holds.fake, lines.taken + lines.elsewhere) AS "left"
   FROM "PlayerCounted" p JOIN "LedgerPeriod" l ON l.period = p.period AND l.state = 'final'
@@ -63,7 +75,8 @@ export async function fakeCreator(tx: LedgerTx, id: string, period: Month, at: D
     SELECT p."gameId", p."playerUserId", p."creatorUserId", p."studioUserId", part.cents, lines.*, holds.fake, (${MAKER_HERE}) AS here
     FROM "CreatorHoldPlayer" part JOIN "PlayerCounted" p USING ("gameId", "playerUserId")
     ${PARTS} WHERE part."holdId" = ${id}`);
-  const moves: LedgerLine[] = [], data: Prisma.CreatorLineCreateManyInput[] = [];
+  const moves: LedgerLine[] = [],
+    data: Prisma.CreatorLineCreateManyInput[] = [];
   for (const player of players) {
     const { gameId, playerUserId, creatorUserId, studioUserId, here } = player;
     const returned = Math.min(player.cents, player.taken - (player.fake - player.elsewhere));
@@ -72,7 +85,17 @@ export async function fakeCreator(tx: LedgerTx, id: string, period: Month, at: D
     if (!cents) continue;
     const pool = studioFake || !here;
     moves.push([pool ? `pool:premium:${period}` : `studios:${period}`, -BigInt(cents)]);
-    data.push({ gameId, playerUserId, creatorUserId, studioUserId, cents, refId: id, period, at, kind: pool ? "fake_pool" : "fake" });
+    data.push({
+      gameId,
+      playerUserId,
+      creatorUserId,
+      studioUserId,
+      cents,
+      refId: id,
+      period,
+      at,
+      kind: pool ? "fake_pool" : "fake",
+    });
   }
   // The line trigger needs the ending before the lines. The caller does both under the same ledger lock.
   return { moves, data };
@@ -98,8 +121,17 @@ export async function postCreatorLines(tx: LedgerTx, period: Month, at: Date): P
     const delta = settlePlayer(player, player.givenBack) - player.taken;
     if (!delta) continue;
     const { creatorUserId, studioUserId, gameId, playerUserId, refId } = player;
-    data.push({ creatorUserId, studioUserId, gameId, playerUserId, refId, period, at,
-      kind: delta > 0 ? "player_back" : "player_again", cents: Math.abs(delta) });
+    data.push({
+      creatorUserId,
+      studioUserId,
+      gameId,
+      playerUserId,
+      refId,
+      period,
+      at,
+      kind: delta > 0 ? "player_back" : "player_again",
+      cents: Math.abs(delta),
+    });
   }
   if (data.length) await tx.creatorLine.createMany({ data });
 }
@@ -118,9 +150,15 @@ export function waitsByMonth(tx: LedgerTx, userId: string, now: Date) {
 }
 
 async function groupedWaits(tx: LedgerTx, people: string[], now: Date, by: "creatorUserId" | "period") {
-  const waits = new Map<string, bigint>(), ends = new Map<string, Date>();
+  const waits = new Map<string, bigint>(),
+    ends = new Map<string, Date>();
   if (!people.length) return { waits, ends };
-  type Waiting = Omit<Player, "studioUserId" | "gameId" | "playerUserId"> & { held: number; period: string; periodEnd: Date; waiting: boolean };
+  type Waiting = Omit<Player, "studioUserId" | "gameId" | "playerUserId"> & {
+    held: number;
+    period: string;
+    periodEnd: Date;
+    waiting: boolean;
+  };
   const waiting = Prisma.sql`(c."periodEnd" > ${now} OR NOT ${stood()}
     OR EXISTS (SELECT FROM "MembershipRefund" r WHERE r."chargeId" = c.id)
     OR EXISTS (SELECT FROM "MembershipRefundIntent" i WHERE i."chargeId" = c.id))`;
@@ -135,7 +173,8 @@ async function groupedWaits(tx: LedgerTx, people: string[], now: Date, by: "crea
       AND p.cents - lines.elsewhere - lines.taken > 0 AND ${HERE}
       AND ${by === "period" ? Prisma.sql`true` : waiting}`);
   for (const player of players) {
-    const { held, taken } = player, key = player[by];
+    const { held, taken } = player,
+      key = player[by];
     // Once the wait ends, a list made before it ended still cannot have included this money.
     if (by === "period" && player.cents > player.fake && (!ends.has(key) || player.periodEnd > ends.get(key)!))
       ends.set(key, player.periodEnd);

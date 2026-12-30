@@ -6,7 +6,10 @@ import { GAMES_PORT } from "../support/games-gate.ts";
 import { player, playing, screen } from "../support/playing.ts";
 import { lookAgain, waitForState } from "../support/wait.ts";
 
-test("game loading handles failure, retry, Tell the maker, and offline play without losing the game", async ({ page, context }) => {
+test("game loading handles failure, retry, Tell the maker, and offline play without losing the game", async ({
+  page,
+  context,
+}) => {
   const member = await player(page);
   const press = (name: string) => page.getByRole("button", { name, exact: true }).click();
   const path = "/play/test-orbit-hop";
@@ -39,7 +42,10 @@ test("game loading handles failure, retry, Tell the maker, and offline play with
     await page.route(gate, async route => {
       if (route.request().method() !== "GET") return route.continue();
       const response = await route.fetch();
-      await route.fulfill({ response, body: (await response.text()).replace('type: "ruken:ready"', 'type: "ruken:achievement", code: "first"') });
+      await route.fulfill({
+        response,
+        body: (await response.text()).replace('type: "ruken:ready"', 'type: "ruken:achievement", code: "first"'),
+      });
     });
     await openApp(page, path);
     const frame = await playing(page);
@@ -59,7 +65,8 @@ test("game loading handles failure, retry, Tell the maker, and offline play with
 });
 
 test("a problem report that doesn't send says so, and sends once on the next press", async ({ page }) => {
-  const member = await player(page), w = words.playCard;
+  const member = await player(page),
+    w = words.playCard;
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   try {
     await openApp(page, "/play/test-orbit-hop");
@@ -80,10 +87,14 @@ test("a problem report that doesn't send says so, and sends once on the next pre
     expect(await member.reports()).toEqual([{ reason: "broken", note: w.broken[1] + "\nAfter the first level" }]);
     await button(w.keep).click();
     await playing(page);
-  } finally { await member.cleanup(); }
+  } finally {
+    await member.cleanup();
+  }
 });
 
-test("Tell the maker can be pressed again when it didn't send, and Go back leaves the game that won't load", async ({ page }) => {
+test("Tell the maker can be pressed again when it didn't send, and Go back leaves the game that won't load", async ({
+  page,
+}) => {
   const member = await player(page);
   const press = (name: string) => page.getByRole("button", { name, exact: true }).click();
   try {
@@ -105,12 +116,16 @@ test("Tell the maker can be pressed again when it didn't send, and Go back leave
     await press(words.gameLoading.back);
     await expect(page).toHaveURL("/g/test-orbit-hop");
     await waitForState(page.locator("[data-game-page]"), "ready");
-  } finally { await member.cleanup(); }
+  } finally {
+    await member.cleanup();
+  }
 });
 
 test("keys alone move the game menu, look round the pause card and go back to the game", async ({ page }) => {
-  const member = await player(page), w = words.playCard;
-  const card = page.locator("[data-play-card]"), menu = page.getByRole("button", { name: w.menu, exact: true });
+  const member = await player(page),
+    w = words.playCard;
+  const card = page.locator("[data-play-card]"),
+    menu = page.getByRole("button", { name: w.menu, exact: true });
   try {
     await openApp(page, "/play/test-orbit-hop");
     await playing(page);
@@ -139,18 +154,21 @@ test("keys alone move the game menu, look round the pause card and go back to th
     await page.keyboard.press("Escape");
     await waitForState(screen(page), "playing");
     await expect(page.locator("[data-play-screen] iframe")).toBeFocused();
-  } finally { await member.cleanup(); }
+  } finally {
+    await member.cleanup();
+  }
 });
 
 test("a game takes the whole screen and gives it back", async ({ page }) => {
-  const member = await player(page), w = words.playCard;
+  const member = await player(page),
+    w = words.playCard;
   const full = page.getByRole("button", { name: w.full, exact: true });
   try {
     await openApp(page, "/play/test-orbit-hop");
     await playing(page);
     await page.getByRole("button", { name: w.menu, exact: true }).click();
     // As in Safari on an iPhone, no page can take the whole screen in a WebKit that stands in for a phone.
-    if (!await page.evaluate(() => !!document.fullscreenEnabled)) return await expect(full).toHaveCount(0);
+    if (!(await page.evaluate(() => !!document.fullscreenEnabled))) return await expect(full).toHaveCount(0);
     await expect(full).toHaveAttribute("aria-pressed", "false");
     await full.click();
     await expect(full).toHaveAttribute("aria-pressed", "true");
@@ -163,11 +181,14 @@ test("a game takes the whole screen and gives it back", async ({ page }) => {
     await full.press("Enter");
     await expect(full).toHaveAttribute("aria-pressed", "false");
     expect(await page.evaluate(() => document.fullscreenElement)).toBeNull();
-  } finally { await member.cleanup(); }
+  } finally {
+    await member.cleanup();
+  }
 });
 
 test("Play for a game that isn't there or is off Ruken says so, and leads on", async ({ page }) => {
-  const member = await player(page), game = page.locator("[data-game-page]");
+  const member = await player(page),
+    game = page.locator("[data-game-page]");
   try {
     await presetConsent(page);
     expect((await page.goto("/play/no-such-game"))!.status()).toBe(404);
@@ -182,7 +203,9 @@ test("Play for a game that isn't there or is off Ruken says so, and leads on", a
     await page.getByRole("button", { name: words.feed.back, exact: true }).click();
     await expect(page).toHaveURL("/feed");
     expect((await page.request.get("/play/test-soon")).status()).toBe(404);
-  } finally { await member.cleanup(); }
+  } finally {
+    await member.cleanup();
+  }
 });
 
 test("time in a game counts only while someone plays, and brings it to Keep playing", async ({ page }) => {
@@ -199,10 +222,11 @@ test("time in a game counts only while someone plays, and brings it to Keep play
         beats.push(response.request().postDataJSON().attentive);
     });
     // The server drops a beat that comes too soon by its own clock, so the page's clock goes on until one is taken.
-    const beat = (look: () => void) => lookAgain(async () => {
-      await page.clock.runFor(BEAT_EVERY_MS);
-      look();
-    });
+    const beat = (look: () => void) =>
+      lookAgain(async () => {
+        await page.clock.runFor(BEAT_EVERY_MS);
+        look();
+      });
     // The first may still hold the moment before the game had the focus.
     await beat(() => expect(beats).toContain(true));
     await page.getByRole("button", { name: words.playCard.menu, exact: true }).click();
@@ -212,5 +236,7 @@ test("time in a game counts only while someone plays, and brings it to Keep play
     expect(beats.slice(paused)).not.toContain(true);
     await openApp(page, "/me");
     await expect(page.getByRole("link", { name: /Orbit Hop/ })).toHaveAttribute("href", "/play/test-orbit-hop");
-  } finally { await member.cleanup(); }
+  } finally {
+    await member.cleanup();
+  }
 });

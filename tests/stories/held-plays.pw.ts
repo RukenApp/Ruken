@@ -5,9 +5,14 @@ import { readFileSync } from "node:fs";
 import { LAYOUTS } from "../support/phone.ts";
 import { storyHasSettled, storyPath, type StoryEntry } from "./support/story.ts";
 
-const { entries } = JSON.parse(readFileSync("storybook-static/index.json", "utf8")) as { entries: Record<string, StoryEntry> };
+const { entries } = JSON.parse(readFileSync("storybook-static/index.json", "utf8")) as {
+  entries: Record<string, StoryEntry>;
+};
 const stories = Object.values(entries).filter(entry => entry.title === "Staff" && entry.name.startsWith("HeldPlays"));
-const long = (id: string) => id.padEnd(24, "0"), account = (page: Page, id: string) => page.locator(`[data-account="${long(id)}"]`), pick = (page: Page, id: string) => account(page, id).locator("[aria-pressed]"), card = (page: Page) => page.getByRole("dialog");
+const long = (id: string) => id.padEnd(24, "0"),
+  account = (page: Page, id: string) => page.locator(`[data-account="${long(id)}"]`),
+  pick = (page: Page, id: string) => account(page, id).locator("[aria-pressed]"),
+  card = (page: Page) => page.getByRole("dialog");
 
 async function open(page: Page, name: string) {
   await page.goto(storyPath(stories.find(story => story.name === "HeldPlays " + name)!.id));
@@ -49,7 +54,11 @@ test("says whose an account is only behind a why", async ({ page }) => {
   const sent: unknown[] = [];
   await page.route("**/api/staff/money/plays", route => {
     sent.push(route.request().postDataJSON());
-    return route.fulfill(sent.length === 1 ? { status: 409, json: { says: "Not now." } } : { json: { name: "tomtom", href: "/staff/accounts/" + long("t") } });
+    return route.fulfill(
+      sent.length === 1
+        ? { status: 409, json: { says: "Not now." } }
+        : { json: { name: "tomtom", href: "/staff/accounts/" + long("t") } },
+    );
   });
   await page.getByRole("button", { name: "Show the name" }).click();
   await card(page).getByRole("radio", { name: "Money" }).click();
@@ -59,7 +68,9 @@ test("says whose an account is only behind a why", async ({ page }) => {
   await card(page).getByRole("button", { name: "Show the name" }).click();
   await expect(card(page)).toHaveCount(0);
   await expect(page.getByRole("link", { name: /tomtom/ })).toHaveAttribute("href", "/staff/accounts/" + long("t"));
-  expect(sent).toEqual(Array(2).fill({ studio: "fern", month: "2026-11", game: "jump", account: long("b"), why: "money" }));
+  expect(sent).toEqual(
+    Array(2).fill({ studio: "fern", month: "2026-11", game: "jump", account: long("b"), why: "money" }),
+  );
   await page.getByRole("button", { name: "Hide again" }).click();
   await expect(page.locator("main")).not.toContainText("tomtom");
 });
@@ -73,17 +84,23 @@ test("has no press for an account that is gone, and still lets it be ticked", as
 
 test("says nothing of a studio whose money is partly the reader's own", async ({ page }) => {
   await open(page, "money of your own");
-  await expect(page.getByRole("alert")).toHaveText("Some of this money is yours, so someone else on staff looks at it.");
+  await expect(page.getByRole("alert")).toHaveText(
+    "Some of this money is yours, so someone else on staff looks at it.",
+  );
   await expect(page.locator("[data-hold], [data-account]")).toHaveCount(0);
 });
 
 test("never says that nothing can be held above a press that holds", async ({ page }) => {
   await open(page, "shares that differ");
-  await expect(page.getByRole("alert")).toContainText("you can't tick accounts here. You can still hold a whole share.");
+  await expect(page.getByRole("alert")).toContainText(
+    "you can't tick accounts here. You can still hold a whole share.",
+  );
   await expect(page.locator('[data-hold="game"]')).toBeEnabled();
 });
 
-test("sends the reason a maker reads apart from staff's own note, and nothing before both are there", async ({ page }) => {
+test("sends the reason a maker reads apart from staff's own note, and nothing before both are there", async ({
+  page,
+}) => {
   const sent: unknown[] = [];
   await page.route("**/api/staff/money/holds", route => {
     sent.push(route.request().postDataJSON());
@@ -98,5 +115,15 @@ test("sends the reason a maker reads apart from staff's own note, and nothing be
   await card(page).getByRole("textbox").fill("Both only play at night.");
   await card(page).getByRole("button", { name: "Hold it" }).click();
   await expect(card(page)).toHaveCount(0);
-  expect(sent).toEqual([{ studio: "fern", month: "2026-11", reason: "plays", note: "Both only play at night.", owed: 48_600, game: "jump", people: [long("a"), long("b")] }]);
+  expect(sent).toEqual([
+    {
+      studio: "fern",
+      month: "2026-11",
+      reason: "plays",
+      note: "Both only play at night.",
+      owed: 48_600,
+      game: "jump",
+      people: [long("a"), long("b")],
+    },
+  ]);
 });

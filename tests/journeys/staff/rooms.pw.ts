@@ -13,10 +13,14 @@ const button = (page: Page) => page.getByRole("button", { name: "Rooms", exact: 
 const wide = (page: Page) => page.viewportSize()!.width >= 1000;
 
 async function person(page: Page, info: TestInfo, area: string) {
-  const account = await settingsFixture(page, info, area), { db, id } = account;
+  const account = await settingsFixture(page, info, area),
+    { db, id } = account;
   const { id: sessionId } = await db.session.findFirstOrThrow({ where: { userId: id } });
-  const context = page.context(), mine = await context.cookies(), ownerSession = crypto.randomUUID();
-  return { ...account,
+  const context = page.context(),
+    mine = await context.cookies(),
+    ownerSession = crypto.randomUUID();
+  return {
+    ...account,
     async as(job: Job, role: "curator" | "support" | "finance" | "head_curator" | "owner") {
       if (job === "owner") return passAsOwner(db, context, ownerSession);
       // WebKit keeps an httpOnly cookie when one that is not comes after it, so the Owner's goes first.
@@ -36,16 +40,63 @@ async function person(page: Page, info: TestInfo, area: string) {
 
 test("each job sees only its rooms", async ({ page }, info) => {
   const { as, finish } = await person(page, info, "859");
-  const cases = ["Look up", "To check", "Held payouts", "Reports", "Held", "Safety", "Our AI", "How we do it", "Record"], leads = ["Look up", "To check", "Help", "Money", "Held payouts", "Reports", "Held", "Safety", "Set up", "Our AI", "Staff", "How we do it", "Record"], look = ["Look up", "Help", "How we do it", "Record"], own = ["How we do it", "Record"];
-  const paths = { "Look up": "/staff/find", Owner: "/staff/owner", "To check": "/staff/games", Help: "/staff/help", Money: "/staff/money", "Held payouts": "/staff/money-held", Reports: "/staff/reports", Held: "/staff/held", Safety: "/staff/safety", "Set up": "/staff/set-up", "Our AI": "/staff/ai", Staff: "/staff/people", "How we do it": "/staff/how", Record: "/staff/record", "Child safety": "/staff/child-safety" };
+  const cases = [
+      "Look up",
+      "To check",
+      "Held payouts",
+      "Reports",
+      "Held",
+      "Safety",
+      "Our AI",
+      "How we do it",
+      "Record",
+    ],
+    leads = [
+      "Look up",
+      "To check",
+      "Help",
+      "Money",
+      "Held payouts",
+      "Reports",
+      "Held",
+      "Safety",
+      "Set up",
+      "Our AI",
+      "Staff",
+      "How we do it",
+      "Record",
+    ],
+    look = ["Look up", "Help", "How we do it", "Record"],
+    own = ["How we do it", "Record"];
+  const paths = {
+    "Look up": "/staff/find",
+    Owner: "/staff/owner",
+    "To check": "/staff/games",
+    Help: "/staff/help",
+    Money: "/staff/money",
+    "Held payouts": "/staff/money-held",
+    Reports: "/staff/reports",
+    Held: "/staff/held",
+    Safety: "/staff/safety",
+    "Set up": "/staff/set-up",
+    "Our AI": "/staff/ai",
+    Staff: "/staff/people",
+    "How we do it": "/staff/how",
+    Record: "/staff/record",
+    "Child safety": "/staff/child-safety",
+  };
   // Child safety is the Owner's alone. Other journeys lock things meanwhile, and one with no report yet moves the room to the
   // top and says so under its name, so only its place is left out here.
   const named = async (links: Locator) => (await links.allInnerTexts()).map(text => text.split("\n")[0]!);
   const others = (names: string[]) => names.filter(name => name !== "Child safety");
   try {
     for (const [job, role, said, open] of [
-      ["owner", "owner", "Owner", ["Look up", "Owner", ...leads.slice(1), "Child safety"]], ["lead", "head_curator", "Lead", leads], ["checker", "curator", "Checker", cases],
-      ["help", "support", "Help", look], ["money", "finance", "Money", ["Look up", "Help", "Money", "Held payouts", ...own]], ["read_only", "support", "Read only", ["Money", ...own]],
+      ["owner", "owner", "Owner", ["Look up", "Owner", ...leads.slice(1), "Child safety"]],
+      ["lead", "head_curator", "Lead", leads],
+      ["checker", "curator", "Checker", cases],
+      ["help", "support", "Help", look],
+      ["money", "finance", "Money", ["Look up", "Help", "Money", "Held payouts", ...own]],
+      ["read_only", "support", "Read only", ["Money", ...own]],
     ] as const) {
       await as(job, role);
       await openApp(page, "/staff");
@@ -56,17 +107,23 @@ test("each job sees only its rooms", async ({ page }, info) => {
       await expect(desk.getByRole("heading", { level: 1 })).toHaveText(/^Good (morning|afternoon|evening), /);
       // What waits and the refunds that wait for a yes are beside the rooms, each with its own link. A wide window has the rooms on the left alone.
       const tiles = await named(desk.locator(".tile", { hasText: "Rooms" }).first().getByRole("link"));
-      expect([others(tiles), tiles.includes("Child safety")]).toEqual(wide(page) ? [[], false] : [others([...open]), job === "owner"]);
+      expect([others(tiles), tiles.includes("Child safety")]).toEqual(
+        wide(page) ? [[], false] : [others([...open]), job === "owner"],
+      );
       if (!wide(page)) await button(page).click();
       const listed = await named(rooms(page).getByRole("link"));
       expect([others(listed), listed.length]).toEqual([["Desk", ...others([...open])], open.length + 1]);
       await expect(rooms(page).getByRole("link", { name: "Desk" })).toHaveAttribute("aria-current", "page");
       // What the list leaves out is shut as well.
       for (const [room, path] of Object.entries(paths))
-        expect((await page.request.get(path)).status(), job + " " + path).toBe((open as readonly string[]).includes(room) ? 200 : 404);
+        expect((await page.request.get(path)).status(), job + " " + path).toBe(
+          (open as readonly string[]).includes(room) ? 200 : 404,
+        );
       await checkPage(page);
     }
-  } finally { await finish(); }
+  } finally {
+    await finish();
+  }
 });
 
 test("the room list opens on a phone", async ({ page }, info) => {
@@ -96,7 +153,8 @@ test("the room list opens on a phone", async ({ page }, info) => {
     }
     await expect(rooms(page)).toHaveCount(0);
     // Keys alone.
-    for (let i = 0; i < 8 && !await button(page).evaluate(el => el === document.activeElement); i++) await page.keyboard.press(tabKey(page));
+    for (let i = 0; i < 8 && !(await button(page).evaluate(el => el === document.activeElement)); i++)
+      await page.keyboard.press(tabKey(page));
     await page.keyboard.press("Enter");
     await waitForState(rooms(page), "open");
     await expect(link("Desk")).toBeFocused();
@@ -136,15 +194,23 @@ test("the room list opens on a phone", async ({ page }, info) => {
     await waitForState(rooms(page), "closed");
     await expect(back).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Language" })).toBeVisible();
-  } finally { await finish(); }
+  } finally {
+    await finish();
+  }
 });
 
 test("Back goes to the page you came from, and each room names its tab", async ({ page }, info) => {
   const { as, finish } = await person(page, info, "856");
-  const back = (on: Page) => on.getByRole("button", { name: "Back", exact: true }), asks = "/staff/reports/look-again";
+  const back = (on: Page) => on.getByRole("button", { name: "Back", exact: true }),
+    asks = "/staff/reports/look-again";
   try {
     await as("lead", "head_curator");
-    for (const [path, title] of [["/staff/desk", "Desk"], ["/staff/set-up", "Set up"], ["/staff/safety", "Safety"], [asks, "Reports"]] as const) {
+    for (const [path, title] of [
+      ["/staff/desk", "Desk"],
+      ["/staff/set-up", "Set up"],
+      ["/staff/safety", "Safety"],
+      [asks, "Reports"],
+    ] as const) {
       await openApp(page, path);
       await expect(page).toHaveTitle(title + " - Ruken staff");
     }
@@ -160,7 +226,9 @@ test("Back goes to the page you came from, and each room names its tab", async (
       await expect(tab).toHaveURL("/staff/reports");
     }
     await tab.close();
-  } finally { await finish(); }
+  } finally {
+    await finish();
+  }
 });
 
 test("signing out from the room list shuts the staff door", async ({ page }, info) => {
@@ -191,5 +259,7 @@ test("signing out from the room list shuts the staff door", async ({ page }, inf
     await expect(page.locator("[data-staff-shell]")).toHaveCount(0);
     expect(await db.staffSession.count({ where: { userId: id, endedAt: null } })).toBe(0);
     expect((await page.request.get("/staff/desk", { maxRedirects: 0 })).status()).toBe(303);
-  } finally { await finish(); }
+  } finally {
+    await finish();
+  }
 });

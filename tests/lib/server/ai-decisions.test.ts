@@ -25,10 +25,16 @@ it("the fake decides from the marker words alone, the same way each time", async
       ["[clearly bad: Not a code!]", "fine", 97, ""],
     ] as const)
       for (let turn = 0; turn < 2; turn++)
-        expect(await fake.decide({ purpose, rule: "Be kind.", text })).toMatchObject({ verdict, sure, saw, costMicros: 0 });
+        expect(await fake.decide({ purpose, rule: "Be kind.", text })).toMatchObject({
+          verdict,
+          sure,
+          saw,
+          costMicros: 0,
+        });
 });
 
 it("the fake reads markers from the text and never from the rule", async () => {
-  expect(await createFakeDecisions().decide({ purpose: "post", rule: "[clearly bad]", text: "Great game" }))
-    .toMatchObject({ verdict: "fine" });
+  expect(
+    await createFakeDecisions().decide({ purpose: "post", rule: "[clearly bad]", text: "Great game" }),
+  ).toMatchObject({ verdict: "fine" });
 });

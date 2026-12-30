@@ -84,7 +84,7 @@ test("search retries a failed lookup and shows the recovered answer", async ({ p
   await waitForState(screen, "failed");
   expect(await layoutProblems(page)).toEqual([]);
   // Let the retry reach the same build with its working database.
-  await page.route("**/search/**", async (route) => {
+  await page.route("**/search/**", async route => {
     const response = await route.fetch({ url: route.request().url().replace(":4174/", ":4173/") });
     await route.fulfill({ response });
   });
@@ -116,7 +116,7 @@ test("a late answer cannot replace the latest search", async ({ page }) => {
     let held = false;
     const release = Promise.withResolvers<void>();
     let finished = false;
-    await page.route(`**/search/__data.json?*q=${term}*`, async (route) => {
+    await page.route(`**/search/__data.json?*q=${term}*`, async route => {
       const response = await route.fetch();
       held = true;
       await release.promise;
@@ -176,7 +176,9 @@ test("a player follows a maker from Search and opens their page", async ({ page 
     const following = screen.getByRole("button", { name: words.follow.following, exact: true });
     await expect(following).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByRole("dialog")).toHaveCount(0);
-    expect(await db.makerFollow.findMany({ where: { followerId: id }, select: { makerId: true } })).toEqual([{ makerId: "seed-maker-pixel" }]);
+    expect(await db.makerFollow.findMany({ where: { followerId: id }, select: { makerId: true } })).toEqual([
+      { makerId: "seed-maker-pixel" },
+    ]);
     await openApp(page, "/search?q=test%20maker%20pixel");
     await following.click();
     await expect(page.getByText("Stopped following Test Maker Pixel")).toBeVisible();
@@ -186,7 +188,9 @@ test("a player follows a maker from Search and opens their page", async ({ page 
     await expect(page).toHaveURL("/@test-pixel");
     await waitForState(pageRoot(page), "ready");
     await expect(page.getByRole("heading", { name: "Test Maker Pixel" })).toBeVisible();
-  } finally { await finish(); }
+  } finally {
+    await finish();
+  }
 });
 
 test("a maker followed in Search while signed out is followed after signing in", async ({ page }, info) => {
@@ -202,9 +206,14 @@ test("a maker followed in Search while signed out is followed after signing in",
     await page.getByLabel(words.gettingIn.password).and(page.locator("input")).fill(password);
     await button(words.gettingIn.signIn).click();
     await expect(page).toHaveURL("/search?q=test%20maker%20pixel");
-    await expect(screen.getByRole("button", { name: words.follow.following, exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(screen.getByRole("button", { name: words.follow.following, exact: true })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
     expect(await db.makerFollow.count({ where: { followerId: id, makerId: "seed-maker-pixel" } })).toBe(1);
-  } finally { await finish(); }
+  } finally {
+    await finish();
+  }
 });
 
 test.describe("plain form", () => {

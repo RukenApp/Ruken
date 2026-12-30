@@ -6,10 +6,16 @@ import { settingsFixture } from "../../support/settings.ts";
 import { waitForState } from "../../support/wait.ts";
 import { checkClear, checkPage } from "../inbox/check-page.ts";
 
-test("a maker picks what Ruken emails them, is told when it didn't save, and finds it as they left it", async ({ page }, info) => {
-  const fixture = await settingsFixture(page, info, "910"), { db, id } = fixture;
+test("a maker picks what Ruken emails them, is told when it didn't save, and finds it as they left it", async ({
+  page,
+}, info) => {
+  const fixture = await settingsFixture(page, info, "910"),
+    { db, id } = fixture;
   try {
-    const key = Array.from(crypto.getRandomValues(new Uint8Array(10)), byte => "abcdefghijklmnopqrstuvwxyz"[byte % 26]).join("");
+    const key = Array.from(
+      crypto.getRandomValues(new Uint8Array(10)),
+      byte => "abcdefghijklmnopqrstuvwxyz"[byte % 26],
+    ).join("");
     await db.game.create({ data: { publicId: key, slug: "told-" + key, makerUserId: id, name: "Moss Runner" } });
     await plugInPad(page);
     // No proved address yet, so there is nowhere to send it.
@@ -22,7 +28,8 @@ test("a maker picks what Ruken emails them, is told when it didn't save, and fin
     await openApp(page, "/studio");
     await page.locator("[data-notices=row]").click();
     await expect(page).toHaveURL("/studio/notices");
-    const room = page.locator("section[data-notices]"), one = (name: string) => page.getByRole("switch", { name });
+    const room = page.locator("section[data-notices]"),
+      one = (name: string) => page.getByRole("switch", { name });
     await waitForState(room, "ready");
     await expect(room).toContainText(id.slice(0, 2) + "•••@test.ruken.invalid");
     await expect(room.getByRole("switch")).toHaveCount(6);
@@ -64,5 +71,10 @@ test("a maker picks what Ruken emails them, is told when it didn't save, and fin
     await openApp(page, "/studio/notices");
     await expect(page).toHaveURL("/studio");
     await expect(page.locator("[data-notices=row]")).toHaveCount(0);
-  } finally { await db.game.deleteMany({ where: { makerUserId: id } }); await db.makerNotices.deleteMany({ where: { userId: id } }); await db.commandReceipt.deleteMany({ where: { userId: id } }); await fixture.finish(); }
+  } finally {
+    await db.game.deleteMany({ where: { makerUserId: id } });
+    await db.makerNotices.deleteMany({ where: { userId: id } });
+    await db.commandReceipt.deleteMany({ where: { userId: id } });
+    await fixture.finish();
+  }
 });

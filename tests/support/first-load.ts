@@ -15,19 +15,29 @@ const isScript = (request: Request) =>
   request.resourceType() === "script" && new URL(request.url()).pathname.startsWith("/_app/immutable/");
 
 /** Call before the page opens. Ask for the answer once the page shows what it is for: a clip playing, say. */
-export const countScript = (page: Page) => count(page, isScript, async (response) => gzipSync(await response.body()).length);
+export const countScript = (page: Page) =>
+  count(page, isScript, async response => gzipSync(await response.body()).length);
 
 const TEXT = /^(text\/|image\/svg|application\/(json|javascript|manifest))/;
 /**
  * Everything the page's first load brings but video, in bytes. Words, styles, script and drawings are counted
  * compressed, as ruken.io sends them. Pictures and fonts are compressed already.
  */
-export const countWeight = (page: Page) => count(page, (request) => !new URL(request.url()).pathname.endsWith(".mp4"), async (response) => {
-  const body = await response.body();
-  return TEXT.test(response.headers()["content-type"] ?? "") ? gzipSync(body).length : body.length;
-});
+export const countWeight = (page: Page) =>
+  count(
+    page,
+    request => !new URL(request.url()).pathname.endsWith(".mp4"),
+    async response => {
+      const body = await response.body();
+      return TEXT.test(response.headers()["content-type"] ?? "") ? gzipSync(body).length : body.length;
+    },
+  );
 
-function count(page: Page, counts: (request: Request) => boolean, weigh: (response: Response) => Promise<number>): () => Promise<number> {
+function count(
+  page: Page,
+  counts: (request: Request) => boolean,
+  weigh: (response: Response) => Promise<number>,
+): () => Promise<number> {
   const sizes: Promise<number>[] = [];
   let last = Date.now();
   const size = async (request: Request) => {
@@ -50,13 +60,15 @@ function count(page: Page, counts: (request: Request) => boolean, weigh: (respon
     last = Date.now();
     let total = 0;
     // Playwright's "networkidle" can pass before a late script is asked for, and it does not take itself back.
-    await expect.poll(async () => {
-      total = (await Promise.all(sizes)).reduce((sum, bytes) => sum + bytes, 0);
-      const quiet = Date.now() - last > QUIET_MS;
-      // The first load is over, and every request in it is counted. What the page asks for after this is not part of it.
-      if (quiet) page.off("request", see);
-      return quiet;
-    }).toBe(true);
+    await expect
+      .poll(async () => {
+        total = (await Promise.all(sizes)).reduce((sum, bytes) => sum + bytes, 0);
+        const quiet = Date.now() - last > QUIET_MS;
+        // The first load is over, and every request in it is counted. What the page asks for after this is not part of it.
+        if (quiet) page.off("request", see);
+        return quiet;
+      })
+      .toBe(true);
     return total;
   };
 }

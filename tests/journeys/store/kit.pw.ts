@@ -34,7 +34,8 @@ async function play(page: Page, part: string, other: string) {
 }
 
 /** The preview plays this branch's kit in place of the script line. This puts another script there. */
-const instead = (page: Page, script: string) => play(page, `<script>${readFileSync("static/kit.js", "utf8")}</script>`, script);
+const instead = (page: Page, script: string) =>
+  play(page, `<script>${readFileSync("static/kit.js", "utf8")}</script>`, script);
 /** A maker's own line. */
 const realLine = (page: Page) => instead(page, `<script src="${ADDRESS}"></script>`);
 
@@ -49,7 +50,9 @@ test("a game loads the kit from Ruken's address and its Sound button works", asy
     await button(page, w.sound).click();
     await waitForState(game, "muted");
     await expect(button(page, w.sound)).toHaveAttribute("aria-pressed", "false");
-  } finally { await member.cleanup(); }
+  } finally {
+    await member.cleanup();
+  }
 });
 
 test("a game that never took sound shows no Sound button", async ({ page }) => {
@@ -61,7 +64,9 @@ test("a game that never took sound shows no Sound button", async ({ page }) => {
     await waitForState(screen(page), "paused");
     await expect(button(page, w.keep)).toBeVisible();
     await expect(button(page, w.sound)).toHaveCount(0);
-  } finally { await member.cleanup(); }
+  } finally {
+    await member.cleanup();
+  }
 });
 
 test("a game made without the kit still has its Sound button, and is told only what changed", async ({ page }) => {
@@ -75,18 +80,24 @@ test("a game made without the kit still has its Sound button, and is told only w
     await button(page, w.sound).click();
     await waitForState(game, "muted");
     await expect(game).toHaveAttribute("data-heard", "ruken:pause ruken:mute");
-  } finally { await member.cleanup(); }
+  } finally {
+    await member.cleanup();
+  }
 });
 
 test("a game that says too much at once is heard 20 times", async ({ page }) => {
   const member = await player(page);
   try {
-    const game = await instead(page,
-      '<script>for (let i = 0; i < 30; i++) parent.postMessage({ ruken: 1, type: "ruken:ready", sound: true }, "*")</script>');
+    const game = await instead(
+      page,
+      '<script>for (let i = 0; i < 30; i++) parent.postMessage({ ruken: 1, type: "ruken:ready", sound: true }, "*")</script>',
+    );
     await button(page, w.menu).click();
     await waitForState(screen(page), "paused");
     await expect(game).toHaveAttribute("data-heard", "ruken:mute ".repeat(20) + "ruken:pause");
-  } finally { await member.cleanup(); }
+  } finally {
+    await member.cleanup();
+  }
 });
 
 test("a game still plays when the kit can't be loaded", async ({ page }) => {
@@ -95,7 +106,10 @@ test("a game still plays when the kit can't be loaded", async ({ page }) => {
   page.on("pageerror", error => errors.push(error.message));
   let asked = 0;
   try {
-    await page.route(ADDRESS, route => { asked++; return route.abort(); });
+    await page.route(ADDRESS, route => {
+      asked++;
+      return route.abort();
+    });
     await realLine(page);
     await button(page, w.menu).click();
     await waitForState(screen(page), "paused");
@@ -104,5 +118,7 @@ test("a game still plays when the kit can't be loaded", async ({ page }) => {
     await playing(page);
     expect(asked).toBeGreaterThan(0);
     expect(errors).toEqual([]);
-  } finally { await member.cleanup(); }
+  } finally {
+    await member.cleanup();
+  }
 });

@@ -17,7 +17,10 @@ function testPg(files: Record<string, string>, ...args: string[]) {
   mkdirSync(join(cwd, "tests/features/money"), { recursive: true });
   for (const [name, text] of Object.entries(files)) writeFileSync(join(cwd, name), text);
   // These files need no database, and the folder has no migrations to make one from.
-  const { exitCode, stderr } = Bun.spawnSync([process.execPath, resolve("scripts/test-pg.ts"), ...args], { cwd, env: { ...process.env, TEST_DATABASE_URL: "", PG_SYNC_COMMIT: "" } });
+  const { exitCode, stderr } = Bun.spawnSync([process.execPath, resolve("scripts/test-pg.ts"), ...args], {
+    cwd,
+    env: { ...process.env, TEST_DATABASE_URL: "", PG_SYNC_COMMIT: "" },
+  });
   return { exitCode, said: stderr.toString() };
 }
 const passing = 'import { it } from "bun:test"; it("passes", () => {});';
@@ -25,7 +28,10 @@ const failing = 'import { it } from "bun:test"; it("fails", () => { throw new Er
 
 it("runs every *.pg.ts file under tests/, however deep, and nothing else", () => {
   const { exitCode, said } = testPg({
-    "tests/one.pg.ts": passing, "tests/deep/er/two.pg.ts": passing, "tests/other.test.ts": failing, "outside.pg.ts": failing,
+    "tests/one.pg.ts": passing,
+    "tests/deep/er/two.pg.ts": passing,
+    "tests/other.test.ts": failing,
+    "outside.pg.ts": failing,
   });
   expect(said).toContain("Ran 2 tests across 2 files.");
   expect(exitCode).toBe(0);
@@ -68,9 +74,13 @@ it("runs the creator benchmark after the batch with synchronous commits, and res
 
 it("uses synchronous commits when the creator benchmark is targeted directly", () => {
   const file = "./tests/features/money/creator-budget.pg.ts";
-  const result = testPg({
-    [file]: 'import { it, expect } from "bun:test"; it("commits", () => expect(process.env.PG_SYNC_COMMIT).toBe("1"));',
-  }, file);
+  const result = testPg(
+    {
+      [file]:
+        'import { it, expect } from "bun:test"; it("commits", () => expect(process.env.PG_SYNC_COMMIT).toBe("1"));',
+    },
+    file,
+  );
   expect(result.exitCode).toBe(0);
   expect(result.said).toContain("commits");
 });
@@ -99,8 +109,13 @@ it("balances files by weight and runs the synchronous benchmark last on shard tw
 
 it("rejects malformed, duplicate or targeted shards", () => {
   for (const args of [
-    ["--shard=0/2"], ["--shard=3/2"], ["--shard=foo"], ["--shard"], ["--shard=1/0"],
-    ["--shard=1/2", "--shard", "2/2"], ["--shard=1/2", "./tests/one.pg.ts"],
+    ["--shard=0/2"],
+    ["--shard=3/2"],
+    ["--shard=foo"],
+    ["--shard"],
+    ["--shard=1/0"],
+    ["--shard=1/2", "--shard", "2/2"],
+    ["--shard=1/2", "./tests/one.pg.ts"],
   ]) {
     const result = testPg({ "tests/one.pg.ts": passing }, ...args);
     expect(result.exitCode).toBe(1);

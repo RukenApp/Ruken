@@ -3,7 +3,15 @@ import type { Viewer } from "../accounts/accounts.browser.ts";
 export type Age = "age_3" | "age_7" | "age_12" | "age_16" | "age_18";
 export type Mark = "sex_or_nudity" | "gore" | "drugs" | "none";
 export type Gate = "start" | "waiting" | "passed" | "failed" | "unavailable";
-export type Media = { kind: "video" | "picture"; label: string; src: string; poster: string; length?: string; folder?: string; ladder?: number[] };
+export type Media = {
+  kind: "video" | "picture";
+  label: string;
+  src: string;
+  poster: string;
+  length?: string;
+  folder?: string;
+  ladder?: number[];
+};
 export interface GamePage {
   state: "ready";
   look?: import("../../lib/ui/PageColours.svelte").PageLook | null;
@@ -33,11 +41,20 @@ export interface GamePage {
   versions: { code: string; name: string; line: string }[];
   media: Media[];
   updates: { title: string; body: string; date: Date; picture: string | null; in?: string }[];
-  achievements: { title: string | null; description: string | null; earned: boolean; retired: boolean; percent: Rarity; in?: string }[];
+  achievements: {
+    title: string | null;
+    description: string | null;
+    earned: boolean;
+    retired: boolean;
+    percent: Rarity;
+    in?: string;
+  }[];
   more: { name: string; slug: string; poster: string | null }[];
 }
 
-export type GameScreen = GamePage | { state: "gone"; name: string; maker: string; removed: boolean }
+export type GameScreen =
+  | GamePage
+  | { state: "gone"; name: string; maker: string; removed: boolean }
   | { state: "loading" | "offline" | "missing" };
 
 export function visibleAges(viewer: Pick<Viewer, "ageBand"> | null): Age[] {
@@ -51,13 +68,20 @@ export function visibleAges(viewer: Pick<Viewer, "ageBand"> | null): Age[] {
     players or more would give away how many they are. It is null while the game has too few players for a number to mean much. */
 type Rarity = number | "few" | null;
 export const percentOf = (earned: number, players: number): Rarity =>
-  players < 50 ? null : earned < 10 ? "few" : Math.min(100, Math.round(earned * 100 / players));
+  players < 50 ? null : earned < 10 ? "few" : Math.min(100, Math.round((earned * 100) / players));
 
-export function achievement(row: { hidden: boolean; retired: boolean; title: string; description: string }, earned: boolean,
-  count: number, players: number) {
+export function achievement(
+  row: { hidden: boolean; retired: boolean; title: string; description: string },
+  earned: boolean,
+  count: number,
+  players: number,
+) {
   const hide = row.hidden && !earned;
   return {
-    earned, retired: row.retired, title: hide ? null : row.title, description: hide ? null : row.description,
+    earned,
+    retired: row.retired,
+    title: hide ? null : row.title,
+    description: hide ? null : row.description,
     percent: percentOf(count, players),
   };
 }
@@ -68,10 +92,19 @@ export function duration(ms: number) {
 }
 
 /** The size of all a game's files. `long` is for a screen reader: "88 megabytes". */
-export function gameSize(bytes: number, locale: string, under: (size: string) => string, unitDisplay: "short" | "long") {
+export function gameSize(
+  bytes: number,
+  locale: string,
+  under: (size: string) => string,
+  unitDisplay: "short" | "long",
+) {
   const megabytes = bytes / 1_000_000;
-  const size = new Intl.NumberFormat(locale, { style: "unit", unit: "megabyte", unitDisplay, maximumFractionDigits: 0 })
-    .format(Math.max(1, megabytes));
+  const size = new Intl.NumberFormat(locale, {
+    style: "unit",
+    unit: "megabyte",
+    unitDisplay,
+    maximumFractionDigits: 0,
+  }).format(Math.max(1, megabytes));
   return megabytes < 1 ? under(size) : size;
 }
 

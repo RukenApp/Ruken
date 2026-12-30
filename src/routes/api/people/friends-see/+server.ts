@@ -9,7 +9,7 @@ function read(fields: Record<string, unknown>) {
   const key = keys[0];
   if (keys.length !== 1 || (key !== "playing" && key !== "played" && key !== "earned")) return null;
   const on = fields[key];
-  return typeof on === "boolean" ? { key, on } as const : null;
+  return typeof on === "boolean" ? ({ key, on } as const) : null;
 }
 
 export const PUT: RequestHandler = async ({ request, url, locals }) => {

@@ -29,5 +29,7 @@ test("a game not out yet shows Wishlist on its clip with no day and cannot be pl
     await expect(button).toHaveText("Wishlist");
     expect(await db.wishlist.count({ where: { userId: id } })).toBe(0);
     expect(plays).toEqual([]);
-  } finally { await finish(); }
+  } finally {
+    await finish();
+  }
 });

@@ -4,6 +4,11 @@
  */
 export function isShown(element: Element, { visibility = false } = {}): boolean {
   // One option under two names: Chrome before 121 knows only the first.
-  return (element as Partial<Element>).checkVisibility?.({ checkVisibilityCSS: visibility, visibilityProperty: visibility }) ??
-    (element.getClientRects().length > 0 && (!visibility || getComputedStyle(element).visibility === "visible"));
+  return (
+    (element as Partial<Element>).checkVisibility?.({
+      checkVisibilityCSS: visibility,
+      visibilityProperty: visibility,
+    }) ??
+    (element.getClientRects().length > 0 && (!visibility || getComputedStyle(element).visibility === "visible"))
+  );
 }

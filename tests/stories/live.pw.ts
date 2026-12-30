@@ -8,12 +8,15 @@ import { WAIT_BUDGET_MS } from "../../src/lib/machines/budget.ts";
 import { waitForState } from "../support/wait.ts";
 
 const entries = Object.values(
-  (JSON.parse(readFileSync(join(process.cwd(), "storybook-static/index.json"), "utf8")) as { entries: Record<string, StoryEntry> })
-    .entries,
+  (
+    JSON.parse(readFileSync(join(process.cwd(), "storybook-static/index.json"), "utf8")) as {
+      entries: Record<string, StoryEntry>;
+    }
+  ).entries,
 );
 
 async function open(page: Page, name: string): Promise<void> {
-  const story = entries.find((entry) => entry.type === "story" && entry.name === name);
+  const story = entries.find(entry => entry.type === "story" && entry.name === name);
   if (story === undefined) throw new Error(`No story named "${name}"`);
   await page.goto(storyPath(story.id));
   await storyHasSettled(page);
@@ -36,7 +39,9 @@ for (const [button, state, how, saved] of [
   ["Pay with crypto", "walletPick", "", undefined],
   ["Pay $2.99", "paying", "saved", "Visa ending 4242"],
 ] as const)
-  test(`on the Buy card, ${button}${saved ? " with a saved card" : ""} moves the machine to ${state}`, async ({ page }) => {
+  test(`on the Buy card, ${button}${saved ? " with a saved card" : ""} moves the machine to ${state}`, async ({
+    page,
+  }) => {
     await open(page, saved ? "BuyCard, driven by the machine, with a saved card" : "BuyCard, driven by the machine");
     await page.getByRole("button", { name: button, exact: true }).click();
     const demo = page.locator("#storybook-root .demo");
@@ -68,8 +73,10 @@ test("ClipPlayer preloads at zero and loops only the active clip without a secon
   await expect(clip.getByRole("img", { name: "Clip failed" })).toBeVisible();
 });
 
-test("ClipPlayer never fails the next clip for waiting, as an iPhone can't say that one is ready until it plays", async ({ page }) => {
-  await page.addInitScript(() => addEventListener("canplay", (event) => event.stopImmediatePropagation(), true));
+test("ClipPlayer never fails the next clip for waiting, as an iPhone can't say that one is ready until it plays", async ({
+  page,
+}) => {
+  await page.addInitScript(() => addEventListener("canplay", event => event.stopImmediatePropagation(), true));
   await page.clock.install();
   await open(page, "ClipPlayer, next clip");
   const clip = page.locator("#storybook-root .clip");

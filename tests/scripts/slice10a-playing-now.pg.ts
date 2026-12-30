@@ -8,7 +8,9 @@ import { audit, fingerprint, oneByOne, statementsOf, undone, whole } from "../su
 
 const database = process.env.TEST_DATABASE_URL;
 if (!database) throw new Error("TEST_DATABASE_URL is required");
-const folders = readdirSync("prisma/migrations").filter(folder => /^\d/.test(folder)).sort();
+const folders = readdirSync("prisma/migrations")
+  .filter(folder => /^\d/.test(folder))
+  .sort();
 const sql = (folder: string) => readFileSync(`prisma/migrations/${folder}/migration.sql`, "utf8");
 /** Found by name, so a new date changes nothing here. */
 const unit = folders.find(folder => folder.endsWith("_slice10a_playing_now"))!;
@@ -44,14 +46,22 @@ const row = (game = "g") => `INSERT INTO "GamePulse" ("gameId",at) VALUES ('${ga
 it("only creates, and its rollback locks, checks and then drops", () => {
   expect(() => audit(sql(unit))).not.toThrow();
   const statements = statementsOf(rollback);
-  expect(statements.filter(statement => !statement.startsWith("DO $$"))).toEqual(["BEGIN", "SET LOCAL lock_timeout = '5s'",
-    'LOCK TABLE "GamePulse" IN ACCESS EXCLUSIVE MODE', 'DROP TABLE "GamePulse"', "COMMIT"]);
+  expect(statements.filter(statement => !statement.startsWith("DO $$"))).toEqual([
+    "BEGIN",
+    "SET LOCAL lock_timeout = '5s'",
+    'LOCK TABLE "GamePulse" IN ACCESS EXCLUSIVE MODE',
+    'DROP TABLE "GamePulse"',
+    "COMMIT",
+  ]);
   expect(statements[3]).toStartWith("DO $$");
 });
 
 it("adds one table and nothing else, refuses to drop a row, restores an empty database exactly and applies again", async () => {
-  const name = `ruken_slice10a_pulse_${crypto.randomUUID().replaceAll("-", "")}`, address = new URL("/" + name, database).href;
-  const admin = new pg.Client({ connectionString: database }), db = new pg.Client({ connectionString: address }), second = new pg.Client({ connectionString: address });
+  const name = `ruken_slice10a_pulse_${crypto.randomUUID().replaceAll("-", "")}`,
+    address = new URL("/" + name, database).href;
+  const admin = new pg.Client({ connectionString: database }),
+    db = new pg.Client({ connectionString: address }),
+    second = new pg.Client({ connectionString: address });
   await admin.connect();
   try {
     await admin.query(`CREATE DATABASE "${name}"`);
@@ -71,13 +81,18 @@ it("adds one table and nothing else, refuses to drop a row, restores an empty da
 
     // One table more, and every older one is as it was.
     const forward = await whole(db);
-    expect(forward.tables.map(table => table.tablename as string).sort()).toEqual([...before.tables.map(table => table.tablename as string), "GamePulse"].sort());
+    expect(forward.tables.map(table => table.tablename as string).sort()).toEqual(
+      [...before.tables.map(table => table.tablename as string), "GamePulse"].sort(),
+    );
     expect([forward.types, forward.functions]).toEqual([before.types, before.functions]);
     expect(await fingerprint(db, ["GamePulse"])).toEqual(before.tables);
 
     // A game has one row or none, and a game with one can't go.
     await undone(db, row());
-    for (const [bad, constraint] of [[row() + row(), "GamePulse_pkey"], [row("nobody"), "GamePulse_gameId_fkey"]] as const)
+    for (const [bad, constraint] of [
+      [row() + row(), "GamePulse_pkey"],
+      [row("nobody"), "GamePulse_gameId_fkey"],
+    ] as const)
       await expect(undone(db, bad), bad).rejects.toMatchObject({ constraint });
     const { rows } = await db.query(`SELECT confdeltype FROM pg_constraint WHERE conname='GamePulse_gameId_fkey'`);
     expect(rows).toEqual([{ confdeltype: "r" }]);
@@ -103,9 +118,13 @@ it("adds one table and nothing else, refuses to drop a row, restores an empty da
     await db.query(sql(unit));
     expect(await whole(db)).toEqual(forward);
     for (const folder of folders) if (folder > unit) await db.query(sql(folder));
-    execFileSync("pnpm", ["exec", "prisma", "migrate", "diff", "--from-config-datasource", "--to-schema", "prisma/schema", "--exit-code"], {
-      env: { PATH: process.env.PATH, HOME: process.env.HOME, DATABASE_URL: address, DIRECT_DATABASE_URL: address },
-    });
+    execFileSync(
+      "pnpm",
+      ["exec", "prisma", "migrate", "diff", "--from-config-datasource", "--to-schema", "prisma/schema", "--exit-code"],
+      {
+        env: { PATH: process.env.PATH, HOME: process.env.HOME, DATABASE_URL: address, DIRECT_DATABASE_URL: address },
+      },
+    );
   } finally {
     await Promise.allSettled([db.end(), second.end()]);
     await admin.query(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`);

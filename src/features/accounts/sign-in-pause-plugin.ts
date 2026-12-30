@@ -96,8 +96,8 @@ export function signInPausePlugin(options: SignInPauseOptions): BetterAuthPlugin
     hooks: {
       before: [
         {
-          matcher: (ctx) => ctx.path === SIGN_IN_PATH,
-          handler: createAuthMiddleware(async (ctx) => {
+          matcher: ctx => ctx.path === SIGN_IN_PATH,
+          handler: createAuthMiddleware(async ctx => {
             const number = numberOf(ctx.body);
             if (number === undefined) return;
             // Even the right password is refused while paused, or ten guesses would still find it.
@@ -121,8 +121,8 @@ export function signInPausePlugin(options: SignInPauseOptions): BetterAuthPlugin
       ],
       after: [
         {
-          matcher: (ctx) => ctx.path === SIGN_IN_PATH,
-          handler: createAuthMiddleware(async (ctx) => {
+          matcher: ctx => ctx.path === SIGN_IN_PATH,
+          handler: createAuthMiddleware(async ctx => {
             const number = numberOf(ctx.body);
             const returned = ctx.context.returned;
             if (number === undefined || returned === undefined) return;

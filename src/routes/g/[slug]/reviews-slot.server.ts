@@ -8,7 +8,16 @@ export async function reviewsSlot(slug: string, { viewer }: App.Locals) {
     viewer && pageActions(slug, viewer),
     reviewsOf(viewer, slug, { sort: "helpful", cursor: null }),
   ]);
-  return result && { ...result, slug, draftKey: viewer ? viewer.userId + ":" + slug : undefined, seconds, maker: !!actions?.own, signedIn: !!viewer };
+  return (
+    result && {
+      ...result,
+      slug,
+      draftKey: viewer ? viewer.userId + ":" + slug : undefined,
+      seconds,
+      maker: !!actions?.own,
+      signedIn: !!viewer,
+    }
+  );
 }
 
 async function secondsPlayed(viewer: NonNullable<App.Locals["viewer"]>, slug: string) {

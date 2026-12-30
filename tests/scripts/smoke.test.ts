@@ -21,9 +21,23 @@ function responses(origin: string, also?: string) {
   const headers = new Headers({ "cache-control": "private, no-store" });
   if (!live) headers.set("x-robots-tag", "noindex");
   answers.set(origin + "/", new Response(pages.home.title, { headers }));
-  for (const path of ["/feed", "/about", "/how-we-choose", "/for-makers", "/how-makers-are-paid", "/press",
-    "/news", ...newestFirst.map(id => "/news/" + id), "/terms", "/privacy", "/cookies", "/legal/maker-agreement", "/help",
-    ...articles.map(id => "/help/" + id), ...topics.map(id => "/help/topic/" + id)]) {
+  for (const path of [
+    "/feed",
+    "/about",
+    "/how-we-choose",
+    "/for-makers",
+    "/how-makers-are-paid",
+    "/press",
+    "/news",
+    ...newestFirst.map(id => "/news/" + id),
+    "/terms",
+    "/privacy",
+    "/cookies",
+    "/legal/maker-agreement",
+    "/help",
+    ...articles.map(id => "/help/" + id),
+    ...topics.map(id => "/help/topic/" + id),
+  ]) {
     answers.set(origin + path, new Response("ok"));
   }
   answers.set(origin + "/robots.txt", new Response(live ? "Sitemap: https://ruken.io/sitemap.xml" : "Disallow: /"));
@@ -44,9 +58,20 @@ function responses(origin: string, also?: string) {
 
 test("both origins are validated before sending any request", async () => {
   let calls = 0;
-  const fetch = async () => { calls++; return new Response(); };
-  for (const invalid of ["http://example.com", "https://user:pass@example.com", "https://user@example.com",
-    "invalid", "file:///tmp", "https://example.com/path", "https://example.com?query", "http://localhost.example.com"]) {
+  const fetch = async () => {
+    calls++;
+    return new Response();
+  };
+  for (const invalid of [
+    "http://example.com",
+    "https://user:pass@example.com",
+    "https://user@example.com",
+    "invalid",
+    "file:///tmp",
+    "https://example.com/path",
+    "https://example.com?query",
+    "http://localhost.example.com",
+  ]) {
     await expect(runSmoke({ origin: invalid, fetch })).rejects.toThrow("origin");
     await expect(runSmoke({ origin: publicSite, also: invalid, fetch })).rejects.toThrow("origin");
   }
@@ -59,12 +84,17 @@ for (const origin of [publicSite, local, worker, "http://127.0.0.1", "http://[::
     const answers = responses(origin, also);
     const calls: RequestInit[] = [];
     const lines: string[] = [];
-    const failures = await runSmoke({ origin, also, log: line => lines.push(line), fetch: async (url, init) => {
-      calls.push(init);
-      const answer = answers.get(url);
-      answers.delete(url);
-      return answer ?? new Response(null, { status: 500 });
-    } });
+    const failures = await runSmoke({
+      origin,
+      also,
+      log: line => lines.push(line),
+      fetch: async (url, init) => {
+        calls.push(init);
+        const answer = answers.get(url);
+        answers.delete(url);
+        return answer ?? new Response(null, { status: 500 });
+      },
+    });
     expect(failures).toEqual([]);
     expect(answers.size).toBe(0);
     expect(lines).toHaveLength(calls.length);
@@ -86,15 +116,24 @@ test("reports each bad response and continues through the second host", async ()
   answers.set(publicSite + "/", new Response(pages.home.title));
   answers.set(publicSite + "/feed", new Response("Back soon", { status: 503 }));
   answers.set(publicSite + "/robots.txt", new Response("Disallow: /"));
-  answers.set(publicSite + "/sitemap.xml", new Response("<loc>https://ruken.io/</loc><loc>https://ruken.io.example/</loc>"));
+  answers.set(
+    publicSite + "/sitemap.xml",
+    new Response("<loc>https://ruken.io/</loc><loc>https://ruken.io.example/</loc>"),
+  );
   answers.set(publicSite + "/no-such-place", new Response("Worker error", { status: 404 }));
   answers.set(publicSite + "/api/v1/games", new Response("Unauthorized", { status: 401 }));
   answers.set(worker + "/healthz", Response.redirect(publicSite + "/health", 308));
   const lines: string[] = [];
-  const failures = await runSmoke({ origin: publicSite, also: worker, fetch: async url => answers.get(url)!,
-    log: line => lines.push(line) });
+  const failures = await runSmoke({
+    origin: publicSite,
+    also: worker,
+    fetch: async url => answers.get(url)!,
+    log: line => lines.push(line),
+  });
   expect(failures.map(line => line.split(" ")[0])).toEqual([
-    ...["/health", "/", "/feed", "/robots.txt", "/sitemap.xml", "/no-such-place", "/api/v1/games"].map(path => publicSite + path),
+    ...["/health", "/", "/feed", "/robots.txt", "/sitemap.xml", "/no-such-place", "/api/v1/games"].map(
+      path => publicSite + path,
+    ),
     worker + "/healthz",
   ]);
   expect(lines.filter(line => line.startsWith("FAIL "))).toHaveLength(failures.length);
@@ -106,7 +145,9 @@ test("rejects indexing on previews and noindex on the public Home", async () => 
     const headers = answers.get(origin + "/")!.headers;
     if (origin === local) headers.delete("x-robots-tag");
     else headers.set("x-robots-tag", "noindex");
-    expect(await runSmoke({ origin, fetch: async url => answers.get(url)! })).toEqual([origin + "/ — wrong x-robots-tag"]);
+    expect(await runSmoke({ origin, fetch: async url => answers.get(url)! })).toEqual([
+      origin + "/ — wrong x-robots-tag",
+    ]);
   }
 });
 
@@ -118,6 +159,10 @@ test("runbooks keep credentials, account and zone IDs and personal contacts out"
       .replaceAll(/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi, "");
     expect(/[\w.+-]+@[\w.-]+\.[a-z]{2,}/i.test(doc)).toBe(false);
     expect(/(?:\+?\d[ ().-]*){10,15}/.test(withoutEvidenceIds)).toBe(false);
-    expect(/\b[a-f0-9]{32}\b|\b\w{40,}\b|Bearer\s+[\w.-]+|(?:TOKEN|SECRET|PASSWORD|API_KEY|ACCOUNT_ID|ZONE_ID)\s*=\s*["']?[\w-]+/i.test(doc)).toBe(false);
+    expect(
+      /\b[a-f0-9]{32}\b|\b\w{40,}\b|Bearer\s+[\w.-]+|(?:TOKEN|SECRET|PASSWORD|API_KEY|ACCOUNT_ID|ZONE_ID)\s*=\s*["']?[\w-]+/i.test(
+        doc,
+      ),
+    ).toBe(false);
   }
 });

@@ -4,7 +4,15 @@ import { Prisma } from "../../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter } from "../../../lib/server/rate-limit.ts";
 import { whole } from "../../../lib/whole.ts";
 import { heldAt, selvesOf, undoHold, undoStrike } from "../../accounts/accounts.ts";
-import { keepAppeal, LOOK_KINDS, ownOf, type AppealKind, type AppealState, type LookKind, type Whose } from "../../actions/actions.ts";
+import {
+  keepAppeal,
+  LOOK_KINDS,
+  ownOf,
+  type AppealKind,
+  type AppealState,
+  type LookKind,
+  type Whose,
+} from "../../actions/actions.ts";
 import { allowSentBack, clipIdOf, fanDecisionSql, fanMakerSql, postForCase, putBack } from "../../creators/creators.ts";
 import { calledByNobody } from "../../checks/checks.ts";
 import { wordsLocked } from "../../childsafety/childsafety.ts";
@@ -40,7 +48,8 @@ export interface Decision {
   /** The maker of the game a post is on, or the other one in the chat of a private message: it is their own case too. */
   maker?: string;
   /** Who may look again, and the room its line is under. */
-  power: Power; room: "safety" | "reports" | "held" | "games";
+  power: Power;
+  room: "safety" | "reports" | "held" | "games";
   /** What the line is about: the thing itself, so the record finds it with the first call. */
   subject: { subjectKind: string; subjectId: string };
   /** What it was, as far as Ruken still has it: the words, an address, or a day a suspension ends or ended. */
@@ -64,20 +73,27 @@ const postDecision = (id: string, hiddenAt: Date) => id + "." + hiddenAt.getTime
 const postIn = (subjectId: string) => subjectId.split(".")[0]!;
 
 /** Harm to a child is the Owner's to look at again. The person is never told, so nothing about their ask is any different. */
-const ownersOwn = (reason: string | undefined, power: Power): Power => reason === "child_safety" ? "owner" : power;
+const ownersOwn = (reason: string | undefined, power: Power): Power => (reason === "child_safety" ? "owner" : power);
 /** Who could look at it again once it no longer stands. */
 async function powerOver(db: Tx, kind: LookKind, id: string): Promise<Power> {
   if (kind !== "hold" && kind !== "strike") return "reports";
   const query = { where: { id }, select: { reason: true } } as const;
-  return ownersOwn((kind === "hold" ? await db.accountHold.findUnique(query) : await db.accountStrike.findUnique(query))?.reason, "lift");
+  return ownersOwn(
+    (kind === "hold" ? await db.accountHold.findUnique(query) : await db.accountStrike.findUnique(query))?.reason,
+    "lift",
+  );
 }
 
 /** A post as it is now, whoever wrote it. */
 async function postOf(db: Tx, kind: PostKind, id: string) {
-  const hidden = { userId: true, hiddenAt: true, hiddenById: true, hiddenReason: true } as const, game = { select: { makerUserId: true } } as const;
+  const hidden = { userId: true, hiddenAt: true, hiddenById: true, hiddenReason: true } as const,
+    game = { select: { makerUserId: true } } as const;
   if (kind === "review") return db.playerReview.findUnique({ where: { id }, select: { ...hidden, words: true, game } });
   if (kind === "answer") {
-    const row = await db.reviewAnswer.findUnique({ where: { reviewId: id }, select: { ...hidden, words: true, review: { select: { game } } } });
+    const row = await db.reviewAnswer.findUnique({
+      where: { reviewId: id },
+      select: { ...hidden, words: true, review: { select: { game } } },
+    });
     return whole(row, "review") ? { ...row, game: row.review.game } : null;
   }
   if (kind === "talk") {
@@ -85,10 +101,18 @@ async function postOf(db: Tx, kind: PostKind, id: string) {
     return row && { ...row, words: [row.title, row.body].filter(Boolean).join("\n") };
   }
   if (kind === "message") {
-    const row = await db.helpMessage.findUnique({ where: { id }, select: { ...hidden, words: true, fromMaker: true, thread: { select: { userId: true, game } } } });
-    return whole(row, "thread") ? { ...row, game: row.fromMaker ? { makerUserId: row.thread.userId } : row.thread.game } : null;
+    const row = await db.helpMessage.findUnique({
+      where: { id },
+      select: { ...hidden, words: true, fromMaker: true, thread: { select: { userId: true, game } } },
+    });
+    return whole(row, "thread")
+      ? { ...row, game: row.fromMaker ? { makerUserId: row.thread.userId } : row.thread.game }
+      : null;
   }
-  const row = await db.talkReply.findUnique({ where: { id }, select: { ...hidden, words: true, talk: { select: { game } } } });
+  const row = await db.talkReply.findUnique({
+    where: { id },
+    select: { ...hidden, words: true, talk: { select: { game } } },
+  });
   return whole(row, "talk") ? { ...row, game: row.talk.game } : null;
 }
 
@@ -99,78 +123,257 @@ async function postOf(db: Tx, kind: PostKind, id: string) {
  */
 async function decisionOf(db: Tx, kind: LookKind, id: string, at: Date): Promise<Decision | null> {
   if (kind === "hold") {
-    const row = await db.accountHold.findFirst({ where: { id, ...heldAt(at) },
-      select: { userId: true, kind: true, reason: true, fromAt: true, until: true, madeById: true, strike: { select: { note: true, liftedAt: true } } } });
+    const row = await db.accountHold.findFirst({
+      where: { id, ...heldAt(at) },
+      select: {
+        userId: true,
+        kind: true,
+        reason: true,
+        fromAt: true,
+        until: true,
+        madeById: true,
+        strike: { select: { note: true, liftedAt: true } },
+      },
+    });
     if (!row) return null;
-    const { userId, until } = row, yes = until ? null
-      : await db.staffAsk.findFirst({ where: { kind: "ban", answer: "yes", subjectKind: "account", subjectId: userId }, orderBy: { answeredAt: "desc" }, select: { answeredById: true, why: true } });
-    return { owner: userId, first: [row.madeById, ...yes?.answeredById ? [yes.answeredById] : []], at: row.fromAt, reason: row.reason, note: yes?.why ?? row.strike?.note ?? null,
-      power: ownersOwn(row.reason, until ? "lift" : "ban_yes"), room: "safety", subject: { subjectKind: "account", subjectId: userId }, shown: until?.toISOString() ?? null,
-      strike: !!row.strike && !row.strike.liftedAt };
+    const { userId, until } = row,
+      yes = until
+        ? null
+        : await db.staffAsk.findFirst({
+            where: { kind: "ban", answer: "yes", subjectKind: "account", subjectId: userId },
+            orderBy: { answeredAt: "desc" },
+            select: { answeredById: true, why: true },
+          });
+    return {
+      owner: userId,
+      first: [row.madeById, ...(yes?.answeredById ? [yes.answeredById] : [])],
+      at: row.fromAt,
+      reason: row.reason,
+      note: yes?.why ?? row.strike?.note ?? null,
+      power: ownersOwn(row.reason, until ? "lift" : "ban_yes"),
+      room: "safety",
+      subject: { subjectKind: "account", subjectId: userId },
+      shown: until?.toISOString() ?? null,
+      strike: !!row.strike && !row.strike.liftedAt,
+    };
   }
   if (kind === "strike") {
-    const row = await db.accountStrike.findFirst({ where: { id, liftedAt: null, fadesAt: { gt: at }, holds: { none: heldAt(at) } },
-      select: { userId: true, reason: true, note: true, givenById: true, givenAt: true, holds: { orderBy: { until: "desc" }, take: 1, select: { until: true } } } });
-    return row && { owner: row.userId, first: [row.givenById], at: row.givenAt, reason: row.reason, note: row.note, power: ownersOwn(row.reason, "lift"), room: "safety",
-      subject: { subjectKind: "account", subjectId: row.userId }, shown: row.holds[0]?.until?.toISOString() ?? null };
+    const row = await db.accountStrike.findFirst({
+      where: { id, liftedAt: null, fadesAt: { gt: at }, holds: { none: heldAt(at) } },
+      select: {
+        userId: true,
+        reason: true,
+        note: true,
+        givenById: true,
+        givenAt: true,
+        holds: { orderBy: { until: "desc" }, take: 1, select: { until: true } },
+      },
+    });
+    return (
+      row && {
+        owner: row.userId,
+        first: [row.givenById],
+        at: row.givenAt,
+        reason: row.reason,
+        note: row.note,
+        power: ownersOwn(row.reason, "lift"),
+        room: "safety",
+        subject: { subjectKind: "account", subjectId: row.userId },
+        shown: row.holds[0]?.until?.toISOString() ?? null,
+      }
+    );
   }
   if (kind === "page") {
-    const row = await db.pageTakedown.findFirst({ where: { id, liftedAt: null },
-      select: { pageUserId: true, reason: true, note: true, byId: true, at: true, wasUp: true, page: { select: { makerPage: { select: { handle: true } } } } } });
+    const row = await db.pageTakedown.findFirst({
+      where: { id, liftedAt: null },
+      select: {
+        pageUserId: true,
+        reason: true,
+        note: true,
+        byId: true,
+        at: true,
+        wasUp: true,
+        page: { select: { makerPage: { select: { handle: true } } } },
+      },
+    });
     if (!whole(row, "page")) return null;
-    return { owner: row.pageUserId, first: [row.byId], at: row.at, reason: row.reason, note: row.note, power: "reports", room: "reports",
-      subject: { subjectKind: "page", subjectId: row.pageUserId }, shown: null, handle: row.page.makerPage?.handle, wasOff: row.wasUp === false };
+    return {
+      owner: row.pageUserId,
+      first: [row.byId],
+      at: row.at,
+      reason: row.reason,
+      note: row.note,
+      power: "reports",
+      room: "reports",
+      subject: { subjectKind: "page", subjectId: row.pageUserId },
+      shown: null,
+      handle: row.page.makerPage?.handle,
+      wasOff: row.wasUp === false,
+    };
   }
   if (kind === "game") {
-    const row = await db.gameReview.findFirst({ where: { id, decision: "taken_down", game: { state: "taken_down" } }, select: { staffUserId: true, decidedAt: true, wasUp: true,
-      game: { select: { id: true, name: true, makerUserId: true, stateReason: true, reviews: { orderBy: { createdAt: "desc" }, take: 1, select: { id: true } } } } } });
+    const row = await db.gameReview.findFirst({
+      where: { id, decision: "taken_down", game: { state: "taken_down" } },
+      select: {
+        staffUserId: true,
+        decidedAt: true,
+        wasUp: true,
+        game: {
+          select: {
+            id: true,
+            name: true,
+            makerUserId: true,
+            stateReason: true,
+            reviews: { orderBy: { createdAt: "desc" }, take: 1, select: { id: true } },
+          },
+        },
+      },
+    });
     if (!row || row.game.reviews[0]?.id !== id) return null;
-    return { owner: row.game.makerUserId, first: await calledByNobody(db, row.game.id) ? [] : [row.staffUserId], at: row.decidedAt, reason: row.game.stateReason ?? "", note: null, power: "reports", room: "games",
-      subject: { subjectKind: "game", subjectId: row.game.id }, shown: row.game.name, wasOff: row.wasUp === false };
+    return {
+      owner: row.game.makerUserId,
+      first: (await calledByNobody(db, row.game.id)) ? [] : [row.staffUserId],
+      at: row.decidedAt,
+      reason: row.game.stateReason ?? "",
+      note: null,
+      power: "reports",
+      room: "games",
+      subject: { subjectKind: "game", subjectId: row.game.id },
+      shown: row.game.name,
+      wasOff: row.wasUp === false,
+    };
   }
   if (kind === "fan_clip") {
-    const thing = postIn(id), row = await postForCase(db, thing, false);
-    if (row?.state === "sent_back" && row.sentAt && row.clip?.encodedAt && row.clip.sizes[0] && clipIdOf(thing, row.clip.round) === id) {
-      const flag = await db.aiFlag.findFirst({ where: { kind, thingId: id, decision: "sent_back", decidedById: { not: null } },
-        select: { decidedById: true, decidedAt: true } });
-      return { owner: row.creatorUserId, first: flag?.decidedById ? [flag.decidedById] : [], at: flag?.decidedAt ?? row.sentAt,
-        reason: row.why ?? "", note: null, power: "reports", room: "reports",
-        subject: { subjectKind: kind, subjectId: thing }, shown: row.game.name,
-        sentBack: { video: `/media/fan/${thing}/${row.clip.round}/${row.clip.sizes[0]}.mp4`, caption: row.clip.says } };
+    const thing = postIn(id),
+      row = await postForCase(db, thing, false);
+    if (
+      row?.state === "sent_back" &&
+      row.sentAt &&
+      row.clip?.encodedAt &&
+      row.clip.sizes[0] &&
+      clipIdOf(thing, row.clip.round) === id
+    ) {
+      const flag = await db.aiFlag.findFirst({
+        where: { kind, thingId: id, decision: "sent_back", decidedById: { not: null } },
+        select: { decidedById: true, decidedAt: true },
+      });
+      return {
+        owner: row.creatorUserId,
+        first: flag?.decidedById ? [flag.decidedById] : [],
+        at: flag?.decidedAt ?? row.sentAt,
+        reason: row.why ?? "",
+        note: null,
+        power: "reports",
+        room: "reports",
+        subject: { subjectKind: kind, subjectId: thing },
+        shown: row.game.name,
+        sentBack: { video: `/media/fan/${thing}/${row.clip.round}/${row.clip.sizes[0]}.mp4`, caption: row.clip.says },
+      };
     }
-    if (row?.kind !== "clip" || row.state !== "taken_down" || !row.downAt || !row.downById || postDecision(thing, row.downAt) !== id) return null;
-    return { owner: row.creatorUserId, first: [row.downById], maker: row.game.makerUserId, at: row.downAt, reason: row.why ?? "", note: null,
-      power: "reports", room: "reports", subject: { subjectKind: kind, subjectId: thing }, shown: row.game.name };
+    if (
+      row?.kind !== "clip" ||
+      row.state !== "taken_down" ||
+      !row.downAt ||
+      !row.downById ||
+      postDecision(thing, row.downAt) !== id
+    )
+      return null;
+    return {
+      owner: row.creatorUserId,
+      first: [row.downById],
+      maker: row.game.makerUserId,
+      at: row.downAt,
+      reason: row.why ?? "",
+      note: null,
+      power: "reports",
+      room: "reports",
+      subject: { subjectKind: kind, subjectId: thing },
+      shown: row.game.name,
+    };
   }
   if (isPost(kind)) {
-    const thing = postIn(id), row = await postOf(db, kind, thing);
+    const thing = postIn(id),
+      row = await postOf(db, kind, thing);
     if (!row?.hiddenAt || !row.hiddenById || postDecision(thing, row.hiddenAt) !== id) return null;
-    return { owner: row.userId, first: [row.hiddenById], at: row.hiddenAt, reason: row.hiddenReason ?? "other", note: null, maker: row.game.makerUserId,
-      power: "reports", room: "reports", subject: { subjectKind: kind, subjectId: thing }, shown: row.words };
+    return {
+      owner: row.userId,
+      first: [row.hiddenById],
+      at: row.hiddenAt,
+      reason: row.hiddenReason ?? "other",
+      note: null,
+      maker: row.game.makerUserId,
+      power: "reports",
+      room: "reports",
+      subject: { subjectKind: kind, subjectId: thing },
+      shown: row.words,
+    };
   }
   if (isLabel(kind)) {
-    const row = await db.aiFlag.findFirst({ where: { id, kind, kept: { not: null }, decision: { in: TAKEN } }, select: { personId: true, kept: true, reason: true, decidedAt: true, decidedById: true } });
+    const row = await db.aiFlag.findFirst({
+      where: { id, kind, kept: { not: null }, decision: { in: TAKEN } },
+      select: { personId: true, kept: true, reason: true, decidedAt: true, decidedById: true },
+    });
     if (!row?.decidedById || !row.decidedAt) return null;
-    return { owner: row.personId, first: [row.decidedById], at: row.decidedAt, reason: row.reason, note: null, power: "reports", room: "held",
-      subject: { subjectKind: kind, subjectId: row.personId }, shown: row.kept };
+    return {
+      owner: row.personId,
+      first: [row.decidedById],
+      at: row.decidedAt,
+      reason: row.reason,
+      note: null,
+      power: "reports",
+      room: "held",
+      subject: { subjectKind: kind, subjectId: row.personId },
+      shown: row.kept,
+    };
   }
-  const row = await db.mediaCheck.findFirst({ where: { id, kind, state: "refused", decidedById: { not: null } }, select: { ownerId: true, key: true, why: true, decidedAt: true, decidedById: true } });
+  const row = await db.mediaCheck.findFirst({
+    where: { id, kind, state: "refused", decidedById: { not: null } },
+    select: { ownerId: true, key: true, why: true, decidedAt: true, decidedById: true },
+  });
   if (!row?.decidedById || !row.decidedAt) return null;
-  const link = kind === "link" ? await db.pageLink.findUnique({ where: { id: row.key }, select: { title: true, url: true } }) : null;
-  return { owner: row.ownerId, first: [row.decidedById], at: row.decidedAt, reason: row.why ?? "other", note: null, power: "reports", room: "held",
-    subject: { subjectKind: kind, subjectId: id }, shown: link && link.title + "\n" + link.url };
+  const link =
+    kind === "link"
+      ? await db.pageLink.findUnique({ where: { id: row.key }, select: { title: true, url: true } })
+      : null;
+  return {
+    owner: row.ownerId,
+    first: [row.decidedById],
+    at: row.decidedAt,
+    reason: row.why ?? "other",
+    note: null,
+    power: "reports",
+    room: "held",
+    subject: { subjectKind: kind, subjectId: id },
+    shown: link && link.title + "\n" + link.url,
+  };
 }
 
 /** The decision a person means when they ask about this thing of theirs. `thing` is the strike, the link or the post. */
-async function decisionAbout(userId: string, kind: AppealKind, thing: string | null, at: Date): Promise<{ id: string; decision: Decision } | null> {
+async function decisionAbout(
+  userId: string,
+  kind: AppealKind,
+  thing: string | null,
+  at: Date,
+): Promise<{ id: string; decision: Decision } | null> {
   const db = prisma();
   async function find() {
     // The one that ends last is the one their page shows, and Postgres puts no end first.
-    if (kind === "hold") return db.accountHold.findFirst({ where: { userId, ...heldAt(at) }, orderBy: { until: "desc" }, select: { id: true } });
+    if (kind === "hold")
+      return db.accountHold.findFirst({
+        where: { userId, ...heldAt(at) },
+        orderBy: { until: "desc" },
+        select: { id: true },
+      });
     if (kind === "strike") return { id: thing! };
-    if (kind === "page") return db.pageTakedown.findFirst({ where: { pageUserId: userId, liftedAt: null }, select: { id: true } });
-    if (kind === "link") return db.mediaCheck.findFirst({ where: { ownerId: userId, kind, key: thing! }, select: { id: true } });
-    if (isLabel(kind)) return db.aiFlag.findFirst({ where: { thingId: userId, kind, kept: { not: null }, decision: { in: TAKEN } }, select: { id: true } });
+    if (kind === "page")
+      return db.pageTakedown.findFirst({ where: { pageUserId: userId, liftedAt: null }, select: { id: true } });
+    if (kind === "link")
+      return db.mediaCheck.findFirst({ where: { ownerId: userId, kind, key: thing! }, select: { id: true } });
+    if (isLabel(kind))
+      return db.aiFlag.findFirst({
+        where: { thingId: userId, kind, kept: { not: null }, decision: { in: TAKEN } },
+        select: { id: true },
+      });
     if (kind === "fan_clip") {
       if (thing?.includes(".")) return { id: thing };
       const post = await postForCase(db, thing!, false);
@@ -181,36 +384,78 @@ async function decisionAbout(userId: string, kind: AppealKind, thing: string | n
       return post?.hiddenAt && { id: postDecision(thing!, post.hiddenAt) };
     }
     // The one their page speaks of: one that waits, or the last that was refused.
-    return db.mediaCheck.findFirst({ where: { ownerId: userId, kind, OR: [{ state: { in: [...WAITING] } }, { state: "refused", decidedById: { not: null } }] },
-      orderBy: [{ decidedAt: "desc" }, { at: "desc" }], select: { id: true } });
+    return db.mediaCheck.findFirst({
+      where: {
+        ownerId: userId,
+        kind,
+        OR: [{ state: { in: [...WAITING] } }, { state: "refused", decidedById: { not: null } }],
+      },
+      orderBy: [{ decidedAt: "desc" }, { at: "desc" }],
+      select: { id: true },
+    });
   }
-  const found = await find(), decision = found && await decisionOf(db, kind, found.id, at);
+  const found = await find(),
+    decision = found && (await decisionOf(db, kind, found.id, at));
   return decision?.owner === userId ? { id: found!.id, decision } : null;
 }
 
 /** Whether this person can ask about it, or already did. Null for anything that isn't theirs to ask about, which never says why. */
 export async function appealState(userId: string, kind: AppealKind, thing: string | null): Promise<AppealState | null> {
-  const found = await decisionAbout(userId, kind, thing, now()), db = prisma();
+  const found = await decisionAbout(userId, kind, thing, now()),
+    db = prisma();
   if (!found) return null;
   // A strike and the suspension it brought are one decision, so an answer about the suspension is the answer. An ask that
   // nobody answered before the suspension ended can be made again.
-  const holds = kind === "strike" ? await db.accountHold.findMany({ where: { strikeId: found.id }, select: { id: true } }) : [];
-  const asks = await db.appeal.findMany({ select: { decidedAt: true }, where: { OR: [{ subjectKind: kind, subjectId: found.id },
-    { subjectKind: "hold", subjectId: { in: holds.map(({ id }) => id) }, decidedAt: { not: null } }] } });
+  const holds =
+    kind === "strike" ? await db.accountHold.findMany({ where: { strikeId: found.id }, select: { id: true } }) : [];
+  const asks = await db.appeal.findMany({
+    select: { decidedAt: true },
+    where: {
+      OR: [
+        { subjectKind: kind, subjectId: found.id },
+        { subjectKind: "hold", subjectId: { in: holds.map(({ id }) => id) }, decidedAt: { not: null } },
+      ],
+    },
+  });
   return !asks.length ? "open" : asks.some(({ decidedAt }) => decidedAt) ? "kept" : "asked";
 }
 
 /** Keeps a person's ask. `missing` is what a thing that isn't there answers, and `asked` is a second ask about one decision. */
-export async function askAbout(userId: string, kind: AppealKind, thing: string | null, words: string): Promise<"missing" | "asked" | null> {
-  const askedAt = now(), found = await decisionAbout(userId, kind, thing, askedAt);
+export async function askAbout(
+  userId: string,
+  kind: AppealKind,
+  thing: string | null,
+  words: string,
+): Promise<"missing" | "asked" | null> {
+  const askedAt = now(),
+    found = await decisionAbout(userId, kind, thing, askedAt);
   if (!found) return "missing";
-  if (found.decision.sentBack) return prisma().$transaction(async (tx): Promise<"missing" | "asked" | null> => {
-    await postForCase(tx, postIn(found.id));
-    const current = await decisionOf(tx, kind, found.id, askedAt);
-    if (!current?.sentBack || current.owner !== userId) return "missing";
-    return await keepAppeal(tx, { userId, subjectKind: kind, subjectId: found.id, words, firstCallById: current.first[0] ?? null, askedAt }) ? null : "asked";
-  });
-  return await keepAppeal(prisma(), { userId, subjectKind: kind, subjectId: found.id, words, firstCallById: found.decision.first[0] ?? null, askedAt }) ? null : "asked";
+  if (found.decision.sentBack)
+    return prisma().$transaction(async (tx): Promise<"missing" | "asked" | null> => {
+      await postForCase(tx, postIn(found.id));
+      const current = await decisionOf(tx, kind, found.id, askedAt);
+      if (!current?.sentBack || current.owner !== userId) return "missing";
+      return (await keepAppeal(tx, {
+        userId,
+        subjectKind: kind,
+        subjectId: found.id,
+        words,
+        firstCallById: current.first[0] ?? null,
+        askedAt,
+      }))
+        ? null
+        : "asked";
+    });
+  return (await keepAppeal(prisma(), {
+    userId,
+    subjectKind: kind,
+    subjectId: found.id,
+    words,
+    firstCallById: found.decision.first[0] ?? null,
+    askedAt,
+  }))
+    ? null
+    : "asked";
 }
 
 const COLUMNS = { id: true, userId: true, subjectKind: true, subjectId: true, words: true, askedAt: true } as const;
@@ -258,7 +503,9 @@ const waitingSql = (kinds: readonly LookKind[], { id: viewer, owner }: Reader, a
 
 /** How many wait. */
 export async function appealsWaiting(kinds: readonly LookKind[], viewer: Reader): Promise<number> {
-  const [row] = await prisma().$queryRaw<{ n: number }[]>(Prisma.sql`SELECT count(*)::int AS n ${waitingSql(kinds, viewer, now())}`);
+  const [row] = await prisma().$queryRaw<{ n: number }[]>(
+    Prisma.sql`SELECT count(*)::int AS n ${waitingSql(kinds, viewer, now())}`,
+  );
   return row?.n ?? 0;
 }
 
@@ -276,7 +523,9 @@ const whoseSql = Prisma.sql`ARRAY[a."userId", a."firstCallById", CASE
 /** How many of them this person can answer. One that is their own case waits for someone else, unless nobody else could: `lookSeat`, for all of them at once. */
 export async function appealsToAnswer(kinds: readonly LookKind[], viewer: Reader): Promise<number> {
   const can = await atWork();
-  const [row] = await prisma().$queryRaw<{ n: number }[]>(Prisma.sql`SELECT count(*)::int AS n FROM (SELECT kind, able, whose || ARRAY(SELECT m."userId" FROM "StudioMember" m WHERE m."studioId" = ANY(whose)) AS whose FROM (SELECT a."subjectKind" AS kind, ${whoseSql} AS whose, CASE
+  const [row] = await prisma().$queryRaw<
+    { n: number }[]
+  >(Prisma.sql`SELECT count(*)::int AS n FROM (SELECT kind, able, whose || ARRAY(SELECT m."userId" FROM "StudioMember" m WHERE m."studioId" = ANY(whose)) AS whose FROM (SELECT a."subjectKind" AS kind, ${whoseSql} AS whose, CASE
       WHEN a."subjectKind" = 'hold' AND EXISTS (SELECT 1 FROM "AccountHold" h WHERE h.id = a."subjectId" AND h.reason = 'child_safety')
         OR a."subjectKind" = 'strike' AND EXISTS (SELECT 1 FROM "AccountStrike" s WHERE s.id = a."subjectId" AND s.reason = 'child_safety') THEN ${can("owner")}::text[]
       WHEN a."subjectKind" IN ('hold', 'strike') THEN ${can("lift")}::text[] ELSE ${can("reports")}::text[] END AS able
@@ -286,13 +535,25 @@ export async function appealsToAnswer(kinds: readonly LookKind[], viewer: Reader
 
 /** The ones that waited longest, first. */
 export async function openAppeals(kinds: readonly LookKind[], viewer: Reader): Promise<OpenAppeal[]> {
-  const db = prisma(), at = now();
-  const ids = await db.$queryRaw<{ id: string }[]>(Prisma.sql`SELECT a.id ${waitingSql(kinds, viewer, at)} ORDER BY a."askedAt", a.id LIMIT ${MOST}`);
-  const rows = await db.appeal.findMany({ where: { id: { in: ids.map(({ id }) => id) } }, orderBy: [{ askedAt: "asc" }, { id: "asc" }], select: COLUMNS });
-  return (await Promise.all(rows.map(async ({ subjectKind, subjectId, ...row }) => {
-    const kind = subjectKind as LookKind, decision = await decisionOf(db, kind, subjectId, at);
-    return decision ? [{ ...row, kind, decision }] : [];
-  }))).flat();
+  const db = prisma(),
+    at = now();
+  const ids = await db.$queryRaw<{ id: string }[]>(
+    Prisma.sql`SELECT a.id ${waitingSql(kinds, viewer, at)} ORDER BY a."askedAt", a.id LIMIT ${MOST}`,
+  );
+  const rows = await db.appeal.findMany({
+    where: { id: { in: ids.map(({ id }) => id) } },
+    orderBy: [{ askedAt: "asc" }, { id: "asc" }],
+    select: COLUMNS,
+  });
+  return (
+    await Promise.all(
+      rows.map(async ({ subjectKind, subjectId, ...row }) => {
+        const kind = subjectKind as LookKind,
+          decision = await decisionOf(db, kind, subjectId, at);
+        return decision ? [{ ...row, kind, decision }] : [];
+      }),
+    )
+  ).flat();
 }
 
 /**
@@ -300,26 +561,34 @@ export async function openAppeals(kinds: readonly LookKind[], viewer: Reader): P
  * else could, and `first` leaves it to someone else. Null is no answer at all: it is their own ask, or their job can't.
  */
 export type LookSeat = "second" | "alone" | "first";
-export async function lookSeat({ userId, job, ticks }: Pick<Presser, "userId" | "job" | "ticks">, { owner, first, maker, power, subject: { subjectKind: decisionKind } }: Decision, tx?: Tx): Promise<LookSeat | null> {
+export async function lookSeat(
+  { userId, job, ticks }: Pick<Presser, "userId" | "job" | "ticks">,
+  { owner, first, maker, power, subject: { subjectKind: decisionKind } }: Decision,
+  tx?: Tx,
+): Promise<LookSeat | null> {
   const selves = await selvesOf(userId, tx);
   if (selves.includes(owner) || !may(job, ticks, power)) return null;
   const whose: Whose = { writer: owner, reporters: first, maker };
   if (!ownOf(whose, selves)) return "second";
   if (decisionKind === "fan_clip" && job !== "owner") return "first";
-  return await aloneWith([power], whose, tx) ? "alone" : "first";
+  return (await aloneWith([power], whose, tx)) ? "alone" : "first";
 }
 
 /** One person's answers in an hour. */
 const LOOKS = { max: 60, windowMs: 3_600_000 };
-export const takeSecondLook = (userId: string) => createRateLimiter(prisma(), systemClock).hit("api:staff:appeal:" + userId, LOOKS);
+export const takeSecondLook = (userId: string) =>
+  createRateLimiter(prisma(), systemClock).hit("api:staff:appeal:" + userId, LOOKS);
 
 /** Holds the thing an ask is about, in the order the feature that owns it takes its own rows. The accounts come before it, with `stillOnStaff`. */
 async function lock(tx: Tx, kind: LookKind, userId: string, subjectId: string) {
   const id = postIn(subjectId);
   if (kind === "fan_clip") await postForCase(tx, id);
-  if (kind === "page" || kind === "photo" || kind === "banner" || kind === "link" || isLabel(kind)) await tx.$queryRaw`SELECT id FROM "MakerPage" WHERE "userId" = ${userId} FOR UPDATE`;
-  if (kind === "game") await tx.$queryRaw`SELECT id FROM "Game" WHERE id = (SELECT "gameId" FROM "GameReview" WHERE id = ${id}) FOR UPDATE`;
-  if (kind === "review" || kind === "answer") await tx.$queryRaw`SELECT id FROM "PlayerReview" WHERE id = ${id} FOR UPDATE`;
+  if (kind === "page" || kind === "photo" || kind === "banner" || kind === "link" || isLabel(kind))
+    await tx.$queryRaw`SELECT id FROM "MakerPage" WHERE "userId" = ${userId} FOR UPDATE`;
+  if (kind === "game")
+    await tx.$queryRaw`SELECT id FROM "Game" WHERE id = (SELECT "gameId" FROM "GameReview" WHERE id = ${id}) FOR UPDATE`;
+  if (kind === "review" || kind === "answer")
+    await tx.$queryRaw`SELECT id FROM "PlayerReview" WHERE id = ${id} FOR UPDATE`;
   if (kind === "talk") await tx.$queryRaw`SELECT id FROM "Talk" WHERE id = ${id} FOR UPDATE`;
   if (kind === "message") await tx.$queryRaw`SELECT id FROM "HelpMessage" WHERE id = ${id} FOR UPDATE`;
   if (kind === "reply") {
@@ -329,13 +598,24 @@ async function lock(tx: Tx, kind: LookKind, userId: string, subjectId: string) {
 }
 
 /** The link a check is about. */
-const linkOf = async (tx: Tx, id: string) => (await tx.mediaCheck.findUnique({ where: { id }, select: { key: true } }))?.key;
+const linkOf = async (tx: Tx, id: string) =>
+  (await tx.mediaCheck.findUnique({ where: { id }, select: { key: true } }))?.key;
 /** Whether the Owner has a case about what an ask is about, or is to get one. Nobody answers it until they say that it isn't harm. */
 async function isOwners(tx: Tx, kind: LookKind, userId: string, subjectId: string) {
-  const thingId = isPost(kind) ? postIn(subjectId) : isLabel(kind) ? userId : kind === "link" ? await linkOf(tx, subjectId) : undefined;
+  const thingId = isPost(kind)
+    ? postIn(subjectId)
+    : isLabel(kind)
+      ? userId
+      : kind === "link"
+        ? await linkOf(tx, subjectId)
+        : undefined;
   if (thingId === undefined) return false;
-  return (isPost(kind) ? await wordsLocked({ kind, id: thingId }, tx) : await tx.aiFlag.count({ where: { kind, thingId, decision: "locked" } }) > 0)
-    || waitsForCase({ kind, thingId }, tx);
+  return (
+    (isPost(kind)
+      ? await wordsLocked({ kind, id: thingId }, tx)
+      : (await tx.aiFlag.count({ where: { kind, thingId, decision: "locked" } })) > 0) ||
+    waitsForCase({ kind, thingId }, tx)
+  );
 }
 
 type Undo = { by: string; at: Date; phoneKey: Uint8Array };
@@ -347,7 +627,8 @@ async function undo(tx: Tx, kind: LookKind, subjectId: string, decision: Decisio
   else if (kind === "fan_clip" && decision.sentBack) await allowSentBack(tx, subjectId, at);
   else if (kind === "fan_clip") await putBack(tx, id, decision.at, at);
   else if (kind === "page") await undoTakedown(tx, id, by, at);
-  else if (kind === "game") await undoTakeDown(decision.subject.subjectId, !decision.wasOff, gamesRepository(prisma(), tx));
+  else if (kind === "game")
+    await undoTakeDown(decision.subject.subjectId, !decision.wasOff, gamesRepository(prisma(), tx));
   else if (isPost(kind)) {
     if (kind === "message") await undoHiddenMessage(tx, id);
     else if (kind === "review" || kind === "answer") await undoHidden(tx, kind, id);
@@ -368,26 +649,52 @@ async function undo(tx: Tx, kind: LookKind, subjectId: string, decision: Decisio
  * The second look: the answer, what it undoes, its line and what the person is told, in one transaction. `missing` is an ask
  * this person can't answer. `changed` is one that was answered, or whose decision no longer stands, by the time this came.
  */
-export const answerAppeal = (id: string, { staff, press }: { staff: Presser; press: Press }, { change, why, phoneKey }: { change: boolean; why: string; phoneKey: Uint8Array }) =>
+export const answerAppeal = (
+  id: string,
+  { staff, press }: { staff: Presser; press: Press },
+  { change, why, phoneKey }: { change: boolean; why: string; phoneKey: Uint8Array },
+) =>
   prisma().$transaction(async (tx): Promise<"missing" | "changed" | null> => {
-    const ask = await tx.appeal.findUnique({ where: { id }, select: COLUMNS }), kind = LOOK_KINDS.find(one => one === ask?.subjectKind);
+    const ask = await tx.appeal.findUnique({ where: { id }, select: COLUMNS }),
+      kind = LOOK_KINDS.find(one => one === ask?.subjectKind);
     if (!ask || !kind || ask.userId === staff.userId) return "missing";
     // Deleting an account takes the account first and then what is on it, asks included. Both take turns there.
-    if (!await stillOnStaff(tx, staff, ask.userId)) return "missing";
+    if (!(await stillOnStaff(tx, staff, ask.userId))) return "missing";
     await lock(tx, kind, ask.userId, ask.subjectId);
-    const at = now(), decision = await isOwners(tx, kind, ask.userId, ask.subjectId) ? null : await decisionOf(tx, kind, ask.subjectId, at);
+    const at = now(),
+      decision = (await isOwners(tx, kind, ask.userId, ask.subjectId))
+        ? null
+        : await decisionOf(tx, kind, ask.subjectId, at);
     // Someone who could never have answered it learns nothing from one that is over.
     if (!decision) return may(staff.job, staff.ticks, await powerOver(tx, kind, ask.subjectId)) ? "changed" : "missing";
     const seat = await lookSeat(staff, decision, tx);
     if (!seat || seat === "first") return "missing";
-    const doneAlone = seat === "alone", said = blot(why, at);
-    const { count } = await tx.appeal.updateMany({ where: { id, decidedAt: null },
-      data: { decision: change ? "changed" : "kept", decidedById: staff.userId, decidedAt: at, why: said, doneAlone } });
+    const doneAlone = seat === "alone",
+      said = blot(why, at);
+    const { count } = await tx.appeal.updateMany({
+      where: { id, decidedAt: null },
+      data: { decision: change ? "changed" : "kept", decidedById: staff.userId, decidedAt: at, why: said, doneAlone },
+    });
     if (!count) return "changed";
     if (change) await undo(tx, kind, ask.subjectId, decision, { by: staff.userId, at, phoneKey });
-    await appendRecord(tx, { actor: "person", ...press, why: said, doneAlone, at, action: (decision.power === "owner" ? "child_safety.look_" : "appeal.") + (change ? "change" : "keep"), room: decision.room, ...decision.subject });
+    await appendRecord(tx, {
+      actor: "person",
+      ...press,
+      why: said,
+      doneAlone,
+      at,
+      action: (decision.power === "owner" ? "child_safety.look_" : "appeal.") + (change ? "change" : "keep"),
+      room: decision.room,
+      ...decision.subject,
+    });
     // A picture's file is gone, so the person hears that they can pick it again.
     const reason = change && (kind === "photo" || kind === "banner") ? "pick_again" : undefined;
-    await tell(tx, { userId: ask.userId, at, kind: change ? "appeal_changed" : "appeal_kept", aboutGame: kind === "game", reason });
+    await tell(tx, {
+      userId: ask.userId,
+      at,
+      kind: change ? "appeal_changed" : "appeal_kept",
+      aboutGame: kind === "game",
+      reason,
+    });
     return null;
   });

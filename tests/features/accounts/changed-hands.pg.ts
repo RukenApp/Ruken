@@ -1,8 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
-import {
-  resetChannel,
-  type ResetChannelDeps,
-} from "../../../src/features/accounts/changed-hands.ts";
+import { resetChannel, type ResetChannelDeps } from "../../../src/features/accounts/changed-hands.ts";
 import { noticeMail, said } from "../../../src/features/accounts/notices.ts";
 import { words as messages } from "../../../src/lib/words/messages/en.ts";
 import type { PrismaClient } from "../../../src/lib/server/db.ts";

@@ -6,7 +6,8 @@ import type { Place } from "../ports.ts";
 import { STREAMS_SWITCH } from "./settings.ts";
 
 type Ask = { userId: string; sessionId: string; place: Place; verifier: string; until: Date };
-export const remember = (data: Ask & { stateHash: string }) => prisma().channelAsk.create({ data, select: { id: true } });
+export const remember = (data: Ask & { stateHash: string }) =>
+  prisma().channelAsk.create({ data, select: { id: true } });
 
 // One statement, committed even if the session is wrong or the next call fails.
 export async function consume(stateHash: string) {
@@ -29,7 +30,10 @@ export async function streamsHidden(userId: string) {
 
 /** Only the names used in this person's studio. No id there, or hidden channel. */
 export async function myChannels(userId: string) {
-  const rows = await prisma().creatorChannel.findMany({ where: { userId, unlinkedAt: null }, select: { place: true, name: true, goneAt: true } });
+  const rows = await prisma().creatorChannel.findMany({
+    where: { userId, unlinkedAt: null },
+    select: { place: true, name: true, goneAt: true },
+  });
   const at = (place: Place) => {
     const row = rows.find(one => one.place === place);
     return row ? { name: row.name, gone: row.goneAt !== null } : null;
@@ -46,20 +50,27 @@ export function keepChannel(userId: string, place: Place, who: { id: string; nam
     // The first two yeses may be from different people, before there's even a channel row to lock.
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`channel:${place}:${who.id}`}, 0))`;
     const linkedAt = new Date(clock.epochMs());
-    const person = await tx.user.findFirst({ where: { id: userId, status: "active", holds: { none: heldAt(linkedAt) } }, select: { adultOn: true } });
+    const person = await tx.user.findFirst({
+      where: { id: userId, status: "active", holds: { none: heldAt(linkedAt) } },
+      select: { adultOn: true },
+    });
     if (!person || !isAdultOn(person.adultOn, clock)) return "stale" as const;
     const current = await own(tx, userId, place);
     const [row] = await tx.$queryRaw<{ id: string; userId: string; unlinkedAt: Date | null }[]>`
       SELECT id, "userId", "unlinkedAt" FROM "CreatorChannel"
       WHERE place = ${place} AND "placeUserId" = ${who.id} FOR NO KEY UPDATE`;
     // Only the sweep knows when the seven days AND any open case are over.
-    if (row && row.userId !== userId) return row.unlinkedAt ? "kept" as const : "taken" as const;
+    if (row && row.userId !== userId) return row.unlinkedAt ? ("kept" as const) : ("taken" as const);
     const name = who.name;
     if (current) {
       // A fresh yes can recover a missing channel, never replace a different linked one.
       if (!current.goneAt || current.id !== row?.id) return "stale" as const;
-      await tx.creatorChannel.update({ where: { id: current.id }, data: { name, askedAt: null, answer: null, goneAt: null } });
-    } else if (row) await tx.creatorChannel.update({ where: { id: row.id }, data: { linkedAt, name, unlinkedAt: null } });
+      await tx.creatorChannel.update({
+        where: { id: current.id },
+        data: { name, askedAt: null, answer: null, goneAt: null },
+      });
+    } else if (row)
+      await tx.creatorChannel.update({ where: { id: row.id }, data: { linkedAt, name, unlinkedAt: null } });
     else await tx.creatorChannel.create({ data: { userId, place, placeUserId: who.id, linkedAt, name } });
     return "linked" as const;
   });
@@ -82,7 +93,10 @@ export function unlink(userId: string, place: Place, clock: Clock) {
         await tx.liveStream.update({ where: { postId: id }, data: { endedAt: at, title: null, watching: null } });
       }
     }
-    await tx.creatorChannel.update({ where: { id: channel.id }, data: { unlinkedAt: at, askedAt: null, goneAt: null, answer: null } });
+    await tx.creatorChannel.update({
+      where: { id: channel.id },
+      data: { unlinkedAt: at, askedAt: null, goneAt: null, answer: null },
+    });
     return true;
   });
 }

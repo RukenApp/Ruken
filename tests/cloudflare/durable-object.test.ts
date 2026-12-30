@@ -11,38 +11,62 @@ const maker = "clips/abcdefghij/wide-0123456789abcdef.mov";
 /** Keep the object and bucket across restarts. Like an alarm in Workers, ring once at a time, but accept
  * new requests at any point, including in the middle of an encode. */
 function lineOf(look?: (post: string, round: number) => Promise<void>) {
-  const jobs = new Map<string, unknown>(), files = new Map<string, string>(), made: string[] = [];
-  let when: number | null = null, pending = Promise.resolve(), running = 0, most = 0;
+  const jobs = new Map<string, unknown>(),
+    files = new Map<string, string>(),
+    made: string[] = [];
+  let when: number | null = null,
+    pending = Promise.resolve(),
+    running = 0,
+    most = 0;
   const storage = {
     get: (key: string) => structuredClone(jobs.get(key)),
     put: (key: string, value: unknown) => jobs.set(key, structuredClone(value)),
     delete: (key: string) => jobs.delete(key),
-    setAlarm: (at: number) => { when = at; }, getAlarm: () => when,
-    transaction(work: (tx: unknown) => Promise<void>) { return pending = pending.then(() => work(storage)); },
+    setAlarm: (at: number) => {
+      when = at;
+    },
+    getAlarm: () => when,
+    transaction(work: (tx: unknown) => Promise<void>) {
+      return (pending = pending.then(() => work(storage)));
+    },
   };
   const bucket = {
-    get: (key: string) => files.has(key) ? { body: new Blob([files.get(key)!]).stream() } : null,
-    head: (key: string) => files.has(key) ? {} : null,
+    get: (key: string) => (files.has(key) ? { body: new Blob([files.get(key)!]).stream() } : null),
+    head: (key: string) => (files.has(key) ? {} : null),
     put: (key: string, bytes: Uint8Array) => files.set(key, new TextDecoder().decode(bytes)),
-    list: ({ prefix }: { prefix: string }) => ({ objects: [...files.keys()].filter(key => key.startsWith(prefix)).map(key => ({ key })), truncated: false }),
-    delete: (one: string | string[]) => { for (const key of [one].flat()) files.delete(key); },
+    list: ({ prefix }: { prefix: string }) => ({
+      objects: [...files.keys()].filter(key => key.startsWith(prefix)).map(key => ({ key })),
+      truncated: false,
+    }),
+    delete: (one: string | string[]) => {
+      for (const key of [one].flat()) files.delete(key);
+    },
   };
   const container = {
-    running: false, busy: false,
+    running: false,
+    busy: false,
     start() {
       if (this.busy) throw new Error("No instance free");
       this.running = true;
       most = Math.max(most, ++running);
     },
-    async destroy() { await Promise.resolve(); this.running = false; running--; },
+    async destroy() {
+      await Promise.resolve();
+      this.running = false;
+      running--;
+    },
     answer: async (key: string) => new Response(key, { status: 422, headers: { "x-refused": "too_long" } }),
-    getTcpPort: () => ({ fetch: async (url: string, init?: RequestInit): Promise<Response> => {
-      if (url.endsWith("/health")) return new Response("ok");
-      const headers = new Headers(init?.headers), key = await new Response(init?.body).text();
-      made.push(key);
-      if (headers.get("x-limit-ms") !== "600000" || headers.get("x-look") !== "1" || !files.has(failedMarkOf(key))) throw new Error("Missing limit, look or attempt");
-      return container.answer(key);
-    } }),
+    getTcpPort: () => ({
+      fetch: async (url: string, init?: RequestInit): Promise<Response> => {
+        if (url.endsWith("/health")) return new Response("ok");
+        const headers = new Headers(init?.headers),
+          key = await new Response(init?.body).text();
+        made.push(key);
+        if (headers.get("x-limit-ms") !== "600000" || headers.get("x-look") !== "1" || !files.has(failedMarkOf(key)))
+          throw new Error("Missing limit, look or attempt");
+        return container.answer(key);
+      },
+    }),
   };
   const restart = () => new ClipEncoder({ storage, container }, { GAME_FILES: bucket }, look);
   const encoder = restart();
@@ -57,8 +81,17 @@ function lineOf(look?: (post: string, round: number) => Promise<void>) {
     await Promise.all([active.alarm(), active.alarm()]);
     expect(running).toBe(0);
   };
-  return { queue, ring, encoder, files, container, made, most: () => most, when: () => when,
-    mark: (n: number) => JSON.parse(files.get(failedMarkOf(fan(n))) ?? "null") };
+  return {
+    queue,
+    ring,
+    encoder,
+    files,
+    container,
+    made,
+    most: () => most,
+    when: () => when,
+    mark: (n: number) => JSON.parse(files.get(failedMarkOf(fan(n))) ?? "null"),
+  };
 }
 
 it("takes ten in order, including a duplicate and new requests during an encode, across restarts", async () => {
@@ -117,7 +150,8 @@ it("asks for just the completed round and advances even when the app is down", a
 });
 
 it("no instance costs no try, a crash goes to the tail, and three tries are all", async () => {
-  const line = lineOf(), now = Date.now();
+  const line = lineOf(),
+    now = Date.now();
   await line.queue(1);
   line.container.busy = true;
   await line.ring();
@@ -148,12 +182,17 @@ it("recovers a dead third alarm, skips a completed clip, and stops waiting for a
   await line.ring();
   expect(line.files.get(factsKeyOf(fan(2)))).toBe("done");
   line.container.answer = () => new Promise<never>(() => {});
-  const timeout = AbortSignal.timeout.bind(AbortSignal), limits: number[] = [];
+  const timeout = AbortSignal.timeout.bind(AbortSignal),
+    limits: number[] = [];
   const clock = spyOn(AbortSignal, "timeout").mockImplementation(ms => {
     limits.push(ms);
     return timeout(50);
   });
-  try { await line.ring(); } finally { clock.mockRestore(); }
+  try {
+    await line.ring();
+  } finally {
+    clock.mockRestore();
+  }
   expect(limits).toEqual([60_000, FAN_LIMIT_MS + 60_000]);
   expect(line.made).toEqual([fan(3)]);
   expect(line.mark(3)).toMatchObject({ tries: 1 });
@@ -166,17 +205,29 @@ it("queues a clip once, checks the bucket on alarm and destroys the container", 
   const alarms: number[] = [];
   const reads: string[] = [];
   const storage = {
-    get: jobs.get.bind(jobs), put: jobs.set.bind(jobs), delete: jobs.delete.bind(jobs),
+    get: jobs.get.bind(jobs),
+    put: jobs.set.bind(jobs),
+    delete: jobs.delete.bind(jobs),
     setAlarm: (time: number) => alarms.push(time),
   };
   const container = {
     running: false,
-    start() { this.running = true; },
-    destroy() { this.running = false; },
-    getTcpPort() { return { fetch: async () => new Response("ok") }; },
+    start() {
+      this.running = true;
+    },
+    destroy() {
+      this.running = false;
+    },
+    getTcpPort() {
+      return { fetch: async () => new Response("ok") };
+    },
   };
   const bucket = {
-    get(key: string) { expect(container.running).toBe(true); reads.push(key); return null; },
+    get(key: string) {
+      expect(container.running).toBe(true);
+      reads.push(key);
+      return null;
+    },
     list: () => ({ objects: [], truncated: false }),
   };
   const encoder = new ClipEncoder({ storage, container }, { GAME_FILES: bucket });
@@ -190,21 +241,41 @@ it("queues a clip once, checks the bucket on alarm and destroys the container", 
   expect(container.running).toBe(false);
 });
 
-it.each([[undefined, null], [false, null], [true, "1"]])("with look %p it asks the container for what our AI looks at only then", async (look, asked) => {
-  const jobs = new Map<string, unknown>(), heard: (string | null)[] = [];
-  const storage = { get: jobs.get.bind(jobs), put: jobs.set.bind(jobs), delete: jobs.delete.bind(jobs), setAlarm: () => {} };
+it.each([
+  [undefined, null],
+  [false, null],
+  [true, "1"],
+])("with look %p it asks the container for what our AI looks at only then", async (look, asked) => {
+  const jobs = new Map<string, unknown>(),
+    heard: (string | null)[] = [];
+  const storage = {
+    get: jobs.get.bind(jobs),
+    put: jobs.set.bind(jobs),
+    delete: jobs.delete.bind(jobs),
+    setAlarm: () => {},
+  };
   const container = {
-    running: true, start() {}, destroy() { this.running = false; },
-    getTcpPort: () => ({ fetch: async (url: string, init?: RequestInit) => {
-      if (url.endsWith("/health")) return new Response("ok");
-      heard.push(new Headers(init?.headers).get("x-look"));
-      return new Response("no", { status: 422 });
-    } }),
+    running: true,
+    start() {},
+    destroy() {
+      this.running = false;
+    },
+    getTcpPort: () => ({
+      fetch: async (url: string, init?: RequestInit) => {
+        if (url.endsWith("/health")) return new Response("ok");
+        heard.push(new Headers(init?.headers).get("x-look"));
+        return new Response("no", { status: 422 });
+      },
+    }),
   };
-  const kept = { size: 1, httpEtag: "\"a\"" }, bucket = {
-    get: (key: string) => key.endsWith("failed") ? null : { ...kept, body: new Blob(["x"]).stream() },
-    head: () => kept, put() {}, delete() {}, list: () => ({ objects: [], truncated: false }),
-  };
+  const kept = { size: 1, httpEtag: '"a"' },
+    bucket = {
+      get: (key: string) => (key.endsWith("failed") ? null : { ...kept, body: new Blob(["x"]).stream() }),
+      head: () => kept,
+      put() {},
+      delete() {},
+      list: () => ({ objects: [], truncated: false }),
+    };
   const encoder = new ClipEncoder({ storage, container }, { GAME_FILES: bucket });
   await encoder.stream("clips/abcdefghij/wide-0123456789abcdef.mov", look);
   await encoder.alarm();

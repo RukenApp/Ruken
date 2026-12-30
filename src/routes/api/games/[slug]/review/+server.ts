@@ -10,7 +10,12 @@ export const PUT: RequestHandler = async ({ request, url, locals, params }) => {
   if (!viewer) return empty(401);
   if (slugProblem(params.slug)) return empty(404);
   return command(request, readReview, (id, input) =>
-    andLook(locals.root, viewer.userId, saveReview(reviewRepository(undefined, locals.root.looker), viewer, id, params.slug, input)));
+    andLook(
+      locals.root,
+      viewer.userId,
+      saveReview(reviewRepository(undefined, locals.root.looker), viewer, id, params.slug, input),
+    ),
+  );
 };
 
 export const DELETE: RequestHandler = async ({ request, url, locals, params }) => {
@@ -18,6 +23,5 @@ export const DELETE: RequestHandler = async ({ request, url, locals, params }) =
   const viewer = locals.viewer;
   if (!viewer) return empty(401);
   if (slugProblem(params.slug)) return empty(404);
-  return keyed(request, id =>
-    saveReview(reviewRepository(), viewer, id, params.slug, null));
+  return keyed(request, id => saveReview(reviewRepository(), viewer, id, params.slug, null));
 };

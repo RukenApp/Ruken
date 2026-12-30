@@ -4,20 +4,28 @@ import pg from "pg";
 import type { PrismaClient as ServerClient } from "../../../src/lib/server/db.ts";
 import { PrismaClient } from "../../support/generated/prisma/client.ts";
 
-export interface TestDatabase { prisma: ServerClient; url: string; stop(): Promise<void> }
+export interface TestDatabase {
+  prisma: ServerClient;
+  url: string;
+  stop(): Promise<void>;
+}
 
 /**
  * The name of an empty database with every migration run, made once for each set of migrations on a server. A test's own database
  * is a copy of it, which takes less than half as long as running them again.
  */
 async function migrated(admin: pg.Client, server: URL) {
-  const migrations = readdirSync("prisma/migrations").filter(name => /^\d/.test(name)).sort()
+  const migrations = readdirSync("prisma/migrations")
+    .filter(name => /^\d/.test(name))
+    .sort()
     .map(name => readFileSync(`prisma/migrations/${name}/migration.sql`, "utf8"));
-  const name = "migrated_" + new Bun.CryptoHasher("sha256").update(JSON.stringify(migrations)).digest("hex").slice(0, 24);
+  const name =
+    "migrated_" + new Bun.CryptoHasher("sha256").update(JSON.stringify(migrations)).digest("hex").slice(0, 24);
   const { rowCount } = await admin.query("SELECT FROM pg_database WHERE datname = $1", [name]);
   if (rowCount) return name;
   // It gets its name once it is whole, so nobody copies half of one.
-  const making = "making_" + crypto.randomUUID().replaceAll("-", ""), url = new URL(server);
+  const making = "making_" + crypto.randomUUID().replaceAll("-", ""),
+    url = new URL(server);
   await admin.query(`CREATE DATABASE "${making}"`);
   url.pathname = "/" + making;
   const setup = new pg.Client({ connectionString: url.href });
@@ -45,13 +53,16 @@ export async function startTestDatabase(from?: TestDatabase): Promise<TestDataba
   const name = "accounts_" + crypto.randomUUID().replaceAll("-", "");
   // Postgres copies a database only while nobody is connected to it.
   await from?.prisma.$disconnect();
-  await admin.query(`CREATE DATABASE "${name}" TEMPLATE "${from ? new URL(from.url).pathname.slice(1) : await migrated(admin, url)}"`);
+  await admin.query(
+    `CREATE DATABASE "${name}" TEMPLATE "${from ? new URL(from.url).pathname.slice(1) : await migrated(admin, url)}"`,
+  );
   if (process.env.PG_SYNC_COMMIT !== "1") await admin.query(`ALTER DATABASE "${name}" SET synchronous_commit = off`);
   url.pathname = "/" + name;
   const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: url.href }) });
   return {
     // The test and Worker clients are generated from the same schema for different runtimes.
-    prisma: prisma as unknown as ServerClient, url: url.href,
+    prisma: prisma as unknown as ServerClient,
+    url: url.href,
     async stop() {
       await prisma.$disconnect();
       await admin.query(`DROP DATABASE "${name}" WITH (FORCE)`);

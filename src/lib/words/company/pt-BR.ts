@@ -10,19 +10,26 @@ export const words = {
     person: "Uma pessoa joga cada jogo que entra. Nenhum jogo sai sem isso.",
     ai: "Nossa IA olha primeiro e recusa só os casos óbvios, como um jogo que não abre ou que tem anúncios. Uma pessoa joga todo o resto.",
   },
-  see: "Ver os jogos", join: "Criar conta grátis", choose: "Como escolhemos", floorFifty,
+  see: "Ver os jogos",
+  join: "Criar conta grátis",
+  choose: "Como escolhemos",
+  floorFifty,
   about: {
-    title: "Sobre - Ruken", description: "O Ruken é um lugar para encontrar jogos rápidos e divertidos e jogar direto no navegador.",
+    title: "Sobre - Ruken",
+    description: "O Ruken é um lugar para encontrar jogos rápidos e divertidos e jogar direto no navegador.",
     headline: "O que é o Ruken?",
     intro: `O Ruken é um lugar para encontrar jogos rápidos e divertidos e jogar direto no navegador. ${plays}`,
     anyone: "Você não precisa ser gamer.",
     // The two countries are `YOUNGER_PLACES` in account-rules.ts, which has them in English.
     ages: `O Ruken é para pessoas a partir de ${MIN_AGE} anos, ou de ${MIN_AGE_QUEBEC} anos no Quebec. Fora dos Estados Unidos e do Canadá, é para pessoas a partir de ${ADULT_AGE} anos.`,
-    short: "Jogos curtos e bons para o ônibus, o sofá ou o intervalo. Veja alguns segundos primeiro. Jogue os que você gostar. Cinco minutos ou uma hora, e pare quando quiser.",
+    short:
+      "Jogos curtos e bons para o ônibus, o sofá ou o intervalo. Veja alguns segundos primeiro. Jogue os que você gostar. Cinco minutos ou uma hora, e pare quando quiser.",
     /** The sentence from `looks` comes before `getsIn`. */
-    picky: "Por que somos exigentes", getsIn: "Só os bons entram, e estar aqui quer dizer alguma coisa.",
+    picky: "Por que somos exigentes",
+    getsIn: "Só os bons entram, e estar aqui quer dizer alguma coisa.",
     who: "Quem faz os jogos",
-    makers: "Os autores. Os jogos continuam sendo deles. A partir do lançamento, eles recebem quando as pessoas jogam. O Ruken também está fazendo oito jogos próprios. Quando saírem, serão grátis para sempre, sem precisar entrar, e não tiram nada do fundo dos autores.",
+    makers:
+      "Os autores. Os jogos continuam sendo deles. A partir do lançamento, eles recebem quando as pessoas jogam. O Ruken também está fazendo oito jogos próprios. Quando saírem, serão grátis para sempre, sem precisar entrar, e não tiram nada do fundo dos autores.",
     forMakers: "Para autores",
     never: "O que nunca fazemos",
     // Help says these four in the same words.
@@ -34,16 +41,21 @@ export const words = {
     ],
     open: "Feito às claras.",
     code: "A maior parte do código do Ruken está no GitHub para qualquer pessoa ler. As partes que escolhem o que aparece no seu feed e barram trapaças ficam privadas.",
-    seeCode: "Ver o código no GitHub", github: "https://github.com/RukenApp/Ruken",
+    seeCode: "Ver o código no GitHub",
+    github: "https://github.com/RukenApp/Ruken",
     close: "Veja com seus próprios olhos.",
   },
   news: {
-    title: "Notícias - Ruken", headline: "Notícias", intro: "O que há de novo no Ruken.",
+    title: "Notícias - Ruken",
+    headline: "Notícias",
+    intro: "O que há de novo no Ruken.",
     postTitle: (name: string) => `${name} - Ruken`,
     /** `main` is what each post's blue button says, and `more` its last link. posts.ts says where both go. */
     posts: {
       friends: {
-        title: "Sua própria página, e amigos", line: "Siga alguém que segue você de volta e vocês viram amigos.", main: "Criar sua página",
+        title: "Sua própria página, e amigos",
+        line: "Siga alguém que segue você de volta e vocês viram amigos.",
+        main: "Criar sua página",
         text: [
           "Agora todo mundo no Ruken tem uma página, com nome, uma imagem e uma frase sobre si. Você pode tirar a sua do ar quando quiser.",
           "Se você tem menos de 18 anos, sua página é só para amigos. As outras pessoas veem apenas seu nome, seu endereço, os números e o botão Seguir. Ninguém mais, nem mesmo um amigo, vê sua imagem.",
@@ -52,7 +64,10 @@ export const words = {
         ],
       },
       open: {
-        title: "O Ruken abriu", line: "Jogos rápidos e divertidos no navegador, e uma pessoa joga cada um antes de ele sair.", main: "Ver os jogos", more: "Como escolhemos",
+        title: "O Ruken abriu",
+        line: "Jogos rápidos e divertidos no navegador, e uma pessoa joga cada um antes de ele sair.",
+        main: "Ver os jogos",
+        more: "Como escolhemos",
         text: [
           "O Ruken está aberto em ruken.io. É um lugar para encontrar jogos rápidos e divertidos e jogar direto no navegador, no celular, no tablet ou no computador.",
           `${plays} Não há anúncios nem nada para baixar.`,
@@ -61,7 +76,10 @@ export const words = {
         ],
       },
       studio: {
-        title: "Envie seu jogo pelo Estúdio", line: "Adicione seu jogo passo a passo, experimente e envie para análise.", main: "Enviar seu jogo", more: "Ler o guia do autor",
+        title: "Envie seu jogo pelo Estúdio",
+        line: "Adicione seu jogo passo a passo, experimente e envie para análise.",
+        main: "Enviar seu jogo",
+        more: "Ler o guia do autor",
         text: [
           "Agora os autores podem enviar um jogo pelo Estúdio. Ele pergunta uma coisa de cada vez: o nome do jogo, os arquivos no GitHub, clipes de alguém jogando e o que tem nele.",
           "Você pode experimentar seu jogo antes e depois apertar Enviar para análise. Nada sai até uma pessoa jogar. Se algo precisar de correção, a nota diz o quê.",
@@ -70,8 +88,11 @@ export const words = {
     },
   },
   press: {
-    title: "Kit de imprensa - Ruken", headline: "Kit de imprensa", intro: "Nosso nome, nossas cores e nossas telas, prontos para usar.",
-    short: "O Ruken em um parágrafo", copy: "Copiar",
+    title: "Kit de imprensa - Ruken",
+    headline: "Kit de imprensa",
+    intro: "Nosso nome, nossas cores e nossas telas, prontos para usar.",
+    short: "O Ruken em um parágrafo",
+    copy: "Copiar",
     paragraph: `O Ruken é um site de jogos rápidos e divertidos. Você encontra um jogo e joga direto no navegador, no celular, no tablet ou no computador. ${plays} Não há anúncios. O Ruken é grátis até o lançamento e depois custa US$ 9,99 por mês. Daí em diante, metade de cada assinatura vai para as pessoas que fazem os jogos, depois dos impostos e das taxas de pagamento. O Ruken também está fazendo oito jogos próprios. Quando saírem, serão grátis para sempre, sem precisar entrar.`,
     know: "Bom saber",
     facts: {
@@ -90,8 +111,16 @@ export const words = {
     },
     colours: "Cores",
     /** By their names in src/lib/ui/tokens.css, which has their codes. */
-    named: { felt: "Verde-ardósia escuro", "felt-raised": "Verde sombrio", pay: "Azul", "pay-light": "Azul-real claro", sage: "Verde-glauco", chalk: "Branco" },
-    screens: "Telas", taken: "Capturadas em ruken.io em 22 de dezembro de 2026",
+    named: {
+      felt: "Verde-ardósia escuro",
+      "felt-raised": "Verde sombrio",
+      pay: "Azul",
+      "pay-light": "Azul-real claro",
+      sage: "Verde-glauco",
+      chalk: "Branco",
+    },
+    screens: "Telas",
+    taken: "Capturadas em ruken.io em 22 de dezembro de 2026",
     computer: { line: "O feed, em um computador", alt: "O feed em um computador, mostrando Floor Fifty" },
     phone: { line: "O feed, em um celular", alt: "O feed em um celular, mostrando Floor Fifty" },
   },

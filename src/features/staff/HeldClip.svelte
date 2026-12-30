@@ -15,12 +15,17 @@
   import type { HeldClip } from "./rooms/held.browser.ts";
 
   let { clip, pickingClip = $bindable() }: { clip: HeldClip; pickingClip: string | undefined } = $props();
-  const { locale } = getWords(), { heldClip: w, report } = pickCreatorDeskWords(locale), staff = pickStaffWords(locale);
+  const { locale } = getWords(),
+    { heldClip: w, report } = pickCreatorDeskWords(locale),
+    staff = pickStaffWords(locale);
   const title = $derived(report.title.clip(clip.game));
   const picking = $derived(pickingClip === clip.id);
   let clear = $state(untrack(() => picking));
   let opener: HTMLElement | null = null;
-  let busy = $state(false), done = $state(false), line = $state(""), news = $state<HTMLElement>();
+  let busy = $state(false),
+    done = $state(false),
+    line = $state(""),
+    news = $state<HTMLElement>();
 
   function pick(event: MouseEvent) {
     opener = event.currentTarget as HTMLElement;
@@ -39,11 +44,22 @@
     pickingClip = undefined;
     try {
       const body = { state: "waiting", do: reason ? "send-back" : "show-clip", reason };
-      const { status } = await send("/api/staff/held/" + clip.id, { method: "POST", body },
-        ((url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(WAIT_BUDGET_MS) })) as typeof fetch);
+      const { status } = await send("/api/staff/held/" + clip.id, { method: "POST", body }, ((url, init) =>
+        fetch(url, { ...init, signal: AbortSignal.timeout(WAIT_BUDGET_MS) })) as typeof fetch);
       done = status === 204 || status === 409 || status === 404;
-      line = status === 204 ? reason ? w.sent : w.shown : done ? report.changed : status === 429 ? staff.shell.limited : staff.failed;
-    } catch { line = staff.failed; }
+      line =
+        status === 204
+          ? reason
+            ? w.sent
+            : w.shown
+          : done
+            ? report.changed
+            : status === 429
+              ? staff.shell.limited
+              : staff.failed;
+    } catch {
+      line = staff.failed;
+    }
     busy = false;
     await tick();
     giveFocus(news);
@@ -55,7 +71,16 @@
     {#if line}<p role="status" tabindex="-1" bind:this={news}>{line}</p>{/if}
     {#if !done}
       <div class="pair">
-        <div><ReviewClip {title} video={clip.video} caption={clip.caption} poster={clip.poster} active={!picking} bind:clear /></div>
+        <div>
+          <ReviewClip
+            {title}
+            video={clip.video}
+            caption={clip.caption}
+            poster={clip.poster}
+            active={!picking}
+            bind:clear
+          />
+        </div>
         <div>
           <p>{w.by(clip.name)}</p>
           <p>{report.unsure}</p>
@@ -75,8 +100,17 @@
 {/if}
 
 <style>
-  .pair, .pair > div { display: grid; gap: var(--space-3); align-content: start; min-width: 0; overflow-wrap: anywhere; }
+  .pair,
+  .pair > div {
+    display: grid;
+    gap: var(--space-3);
+    align-content: start;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
   @media (min-width: 43.75rem), (orientation: landscape) {
-    .pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .pair {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
   }
 </style>

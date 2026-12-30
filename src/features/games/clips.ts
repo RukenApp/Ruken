@@ -31,7 +31,11 @@ export async function recordClips(files: Root["files"], gameId?: string, repo = 
 }
 
 /** Which of these clips our AI is to look at, so the encoder keeps what it needs beside their sizes. None while the looks are off, or by someone under 18. */
-async function toLookAt({ looker }: Root, keys: string[], repo: ReturnType<typeof ladderRepository>): Promise<Set<string>> {
+async function toLookAt(
+  { looker }: Root,
+  keys: string[],
+  repo: ReturnType<typeof ladderRepository>,
+): Promise<Set<string>> {
   const looks = keys.length > 0 && !!looker && looker.name !== "off" && (await looksOn(looker)).looks;
   return new Set(looks ? await repo.byAdults(keys) : []);
 }
@@ -41,7 +45,9 @@ export async function encodeClips(root: Root, clock: Clock = systemClock) {
   await recordClips(root.files, undefined, repo);
   const encoder = encoderOf(root, repo);
   // The notes are read after the list. So a clip that is taken out in between is in them, or its file is gone.
-  const waiting = await clipsToEncode(root.files, clock.epochMs()), gone = await waitsToGo(root.files), keys = waiting.filter(key => !gone.has(key));
+  const waiting = await clipsToEncode(root.files, clock.epochMs()),
+    gone = await waitsToGo(root.files),
+    keys = waiting.filter(key => !gone.has(key));
   const look = await toLookAt(root, keys, repo);
   for (const key of keys) await encoder.stream(key, look.has(key));
   return keys.length;
@@ -54,8 +60,8 @@ export function clipShape(shape: string): Shape {
 
 function clipInfo(contentType: string, bytes: Uint8Array) {
   const mime = contentType.split(";", 1)[0]!.trim().toLowerCase();
-  const extension = mime === "video/mp4" ? "mp4" : mime === "video/quicktime" ? "mov"
-    : mime === "video/webm" ? "webm" : null;
+  const extension =
+    mime === "video/mp4" ? "mp4" : mime === "video/quicktime" ? "mov" : mime === "video/webm" ? "webm" : null;
   if (!extension) throw new GameError(w.types);
   if (bytes.length > CLIP_MAX_BYTES) throw new GameError(w.largeVideo(bytes.length), 413);
   const offset = extension === "webm" ? 0 : 4;
@@ -80,27 +86,37 @@ export function clipsOf(root: Root, owner: MakerGame, shape: Shape, clock: Clock
       await recordClips(files, owner.id, ladderRepository(clock));
       const rows = await repo.forGame(owner.id).clips(shape);
       const clips = [...rows.public, ...rows.held].sort((a, b) => a.position - b.position);
-      return Promise.all(clips.map(async clip => ({
-        ...clip, held: rows.held.includes(clip),
-        state: clip.encodedAt ? "added" : ((await failureOf(files, clip.key))?.tries ?? 0) >= LADDER_TRIES ? "failed" : "encoding",
-      })));
+      return Promise.all(
+        clips.map(async clip => ({
+          ...clip,
+          held: rows.held.includes(clip),
+          state: clip.encodedAt
+            ? "added"
+            : ((await failureOf(files, clip.key))?.tries ?? 0) >= LADDER_TRIES
+              ? "failed"
+              : "encoding",
+        })),
+      );
     },
     async upload(request: Request, mode: "add" | "first" = "add") {
       const bytes = await uploadBytes(request, CLIP_MAX_BYTES, w.largeVideo);
       const { contentType, extension: ext } = clipInfo(request.headers.get("content-type") ?? "", bytes);
-      const ladders = ladderRepository(clock), encoder = encoderOf(root, ladders);
+      const ladders = ladderRepository(clock),
+        encoder = encoderOf(root, ladders);
       const key = `clips/${owner.publicId}/${shape}-${random()}.${ext}`;
       let replaced: string | undefined;
-      const clip = await storeUpload(files, key, bytes, () => repo.edit(owner, partOf(shape), clock, async (store, game) => {
-        const rows = await store.clips(shape);
-        const held = game.state === "live";
-        const position = mode === "first" ? 0 : nextPosition(rows, CLIPS_MOST, w.clipsFull);
-        if (mode === "first") {
-          replaced = (held ? rows.held : rows.public).find(row => row.position === 0)?.key;
-          if (replaced) await store.removeClip(held, replaced);
-        }
-        return store.addClip(held, { key, shape, contentType, bytes: bytes.length, position });
-      }));
+      const clip = await storeUpload(files, key, bytes, () =>
+        repo.edit(owner, partOf(shape), clock, async (store, game) => {
+          const rows = await store.clips(shape);
+          const held = game.state === "live";
+          const position = mode === "first" ? 0 : nextPosition(rows, CLIPS_MOST, w.clipsFull);
+          if (mode === "first") {
+            replaced = (held ? rows.held : rows.public).find(row => row.position === 0)?.key;
+            if (replaced) await store.removeClip(held, replaced);
+          }
+          return store.addClip(held, { key, shape, contentType, bytes: bytes.length, position });
+        }),
+      );
       root.runInBackground(async () => encoder.stream(key, (await toLookAt(root, [key], ladders)).has(key)));
       if (replaced) await deleteRemoved(files, [replaced], clock);
       return clip;

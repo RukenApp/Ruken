@@ -42,9 +42,7 @@ export function createRateLimiter(prisma: PrismaClient, clock: Clock): RateLimit
     async hit(key, rule, by = 1) {
       if (!Number.isSafeInteger(by) || by < 1) throw new RangeError("Invalid rate-limit increment");
       if (rule.windowMs > RATE_LIMIT_ROWS_KEPT_MS) {
-        throw new Error(
-          `a rate-limit window of ${String(rule.windowMs)} ms outlives the time counters are kept`,
-        );
+        throw new Error(`a rate-limit window of ${String(rule.windowMs)} ms outlives the time counters are kept`);
       }
       const now = clock.epochMs();
       const windowEndedBefore = BigInt(now - rule.windowMs);
@@ -82,7 +80,16 @@ export function placeOf(address: string): string {
   if (mapped) return mapped[1]!;
   if (!address.includes(":")) return address;
   const [head = "", tail] = address.toLowerCase().split("::");
-  const start = head ? head.split(":") : [], end = tail ? tail.split(":") : [];
-  const groups = tail === undefined ? start : [...start, ...Array<string>(Math.max(0, 8 - start.length - end.length)).fill("0"), ...end];
-  return groups.slice(0, 4).map(group => group.replace(/^0+(?=.)/, "")).join(":") + "::/64";
+  const start = head ? head.split(":") : [],
+    end = tail ? tail.split(":") : [];
+  const groups =
+    tail === undefined
+      ? start
+      : [...start, ...Array<string>(Math.max(0, 8 - start.length - end.length)).fill("0"), ...end];
+  return (
+    groups
+      .slice(0, 4)
+      .map(group => group.replace(/^0+(?=.)/, ""))
+      .join(":") + "::/64"
+  );
 }

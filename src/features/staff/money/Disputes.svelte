@@ -12,17 +12,41 @@
   import { dayOf, dollars, monthOf } from "../views.ts";
 
   let { view, onback }: { view: DisputesView; onback?: () => void } = $props();
-  const { locale } = getWords(), desk = pickMoneyDeskWords(locale), w = desk.disputes, left = pickStaffWords(locale).shell.left;
-  const money = (cents: number) => dollars(cents, locale), names = new Intl.ListFormat(locale);
-  const ended = $derived(view.rows.filter(({ state }) => state === "won" || state === "lost")), waiting = $derived(view.rows.filter(one => !ended.includes(one)));
-  const lineOf = ({ state, by, ask, giving, endedAt }: DisputeRow) => ask ? desk.ruken.lines[ask] : giving && state === "answered" ? w.giving
-    : [w.states[state], state === "open" ? w.by(dayOf(by, locale)) : endedAt && state !== "answered" ? w.endedOn(dayOf(endedAt, locale)) : ""].filter(Boolean).join(" · ");
+  const { locale } = getWords(),
+    desk = pickMoneyDeskWords(locale),
+    w = desk.disputes,
+    left = pickStaffWords(locale).shell.left;
+  const money = (cents: number) => dollars(cents, locale),
+    names = new Intl.ListFormat(locale);
+  const ended = $derived(view.rows.filter(({ state }) => state === "won" || state === "lost")),
+    waiting = $derived(view.rows.filter(one => !ended.includes(one)));
+  const lineOf = ({ state, by, ask, giving, endedAt }: DisputeRow) =>
+    ask
+      ? desk.ruken.lines[ask]
+      : giving && state === "answered"
+        ? w.giving
+        : [
+            w.states[state],
+            state === "open"
+              ? w.by(dayOf(by, locale))
+              : endedAt && state !== "answered"
+                ? w.endedOn(dayOf(endedAt, locale))
+                : "",
+          ]
+            .filter(Boolean)
+            .join(" · ");
 </script>
 
 {#snippet rows(all: DisputeRow[])}
   <div>
     {#each all as one (one.id)}
-      <Row icon="flag" title={w.one(one.name ?? left, money(one.cents), one.thing ?? w.membership)} line={lineOf(one)} href="/staff/money/disputes/{one.id}" fresh={one.ask === "yours" || one.state === "open" && !one.ask} />
+      <Row
+        icon="flag"
+        title={w.one(one.name ?? left, money(one.cents), one.thing ?? w.membership)}
+        line={lineOf(one)}
+        href="/staff/money/disputes/{one.id}"
+        fresh={one.ask === "yours" || (one.state === "open" && !one.ask)}
+      />
     {/each}
   </div>
 {/snippet}
@@ -39,7 +63,13 @@
     <Tile title={w.coming}>
       {#if view.coming.length}
         <p class="hint">{w.waits}</p>
-        <div>{#each view.coming as { cents, by }, i (i)}<Row icon="clock" title={money(cents)} line={w.by(dayOf(by, locale))} />{/each}</div>
+        <div>
+          {#each view.coming as { cents, by }, i (i)}<Row
+              icon="clock"
+              title={money(cents)}
+              line={w.by(dayOf(by, locale))}
+            />{/each}
+        </div>
       {/if}
       {#if !view.sure}<p>{w.notSure}</p>{/if}
     </Tile>
@@ -47,16 +77,37 @@
   {#if ended.length}<Tile title={w.lately}>{@render rows(ended)}</Tile>{/if}
   {#each view.refunds as { month, n, cents, by } (month)}
     <Tile title={w.refunds(monthOf(month + "-15", locale))}>
-      <p>{n ? [w.refunded(n), money(cents), by.length ? w.refundedBy(names.format(by.map(name => name ?? left))) : ""].filter(Boolean).join(" · ") : w.noRefunds}</p>
+      <p>
+        {n
+          ? [w.refunded(n), money(cents), by.length ? w.refundedBy(names.format(by.map(name => name ?? left))) : ""]
+              .filter(Boolean)
+              .join(" · ")
+          : w.noRefunds}
+      </p>
     </Tile>
   {/each}
   {#if view.asks.length}
     <!-- The Desk has the ask itself, with its yes and its no. -->
-    <Tile title={w.seconds}><div>{#each view.asks as ask (ask.id)}<Row icon="card" title={w.second(ask.about.name ?? left)} line={w.secondLine(ask.by ?? left)} href="/staff/desk" fresh />{/each}</div></Tile>
+    <Tile title={w.seconds}>
+      <div>
+        {#each view.asks as ask (ask.id)}<Row
+            icon="card"
+            title={w.second(ask.about.name ?? left)}
+            line={w.secondLine(ask.by ?? left)}
+            href="/staff/desk"
+            fresh
+          />{/each}
+      </div>
+    </Tile>
   {/if}
 </StaffPage>
 
 <style>
-  p { margin: 0; }
-  .hint { color: var(--sage); font-size: var(--text-sm); }
+  p {
+    margin: 0;
+  }
+  .hint {
+    color: var(--sage);
+    font-size: var(--text-sm);
+  }
 </style>

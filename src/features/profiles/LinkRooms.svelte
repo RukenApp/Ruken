@@ -19,10 +19,19 @@
   import type { EditorPage, EditorProblem } from "./ports.ts";
   import { gapIn } from "../../lib/words/together.ts";
 
-  let { links, link, where = false, initial }: {
-    links?: EditorPage["links"]; link?: EditorPage["links"][number] | null; where?: boolean; initial?: EditorProblem;
+  let {
+    links,
+    link,
+    where = false,
+    initial,
+  }: {
+    links?: EditorPage["links"];
+    link?: EditorPage["links"][number] | null;
+    where?: boolean;
+    initial?: EditorProblem;
   } = $props();
-  const { locale, common } = getWords(), { pageEditor: w, makerPage: errors, checks: c } = pickProfileWords(locale);
+  const { locale, common } = getWords(),
+    { pageEditor: w, makerPage: errors, checks: c } = pickProfileWords(locale);
   const kinds = Object.entries(w.kinds).map(([value, title]) => ({ value, title }));
   const params = $derived({ link: link?.id ?? "add" });
   let title = $state(untrack(() => link?.title ?? ""));
@@ -70,7 +79,14 @@
               {row.hidden ? w.show : w.hide}
             </Button>
             <IconButton icon="up" label={w.up} type="submit" name="up" value={row.id} disabled={saving || i === 0} />
-            <IconButton icon="down" label={w.down} type="submit" name="down" value={row.id} disabled={saving || i === links.length - 1} />
+            <IconButton
+              icon="down"
+              label={w.down}
+              type="submit"
+              name="down"
+              value={row.id}
+              disabled={saving || i === links.length - 1}
+            />
             <IconButton icon="bin" label={w.remove} type="submit" name="remove" value={row.id} disabled={saving} />
           </div>
         </section>
@@ -79,13 +95,25 @@
   </EditorForm>
 {:else}
   {#key second}
-    <EditorForm title={second ? w.where : w.what} bind:issue {prepare} action={second ? w.save : w.next}
-      back={second ? params : "/make/page/links"}>
+    <EditorForm
+      title={second ? w.where : w.what}
+      bind:issue
+      {prepare}
+      action={second ? w.save : w.next}
+      back={second ? params : "/make/page/links"}
+    >
       {#snippet children(saving)}
         {#if second}
           <input type="hidden" name="title" value={title} />
           <input type="hidden" name="kind" value={kind} />
-          <TextField name="url" label={w.rooms.address} bind:value={url} most={LINK_URL_MAX} inputmode="url" disabled={saving} />
+          <TextField
+            name="url"
+            label={w.rooms.address}
+            bind:value={url}
+            most={LINK_URL_MAX}
+            inputmode="url"
+            disabled={saving}
+          />
         {:else}
           <TextField label={w.label} bind:value={title} most={LINK_TITLE_MAX} disabled={saving} />
           <ChoiceList choices={kinds} label={w.kind} bind:value={kind} />
@@ -96,15 +124,56 @@
 {/if}
 
 <style>
-  a { display: flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: var(--target-small);
-    padding: 0 var(--space-2); color: var(--pay-light); text-decoration: none; font-weight: var(--weight-strong); }
-  .add { min-height: var(--target); background: var(--pay); border-radius: var(--radius-button); color: var(--chalk); font-size: var(--text-lg); }
-  section { padding: var(--space-2); background: var(--felt-raised); border-radius: var(--radius-small); }
-  .news { margin: 0; padding: 0 var(--space-2); }
-  section :global(.row) { border: none; }
-  .controls { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; }
-  .controls :global(button) { padding: 0 var(--space-2); font-size: var(--text-md); min-width: var(--target-small); min-height: var(--target-small); }
-  .controls :global(.round) { width: var(--target-small); height: var(--target-small); }
-  .controls :global(:disabled) { opacity: 0.45; }
-  .controls :global([name="remove"]) { color: var(--coral); }
+  a {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    min-height: var(--target-small);
+    padding: 0 var(--space-2);
+    color: var(--pay-light);
+    text-decoration: none;
+    font-weight: var(--weight-strong);
+  }
+  .add {
+    min-height: var(--target);
+    background: var(--pay);
+    border-radius: var(--radius-button);
+    color: var(--chalk);
+    font-size: var(--text-lg);
+  }
+  section {
+    padding: var(--space-2);
+    background: var(--felt-raised);
+    border-radius: var(--radius-small);
+  }
+  .news {
+    margin: 0;
+    padding: 0 var(--space-2);
+  }
+  section :global(.row) {
+    border: none;
+  }
+  .controls {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+  }
+  .controls :global(button) {
+    padding: 0 var(--space-2);
+    font-size: var(--text-md);
+    min-width: var(--target-small);
+    min-height: var(--target-small);
+  }
+  .controls :global(.round) {
+    width: var(--target-small);
+    height: var(--target-small);
+  }
+  .controls :global(:disabled) {
+    opacity: 0.45;
+  }
+  .controls :global([name="remove"]) {
+    color: var(--coral);
+  }
 </style>

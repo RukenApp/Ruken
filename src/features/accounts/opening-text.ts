@@ -1,9 +1,16 @@
 import type { Clock } from "../../lib/clock.ts";
 import { TextError, TextNotSetUp, textFailureCode, type Texter } from "../../lib/server/text.ts";
-import { claimOpeningText, forgetWaiting, returnOpeningText, type AccountDatabase, type CountryWaiting } from "./repository.ts";
+import {
+  claimOpeningText,
+  forgetWaiting,
+  returnOpeningText,
+  type AccountDatabase,
+  type CountryWaiting,
+} from "./repository.ts";
 
 /** Twilio said no, or was never asked. After any other failure the text may still have gone. */
-const surelyNotSent = (error: unknown) => error instanceof TextError && (error.responseCode < 500 || error instanceof TextNotSetUp);
+const surelyNotSent = (error: unknown) =>
+  error instanceof TextError && (error.responseCode < 500 || error instanceof TextNotSetUp);
 
 /**
  * Sends the one text promised by "Tell me when", then deletes the number. Nothing sends that text yet. Whatever does must
@@ -22,7 +29,7 @@ export async function textCountryOpenThenForget(
   body: string,
 ): Promise<"texted" | "not-sent" | "unsure" | "not-waiting"> {
   const waiting = { countryCode, phoneNumber };
-  if (!await claimOpeningText(db, waiting, new Date(clock.epochMs()))) return "not-waiting";
+  if (!(await claimOpeningText(db, waiting, new Date(clock.epochMs())))) return "not-waiting";
   let sent = false;
   try {
     ({ sent } = await texter.send({ to: phoneNumber, line: "news", body }));

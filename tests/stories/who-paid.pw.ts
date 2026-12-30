@@ -5,8 +5,12 @@ import { readFileSync } from "node:fs";
 import { LAYOUTS } from "../support/phone.ts";
 import { storyHasSettled, storyPath, type StoryEntry } from "./support/story.ts";
 
-const { entries } = JSON.parse(readFileSync("storybook-static/index.json", "utf8")) as { entries: Record<string, StoryEntry> };
-const stories = Object.values(entries).filter(entry => entry.title === "Staff" && /^(?:WhoCanBePaid|PaymentPage|Payday look) /.test(entry.name));
+const { entries } = JSON.parse(readFileSync("storybook-static/index.json", "utf8")) as {
+  entries: Record<string, StoryEntry>;
+};
+const stories = Object.values(entries).filter(
+  entry => entry.title === "Staff" && /^(?:WhoCanBePaid|PaymentPage|Payday look) /.test(entry.name),
+);
 
 async function open(page: Page, name: string) {
   await page.goto(storyPath(stories.find(story => story.name === name)!.id));
@@ -32,12 +36,17 @@ for (const story of stories)
     }
   });
 
-for (const [name, list] of [["WhoCanBePaid ready", "[data-person]"], ["Payday look at these first", "[data-look] li"]] as const)
+for (const [name, list] of [
+  ["WhoCanBePaid ready", "[data-person]"],
+  ["Payday look at these first", "[data-look] li"],
+] as const)
   test(`${name} asks about a wallet in one press, and says who was asked`, async ({ page }) => {
     const sent = await asks(page, { json: { why: "confirm" } });
     await open(page, name);
     await page.locator(list, { hasText: "Dana Marsh" }).getByRole("button", { name: "Ask them to confirm" }).click();
-    await expect(page.getByText("We asked Dana Marsh to confirm their new wallet. They aren't paid until they do.")).toBeVisible();
+    await expect(
+      page.getByText("We asked Dana Marsh to confirm their new wallet. They aren't paid until they do."),
+    ).toBeVisible();
     expect(sent).toEqual([["/api/staff/money/people/dana/confirm", { ask: true }]]);
   });
 
@@ -45,24 +54,41 @@ test("says what else keeps somebody from being paid once they were asked", async
   await asks(page, { json: { why: "tax" } });
   await open(page, "WhoCanBePaid ready");
   await page.getByRole("button", { name: "Ask them to confirm" }).click();
-  await expect(page.getByText("We asked Dana Marsh to confirm their new wallet. Right now: No tax form, or one to fix.")).toBeVisible();
+  await expect(
+    page.getByText("We asked Dana Marsh to confirm their new wallet. Right now: No tax form, or one to fix."),
+  ).toBeVisible();
 });
 
 test("says why nobody is asked, and leads to holding the money instead", async ({ page }) => {
   await open(page, "Payday look at these first and nobody to ask");
   await expect(page.getByRole("button", { name: "Ask them to confirm" })).toHaveCount(0);
-  await expect(page.getByText("One of these is about your own money, so someone else on staff looks at it.")).toBeVisible();
+  await expect(
+    page.getByText("One of these is about your own money, so someone else on staff looks at it."),
+  ).toBeVisible();
   const row = (name: string) => page.locator("[data-look] li", { hasText: name });
-  await expect(row("Reed")).toContainText("They saved another bank or wallet after this one, so we can't ask them about it.");
-  await expect(row("Reed").getByRole("link", { name: "Hold one person" })).toHaveAttribute("href", "/staff/money-held/plays?month=2026-11&at=reed-games");
+  await expect(row("Reed")).toContainText(
+    "They saved another bank or wallet after this one, so we can't ask them about it.",
+  );
+  await expect(row("Reed").getByRole("link", { name: "Hold one person" })).toHaveAttribute(
+    "href",
+    "/staff/money-held/plays?month=2026-11&at=reed-games",
+  );
   await expect(row("Tom Bell")).toContainText("They're closing their account, so we can't ask them about it.");
-  await expect(row("Tom Bell").getByRole("link", { name: "Hold one person" })).toHaveAttribute("href", "/staff/money-held/plays?month=2026-11");
+  await expect(row("Tom Bell").getByRole("link", { name: "Hold one person" })).toHaveAttribute(
+    "href",
+    "/staff/money-held/plays?month=2026-11",
+  );
   await expect(row("Ava")).toContainText("It's your own wallet, so someone else on staff asks.");
   await expect(row("Ivy")).toContainText("New wallet not confirmed");
-  for (const name of ["Ava", "Ivy"]) await expect(row(name).getByRole("link", { name: "Hold one person" })).toHaveCount(0);
+  for (const name of ["Ava", "Ivy"])
+    await expect(row(name).getByRole("link", { name: "Hold one person" })).toHaveCount(0);
   await open(page, "WhoCanBePaid new wallets nobody asks about");
   await expect(page.getByRole("button", { name: "Ask them to confirm" })).toHaveCount(0);
-  await expect(page.locator("[data-person]")).toContainText(["This payday still goes to their bank.", "This payday still goes to the wallet they had before.", "It's your own wallet, so someone else on staff asks."]);
+  await expect(page.locator("[data-person]")).toContainText([
+    "This payday still goes to their bank.",
+    "This payday still goes to the wallet they had before.",
+    "It's your own wallet, so someone else on staff asks.",
+  ]);
 });
 
 test("says that held money is held, and links to nobody who left", async ({ page }) => {
@@ -88,7 +114,8 @@ test("finds somebody by name, and only in a long list", async ({ page }) => {
 });
 
 test("says who paid only after a why, and at once when there is a dispute", async ({ page }) => {
-  const sent: [string, unknown][] = [], gate = page.locator("[data-whose]");
+  const sent: [string, unknown][] = [],
+    gate = page.locator("[data-whose]");
   await page.route("**/api/staff/money/payments/*", route => {
     sent.push([new URL(route.request().url()).pathname, route.request().postDataJSON()]);
     return route.fulfill({ json: { name: "tomtom", href: "/staff/accounts/tomtom" } });
@@ -106,15 +133,23 @@ test("says who paid only after a why, and at once when there is a dispute", asyn
   await expect(gate).toHaveCount(0);
   await open(page, "PaymentPage a dispute to answer");
   await expect(gate).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "tomtom" })).toHaveAttribute("href", "/staff/accounts/" + "tomtom".padEnd(24, "0"));
-  await expect(page.getByRole("link", { name: "Open the dispute" })).toHaveAttribute("href", "/staff/money/disputes/one");
+  await expect(page.getByRole("link", { name: "tomtom" })).toHaveAttribute(
+    "href",
+    "/staff/accounts/" + "tomtom".padEnd(24, "0"),
+  );
+  await expect(page.getByRole("link", { name: "Open the dispute" })).toHaveAttribute(
+    "href",
+    "/staff/money/disputes/one",
+  );
   await expect(page.locator("[data-part=ruken]")).toContainText("waits on the dispute");
   await open(page, "PaymentPage a dispute read only");
   await expect(page.getByText("tomtom").first()).toBeVisible();
   await expect(page.getByRole("link", { name: "tomtom" })).toHaveCount(0);
 });
 
-test("says that Coinflow's search answers about another payout, and takes the letter all the same", async ({ page }) => {
+test("says that Coinflow's search answers about another payout, and takes the letter all the same", async ({
+  page,
+}) => {
   const odd = Object.values(entries).find(({ name }) => name === "Payday Coinflow answers about another payout")!;
   await page.goto(storyPath(odd.id));
   await storyHasSettled(page);
@@ -123,14 +158,27 @@ test("says that Coinflow's search answers about another payout, and takes the le
   await expect(card.getByRole("textbox", { name: "Coinflow's number for this payout" })).toBeVisible();
 });
 
-test("asks for the number in Coinflow's letter before never sent, when we have one, and never shows ours", async ({ page }) => {
-  const never = Object.values(entries).find(({ name }) => name === "Payday never sent while Coinflow still says it was")!;
+test("asks for the number in Coinflow's letter before never sent, when we have one, and never shows ours", async ({
+  page,
+}) => {
+  const never = Object.values(entries).find(
+    ({ name }) => name === "Payday never sent while Coinflow still says it was",
+  )!;
   const sent: unknown[] = [];
-  await page.route("**/api/staff/money/payouts/*", route => { sent.push(route.request().postDataJSON()); return route.fulfill({ status: 409, json: { says: "That isn't a number Coinflow gave for this payout. Check it." } }); });
+  await page.route("**/api/staff/money/payouts/*", route => {
+    sent.push(route.request().postDataJSON());
+    return route.fulfill({
+      status: 409,
+      json: { says: "That isn't a number Coinflow gave for this payout. Check it." },
+    });
+  });
   await page.goto(storyPath(never.id));
   await storyHasSettled(page);
-  const card = page.getByRole("dialog", { name: "What did Coinflow answer?" }), go = card.getByRole("button", { name: "Ask for a second yes" });
-  await expect(card).toContainText("We have a number from Coinflow for this payout, and it gives one when it takes a payout.");
+  const card = page.getByRole("dialog", { name: "What did Coinflow answer?" }),
+    go = card.getByRole("button", { name: "Ask for a second yes" });
+  await expect(card).toContainText(
+    "We have a number from Coinflow for this payout, and it gives one when it takes a payout.",
+  );
   await expect(page.locator("body")).not.toContainText("co-4417-77");
   await go.click();
   await expect(card.getByText("Type Coinflow's number first.")).toBeVisible();

@@ -16,11 +16,14 @@ const state = mkdtempSync(join(tmpdir(), "ruken-gate-"));
 try {
   const game = GAMES[0];
   const proxy = await getPlatformProxy<{ GAME_FILES: R2Bucket }>({
-    configPath: "cloudflare/games/wrangler.jsonc", persist: { path: join(state, "v3") }, remoteBindings: false,
+    configPath: "cloudflare/games/wrangler.jsonc",
+    persist: { path: join(state, "v3") },
+    remoteBindings: false,
   });
   try {
     await uploadSamples(async (_, key, file) => {
-      if (key === `files/${game.publicId}/${game.pullId}/index.html`) await proxy.env.GAME_FILES.put(key, readFileSync(file));
+      if (key === `files/${game.publicId}/${game.pullId}/index.html`)
+        await proxy.env.GAME_FILES.put(key, readFileSync(file));
     });
   } finally {
     await proxy.dispose();
@@ -35,7 +38,11 @@ try {
     const origin = `http://localhost:${gate.port}`;
     assert.notEqual(origin, APP_ORIGIN);
     const claims = {
-      id: newPassId(), game: game.publicId, pull: game.pullId, connect: ["scores.example.org"], expiresAtMs: Date.now() + 60_000,
+      id: newPassId(),
+      game: game.publicId,
+      pull: game.pullId,
+      connect: ["scores.example.org"],
+      expiresAtMs: Date.now() + 60_000,
     };
     const path = (pass: string) => `${origin}/g-${game.publicId}/${pass}/`;
     const url = path(makePass(claims, LOCAL_PASS_SECRET));
@@ -44,10 +51,14 @@ try {
     const html = await response.text();
     assert.equal(html, new TextDecoder().decode(previewFile(sampleRepo).bytes));
     const headers = response.headers;
-    assert.equal(headers.get("content-security-policy"),
-      `frame-ancestors ${APP_ORIGIN}; connect-src 'self' blob: data: https://scores.example.org wss://scores.example.org`);
-    assert.equal(headers.get("permissions-policy"),
-      "gamepad=(self), fullscreen=(self), autoplay=(self), clipboard-write=(self), web-share=(self), camera=(), microphone=(), geolocation=(), payment=(), usb=()");
+    assert.equal(
+      headers.get("content-security-policy"),
+      `frame-ancestors ${APP_ORIGIN}; connect-src 'self' blob: data: https://scores.example.org wss://scores.example.org`,
+    );
+    assert.equal(
+      headers.get("permissions-policy"),
+      "gamepad=(self), fullscreen=(self), autoplay=(self), clipboard-write=(self), web-share=(self), camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+    );
     assert.equal(headers.get("cross-origin-resource-policy"), "same-origin");
     assert.equal(headers.get("x-content-type-options"), "nosniff");
     assert.equal(headers.get("referrer-policy"), "no-referrer");
@@ -61,9 +72,11 @@ try {
     assert.equal((await fetch(url, { headers: { "if-none-match": headers.get("etag")! } })).status, 304);
     assert.equal((await fetch(url, { headers: { "service-worker": "script" } })).status, 403);
     for (const pass of [
-      makePass(claims, "wrong"), makePass({ ...claims, expiresAtMs: 0 }, LOCAL_PASS_SECRET),
+      makePass(claims, "wrong"),
+      makePass({ ...claims, expiresAtMs: 0 }, LOCAL_PASS_SECRET),
       makePass({ ...claims, game: GAMES[1].publicId }, LOCAL_PASS_SECRET),
-    ]) assert.equal((await fetch(path(pass))).status, 403);
+    ])
+      assert.equal((await fetch(path(pass))).status, 403);
   } finally {
     await gate.stop();
   }

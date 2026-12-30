@@ -15,7 +15,10 @@ function leaves(value: unknown, at = ""): Leaf[] {
 }
 const all = leaves(w);
 /** Every word as a person reads it, with a made-up name where a value goes. */
-const read = all.map(({ at, value }) => ({ at, text: typeof value === "string" ? value : value(...Array.from({ length: value.length }, () => "Ada")) }));
+const read = all.map(({ at, value }) => ({
+  at,
+  text: typeof value === "string" ? value : value(...Array.from({ length: value.length }, () => "Ada")),
+}));
 
 it("gives English for a language staff words lack", () => {
   expect(pickStaffWords("zz")).toBe(w);
@@ -24,24 +27,69 @@ it("gives English for a language staff words lack", () => {
 
 it("keeps the words the report cases already show", () => {
   expect([w.call, w.notCall, w.leave, w.down, w.reason, w.before]).toEqual([
-    "Your call", "Not your call", "Leave it up", "Take it down", "Why take it down?", "Earlier messages",
+    "Your call",
+    "Not your call",
+    "Leave it up",
+    "Take it down",
+    "Why take it down?",
+    "Earlier messages",
   ]);
   expect(w.kind).toEqual({ review: "Review", answer: "Maker’s answer", talk: "Talk", reply: "Reply" });
   expect(Object.keys(w.reasons)).toEqual(["not_for_kids", "hateful", "scam", "private_info", "other"]);
-  expect([w.stars(1), w.stars(4), w.count(1), w.count(3), w.by("Ada")]).toEqual(["1 star", "4 stars", "1 report", "3 reports", "By Ada"]);
+  expect([w.stars(1), w.stars(4), w.count(1), w.count(3), w.by("Ada")]).toEqual([
+    "1 star",
+    "4 stars",
+    "1 report",
+    "3 reports",
+    "By Ada",
+  ]);
 });
 
 it("has a word for every name the server keeps", () => {
   expect(Object.keys(w.rooms).sort()).toEqual([
-    "ai", "child_safety", "desk", "find", "first_week", "games", "held", "help", "how", "money", "money_held", "owner", "people", "practice", "record", "reports", "safety", "set_up", "sign_in",
+    "ai",
+    "child_safety",
+    "desk",
+    "find",
+    "first_week",
+    "games",
+    "held",
+    "help",
+    "how",
+    "money",
+    "money_held",
+    "owner",
+    "people",
+    "practice",
+    "record",
+    "reports",
+    "safety",
+    "set_up",
+    "sign_in",
   ]);
   expect(Object.keys(w.jobs)).toEqual(["owner", "lead", "checker", "help", "money", "read_only", "firstWeek"]);
   expect(Object.keys(w.ticks)).toEqual(["to_check", "safety", "help", "money", "record", "set_up"]);
   expect(Object.keys(w.standing.reasons)).toEqual([
-    "hateful", "sexual", "scam", "copied", "harassment", "child_safety", "fraud", "threats", "other",
+    "hateful",
+    "sexual",
+    "scam",
+    "copied",
+    "harassment",
+    "child_safety",
+    "fraud",
+    "threats",
+    "other",
   ]);
   expect(Object.keys(w.lookAgain.kinds)).toEqual(["game", "page", "photo", "banner", "link", "strike", "hold"]);
-  expect(Object.keys(w.setUp.switches)).toEqual(["sign_ups", "buying", "new_games", "ai_game_check", "ai_send_back", "ai_auto_hide", "ai_help"]);
+  expect(Object.keys(w.setUp.switches)).toEqual([
+    "sign_ups",
+    "buying",
+    "new_games",
+    "ai_game_check",
+    "ai_send_back",
+    "ai_auto_hide",
+    "ai_help",
+  ]);
   expect(Object.keys(w.secondYes.asks)).toEqual(["for_good", "sign_ups", "buying", "refund", "ai_limit"]);
   expect(Object.keys(w.how.first)).toEqual(["games", "reports", "held", "care", "safety", "set_up"]);
 });
@@ -49,8 +97,12 @@ it("has a word for every name the server keeps", () => {
 it("promises no cover for what waits for the Owner while they are away", () => {
   const stays = "Child safety, Leads and the AI limit still wait for ";
   const { away } = w.desk;
-  expect([away.ownLine("Sam"), w.owner.away.line("Sam")]).toEqual(Array(2).fill(`Sam answers day-to-day questions. ${stays}you.`));
-  expect(away.cover("Ava", "January 4")).toBe(`Ava is away until January 4. Answer day-to-day questions. ${stays}them.`);
+  expect([away.ownLine("Sam"), w.owner.away.line("Sam")]).toEqual(
+    Array(2).fill(`Sam answers day-to-day questions. ${stays}you.`),
+  );
+  expect(away.cover("Ava", "January 4")).toBe(
+    `Ava is away until January 4. Answer day-to-day questions. ${stays}them.`,
+  );
   expect(away.other("Ava", "January 4", "Sam")).toBe("Ava is away until January 4. Sam answers day-to-day questions.");
 });
 
@@ -60,21 +112,39 @@ it("uses the drawn words the spec quotes", () => {
   expect(w.signIn.setUp.cant + " " + w.signIn.setUp.type).toBe("On this phone, or can't scan it? Type a code instead");
   expect([w.finding.sure, w.finding.fairly, w.finding.unsure]).toEqual(["Sure", "Fairly sure", "Not sure"]);
   expect([w.held.show, w.held.keep, w.held.blur, w.held.keepHidden, w.held.putBack]).toEqual([
-    "Let it show", "Keep it out", "Blur it again", "Keep it hidden", "Put it back",
+    "Let it show",
+    "Keep it out",
+    "Blur it again",
+    "Keep it hidden",
+    "Put it back",
   ]);
   expect([w.lookAgain.go.page.change, w.lookAgain.go.page.keep]).toEqual(["Put the page back up", "Keep it down"]);
   expect([w.messageCase.player, w.messageCase.maker]).toEqual(["A player's message", "A maker's answer"]);
-  expect([w.account.onStaff, w.shell.left, w.shell.alone]).toEqual(["Take them off staff first", "Someone who left", "done alone"]);
-  expect([w.team.adding.lead, w.person.lead]).toEqual(["Only the owner can make a Lead", "Only the owner can pause or take off a Lead."]);
-  expect([w.firstWeek.aloneAsk("Ada"), w.lookOver.title("Ada")]).toEqual(["Let Ada work alone?", "Look over Ada's call"]);
+  expect([w.account.onStaff, w.shell.left, w.shell.alone]).toEqual([
+    "Take them off staff first",
+    "Someone who left",
+    "done alone",
+  ]);
+  expect([w.team.adding.lead, w.person.lead]).toEqual([
+    "Only the owner can make a Lead",
+    "Only the owner can pause or take off a Lead.",
+  ]);
+  expect([w.firstWeek.aloneAsk("Ada"), w.lookOver.title("Ada")]).toEqual([
+    "Let Ada work alone?",
+    "Look over Ada's call",
+  ]);
   expect([w.desk.brief.title, w.desk.solo.title, w.owner.only, w.owner.services.plan]).toEqual([
-    "Waiting now", "While it's just you", "Only you", "Free plan",
+    "Waiting now",
+    "While it's just you",
+    "Only you",
+    "Free plan",
   ]);
 });
 
 it("names the button in Our AI on the Desk as it is there", () => {
   const { stopped } = w.ai;
-  for (const [lane, name] of Object.entries(stopped.again)) expect(w.desk.stopped[lane as keyof typeof stopped.again], lane).toContain(`press "${name}" in Our AI.`);
+  for (const [lane, name] of Object.entries(stopped.again))
+    expect(w.desk.stopped[lane as keyof typeof stopped.again], lane).toContain(`press "${name}" in Our AI.`);
 });
 
 it("counts one thing as one", () => {
@@ -83,7 +153,10 @@ it("counts one thing as one", () => {
   expect([w.standing.days(1), w.standing.days(7)]).toEqual(["1 day", "7 days"]);
   expect([w.queue.allTaken(1), w.queue.allTaken(3)]).toEqual(["It's yours.", "3 are yours."]);
   expect([w.pageCase.by(1), w.pageCase.by(3)]).toEqual(["Reported by 1 person", "Reported by 3 people"]);
-  expect([w.held.allKept(1), w.held.allKept(2)]).toEqual(["1 kept out. We told its owner why.", "2 kept out. We told their owners why."]);
+  expect([w.held.allKept(1), w.held.allKept(2)]).toEqual([
+    "1 kept out. We told its owner why.",
+    "2 kept out. We told their owners why.",
+  ]);
 });
 
 it("leaves no word empty and drops no value it is given", () => {
@@ -99,7 +172,8 @@ it("leaves no word empty and drops no value it is given", () => {
 it("draws a person's address with the @", () => {
   expect(w.shell.address("ada")).toBe("ruken.io/@ada");
   // Ruken's own pages have no @.
-  for (const { at, text } of read) expect(text.replace(/ruken\.io\/(?:@|join\b|staff\b)/g, ""), at).not.toContain("ruken.io/");
+  for (const { at, text } of read)
+    expect(text.replace(/ruken\.io\/(?:@|join\b|staff\b)/g, ""), at).not.toContain("ruken.io/");
 });
 
 it("never says how long an answer takes, and says they for everyone", () => {
@@ -115,12 +189,17 @@ it("stays out of the words every page loads", () => {
 
 // Its reporter picks one, staff pick one, and its owner is told one, so all three name the same thing.
 it("says each reason about a page the same to its reporter, to staff and to its owner", () => {
-  const { pageReport, takenDown } = pickProfileWords(), staff = pageReasons("en");
+  const { pageReport, takenDown } = pickProfileWords(),
+    staff = pageReasons("en");
   expect(staff).toMatchObject(pageReport.reasons);
   expect(Object.keys(staff)).toEqual(Object.keys(takenDown.reasons));
-  expect(Object.keys(staff).map(reason => [staff[reason], takenDown.reasons[reason as keyof typeof takenDown.reasons]])).toEqual([
-    ["It's not OK for kids", "It wasn't OK for kids."], ["It's mean or hateful", "It was mean or hateful."],
-    ["It's pretending to be someone else", "It pretended to be someone else."], ["A link goes somewhere bad", "A link went somewhere bad."],
+  expect(
+    Object.keys(staff).map(reason => [staff[reason], takenDown.reasons[reason as keyof typeof takenDown.reasons]]),
+  ).toEqual([
+    ["It's not OK for kids", "It wasn't OK for kids."],
+    ["It's mean or hateful", "It was mean or hateful."],
+    ["It's pretending to be someone else", "It pretended to be someone else."],
+    ["A link goes somewhere bad", "A link went somewhere bad."],
     ["Something else", "It had something we don't allow."],
   ]);
 });

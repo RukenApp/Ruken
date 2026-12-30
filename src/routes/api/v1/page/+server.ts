@@ -6,7 +6,8 @@ import { looked, onPage, words } from "./page-call.server.ts";
 export const GET = onPage(async () => null);
 
 export const PATCH = onPage(async ({ event, caller, edit }) => {
-  const body = await readJson(event.request), call = { event, caller };
+  const body = await readJson(event.request),
+    call = { event, caller };
   if (!body || Object.keys(body).length !== 1) return problem(400, "Change one thing at a time.");
   if ("sections" in body) return edit.sections(body.sections);
   if (typeof body.handle === "string") {

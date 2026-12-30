@@ -5,23 +5,28 @@ import { padReachesEverything, plugInPad } from "../support/pad.ts";
 import { checkAxe } from "../journeys/inbox/check-page.ts";
 import { storyHasSettled, storyPath, type StoryEntry } from "./support/story.ts";
 
-const { entries } = JSON.parse(readFileSync("storybook-static/index.json", "utf8")) as { entries: Record<string, StoryEntry> };
-const stories = Object.values(entries).filter(entry => entry.title === "Studio/Creator studio" && entry.type === "story");
+const { entries } = JSON.parse(readFileSync("storybook-static/index.json", "utf8")) as {
+  entries: Record<string, StoryEntry>;
+};
+const stories = Object.values(entries).filter(
+  entry => entry.title === "Studio/Creator studio" && entry.type === "story",
+);
 async function open(page: Page, name: string) {
   await page.goto(storyPath(stories.find(story => story.name === name)!.id));
   await storyHasSettled(page);
 }
 
-for (const story of stories) test(`Creator studio / ${story.name}`, async ({ page }) => {
-  await open(page, story.name);
-  for (const { viewport } of Object.values(LAYOUTS)) {
-    await page.setViewportSize(viewport);
-    await storyHasSettled(page);
-    await expect(page.locator(".studio")).toBeVisible();
-    expect(await page.locator(".studio").evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
-    await checkAxe(page);
-  }
-});
+for (const story of stories)
+  test(`Creator studio / ${story.name}`, async ({ page }) => {
+    await open(page, story.name);
+    for (const { viewport } of Object.values(LAYOUTS)) {
+      await page.setViewportSize(viewport);
+      await storyHasSettled(page);
+      await expect(page.locator(".studio")).toBeVisible();
+      expect(await page.locator(".studio").evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+      await checkAxe(page);
+    }
+  });
 
 test("the list and each clip agree, and checking reveals no reason or file", async ({ page }) => {
   await open(page, "your clips");
@@ -39,13 +44,14 @@ test("the list and each clip agree, and checking reveals no reason or file", asy
   await expect(page.locator(".studio li")).toHaveText(["Watched 2,310 times", "Play tapped 167 times", "91 likes"]);
 });
 
-for (const name of ["your clips", "shown", "gates shut"]) for (const { viewport } of Object.values(LAYOUTS))
-  test(`Tab and pad reach every press on ${name} at ${viewport.width}x${viewport.height}`, async ({ page }) => {
-    await page.setViewportSize(viewport);
-    await plugInPad(page);
-    await open(page, name);
-    await padReachesEverything(page);
-  });
+for (const name of ["your clips", "shown", "gates shut"])
+  for (const { viewport } of Object.values(LAYOUTS))
+    test(`Tab and pad reach every press on ${name} at ${viewport.width}x${viewport.height}`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await plugInPad(page);
+      await open(page, name);
+      await padReachesEverything(page);
+    });
 
 test("with the gates shut Delete acts at once and Unlink asks first", async ({ page }) => {
   const calls: string[] = [];
@@ -69,7 +75,9 @@ test("Your streams links where there is none, and Unlink asks first and keeps th
   let status = 500;
   await page.route("**/api/creators/streams/twitch", route => route.fulfill({ status }));
   await open(page, "your clips");
-  const twitch = page.locator("[data-place=twitch]"), kick = page.locator("[data-place=kick]"), dialog = page.getByRole("dialog");
+  const twitch = page.locator("[data-place=twitch]"),
+    kick = page.locator("[data-place=kick]"),
+    dialog = page.getByRole("dialog");
   await expect(twitch).toContainText("rosaplays");
   await expect(kick).toContainText("Not linked");
   await expect(kick.getByRole("link", { name: "Link Kick" })).toHaveAttribute("href", "/studio/creator/streams");
@@ -88,9 +96,14 @@ test("Your streams links where there is none, and Unlink asks first and keeps th
 test("on a phone a channel to link again leaves room to read why", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 640 });
   await open(page, "your streams");
-  const kick = page.locator("[data-place=kick]"), why = kick.locator(".group");
+  const kick = page.locator("[data-place=kick]"),
+    why = kick.locator(".group");
   await expect(why).toContainText("We can't find your Kick any more. Link it again.");
-  const [row, words, link] = await Promise.all([kick.boundingBox(), why.boundingBox(), kick.getByRole("link", { name: "Link Kick" }).boundingBox()]);
+  const [row, words, link] = await Promise.all([
+    kick.boundingBox(),
+    why.boundingBox(),
+    kick.getByRole("link", { name: "Link Kick" }).boundingBox(),
+  ]);
   expect(words!.width).toBeGreaterThan(row!.width / 2);
   expect(link!.y).toBeGreaterThanOrEqual(words!.y + words!.height);
 });
@@ -102,29 +115,31 @@ test("somebody under 18 only finds what is left to unlink", async ({ page }) => 
   await expect(page.locator("[data-place]")).toHaveCount(1);
 });
 
-for (const state of ["loading", "failed"]) test(`Writing during upload keeps the ${state} clip solid and silent`, async ({ page }) => {
-  await page.setViewportSize({ width: 360, height: 640 });
-  const video = "**/*.mp4";
-  const hold = Promise.withResolvers<void>();
-  await page.route(video, async route => {
-    if (state === "loading") await hold.promise;
-    await route.abort();
+for (const state of ["loading", "failed"])
+  test(`Writing during upload keeps the ${state} clip solid and silent`, async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 640 });
+    const video = "**/*.mp4";
+    const hold = Promise.withResolvers<void>();
+    await page.route(video, async route => {
+      if (state === "loading") await hold.promise;
+      await route.abort();
+    });
+    try {
+      await page.goto(storyPath("studio-post-a-fan-clip--writing-during-upload"), { waitUntil: "domcontentloaded" });
+      await expect(page.locator(".clip")).toHaveAttribute("data-state", state);
+      const glass = await page.evaluate(() =>
+        [...document.querySelectorAll(".studio, .studio *")].flatMap(el => {
+          const filter = getComputedStyle(el).backdropFilter;
+          if (filter === "none") return [];
+          const cls = el.getAttribute("class")?.trim().replace(/\s+/g, ".");
+          return [`${el.tagName.toLowerCase()}${cls ? "." + cls : ""}: ${filter}`];
+        }),
+      );
+      expect(glass).toEqual([]);
+      await expect(page.locator(".clip .rk-glass")).toHaveCount(0);
+      await expect(page.locator(".clip .sound button")).toHaveCount(0);
+    } finally {
+      hold.resolve();
+      await page.unrouteAll({ behavior: "wait" });
+    }
   });
-  try {
-    await page.goto(storyPath("studio-post-a-fan-clip--writing-during-upload"), { waitUntil: "domcontentloaded" });
-    await expect(page.locator(".clip")).toHaveAttribute("data-state", state);
-    const glass = await page.evaluate(() =>
-      [...document.querySelectorAll(".studio, .studio *")].flatMap((el) => {
-        const filter = getComputedStyle(el).backdropFilter;
-        if (filter === "none") return [];
-        const cls = el.getAttribute("class")?.trim().replace(/\s+/g, ".");
-        return [`${el.tagName.toLowerCase()}${cls ? "." + cls : ""}: ${filter}`];
-      }));
-    expect(glass).toEqual([]);
-    await expect(page.locator(".clip .rk-glass")).toHaveCount(0);
-    await expect(page.locator(".clip .sound button")).toHaveCount(0);
-  } finally {
-    hold.resolve();
-    await page.unrouteAll({ behavior: "wait" });
-  }
-});

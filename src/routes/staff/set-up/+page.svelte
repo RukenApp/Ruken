@@ -7,7 +7,12 @@
   import { pickStoreWords } from "../../../lib/words/store/index.ts";
   import type { PageProps } from "./$types";
   let { data }: PageProps = $props();
-  const { locale } = getWords(), closed = { ...pickSiteWords(locale).closed, buying: pickStoreWords(locale).paused, payouts: pickMoneyWords(locale).page.paused };
+  const { locale } = getWords(),
+    closed = {
+      ...pickSiteWords(locale).closed,
+      buying: pickStoreWords(locale).paused,
+      payouts: pickMoneyWords(locale).page.paused,
+    };
 </script>
 
 <SetUp view={data.view} {closed} onagain={invalidateAll} />

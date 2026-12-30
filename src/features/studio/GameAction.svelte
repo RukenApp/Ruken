@@ -8,7 +8,12 @@
   import { post } from "./answers.ts";
   import type { Game } from "./rooms.ts";
 
-  let { game, action, open = $bindable(false), inactive = false }: { game: Game; action: "take-off" | "put-back" | "throw-away"; open?: boolean; inactive?: boolean } = $props();
+  let {
+    game,
+    action,
+    open = $bindable(false),
+    inactive = false,
+  }: { game: Game; action: "take-off" | "put-back" | "throw-away"; open?: boolean; inactive?: boolean } = $props();
   const { studio: w, rooms: r } = pickMakerWords(getWords().locale);
   const copy = $derived({
     "take-off": [r.off(game.name), r.offAsk(game.name), r.offHelp, r.take, r.keep],
@@ -30,6 +35,16 @@
 </script>
 
 {#if problem}<FieldError text={problem} />{/if}
-<Button inert={open || inactive} variant={action === "put-back" ? "main" : "remove"} onclick={() => open = true}>{copy[action][0]}</Button>
-<ConfirmCard bind:open question={copy[action][1]} line={copy[action][2]} yes={copy[action][3]} keep={copy[action][4]}
-  danger={action === "throw-away"} state={busy ? "busy" : "rest"} onyes={change} />
+<Button inert={open || inactive} variant={action === "put-back" ? "main" : "remove"} onclick={() => (open = true)}>
+  {copy[action][0]}
+</Button>
+<ConfirmCard
+  bind:open
+  question={copy[action][1]}
+  line={copy[action][2]}
+  yes={copy[action][3]}
+  keep={copy[action][4]}
+  danger={action === "throw-away"}
+  state={busy ? "busy" : "rest"}
+  onyes={change}
+/>

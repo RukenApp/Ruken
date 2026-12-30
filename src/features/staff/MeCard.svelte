@@ -11,9 +11,15 @@
   import LanguagePicker from "../shell/LanguagePicker.svelte";
 
   type Phase = "rest" | "busy" | "failed";
-  let { name, job, initial = "rest", onclose }: { name: string; job: string; initial?: Phase; onclose: () => void } = $props();
+  let {
+    name,
+    job,
+    initial = "rest",
+    onclose,
+  }: { name: string; job: string; initial?: Phase; onclose: () => void } = $props();
   const w = pickStaffWords(getWords().locale).shell;
-  let phase = $state<Phase>(untrack(() => initial)), language = $state(false);
+  let phase = $state<Phase>(untrack(() => initial)),
+    language = $state(false);
 
   const leave: SubmitFunction = ({ cancel }) => {
     if (phase === "busy") return cancel();
@@ -25,7 +31,7 @@
   };
 </script>
 
-<Card open look="solid" title={w.you} busy={phase === "busy"} onlanguage={() => language = true} {onclose}>
+<Card open look="solid" title={w.you} busy={phase === "busy"} onlanguage={() => (language = true)} {onclose}>
   <div class="who" data-staff-me data-state={phase}>
     <span aria-hidden="true"><Face {name} /></span>
     <span><b>{name}</b><small>{w.signedIn(job)}</small></span>
@@ -41,8 +47,25 @@
 {#if language}<LanguagePicker bind:open={language} />{/if}
 
 <style>
-  .who { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4); border-radius: var(--radius-field); background: var(--felt-raised); font: var(--weight-text) var(--text-md) / var(--line-text) var(--font-text); }
-  .who > :last-child { display: grid; min-width: 0; overflow-wrap: anywhere; }
-  b { font-weight: var(--weight-strong); }
-  small { color: var(--sage); font-size: var(--text-sm); }
+  .who {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--radius-field);
+    background: var(--felt-raised);
+    font: var(--weight-text) var(--text-md) / var(--line-text) var(--font-text);
+  }
+  .who > :last-child {
+    display: grid;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  b {
+    font-weight: var(--weight-strong);
+  }
+  small {
+    color: var(--sage);
+    font-size: var(--text-sm);
+  }
 </style>

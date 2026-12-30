@@ -53,9 +53,13 @@ test("every guide is listed on the help page and opens", async ({ page }) => {
 
 test("the guide needs no account, and its how-tos come back to it", async ({ page }) => {
   await page.addInitScript(() => {
-    Object.defineProperty(navigator, "clipboard", { value: {
-      writeText: async (text: string) => { document.body.dataset.copied = text; },
-    } });
+    Object.defineProperty(navigator, "clipboard", {
+      value: {
+        writeText: async (text: string) => {
+          document.body.dataset.copied = text;
+        },
+      },
+    });
   });
   await openApp(page, "/help/" + guide);
   for (const part of w.guide) await expect(page.getByRole("heading", { name: part.title })).toBeVisible();
@@ -77,9 +81,13 @@ test("the guide needs no account, and its how-tos come back to it", async ({ pag
 
 test("the guide for each game engine says how to export, and leads back to the guide", async ({ page }) => {
   await page.addInitScript(() => {
-    Object.defineProperty(navigator, "clipboard", { value: {
-      writeText: async (text: string) => { document.body.dataset.copied = text; },
-    } });
+    Object.defineProperty(navigator, "clipboard", {
+      value: {
+        writeText: async (text: string) => {
+          document.body.dataset.copied = text;
+        },
+      },
+    });
   });
   await openApp(page, "/help/" + guide);
   for (const id of Object.values(guides)) {
@@ -138,7 +146,9 @@ test("every link on Help goes somewhere", async ({ page }) => {
     await openApp(page, "/help");
   }
   // The foot's own link to Help leads to the page this is on.
-  for (const href of await page.locator('footer a:not([href="/help"]), .help .rows a').evaluateAll(links => links.map(a => a.getAttribute("href")))) {
+  for (const href of await page
+    .locator('footer a:not([href="/help"]), .help .rows a')
+    .evaluateAll(links => links.map(a => a.getAttribute("href")))) {
     await page.locator(`:is(footer, .help) a[href="${href}"]`).first().click();
     await expect(page).not.toHaveURL("/help");
     await waitForState(pageRoot(page), "ready");

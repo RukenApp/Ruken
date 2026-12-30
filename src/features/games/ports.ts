@@ -51,34 +51,45 @@ export interface MakerGame extends Answers, Held {
   hand?: Hand;
 }
 
-export type Changes = Omit<ReturnType<typeof mergedAnswers>, "contentAnswers" | "bannerKey"> & Partial<Held> & {
-  bannerKey?: string | null;
-  contentAnswers?: (ContentAnswers & { rightAway?: true }) | { rightAway: true } | null;
-  slug?: string;
-  state?: State;
-  stateReason?: string | null;
-  livePullId?: string | null;
-  pendingPullId?: string | null;
-  pendingSince?: Date | null;
-  pullProblem?: string | null;
-  changedAt?: Date | null;
-  acceptedSeenAt?: Date | null;
-  playtestAsking?: boolean;
-  showsPlayerCount?: boolean;
-  toFix?: Part[];
-};
+export type Changes = Omit<ReturnType<typeof mergedAnswers>, "contentAnswers" | "bannerKey"> &
+  Partial<Held> & {
+    bannerKey?: string | null;
+    contentAnswers?: (ContentAnswers & { rightAway?: true }) | { rightAway: true } | null;
+    slug?: string;
+    state?: State;
+    stateReason?: string | null;
+    livePullId?: string | null;
+    pendingPullId?: string | null;
+    pendingSince?: Date | null;
+    pullProblem?: string | null;
+    changedAt?: Date | null;
+    acceptedSeenAt?: Date | null;
+    playtestAsking?: boolean;
+    showsPlayerCount?: boolean;
+    toFix?: Part[];
+  };
 
 export interface GameStore extends AgreementStore {
   gameForMaker(slug: string, userId: string): Promise<MakerGame | null>;
   taken(candidates: string[]): Promise<string[]>;
-  create(data: { name: string; slug: string; publicId: string; makerUserId: string }): Promise<{ id: string; slug: string }>;
+  create(data: {
+    name: string;
+    slug: string;
+    publicId: string;
+    makerUserId: string;
+  }): Promise<{ id: string; slug: string }>;
   save(id: string, changes: Changes): Promise<void>;
   promoteMedia(id: string, at: Date): Promise<string[]>;
   discardHeld(id: string, keepWho?: boolean): Promise<string[]>;
   /** Writes down who changed these parts of a live game, when a studio made it. */
   credit(id: string, parts: readonly Part[], at: Date): Promise<void>;
   /** An undo put back what this part said before a line. It counts as changed by whoever wrote that then. */
-  creditBack(game: Pick<MakerGame, "id" | "makerUserId">, line: import("./history.ts").Undoing, part: Part, at: Date): Promise<void>;
+  creditBack(
+    game: Pick<MakerGame, "id" | "makerUserId">,
+    line: import("./history.ts").Undoing,
+    part: Part,
+    at: Date,
+  ): Promise<void>;
   /** Forgets who changed these parts, or all of them, as nothing in them waits any more. */
   uncredit(id: string, parts?: readonly Part[]): Promise<void>;
   /** Asks an Owner to say yes to what waits in a game. The newest ask stands. */
@@ -89,7 +100,11 @@ export interface GameStore extends AgreementStore {
   /** Writes down what differs in a game after one thing was done to it, for its history (`noteGame`). */
   noted(was: MakerGame, now: MakerGame, at: Date, how?: { threw?: boolean; undoesId?: number }): Promise<void>;
   /** Writes these lines down as they are. */
-  notedLines(game: Pick<MakerGame, "id" | "makerUserId">, lines: readonly import("./history.ts").Line[], at: Date): Promise<void>;
+  notedLines(
+    game: Pick<MakerGame, "id" | "makerUserId">,
+    lines: readonly import("./history.ts").Line[],
+    at: Date,
+  ): Promise<void>;
   /** It was sent for a check, with these files when they are new. Whoever sent it said yes to what others changed. */
   notedSent(game: Pick<MakerGame, "id" | "makerUserId">, newPullId: string | null, at: Date): Promise<void>;
   /** What waited in it was thrown away. */
@@ -114,7 +129,11 @@ export interface GameStore extends AgreementStore {
 }
 
 export interface GamesRepository extends GameStore {
-  locked<T>(slug: string, userId: string, action: (store: GameStore, tx: Parameters<StillOpen>[0]) => Promise<T>): Promise<T>;
+  locked<T>(
+    slug: string,
+    userId: string,
+    action: (store: GameStore, tx: Parameters<StillOpen>[0]) => Promise<T>,
+  ): Promise<T>;
   byId<T>(id: string, action: (store: GameStore, game: MakerGame) => Promise<T>): Promise<T>;
 }
 
@@ -123,5 +142,8 @@ export interface LibraryCard {
   slug: string | null;
   poster: string | null;
 }
-export type ReadGameCards = (viewer: Pick<import("../accounts/accounts.browser.ts").Viewer, "ageBand">,
-  ids: string[], includeGone?: boolean) => Promise<Map<string, LibraryCard>>;
+export type ReadGameCards = (
+  viewer: Pick<import("../accounts/accounts.browser.ts").Viewer, "ageBand">,
+  ids: string[],
+  includeGone?: boolean,
+) => Promise<Map<string, LibraryCard>>;

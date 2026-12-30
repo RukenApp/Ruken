@@ -4,4 +4,9 @@
   let { data }: { data: PageData } = $props();
 </script>
 
-<PayPage onback={() => location.assign("/join?next=" + encodeURIComponent(data.next))} clips={data.clips} next={data.next} available={false} />
+<PayPage
+  onback={() => location.assign("/join?next=" + encodeURIComponent(data.next))}
+  clips={data.clips}
+  next={data.next}
+  available={false}
+/>

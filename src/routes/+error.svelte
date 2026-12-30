@@ -15,9 +15,17 @@
 <style>
   /* The frame's top row and menu are already on screen, so the message centres in the room left between them, and a
      phone never has to scroll to reach its button. */
-  .missing { display: contents; }
-  .missing > :global(section.page) { min-height: calc(100vh - var(--top-row-height) - var(--menu-clear)); min-height: calc(100dvh - var(--top-row-height) - var(--menu-clear)); }
+  .missing {
+    display: contents;
+  }
+  .missing > :global(section.page) {
+    min-height: calc(100vh - var(--top-row-height) - var(--menu-clear));
+    min-height: calc(100dvh - var(--top-row-height) - var(--menu-clear));
+  }
   @media (max-height: 31.25rem) and (orientation: landscape) {
-    .missing > :global(section.page) { gap: var(--space-2); padding-block: var(--space-2); }
+    .missing > :global(section.page) {
+      gap: var(--space-2);
+      padding-block: var(--space-2);
+    }
   }
 </style>

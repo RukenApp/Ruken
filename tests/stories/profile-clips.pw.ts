@@ -5,9 +5,13 @@ import { PAD, padReachesEverything, plugInPad, pressPad } from "../support/pad.t
 import { LAYOUTS } from "../support/phone.ts";
 import { storyHasSettled, storyPath, type StoryEntry } from "./support/story.ts";
 
-const { entries } = JSON.parse(readFileSync("storybook-static/index.json", "utf8")) as { entries: Record<string, StoryEntry> };
+const { entries } = JSON.parse(readFileSync("storybook-static/index.json", "utf8")) as {
+  entries: Record<string, StoryEntry>;
+};
 async function open(page: Page, name: string) {
-  const story = Object.values(entries).find(row => row.type === "story" && row.title === "Profiles/MakerPage" && row.name === name);
+  const story = Object.values(entries).find(
+    row => row.type === "story" && row.title === "Profiles/MakerPage" && row.name === name,
+  );
   await page.goto(storyPath(story!.id));
   await storyHasSettled(page);
   await expect(page.locator("[data-maker-page]")).toHaveAttribute("data-state", "ready");
@@ -47,7 +51,8 @@ for (const { viewport } of Object.values(LAYOUTS)) {
 
   test(`fan clips on a profile at ${viewport.width}x${viewport.height}`, async ({ page }) => {
     await page.setViewportSize(viewport);
-    const tab = page.getByRole("tab", { name: "Fan clips" }), panel = page.locator('[data-person-tab="clips"]');
+    const tab = page.getByRole("tab", { name: "Fan clips" }),
+      panel = page.locator('[data-person-tab="clips"]');
     for (const name of ["fan clips", "fan clips friend", "fan clips only", "fan clips own"]) {
       await open(page, name);
       await expect(tab).toHaveCount(1);
@@ -62,7 +67,8 @@ for (const { viewport } of Object.values(LAYOUTS)) {
         await expect(panel.locator('a[href="/studio/creator/post"]')).toBeVisible();
         await expect(panel.locator("[data-post=checking] img")).toHaveCount(0);
         await expect(tiles).toContainText(["In the feed", "Waiting for a check", "We're checking this clip", "Hidden"]);
-        for (const tile of await tiles.all()) await expect(tile).toHaveAttribute("href", /^\/studio\/creator\/clip\/[a-z0-9]{24}$/);
+        for (const tile of await tiles.all())
+          await expect(tile).toHaveAttribute("href", /^\/studio\/creator\/clip\/[a-z0-9]{24}$/);
       } else {
         await expect(panel.locator('a[href^="/studio/"]')).toHaveCount(0);
         await expect(tiles.first()).toContainText("Moss Runner");

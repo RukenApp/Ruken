@@ -21,19 +21,60 @@ export const CHOICES = {
   plays: ["gamepad", "touch", "keyboard_mouse"],
   players: ["alone", "one_device", "online"],
   servers: [
-    "eastern_us_canada", "western_us_canada", "mexico_central_america", "south_america", "western_europe",
-    "eastern_europe", "middle_east", "africa", "india_south_asia", "east_asia", "southeast_asia",
-    "australia_new_zealand", "anywhere",
+    "eastern_us_canada",
+    "western_us_canada",
+    "mexico_central_america",
+    "south_america",
+    "western_europe",
+    "eastern_europe",
+    "middle_east",
+    "africa",
+    "india_south_asia",
+    "east_asia",
+    "southeast_asia",
+    "australia_new_zealand",
+    "anywhere",
   ],
   alsoTrue: ["one_hand", "needs_sound", "subtitles", "flashing_lights"],
   madeWith: ["custom_web", "godot", "unity", "unreal", "gamemaker", "bevy", "other"],
   kind: [
-    "jumping", "puzzle", "racing", "story", "shooting", "fighting", "cards", "sports", "cute", "short_levels",
-    "scary", "cozy", "with_friends", "funny", "hard",
+    "jumping",
+    "puzzle",
+    "racing",
+    "story",
+    "shooting",
+    "fighting",
+    "cards",
+    "sports",
+    "cute",
+    "short_levels",
+    "scary",
+    "cozy",
+    "with_friends",
+    "funny",
+    "hard",
   ],
   languages: [
-    "en", "es", "pt-BR", "fr", "de", "it", "nl", "pl", "ru", "uk", "tr", "ar", "hi", "id", "th", "vi", "ja",
-    "ko", "zh-Hans", "zh-Hant",
+    "en",
+    "es",
+    "pt-BR",
+    "fr",
+    "de",
+    "it",
+    "nl",
+    "pl",
+    "ru",
+    "uk",
+    "tr",
+    "ar",
+    "hi",
+    "id",
+    "th",
+    "vi",
+    "ja",
+    "ko",
+    "zh-Hans",
+    "zh-Hant",
   ],
 };
 
@@ -59,7 +100,7 @@ function contentOf(text) {
     }
   }
   /** @type {Record<string, string>} */
-  const said = Object.fromEntries(Object.keys(CONTENT).map((topic) => [topic, "none"]));
+  const said = Object.fromEntries(Object.keys(CONTENT).map(topic => [topic, "none"]));
   if (text === "none") return said;
   for (const pair of text.split(/[,\s]+/).filter(Boolean)) {
     const [topic = "", value = ""] = pair.split("=");
@@ -196,8 +237,8 @@ function marksOf(list) {
   };
   return list
     .split(/[,\s]+/)
-    .filter((word) => word !== "")
-    .map((word) => {
+    .filter(word => word !== "")
+    .map(word => {
       const mark = /** @type {Record<string, string>} */ (named)[word.toLowerCase()];
       if (mark === undefined) throw new Told(words.badMark(word));
       return mark;
@@ -238,8 +279,7 @@ async function set(args, ctx) {
   let json;
   if (question === "name") json = { name: text };
   else if (question === "line") json = { oneLine: text };
-  else if (question === "websites")
-    json = { websites: value.flatMap((one) => one.split(",")).filter((one) => one !== "") };
+  else if (question === "websites") json = { websites: value.flatMap(one => one.split(",")).filter(one => one !== "") };
   else if (question === "marks") json = { contentMarks: marksOf(text) };
   else if (question === "age") {
     json = { ageRating: ageOf(text) };
@@ -303,7 +343,7 @@ export async function zip(ctx, game, file, version) {
           await askOrTell(ctx, "PUT", `${base}/${id}/${n}`, {
             bytes,
             type: "application/zip",
-            onProgress: (sent) => bar.update(`${line}: ${Math.floor(((n * part + sent) / size) * 100)}%`),
+            onProgress: sent => bar.update(`${line}: ${Math.floor(((n * part + sent) / size) * 100)}%`),
           });
           break;
         } catch (error) {
@@ -356,8 +396,7 @@ async function agree([name], ctx) {
   ctx.out(agreement.heading(maker.version));
   for (const point of maker.points) ctx.out(agreement.point(point.number, point.title, point.body));
   // Only a person's own yes counts: it is typed here, and nothing else can supply it.
-  if ((await ctx.prompt(agreement.typeYes)).trim().toLowerCase() !== "yes")
-    throw new Told(agreement.notAgreed);
+  if ((await ctx.prompt(agreement.typeYes)).trim().toLowerCase() !== "yes") throw new Told(agreement.notAgreed);
   await askOrTell(ctx, "POST", "/api/v1/agreement");
   ctx.out(agreement.agreed(name));
 }
@@ -390,7 +429,8 @@ async function update([name], ctx) {
     return;
   }
   const problem = typeof body?.problem === "string" ? body.problem : general.strangeAnswer;
-  if (typeof body?.question === "string") throw new Told(words.openQuestion(problem, decodeURIComponent(game), body.question));
+  if (typeof body?.question === "string")
+    throw new Told(words.openQuestion(problem, decodeURIComponent(game), body.question));
   throw new Told(body?.next === "send" ? words.sendAgainInstead(problem, decodeURIComponent(game)) : problem);
 }
 

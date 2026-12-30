@@ -15,15 +15,36 @@
   import type { MoneyNotice } from "./money/notices.ts";
   import "./studio.css";
 
-  let { inbox, money = [], moneyFailed = false, show, onfilter, onretry }: {
-    inbox: StudioPage | null; /** What it tells about money, already written. */ money?: MoneyNotice[]; /** Some of that didn't load. */ moneyFailed?: boolean; show: Show; onfilter?: (show: string) => void; onretry?: () => void;
+  let {
+    inbox,
+    money = [],
+    moneyFailed = false,
+    show,
+    onfilter,
+    onretry,
+  }: {
+    inbox: StudioPage | null;
+    /** What it tells about money, already written. */ money?: MoneyNotice[];
+    /** Some of that didn't load. */ moneyFailed?: boolean;
+    show: Show;
+    onfilter?: (show: string) => void;
+    onretry?: () => void;
   } = $props();
-  const { locale } = getWords(), { inbox: w } = pickMakerWords(locale), { ago } = pickTalkWords(locale);
+  const { locale } = getWords(),
+    { inbox: w } = pickMakerWords(locale),
+    { ago } = pickTalkWords(locale);
   const chips = Object.entries(w.filters).map(([value, label]) => ({ value, label }));
   const asks = $derived(money.filter(({ needs }) => needs !== null));
-  const news = $derived([...inbox?.notices ?? [], ...money.flatMap(one => one.needs === null && one.at !== null ? { ...one, at: one.at } : [])].sort((a, b) => a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
-  let rows = $derived(inbox?.rows ?? []), next = $derived(inbox?.next);
-  let loading = $state(false), failed = $state(false);
+  const news = $derived(
+    [
+      ...(inbox?.notices ?? []),
+      ...money.flatMap(one => (one.needs === null && one.at !== null ? { ...one, at: one.at } : [])),
+    ].sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0)),
+  );
+  let rows = $derived(inbox?.rows ?? []),
+    next = $derived(inbox?.next);
+  let loading = $state(false),
+    failed = $state(false);
   let request: AbortController | undefined;
   $effect(() => {
     void inbox;
@@ -37,20 +58,35 @@
     loading = true;
     failed = false;
     try {
-      const response = await fetch("/api/inbox/studio?" + new URLSearchParams({ show, before: next, as: String(shown.data.as ?? "me") }), { signal });
+      const response = await fetch(
+        "/api/inbox/studio?" + new URLSearchParams({ show, before: next, as: String(shown.data.as ?? "me") }),
+        { signal },
+      );
       if (!response.ok) throw new Error();
       const page: StudioPage = await response.json();
       if (signal.aborted) return;
       const seen = new Set(rows.map(row => row.id));
       rows = [...rows, ...page.rows.filter(row => !seen.has(row.id))];
       next = page.next;
-    } catch { if (!signal.aborted) failed = true; }
-    finally { if (!signal.aborted) loading = false; }
+    } catch {
+      if (!signal.aborted) failed = true;
+    } finally {
+      if (!signal.aborted) loading = false;
+    }
   }
 </script>
 
-<section class="studio social rk-solid" data-studio-inbox
-  data-state={!inbox || failed || moneyFailed ? "failed" : rows.length || asks.length || news.length ? "ready" : show === "everything" ? "empty" : "nomatch"}>
+<section
+  class="studio social rk-solid"
+  data-studio-inbox
+  data-state={!inbox || failed || moneyFailed
+    ? "failed"
+    : rows.length || asks.length || news.length
+      ? "ready"
+      : show === "everything"
+        ? "empty"
+        : "nomatch"}
+>
   <div class="group">
     <h1>{w.title}</h1>
     {#if inbox}<p class="hint">{w.hint(inbox.studio)}</p>{/if}
@@ -70,7 +106,14 @@
           {@const time = at === null ? null : ago(Date.parse(inbox.asOf) - Date.parse(at))}
           {#snippet picture()}<Face name={face!} size="small" />{/snippet}
           <a class="told" href={resolve(href as PathnameWithSearchOrHash)}>
-            <Row {title} line={line && time ? w.line(line, time) : line ?? time ?? undefined} value={needs!} {icon} picture={face === null ? undefined : picture} fresh />
+            <Row
+              {title}
+              line={line && time ? w.line(line, time) : (line ?? time ?? undefined)}
+              value={needs!}
+              {icon}
+              picture={face === null ? undefined : picture}
+              fresh
+            />
           </a>
         {/each}
       </div>
@@ -81,21 +124,29 @@
           {@const needs = row.quote !== null}
           {@const time = ago(Date.parse(inbox.asOf) - Date.parse(row.at))}
           <a href={resolve(kept(`/make/inbox/help/${row.id}`))}>
-            <Row title={needs ? w.needs(row.player, row.game) : w.fixed(row.player)}
-              line={w.line(row.quote === null ? row.game : w.quote(row.quote), time)} value={needs ? w.answer : undefined} fresh={needs}>
+            <Row
+              title={needs ? w.needs(row.player, row.game) : w.fixed(row.player)}
+              line={w.line(row.quote === null ? row.game : w.quote(row.quote), time)}
+              value={needs ? w.answer : undefined}
+              fresh={needs}
+            >
               {#snippet picture()}<Face name={row.player} size="small" />{/snippet}
             </Row>
           </a>
         {/each}
       </div>
     {:else if !moneyFailed && !asks.length && !news.length}
-      <div class="panel group"><h2>{w.empty}</h2><p class="hint">{show === "everything" ? w.emptyHint : w.nomatch}</p></div>
+      <div class="panel group">
+        <h2>{w.empty}</h2>
+        <p class="hint">{show === "everything" ? w.emptyHint : w.nomatch}</p>
+      </div>
     {/if}
   {/if}
   {#if failed || !inbox}<p class="issue" role="alert">{w.failed}</p>{/if}
   {#if !inbox || next}
-    <Button variant="quiet" state={loading ? "busy" : "rest"} busyWord={w.loading}
-      onclick={inbox ? more : onretry}>{failed || !inbox ? w.retry : w.more}</Button>
+    <Button variant="quiet" state={loading ? "busy" : "rest"} busyWord={w.loading} onclick={inbox ? more : onretry}>
+      {failed || !inbox ? w.retry : w.more}
+    </Button>
   {/if}
   {#if inbox && news.length}
     <div class="panel group" data-news>
@@ -107,13 +158,34 @@
           {#if one.kind === "listing"}
             {@const { why } = one}
             {#snippet below()}{why}{/snippet}
-            <Row href={one.opens ? resolve(`/make/${one.slug}/${one.opens}?inbox` as PathnameWithSearchOrHash) : undefined} title={one.accepted ? w.passed(one.name) : w.sentBack(one.name)} line={w.line(one.game, time)} {fresh}
-              icon={one.accepted ? "check" : "info"} below={why ? below : undefined} />
+            <Row
+              href={one.opens ? resolve(`/make/${one.slug}/${one.opens}?inbox` as PathnameWithSearchOrHash) : undefined}
+              title={one.accepted ? w.passed(one.name) : w.sentBack(one.name)}
+              line={w.line(one.game, time)}
+              {fresh}
+              icon={one.accepted ? "check" : "info"}
+              below={why ? below : undefined}
+            />
           {:else if one.kind === "money"}
-            <Row href={resolve(one.href as PathnameWithSearchOrHash)} title={one.title} line={one.line ? w.line(one.line, time) : time} {fresh} icon={one.icon} />
+            <Row
+              href={resolve(one.href as PathnameWithSearchOrHash)}
+              title={one.title}
+              line={one.line ? w.line(one.line, time) : time}
+              {fresh}
+              icon={one.icon}
+            />
           {:else}
-            <Row title={one.title ?? (Object.hasOwn(w.told, one.kind) ? w.told[one.kind as keyof typeof w.told] : w.toldOther)} line={time} {fresh}
-              icon={one.kind.startsWith("message") ? "flag" : ["appeal_changed", "joined"].includes(one.kind) || one.kind.endsWith("_back") ? "check" : "info"} />
+            <Row
+              title={one.title ??
+                (Object.hasOwn(w.told, one.kind) ? w.told[one.kind as keyof typeof w.told] : w.toldOther)}
+              line={time}
+              {fresh}
+              icon={one.kind.startsWith("message")
+                ? "flag"
+                : ["appeal_changed", "joined"].includes(one.kind) || one.kind.endsWith("_back")
+                  ? "check"
+                  : "info"}
+            />
           {/if}
         </div>
       {/each}
@@ -122,18 +194,52 @@
 </section>
 
 <style>
-  section { max-height: calc(100dvh - var(--top-row-height) - var(--menu-clear)); overflow: auto; scroll-padding: var(--space-3); }
-  .studio a { text-decoration: none; }
-  .studio a :global(.row) { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--space-2); }
-  .told :global(.mark) { width: var(--face-small); height: var(--face-small); }
-  .told :global(.row) { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-2); }
-  .told :global(a.row) { grid-template-columns: auto minmax(0, 1fr) auto; }
-  .told :global(.below) { overflow-wrap: anywhere; font-size: var(--text-sm); }
-  .studio :is(a, .told) :global(.words) { grid-template-columns: minmax(0, 1fr); }
-  .studio a :global(.value) { color: var(--pay-light); font-weight: var(--weight-strong); }
+  section {
+    max-height: calc(100dvh - var(--top-row-height) - var(--menu-clear));
+    overflow: auto;
+    scroll-padding: var(--space-3);
+  }
+  .studio a {
+    text-decoration: none;
+  }
+  .studio a :global(.row) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: var(--space-2);
+  }
+  .told :global(.mark) {
+    width: var(--face-small);
+    height: var(--face-small);
+  }
+  .told :global(.row) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--space-2);
+  }
+  .told :global(a.row) {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .told :global(.below) {
+    overflow-wrap: anywhere;
+    font-size: var(--text-sm);
+  }
+  .studio :is(a, .told) :global(.words) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .studio a :global(.value) {
+    color: var(--pay-light);
+    font-weight: var(--weight-strong);
+  }
   @media (max-width: 37.5rem) {
-    .studio a :global(.row) { grid-template-columns: auto minmax(0, 1fr); }
-    .studio a :global(.value) { grid-column: 2; }
-    .studio :global(.rk-chip) { padding-inline: var(--space-2); font-size: var(--text-sm); }
+    .studio a :global(.row) {
+      grid-template-columns: auto minmax(0, 1fr);
+    }
+    .studio a :global(.value) {
+      grid-column: 2;
+    }
+    .studio :global(.rk-chip) {
+      padding-inline: var(--space-2);
+      font-size: var(--text-sm);
+    }
   }
 </style>

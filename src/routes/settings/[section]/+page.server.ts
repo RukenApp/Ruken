@@ -31,14 +31,21 @@ export const load: PageServerLoad = async ({ locals, params, parent, request, se
   const service = accountsOf(root);
   const settings = await service.settings(viewer.userId, consent, root.placeOf(request).country);
   if (section === "texts" && !settings.ending) redirect(303, "/settings");
-  if (section === "name" && settings.maker && fansOpen(root)) settings.addressNote = pickProfileWords((await parent()).languages).pageEditor.fanLink;
+  if (section === "name" && settings.maker && fansOpen(root))
+    settings.addressNote = pickProfileWords((await parent()).languages).pageEditor.fanLink;
   if (section === "friends") settings.friends = await friendsSee(viewer.userId);
-  if (section === "devices") settings.devices = {
-    sessions: await service.sessions(viewer), computers: await service.computersOf(viewer.userId),
-  };
+  if (section === "devices")
+    settings.devices = {
+      sessions: await service.sessions(viewer),
+      computers: await service.computersOf(viewer.userId),
+    };
   const membership = section === "membership" ? await membershipOf(root).mine(viewer.userId) : undefined;
-  const lastPay = section === "delete" ? await lastPayOf(moneyOn(root), viewer.userId, undefined, undefined, gate(locals.root, "pool")) : null;
-  const chips = section === "feed" && settings.parent === "yes" ? await preferences(viewer, (await parent()).languages) : null;
+  const lastPay =
+    section === "delete"
+      ? await lastPayOf(moneyOn(root), viewer.userId, undefined, undefined, gate(locals.root, "pool"))
+      : null;
+  const chips =
+    section === "feed" && settings.parent === "yes" ? await preferences(viewer, (await parent()).languages) : null;
   const texts = section === "texts" ? await choicesOf(viewer.userId) : null;
   return { settings, section, membership, texts, emails, lastPay, chips };
 };

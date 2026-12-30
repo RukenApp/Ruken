@@ -8,20 +8,33 @@ const noAnswer = { verdict: "unsure", sure: 0, saw: "slow" };
 
 it("reads no check and a shown one as nothing to say, and a check left open as held", () => {
   expect(heldBack(undefined)).toBeNull();
-  expect((["shown", "checking", "held", "refused"] as const).map(state => heldBack({ state, why: "copied" })))
-    .toEqual([null, { state: "held" }, { state: "held" }, { state: "refused", reason: "copied" }]);
+  expect((["shown", "checking", "held", "refused"] as const).map(state => heldBack({ state, why: "copied" }))).toEqual([
+    null,
+    { state: "held" },
+    { state: "held" },
+    { state: "refused", reason: "copied" },
+  ]);
 });
 
 it("has words for every reason a person can give, and reads an unknown one as other", () => {
   expect(Object.keys(staff.held.reasons)).toEqual([...REFUSAL_REASONS]);
-  for (const reasons of [words.checks.pictureReasons, words.checks.linkReasons]) expect(Object.keys(reasons)).toEqual([...REFUSAL_REASONS]);
+  for (const reasons of [words.checks.pictureReasons, words.checks.linkReasons])
+    expect(Object.keys(reasons)).toEqual([...REFUSAL_REASONS]);
   expect(["copied", "seeded", null].map(refusalReason)).toEqual(["copied", "other", "other"]);
 });
 
 it("shows the owner the new picture while it waits, and the old one once it is refused", () => {
   const up = { photo: "/media/old", banner: null };
-  expect(ownPictures(up, { photo: { key: "new", check: { state: "held" } }, banner: { key: "b", check: { state: "refused", reason: "other" } } }))
-    .toEqual({ photo: "/media/new", banner: null, checks: { photo: { state: "held" }, banner: { state: "refused", reason: "other" } } });
+  expect(
+    ownPictures(up, {
+      photo: { key: "new", check: { state: "held" } },
+      banner: { key: "b", check: { state: "refused", reason: "other" } },
+    }),
+  ).toEqual({
+    photo: "/media/new",
+    banner: null,
+    checks: { photo: { state: "held" }, banner: { state: "refused", reason: "other" } },
+  });
   expect(ownPictures(up, { photo: null, banner: null })).toEqual({ ...up, checks: { photo: null, banner: null } });
 });
 
@@ -30,10 +43,27 @@ it("passes on a real answer and reads a throw or a wrong shape as unsure", async
   expect(await askCheck(async () => fine)).toEqual(fine);
   // @ts-expect-error A check that costs money goes through `setAside`, so it doesn't fit here.
   expect(await askCheck(async () => ({ ...fine, costMicros: 12 }))).toEqual(fine);
-  expect(await askCheck(async () => { throw new Error("down"); })).toEqual(noAnswer as Finding);
-  expect(await askCheck(() => { throw new Error("down at once"); })).toEqual(noAnswer as Finding);
-  for (const wrong of [null, {}, { ...fine, verdict: "yes" }, { ...fine, sure: 101 }, { ...fine, sure: 0.5 },
-    { ...fine, saw: undefined }, { ...fine, saw: null }, { ...fine, saw: 7 }, { ...fine, saw: { words: "a" } }]) {
+  expect(
+    await askCheck(async () => {
+      throw new Error("down");
+    }),
+  ).toEqual(noAnswer as Finding);
+  expect(
+    await askCheck(() => {
+      throw new Error("down at once");
+    }),
+  ).toEqual(noAnswer as Finding);
+  for (const wrong of [
+    null,
+    {},
+    { ...fine, verdict: "yes" },
+    { ...fine, sure: 101 },
+    { ...fine, sure: 0.5 },
+    { ...fine, saw: undefined },
+    { ...fine, saw: null },
+    { ...fine, saw: 7 },
+    { ...fine, saw: { words: "a" } },
+  ]) {
     expect(await askCheck(async () => wrong as Finding)).toEqual(noAnswer as Finding);
   }
 });
@@ -52,12 +82,24 @@ it("stops waiting at 5 seconds, ignores the late answer and leaves no timer behi
   const timers = new Map<number, () => void>();
   let next = 0;
   const clock = {
-    setTimeout(run: () => void, ms: number) { expect(ms).toBe(CHECK_BUDGET_MS); timers.set(++next, run); return next; },
-    clearTimeout(id: unknown) { timers.delete(id as number); },
+    setTimeout(run: () => void, ms: number) {
+      expect(ms).toBe(CHECK_BUDGET_MS);
+      timers.set(++next, run);
+      return next;
+    },
+    clearTimeout(id: unknown) {
+      timers.delete(id as number);
+    },
   };
   expect(CHECK_BUDGET_MS).toBe(5_000);
   let late: (found: Finding) => void = () => {};
-  const asked = askCheck(() => new Promise<Finding>(resolve => { late = resolve; }), clock);
+  const asked = askCheck(
+    () =>
+      new Promise<Finding>(resolve => {
+        late = resolve;
+      }),
+    clock,
+  );
   timers.get(1)!();
   late({ verdict: "fine", sure: 97, saw: "" });
   expect(await asked).toEqual(noAnswer as Finding);

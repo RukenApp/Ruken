@@ -4,8 +4,9 @@ import { onGame } from "../../../../games/game-call.server.ts";
 
 export const GET = onGame(async ({ game, event }) => {
   const clips = await clipsOf(event.locals.root, game, clipShape(event.params.shape!)).list();
-  return Response.json({ clips: clips.map(({ position, bytes, held, state, durationMs }) =>
-    ({ position, bytes, held, state, durationMs })) });
+  return Response.json({
+    clips: clips.map(({ position, bytes, held, state, durationMs }) => ({ position, bytes, held, state, durationMs })),
+  });
 });
 
 export const POST = onGame(async ({ event, game, caller }) => {

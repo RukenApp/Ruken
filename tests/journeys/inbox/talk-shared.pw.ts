@@ -6,19 +6,30 @@ import { member } from "./member.ts";
 
 test("a talk sent to a friend lands in their inbox", async ({ page, browser }, info) => {
   const friend = await member(page, info, "873");
-  const author = await browser.newPage({ baseURL: info.project.use.baseURL, viewport: page.viewportSize(),
-    hasTouch: info.project.use.hasTouch, isMobile: info.project.use.isMobile });
+  const author = await browser.newPage({
+    baseURL: info.project.use.baseURL,
+    viewport: page.viewportSize(),
+    hasTouch: info.project.use.hasTouch,
+    isMobile: info.project.use.isMobile,
+  });
   const sender = await member(author, info, "874");
   const { db, userId, posted } = sender;
   try {
-    await db.makerPage.createMany({ data: [userId, friend.userId].map((id, i) => ({
-      userId: id, name: i ? "Lee" : "Dana", handle: "pal-" + id.slice(0, 8), listed: true,
-    })) });
-    await db.makerFollow.createMany({ data: [
-      { followerId: userId, makerId: friend.userId, followedAt: posted.madeAt },
-      { followerId: friend.userId, makerId: userId, followedAt: posted.madeAt },
-    ] });
-    const path = "/g/test-orbit-hop/talks/" + await sender.talk(0);
+    await db.makerPage.createMany({
+      data: [userId, friend.userId].map((id, i) => ({
+        userId: id,
+        name: i ? "Lee" : "Dana",
+        handle: "pal-" + id.slice(0, 8),
+        listed: true,
+      })),
+    });
+    await db.makerFollow.createMany({
+      data: [
+        { followerId: userId, makerId: friend.userId, followedAt: posted.madeAt },
+        { followerId: friend.userId, makerId: userId, followedAt: posted.madeAt },
+      ],
+    });
+    const path = "/g/test-orbit-hop/talks/" + (await sender.talk(0));
     const thread = author.locator("[data-talk-thread]");
     await openApp(author, path);
     await waitForState(thread, "no-replies");
@@ -26,7 +37,9 @@ test("a talk sent to a friend lands in their inbox", async ({ page, browser }, i
     await button("Share").click();
     const card = author.locator("dialog .share");
     await waitForState(card, "nobody");
-    await expect(card.getByText("Pick one friend or more. They'll see it in their inbox.", { exact: true })).toBeVisible();
+    await expect(
+      card.getByText("Pick one friend or more. They'll see it in their inbox.", { exact: true }),
+    ).toBeVisible();
     await expect(card).not.toContainText("Your turn");
     await button("Lee").click();
     await button("Send to Lee").click();

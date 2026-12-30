@@ -8,7 +8,8 @@ export const POST: RequestHandler = async event => {
   const { request, url } = event;
   if (request.headers.get("origin") !== url.origin) return new Response(null, { status: 403, headers: noStore });
   return pressed(event, async ({ userId }, fields) => {
-    const input = texts(fields, "name", "handle"), { root } = event.locals;
+    const input = texts(fields, "name", "handle"),
+      { root } = event.locals;
     if (!input) return null;
     const said = await startStudio(userId, input.name, input.handle, root.looker);
     if ("id" in said) lookSoon(root, said.id);
@@ -21,5 +22,6 @@ export const PUT: RequestHandler = async event => {
   const { request, url } = event;
   if (request.headers.get("origin") !== url.origin) return new Response(null, { status: 403, headers: noStore });
   return pressed(event, ({ userId }, { studio, ...more }) =>
-    (studio === null || typeof studio === "string") && !Object.keys(more).length ? workIn(userId, studio) : null);
+    (studio === null || typeof studio === "string") && !Object.keys(more).length ? workIn(userId, studio) : null,
+  );
 };

@@ -22,13 +22,17 @@ export async function presetConsent(page: Page, consent: "saved" | "unset" | "v1
   const name = "rk_consent";
   if (consent === "unset") return context.clearCookies({ name });
   const url = "http://localhost:4173";
-  if (consent === "saved" && (await context.cookies(url)).some((cookie) => cookie.name === name)) return;
+  if (consent === "saved" && (await context.cookies(url)).some(cookie => cookie.name === name)) return;
   const value = consent === "v1" ? "v1.2026-11-30" : "v2.2026-12-12.00";
   await context.addCookies([{ name, value, url, httpOnly: consent === "v1", sameSite: "Lax" }]);
 }
 
 /** Opens an address of the app and waits until the page says it is ready. */
-export async function openApp(page: Page, path = "/feed", consent: "saved" | "unset" | "v1" | "preserve" = "saved"): Promise<void> {
+export async function openApp(
+  page: Page,
+  path = "/feed",
+  consent: "saved" | "unset" | "v1" | "preserve" = "saved",
+): Promise<void> {
   if (consent !== "preserve") await presetConsent(page, consent);
   await page.goto(path);
   await waitForState(pageRoot(page), "ready");
@@ -39,5 +43,7 @@ export async function openApp(page: Page, path = "/feed", consent: "saved" | "un
  * unless the person has turned on keyboard navigation, and Option-Tab reaches every control.
  */
 export function tabKey(page: Page): string {
-  return page.context().browser()?.browserType().name() === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
+  return page.context().browser()?.browserType().name() === "webkit" && process.platform === "darwin"
+    ? "Alt+Tab"
+    : "Tab";
 }

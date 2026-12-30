@@ -6,8 +6,11 @@ import { systemClock } from "../../lib/clock.ts";
  */
 export const STUDIOS_SINCE: string | null = "2026-12-27";
 /** Whether people can start studios: from the start of that UTC day on. A preview is always open, because nobody real is there. */
-export const studiosOpen = (root: { auth: { production: boolean } }, since: string | null = STUDIOS_SINCE, clock = systemClock) =>
-  !root.auth.production || since !== null && since <= new Date(clock.epochMs()).toISOString().slice(0, 10);
+export const studiosOpen = (
+  root: { auth: { production: boolean } },
+  since: string | null = STUDIOS_SINCE,
+  clock = systemClock,
+) => !root.auth.production || (since !== null && since <= new Date(clock.epochMs()).toISOString().slice(0, 10));
 
 /**
  * The UTC day the live Privacy page first said that a team sees who changed what, with the owner's yes to those lines. While it is null
@@ -15,7 +18,11 @@ export const studiosOpen = (root: { auth: { production: boolean } }, since: stri
  */
 export const EDITORS_SINCE: string | null = "2026-12-28";
 /** Whether an Owner can let someone edit. A preview is always open. */
-export const editorsOpen = (root: { auth: { production: boolean } }, since: string | null = EDITORS_SINCE, clock = systemClock) => studiosOpen(root, since, clock);
+export const editorsOpen = (
+  root: { auth: { production: boolean } },
+  since: string | null = EDITORS_SINCE,
+  clock = systemClock,
+) => studiosOpen(root, since, clock);
 
 /**
  * The UTC day the live Privacy page first said that Ruken keeps a game's history, and keys for helpers, with the owner's yes to those lines.
@@ -23,4 +30,8 @@ export const editorsOpen = (root: { auth: { production: boolean } }, since: stri
  */
 export const HISTORY_SINCE: string | null = "2026-12-28";
 /** Whether a game's history is kept and shown, and helpers can have a key with a role. A preview is always open. */
-export const historyOpen = (root: { auth: { production: boolean } }, since: string | null = HISTORY_SINCE, clock = systemClock) => studiosOpen(root, since, clock);
+export const historyOpen = (
+  root: { auth: { production: boolean } },
+  since: string | null = HISTORY_SINCE,
+  clock = systemClock,
+) => studiosOpen(root, since, clock);

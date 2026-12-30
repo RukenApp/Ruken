@@ -2,7 +2,7 @@ import type { ids } from "../../../params/story.ts";
 import type { MenuLink } from "../frame/menu.ts";
 
 export { ids as newestFirst } from "../../../params/story.ts";
-export type PostId = typeof ids[number];
+export type PostId = (typeof ids)[number];
 
 interface Post {
   /** The day it was written, as 2026-12-20. */

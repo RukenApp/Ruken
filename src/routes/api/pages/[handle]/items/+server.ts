@@ -14,9 +14,11 @@ export const GET: RequestHandler = async ({ locals, params, url, request, getCli
   const raw = url.searchParams.get("offset") ?? "0";
   if (!/^(?:0|[1-9]\d{0,3})$/.test(raw) || Number(raw) > MAX_ITEM_OFFSET) return empty(400);
   const limit = await itemLimit(locals.viewer, getClientAddress, locals.root.auth.secret);
-  if (!limit.allowed) return new Response(null, {
-    status: 429, headers: { ...noStore, "retry-after": String(limit.retryAfterSeconds) },
-  });
+  if (!limit.allowed)
+    return new Response(null, {
+      status: 429,
+      headers: { ...noStore, "retry-after": String(limit.retryAfterSeconds) },
+    });
   const list = await personItems(params.handle, locals.viewer, tab, Number(raw));
   return list ? Response.json(list, { headers: noStore }) : empty(404);
 };

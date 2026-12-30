@@ -57,8 +57,7 @@ describe("checkGameFiles", () => {
   it("refuses a game with no index.html at the top", () => {
     expect(checkGameFiles([file("main.js")], null)).toEqual({
       ok: false,
-      problem:
-        "We couldn't find an index.html at the top of that folder. Ruken starts a game from index.html.",
+      problem: "We couldn't find an index.html at the top of that folder. Ruken starts a game from index.html.",
     });
   });
 
@@ -89,14 +88,13 @@ describe("checkGameFiles", () => {
     ];
     expect(checkGameFiles(files, INDEX)).toEqual({
       ok: false,
-      problem:
-        "a-link is a link to another file. Ruken copies real files only. Replace it with the file itself.",
+      problem: "a-link is a link to another file. Ruken copies real files only. Replace it with the file itself.",
     });
   });
 
   it.each(["../x.js", "a//b.js", "a\\b.js", "a%2fb.js", "x/./y.js", "a".repeat(301)])(
     "refuses the file name %j that Ruken cannot serve",
-    (path) => {
+    path => {
       expect(checkGameFiles([...tiny, file(path)], INDEX)).toEqual({
         ok: false,
         problem: `One of your files has a name Ruken can't use: ${path}. Rename it and try again.`,
@@ -125,12 +123,19 @@ describe("checkGameFiles", () => {
 
   it("takes Unreal's engine, which is one big file, and still refuses one over its own limit", () => {
     const engine = "Moss/Binaries/Wasm/Moss-Wasm-Shipping.wasm";
-    const build = (size: number, path = engine) => checkGameFiles([...tiny, file(path, size), file("Moss/Content/Paks/Moss-Wasm.ucas", 58_000_000)], INDEX);
+    const build = (size: number, path = engine) =>
+      checkGameFiles([...tiny, file(path, size), file("Moss/Content/Paks/Moss-Wasm.ucas", 58_000_000)], INDEX);
     expect(MAX_UNREAL_FILE_BYTES).toBe(200_000_000);
     expect(build(140_000_000)).toMatchObject({ ok: true, totalBytes: 198_000_600 });
-    expect(build(200_000_001)).toEqual({ ok: false, problem: `${engine} is 201 MB. The biggest single file Ruken takes is 200 MB.` });
+    expect(build(200_000_001)).toEqual({
+      ok: false,
+      problem: `${engine} is 201 MB. The biggest single file Ruken takes is 200 MB.`,
+    });
     // A big file of any other game stays too big.
-    expect(build(140_000_000, "game.wasm")).toEqual({ ok: false, problem: "game.wasm is 140 MB. The biggest single file Ruken takes is 50 MB." });
+    expect(build(140_000_000, "game.wasm")).toEqual({
+      ok: false,
+      problem: "game.wasm is 140 MB. The biggest single file Ruken takes is 50 MB.",
+    });
   });
 
   it("refuses a game that is too big in all", () => {
@@ -182,10 +187,25 @@ describe("isMissingIndexHtml", () => {
 });
 
 describe("why a game's files were refused, read later by someone else", () => {
-  const theirs = { ...words, questions: { ...words.questions, noPull: "zz none" }, gameFiles: { ...words.gameFiles, noFolder: "zz no folder", noIndex: "zz no index",
-    ...Object.fromEntries((["link", "lfs", "name", "count", "size", "total", "slash"] as const).map(which => [which, (...said: string[]) => ["zz", which, ...said].join("|")])) } };
+  const theirs = {
+    ...words,
+    questions: { ...words.questions, noPull: "zz none" },
+    gameFiles: {
+      ...words.gameFiles,
+      noFolder: "zz no folder",
+      noIndex: "zz no index",
+      ...Object.fromEntries(
+        (["link", "lfs", "name", "count", "size", "total", "slash"] as const).map(which => [
+          which,
+          (...said: string[]) => ["zz", which, ...said].join("|"),
+        ]),
+      ),
+    },
+  };
   beforeAll(() => addWords({ "./maker/de.ts": theirs }));
-  afterAll(() => { languages.delete("de"); });
+  afterAll(() => {
+    languages.delete("de");
+  });
 
   it.each([
     [[], null, "zz no folder"],
@@ -198,7 +218,8 @@ describe("why a game's files were refused, read later by someone else", () => {
     [Array.from({ length: 30 }, (_, n) => file(n + ".js", 40_000_000)), INDEX, "zz|total|1.200 MB|500 MB"],
     [tiny, '<script src="/js/main.js"></script>', "zz|slash|/js/main.js"],
   ])("is kept in English, and said in their language", (entries, index, said) => {
-    const english = check(entries, index), german = answering({ language: "de" }, () => check(entries, index));
+    const english = check(entries, index),
+      german = answering({ language: "de" }, () => check(entries, index));
     if (english.ok || german.ok) throw new Error("It was taken");
     expect(german).toEqual({ ok: false, problem: said, kept: english.problem });
     expect(answering({ language: "de" }, () => refusalFor(english.problem))).toBe(said);
@@ -206,6 +227,8 @@ describe("why a game's files were refused, read later by someone else", () => {
   });
 
   it("says a game has no files yet, and leaves a sentence it doesn't know", () => {
-    expect(answering({ language: "de" }, () => [words.questions.noPull, "An older sentence."].map(refusalFor))).toEqual(["zz none", "An older sentence."]);
+    expect(answering({ language: "de" }, () => [words.questions.noPull, "An older sentence."].map(refusalFor))).toEqual(
+      ["zz none", "An older sentence."],
+    );
   });
 });

@@ -28,7 +28,14 @@ it("only an @ and a Slice 3 handle can reach the maker route", () => {
 
 it("keeps parsed HTTPS addresses and rejects credentials, short hosts and oversized input", () => {
   expect(cleanLinkUrl(" HTTPS://EXAMPLE.ORG/a b ")).toBe("https://example.org/a%20b");
-  for (const url of ["http://a.b", "https://x@y.test", "https://a:b@c.d", "https://localhost", "data:,", "https://a.b/" + "é".repeat(90)])
+  for (const url of [
+    "http://a.b",
+    "https://x@y.test",
+    "https://a:b@c.d",
+    "https://localhost",
+    "data:,",
+    "https://a.b/" + "é".repeat(90),
+  ])
     expect(cleanLinkUrl(url)).toBeNull();
   const url = "https://example.org/";
   for (const title of [" ", "a".repeat(61)]) expect(linkProblem({ title, url })).toBeTruthy();
@@ -42,8 +49,18 @@ it("keeps parsed HTTPS addresses and rejects credentials, short hosts and oversi
 });
 
 it("recognizes ten sites at host boundaries and has their paths", () => {
-  const hosts = ["youtube.com", "twitch.tv", "discord.gg", "x.com", "bsky.app", "instagram.com", "tiktok.com",
-    "steamcommunity.com", "pixel.itch.io", "github.com"];
+  const hosts = [
+    "youtube.com",
+    "twitch.tv",
+    "discord.gg",
+    "x.com",
+    "bsky.app",
+    "instagram.com",
+    "tiktok.com",
+    "steamcommunity.com",
+    "pixel.itch.io",
+    "github.com",
+  ];
   expect(Object.keys(icons)).toEqual(hosts.map(host => socialSiteOf("https://" + host) ?? ""));
   expect(socialSiteOf("https://notyoutube.com")).toBeNull();
   expect(socialSiteOf("https://github.com.example")).toBeNull();
@@ -64,14 +81,21 @@ it("keeps all five displayed colour pairs readable for every offered theme", () 
   expect(themes()).toHaveLength(135);
   for (const { id } of themes()) {
     const { text, bg, card, soft, main } = pageLook(id)!;
-    for (const [ink, ground] of [[text, bg], [text, card], [soft, bg], [soft, card], [bg, main]] as const)
+    for (const [ink, ground] of [
+      [text, bg],
+      [text, card],
+      [soft, bg],
+      [soft, card],
+      [bg, main],
+    ] as const)
       expect(contrast(ink, ground), `Theme ${id}: ${ink} on ${ground}`).toBeGreaterThanOrEqual(4.5);
   }
 });
 
 it("checks all three signatures, key shape and the five MB boundary", () => {
   for (const [contentType, data] of [
-    ["image/jpeg", [255, 216, 255]], ["image/png", [137, 80, 78, 71, 13, 10, 26, 10]],
+    ["image/jpeg", [255, 216, 255]],
+    ["image/png", [137, 80, 78, 71, 13, 10, 26, 10]],
     ["image/webp", [82, 73, 70, 70, 0, 0, 0, 0, 87, 69, 66, 80]],
   ] as const) {
     const bytes = new Uint8Array(PHOTO_MAX_BYTES + 1);

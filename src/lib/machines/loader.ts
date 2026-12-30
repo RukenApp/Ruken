@@ -39,7 +39,7 @@ export function startLoad(fetch: () => Promise<Found>, clock: Clock = realClock,
       machine.send(event);
     };
     fetch().then(
-      (found) => settle(found === "some" ? "loaded" : "nothing"),
+      found => settle(found === "some" ? "loaded" : "nothing"),
       () => settle("failed"),
     );
   }

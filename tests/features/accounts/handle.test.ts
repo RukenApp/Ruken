@@ -4,7 +4,19 @@ import { RESERVED_HANDLES as pageList } from "../../../src/features/profiles/han
 
 it("keeps one list of reserved addresses for accounts and maker pages", () => {
   expect(pageList).toBe(RESERVED_HANDLES);
-  for (const name of ["staff", "people", "held", "how-we-choose", "for-makers", "how-makers-are-paid", "makers", "news", "press", "decide", "how-we-decide"])
+  for (const name of [
+    "staff",
+    "people",
+    "held",
+    "how-we-choose",
+    "for-makers",
+    "how-makers-are-paid",
+    "makers",
+    "news",
+    "press",
+    "decide",
+    "how-we-decide",
+  ])
     expect(RESERVED_HANDLES.has(name), name).toBe(true);
 });
 

@@ -28,10 +28,13 @@
     const slug = data.fans;
     fans = undefined;
     if (!slug || revealed) return;
-    const controller = new AbortController(), { signal } = controller;
+    const controller = new AbortController(),
+      { signal } = controller;
     void fetch(resolve("/api/games/[slug]/fan-clips", { slug }), { signal })
-      .then(response => response.ok ? response.json() : null)
-      .then(tile => { if (!signal.aborted && tile) fans = tile; })
+      .then(response => (response.ok ? response.json() : null))
+      .then(tile => {
+        if (!signal.aborted && tile) fans = tile;
+      })
       .catch(() => {});
     return () => controller.abort();
   });
@@ -53,29 +56,61 @@
     const { name, slug, signedIn, maker } = game;
     const { handle, own } = actions;
     const commands = pageCommands("/g/" + slug, signedIn, copy.failed);
-    const follow = handle && !own ? commands.toggle("follow", actions.following,
-      (id, on) => followMaker(handle, id, on), copy.unfollowed(maker)) : undefined;
-    const bell = !own ? commands.toggle("updates", actions.updates,
-      (id, on) => followGame(slug, id, on), copy.stopped(name), copy.updates(name)) : undefined;
-    const wish = commands.toggle("wishlist", actions.wishlisted,
-      (id, on) => wishlist(slug, id, on), copy.removed, copy.wishlist(name));
-    const repost = commands.toggle("repost", actions.reposted,
-      (id, on) => mark(slug, "repost", id, on), pickGamePageWords(words.locale).unreposted);
+    const follow =
+      handle && !own
+        ? commands.toggle("follow", actions.following, (id, on) => followMaker(handle, id, on), copy.unfollowed(maker))
+        : undefined;
+    const bell = !own
+      ? commands.toggle(
+          "updates",
+          actions.updates,
+          (id, on) => followGame(slug, id, on),
+          copy.stopped(name),
+          copy.updates(name),
+        )
+      : undefined;
+    const wish = commands.toggle(
+      "wishlist",
+      actions.wishlisted,
+      (id, on) => wishlist(slug, id, on),
+      copy.removed,
+      copy.wishlist(name),
+    );
+    const repost = commands.toggle(
+      "repost",
+      actions.reposted,
+      (id, on) => mark(slug, "repost", id, on),
+      pickGamePageWords(words.locale).unreposted,
+    );
     const loadHelp = () => import("../../../features/gethelp/gethelp.browser.ts");
     let card = $state<ReturnType<typeof loadHelp>>();
     let signing = $state(false);
     let opened = $state<string>();
     function help() {
-      if (!signedIn) { signing = true; return; }
+      if (!signedIn) {
+        signing = true;
+        return;
+      }
       const thread = opened ?? data.openHelpThreadId;
       if (thread) visit("/inbox/help/" + thread);
       else card = loadHelp();
     }
     return {
-      commands, follow, bell, wish, repost, help,
-      get signing() { return signing; }, dismiss: () => signing = false,
-      get card() { return card; }, close: () => card = undefined,
-      sent: (id: string) => opened = id,
+      commands,
+      follow,
+      bell,
+      wish,
+      repost,
+      help,
+      get signing() {
+        return signing;
+      },
+      dismiss: () => (signing = false),
+      get card() {
+        return card;
+      },
+      close: () => (card = undefined),
+      sent: (id: string) => (opened = id),
     };
   });
   const loadSend = () => import("../../../features/sends/sends.browser.ts");
@@ -117,7 +152,7 @@
   const revealed = $derived(!preparing && !!navigation.revealed);
   let feed: FeedScreen | undefined = $state();
   export const snapshot = {
-    capture: () => revealed ? feed?.capture() : undefined,
+    capture: () => (revealed ? feed?.capture() : undefined),
     restore: (saved?: ReturnType<FeedScreen["capture"]>) => {
       if (saved) feed?.restore(saved);
     },
@@ -155,7 +190,8 @@
     // resolving the route, just before a shallow goto can take over navigation.
     function prepare(state: typeof page.state, replace = false) {
       return goto(path, {
-        shallow: true, replace,
+        shallow: true,
+        replace,
         get state() {
           if (preparing !== pending) throw new Error("Game navigation cancelled");
           writing = pending;
@@ -164,18 +200,21 @@
         },
       });
     }
-    const pending: Promise<boolean> = match(path).then(async matched => {
-      if (!matched || preparing !== pending) return;
-      await prepare({ revealed: true }, true);
-      // Kit says when it is written, unless a press overtook it: leave the way to that press, and this page on screen.
-      if (!written) return "leaving";
-      if (preparing === pending) await prepare({ shared: true });
-    }).catch(() => undefined).then(leaving => {
-      // Back can still use Fresh after a failed lookup, unless we left the game.
-      if (leaving || preparing !== pending) return false;
-      preparing = undefined;
-      return true;
-    });
+    const pending: Promise<boolean> = match(path)
+      .then(async matched => {
+        if (!matched || preparing !== pending) return;
+        await prepare({ revealed: true }, true);
+        // Kit says when it is written, unless a press overtook it: leave the way to that press, and this page on screen.
+        if (!written) return "leaving";
+        if (preparing === pending) await prepare({ shared: true });
+      })
+      .catch(() => undefined)
+      .then(leaving => {
+        // Back can still use Fresh after a failed lookup, unless we left the game.
+        if (leaving || preparing !== pending) return false;
+        preparing = undefined;
+        return true;
+      });
     preparing = pending;
   });
   $effect(() => {
@@ -189,6 +228,7 @@
     return () => clearInterval(timer);
   });
 </script>
+
 {#snippet store()}<StoreSlot go={visit} />{/snippet}
 {#if data.editor && data.game.state === "ready"}
   {#key data.game.slug}
@@ -197,73 +237,124 @@
     {/await}
   {/key}
 {:else}
-{#if data.first}
-  <div hidden={!revealed} inert={!revealed}>
-    {#key data.first}<FeedScreen bind:this={feed} data={{ first: data.first, unseenLabel: data.unseenLabel }} tab="fresh" covered={!revealed} />{/key}
-  </div>
-{/if}
-{#if !revealed || !data.first}
-  {#key data.game.state === "ready" ? data.game.slug : data.game.state}
-    <GamePageScreen game={data.game} store={data.storeTile ? store : undefined} {by} result={data.result} ondismiss={dismissResult} onback={back} {visit}
-      {now} own={data.actions?.own} handle={data.actions?.handle} staff={data.staff} asking={actions?.commands.asking || !!actions?.card || actions?.signing}
-      following={actions?.follow?.on} followState={actions?.follow?.phase} onfollow={actions?.follow?.tap}
-      updates={actions?.bell?.on} updatesState={actions?.bell?.phase} onupdates={actions?.bell?.tap}
-      wishlisted={actions?.wish.on} wishlistState={actions?.wish.phase} onwishlist={actions?.wish.tap}
-      reposted={actions?.repost.on} repostState={actions?.repost.phase} onrepost={actions?.repost.tap}
-      onshare={() => sharing = loadSend()}
-      badge={look?.badge} picked={look?.action === "play"} soon={data.soon}>
-      {#snippet help()}
-        {#if data.game.state === "ready" && actions && !data.actions?.own && (!data.noHelp || data.openHelpThreadId)}
-          {@const game = data.game}
-          {@const controls = actions}
-          <Button variant="quiet" onclick={controls.help}>{pickGamePageWords(words.locale).help(game.maker)}</Button>
-          {#if controls.signing}
-            {@const next = "?next=" + encodeURIComponent("/g/" + game.slug)}
-            <SignInAskCard open onclose={controls.dismiss} onsignin={() => visit("/sign-in" + next)}
-              onmake={() => visit("/sign-up" + next)} />
-          {:else if controls.card}
-            {#await controls.card then { HelpCard }}
-              <HelpCard maker={game.maker} slug={game.slug} aiChecks={data.aiChecksHelp} onclose={controls.close} onsent={controls.sent}
-                onthread={id => visit("/inbox/help/" + id)} />
+  {#if data.first}
+    <div hidden={!revealed} inert={!revealed}>
+      {#key data.first}<FeedScreen
+          bind:this={feed}
+          data={{ first: data.first, unseenLabel: data.unseenLabel }}
+          tab="fresh"
+          covered={!revealed}
+        />{/key}
+    </div>
+  {/if}
+  {#if !revealed || !data.first}
+    {#key data.game.state === "ready" ? data.game.slug : data.game.state}
+      <GamePageScreen
+        game={data.game}
+        store={data.storeTile ? store : undefined}
+        {by}
+        result={data.result}
+        ondismiss={dismissResult}
+        onback={back}
+        {visit}
+        {now}
+        own={data.actions?.own}
+        handle={data.actions?.handle}
+        staff={data.staff}
+        asking={actions?.commands.asking || !!actions?.card || actions?.signing}
+        following={actions?.follow?.on}
+        followState={actions?.follow?.phase}
+        onfollow={actions?.follow?.tap}
+        updates={actions?.bell?.on}
+        updatesState={actions?.bell?.phase}
+        onupdates={actions?.bell?.tap}
+        wishlisted={actions?.wish.on}
+        wishlistState={actions?.wish.phase}
+        onwishlist={actions?.wish.tap}
+        reposted={actions?.repost.on}
+        repostState={actions?.repost.phase}
+        onrepost={actions?.repost.tap}
+        onshare={() => (sharing = loadSend())}
+        badge={look?.badge}
+        picked={look?.action === "play"}
+        soon={data.soon}
+      >
+        {#snippet help()}
+          {#if data.game.state === "ready" && actions && !data.actions?.own && (!data.noHelp || data.openHelpThreadId)}
+            {@const game = data.game}
+            {@const controls = actions}
+            <Button variant="quiet" onclick={controls.help}>{pickGamePageWords(words.locale).help(game.maker)}</Button>
+            {#if controls.signing}
+              {@const next = "?next=" + encodeURIComponent("/g/" + game.slug)}
+              <SignInAskCard
+                open
+                onclose={controls.dismiss}
+                onsignin={() => visit("/sign-in" + next)}
+                onmake={() => visit("/sign-up" + next)}
+              />
+            {:else if controls.card}
+              {#await controls.card then { HelpCard }}
+                <HelpCard
+                  maker={game.maker}
+                  slug={game.slug}
+                  aiChecks={data.aiChecksHelp}
+                  onclose={controls.close}
+                  onsent={controls.sent}
+                  onthread={id => visit("/inbox/help/" + id)}
+                />
+              {:catch}
+                <Card open look="solid" title={words.list.didntLoad} onclose={controls.close}>
+                  <Button onclick={controls.help}>{words.common.tryAgain}</Button>
+                </Card>
+              {/await}
+            {/if}
+          {/if}
+        {/snippet}
+        {#snippet feedback()}{#if actions}<PageFeedback commands={actions.commands} />{/if}{/snippet}
+        {#snippet reviews()}<ReviewsSlot go={visit} />{/snippet}
+        {#snippet fansSlot()}
+          {#if fans}
+            {@const tile = fans}
+            {#await loadFanTile() then FanTile}
+              <div class="fans">
+                <FanTile
+                  fans={tile}
+                  {visit}
+                  languages={data.languages}
+                  poster={data.game.state === "ready" ? data.game.media[0]?.poster : undefined}
+                />
+              </div>
+            {:catch}<!-- The rest of the page stays usable. -->{/await}
+          {/if}
+        {/snippet}
+        {#snippet talks()}<TalksSlot go={visit} />{/snippet}
+        {#snippet sendCard(onclose, onsignin)}
+          {#if sharing && data.game.state === "ready"}
+            {@const game = data.game}
+            {@const link = page.url.origin + "/g/" + game.slug}
+            {#await sharing then { SendCard }}
+              <SendCard
+                game={game.slug}
+                name={game.name}
+                signedIn={game.signedIn}
+                {link}
+                {onclose}
+                {onsignin}
+                onway={key => shareVia(key, words.feed.message(game.name), link)}
+              />
             {:catch}
-              <Card open look="solid" title={words.list.didntLoad} onclose={controls.close}>
-                <Button onclick={controls.help}>{words.common.tryAgain}</Button>
+              <Card open look="solid" title={words.list.didntLoad} {onclose}>
+                <Button onclick={() => (sharing = loadSend())}>{words.common.tryAgain}</Button>
               </Card>
             {/await}
           {/if}
-        {/if}
-      {/snippet}
-      {#snippet feedback()}{#if actions}<PageFeedback commands={actions.commands} />{/if}{/snippet}
-      {#snippet reviews()}<ReviewsSlot go={visit} />{/snippet}
-      {#snippet fansSlot()}
-        {#if fans}
-          {@const tile = fans}
-          {#await loadFanTile() then FanTile}
-            <div class="fans"><FanTile fans={tile} {visit} languages={data.languages} poster={data.game.state === "ready" ? data.game.media[0]?.poster : undefined} /></div>
-          {:catch}<!-- The rest of the page stays usable. -->{/await}
-        {/if}
-      {/snippet}
-      {#snippet talks()}<TalksSlot go={visit} />{/snippet}
-      {#snippet sendCard(onclose, onsignin)}
-        {#if sharing && data.game.state === "ready"}
-          {@const game = data.game}
-          {@const link = page.url.origin + "/g/" + game.slug}
-          {#await sharing then { SendCard }}
-            <SendCard game={game.slug} name={game.name} signedIn={game.signedIn} {link} {onclose} {onsignin}
-              onway={key => shareVia(key, words.feed.message(game.name), link)} />
-          {:catch}
-            <Card open look="solid" title={words.list.didntLoad} {onclose}>
-              <Button onclick={() => sharing = loadSend()}>{words.common.tryAgain}</Button>
-            </Card>
-          {/await}
-        {/if}
-      {/snippet}
-      {#snippet notes(onplay)}
-        {#if look && data.game.state === "ready"}
-          <PlaytestNotes bind:look game={data.game} soon={data.soon} {tried} onseen={readTry} {onplay} {visit} />
-        {/if}
-      {/snippet}
-    </GamePageScreen>
-  {/key}
-{/if}
+        {/snippet}
+        {#snippet notes(onplay)}
+          {#if look && data.game.state === "ready"}
+            <PlaytestNotes bind:look game={data.game} soon={data.soon} {tried} onseen={readTry} {onplay} {visit} />
+          {/if}
+        {/snippet}
+      </GamePageScreen>
+    {/key}
+  {/if}
 {/if}

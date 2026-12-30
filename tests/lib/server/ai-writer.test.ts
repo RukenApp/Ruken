@@ -20,7 +20,7 @@ it("the fake answers each seeded question the same way each time, at no cost", a
     expect((first as { looked: string[] }).looked.length).toBeGreaterThan(0);
     // A caller that changes its answer changes nobody else's.
     (first as { looked: string[] }).looked.length = 0;
-    expect((await fake.write(ask) as { looked: string[] }).looked.length).toBeGreaterThan(0);
+    expect(((await fake.write(ask)) as { looked: string[] }).looked.length).toBeGreaterThan(0);
   }
 });
 

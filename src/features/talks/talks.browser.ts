@@ -10,12 +10,22 @@ export { default as TalkThread } from "./TalkThread.svelte";
 export { default as TalkForm } from "./TalkForm.svelte";
 export { default as ReplyBox } from "./ReplyBox.svelte";
 type Post = {
-  id: string; madeAt: Date | string; changedAt: Date | string; likeCount: number;
-  hidden: Hidden | false; liked: boolean; mine: boolean; writer: { name: string; maker: boolean };
+  id: string;
+  madeAt: Date | string;
+  changedAt: Date | string;
+  likeCount: number;
+  hidden: Hidden | false;
+  liked: boolean;
+  mine: boolean;
+  writer: { name: string; maker: boolean };
 };
 type Topic = Post & {
-  title: string; body: string | null; pinnedAt: Date | string | null; closedAt: Date | string | null;
-  replyCount: number; lastReplyAt: Date | string | null;
+  title: string;
+  body: string | null;
+  pinnedAt: Date | string | null;
+  closedAt: Date | string | null;
+  replyCount: number;
+  lastReplyAt: Date | string | null;
 };
 export type List = { talks: Topic[]; next: string | null; total: number };
 export type Thread = Topic & { game: { name: string; slug: string } };

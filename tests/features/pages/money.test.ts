@@ -12,7 +12,12 @@ it("adds each example up to the amount its heading names", () => {
   expect(sum(membership)).toBe(named(w.membership.example));
   expect(sum(played)).toBe(named(w.member.example));
   expect(w.member.example).toContain(`for ${sum(hours)} hours`);
-  for (const [labels, cents] of [[w.extra.parts, extra], [w.membership.parts, membership], [w.member.games, played]] as const) expect(labels).toHaveLength(cents.length);
+  for (const [labels, cents] of [
+    [w.extra.parts, extra],
+    [w.membership.parts, membership],
+    [w.member.games, played],
+  ] as const)
+    expect(labels).toHaveLength(cents.length);
 });
 
 it("gives makers 70% of an extra and half of a membership, shared by hours", () => {
@@ -30,7 +35,9 @@ it("names no amount that rests on a payment fee, and says what hasn't started", 
   expect(w.extra.today).toBe("Extras aren't open yet.");
   expect(w.membership.today).toBe("Memberships start at launch.");
   // The top is the first screen, so it must be true today by itself.
-  expect(w.intro).toStartWith("Nobody pays yet: Ruken is free until launch. From launch, you keep 70% of every extra you sell,");
+  expect(w.intro).toStartWith(
+    "Nobody pays yet: Ruken is free until launch. From launch, you keep 70% of every extra you sell,",
+  );
   expect(w.member.own).toBe("Ruken's own games take nothing from the makers' pool.");
   expect(w.when.line).toStartWith("From launch");
 });

@@ -5,11 +5,15 @@ import { earnedPerExtra, editable, storeClosed } from "../../studio.server.ts";
 import type { PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async event => {
-  const game = await editable(event), { slug, name } = game;
+  const game = await editable(event),
+    { slug, name } = game;
   const page = { menu: false, slug, name };
   try {
     const extras = await withReasons(game, await makingExtras(event.locals.root.files, game).list());
-    const [closed, yours] = await Promise.all([storeClosed(event.locals, game), earnedPerExtra(event.locals, game, extras)]);
+    const [closed, yours] = await Promise.all([
+      storeClosed(event.locals, game),
+      earnedPerExtra(event.locals, game, extras),
+    ]);
     return { ...page, extras, yours, closed };
   } catch (cause) {
     captureException(cause);

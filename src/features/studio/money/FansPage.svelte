@@ -17,14 +17,25 @@
   import "../studio.css";
   import { together } from "../../../lib/words/together.ts";
 
-  let { fans, origin, paid = false, sample }: {
-    fans: Fans; /** Where Ruken is, as the link starts. */ origin: string; /** Someone can be paid by now. */ paid?: boolean;
+  let {
+    fans,
+    origin,
+    paid = false,
+    sample,
+  }: {
+    fans: Fans;
+    /** Where Ruken is, as the link starts. */ origin: string;
+    /** Someone can be paid by now. */ paid?: boolean;
     /** For the catalogue. */ sample?: { sharing?: boolean };
   } = $props();
-  const { locale } = getWords(), words = pickMoneyWords(locale), { fans: w } = words, f = moneyFormat(locale);
+  const { locale } = getWords(),
+    words = pickMoneyWords(locale),
+    { fans: w } = words,
+    f = moneyFormat(locale);
   let sharing = $state(untrack(() => !!sample?.sharing));
 
-  const link = $derived(fans.handle && origin + "/join/@" + fans.handle), newest = $derived(fans.months[0]);
+  const link = $derived(fans.handle && origin + "/join/@" + fans.handle),
+    newest = $derived(fans.months[0]);
 </script>
 
 <RoomTop href={HOME} label={words.title} say={words.back} />
@@ -41,7 +52,14 @@
         <h2>{w.link}</h2>
         <p class="address">{w.address(fans.handle)}</p>
         <div><CopyButton text={link} /></div>
-        <Button wide onclick={() => { sharing = true; }}><Icon name="share" size="small" />{w.share}</Button>
+        <Button
+          wide
+          onclick={() => {
+            sharing = true;
+          }}
+        >
+          <Icon name="share" size="small" />{w.share}
+        </Button>
       </div>
     </div>
     {#if !fans.count}<div class="panel"><EmptyState icon="you" title={w.none} line={w.noneLine} /></div>{/if}
@@ -51,7 +69,11 @@
   {#if fans.count}
     <div class="panel group" data-brought>
       <h2>{w.brought}</h2>
-      <p><span class="hint">{w.count(fans.count)} · {w.from}</span>{#if newest}<br /><strong>{w.inMonth(f.price(newest.cents), f.monthYear(newest.month))}</strong>{/if}</p>
+      <p>
+        <span class="hint">{w.count(fans.count)} · {w.from}</span>{#if newest}<br /><strong>
+            {w.inMonth(f.price(newest.cents), f.monthYear(newest.month))}
+          </strong>{/if}
+      </p>
       {#if fans.ended}
         <p><span class="hint">{w.ended(fans.ended)}</span><br /><strong>{w.count(fans.count - fans.ended)}</strong></p>
       {:else if fans.ends}
@@ -61,7 +83,11 @@
     {#if fans.months.length > 1}
       <div class="panel group" data-months>
         <h2>{w.months}</h2>
-        <ul>{#each fans.months as made (made.month)}<li class="row"><span>{f.monthYear(made.month)}</span><strong>{f.price(made.cents)}</strong></li>{/each}</ul>
+        <ul>
+          {#each fans.months as made (made.month)}<li class="row">
+              <span>{f.monthYear(made.month)}</span><strong>{f.price(made.cents)}</strong>
+            </li>{/each}
+        </ul>
       </div>
     {/if}
   {/if}
@@ -69,18 +95,48 @@
 </section>
 
 {#if sharing && link}
-  <ShareCard open name={w.shareName} {link} linkAlone onclose={() => { sharing = false; }} onway={key => shareVia(key, w.message(fans.studio), link)} />
+  <ShareCard
+    open
+    name={w.shareName}
+    {link}
+    linkAlone
+    onclose={() => {
+      sharing = false;
+    }}
+    onway={key => shareVia(key, w.message(fans.studio), link)}
+  />
 {/if}
 
 <style>
-  .link { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); }
-  .qr { display: none; }
-  .address { font-weight: var(--weight-strong); }
-  strong { font-variant-numeric: tabular-nums; }
-  ul { display: grid; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
+  .link {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-5);
+  }
+  .qr {
+    display: none;
+  }
+  .address {
+    font-weight: var(--weight-strong);
+  }
+  strong {
+    font-variant-numeric: tabular-nums;
+  }
+  ul {
+    display: grid;
+    gap: var(--space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
   /* The code is for another phone's camera, so it is only where there is room to hold one up to it. */
   @media (min-width: 43.75rem) and (min-height: 31.3125rem) {
-    .link { grid-template-columns: auto minmax(0, 1fr); align-items: center; }
-    .qr { display: block; }
+    .link {
+      grid-template-columns: auto minmax(0, 1fr);
+      align-items: center;
+    }
+    .qr {
+      display: block;
+    }
   }
 </style>

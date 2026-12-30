@@ -9,7 +9,9 @@ import { waitForState } from "../support/wait.ts";
 const report = "/api/pages/test-pixel/report";
 const origin = "http://localhost:4173";
 
-test("a maker page shows the photo, game tiles, links, and social icons in its theme and counts a link tap", async ({ page }, info) => {
+test("a maker page shows the photo, game tiles, links, and social icons in its theme and counts a link tap", async ({
+  page,
+}, info) => {
   await plugInPad(page);
   await openApp(page, "/@test-pixel");
   const screen = page.locator("[data-maker-page]");
@@ -19,13 +21,21 @@ test("a maker page shows the photo, game tiles, links, and social icons in its t
   await expect(screen.locator('a[href="/g/test-soon"]')).toHaveCount(0);
   await expect(screen.getByRole("img", { name: "Test Maker Pixel" })).toHaveJSProperty("complete", true);
   await expect(screen.getByText("Small games for short breaks.")).toBeVisible();
-  await expect(screen.getByRole("link", { name: "Test Orbit Hop", exact: true })).toHaveAttribute("href", "/g/test-orbit-hop");
+  await expect(screen.getByRole("link", { name: "Test Orbit Hop", exact: true })).toHaveAttribute(
+    "href",
+    "/g/test-orbit-hop",
+  );
   await expect(screen.getByRole("link", { name: "Test Night" })).toHaveCount(0);
   await expect(screen.getByRole("link", { name: "My website" })).toHaveAttribute("href", "/out/seed-link-link");
   await expect(screen.getByRole("navigation", { name: "Elsewhere" }).locator("svg path")).toHaveCount(1);
   expect(await layoutProblems(page)).toEqual([]);
   // Back, Search where the rail doesn't have it, Share, then More.
-  for (const name of ["Back", ...await screen.locator("main").getByRole("button", { name: "Search" }).isVisible() ? ["Search"] : [], "Share this page", "More"]) {
+  for (const name of [
+    "Back",
+    ...((await screen.locator("main").getByRole("button", { name: "Search" }).isVisible()) ? ["Search"] : []),
+    "Share this page",
+    "More",
+  ]) {
     await page.keyboard.press(tabKey(page));
     await expect(screen.locator("main").getByRole("button", { name, exact: true })).toBeFocused();
   }
@@ -41,16 +51,32 @@ test("a maker page shows the photo, game tiles, links, and social icons in its t
   const { db } = accountFixture(page, info, "674");
   const handle = "maker-" + crypto.randomUUID().slice(0, 8);
   const photoKey = "photos/" + crypto.randomUUID().replaceAll("-", "").slice(0, 16) + ".jpg";
-  const maker = await db.user.create({ data: {
-    name: "Fern", email: handle + "@example.test", adultOn: new Date("2000-01-01"),
-    makerPage: { create: { name: "Fern", handle, photoKey, themeId: 2, oneLine: "A tiny studio",
-      links: { create: [
-        { title: "Star Quest", url: "https://store.steampowered.com/app/1", position: 0, kind: "game_elsewhere" },
-        { title: "Studio", url: "https://github.com/example", position: 1, kind: "social" },
-      ] } } },
-  } });
+  const maker = await db.user.create({
+    data: {
+      name: "Fern",
+      email: handle + "@example.test",
+      adultOn: new Date("2000-01-01"),
+      makerPage: {
+        create: {
+          name: "Fern",
+          handle,
+          photoKey,
+          themeId: 2,
+          oneLine: "A tiny studio",
+          links: {
+            create: [
+              { title: "Star Quest", url: "https://store.steampowered.com/app/1", position: 0, kind: "game_elsewhere" },
+              { title: "Studio", url: "https://github.com/example", position: 1, kind: "social" },
+            ],
+          },
+        },
+      },
+    },
+  });
   try {
-    await page.route("**/media/" + photoKey, route => route.fulfill({ path: "src/stories/clips/ladder/maker-photo.jpg" }));
+    await page.route("**/media/" + photoKey, route =>
+      route.fulfill({ path: "src/stories/clips/ladder/maker-photo.jpg" }),
+    );
     await openApp(page, "/@" + handle);
     await expect(screen.locator(".page")).toHaveCSS("background-color", "rgb(249, 157, 27)");
     await expect(screen.getByRole("img", { name: "Fern" })).toBeVisible();
@@ -96,7 +122,9 @@ test("a member reports a page, changes the report, and takes it back", async ({ 
     await expect(page.locator('a[href="/g/test-soon"]')).toHaveCount(0);
     for (const method of ["POST", "DELETE"]) {
       expect((await page.request.fetch(report, { method })).status()).toBe(403);
-      expect((await page.request.fetch(report, { method, headers: { origin: "https://example.org" } })).status()).toBe(403);
+      expect((await page.request.fetch(report, { method, headers: { origin: "https://example.org" } })).status()).toBe(
+        403,
+      );
     }
     for (const data of [{ reason: "ads" }, { reason: "other", note: "a".repeat(501) }])
       expect((await page.request.post(report, { headers: { origin }, data })).status()).toBe(400);
@@ -138,10 +166,14 @@ test("a member reports a page, changes the report, and takes it back", async ({ 
     expect(await (await page.request.get(report)).json()).toBeNull();
 
     const delayed = Promise.withResolvers<void>();
-    await page.route(report, async route => {
-      await delayed.promise;
-      await route.fulfill({ status: 503 });
-    }, { times: 1 });
+    await page.route(
+      report,
+      async route => {
+        await delayed.promise;
+        await route.fulfill({ status: 503 });
+      },
+      { times: 1 },
+    );
     await open();
     await waitForState(sheet, "loading");
     await button("Close").click();

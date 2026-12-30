@@ -27,8 +27,12 @@ function rankerOf(root: Root): Ranker | null {
     },
     async notes(request) {
       const answer = await rpc.notes(request);
-      if (!answer || typeof answer !== "object" || Array.isArray(answer) ||
-        !Object.values(answer).every((note) => note === null || note === "few-plays" || note === "few-taps"))
+      if (
+        !answer ||
+        typeof answer !== "object" ||
+        Array.isArray(answer) ||
+        !Object.values(answer).every(note => note === null || note === "few-plays" || note === "few-taps")
+      )
         throw new InvalidRankerAnswer("Invalid ranker notes");
       return answer as Record<string, FeedNote>;
     },
@@ -44,7 +48,14 @@ function rankerOf(root: Root): Ranker | null {
 /** `reader`: whose browser gets the files of fan clips. A page that has no posts needs none. */
 export function feedOf(root: Root & Parameters<typeof playingNow>[0], reader?: FileReader) {
   return createFeedService({
-    ...feedRepository(systemClock, () => pulseOpen(root)), hasUnseen, yourTurn, followedAmong, followedMakerIds, marksOf, friendLikesOf, markCounts,
+    ...feedRepository(systemClock, () => pulseOpen(root)),
+    hasUnseen,
+    yourTurn,
+    followedAmong,
+    followedMakerIds,
+    marksOf,
+    friendLikesOf,
+    markCounts,
     playingNow: () => playingNow(root),
     posts: feedPosts(root, reader, systemClock),
     reportPosts: captureException,
@@ -52,7 +63,7 @@ export function feedOf(root: Root & Parameters<typeof playingNow>[0], reader?: F
     media,
     logMissing: true,
     privateRanker: () => rankerOf(root),
-    windowDays: () => readFeedPublic(root.feedPublic, (line) => console.warn(line)).windowDays,
+    windowDays: () => readFeedPublic(root.feedPublic, line => console.warn(line)).windowDays,
   });
 }
 

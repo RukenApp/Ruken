@@ -34,7 +34,7 @@ export function parseRange(header: string | null, size: number): ByteRange | "no
 /** Whether an `If-None-Match` header names the file's etag (weak or strong), or `*`. */
 export function matchesEtag(header: string | null, etag: string): boolean {
   if (header === null) return false;
-  return header.split(",").some((candidate) => {
+  return header.split(",").some(candidate => {
     const value = candidate.trim();
     return value === "*" || value === etag || value === `W/${etag}`;
   });

@@ -16,8 +16,12 @@ const FINE = 1_000_000_000n;
 /** The weight of money nobody's play can move. No game's id is empty. */
 const CARRY = "";
 
-export const byText = (a: string, b: string) => a < b ? -1 : a > b ? 1 : 0;
-export const sum = (amounts: Iterable<bigint>) => { let all = 0n; for (const amount of amounts) all += amount; return all; };
+export const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+export const sum = (amounts: Iterable<bigint>) => {
+  let all = 0n;
+  for (const amount of amounts) all += amount;
+  return all;
+};
 const add = (to: Map<string, bigint>, key: string, amount: bigint) => to.set(key, (to.get(key) ?? 0n) + amount);
 
 export interface Hours {
@@ -74,26 +78,38 @@ export const cameBackOf = (earlier: readonly { poolCents: bigint; backAtStart: b
  * Shares one month's pool. The fans', the games' and what carries always add up to the pool. `each` is told every amount that goes to a
  * game, in billionths of a cent, and whose own payments it was: null for the money that goes by everyone's hours.
  */
-export function sharePool({ poolCents, payments, play, carriedCents, cameBackCents, leftOut }: PoolMonth, each?: (gameId: string, userId: string | null, weight: bigint) => void): PoolShares {
-  if (cameBackCents < 0n || payments.some(({ cents }) => cents < 0n)) throw new RangeError("Money that reached the pool can't be below zero");
-  if (new Set(payments.map(({ id }) => id)).size < payments.length) throw new RangeError("A payment is in the pool twice");
-  if ([...play, ...payments.flatMap(({ longPlay }) => longPlay ?? [])].some(({ seconds }) => !Number.isSafeInteger(seconds) || seconds < 0))
+export function sharePool(
+  { poolCents, payments, play, carriedCents, cameBackCents, leftOut }: PoolMonth,
+  each?: (gameId: string, userId: string | null, weight: bigint) => void,
+): PoolShares {
+  if (cameBackCents < 0n || payments.some(({ cents }) => cents < 0n))
+    throw new RangeError("Money that reached the pool can't be below zero");
+  if (new Set(payments.map(({ id }) => id)).size < payments.length)
+    throw new RangeError("A payment is in the pool twice");
+  if (
+    [...play, ...payments.flatMap(({ longPlay }) => longPlay ?? [])].some(
+      ({ seconds }) => !Number.isSafeInteger(seconds) || seconds < 0,
+    )
+  )
     throw new RangeError("Play is counted in whole seconds");
 
   /** The hours in some rows, by game. A game that doesn't count takes its hours with it. */
   function hoursOf(rows: readonly Hours[]) {
     const hours = new Map<string, bigint>();
-    for (const { gameId, seconds } of rows) if (seconds > 0 && !leftOut.has(gameId)) add(hours, gameId, BigInt(seconds));
+    for (const { gameId, seconds } of rows)
+      if (seconds > 0 && !leftOut.has(gameId)) add(hours, gameId, BigInt(seconds));
     return hours;
   }
 
-  const weights = new Map<string, bigint>(), everyone = hoursOf(play), seconds = new Map(everyone);
+  const weights = new Map<string, bigint>(),
+    everyone = hoursOf(play),
+    seconds = new Map(everyone);
   for (const gameId of everyone.keys()) weights.set(gameId, 0n);
   /** Lets an amount of someone's follow some hours. False when there are none. */
   function follow(amount: bigint, hours: ReadonlyMap<string, bigint>, whose: string | null) {
     const all = sum(hours.values());
     for (const [gameId, played] of hours) {
-      const weight = amount * played / all;
+      const weight = (amount * played) / all;
       add(weights, gameId, weight);
       each?.(gameId, whose, weight);
     }
@@ -101,11 +117,16 @@ export function sharePool({ poolCents, payments, play, carriedCents, cameBackCen
   }
 
   let loose = ((carriedCents > 0n ? carriedCents : 0n) + cameBackCents) * FINE;
-  const fanParts = new Map<string, bigint>(), own = new Map<string, bigint>();
+  const fanParts = new Map<string, bigint>(),
+    own = new Map<string, bigint>();
   for (const { id, userId, cents, broughtBy, fanPercent, longPlay } of payments) {
-    const fan = broughtBy === null ? 0n : partOf(cents, fanPercent), rest = (cents - fan) * FINE;
+    const fan = broughtBy === null ? 0n : partOf(cents, fanPercent),
+      rest = (cents - fan) * FINE;
     if (fan) fanParts.set(id, fan);
-    if (!longPlay) { add(own, userId, rest); continue; }
+    if (!longPlay) {
+      add(own, userId, rest);
+      continue;
+    }
     const hours = hoursOf(longPlay);
     for (const [gameId, played] of hours) add(seconds, gameId, played);
     if (!follow(rest, hours, userId)) loose += rest;
@@ -115,20 +136,28 @@ export function sharePool({ poolCents, payments, play, carriedCents, cameBackCen
   for (const [userId, rest] of own) if (!follow(rest, hoursOf(playOf.get(userId) ?? []), userId)) loose += rest;
   if (!follow(loose, everyone, null)) weights.set(CARRY, loose);
 
-  const pool = poolCents > 0n ? poolCents : 0n, wanted = sum(fanParts.values());
+  const pool = poolCents > 0n ? poolCents : 0n,
+    wanted = sum(fanParts.values());
   const fans = wanted > pool ? shareOut(pool, fanParts) : fanParts;
   const left = pool - sum(fans.values());
   const shares = left && sum(weights.values()) ? shareOut(left, weights) : new Map([[CARRY, left]]);
 
   return {
-    fans: payments.flatMap(({ id, userId, broughtBy, rules }) => {
-      const cents = fans.get(id) ?? 0n;
-      return broughtBy !== null && cents ? [{ paymentId: id, userId, makerUserId: broughtBy, cents, rules }] : [];
-    }).sort((a, b) => byText(a.paymentId, b.paymentId)),
-    games: [...seconds].map(([gameId, played]) => ({
-      gameId, seconds: Number(played), weight: weights.get(gameId) ?? 0n, cents: shares.get(gameId) ?? 0n,
-    })).sort((a, b) => byText(a.gameId, b.gameId)),
-    carryCents: poolCents > 0n ? shares.get(CARRY) ?? 0n : poolCents,
+    fans: payments
+      .flatMap(({ id, userId, broughtBy, rules }) => {
+        const cents = fans.get(id) ?? 0n;
+        return broughtBy !== null && cents ? [{ paymentId: id, userId, makerUserId: broughtBy, cents, rules }] : [];
+      })
+      .sort((a, b) => byText(a.paymentId, b.paymentId)),
+    games: [...seconds]
+      .map(([gameId, played]) => ({
+        gameId,
+        seconds: Number(played),
+        weight: weights.get(gameId) ?? 0n,
+        cents: shares.get(gameId) ?? 0n,
+      }))
+      .sort((a, b) => byText(a.gameId, b.gameId)),
+    carryCents: poolCents > 0n ? (shares.get(CARRY) ?? 0n) : poolCents,
   };
 }
 
@@ -157,7 +186,15 @@ export interface StudioMonth {
 
 export interface MonthFacts {
   /** The month's sales, as they were posted. */
-  sales: readonly { makerUserId: string; gameId: string; cents: bigint; taxCents: bigint; feeCents: bigint; rukenCents: bigint; rules: number }[];
+  sales: readonly {
+    makerUserId: string;
+    gameId: string;
+    cents: bigint;
+    taxCents: bigint;
+    feeCents: bigint;
+    rukenCents: bigint;
+    rules: number;
+  }[];
   /** The games' shares of the pool, each with its maker. */
   pool: readonly { makerUserId: string; gameId: string; seconds: number; cents: bigint }[];
   fans: readonly { makerUserId: string; userId: string; cents: bigint; rules: number }[];
@@ -166,31 +203,55 @@ export interface MonthFacts {
 }
 
 /** Only a fix is about another month, and every fix says which. */
-type OtherLine = { makerUserId: string; refId: string; cents: bigint; gameId?: string; says?: string }
-  & ({ kind: "fix"; aboutPeriod: Month } | { kind: Exclude<keyof typeof OTHERS, "fix">; aboutPeriod?: undefined });
+type OtherLine = { makerUserId: string; refId: string; cents: bigint; gameId?: string; says?: string } & (
+  { kind: "fix"; aboutPeriod: Month } | { kind: Exclude<keyof typeof OTHERS, "fix">; aboutPeriod?: undefined }
+);
 
 /** The key each other line starts with, in the order a statement has them. */
 const OTHERS = { fan_back: "fan-back", dispute: "dispute", dispute_back: "dispute-back", fix: "fix" } as const;
 
 /** What each studio with any line this month made, by the maker's id. A studio's lines add up to what it is shared out. */
 export function studioTotals({ sales, pool, fans, others }: MonthFacts): StudioMonth[] {
-  const lineOf = Map.groupBy(others, ({ makerUserId }) => makerUserId), poolOf = Map.groupBy(pool.filter(({ cents }) => cents), ({ makerUserId }) => makerUserId);
-  const salesOf = Map.groupBy(sales, ({ makerUserId }) => makerUserId), fansOf = Map.groupBy(fans, ({ makerUserId }) => makerUserId);
+  const lineOf = Map.groupBy(others, ({ makerUserId }) => makerUserId),
+    poolOf = Map.groupBy(
+      pool.filter(({ cents }) => cents),
+      ({ makerUserId }) => makerUserId,
+    );
+  const salesOf = Map.groupBy(sales, ({ makerUserId }) => makerUserId),
+    fansOf = Map.groupBy(fans, ({ makerUserId }) => makerUserId);
   const makers = new Set([salesOf, poolOf, fansOf, lineOf].flatMap(rows => [...rows.keys()]));
 
   return [...makers].sort(byText).map(makerUserId => {
-    const sold = salesOf.get(makerUserId) ?? [], brought = fansOf.get(makerUserId) ?? [];
-    const lines: MoneyLine[] = [...Map.groupBy(sold, ({ gameId }) => gameId)].sort(([a], [b]) => byText(a, b)).flatMap(([gameId, rows]) => [
-      { key: `sales:${gameId}`, gameId, cents: sum(rows.map(({ cents }) => cents)), sales: rows.length },
-      { key: `fees:${gameId}`, gameId, cents: -sum(rows.map(({ taxCents, feeCents }) => taxCents + feeCents)) },
-      { key: `ruken:${gameId}`, gameId, cents: -sum(rows.map(({ rukenCents }) => rukenCents)) },
-    ]);
-    for (const { gameId, seconds, cents } of (poolOf.get(makerUserId) ?? []).toSorted((a, b) => byText(a.gameId, b.gameId)))
+    const sold = salesOf.get(makerUserId) ?? [],
+      brought = fansOf.get(makerUserId) ?? [];
+    const lines: MoneyLine[] = [...Map.groupBy(sold, ({ gameId }) => gameId)]
+      .sort(([a], [b]) => byText(a, b))
+      .flatMap(([gameId, rows]) => [
+        { key: `sales:${gameId}`, gameId, cents: sum(rows.map(({ cents }) => cents)), sales: rows.length },
+        { key: `fees:${gameId}`, gameId, cents: -sum(rows.map(({ taxCents, feeCents }) => taxCents + feeCents)) },
+        { key: `ruken:${gameId}`, gameId, cents: -sum(rows.map(({ rukenCents }) => rukenCents)) },
+      ]);
+    for (const { gameId, seconds, cents } of (poolOf.get(makerUserId) ?? []).toSorted((a, b) =>
+      byText(a.gameId, b.gameId),
+    ))
       lines.push({ key: `pool:${gameId}`, gameId, cents, seconds });
-    if (brought.length) lines.push({ key: "fans", cents: sum(brought.map(({ cents }) => cents)), fans: new Set(brought.map(({ userId }) => userId)).size });
+    if (brought.length)
+      lines.push({
+        key: "fans",
+        cents: sum(brought.map(({ cents }) => cents)),
+        fans: new Set(brought.map(({ userId }) => userId)).size,
+      });
     for (const kind of Object.keys(OTHERS) as (keyof typeof OTHERS)[])
-      for (const { refId, cents, gameId, says, aboutPeriod } of (lineOf.get(makerUserId) ?? []).filter(line => line.kind === kind).sort((a, b) => byText(a.refId, b.refId)))
-        lines.push({ key: `${OTHERS[kind]}:${refId}`, cents, ...(gameId && { gameId }), ...(says && { says }), ...(aboutPeriod && { aboutPeriod }) });
+      for (const { refId, cents, gameId, says, aboutPeriod } of (lineOf.get(makerUserId) ?? [])
+        .filter(line => line.kind === kind)
+        .sort((a, b) => byText(a.refId, b.refId)))
+        lines.push({
+          key: `${OTHERS[kind]}:${refId}`,
+          cents,
+          ...(gameId && { gameId }),
+          ...(says && { says }),
+          ...(aboutPeriod && { aboutPeriod }),
+        });
     return { makerUserId, lines, rules: new Set([...sold, ...brought].map(({ rules }) => rules)) };
   });
 }
@@ -206,11 +267,16 @@ export interface StatementDocument {
 }
 
 /** A bank or a wallet, by its end. */
-export interface WayEnd { kind: "bank" | "usdc"; last4: string }
+export interface WayEnd {
+  kind: "bank" | "usdc";
+  last4: string;
+}
 /** All that the others in a split are told of what is in the way of someone's pay. */
 export type Waits = "no-way" | "waits" | null;
 /** The rows about shares, with that for each person in each studio, in the order they are in. */
-export type SharesWaiting = Pick<SharesOnMoney, "asks"> & { studios: (SharesOnMoney["studios"][number] & Pick<StudioMoney, "waits">)[] };
+export type SharesWaiting = Pick<SharesOnMoney, "asks"> & {
+  studios: (SharesOnMoney["studios"][number] & Pick<StudioMoney, "waits">)[];
+};
 
 /** What someone is paid, as only they see it. */
 export interface OwnPay {
@@ -247,7 +313,14 @@ export interface StudioMoney {
   open: { month: Month; cents: number; final: Day | null }[];
   /** All of this year's statements together, when the reader may see every one of them. */
   year: { cents: number; upTo: Month } | null;
-  statements: { id: string; month: Month; cents: number; /** `part`: some of it is held, or was let go and hasn't gone out. `fake`: some went back to the pool. */ mine: "paid" | "waits" | "part" | "fake" | "final"; paidOn: Day | null }[];
+  statements: {
+    id: string;
+    month: Month;
+    cents: number;
+    /** `part`: some of it is held, or was let go and hasn't gone out. `fake`: some went back to the pool. */ mine:
+      "paid" | "waits" | "part" | "fake" | "final";
+    paidOn: Day | null;
+  }[];
   /** None for someone who shares it no more. */
   shares: SharesOnMoney["studios"][number] | null;
   /** One for each of the people in `shares`, in their order. Null too for someone an open ask would add. */
@@ -291,7 +364,16 @@ export interface StatementPage {
   mayAsk: boolean;
   questions: LineQuestion[];
   /** `key` is what a question calls this part. `way` and `mine` are only the reader's own. `waits`: something is in the way of their pay. `part`: some of their part is held, or was let go and hasn't gone out. */
-  people: { key: string; name: string | null; you: boolean; percent: number; cents: number; way: WayEnd | null; mine: "waits" | "part" | null; waits: Waits }[];
+  people: {
+    key: string;
+    name: string | null;
+    you: boolean;
+    percent: number;
+    cents: number;
+    way: WayEnd | null;
+    mine: "waits" | "part" | null;
+    waits: Waits;
+  }[];
 }
 
 /** Cents as plain JSON has them. */
@@ -301,15 +383,25 @@ export function plain(cents: bigint): number {
 }
 
 /** One studio's statement. The people's cents add up to the lines', and a total below zero comes off what each earns later. */
-export function statementOf({ makerUserId, lines, rules }: StudioMonth, month: Month, shares: readonly Share[], rows = RULES): StatementDocument {
-  if (shares.reduce((all, { percent }) => all + percent, 0) !== 100) throw new RangeError("A studio's shares must add up to 100");
-  const total = sum(lines.map(({ cents }) => cents)), now = rulesFor(month, rows).number;
+export function statementOf(
+  { makerUserId, lines, rules }: StudioMonth,
+  month: Month,
+  shares: readonly Share[],
+  rows = RULES,
+): StatementDocument {
+  if (shares.reduce((all, { percent }) => all + percent, 0) !== 100)
+    throw new RangeError("A studio's shares must add up to 100");
+  const total = sum(lines.map(({ cents }) => cents)),
+    now = rulesFor(month, rows).number;
   const parts = shareOut(total, new Map(shares.map(({ userId, percent }) => [userId, BigInt(percent)])));
   return {
-    month, makerUserId, cents: plain(total),
+    month,
+    makerUserId,
+    cents: plain(total),
     lines: lines.map(line => ({ ...line, cents: plain(line.cents) })),
     people: shares.map(({ userId, percent }) => ({ userId, percent, cents: plain(parts.get(userId)!) })),
-    rates: rows.filter(({ number }) => number === now || rules.has(number))
+    rates: rows
+      .filter(({ number }) => number === now || rules.has(number))
       .map(({ number, extraPercent, poolPercent, fanPercent }) => ({ number, extraPercent, poolPercent, fanPercent })),
   };
 }

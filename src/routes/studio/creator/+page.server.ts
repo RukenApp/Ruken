@@ -6,7 +6,8 @@ import type { PageServerLoad } from "./$types";
 
 /** Even with the gates shut, someone with a clip or channel can still remove it. */
 export const load: PageServerLoad = async event => {
-  const { locals, cookies } = event, { root } = locals;
+  const { locals, cookies } = event,
+    { root } = locals;
   if (!locals.viewer && !studioOpen(root)) {
     event.setHeaders({ "cache-control": "private, no-store" });
     error(404);

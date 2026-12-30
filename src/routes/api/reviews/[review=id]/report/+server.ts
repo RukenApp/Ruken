@@ -9,7 +9,13 @@ export const PUT: RequestHandler = async ({ request, url, locals, params }) => {
   if (!viewer) return empty(401);
   if (!match(params.review)) return empty(404);
   return command(request, readPostReport, (id, input) =>
-    reviewRepository().save(viewer, id, { kind: "report-review", reviewId: params.review, post: "review", report: input }));
+    reviewRepository().save(viewer, id, {
+      kind: "report-review",
+      reviewId: params.review,
+      post: "review",
+      report: input,
+    }),
+  );
 };
 
 export const DELETE: RequestHandler = async ({ request, url, locals, params }) => {
@@ -18,5 +24,11 @@ export const DELETE: RequestHandler = async ({ request, url, locals, params }) =
   if (!viewer) return empty(401);
   if (!match(params.review)) return empty(404);
   return keyed(request, id =>
-    reviewRepository().save(viewer, id, { kind: "report-review", reviewId: params.review, post: "review", report: null }));
+    reviewRepository().save(viewer, id, {
+      kind: "report-review",
+      reviewId: params.review,
+      post: "review",
+      report: null,
+    }),
+  );
 };

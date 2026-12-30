@@ -61,7 +61,12 @@ export function addMonths(day: string, months: number): string {
 
 /** "Friday, November 27": a decision day's own date in its own zone, for the words people read. */
 export function dayWords(day: string): string {
-  return new Intl.DateTimeFormat(asked() === "en" ? "en-US" : asked(), { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" }).format(utcOf(day));
+  return new Intl.DateTimeFormat(asked() === "en" ? "en-US" : asked(), {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+    timeZone: "UTC",
+  }).format(utcOf(day));
 }
 
 /** How far `zone` is ahead of UTC at an instant, in milliseconds. */
@@ -76,15 +81,8 @@ function offsetAt(instant: number, zone: string): number {
     minute: "numeric",
     second: "numeric",
   }).formatToParts(new Date(instant));
-  const get = (type: string): number => Number(shown.find((part) => part.type === type)?.value);
-  const asUtc = Date.UTC(
-    get("year"),
-    get("month") - 1,
-    get("day"),
-    get("hour"),
-    get("minute"),
-    get("second"),
-  );
+  const get = (type: string): number => Number(shown.find(part => part.type === type)?.value);
+  const asUtc = Date.UTC(get("year"), get("month") - 1, get("day"), get("hour"), get("minute"), get("second"));
   return asUtc - Math.floor(instant / 1000) * 1000;
 }
 
@@ -143,10 +141,7 @@ export function seatsOn(day: string, s: DecisionSchedule = decisionSchedule): nu
  * 12:00 goes out the next week. Null while the schedule is off. Whether that day has already gone out is for the caller
  * to know.
  */
-export function nextDecisionDay(
-  after: Date,
-  s: DecisionSchedule = decisionSchedule,
-): DecisionDayMoment | null {
+export function nextDecisionDay(after: Date, s: DecisionSchedule = decisionSchedule): DecisionDayMoment | null {
   if (s.firstDay === null) return null;
   let day = firstDecisionDayOnOrAfter(dayInZone(after, s.zone), s);
   if (day < s.firstDay) day = s.firstDay;

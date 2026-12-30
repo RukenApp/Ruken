@@ -5,7 +5,10 @@ import { words as email } from "../../src/lib/words/email/en.ts";
 import { words as invites } from "../../src/lib/words/invites/en.ts";
 import { storyHasSettled, storyPath } from "./support/story.ts";
 
-const PHONE = [360, 640] as const, SIDEWAYS = [844, 390] as const, SHORT = [667, 330] as const, COMPUTER = [1440, 900] as const;
+const PHONE = [360, 640] as const,
+  SIDEWAYS = [844, 390] as const,
+  SHORT = [667, 330] as const,
+  COMPUTER = [1440, 900] as const;
 async function open(page: Page, story: string, [width, height]: readonly [number, number] = COMPUTER) {
   await page.setViewportSize({ width, height });
   await page.goto(storyPath(story));
@@ -35,13 +38,19 @@ test("the invite goes with the code, and not before it", async ({ page }) => {
   await page.route("**/api/accounts/getting-in", route => {
     const body = route.request().postDataJSON() as Record<string, unknown>;
     sent.push(body);
-    return route.fulfill({ json: body.step === "code" ? { outcome: "verified", adult: true, waits: false } : { outcome: "sent" } });
+    return route.fulfill({
+      json: body.step === "code" ? { outcome: "verified", adult: true, waits: false } : { outcome: "sent" },
+    });
   });
   await open(page, sheet + "signup-invited");
   // Email comes first here: it surely arrives.
   await card(page).getByLabel(words.field.email).and(page.locator("input")).fill("dana@example.com");
   await card(page).locator('input[autocomplete="new-password"]').fill("eight123");
-  for (const [label, choice] of [[words.field.month, "March"], [words.field.day, "14"], [words.field.year, "1990"]] as const) {
+  for (const [label, choice] of [
+    [words.field.month, "March"],
+    [words.field.day, "14"],
+    [words.field.year, "1990"],
+  ] as const) {
     await card(page).getByRole("button", { name: label, exact: true }).click();
     await page.getByRole("searchbox").fill(choice);
     await page.locator(".choice").filter({ hasText: choice }).first().click();
@@ -53,7 +62,9 @@ test("the invite goes with the code, and not before it", async ({ page }) => {
   expect(sent.at(-1)).toMatchObject({ code: "481927", invite: "aB3_-aB3_-aB3_-aB3_-aB" });
 });
 
-test("a card that asks someone to sign in offers the wait list, and to someone on it nothing they can't do", async ({ page }) => {
+test("a card that asks someone to sign in offers the wait list, and to someone on it nothing they can't do", async ({
+  page,
+}) => {
   await open(page, "cards-shared-cards--sign-in-ask-card-private-beta");
   await expect(card(page).getByRole("button", { name: invites.join })).toBeVisible();
   await expect(card(page).getByText(words.signInAsk.make)).toHaveCount(0);
@@ -63,7 +74,9 @@ test("a card that asks someone to sign in offers the wait list, and to someone o
   await expect(card(page).getByRole("button", { name: words.common.signIn, exact: true })).toHaveCount(0);
 });
 
-test("the opening screen and both tops of a public page say Private beta, and only while it is on", async ({ page }) => {
+test("the opening screen and both tops of a public page say Private beta, and only while it is on", async ({
+  page,
+}) => {
   const label = page.getByText(invites.beta, { exact: true });
   await open(page, "pages-pages--opening-screen-private-beta", PHONE);
   await expect(label).toBeVisible();

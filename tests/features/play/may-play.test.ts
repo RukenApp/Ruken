@@ -21,23 +21,17 @@ describe("playBasis", () => {
   // Design 6: a free game, staff and a maker's own game never count for pay, so a member's play of a free game must
   // not be recorded as a member's.
   it("never records a member's play of a free game as a member's", () => {
-    expect(playBasis({ game: { ...game, freeToPlay: true }, viewer: { ...viewer, isMember: true } })).toBe(
-      "free_game",
-    );
+    expect(playBasis({ game: { ...game, freeToPlay: true }, viewer: { ...viewer, isMember: true } })).toBe("free_game");
   });
 
   it("records staff as staff, and a maker on their own game as that, member or not", () => {
     expect(playBasis({ game, viewer: { ...viewer, isStaff: true, isMember: true } })).toBe("staff");
     expect(playBasis({ game, viewer: { userId: "maker", isStaff: true, isMember: true } })).toBe("own_game");
-    expect(playBasis({ game, viewer: { userId: "maker", isStaff: false, isMember: false } })).toBe(
-      "own_game",
-    );
+    expect(playBasis({ game, viewer: { userId: "maker", isStaff: false, isMember: false } })).toBe("own_game");
   });
 
   it("puts staff before a free game: of the reasons that hold, the first of the four wins", () => {
-    expect(playBasis({ game: { ...game, freeToPlay: true }, viewer: { ...viewer, isStaff: true } })).toBe(
-      "staff",
-    );
+    expect(playBasis({ game: { ...game, freeToPlay: true }, viewer: { ...viewer, isStaff: true } })).toBe("staff");
   });
 
   it("treats a maker as a stranger on someone else's game", () => {
@@ -75,14 +69,26 @@ describe("deviceOf", () => {
 
 describe("mayPlay", () => {
   const live: PlayGame = {
-    ...game, state: "live", releasedAt: null, id: "game", publicId: "aaaaaaaaaa", livePullId: "p1", ageRating: "age_7", connectHosts: [],
+    ...game,
+    state: "live",
+    releasedAt: null,
+    id: "game",
+    publicId: "aaaaaaaaaa",
+    livePullId: "p1",
+    ageRating: "age_7",
+    connectHosts: [],
   };
   const adult = { ...viewer, ageBand: "adult", ageVerified: false } as const;
   const rated = { ...live, ageRating: "age_18" } as const;
   const teen = { ...adult, ageBand: "under18" } as const;
 
   it("hides missing, unpublished and unrated games before asking anyone to sign in", () => {
-    for (const unavailable of [null, { ...live, state: "draft" }, { ...live, livePullId: null }, { ...live, ageRating: null }])
+    for (const unavailable of [
+      null,
+      { ...live, state: "draft" },
+      { ...live, livePullId: null },
+      { ...live, ageRating: null },
+    ])
       expect(mayPlay(unavailable, null)).toEqual({ refused: "missing" });
   });
   it("hides 18+ even from teen staff, and hides 16+ only from younger teens", () => {
@@ -95,28 +101,49 @@ describe("mayPlay", () => {
     expect(mayPlay({ ...live, freeToPlay: true }, null)).toEqual({ refused: "sign-in" });
   });
   it("keeps a future game private to staff and its maker until the exact release time", () => {
-    const future = { ...live, releasedAt: new Date(1000), freeToPlay: true, testPullId: "new", waitingHosts: ["test.example"] };
+    const future = {
+      ...live,
+      releasedAt: new Date(1000),
+      freeToPlay: true,
+      testPullId: "new",
+      waitingHosts: ["test.example"],
+    };
     for (const viewer of [null, adult, { ...adult, isMember: true }])
       expect(mayPlay(future, viewer, new Date(999))).toEqual({ refused: "not-out" });
     expect(mayPlay(future, { ...adult, isStaff: true }, new Date(999))).toMatchObject({ basis: "staff", pullId: "p1" });
     expect(mayPlay(future, { ...adult, userId: "maker" }, new Date(999))).toMatchObject({
-      basis: "own_game", pullId: "new", game: { connectHosts: ["test.example"] },
+      basis: "own_game",
+      pullId: "new",
+      game: { connectHosts: ["test.example"] },
     });
     expect(mayPlay(future, adult, new Date(1000))).toMatchObject({ basis: "free_game", pullId: "p1" });
   });
   it("gives the files nobody checked yet to a studio's Owners and who can edit, and the ones that passed to the rest of its team", () => {
-    const on = (role: "owner" | "edit" | "numbers") => ({ teams: [{ id: "maker", name: "Pixel Fern", handle: "fern", role, working: true }] });
+    const on = (role: "owner" | "edit" | "numbers") => ({
+      teams: [{ id: "maker", name: "Pixel Fern", handle: "fern", role, working: true }],
+    });
     const update = { ...live, testPullId: "new", waitingHosts: ["test.example"] };
-    for (const role of ["owner", "edit"] as const) expect(mayPlay(update, { ...adult, ...on(role) })).toMatchObject({ basis: "own_game", pullId: "new" });
+    for (const role of ["owner", "edit"] as const)
+      expect(mayPlay(update, { ...adult, ...on(role) })).toMatchObject({ basis: "own_game", pullId: "new" });
     // What they play never counts for pay either.
-    for (const looker of [{ ...adult, ...on("numbers") }, { ...teen, ...on("numbers") }]) {
+    for (const looker of [
+      { ...adult, ...on("numbers") },
+      { ...teen, ...on("numbers") },
+    ]) {
       expect(mayPlay(update, looker)).toMatchObject({ basis: "own_game", pullId: "p1" });
       // Not by a playtester's try either.
-      expect(mayPlay(update, { ...looker, isPlaytester: true, tries: true })).toMatchObject({ basis: "own_game", pullId: "p1" });
-      for (const state of ["draft", "sent_back", "checking"]) expect(mayPlay({ ...update, state, livePullId: null }, looker)).toEqual({ refused: "missing" });
+      expect(mayPlay(update, { ...looker, isPlaytester: true, tries: true })).toMatchObject({
+        basis: "own_game",
+        pullId: "p1",
+      });
+      for (const state of ["draft", "sent_back", "checking"])
+        expect(mayPlay({ ...update, state, livePullId: null }, looker)).toEqual({ refused: "missing" });
       // The feed offers them Play before it comes out, so it opens, with the files that passed.
-      for (const isStaff of [false, true]) for (const isPlaytester of [false, true])
-        expect(mayPlay({ ...update, releasedAt: new Date(1000) }, { ...looker, isStaff, isPlaytester }, new Date(999))).toMatchObject({ basis: "own_game", pullId: "p1" });
+      for (const isStaff of [false, true])
+        for (const isPlaytester of [false, true])
+          expect(
+            mayPlay({ ...update, releasedAt: new Date(1000) }, { ...looker, isStaff, isPlaytester }, new Date(999)),
+          ).toMatchObject({ basis: "own_game", pullId: "p1" });
     }
     expect(mayPlay({ ...update, ageRating: "age_18" }, { ...teen, ...on("numbers") })).toEqual({ refused: "missing" });
   });

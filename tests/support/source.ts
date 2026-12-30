@@ -4,7 +4,7 @@ import { join } from "node:path/posix";
 import ts from "typescript";
 
 export function files(dir: string, extensions = /\.(ts|svelte)$/): string[] {
-  return readdirSync(dir).flatMap((name) => {
+  return readdirSync(dir).flatMap(name => {
     const path = join(dir, name);
     if (path === "src/lib/server/generated") return [];
     return statSync(path).isDirectory() ? files(path, extensions) : extensions.test(name) ? [path] : [];
@@ -43,9 +43,13 @@ export function imports(path: string, source?: string): string[] {
 
 function importsIn(path: string, source: string): string[] {
   if (!path.endsWith(".svelte")) return loads(path, source);
-  const scripts = [...source.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)].flatMap(([, script]) => loads(path, script!));
+  const scripts = [...source.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)].flatMap(([, script]) =>
+    loads(path, script!),
+  );
   // The markup can import too, in an {#await}.
-  const written = source.matchAll(/import\s*["']([^"']+)["']|(?:import|export)[^"']*?from\s+["']([^"']+)["']|import\s*\(\s*(?:["'`]([^"'`]+)["'`])?/g);
+  const written = source.matchAll(
+    /import\s*["']([^"']+)["']|(?:import|export)[^"']*?from\s+["']([^"']+)["']|import\s*\(\s*(?:["'`]([^"'`]+)["'`])?/g,
+  );
   return [...new Set([...scripts, ...[...written].map(m => m[1] ?? m[2] ?? m[3] ?? UNREADABLE)])];
 }
 
@@ -66,9 +70,12 @@ export function code(path: string, source = readFileSync(path, "utf8")): string 
  * [u+0073] are other ways to write a letter.
  */
 export function addressOf(path: string): string {
-  return path.slice("src/routes".length, path.lastIndexOf("/"))
+  return path
+    .slice("src/routes".length, path.lastIndexOf("/"))
     .replace(/\/(?:\([^)]*\)|\[\[[^\]]*\]\])/g, "")
-    .replace(/\[[xu]\+([0-9a-f-]+)\]/gi, (_, hex: string) => String.fromCharCode(...hex.split("-").map(unit => parseInt(unit, 16))));
+    .replace(/\[[xu]\+([0-9a-f-]+)\]/gi, (_, hex: string) =>
+      String.fromCharCode(...hex.split("-").map(unit => parseInt(unit, 16))),
+    );
 }
 
 /**
@@ -78,16 +85,24 @@ export function addressOf(path: string): string {
 export function exportsOf(path: string, source?: string): { name: string; value?: ts.Node }[] {
   const file = parse(path, source);
   return file.statements.flatMap((statement): { name: string; value?: ts.Node }[] => {
-    const unread = () => new Error(`${path} exports this in a form the rules cannot read. Write each as \`export const\`: ` +
-      statement.getText(file).slice(0, 80));
+    const unread = () =>
+      new Error(
+        `${path} exports this in a form the rules cannot read. Write each as \`export const\`: ` +
+          statement.getText(file).slice(0, 80),
+      );
     if (ts.isExportDeclaration(statement)) {
       if (statement.isTypeOnly) return [];
       if (!statement.exportClause || !ts.isNamedExports(statement.exportClause)) throw unread();
       return statement.exportClause.elements.filter(e => !e.isTypeOnly).map(e => ({ name: e.name.text }));
     }
     if (ts.isExportAssignment(statement)) throw unread();
-    if (!ts.canHaveModifiers(statement) || !ts.getModifiers(statement)?.some(m => m.kind === ts.SyntaxKind.ExportKeyword) ||
-      ts.isTypeAliasDeclaration(statement) || ts.isInterfaceDeclaration(statement)) return [];
+    if (
+      !ts.canHaveModifiers(statement) ||
+      !ts.getModifiers(statement)?.some(m => m.kind === ts.SyntaxKind.ExportKeyword) ||
+      ts.isTypeAliasDeclaration(statement) ||
+      ts.isInterfaceDeclaration(statement)
+    )
+      return [];
     if (ts.isFunctionDeclaration(statement) && statement.name) return [{ name: statement.name.text, value: statement }];
     // A `let` can be given another value further down, so what it is written as here says nothing.
     if (!ts.isVariableStatement(statement) || !(statement.declarationList.flags & ts.NodeFlags.Const)) throw unread();

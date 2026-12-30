@@ -6,8 +6,18 @@
   import { getWords } from "../../lib/ui/words.ts";
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
   import { post } from "./answers.ts";
-  let { slug, seen, label, status = $bindable("rest"), disabled = false }: {
-    slug: string; /** The version this page shows. */ seen?: string | null; label: string; status?: string; disabled?: boolean;
+  let {
+    slug,
+    seen,
+    label,
+    status = $bindable("rest"),
+    disabled = false,
+  }: {
+    slug: string;
+    /** The version this page shows. */ seen?: string | null;
+    label: string;
+    status?: string;
+    disabled?: boolean;
   } = $props();
   const { studio: w } = pickMakerWords(getWords().locale);
   let problem = $state("");
@@ -28,4 +38,10 @@
 </script>
 
 {#if problem}<FieldError text={problem} />{/if}
-<Button wide state={disabled ? "disabled" : status === "sending" || status === "waiting" ? "busy" : "rest"} onclick={send}>{label}</Button>
+<Button
+  wide
+  state={disabled ? "disabled" : status === "sending" || status === "waiting" ? "busy" : "rest"}
+  onclick={send}
+>
+  {label}
+</Button>

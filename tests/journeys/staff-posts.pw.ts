@@ -6,9 +6,12 @@ import { PAD, plugInPad, pressPad } from "../support/pad.ts";
 import { cardGivesFocusBack, passStaffDoor } from "../support/staff.ts";
 import { waitForState } from "../support/wait.ts";
 
-test("a reported review and reply show in the staff reports with no reporter named and Take it down hides them", async ({ page }, info) => {
+test("a reported review and reply show in the staff reports with no reporter named and Take it down hides them", async ({
+  page,
+}, info) => {
   const { db } = accountFixture(page, info, "629");
-  const token = crypto.randomUUID(), tag = token.slice(0, 8);
+  const token = crypto.randomUUID(),
+    tag = token.slice(0, 8);
   const origin = "http://localhost:4173";
   const list = "/staff/reports";
   const api = "/api/staff/posts/";
@@ -24,24 +27,50 @@ test("a reported review and reply show in the staff reports with no reporter nam
     return response.text();
   };
   const handle = "private-" + tag;
-  const reporter = await db.user.create({ data: { name: "Reporter " + tag, email: handle + "@test.ruken.invalid",
-    makerPage: { create: { handle, name: handle } } } });
+  const reporter = await db.user.create({
+    data: {
+      name: "Reporter " + tag,
+      email: handle + "@test.ruken.invalid",
+      makerPage: { create: { handle, name: handle } },
+    },
+  });
   const anonymous = async (html: string) => {
     for (const value of [reporter.id, reporter.name, handle]) expect(html).not.toContain(value);
   };
-  const writer = await db.user.create({ data: { name: "Writer " + tag, email: "writer-" + tag + "@test.ruken.invalid" } });
-  const member = await db.user.create({ data: { name: "Member " + tag, email: tag + "@test.ruken.invalid",
-    adultOn: new Date("1990-01-01"), sessions: { create: { token, expiresAt: new Date("2099-01-01") } } } });
-  const madeAt = new Date(), dates = { madeAt, changedAt: madeAt };
+  const writer = await db.user.create({
+    data: { name: "Writer " + tag, email: "writer-" + tag + "@test.ruken.invalid" },
+  });
+  const member = await db.user.create({
+    data: {
+      name: "Member " + tag,
+      email: tag + "@test.ruken.invalid",
+      adultOn: new Date("1990-01-01"),
+      sessions: { create: { token, expiresAt: new Date("2099-01-01") } },
+    },
+  });
+  const madeAt = new Date(),
+    dates = { madeAt, changedAt: madeAt };
   const post = { ...dates, userId: writer.id, gameId: "seed-game-orbit" };
   const report = { ...dates, userId: reporter.id, reason: "hateful" as const, note: "Please check " + tag };
-  const review = await db.playerReview.create({ data: { ...post, stars: 2, playedSeconds: 900, words: "Level " + tag } });
+  const review = await db.playerReview.create({
+    data: { ...post, stars: 2, playedSeconds: 900, words: "Level " + tag },
+  });
   const talk = await db.talk.create({ data: { ...post, title: "Tips " + tag, replyCount: 2, lastReplyAt: madeAt } });
-  const reply = await db.talkReply.create({ data: { ...dates, userId: writer.id, talkId: talk.id, words: "Jump " + tag } });
-  const child = await db.talkReply.create({ data: { ...dates, userId: writer.id, talkId: talk.id, parentId: reply.id, words: "Child " + tag } });
+  const reply = await db.talkReply.create({
+    data: { ...dates, userId: writer.id, talkId: talk.id, words: "Jump " + tag },
+  });
+  const child = await db.talkReply.create({
+    data: { ...dates, userId: writer.id, talkId: talk.id, parentId: reply.id, words: "Child " + tag },
+  });
   try {
     await db.reviewReport.create({ data: { ...report, reviewId: review.id } });
-    await db.talkReport.createMany({ data: [{ ...report, talkId: talk.id }, { ...report, replyId: reply.id }, { ...report, replyId: child.id }] });
+    await db.talkReport.createMany({
+      data: [
+        { ...report, talkId: talk.id },
+        { ...report, replyId: reply.id },
+        { ...report, replyId: child.id },
+      ],
+    });
     const key = { origin, "Idempotency-Key": crypto.randomUUID() };
     const path = "review/" + review.id;
     const address = list + "/post/" + path;
@@ -53,7 +82,11 @@ test("a reported review and reply show in the staff reports with no reporter nam
     };
     await denied();
     const signature = await makeSignature(token, secret);
-    await page.context().addCookies([{ name: "rk_session", value: encodeURIComponent(token + "." + signature), url: origin, httpOnly: true }]);
+    await page
+      .context()
+      .addCookies([
+        { name: "rk_session", value: encodeURIComponent(token + "." + signature), url: origin, httpOnly: true },
+      ]);
     await denied();
     await db.staffAssignment.create({ data: { role: "moderator", userId: member.id } });
     await passStaffDoor(db, page.context(), member.id, { token });
@@ -98,10 +131,21 @@ test("a reported review and reply show in the staff reports with no reporter nam
     await button("Leave it up").click();
     await state("failed");
     const held = Promise.withResolvers<void>();
-    await page.route("**/api/staff/posts/**", async route => { await held.promise; await route.abort(); }, { times: 1 });
+    await page.route(
+      "**/api/staff/posts/**",
+      async route => {
+        await held.promise;
+        await route.abort();
+      },
+      { times: 1 },
+    );
     await button("Leave it up").click();
     await state("deciding");
-    try { await openApp(page, list); } finally { held.resolve(); }
+    try {
+      await openApp(page, list);
+    } finally {
+      held.resolve();
+    }
     for (const words of [review.words!, reply.words]) {
       await open(words);
       await button("Take it down").focus();

@@ -9,7 +9,8 @@ const AGAIN_MS = 2_500;
 export function whileTranslating(waits: () => boolean, refresh: () => (() => Promise<void>) | undefined) {
   $effect(() => {
     if (!waits()) return;
-    const again = untrack(refresh), timer = again && setInterval(() => void again(), AGAIN_MS);
+    const again = untrack(refresh),
+      timer = again && setInterval(() => void again(), AGAIN_MS);
     return () => clearInterval(timer);
   });
 }

@@ -12,12 +12,18 @@
   import SendButton from "./SendButton.svelte";
 
   let { game, asked = null }: { game: Game; asked?: Asked } = $props();
-  const { locale } = getWords(), { rooms: r, studio: w, checks } = pickMakerWords(locale), c = pickChangesWords(locale);
+  const { locale } = getWords(),
+    { rooms: r, studio: w, checks } = pickMakerWords(locale),
+    c = pickChangesWords(locale);
   /** Its files are an Owner's to take back, and nothing is while Ruken checks what one said yes to. */
-  const edits = $derived(!!asked?.edits), files = $derived(game.parts.some(part => part === "files" || part === "other_websites"));
-  const mayTake = $derived((part?: string) => !edits || !game.sent && (part ? part !== "files" && part !== "other_websites" : !files));
+  const edits = $derived(!!asked?.edits),
+    files = $derived(game.parts.some(part => part === "files" || part === "other_websites"));
+  const mayTake = $derived(
+    (part?: string) => !edits || (!game.sent && (part ? part !== "files" && part !== "other_websites" : !files)),
+  );
   const open = $derived(!!asked?.ask && !asked.ask.back);
-  let busy = $state(false), problem = $state("");
+  let busy = $state(false),
+    problem = $state("");
   async function withdraw(part?: string) {
     busy = true;
     try {
@@ -35,18 +41,24 @@
     <OwnerSaid {asked} />
     {#each game.parts as part (part)}
       <div class="panel split">
-        <div class="group"><p>{r.held(part === "about" ? r.about : checks.parts[part][0].toLowerCase())}</p>{#if asked?.who[part]}<p class="hint">{c.mine.by(asked.who[part])}</p>{/if}</div>
+        <div class="group">
+          <p>{r.held(part === "about" ? r.about : checks.parts[part][0].toLowerCase())}</p>
+          {#if asked?.who[part]}<p class="hint">{c.mine.by(asked.who[part])}</p>{/if}
+        </div>
         {#if mayTake(part)}<Button variant="link" onclick={() => withdraw(part)}>{r.back}</Button>{/if}
       </div>
     {/each}
     {#if game.other || !game.parts.length}
-      <div class="panel split"><p>{r.heldAll}</p>
-        {#if mayTake()}<Button variant="link" onclick={() => withdraw()}>{r.backAll}</Button>{/if}</div>
+      <div class="panel split">
+        <p>{r.heldAll}</p>
+        {#if mayTake()}<Button variant="link" onclick={() => withdraw()}>{r.backAll}</Button>{/if}
+      </div>
     {/if}
     {#if problem}<FieldError text={problem} />{/if}
     {#if game.sent}<strong>{r.sent}</strong>{#if edits}<p class="hint">{c.mine.checking}</p>{/if}
     {:else if edits}
-      {#if open}<p role="status">{c.mine.asked}</p>{:else}<p class="hint">{c.mine.unasked}</p><SendButton slug={game.slug} seen={game.seen} label={asked?.ask ? c.mine.again : c.mine.ask} />{/if}
+      {#if open}<p role="status">{c.mine.asked}</p>{:else}<p class="hint">{c.mine.unasked}</p>
+        <SendButton slug={game.slug} seen={game.seen} label={asked?.ask ? c.mine.again : c.mine.ask} />{/if}
     {:else if asked?.waits}<a class="act main" href={resolve("/make/" + game.slug + "/ok")}>{c.look}</a>
     {:else}<SendButton slug={game.slug} seen={game.seen} label={r.change} />{/if}
   </div>

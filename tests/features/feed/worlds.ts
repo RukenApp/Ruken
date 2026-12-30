@@ -37,14 +37,11 @@ export interface World {
 }
 
 export function worlds(): World[] {
-  return [0, 1, 2, 3, 60].map((count) => {
+  return [0, 1, 2, 3, 60].map(count => {
     const name = `w${String(count)}`;
     const games = Array.from({ length: count }, (_, index) => listed(index, name));
     const beats = new Map(
-      games.map((game, index) => [
-        game.id,
-        Math.floor(seededNumber(name, `beats-${String(index)}`) * 5) * 10,
-      ]),
+      games.map((game, index) => [game.id, Math.floor(seededNumber(name, `beats-${String(index)}`) * 5) * 10]),
     );
     return {
       name,
@@ -52,16 +49,16 @@ export function worlds(): World[] {
         clock: new TestClock(START),
         liveGames: () => Promise.resolve(games),
         memberBeatsByGame: () => Promise.resolve(beats),
-        makersOf: (ids) =>
+        makersOf: ids =>
           Promise.resolve(
             new Map(
               ids
-                .filter((id) => id !== "maker-3")
-                .map((id) => [id, { handle: `h-${id}`, name: id, photoKey: null, listed: true }]),
+                .filter(id => id !== "maker-3")
+                .map(id => [id, { handle: `h-${id}`, name: id, photoKey: null, listed: true }]),
             ),
           ),
         log: () => {},
-        media: (key) => `https://media.test/${key}`,
+        media: key => `https://media.test/${key}`,
       },
     };
   });

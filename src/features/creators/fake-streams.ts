@@ -14,7 +14,8 @@ import type { Live, Place, Streams } from "./ports.ts";
 //   rosa_down       makes the place fail, for every channel asked about with it
 // It is a place as it comes, so `streamsOf()` hands it out with what the port promises.
 
-const DAY_MS = 24 * 60 * 60_000, ID = "fake-";
+const DAY_MS = 24 * 60 * 60_000,
+  ID = "fake-";
 const isName = (name: string) => /^[a-z0-9_]{1,25}$/.test(name);
 const lastWord = (name: string) => /_([a-z]+)$/.exec(name)?.[1];
 
@@ -28,7 +29,8 @@ export function fakeStreams(place: Place, baseURL: string, clock: Clock): Stream
     return url;
   };
   function one(id: string): Live | "not-live" | "gone" {
-    const name = id.slice(ID.length), does = lastWord(name);
+    const name = id.slice(ID.length),
+      does = lastWord(name);
     if (!id.startsWith(ID) || !isName(name) || does === "gone") return "gone";
     if (does === "ended") return "not-live";
     return {
@@ -47,7 +49,9 @@ export function fakeStreams(place: Place, baseURL: string, clock: Clock): Stream
       if (code === "no") return "said-no";
       if (code === "down") return "down";
       const [name = "", challenge] = code.split(".");
-      const proof = Buffer.from(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))).toString("base64url");
+      const proof = Buffer.from(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))).toString(
+        "base64url",
+      );
       return isName(name) && challenge === proof && code === fakeCode(name, proof) ? { id: ID + name, name } : "stale";
     },
     async live(ids) {
@@ -55,6 +59,9 @@ export function fakeStreams(place: Place, baseURL: string, clock: Clock): Stream
       return new Map(ids.filter(id => lastWord(id) !== "missing").map(id => [id, one(id)]));
     },
     // Kick's player isn't used, so its fake has none either.
-    pages: (name, host) => ({ channel: page("channel", { name }), frame: place === "twitch" ? page("player", { name, parent: host }) : null }),
+    pages: (name, host) => ({
+      channel: page("channel", { name }),
+      frame: place === "twitch" ? page("player", { name, parent: host }) : null,
+    }),
   };
 }

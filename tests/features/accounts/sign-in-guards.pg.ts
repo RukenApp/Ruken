@@ -49,11 +49,7 @@ function nextNumber(): string {
 }
 
 /** Reserves and then fails `count` guesses one after another, as ten wrong passwords in a row do. */
-async function failTimes(
-  guards: SignInGuards,
-  number: string,
-  count: number,
-): Promise<{ pauseStarted: boolean }> {
+async function failTimes(guards: SignInGuards, number: string, count: number): Promise<{ pauseStarted: boolean }> {
   let last = { pauseStarted: false };
   for (let index = 0; index < count; index += 1) {
     expect(await reserveSignInAttempt(guards, number)).toEqual({ allowed: true });
@@ -161,7 +157,7 @@ describe("reserveSignInAttempt and recordWrongPassword", () => {
 
     const answers = await Promise.all(Array.from({ length: 30 }, () => reserveSignInAttempt(guards, number)));
 
-    expect(answers.filter((answer) => answer.allowed)).toHaveLength(SIGN_IN_FAILURE_LIMIT);
+    expect(answers.filter(answer => answer.allowed)).toHaveLength(SIGN_IN_FAILURE_LIMIT);
   });
 });
 
@@ -210,7 +206,8 @@ describe("forgetOldSignInTries", () => {
   it("forgets a number a day after its last wrong guess, and not a moment sooner", async () => {
     const clock = new TestClock("2026-10-23T12:00:00Z");
     const guards = guardsAt(clock);
-    const old = nextNumber(), again = nextNumber();
+    const old = nextNumber(),
+      again = nextNumber();
     await failTimes(guards, old, 3);
     await failTimes(guards, again, 1);
 
@@ -228,7 +225,8 @@ describe("forgetOldSignInTries", () => {
   it("leaves a count and a pause of the last day exactly as they were", async () => {
     const clock = new TestClock("2026-10-23T12:00:00Z");
     const guards = guardsAt(clock);
-    const nearly = nextNumber(), paused = nextNumber();
+    const nearly = nextNumber(),
+      paused = nextNumber();
     await failTimes(guards, nearly, SIGN_IN_FAILURE_LIMIT - 1);
     await failTimes(guards, paused, SIGN_IN_FAILURE_LIMIT);
     const before = [await rowFor(nearly), await rowFor(paused)];
@@ -249,11 +247,13 @@ describe("forgetOldSignInTries", () => {
     clock.advance(DAY_MS);
 
     let forgetting: Promise<void>;
-    await db().$transaction(async (tx) => {
+    await db().$transaction(async tx => {
       await reserveSignInAttempt({ ...guards, db: tx as PrismaClient }, number);
       forgetting = forgetOldSignInTries(db(), clock);
       for (;;) {
-        const [row] = await db().$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`;
+        const [row] = await db().$queryRaw<
+          { n: number }[]
+        >`SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`;
         if (row!.n > 0) break;
       }
     });

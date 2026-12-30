@@ -30,10 +30,7 @@ export function cookiePolicy(webOrigin: string): CookiePolicy {
  * SvelteKit would otherwise add `Secure` to a cookie that better-auth sent without it (plain-http
  * localhost; better-auth already adds it on https), and would make every cookie HttpOnly.
  */
-export function copyAuthCookies(
-  cookies: Pick<Cookies, "set" | "parse">,
-  setCookieLines: readonly string[],
-): void {
+export function copyAuthCookies(cookies: Pick<Cookies, "set" | "parse">, setCookieLines: readonly string[]): void {
   for (const line of setCookieLines) {
     const { name, value, ...options } = cookies.parse(line);
     cookies.set(name, value ?? "", {

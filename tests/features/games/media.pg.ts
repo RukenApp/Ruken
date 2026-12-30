@@ -2,8 +2,22 @@ import { afterAll, beforeAll, expect, it } from "bun:test";
 import { readFileSync } from "node:fs";
 import { GAMES, HELD_CLIP, STUDIO_GAMES, seed } from "../../../scripts/seed-preview.ts";
 import {
-  clipsOf, picturesOf, updatesOf, undoRemoval, applyDecision, createGames, gamesRepository, ownGameOr404, gamePage,
-  factsKeyOf, ladderFolderOf, failedMarkOf, makerPicture, numbers, setShowsPlayerCount, weekOf,
+  clipsOf,
+  picturesOf,
+  updatesOf,
+  undoRemoval,
+  applyDecision,
+  createGames,
+  gamesRepository,
+  ownGameOr404,
+  gamePage,
+  factsKeyOf,
+  ladderFolderOf,
+  failedMarkOf,
+  makerPicture,
+  numbers,
+  setShowsPlayerCount,
+  weekOf,
 } from "../../../src/features/games/games.ts";
 import { feedRepository } from "../../../src/features/feed/repository.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
@@ -19,27 +33,45 @@ import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 let database: TestDatabase;
 const clock = new TestClock("2027-02-20T16:00:00Z");
 const games = createGames(gamesRepository(), clock);
-const handle = databasePerRequest(() => database.prisma, () => {});
-const request = (work: () => Promise<void>) => handle({
-  event: {} as never, resolve: async () => { await work(); return new Response(); },
-});
+const handle = databasePerRequest(
+  () => database.prisma,
+  () => {},
+);
+const request = (work: () => Promise<void>) =>
+  handle({
+    event: {} as never,
+    resolve: async () => {
+      await work();
+      return new Response();
+    },
+  });
 beforeAll(async () => {
   database = await startTestDatabase();
   await seed(database.prisma as unknown as PrismaClient);
 }, 60000);
-afterAll(async () => { await database?.stop(); });
+afterAll(async () => {
+  await database?.stop();
+});
 
 function upload(body: Buffer, type: string) {
-  return new Request("https://ruken.test", { method: "POST", body: new Uint8Array(body),
-    headers: { "content-length": String(body.length), "content-type": type } });
+  return new Request("https://ruken.test", {
+    method: "POST",
+    body: new Uint8Array(body),
+    headers: { "content-length": String(body.length), "content-type": type },
+  });
 }
 const video = readFileSync("src/stories/clips/tall.mp4");
 video.writeUInt32BE(15000, video.indexOf("mvhd") + 20);
 const picture = Buffer.from(pngFile({ width: 640, height: 768 }));
 const files = new MemoryFileStore();
 const tasks: (() => Promise<void>)[] = [];
-const root = { files, looks: { postLockSince: null }, encoder: null, auth: { production: false, secret: "", baseURL: "" },
-  runInBackground: (task: () => Promise<void>) => tasks.push(task) };
+const root = {
+  files,
+  looks: { postLockSince: null },
+  encoder: null,
+  auth: { production: false, secret: "", baseURL: "" },
+  runInBackground: (task: () => Promise<void>) => tasks.push(task),
+};
 
 it("allocates distinct positions under contention and serves the fake ladder after the upload returns", async () => {
   await request(async () => {
@@ -58,14 +90,22 @@ it("allocates distinct positions under contention and serves the fake ladder aft
     expect(tasks).toHaveLength(5);
     for (const task of tasks.splice(0, 2)) await task();
     const recorded = await clips.list();
-    for (const clip of pair) expect(recorded.find(c => c.key === clip.key)).toMatchObject({
-      ladder: [240, 360], durationMs: 15000, encodedAt: new Date(clock.epochMs()), state: "added",
-    });
+    for (const clip of pair)
+      expect(recorded.find(c => c.key === clip.key)).toMatchObject({
+        ladder: [240, 360],
+        durationMs: 15000,
+        encodedAt: new Date(clock.epochMs()),
+        state: "added",
+      });
     for (const name of ["240.mp4", "360.mp4", "poster.jpg", "facts.json"]) {
-      const served = await media({ request: new Request("https://ruken.test"), locals: { root },
-        params: { key: ladderFolderOf(key) + name } } as never);
+      const served = await media({
+        request: new Request("https://ruken.test"),
+        locals: { root },
+        params: { key: ladderFolderOf(key) + name },
+      } as never);
       expect(served.status).toBe(name === "facts.json" ? 404 : 200);
-      if (name === "poster.jpg") expect(new Uint8Array(await served.arrayBuffer()).slice(0, 2)).toEqual(new Uint8Array([255, 216]));
+      if (name === "poster.jpg")
+        expect(new Uint8Array(await served.arrayBuffer()).slice(0, 2)).toEqual(new Uint8Array([255, 216]));
     }
     const mark = readFileSync("src/stories/clips/ladder/tall/facts.json");
     const third = recorded.find(c => c.position === 2)!;
@@ -77,13 +117,16 @@ it("allocates distinct positions under contention and serves the fake ladder aft
     expect((await clips.list()).find(c => c.key === pending.key)?.state).toBe("failed");
     await files.put(factsKeyOf(pending.key), mark);
     await expect(games.sendForReview(slug, makerUserId, files)).rejects.toMatchObject({ question: "line" });
-    expect((await database.prisma.gameClip.findUniqueOrThrow({ where: { key: pending.key } })).encodedAt).not.toBeNull();
+    expect(
+      (await database.prisma.gameClip.findUniqueOrThrow({ where: { key: pending.key } })).encodedAt,
+    ).not.toBeNull();
     await clips.remove(key);
     expect(await files.head(key)).toBeNull();
     expect(await files.list(ladderFolderOf(key))).toEqual([]);
     expect((await add()).position).toBe(pair[0]!.position);
     const pictures = picturesOf(files, owner, clock);
-    for (let n = 1; n <= 10; n++) expect((await pictures.upload(upload(picture, "image/png"))).alt).toBe("Red Moon, picture " + n);
+    for (let n = 1; n <= 10; n++)
+      expect((await pictures.upload(upload(picture, "image/png"))).alt).toBe("Red Moon, picture " + n);
     await expect(pictures.upload(upload(picture, "image/png"))).rejects.toThrow("10 pictures");
   });
 }, 30000);
@@ -99,16 +142,23 @@ it("records both tables before retrying, skipping recent and final failures", as
     const retry = [1, 2, 3].map(n => "clips/testcloud7/wide-" + String(n).repeat(16) + ".mp4");
     for (const [i, key] of retry.entries()) {
       await files.put(key, video);
-      await files.put(failedMarkOf(key), new TextEncoder().encode(JSON.stringify({ tries: i + 1, at: i === 1 ? Number.MAX_SAFE_INTEGER : 0 })));
+      await files.put(
+        failedMarkOf(key),
+        new TextEncoder().encode(JSON.stringify({ tries: i + 1, at: i === 1 ? Number.MAX_SAFE_INTEGER : 0 })),
+      );
     }
     const asked: string[] = [];
-    const encoder = { async stream(key: string) {
-      expect((await db.gameClip.findUniqueOrThrow({ where: { id: current.id } })).ladder).toEqual([240, 360]);
-      expect((await db.gameHeldClip.findUniqueOrThrow({ where: { id: held.id } })).encodedAt).not.toBeNull();
-      asked.push(key);
-    } };
-    const answer = await job({ locals: { root: { files, encoder, auth: { production: true }, jobs: { secret: "test" } } },
-      request: new Request("https://ruken.test", { method: "POST", headers: { authorization: "Bearer test" } }) } as never);
+    const encoder = {
+      async stream(key: string) {
+        expect((await db.gameClip.findUniqueOrThrow({ where: { id: current.id } })).ladder).toEqual([240, 360]);
+        expect((await db.gameHeldClip.findUniqueOrThrow({ where: { id: held.id } })).encodedAt).not.toBeNull();
+        asked.push(key);
+      },
+    };
+    const answer = await job({
+      locals: { root: { files, encoder, auth: { production: true }, jobs: { secret: "test" } } },
+      request: new Request("https://ruken.test", { method: "POST", headers: { authorization: "Bearer test" } }),
+    } as never);
     expect(answer.status).toBe(200);
     expect(asked).toEqual([retry[0]!]);
   });
@@ -116,17 +166,27 @@ it("records both tables before retrying, skipping recent and final failures", as
 
 it("asks for a clip's stills and sound only while our AI looks at what is new, and never of a maker under 18", async () => {
   await request(async () => {
-    const db = database.prisma, { publicId, makerUserId } = await db.game.findUniqueOrThrow({ where: { id: GAMES[0].id } });
+    const db = database.prisma,
+      { publicId, makerUserId } = await db.game.findUniqueOrThrow({ where: { id: GAMES[0].id } });
     const files = new MemoryFileStore();
     await files.put(`clips/${publicId}/wide-${"9".repeat(16)}.mp4`, video);
     const asks = async (looker: Looker = createFakeLooker()) => {
-      const wanted: unknown[] = [], encoder = { stream: async (_key: string, look?: boolean) => { wanted.push(look); } };
-      await job({ locals: { root: { files, encoder, looker, auth: { production: true }, jobs: { secret: "test" } } },
-        request: new Request("https://ruken.test", { method: "POST", headers: { authorization: "Bearer test" } }) } as never);
+      const wanted: unknown[] = [],
+        encoder = {
+          stream: async (_key: string, look?: boolean) => {
+            wanted.push(look);
+          },
+        };
+      await job({
+        locals: { root: { files, encoder, looker, auth: { production: true }, jobs: { secret: "test" } } },
+        request: new Request("https://ruken.test", { method: "POST", headers: { authorization: "Bearer test" } }),
+      } as never);
       return wanted;
     };
     expect(await asks()).toEqual([false]);
-    await db.staffSwitch.create({ data: { name: "ai_looks", off: false, why: "A test", byId: "owner", at: new Date() } });
+    await db.staffSwitch.create({
+      data: { name: "ai_looks", off: false, why: "A test", byId: "owner", at: new Date() },
+    });
     expect([await asks(), await asks(createOffLooker())]).toEqual([[true], [false]]);
     const { adultOn } = await db.user.findUniqueOrThrow({ where: { id: makerUserId } });
     await db.user.update({ where: { id: makerUserId }, data: { adultOn: new Date("2090-01-01") } });
@@ -174,7 +234,9 @@ it("hides held clips, pictures, new posts and edits until the same approval, kee
     await applyDecision(id, { state: "live", decision: "accepted", pullId, seen: sent.changedAt }, clock);
     expect((await feed())?.clips.wide[0]?.key).toBe(HELD_CLIP.key);
     expect((await page()).media).toHaveLength(before.media.length + 2);
-    expect((await page()).updates.map(u => u.title)).toEqual(expect.arrayContaining(["News", "New title", "New flowers"]));
+    expect((await page()).updates.map(u => u.title)).toEqual(
+      expect.arrayContaining(["News", "New title", "New flowers"]),
+    );
     expect((await page()).updates.find(u => u.title === "New title")?.picture).toBe("/media/" + photo.key);
     await updates.remove(news.id);
     expect((await page()).updates.map(u => u.title)).not.toContain("News");
@@ -196,8 +258,9 @@ it("lets a waiting game change media, lapses the old decision and keeps the mini
     expect((await pictures.list()).public).toContainEqual(extra);
     const edited = await ownGameOr404(games, slug, makerUserId);
     expect(Number(edited.changedAt)).toBeGreaterThan(Number(owner.changedAt));
-    await expect(applyDecision(id, { state: "waiting", decision: "accepted", pullId, seen: owner.changedAt }, clock))
-      .rejects.toMatchObject({ status: 409 });
+    await expect(
+      applyDecision(id, { state: "waiting", decision: "accepted", pullId, seen: owner.changedAt }, clock),
+    ).rejects.toMatchObject({ status: 409 });
     await pictures.remove(extra.key);
     await expect(pictures.remove((await pictures.list()).public[0]!.key)).rejects.toThrow("three pictures");
     const clips = clipsOf(root, owner, "wide", clock);
@@ -210,10 +273,16 @@ it.each([GAMES[3], waiting])("keeps the last encoded clip when another is still 
     const owner = await ownGameOr404(games, game.slug, game.makerUserId);
     const clips = clipsOf(root, owner, "wide", clock);
     const encoded = (await clips.list())[0]!;
-    const pending = await database.prisma.gameClip.create({ data: {
-      gameId: game.id, shape: "wide", position: 1, key: `clips/${game.publicId}/wide-0123456789abcdef.mp4`,
-      contentType: "video/mp4", bytes: video.length,
-    } });
+    const pending = await database.prisma.gameClip.create({
+      data: {
+        gameId: game.id,
+        shape: "wide",
+        position: 1,
+        key: `clips/${game.publicId}/wide-0123456789abcdef.mp4`,
+        contentType: "video/mp4",
+        bytes: video.length,
+      },
+    });
     await expect(clips.remove(encoded.key)).rejects.toThrow("one clip");
     await clips.remove(pending.key);
     expect((await clips.list()).map(row => row.key)).toEqual([encoded.key]);
@@ -239,7 +308,11 @@ it("retains a held update's picture across text edits and gallery replacements",
     await database.prisma.gameHeldPicture.update({ where: { key: replacement.key }, data: { position: old.position } });
     await games.sendLiveChanges(slug, makerUserId, files);
     const sent = await ownGameOr404(games, slug, makerUserId);
-    const removed = await applyDecision(id, { state: "live", decision: "accepted", pullId, seen: sent.changedAt }, clock);
+    const removed = await applyDecision(
+      id,
+      { state: "live", decision: "accepted", pullId, seen: sent.changedAt },
+      clock,
+    );
     expect(removed).not.toContain(old.key);
     expect((await updates.list()).find(post => post.id === second!.id)?.pictureKey).toBe(old.key);
   });
@@ -254,26 +327,61 @@ it("counts eligible players, attentive time, wishlists and return days and masks
     const ids = Array.from({ length: 13 }, (_, i) => "test-player-" + i);
     await db.user.createMany({ data: ids.map(id => ({ id, email: id + "@test.invalid", name: id })) });
     const now = clock.epochMs();
-    const sessions = ids.flatMap((userId, i) => [31, 30, 24, 1].map(days => {
-      const id = (i + "-" + days).padStart(22, "0");
-      const basis = i < 10 ? i % 2 ? "member" : "free_game" : (["staff", "playtest", "own_game"] as const)[i - 10]!;
-      return { userId, gameId, pullId, id, startedAt: new Date(now - days * 86400000), basis, passId: id, tokenHash: "a".repeat(64) } as const;
-    }));
-    await db.playPass.createMany({ data: sessions.map(({ id, userId, startedAt }) => ({
-      id, userId, gameId, pullId, madeAt: startedAt, expiresAt: new Date(+startedAt + 60000),
-    })) });
+    const sessions = ids.flatMap((userId, i) =>
+      [31, 30, 24, 1].map(days => {
+        const id = (i + "-" + days).padStart(22, "0");
+        const basis = i < 10 ? (i % 2 ? "member" : "free_game") : (["staff", "playtest", "own_game"] as const)[i - 10]!;
+        return {
+          userId,
+          gameId,
+          pullId,
+          id,
+          startedAt: new Date(now - days * 86400000),
+          basis,
+          passId: id,
+          tokenHash: "a".repeat(64),
+        } as const;
+      }),
+    );
+    await db.playPass.createMany({
+      data: sessions.map(({ id, userId, startedAt }) => ({
+        id,
+        userId,
+        gameId,
+        pullId,
+        madeAt: startedAt,
+        expiresAt: new Date(+startedAt + 60000),
+      })),
+    });
     await db.playSession.createMany({ data: sessions });
-    await db.playBeat.createMany({ data: sessions.flatMap(({ id, startedAt }) => [30, 60, 120].map(s => ({
-      sessionId: id, receivedAt: new Date(+startedAt + s * 1000), attentive: s !== 60,
-    }))) });
-    await db.wishlist.createMany({ data: ids.slice(0, 10).map(userId => ({ gameId, userId, addedAt: new Date(now - 1000) })) });
-    for (const period of ["12m", "all"] as const) expect(await numbers(slug, makerUserId, period, { clock })).toMatchObject({
-      peoplePlayed: 10, newPlayers: 10, cameBack: "Fewer than 10", newWishlists: 10, timePerPlayerMs: 300000,
-      retention: { nextDay: 100, afterWeek: 100, afterMonth: 100 },
+    await db.playBeat.createMany({
+      data: sessions.flatMap(({ id, startedAt }) =>
+        [30, 60, 120].map(s => ({
+          sessionId: id,
+          receivedAt: new Date(+startedAt + s * 1000),
+          attentive: s !== 60,
+        })),
+      ),
     });
-    for (const period of ["7d", "28d"] as const) expect(await numbers(slug, makerUserId, period, { clock })).toMatchObject({
-      peoplePlayed: 10, newPlayers: "Fewer than 10", cameBack: 10, timePerPlayerMs: period === "7d" ? 60_000 : 180_000,
+    await db.wishlist.createMany({
+      data: ids.slice(0, 10).map(userId => ({ gameId, userId, addedAt: new Date(now - 1000) })),
     });
+    for (const period of ["12m", "all"] as const)
+      expect(await numbers(slug, makerUserId, period, { clock })).toMatchObject({
+        peoplePlayed: 10,
+        newPlayers: 10,
+        cameBack: "Fewer than 10",
+        newWishlists: 10,
+        timePerPlayerMs: 300000,
+        retention: { nextDay: 100, afterWeek: 100, afterMonth: 100 },
+      });
+    for (const period of ["7d", "28d"] as const)
+      expect(await numbers(slug, makerUserId, period, { clock })).toMatchObject({
+        peoplePlayed: 10,
+        newPlayers: "Fewer than 10",
+        cameBack: 10,
+        timePerPlayerMs: period === "7d" ? 60_000 : 180_000,
+      });
     // One line for each game of a list. The maker's own wish isn't counted, and under 10 says no number.
     await db.wishlist.create({ data: { gameId, userId: makerUserId, addedAt: new Date(now - 1000) } });
     expect((await weekOf([gameId], clock)).get(gameId)).toEqual({ played: 10, wished: 10 });
@@ -295,7 +403,11 @@ it("leaves no undo receipt or cleanup task when removing media rolls back at com
     const { slug } = await games.createGame(makerUserId, "Undo rollback");
     const owner = await ownGameOr404(games, slug, makerUserId);
     const pending: (() => Promise<void>)[] = [];
-    const storage = { ...root, files: new MemoryFileStore(), runInBackground: (task: () => Promise<void>) => pending.push(task) };
+    const storage = {
+      ...root,
+      files: new MemoryFileStore(),
+      runInBackground: (task: () => Promise<void>) => pending.push(task),
+    };
     const pictures = picturesOf(storage.files, owner, clock);
     const clips = clipsOf(storage, owner, "wide", clock);
     const photo = await pictures.upload(upload(picture, "image/png"));
@@ -328,7 +440,11 @@ it("removes immediately, restores only the owner's original media, then expires 
     const owner = await ownGameOr404(games, slug, makerUserId);
     const fresh = new TestClock("2027-03-01T12:00:00Z");
     const pending: (() => Promise<void>)[] = [];
-    const storage = { ...root, files: new MemoryFileStore(), runInBackground: (task: () => Promise<void>) => pending.push(task) };
+    const storage = {
+      ...root,
+      files: new MemoryFileStore(),
+      runInBackground: (task: () => Promise<void>) => pending.push(task),
+    };
     const pictures = picturesOf(storage.files, owner, fresh);
     const original = await pictures.upload(upload(picture, "image/png"));
     const saved = await pictures.remove(original.key, storage);
@@ -355,38 +471,58 @@ it("removes immediately, restores only the owner's original media, then expires 
   });
 });
 
-it("cleans a picture sent through the Studio before it is stored and counted, and refuses one cut inside its pixels", async () => request(async () => {
-  const { POST } = await import("../../../src/routes/api/make/[game]/pictures/+server.ts");
-  const { makerUserId: userId } = GAMES[0], files = new MemoryFileStore();
-  const { slug: game } = await games.createGame(userId, "Blue Moon");
-  const url = new URL("https://ruken.test/api/make/" + game + "/pictures");
-  const send = (body: Uint8Array<ArrayBuffer>) => POST({ url, params: { game }, locals: { viewer: { userId }, root: { files } },
-    request: new Request(url, { method: "POST", body, headers: { origin: url.origin, "content-length": String(body.length) } }) } as never);
-  const short = await send(new Uint8Array(picture.subarray(0, -13)));
-  expect(short.status).toBe(400);
-  expect((await short.json()).problem).toContain("doesn't look like a picture");
-  expect(files.keys()).toEqual([]);
-  const answer = await send(pngFile({ width: 640, height: 768, before: [chunk("tEXt", PLACE)] }));
-  expect(answer.status).toBe(200);
-  const { key, bytes } = await answer.json();
-  expect(bytes).toBe(picture.length);
-  expect(new Uint8Array(await new Response((await files.get(key))!.body).arrayBuffer())).toEqual(new Uint8Array(picture));
-}));
+it("cleans a picture sent through the Studio before it is stored and counted, and refuses one cut inside its pixels", async () =>
+  request(async () => {
+    const { POST } = await import("../../../src/routes/api/make/[game]/pictures/+server.ts");
+    const { makerUserId: userId } = GAMES[0],
+      files = new MemoryFileStore();
+    const { slug: game } = await games.createGame(userId, "Blue Moon");
+    const url = new URL("https://ruken.test/api/make/" + game + "/pictures");
+    const send = (body: Uint8Array<ArrayBuffer>) =>
+      POST({
+        url,
+        params: { game },
+        locals: { viewer: { userId }, root: { files } },
+        request: new Request(url, {
+          method: "POST",
+          body,
+          headers: { origin: url.origin, "content-length": String(body.length) },
+        }),
+      } as never);
+    const short = await send(new Uint8Array(picture.subarray(0, -13)));
+    expect(short.status).toBe(400);
+    expect((await short.json()).problem).toContain("doesn't look like a picture");
+    expect(files.keys()).toEqual([]);
+    const answer = await send(pngFile({ width: 640, height: 768, before: [chunk("tEXt", PLACE)] }));
+    expect(answer.status).toBe(200);
+    const { key, bytes } = await answer.json();
+    expect(bytes).toBe(picture.length);
+    expect(new Uint8Array(await new Response((await files.get(key))!.body).arrayBuffer())).toEqual(
+      new Uint8Array(picture),
+    );
+  }));
 
-it("saves the browser's follower choice on POST and PATCH and rejects non-booleans", async () => request(async () => {
-  const { POST, PATCH } = await import("../../../src/routes/api/make/[game]/updates/+server.ts");
-  const { makerUserId: userId } = GAMES[0];
-  const { slug: game } = await games.createGame(userId, "Singing frogs");
-  const url = new URL("https://ruken.test/api/make/" + game + "/updates");
-  const save = (method: "POST" | "PATCH", tellFollowers: unknown, id?: string) => (method === "POST" ? POST : PATCH)({
-    request: new Request(url, { method, headers: { origin: url.origin },
-      body: JSON.stringify({ title: "News", body: "Hello", tellFollowers, id }) }),
-    url, params: { game }, locals: { viewer: { userId } },
-  } as never);
-  expect((await save("POST", "true")).status).toBe(400);
-  const post = await (await save("POST", true)).json();
-  expect(post.tellFollowers).toBe(true);
-  expect((await save("PATCH", null, post.id)).status).toBe(400);
-  expect(await (await save("PATCH", undefined, post.id)).json()).toMatchObject({ tellFollowers: true });
-  expect(await (await save("PATCH", false, post.id)).json()).toMatchObject({ tellFollowers: false });
-}));
+it("saves the browser's follower choice on POST and PATCH and rejects non-booleans", async () =>
+  request(async () => {
+    const { POST, PATCH } = await import("../../../src/routes/api/make/[game]/updates/+server.ts");
+    const { makerUserId: userId } = GAMES[0];
+    const { slug: game } = await games.createGame(userId, "Singing frogs");
+    const url = new URL("https://ruken.test/api/make/" + game + "/updates");
+    const save = (method: "POST" | "PATCH", tellFollowers: unknown, id?: string) =>
+      (method === "POST" ? POST : PATCH)({
+        request: new Request(url, {
+          method,
+          headers: { origin: url.origin },
+          body: JSON.stringify({ title: "News", body: "Hello", tellFollowers, id }),
+        }),
+        url,
+        params: { game },
+        locals: { viewer: { userId } },
+      } as never);
+    expect((await save("POST", "true")).status).toBe(400);
+    const post = await (await save("POST", true)).json();
+    expect(post.tellFollowers).toBe(true);
+    expect((await save("PATCH", null, post.id)).status).toBe(400);
+    expect(await (await save("PATCH", undefined, post.id)).json()).toMatchObject({ tellFollowers: true });
+    expect(await (await save("PATCH", false, post.id)).json()).toMatchObject({ tellFollowers: false });
+  }));

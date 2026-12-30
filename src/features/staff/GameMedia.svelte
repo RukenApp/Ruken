@@ -14,9 +14,24 @@
   import type { MayLock } from "./rooms/child-safety.browser.ts";
   import type { LockAsk, Media } from "./views.ts";
 
-  let { clips, pictures, part = "all", viewing = $bindable(-1), ...lock }: Media & { /** The clip that plays, so that the two parts of one case never play two. */ viewing?: number; part?: "all" | "first" | "rest"; lock: MayLock; locks: boolean; room: "games" | "reports"; onlock: (ask: LockAsk) => void } = $props();
-  const words = getWords(), { staff: w, studio } = pickMakerWords(words.locale);
-  const { harm } = pickStaffWords(words.locale).held, { store } = pickSellingWords(words.locale);
+  let {
+    clips,
+    pictures,
+    part = "all",
+    viewing = $bindable(-1),
+    ...lock
+  }: Media & {
+    /** The clip that plays, so that the two parts of one case never play two. */ viewing?: number;
+    part?: "all" | "first" | "rest";
+    lock: MayLock;
+    locks: boolean;
+    room: "games" | "reports";
+    onlock: (ask: LockAsk) => void;
+  } = $props();
+  const words = getWords(),
+    { staff: w, studio } = pickMakerWords(words.locale);
+  const { harm } = pickStaffWords(words.locale).held,
+    { store } = pickSellingWords(words.locale);
   /** Each keeps the number it has among them all. */
   const all = $derived([...clips.map((clip, i) => ({ clip, i })), ...pictures.map((picture, i) => ({ picture, i }))]);
   const items = $derived(part === "first" ? all.slice(0, 1) : part === "rest" ? all.slice(1) : all);
@@ -29,10 +44,20 @@
       <LockFile file={clip.key} about={`${clip.label} · ${i + 1}`} ai={clip.ai} {...lock}>
         <small>{clip.label} · {i + 1}{clip.held ? " · " + w.pending : ""}</small>
         {#if viewing === i}
-          <ClipPlayer wide={clip.src} poster={clip.poster} label={clip.label} framed contained fixedWide controls solidSound loop />
-          <Button wide variant="quiet" onclick={() => viewing = -1}>{studio.stop}</Button>
+          <ClipPlayer
+            wide={clip.src}
+            poster={clip.poster}
+            label={clip.label}
+            framed
+            contained
+            fixedWide
+            controls
+            solidSound
+            loop
+          />
+          <Button wide variant="quiet" onclick={() => (viewing = -1)}>{studio.stop}</Button>
         {:else}
-          <ClipThumb label={clip.label} onclick={() => viewing = i}>
+          <ClipThumb label={clip.label} onclick={() => (viewing = i)}>
             {#snippet picture()}<img class:held={clip.held} src={clip.poster} alt="" />{/snippet}
           </ClipThumb>
         {/if}
@@ -51,12 +76,30 @@
 {/snippet}
 
 {#if items.length}
-  {#if part === "first"}<div class="first" data-first>{@render shown()}</div>{:else}<Tile title={words.gamePage.media}>{@render shown()}</Tile>{/if}
+  {#if part === "first"}<div class="first" data-first>{@render shown()}</div>{:else}<Tile title={words.gamePage.media}>
+      {@render shown()}
+    </Tile>{/if}
 {/if}
 
 <style>
-  .first { display: grid; gap: var(--space-2); min-width: 0; }
-  img { width: 100%; display: block; border-radius: var(--radius-field); }
-  p { margin: 0; color: var(--coral-light); font-weight: var(--weight-strong); line-height: var(--line-tight); }
-  .held { filter: var(--play-blur); transform: scale(var(--clip-blur-scale)); }
+  .first {
+    display: grid;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+  img {
+    width: 100%;
+    display: block;
+    border-radius: var(--radius-field);
+  }
+  p {
+    margin: 0;
+    color: var(--coral-light);
+    font-weight: var(--weight-strong);
+    line-height: var(--line-tight);
+  }
+  .held {
+    filter: var(--play-blur);
+    transform: scale(var(--clip-blur-scale));
+  }
 </style>

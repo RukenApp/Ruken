@@ -35,7 +35,8 @@ export function languageFor(wanted: readonly string[], have: Iterable<string> = 
   const all = [...have];
   for (const tag of wanted) {
     if (all.includes(tag)) return tag;
-    const way = written(tag), hit = way && all.find(language => written(language) === way);
+    const way = written(tag),
+      hit = way && all.find(language => written(language) === way);
     if (hit) return hit;
   }
   return "en";

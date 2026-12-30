@@ -14,8 +14,12 @@ export interface PaymentView {
   number: string;
   at: string;
   /** An extra's name and its game's, or null for a membership. */
-  thing: string | null; game: string | null;
-  cents: number; tax: number; fee: number; ruken: number;
+  thing: string | null;
+  game: string | null;
+  cents: number;
+  tax: number;
+  fee: number;
+  ruken: number;
   /** What a studio got of it: its own extra's part, or the part for bringing the member. Null when no studio did. `month` is the statement it is on. */
   studio: { id: string; name: string | null; cents: number; month: string } | null;
   /** What the makers' pool got. Null for an extra. */
@@ -28,14 +32,24 @@ export interface PaymentView {
   /** Who paid. Null when they left. The name is here only when there is a dispute, and the id only for someone who may open that account then. Otherwise the name stays behind a why. */
   buyer: { id: string | null; name: string | null } | null;
   /** Whether this person may open someone's account, and pick "The law" as a why. */
-  opens: boolean; law: boolean;
+  opens: boolean;
+  law: boolean;
 }
 
 /** Says why, and answers who paid or what stopped it. */
-export async function whoPaidIt(payment: string, why: Why, { shell, failed }: StaffWords): Promise<Whose | { says: string }> {
+export async function whoPaidIt(
+  payment: string,
+  why: Why,
+  { shell, failed }: StaffWords,
+): Promise<Whose | { says: string }> {
   try {
-    const response = await send("/api/staff/money/payments/" + payment, { method: "POST", body: { why } }, ((url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(WAIT_BUDGET_MS) })) as typeof fetch);
-    if (response.ok) return await response.json() as Whose;
+    const response = await send("/api/staff/money/payments/" + payment, { method: "POST", body: { why } }, ((
+      url,
+      init,
+    ) => fetch(url, { ...init, signal: AbortSignal.timeout(WAIT_BUDGET_MS) })) as typeof fetch);
+    if (response.ok) return (await response.json()) as Whose;
     return { says: response.status === 429 ? shell.limited : response.status === 404 ? shell.changed : failed };
-  } catch { return { says: failed }; }
+  } catch {
+    return { says: failed };
+  }
 }

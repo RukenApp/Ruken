@@ -7,13 +7,22 @@ import { join } from "node:path";
 import { layoutProblems, wordsBroken, wordsThatDontFit } from "../support/layout.ts";
 import { storyHasSettled, storyPath, type StoryEntry } from "./support/story.ts";
 
-const SIZES = [{ width: 360, height: 640 }, { width: 844, height: 390 }, { width: 820, height: 1180 }, { width: 1440, height: 900 }];
+const SIZES = [
+  { width: 360, height: 640 },
+  { width: 844, height: 390 },
+  { width: 820, height: 1180 },
+  { width: 1440, height: 900 },
+];
 const TOGETHER = 6;
 // By hand, with STORYBOOK_LANGUAGE=ja for the catalogue's build and for this, they are in a language Ruken has.
 const OTHER = process.env.STORYBOOK_LANGUAGE ? "&in" : "&long";
-const { entries } = JSON.parse(readFileSync(join(process.cwd(), "storybook-static/index.json"), "utf8")) as { entries: Record<string, StoryEntry> };
+const { entries } = JSON.parse(readFileSync(join(process.cwd(), "storybook-static/index.json"), "utf8")) as {
+  entries: Record<string, StoryEntry>;
+};
 // The staff rooms and the legal pages are in English in every language.
-const stories = Object.values(entries).filter(({ type, title }) => type === "story" && !/^Staff|^Pages\/Legal/.test(title));
+const stories = Object.values(entries).filter(
+  ({ type, title }) => type === "story" && !/^Staff|^Pages\/Legal/.test(title),
+);
 
 async function problems(page: Page, story: StoryEntry, long: boolean) {
   await page.setViewportSize(SIZES[0]!);
@@ -22,14 +31,26 @@ async function problems(page: Page, story: StoryEntry, long: boolean) {
   for (const size of SIZES) {
     await page.setViewportSize(size);
     await storyHasSettled(page);
-    found.push([...await layoutProblems(page), ...await wordsThatDontFit(page), ...OTHER === "&in" ? await wordsBroken(page) : []]);
+    found.push([
+      ...(await layoutProblems(page)),
+      ...(await wordsThatDontFit(page)),
+      ...(OTHER === "&in" ? await wordsBroken(page) : []),
+    ]);
   }
   return found;
 }
 
 // What English has wrong too, by kind: a new fault of another kind isn't hidden by it.
-const kind = (problem: string) => /px wide|spills past|overlap$|cut short|out of its button|past the screen|over each other|broken in half/.exec(problem)?.[0];
-const worse = (long: string[], english: string[]) => long.some(one => long.filter(other => kind(other) === kind(one)).length > english.filter(other => kind(other) === kind(one)).length);
+const kind = (problem: string) =>
+  /px wide|spills past|overlap$|cut short|out of its button|past the screen|over each other|broken in half/.exec(
+    problem,
+  )?.[0];
+const worse = (long: string[], english: string[]) =>
+  long.some(
+    one =>
+      long.filter(other => kind(other) === kind(one)).length >
+      english.filter(other => kind(other) === kind(one)).length,
+  );
 
 // One page walks several stories: a new one for each would fetch the catalogue again every time.
 for (let at = 0; at < stories.length; at += TOGETHER) {
@@ -41,7 +62,12 @@ for (let at = 0; at < stories.length; at += TOGETHER) {
       const english = await problems(page, story, false);
       for (const [i, { width, height }] of SIZES.entries())
         if (worse(long[i]!, english[i]!))
-          expect.soft(long[i], `${story.title} / ${story.name} at ${width}x${height}, where English has ${english[i]!.length}`).toEqual([]);
+          expect
+            .soft(
+              long[i],
+              `${story.title} / ${story.name} at ${width}x${height}, where English has ${english[i]!.length}`,
+            )
+            .toEqual([]);
     }
   });
 }

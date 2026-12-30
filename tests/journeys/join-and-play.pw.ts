@@ -8,7 +8,10 @@ import { accountFixture } from "../support/accounts.ts";
 import { openApp } from "../support/phone.ts";
 import { waitForState } from "../support/wait.ts";
 
-test("tapping Play signed out signs in, joins for $0 without a payment method, and launches the game", async ({ page, baseURL }, info) => {
+test("tapping Play signed out signs in, joins for $0 without a payment method, and launches the game", async ({
+  page,
+  baseURL,
+}, info) => {
   const { db, phone, button, state, cleanup } = accountFixture(page, info, "603");
   const id = crypto.randomUUID();
   const password = "eight123";
@@ -17,10 +20,17 @@ test("tapping Play signed out signs in, joins for $0 without a payment method, a
   const endpoint = "/api/membership/checkout";
   const w = words.join;
   try {
-    await db.user.create({ data: {
-      id, name: "Dana", email: id + "@test.ruken.invalid", phoneNumber: phone, phoneNumberVerified: true,
-      adultOn: new Date("2000-01-01"), accounts: { create: { providerId: "credential", accountId: id, password: await hashPassword(password) } },
-    } });
+    await db.user.create({
+      data: {
+        id,
+        name: "Dana",
+        email: id + "@test.ruken.invalid",
+        phoneNumber: phone,
+        phoneNumberVerified: true,
+        adultOn: new Date("2000-01-01"),
+        accounts: { create: { providerId: "credential", accountId: id, password: await hashPassword(password) } },
+      },
+    });
     expect((await page.request.post(endpoint, { headers: { origin: baseURL! } })).status()).toBe(401);
     await openApp(page, "/join");
     await waitForState(screen, "signed-out");
@@ -59,10 +69,14 @@ test("tapping Play signed out signs in, joins for $0 without a payment method, a
 
     const attempts: unknown[] = [];
     for (const phase of ["offline", "failed"] as const) {
-      await page.route(endpoint, route => {
-        attempts.push(route.request().postDataJSON());
-        return phase === "offline" ? route.abort() : route.fulfill({ status: 503 });
-      }, { times: 1 });
+      await page.route(
+        endpoint,
+        route => {
+          attempts.push(route.request().postDataJSON());
+          return phase === "offline" ? route.abort() : route.fulfill({ status: 503 });
+        },
+        { times: 1 },
+      );
       await press(phase === "offline" ? w.free : words.common.tryAgain);
       await waitForState(screen, phase);
       await expect(screen.getByRole("alert")).toHaveText(phase === "offline" ? w.joinOffline : w.joinFailed);
@@ -86,7 +100,10 @@ test("tapping Play signed out signs in, joins for $0 without a payment method, a
     expect((await page.request.post(endpoint, { headers: { origin: baseURL! }, data })).status()).toBe(200);
     expect(await db.membershipStart.count({ where: { userId: id } })).toBe(1);
     expect(await db.premiumMembership.findUnique({ where: { userId: id } })).toMatchObject({
-      state: "active", plan: "monthly", isBetaFree: true, provider: "beta",
+      state: "active",
+      plan: "monthly",
+      isBetaFree: true,
+      provider: "beta",
     });
     await screen.getByRole("link", { name: w.play(name) }).click();
     await expect(page).toHaveURL(play);

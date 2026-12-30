@@ -65,7 +65,7 @@
 
   const machine = player.create();
   let live = $state<PlayerState>(machine.state);
-  machine.subscribe((next) => {
+  machine.subscribe(next => {
     live = next;
     onstate?.(next);
   });
@@ -111,7 +111,9 @@
       if (video.currentTime > 0) video.currentTime = 0;
       if (video.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA) go("reset");
     }
-    return () => { attempt++; };
+    return () => {
+      attempt++;
+    };
   });
 
   $effect(() => {
@@ -172,36 +174,122 @@
     ></video>
   {/if}
   {#if shown === "stalled" || (shown === "loading" && !still)}
-    <span class="middle round" class:rk-glass={!solidSound} class:solid={solidSound} role="status" aria-label={words.common.loading}><Spinner /></span>
+    <span
+      class="middle round"
+      class:rk-glass={!solidSound}
+      class:solid={solidSound}
+      role="status"
+      aria-label={words.common.loading}
+    >
+      <Spinner />
+    </span>
   {:else if shown === "paused"}
-    <span class="middle"><IconButton overClip={!solidSound} icon="play" label={words.viewer.play} onclick={toggle} /></span>
+    <span class="middle">
+      <IconButton overClip={!solidSound} icon="play" label={words.viewer.play} onclick={toggle} />
+    </span>
   {:else if shown === "ended"}
     <span class="middle"><Button overClip={!solidSound} onclick={again}>{words.clip.again}</Button></span>
   {:else if shown === "failed"}
     {#if failed}{@render failed()}{:else}
-    <span class="middle failed" class:rk-glass={!solidSound} class:solid={solidSound}><span>{words.clip.didntPlay}</span><Button overClip={!solidSound} onclick={retry}>{words.common.tryAgain}</Button></span>
+      <span class="middle failed" class:rk-glass={!solidSound} class:solid={solidSound}>
+        <span>{words.clip.didntPlay}</span><Button overClip={!solidSound} onclick={retry}>
+          {words.common.tryAgain}
+        </Button>
+      </span>
     {/if}
   {/if}
   <span class="sound">
     <!-- It stays while the clip waits for more to arrive, so the focus on it isn't lost each time. -->
     {#if controls && (shown === "playing" || shown === "paused" || shown === "stalled")}
-      <IconButton overClip={!solidSound} icon={shown === "paused" ? "play" : "pause"} label={shown === "paused" ? words.viewer.play : words.viewer.pause} onclick={toggle} />
+      <IconButton
+        overClip={!solidSound}
+        icon={shown === "paused" ? "play" : "pause"}
+        label={shown === "paused" ? words.viewer.play : words.viewer.pause}
+        onclick={toggle}
+      />
     {/if}
-    {#if sound && !(solidSound && shown === "failed")}<IconButton overClip={!solidSound} icon={muted ? "muted" : "sound"} label={muted ? words.sound.turnOn : words.sound.turnOff} on={!muted} onclick={() => (muted = !muted)} />{/if}
+    {#if sound && !(solidSound && shown === "failed")}<IconButton
+        overClip={!solidSound}
+        icon={muted ? "muted" : "sound"}
+        label={muted ? words.sound.turnOn : words.sound.turnOff}
+        on={!muted}
+        onclick={() => (muted = !muted)}
+      />{/if}
   </span>
 </div>
 
 <style>
-  .clip { position: relative; width: 100%; height: 100%; min-height: calc(var(--target-big) * 3); overflow: hidden; background: var(--felt-deep); color: var(--chalk); }
-  .framed { height: auto; aspect-ratio: 16 / 9; min-height: 0; border-radius: var(--radius-field); }
-  .framed.upright { aspect-ratio: 9 / 16; max-height: 80vh; }
-  .backdrop, .still, video { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; }
-  .contained video { object-fit: contain; }
-  .backdrop, .clip[data-state="failed"] :is(video, .still) { filter: var(--clip-dim); transform: scale(var(--clip-blur-scale)); }
-  .still :global(> *) { width: 100%; height: 100%; object-fit: cover; }
-  .middle { position: absolute; top: var(--clip-middle, 50%); left: 50%; transform: translate(-50%, -50%); display: grid; place-items: center; }
-  .solid { background: var(--felt-raised); }
-  .round { width: var(--target-big); height: var(--target-big); border-radius: var(--radius-round); }
-  .failed { gap: var(--space-3); max-width: calc(100% - var(--space-6)); padding: var(--space-4) var(--space-5); border-radius: var(--radius-tile); font: var(--weight-strong) var(--text-md) / 1.3 var(--font-text); text-align: center; }
-  .sound { position: absolute; bottom: var(--space-3); left: var(--space-3); display: flex; gap: var(--space-2); }
+  .clip {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    min-height: calc(var(--target-big) * 3);
+    overflow: hidden;
+    background: var(--felt-deep);
+    color: var(--chalk);
+  }
+  .framed {
+    height: auto;
+    aspect-ratio: 16 / 9;
+    min-height: 0;
+    border-radius: var(--radius-field);
+  }
+  .framed.upright {
+    aspect-ratio: 9 / 16;
+    max-height: 80vh;
+  }
+  .backdrop,
+  .still,
+  video {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .contained video {
+    object-fit: contain;
+  }
+  .backdrop,
+  .clip[data-state="failed"] :is(video, .still) {
+    filter: var(--clip-dim);
+    transform: scale(var(--clip-blur-scale));
+  }
+  .still :global(> *) {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .middle {
+    position: absolute;
+    top: var(--clip-middle, 50%);
+    left: 50%;
+    transform: translate(-50%, -50%);
+    display: grid;
+    place-items: center;
+  }
+  .solid {
+    background: var(--felt-raised);
+  }
+  .round {
+    width: var(--target-big);
+    height: var(--target-big);
+    border-radius: var(--radius-round);
+  }
+  .failed {
+    gap: var(--space-3);
+    max-width: calc(100% - var(--space-6));
+    padding: var(--space-4) var(--space-5);
+    border-radius: var(--radius-tile);
+    font: var(--weight-strong) var(--text-md) / 1.3 var(--font-text);
+    text-align: center;
+  }
+  .sound {
+    position: absolute;
+    bottom: var(--space-3);
+    left: var(--space-3);
+    display: flex;
+    gap: var(--space-2);
+  }
 </style>

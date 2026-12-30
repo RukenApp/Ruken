@@ -6,5 +6,13 @@
   import type { PageProps } from "./$types";
   let { data }: PageProps = $props();
 </script>
+
 <svelte:head><title>{pickMoneyPageWords(getWords().locale).split.title(data.split.studio)}</title></svelte:head>
-<SplitPage handle={data.handle} split={data.split} extraPercent={data.extraPercent} paid={data.paid} fans={data.fans} pool={data.pool} />
+<SplitPage
+  handle={data.handle}
+  split={data.split}
+  extraPercent={data.extraPercent}
+  paid={data.paid}
+  fans={data.fans}
+  pool={data.pool}
+/>

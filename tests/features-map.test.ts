@@ -11,7 +11,7 @@ const JOURNEYS = "tests/journeys";
 
 /** Each journey line's test: the file and the test's title, written `path` › `title`. */
 function mapped(): { path: string; title: string }[] {
-  return [...readFileSync(MAP, "utf8").matchAll(/`(tests\/journeys\/[^`]+\.pw\.ts)` › `([^`]+)`/g)].map((m) => ({
+  return [...readFileSync(MAP, "utf8").matchAll(/`(tests\/journeys\/[^`]+\.pw\.ts)` › `([^`]+)`/g)].map(m => ({
     path: m[1] ?? "",
     title: m[2] ?? "",
   }));
@@ -20,11 +20,11 @@ function mapped(): { path: string; title: string }[] {
 /** Every test a journey file declares, by its title. */
 function declared(): { path: string; title: string }[] {
   return readdirSync(JOURNEYS, { recursive: true, encoding: "utf8" })
-    .map((name) => slashed(name))
-    .filter((name) => name.endsWith(".pw.ts"))
-    .flatMap((name) => {
+    .map(name => slashed(name))
+    .filter(name => name.endsWith(".pw.ts"))
+    .flatMap(name => {
       const path = join(JOURNEYS, name);
-      return [...readFileSync(path, "utf8").matchAll(/\btest\(\s*"([^"]+)"/g)].map((m) => ({ path, title: m[1] ?? "" }));
+      return [...readFileSync(path, "utf8").matchAll(/\btest\(\s*"([^"]+)"/g)].map(m => ({ path, title: m[1] ?? "" }));
     });
 }
 
@@ -42,7 +42,7 @@ describe("the feature map", () => {
     const lines = new Set(mapped().map(({ path, title }) => `${path} › ${title}`));
     const unmapped = declared()
       .map(({ path, title }) => `${path} › ${title}`)
-      .filter((one) => !lines.has(one));
+      .filter(one => !lines.has(one));
     expect(unmapped).toEqual([]);
   });
 });
