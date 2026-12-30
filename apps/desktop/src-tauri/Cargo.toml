@@ -1,6 +1,6 @@
 [package]
 name = "ruken-desktop"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 rust-version = "1.97"
 publish = false
@@ -20,6 +20,15 @@ tauri-plugin-deep-link = "=2.6.3"
 tauri-plugin-notification = "=2.8.1"
 tauri-plugin-single-instance = { version = "=2.5.5", features = ["deep-link"] }
 tauri-plugin-window-state = "=2.5.1"
+
+# What the window's bar is drawn with (src/bar.rs). Tauri brings each of these itself, in the same version.
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSApplication", "NSEvent", "NSGraphics", "NSResponder", "NSView", "NSWindow"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSGeometry", "NSString", "NSUserDefaults"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+gtk = "0.19"
 
 [profile.release]
 codegen-units = 1

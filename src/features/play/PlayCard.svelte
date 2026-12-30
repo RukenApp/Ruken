@@ -165,9 +165,9 @@
 <style>
   dialog {
     --gap: var(--space-3);
-    position: fixed; inset: var(--gap) auto auto var(--gap); margin: 0; padding: var(--space-6);
+    position: fixed; inset: calc(var(--gap) + var(--window-top)) auto auto var(--gap); margin: 0; padding: var(--space-6);
     width: min(var(--play-width), 100% - 2 * var(--gap)); max-width: none;
-    max-height: calc(100dvh - 2 * var(--gap) - var(--pad-keys-up, 0rem)); overflow: auto;
+    max-height: calc(100dvh - 2 * var(--gap) - var(--window-top) - var(--pad-keys-up, 0rem)); overflow: auto;
     color: var(--chalk); background: var(--felt); border: none; border-radius: var(--radius-card);
     box-shadow: var(--play-shadow); text-shadow: none; overflow-wrap: anywhere;
     font: var(--weight-text) var(--text-md)/1.4 var(--font-text);
@@ -176,7 +176,7 @@
   dialog:focus { outline: none; box-shadow: var(--play-shadow); }
   dialog::backdrop { background: var(--play-dim); }
   dialog[data-side="right"] { left: auto; right: var(--gap); }
-  dialog.small { inset: 0; margin: auto; width: min(var(--card-width-upright), 100% - 2 * var(--space-4)); }
+  dialog.small { inset: var(--window-top) 0 0; margin: auto; width: min(var(--card-width-upright), 100% - 2 * var(--space-4)); }
   header, footer, .pair, .choices { display: grid; gap: var(--space-2); }
   header, footer, h2, p { flex: none; }
   strong { color: var(--sage); font-size: var(--text-sm); }
@@ -210,7 +210,7 @@
     }
     dialog[open]:has(.report) {
       inset: 0; width: 100%; height: 100%; max-height: 100dvh; border-radius: var(--radius-none);
-      padding: var(--space-4); gap: var(--space-2);
+      padding: calc(var(--space-4) + var(--window-top)) var(--space-4) var(--space-4); gap: var(--space-2);
     }
     .report { gap: var(--space-2); }
     .choices { row-gap: var(--space-1); }

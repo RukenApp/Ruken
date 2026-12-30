@@ -11,6 +11,10 @@ fn main() {
         println!("cargo:rerun-if-changed={}", from.display());
         fs::copy(&from, to.join(name)).unwrap_or_else(|error| panic!("{}: {error}", from.display()));
     }
+    // Which letters each language takes.
+    let letters = Path::new("../../../src/lib/ui/letters.css");
+    println!("cargo:rerun-if-changed={}", letters.display());
+    fs::copy(letters, "../ui/letters.css").expect("letters.css");
     // No connection's words, out of the website's own.
     let made = Command::new("node").arg("../scripts/words.ts").status().expect("Node, for the app's words");
     assert!(made.success(), "scripts/words.ts");

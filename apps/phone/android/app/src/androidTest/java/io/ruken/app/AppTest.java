@@ -48,6 +48,16 @@ public class AppTest {
         waitFor("[rukenApp.kind, rukenApp.system, rukenApp.version].join()", "\"phone,android," + BuildConfig.VERSION_NAME + "\"");
     }
 
+    /** The page knows how much of it is behind the clock. On a web view older than 140 this proves only that it stays under it. */
+    @Test
+    public void runsBehindTheClock() {
+        start(null);
+        waitFor("location.pathname", "\"/feed\"");
+        boolean clear = TopBar.canBeClear(phone.getTargetContext());
+        waitFor("!!rukenApp.behindClock", String.valueOf(clear));
+        waitFor("parseFloat(getComputedStyle(document.body).paddingTop) > 0", String.valueOf(clear));
+    }
+
     @Test
     public void linksOpenTheirPageAndBackGoesBack() {
         start("ruken://g/moss-runner?from=abc");

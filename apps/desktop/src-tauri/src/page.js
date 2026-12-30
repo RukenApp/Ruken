@@ -23,6 +23,15 @@
   });
   if (!mine && !own) return;
 
+  // A Mac's page runs under its window's own buttons. The size is there before anything is drawn, so nothing jumps. The app changes it for
+  // full screen (bar.rs), and what it said first stands.
+  const makeRoom = () => {
+    const root = document.documentElement;
+    if (root && !root.style.getPropertyValue("--window-top")) root.style.setProperty("--window-top", app.bar + "px");
+    return !!root;
+  };
+  if (app.bar && !makeRoom()) new MutationObserver((_, watch) => { if (makeRoom()) watch.disconnect(); }).observe(document, { childList: true });
+
   const rukenApp = {
     kind: "computer",
     version: app.version,
@@ -65,4 +74,26 @@
       return { opener: null, closed: false, close() {}, focus() {}, location: { replace: go, assign: go } };
     };
   }
+
+  // A page that fills a Mac's screen leaves it before it goes, or the window can stay empty (`bring_back` in bar.rs). A game's frame has a
+  // `navigation` of its own, so where a game goes is never heard here.
+  let going = false;
+  window.navigation?.addEventListener("navigate", event => {
+    const { destination, navigationType } = event;
+    // The page goes even if it couldn't leave the screen, so its own second try is let through.
+    if (going) return void (going = false);
+    if (!document.fullscreenElement || !event.cancelable || destination.sameDocument || event.downloadRequest != null || event.formData || navigationType === "traverse" || navigationType === "reload") return;
+    event.preventDefault();
+    Promise.race([document.exitFullscreen().catch(() => {}), new Promise(done => setTimeout(done, 2_000))]).then(() => {
+      going = true;
+      if (navigationType === "replace") location.replace(destination.url);
+      else location.assign(destination.url);
+    });
+  });
+
+  // A page, a game or a film that fills the screen itself, as Play's Full screen does, has no bar over it. The window doesn't hear of that.
+  // Last, as an old Mac's web view can't do it.
+  const filled = new CSSStyleSheet();
+  filled.replaceSync(":root:is(:fullscreen, :has(:fullscreen)) { --window-top: 0px !important }");
+  document.adoptedStyleSheets.push(filled);
 })();

@@ -7,14 +7,14 @@
   import Icon from "./Icon.svelte";
   import type { IconName } from "./icons.ts";
 
-  let { icon, title, line, action, onaction, picture }: { icon: IconName; title: string; line: string; action: string; onaction?: () => void; picture?: Snippet } = $props();
+  let { icon, title, line, action, actionIcon, onaction, picture }: { icon: IconName; title: string; line: string; action: string; actionIcon?: IconName; onaction?: () => void; picture?: Snippet } = $props();
 </script>
 
 <section class="page" data-state="message">
   {#if picture}<span class="pic">{@render picture()}</span>{:else}<span class="mark"><Icon name={icon} size="big" /></span>{/if}
   <h1>{title}</h1>
   <p>{line}</p>
-  <Button onclick={onaction} data-pad-first="">{action}</Button>
+  <Button onclick={onaction} data-pad-first="">{#if actionIcon}<Icon name={actionIcon} />{/if}{action}</Button>
 </section>
 
 <style>

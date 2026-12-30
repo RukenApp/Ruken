@@ -12,6 +12,7 @@
   import Speaking from "../lib/ui/Speaking.svelte";
   import { pickWords } from "../lib/words/index.ts";
   import Frame from "../features/shell/Frame.svelte";
+  import { inApp } from "../lib/in-app.ts";
   import type { LayoutData } from "./$types";
 
   let { children, data }: { children: Snippet; data: LayoutData } = $props();
@@ -45,6 +46,9 @@
       <Frame signingIn={!!entry}>
         {@render children()}
         {#snippet account()}
+          {#if inApp()?.kind === "computer"}
+            {#await import("../features/app-version/AppVersion.svelte") then version}<version.default {path} under={page.url.pathname} />{/await}
+          {/if}
           {#if entry}
             {#await import("../features/accounts/accounts.browser.ts") then accounts}
               {#await accounts.gettingIn() then sheets}

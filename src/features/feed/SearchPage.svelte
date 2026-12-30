@@ -149,9 +149,9 @@
 </section>
 
 <style>
-  section { display: flex; flex-direction: column; width: min(var(--search-width), 100%); margin: 0 auto; height: 100dvh; padding: var(--feed-top) var(--feed-edge) 0; }
+  section { display: flex; flex-direction: column; width: min(var(--search-width), 100%); margin: 0 auto; height: 100dvh; padding: calc(var(--feed-top) + var(--window-top)) var(--feed-edge) 0; }
   .bar :global(.clear) { background: var(--wash); border-radius: var(--radius-box); }
-  .bar { position: sticky; top: 0; display: flex; align-items: center; gap: var(--space-3); background: var(--felt); }
+  .bar { position: sticky; top: var(--window-top); display: flex; align-items: center; gap: var(--space-3); background: var(--felt); }
   form { flex: 1; min-width: 0; }
   /* The room at its sides is for a focus ring; what is in it lines up with the box above. */
   .body { overflow-y: auto; margin: 0 calc(-1 * var(--space-3)); padding: var(--space-3); flex: 1; }

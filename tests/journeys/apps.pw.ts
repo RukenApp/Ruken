@@ -2,6 +2,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { downloads } from "../../src/features/pages/apps/downloads.ts";
 import { words as w } from "../../src/lib/words/apps/en.ts";
+import { words as app } from "../../src/lib/words/app/en.ts";
 import { words as frame } from "../../src/lib/words/public/en.ts";
 import { layoutProblems } from "../support/layout.ts";
 import { openApp } from "../support/phone.ts";
@@ -44,4 +45,14 @@ test("Get the apps fits every size, and a phone with words at twice their size",
   await page.setViewportSize({ width: 360, height: 640 });
   await page.addStyleTag({ content: "html { font-size: 200% !important }" });
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+});
+
+test("a computer app that is too old goes no further than the feed, and a browser is never asked", async ({ page }) => {
+  const whole = page.getByRole("dialog", { name: app.tooOld.title });
+  await openApp(page, "/feed");
+  await pageHasSettled(page);
+  await expect(whole).toHaveCount(0);
+  await page.addInitScript(() => { Object.assign(window, { rukenApp: Object.freeze({ kind: "computer", system: "mac", version: "0.0.9" }) }); });
+  await openApp(page, "/feed");
+  await expect(whole.getByRole("button", { name: app.openSite })).toBeVisible();
 });

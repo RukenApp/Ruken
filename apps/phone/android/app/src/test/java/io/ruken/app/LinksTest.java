@@ -43,6 +43,13 @@ public class LinksTest {
     }
 
     @Test
+    public void onlyOurPagesKeepClearOfTheClock() {
+        for (String ours : List.of("https://ruken.io/feed", "https://ruken.io/@fern?x=100%")) assertTrue(ours, links.isOwn(ours));
+        for (String other : List.of("https://verify.didit.me/session/1", "https://github.com/login", "https://ruken.io.example.com/feed", "about:blank", "")) assertFalse(other, links.isOwn(other));
+        assertFalse(links.isOwn(null));
+    }
+
+    @Test
     public void aGameFillsItsFrameWithPagesAlone() {
         for (String page : List.of("https", "HTTP", "about", "blob", "data")) assertTrue(page, Links.mayFillAFrame(page));
         for (String app : List.of("intent", "mailto", "tel", "market", "file", "content", "ruken-app")) assertFalse(app, Links.mayFillAFrame(app));

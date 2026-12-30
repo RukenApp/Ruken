@@ -10,7 +10,7 @@
 }
 /* The room's own top row and column reach the edges, so the frame adds none beside them. */
 .page .main:has(> .studio) { padding-inline: 0; }
-@media (max-height: 31.25rem) and (orientation: landscape) { .studio { --top-row-height: calc(var(--target-small) + 2 * var(--space-2)); } }
+@media (max-height: 31.25rem) and (orientation: landscape) { .studio { --top-row-height: calc(var(--target-small) + 2 * var(--space-2) + var(--window-top)); } }
 .studio, .studio .stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); }
 .studio .group { display: grid; gap: var(--space-2); min-width: 0; grid-template-columns: minmax(0, 1fr); }
 /* Over a question's choices a heading is only their label. */

@@ -33,7 +33,7 @@
 </header>
 
 <style>
-  .top { position: sticky; top: 0; z-index: var(--layer-top); display: flex; align-items: center; gap: var(--space-2); min-height: var(--site-row); padding: 0 var(--edge); border-bottom: var(--thin-line) solid var(--site-line); background: var(--pg-bg); }
+  .top { position: sticky; top: 0; border-top: var(--window-top) solid transparent; z-index: var(--layer-top); display: flex; align-items: center; gap: var(--space-2); min-height: var(--site-row); padding: 0 var(--edge); border-bottom: var(--thin-line) solid var(--site-line); background: var(--pg-bg); }
   .top > :global(*) { flex: none; }
   .where { flex: 1 1 0; min-width: min-content; }
   a { display: inline-flex; align-items: center; min-height: var(--target-small); border-radius: var(--radius-chip); color: var(--chalk); font: var(--weight-strong) var(--text-md) / 1 var(--font-text); text-decoration: none; }

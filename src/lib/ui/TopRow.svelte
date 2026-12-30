@@ -53,7 +53,7 @@
 </header>
 
 <style>
-  .top { position: sticky; top: 0; z-index: var(--layer-top); display: flex; align-items: center; gap: var(--space-3); min-height: var(--top-row-height); padding: var(--space-3) var(--edge); }
+  .top { position: sticky; top: 0; border-top: var(--window-top) solid transparent; z-index: var(--layer-top); display: flex; align-items: center; gap: var(--space-3); min-height: var(--top-row-height); padding: var(--space-3) var(--edge); }
   .solid { background: var(--pg-bg); }
   .top > :global(*) { flex: none; }
   .where { flex: 1 1 0; min-width: 0; overflow: hidden; }
@@ -68,7 +68,7 @@
     /* So does a longer word for it. */
     .top[data-state="signed-out"]:not(:lang(en)) > :global(.button) { padding-inline: var(--space-3); }
   }
-  .feed { position: absolute; inset: var(--feed-top) var(--feed-edge) auto; display: grid; grid-template-columns: minmax(var(--feed-menu), 1fr) minmax(0, var(--feed-tabs)) minmax(var(--feed-menu), 1fr); padding: 0; min-height: 0; }
+  .feed { position: absolute; inset: calc(var(--feed-top) + var(--window-top)) var(--feed-edge) auto; border: 0; display: grid; grid-template-columns: minmax(var(--feed-menu), 1fr) minmax(0, var(--feed-tabs)) minmax(var(--feed-menu), 1fr); padding: 0; min-height: 0; }
   @media (min-width: 37.5625rem) and (min-height: 31.3125rem) and (max-width: 48rem),
          (orientation: landscape) and (min-height: 31.3125rem) and (max-width: 37.5rem) {
     :global(html[data-pad="on"]) .feed { --feed-menu: calc(var(--target) + var(--space-2) + var(--feed-round)); }

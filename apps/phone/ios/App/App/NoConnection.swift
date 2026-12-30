@@ -10,12 +10,14 @@ final class NoConnection: InFront, WKNavigationDelegate {
     private static var opened: URL?
 
     private let next: WKNavigationDelegate & NSObject
+    private let links: Links
 
     /// How many pages in a row have failed. From the second on the screen says "Still no connection".
     private var lost = 0
 
-    init(before next: WKNavigationDelegate & NSObject) {
+    init(before next: WKNavigationDelegate & NSObject, links: Links) {
         self.next = next
+        self.links = links
         super.init(of: next)
     }
 
@@ -33,7 +35,7 @@ final class NoConnection: InFront, WKNavigationDelegate {
         }
     }
 
-    private static func isScreen(_ url: URL?) -> Bool {
+    static func isScreen(_ url: URL?) -> Bool {
         url?.absoluteString.hasPrefix(screen) ?? false
     }
 
@@ -49,6 +51,11 @@ final class NoConnection: InFront, WKNavigationDelegate {
         lost += 1
         Self.opened = url
         Self.open(url, in: web)
+    }
+
+    func webView(_ web: WKWebView, didCommit navigation: WKNavigation!) {
+        next.webView?(web, didCommit: navigation)
+        TopBar.shared.isClear = Self.isScreen(web.url) || links.isOwn(web.url)
     }
 
     func webView(_ web: WKWebView, didFinish navigation: WKNavigation!) {

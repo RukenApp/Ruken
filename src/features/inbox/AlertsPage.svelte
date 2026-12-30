@@ -64,7 +64,7 @@
 
 <style>
   section { display: grid; grid-template-rows: auto minmax(0, 1fr); max-height: calc(100dvh - var(--menu-clear)); max-width: var(--talk-width); margin: auto; padding-top: var(--space-2); }
-  .heading { display: flex; align-items: center; gap: var(--space-2); padding-block: var(--space-2); }
+  .heading { border-top: var(--window-top) solid transparent; display: flex; align-items: center; gap: var(--space-2); padding-block: var(--space-2); }
   h1 { font: var(--weight-text) var(--title-lg) / var(--line-tight) var(--font-display); margin: 0; }
   .choices { overflow: auto; padding-block: var(--space-2) var(--space-6); scroll-padding-block: var(--space-3); }
   p { margin: 0 0 var(--space-4); color: var(--sage); font: var(--weight-text) var(--text-lg) / var(--line-text) var(--font-text); }

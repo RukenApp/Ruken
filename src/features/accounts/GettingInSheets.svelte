@@ -446,7 +446,7 @@
     :global(dialog.card:has(:is([data-sheet="signin"], [data-sheet="signup"])) .top) { flex-wrap: nowrap; }
     :global(dialog.card:has(:is([data-sheet="signin"], [data-sheet="signup"])) .title) { order: -1; flex: 1 1 auto; }
     :global(dialog.card:has(:is([data-sheet="signin"], [data-sheet="signup"])) .lang .word) { display: none; }
-    :global(dialog.card:has([data-sheet="signup"])) { max-height: calc(100dvh - var(--space-2)); }
+    :global(dialog.card:has([data-sheet="signup"])) { max-height: calc(100dvh - var(--space-2) - var(--window-top)); }
     :global(dialog.card:has([data-sheet="signup"]) .title) { font-size: var(--text-lg); }
     :global(dialog.card:has([data-sheet])) { gap: var(--space-2); }
     .fields { gap: var(--space-2); }

@@ -217,7 +217,7 @@
 {/if}
 
 <style>
-  .editor { height: 100dvh; display: grid; grid-template-columns: minmax(0, 1fr) min(42vw, var(--help-width-sideways)); grid-template-rows: minmax(0, 1fr); }
+  .editor { height: 100dvh; padding-top: var(--window-top); display: grid; grid-template-columns: minmax(0, 1fr) min(42vw, var(--help-width-sideways)); grid-template-rows: minmax(0, 1fr); }
   .preview { overflow: hidden; }
   .preview :global(.bento) { padding-top: var(--space-3); }
   aside { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; padding: var(--space-3); gap: var(--space-2); background: var(--felt); color: var(--chalk); box-shadow: var(--card-shadow); z-index: var(--layer-menu); }
