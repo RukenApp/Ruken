@@ -27,20 +27,9 @@ import {
 } from "../repository.ts";
 import { moneyOn } from "../../money/money.ts";
 import { ASK_WHY_LONGEST, type CodeProblem } from "./asks.browser.ts";
-import {
-  askerGone,
-  banAsks,
-  checkBan,
-  endsWithAsker,
-  isCodeProblem,
-  kindOf,
-  KINDS,
-  noCode,
-  seatOf,
-  typedCode,
-  yesTo,
-} from "./asks.ts";
-import { listIn } from "./payday.ts";
+import { askerGone, banAsks, checkBan, endsWithAsker, kindOf, KINDS, seatOf, yesTo } from "./asks.ts";
+import { isCodeProblem, noCode, typedCode } from "./codes.ts";
+import { listIn } from "./fields.ts";
 import {
   LIFT_WHY_LONGEST,
   STRIKE_NOTE_LONGEST,
@@ -54,6 +43,7 @@ import {
 import { pressOf } from "./record.ts";
 import { refundRoom } from "./refunds.ts";
 import type { Access, PressRun } from "./shell.ts";
+import { only, typedIn } from "./fields.ts";
 
 const { shell: words, account, standing: w, secondYes } = pickStaffWords("en");
 const refusals: Record<Exclude<StandingRefusal, "missing">, string> = {
@@ -93,15 +83,8 @@ export async function standingOf(access: Pick<Access, "staff" | "userId">, id: s
     })),
   };
 }
-
-/** Words that were typed, or null for anything Postgres can't keep or that is longer than its box. */
-export const typedIn = (value: unknown, longest: number) =>
-  typeof value === "string" && !value.includes("\0") && value.trim().length <= longest ? value.trim() : null;
 /** More than can run at once. */
 const MOST_HOLDS = 20;
-/** Whether a body has these fields and no other. */
-export const only = (fields: Record<string, unknown>, ...names: string[]) =>
-  Object.keys(fields).length === names.length && names.every(name => Object.hasOwn(fields, name));
 
 /** What was pressed, or null when it is not one of the three. Only a strike and a suspension have a reason from the list. */
 function readPress(fields: Record<string, unknown>) {

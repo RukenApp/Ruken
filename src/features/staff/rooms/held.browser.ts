@@ -3,12 +3,6 @@ import type { AiView } from "../finding.ts";
 import type { Beside, LabelKind, PictureKind, PostKind } from "../views.ts";
 import type { StaffWords } from "../../../lib/words/staff/shape.ts";
 
-export { default as Held } from "../Held.svelte";
-export { default as HiddenPosts } from "../HiddenPosts.svelte";
-export { default as FlaggedPosts } from "../FlaggedPosts.svelte";
-export { default as LabelCard } from "../LabelCard.svelte";
-export { default as CareCards } from "../CareCards.svelte";
-
 export type HeldShow = "everything" | "pictures" | "links" | "posts";
 /** What a check answered, as far as there are words for it. */
 export type HeldSaid = keyof StaffWords["held"]["checks"] | "unsafe";

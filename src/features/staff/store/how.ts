@@ -1,7 +1,7 @@
 import { prisma } from "../../../lib/server/db.ts";
 import type { Prisma } from "../../../lib/server/generated/prisma/client.ts";
 import { appendRecord, type Press } from "../../record/record.ts";
-import type { TeamRefusal } from "../repository.ts";
+import type { TeamRefusal } from "./team.ts";
 
 // How we do it: one page for each room. A page has no row until someone changes it, and reads as it was first written.
 

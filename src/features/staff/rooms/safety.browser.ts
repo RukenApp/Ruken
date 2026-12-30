@@ -2,8 +2,6 @@ import type { Step, StrikeReason } from "../../accounts/accounts.browser.ts";
 import type { BanAsk } from "./asks.browser.ts";
 import type { RefundView } from "./refunds.browser.ts";
 
-export { default as Safety } from "../Safety.svelte";
-
 /** What staff can add to a strike, and what they must say to lift a suspension. Both go in the record. */
 export const STRIKE_NOTE_LONGEST = 300;
 export const LIFT_WHY_LONGEST = 500;

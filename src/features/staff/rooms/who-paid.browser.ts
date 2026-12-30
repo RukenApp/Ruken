@@ -5,8 +5,6 @@ import type { StaffWords } from "../../../lib/words/staff/index.ts";
 import { send } from "../../actions/actions.browser.ts";
 import type { PayState } from "../../money/money.browser.ts";
 
-export { default as WhoCanBePaid } from "../money/WhoCanBePaid.svelte";
-
 /** In the order they are shown. `gone`: their account is gone, so nobody is left to pay. */
 export const WHO_TABS = ["cant", "small", "held", "ready", "gone"] as const;
 export type WhoTab = (typeof WHO_TABS)[number];

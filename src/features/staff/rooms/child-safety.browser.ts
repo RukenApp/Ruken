@@ -3,10 +3,6 @@ import type { Back } from "../../looks/looks.browser.ts";
 import type { LabelKind, PostKind } from "../views.ts";
 import type { Standing } from "./safety.browser.ts";
 
-export { default as ChildSafety } from "../ChildSafety.svelte";
-export { default as ChildSafetyCase } from "../ChildSafetyCase.svelte";
-export { default as PutUpPictures } from "../PutUpPictures.svelte";
-
 export interface CaseList {
   now: number;
   rows: CaseRow[];

@@ -1,5 +1,3 @@
-export { default as SignIn } from "../SignIn.svelte";
-
 /** Who hears about a lost phone. `self` is the Owner, whose code app nobody else can reset. */
 type Ask = "lead" | "owner" | "self";
 

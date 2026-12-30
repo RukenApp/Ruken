@@ -18,7 +18,6 @@ import {
   paydayRuns,
   payoutsOn,
   refusedBefore,
-  stopPayday,
   toMonth,
   agreedOn,
   bigPays,
@@ -36,23 +35,13 @@ import {
   type PaydayPerson,
   type PaydayRun,
 } from "../../money/money.ts";
-import { appendRecord, blot, namesOf, recordLines } from "../../record/record.ts";
+import { appendRecord, namesOf, recordLines } from "../../record/record.ts";
 import { forOthers, may, type Power } from "../jobs.ts";
-import {
-  aloneWith,
-  askAboutMoney,
-  atWork,
-  keepStop,
-  stillHere,
-  switches,
-  takeMonth,
-  yesOn,
-  type Ask,
-  type AskTx,
-} from "../repository.ts";
+import { aloneWith, askAboutMoney, atWork, keepStop, stillHere, switches, takeMonth, yesOn } from "../repository.ts";
 import { monthOf } from "../views.ts";
 import { ASK_WHY_LONGEST } from "./asks.browser.ts";
-import { isCodeProblem, noCode, paydayAsks, typedCode, yesTo } from "./asks.ts";
+import { isCodeProblem, noCode, typedCode } from "./codes.ts";
+import { paydayAsks, yesTo } from "./asks.ts";
 import { lostPays } from "./lost-pay.ts";
 import type {
   PaydayLookRow,
@@ -67,51 +56,13 @@ import type {
   StartAnswer,
 } from "./payday.browser.ts";
 import { pressOf, refusal } from "./record.ts";
-import { only, typedIn } from "./safety.ts";
+import { only, typedIn } from "./fields.ts";
 import type { Access, PressRun } from "./shell.ts";
+import { listIn } from "./fields.ts";
+import { whyNoPayday } from "./payday-yes.ts";
 
 const { shell } = pickStaffWords("en"),
-  { payday: w, two } = pickMoneyDeskWords("en");
-/** Why a press about a payday was refused. */
-const saysOf = ({ problem }: PaydayRefused) =>
-  ({
-    off: w.wrong.coinflow,
-    down: w.wrong.coinflow,
-    "no-month": w.wrong.month,
-    already: w.wrong.open,
-    nobody: w.nobody,
-    old: w.wrong.old,
-    short: w.short,
-    over: two.moved,
-    own: w.mine,
-    changed: w.wrong.changed,
-  })[problem];
-/** Says why a yes to a payday doesn't count any more. */
-export function paydayOver(cause: unknown): never {
-  throw cause instanceof PaydayRefused ? new GameError(saysOf(cause), 409) : cause;
-}
-
-/** The list that someone's page showed them, or null when it isn't one. */
-export function listIn(typed: unknown): AgreedList | null {
-  if (!typed || typeof typed !== "object") return null;
-  const { count, cents, hash, ...rest } = typed as { [name in keyof SeenList]?: unknown };
-  return Number.isSafeInteger(count) &&
-    Number.isSafeInteger(cents) &&
-    typeof hash === "string" &&
-    /^[0-9a-f]{64}$/.test(hash) &&
-    !Object.keys(rest).length
-    ? { count: Number(count), totalCents: BigInt(Number(cents)), hash }
-    : null;
-}
-/** A no to the ask, or taking it back, ends its list too. */
-export async function dropPayday(tx: AskTx, { id }: Ask, by: string, why: string | null): Promise<void> {
-  await stopPayday(tx, { askId: id }, blot(why ?? w.tookBack, new Date(systemClock.epochMs())), by).catch(
-    (cause: unknown) => {
-      // Its list ended already, so only the ask was left.
-      if (!(cause instanceof PaydayRefused)) throw cause;
-    },
-  );
-}
+  { payday: w } = pickMoneyDeskWords("en");
 
 const GONE = ["sending", "sent", "paid", "returned"] as const;
 const went = ({ tally }: PaydayRun): Some => ({
@@ -430,7 +381,7 @@ export const startPayday: PressRun = async (access, fields, { locals: { root } }
     if (!(cause instanceof PaydayRefused)) throw cause;
     return refusedNow(
       access,
-      saysOf(cause),
+      whyNoPayday(cause),
       cause.problem === "short" && heard
         ? { has: heard.readyCents, needs: heard.readyCents + Number(cause.missingCents) }
         : undefined,

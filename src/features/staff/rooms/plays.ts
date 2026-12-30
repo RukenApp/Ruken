@@ -33,7 +33,7 @@ import {
   type Whose,
 } from "./plays.browser.ts";
 import { refusal } from "./record.ts";
-import { only } from "./safety.ts";
+import { only } from "./fields.ts";
 import type { Access, PressRun } from "./shell.ts";
 
 const { shell, details } = pickStaffWords("en"),

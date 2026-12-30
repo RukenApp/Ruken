@@ -60,6 +60,49 @@ export function target(path: string, from: string): string | undefined {
   return undefined;
 }
 
+/** What a file needs before it can start: every import and re-export but those of types alone. An `import()` comes later, so it isn't one. */
+export function startsWith(path: string, source = readFileSync(path, "utf8")): string[] {
+  const scripts = path.endsWith(".svelte")
+    ? [...source.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)].map(([, script]) => script!)
+    : [source];
+  return scripts.flatMap(script =>
+    parse(path, script).statements.flatMap(one => {
+      const from =
+        ts.isImportDeclaration(one) && !one.importClause?.isTypeOnly
+          ? one.moduleSpecifier
+          : ts.isExportDeclaration(one) && !one.isTypeOnly
+            ? one.moduleSpecifier
+            : undefined;
+      const lands = from && ts.isStringLiteral(from) ? target(path, from.text) : undefined;
+      return lands ? [lands] : [];
+    }),
+  );
+}
+
+/** The groups of files that need each other before any of them can start, each in order. `needs` says what a file starts with. */
+export function circles(needs: ReadonlyMap<string, readonly string[]>): string[][] {
+  // Tarjan's: a file whose lowest reach is itself closes a group.
+  const place = new Map<string, number>(),
+    lowest = new Map<string, number>(),
+    open: string[] = [],
+    found: string[][] = [];
+  function visit(file: string) {
+    place.set(file, place.size);
+    lowest.set(file, place.get(file)!);
+    open.push(file);
+    for (const next of needs.get(file)!) {
+      if (!needs.has(next)) continue;
+      if (!place.has(next)) visit(next);
+      if (open.includes(next)) lowest.set(file, Math.min(lowest.get(file)!, lowest.get(next)!));
+    }
+    if (lowest.get(file) !== place.get(file)) return;
+    const group = open.splice(open.indexOf(file));
+    if (group.length > 1 || needs.get(file)!.includes(file)) found.push(group.sort());
+  }
+  for (const file of needs.keys()) if (!place.has(file)) visit(file);
+  return found;
+}
+
 /** A TypeScript file with its comments left out, so a rule about code does not catch a word of prose. */
 export function code(path: string, source = readFileSync(path, "utf8")): string {
   return path.endsWith(".ts") ? ts.createPrinter({ removeComments: true }).printFile(parse(path, source)) : source;

@@ -24,7 +24,8 @@ import { appendRecord, blot, tell, undoFlag, type Press } from "../../record/rec
 import { undoHidden } from "../../reviews/reviews.ts";
 import { undoHiddenPost } from "../../talks/talks.ts";
 import { may, type Power } from "../jobs.ts";
-import { aloneWith, atWork, stillOnStaff, type Presser } from "../repository.ts";
+import { aloneWith, atWork } from "./alone.ts";
+import { stillOnStaff, type Presser } from "./access.ts";
 
 // Look again (staff spec, section 4.3): what a player asked about, and the second look at it. An ask names the decision and not
 // the thing. A maker's ask is about a `GameReview`. One about a take-down is answered here. One about a game that was sent back

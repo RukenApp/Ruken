@@ -6,7 +6,7 @@
   import Switch from "../../lib/ui/Switch.svelte";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickInboxWords } from "../../lib/words/inbox/index.ts";
-  import { saveAlert } from "./inbox.browser.ts";
+  import { saveAlert } from "./alerts.browser.ts";
 
   type AlertKind = keyof typeof hints;
   type States = Partial<Record<AlertKind, "saving" | "failed">>;

@@ -4,8 +4,6 @@ import type { StaffWords } from "../../../lib/words/staff/index.ts";
 import { send } from "../send.ts";
 import type { CodeProblem, HeldBehind, HoldAsk } from "./asks.browser.ts";
 
-export { default as HeldMoney } from "../money/HeldMoney.svelte";
-
 /** Money that is held: one game's share of a studio's month, or all of that month. */
 export interface HeldMoneyRow extends HeldBehind {
   id: string;

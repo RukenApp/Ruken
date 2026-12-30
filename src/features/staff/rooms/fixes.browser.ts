@@ -6,8 +6,6 @@ import { send } from "../send.ts";
 import { monthOf } from "../views.ts";
 import type { CodeProblem, FixAsk } from "./asks.browser.ts";
 
-export { default as FixForm } from "../money/FixForm.svelte";
-
 /** Something that doesn't fit the books, as the daily job names it. `number` is Coinflow's own. In cents. */
 export interface OddRow {
   id: string;

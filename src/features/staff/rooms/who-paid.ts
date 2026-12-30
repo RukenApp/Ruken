@@ -16,7 +16,7 @@ import { namesOf } from "../../record/record.ts";
 import { may, type Power } from "../jobs.ts";
 import { atWork, keepWalletAsk, takeStanding } from "../repository.ts";
 import { pressOf, refusal } from "./record.ts";
-import { only } from "./safety.ts";
+import { only } from "./fields.ts";
 import type { Access, PressRun } from "./shell.ts";
 import type { WalletAsked, WhoPaidRow, WhoRow, WhoTab, WhoView } from "./who-paid.browser.ts";
 

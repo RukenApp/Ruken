@@ -6,8 +6,6 @@ import { send } from "../send.ts";
 import type { CodeProblem, PaydayAsk } from "./asks.browser.ts";
 import type { LostPay } from "./lost-pay.browser.ts";
 
-export { default as Payday } from "../money/Payday.svelte";
-
 /** A list as someone saw it, sent back with the yes to it. In cents. */
 export interface SeenList {
   count: number;

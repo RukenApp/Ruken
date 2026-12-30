@@ -11,27 +11,26 @@ import {
   heldMoney,
   HOLD_ASKS,
   holdCreator,
-  HoldGone,
   holdMoney,
-  HoldOver,
   holdsGo,
   holdToEnd,
   inLedger,
   isHoldReason,
   isMonth,
-  StudioHeld,
   studioMonth,
   type HoldProblem,
 } from "../../money/money.ts";
-import { appendRecord, namesOf, whysOf } from "../../record/record.ts";
+import { appendRecord, namesOf } from "../../record/record.ts";
 import { forOthers, may } from "../jobs.ts";
 import { askAboutMoney, atWork, openAsks, stillOnStaff, takeStanding } from "../repository.ts";
 import { ASK_WHY_LONGEST } from "./asks.browser.ts";
-import { holdAsks, isCodeProblem, noCode, typedCode, yesTo } from "./asks.ts";
+import { holdAsks, yesTo } from "./asks.ts";
+import { isCodeProblem, noCode, typedCode } from "./codes.ts";
 import { HOLD_NOTE_LONGEST, MOST_TICKED, type HoldsRow, type HoldsView } from "./holds.browser.ts";
 import { pressOf, refusal } from "./record.ts";
-import { only, typedIn } from "./safety.ts";
+import { only, typedIn } from "./fields.ts";
 import type { Access, PressRun } from "./shell.ts";
+import { behindHolds } from "./holds-yes.ts";
 
 const { shell, secondYes } = pickStaffWords("en"),
   { hold: w, plays, two } = pickMoneyDeskWords("en");
@@ -41,40 +40,6 @@ const ROOM = "money_held",
 /** Whether letting money of these people go always takes two, whoever asks: more than one of those who may isn't one of them. */
 export const takesTwo = (movers: readonly string[], people: readonly string[] = []) =>
   movers.filter(one => !people.includes(one)).length > 1;
-
-type Held = Awaited<ReturnType<typeof heldMoney>>[number];
-/** What someone reads of who is behind held money: whoever held it wrote the note for staff, and it is the why of that line in the record and kept nowhere else. */
-export async function behindHolds(userId: string, holds: readonly Held[]) {
-  const notes = await whysOf(
-      "hold.make",
-      "hold",
-      holds.map(({ heldAs }) => heldAs),
-    ),
-    can = await atWork();
-  const name = await namesOf(holds.flatMap(h => (h.pay ? [h.pay.source] : [])));
-  return ({ heldAs, people, accounts, pay }: Held) => {
-    const own = forOthers(can, userId, people);
-    return {
-      own,
-      note: own ? null : (notes.get(heldAs) ?? null),
-      accounts: own ? [] : accounts.map(({ made, seconds, cents }) => ({ made: made.toISOString(), seconds, cents })),
-      ...(pay && {
-        pay: {
-          source: name(pay.source),
-          studioFirst: pay.studioFirst,
-          conflict: pay.conflict,
-          players: own
-            ? []
-            : pay.players.map(({ made, came, cents }) => ({
-                made: made.toISOString(),
-                came: came?.toISOString() ?? null,
-                cents,
-              })),
-        },
-      }),
-    };
-  };
-}
 
 /** Held payouts. */
 export async function holdsRoom(access: Access, clock: Clock = systemClock): Promise<HoldsView> {
@@ -211,17 +176,6 @@ export const holdPay: PressRun = async (access, fields, { locals: { root } }) =>
     ? Response.json({ says: held === "own" ? w.own : WHY_NOT[held] }, { status: 409 })
     : Response.json({ cents: held.cents });
 };
-
-/** Says that a hold isn't as it was asked about any more, or that nobody is there to pay it to. */
-export function holdOver(cause: unknown): never {
-  throw cause instanceof StudioHeld
-    ? new GameError(w.studioFirst, 409)
-    : cause instanceof HoldOver
-      ? new GameError(two.moved, 409)
-      : cause instanceof HoldGone
-        ? new GameError(w.gone, 409)
-        : cause;
-}
 
 /**
  * Asks for a second yes to end a hold: `{ end, why, code, alone }`, with `end` as `pay` or `fake`. `alone` is what their page said: that nobody else can say yes.

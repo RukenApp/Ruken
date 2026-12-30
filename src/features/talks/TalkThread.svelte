@@ -10,7 +10,7 @@
   import { pickTalkWords } from "../../lib/words/talks/index.ts";
   import { loadPostReport, LookAgainRoom } from "../actions/actions.browser.ts";
   import { shareVia } from "../feed/feed.browser.ts";
-  import { readPage, writer, type Thread, type Replies, type Answer, type Access } from "./talks.browser.ts";
+  import { readPage, writer, type Thread, type Replies, type Answer, type Access } from "./calls.browser.ts";
   import ReplyBox from "./ReplyBox.svelte";
   import { together } from "../../lib/words/together.ts";
 

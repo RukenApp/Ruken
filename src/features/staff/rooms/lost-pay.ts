@@ -1,12 +1,10 @@
 import { systemClock } from "../../../lib/clock.ts";
-import type { AppRoot } from "../../../lib/server/root.ts";
 import { pickMoneyDeskWords } from "../../../lib/words/moneydesk/index.ts";
 import { pickStaffWords } from "../../../lib/words/staff/index.ts";
 import { empty } from "../../actions/actions.ts";
 import { GameError } from "../../games/games.ts";
 import {
   askAbout,
-  coinflowSaid,
   isAnother,
   lostPayouts,
   SAID_ASK,
@@ -16,83 +14,27 @@ import {
   WrittenRefused,
   writtenProblem,
   type LostPayout,
-  type Stands,
   type WrittenAnswer,
-  type WrittenProblem,
 } from "../../money/money.ts";
 import { namesOf } from "../../record/record.ts";
 import { may } from "../jobs.ts";
-import {
-  aloneWith,
-  askAboutMoney,
-  keepSaved,
-  openAsks,
-  stillHere,
-  takeStanding,
-  type Ask,
-  type AskTx,
-} from "../repository.ts";
-import { ASK_WHY_LONGEST, type CoinflowSays } from "./asks.browser.ts";
-import { isCodeProblem, noCode, saidAsks, typedCode, yesTo } from "./asks.ts";
+import { aloneWith, askAboutMoney, keepSaved, openAsks, stillHere, takeStanding } from "../repository.ts";
+import { ASK_WHY_LONGEST } from "./asks.browser.ts";
+import { isCodeProblem, noCode, typedCode } from "./codes.ts";
+import { saidAsks, yesTo } from "./asks.ts";
 import type { LostPay, PayoutAnswer } from "./lost-pay.browser.ts";
 import { pressOf, refusal } from "./record.ts";
-import { only, typedIn } from "./safety.ts";
+import { only, typedIn } from "./fields.ts";
 import type { Access, PressRun } from "./shell.ts";
+import { isSame, isSays, SAID, saidIs, WHY } from "./lost-pay-yes.ts";
 
-// A payout nobody can explain. Somebody writes to Coinflow, and two people then enter what it answered. Nothing here sends money, and Coinflow is asked right before each of the two presses.
-
-const { shell, secondYes } = pickStaffWords("en"),
+const { secondYes } = pickStaffWords("en"),
   {
     payday: { lost: w },
     close: {
       fine: { ruken },
     },
   } = pickMoneyDeskWords("en");
-/** What Coinflow can have answered, as a press names it and as the books do. */
-const SAID: Record<CoinflowSays, WrittenAnswer["said"]> = {
-  arrived: "arrived",
-  not_sent: "never-sent",
-  came_back: "came-back",
-};
-const saysOf = (said: unknown) => (Object.keys(SAID) as CoinflowSays[]).filter(one => SAID[one] === said);
-const isSays = (typed: unknown): typed is CoinflowSays => typeof typed === "string" && Object.hasOwn(SAID, typed);
-
-const WHY: Record<WrittenProblem, string> = {
-  off: w.down,
-  down: w.down,
-  state: shell.fresh,
-  early: shell.fresh,
-  number: w.badNumber,
-  old: w.old,
-  changed: w.changed,
-};
-function writtenOver(cause: unknown): never {
-  throw cause instanceof WrittenRefused ? new GameError(WHY[cause.problem], 409) : cause;
-}
-const isSame = (one: Stands, other: Stands) =>
-  one.state === other.state && one.turn === other.turn && one.search === other.search;
-
-/** What an ask keeps: the answer, and how the payout stood when it was asked. */
-function kept({ about, payload }: Ask): { answer: WrittenAnswer; stands: Stands } {
-  const { said, number, stands } = payload as Omit<WrittenAnswer, "payoutId"> & { stands: Stands };
-  return { answer: { payoutId: about, said, number }, stands };
-}
-/** What an ask says Coinflow answered, for whoever reads it. */
-export function saidOf({ payload }: Ask): { said: CoinflowSays; number: string | null } {
-  return {
-    said: saysOf(payload.said)[0] ?? "arrived",
-    number: typeof payload.number === "string" ? payload.number : null,
-  };
-}
-/** Asks Coinflow once more, right before the yes and outside its transaction. Answers why the ask is over, when Coinflow says something else by now or the payout stands somewhere else. */
-export async function saidOver(ask: Ask, root: AppRoot): Promise<string | null> {
-  return isSame(await askAbout(root, ask.about).catch(writtenOver), kept(ask).stands) ? null : w.changed;
-}
-/** Enters it, in the transaction of the yes. */
-export async function enterSaid(tx: AskTx, ask: Ask): Promise<void> {
-  const { answer, stands } = kept(ask);
-  await coinflowSaid(tx, answer, stands).catch(writtenOver);
-}
 
 const STANDS = {
   sending: "asking-coinflow",
@@ -121,7 +63,7 @@ async function cardsOf(access: Access, rows: readonly LostPayout[]): Promise<Los
         ...searched(row.id),
         ask,
         state: ask ? "asked" : row.lost ? "asking-coinflow" : STANDS[row.state],
-        can: moves && !ask ? row.can.flatMap(saysOf) : [],
+        can: moves && !ask ? row.can.flatMap(saidIs) : [],
         alone:
           moves &&
           (await aloneWith(["money_move"], { writer: "", reporters: [...(row.userId ? [row.userId] : []), userId] })),

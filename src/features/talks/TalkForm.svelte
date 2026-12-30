@@ -5,7 +5,7 @@
   import TextArea from "../../lib/ui/TextArea.svelte";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickTalkWords } from "../../lib/words/talks/index.ts";
-  import { writer, type Access, type Thread } from "./talks.browser.ts";
+  import { writer, type Access, type Thread } from "./calls.browser.ts";
   let {
     slug,
     name,

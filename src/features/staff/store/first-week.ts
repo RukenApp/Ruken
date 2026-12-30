@@ -15,7 +15,8 @@ import {
   type RecordLine,
   type StaffJob,
 } from "../../record/record.ts";
-import { lockStanding, stillOnStaff, type Presser, type TeamRefusal } from "../repository.ts";
+import { lockStanding, type TeamRefusal } from "./team.ts";
+import { stillOnStaff, type Presser } from "./access.ts";
 import type { CallWords, PracticeCall, PracticePost } from "../rooms/first-week.browser.ts";
 
 // A first week: the calls someone else looks over, and the past cases a new person practises on. The record keeps the

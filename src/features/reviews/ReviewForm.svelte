@@ -1,7 +1,7 @@
 <!-- Steam reviews in an Xbox Game Pass card. Drafts live only in this tab. -->
 <script module lang="ts">
   import { SvelteMap } from "svelte/reactivity";
-  import type { ReviewInput } from "./reviews.browser.ts";
+  import type { ReviewInput } from "./calls.browser.ts";
   const drafts = new SvelteMap<string, ReviewInput>();
 </script>
 
@@ -15,7 +15,7 @@
   import { getWords } from "../../lib/ui/words.ts";
   import { pickReviewWords } from "../../lib/words/reviews/index.ts";
   import { LookAgainRoom } from "../actions/actions.browser.ts";
-  import { minimumSeconds, mutation, save, type Summary } from "./reviews.browser.ts";
+  import { minimumSeconds, mutation, save, type Summary } from "./calls.browser.ts";
   import { together } from "../../lib/words/together.ts";
 
   let {

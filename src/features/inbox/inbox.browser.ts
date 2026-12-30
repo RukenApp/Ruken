@@ -1,6 +1,4 @@
-import { timedFetch } from "../../lib/machines/budget.ts";
-import { send } from "../../lib/send.ts";
-
+export { default as AlertsPage } from "./AlertsPage.svelte";
 export { default as InboxScreen } from "./InboxScreen.svelte";
 export { default as InboxRow } from "./InboxRow.svelte";
 export { notice, type InboxFilter, type InboxPage, type InboxRow as NoticeRow } from "./rows.ts";
@@ -38,14 +36,4 @@ export async function markInboxSeen(asOf: string, /** The Studio inbox of this s
     // Leave the bell lit until the next visit if the connection drops.
     return false;
   }
-}
-
-export { default as AlertsPage } from "./AlertsPage.svelte";
-
-export async function saveAlert(kind: string, on: boolean, id: string): Promise<boolean> {
-  const response = await send("/api/inbox/alerts", { method: "PUT", id, body: { kind, on } }, timedFetch);
-  if (response.status !== 200) throw new Error("Alert save failed");
-  const result = (await response.json()) as { on?: unknown };
-  if (typeof result.on !== "boolean") throw new Error("Invalid alert response");
-  return result.on;
 }

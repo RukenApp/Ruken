@@ -12,7 +12,18 @@ import { NO_GATE, ROUTES, SINCE, type Gate } from "../src/features/creators/gate
 import { POWERS, ROOMS } from "../src/features/staff/jobs.ts";
 import { roomAt } from "../src/features/staff/room-at.ts";
 import { presses } from "./features/staff/presses.ts";
-import { addressOf, code, exportsOf, files, imports, parse, target, UNREADABLE } from "./support/source.ts";
+import {
+  addressOf,
+  circles,
+  code,
+  exportsOf,
+  files,
+  imports,
+  parse,
+  startsWith,
+  target,
+  UNREADABLE,
+} from "./support/source.ts";
 
 /** The layers, lowest first: a file may import only from its own layer or one below it. */
 const LAYERS = [
@@ -234,6 +245,32 @@ describe("the layer rule", () => {
     expect(
       files("src").filter(path => imports(path).includes(UNREADABLE)),
       "write each import() path out",
+    ).toEqual([]);
+  });
+
+  it("no files need each other before they can start", () => {
+    expect(circles(new Map(files("src").map(path => [path, startsWith(path)])))).toEqual([]);
+  });
+  it("finds a circle of any length, and none in what only a type or a later import() closes", () => {
+    const written = (all: Record<string, string>) =>
+      circles(new Map(Object.entries(all).map(([path, source]) => [path, startsWith(path, source)])));
+    expect(written({ "a.ts": 'import { b } from "./b.ts";', "b.ts": 'export * from "./a.ts";' })).toEqual([
+      ["a.ts", "b.ts"],
+    ]);
+    expect(
+      written({
+        "door.ts": 'export { default as Page } from "./Page.svelte";',
+        "Page.svelte": '<script lang="ts">import { save } from "./calls.ts";</script>',
+        "calls.ts": 'import "./door.ts";',
+        "other.ts": 'import { save } from "./calls.ts";',
+      }),
+    ).toEqual([["Page.svelte", "calls.ts", "door.ts"]]);
+    expect(written({ "a.ts": 'import "./a.ts";' })).toEqual([["a.ts"]]);
+    expect(
+      written({
+        "a.ts": 'import type { B } from "./b.ts"; export type * from "./b.ts"; const later = () => import("./b.ts");',
+        "b.ts": 'import { a } from "./a.ts";',
+      }),
     ).toEqual([]);
   });
 

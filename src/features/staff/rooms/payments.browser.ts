@@ -5,8 +5,6 @@ import type { DisputeState } from "./disputes.browser.ts";
 import type { Why } from "./find.browser.ts";
 import type { Whose } from "./plays.browser.ts";
 
-export { default as PaymentPage } from "../money/PaymentPage.svelte";
-
 /** One payment, in cents. */
 export interface PaymentView {
   id: string;

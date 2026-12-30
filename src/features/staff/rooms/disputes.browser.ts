@@ -4,9 +4,6 @@ import type { StaffWords } from "../../../lib/words/staff/index.ts";
 import { send } from "../send.ts";
 import type { CodeProblem, GiveBackAsk, RefundAsk } from "./asks.browser.ts";
 
-export { default as DisputeCase } from "../money/DisputeCase.svelte";
-export { default as Disputes } from "../money/Disputes.svelte";
-
 /** What losing a dispute takes from each place, in cents, and the month it is written in, as 2027-04. All of it together is what was paid. */
 export interface Losing {
   month: string;

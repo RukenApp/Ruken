@@ -5,8 +5,6 @@ import { send } from "../../actions/actions.browser.ts";
 import type { HoldReason, HoldSharer } from "../../money/money.browser.ts";
 import type { Why } from "./find.browser.ts";
 
-export { default as HeldPlays } from "../money/HeldPlays.svelte";
-
 /** One game's share of a month. */
 export interface PlaysRow {
   id: string;

@@ -5,7 +5,7 @@ import type { Prisma } from "../../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter, type RateLimitResult, type RateLimitRule } from "../../../lib/server/rate-limit.ts";
 import { FINAL_ASK, inLedger, keepBack, reserveNow, RUKEN, stopPayday } from "../../money/money.ts";
 import { appendRecord, blot, type Detail, type NewLine, type Press } from "../../record/record.ts";
-import { freshCode, isRight, stillOnStaff, type Presser, type TypedCode } from "../repository.ts";
+import { freshCode, isRight, stillOnStaff, type Presser, type TypedCode } from "./access.ts";
 
 /** Strikes, suspensions, lifts, asks and answers together. */
 const STANDING: RateLimitRule = { max: 60, windowMs: 3_600_000 };

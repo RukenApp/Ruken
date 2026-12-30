@@ -1,8 +1,5 @@
 import type { HelpDeskWordsShape } from "../../../lib/words/helpdesk/index.ts";
 
-export { default as Chats } from "../Chats.svelte";
-export { default as StaffChat } from "../StaffChat.svelte";
-
 export type ChatWhy = keyof HelpDeskWordsShape["why"];
 export type ChatListName = keyof HelpDeskWordsShape["lists"];
 /** Who has a chat: the person looking, someone else at work by name, or nobody. */

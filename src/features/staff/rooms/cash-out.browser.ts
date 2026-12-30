@@ -5,8 +5,6 @@ import { send } from "../send.ts";
 import type { CashOutAsk, CodeProblem, Place, WayAsk } from "./asks.browser.ts";
 import type { LostPay } from "./lost-pay.browser.ts";
 
-export { default as CashOut } from "../money/CashOut.svelte";
-
 /** A cash-out that somebody said yes to. In cents. */
 export interface PastCashOut {
   id: string;

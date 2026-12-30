@@ -14,7 +14,7 @@ import {
   type StillOpen,
 } from "../games/games.ts";
 import { refusalFor } from "./files-check.ts";
-import { gameFilesOf } from "./gamefiles.ts";
+import { gameFilesOf } from "./service.ts";
 import { endGitHubSend, gameFilesRepository, githubGames, holdsGitHubSend, sawCommit } from "./repository.ts";
 
 /** How many games one hour asks GitHub about, how many it sends, and how long it goes on starting new ones. */

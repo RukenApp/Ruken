@@ -4,9 +4,6 @@ import { send } from "../send.ts";
 import type { StaffWords } from "../../../lib/words/staff/index.ts";
 import type { StaffJob, Tick } from "../jobs.ts";
 
-export { default as Team } from "../Team.svelte";
-export { default as TeamPerson } from "../TeamPerson.svelte";
-
 /** Someone on staff now or before, as the list shows them. */
 export interface TeamRow {
   id: string;
