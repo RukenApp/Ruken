@@ -298,6 +298,8 @@ test("feed, account cards and search controls have no missing destination", asyn
   await ready(page, "/g/test-tide-racer");
   await button(page, "Feed").click();
   await expect(page).toHaveURL("/feed");
+  // The address changes just before the page does, and the game's page has a feed of its own, opened at the game.
+  await expect(current(page)).not.toHaveAttribute("data-slug", "test-tide-racer");
   await selectClip(page, "test-orbit-hop");
   await button(page, "Play").click();
   await button(page, "Sign in").click();
