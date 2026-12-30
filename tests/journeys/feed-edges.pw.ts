@@ -292,6 +292,8 @@ test("a stuck tab pressed again asks again, and leaves the page behind it alone"
       // Fresh leaves the shared game's address for the feed's own. A press in the middle of that asks for the game once more
       // and throws the answer away; the next test has that press.
       await expect(page).toHaveURL("/feed");
+      // The address changes just before the page does.
+      await expect(page.locator("[data-current=true]")).not.toHaveAttribute("data-slug", "test-orbit-hop");
       await turn.click();
     },
   ];
