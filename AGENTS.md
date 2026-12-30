@@ -12,7 +12,7 @@ R2 (`GAME_FILES`), Cloudflare Media and the encoder container. Gate PostHog EU o
 Use Node 24, pnpm 10, and Bun. Run from the repository root.
 
 - [ ] Install with `pnpm install --frozen-lockfile`.
-- [ ] Run `pnpm lint`, `pnpm check`, `bun test`, and `pnpm build`.
+- [ ] Run `pnpm format` (Prettier), then `pnpm lint`, `pnpm check`, `bun test`, and `pnpm build`.
 - [ ] For DB/UI/journey changes, run targeted `pnpm test:pg`, `pnpm stories`, or `pnpm journeys` locally before pushing.
 - [ ] For workflow edits, run `actionlint` and verify gate outcomes for PRs, metadata edits, and `main`.
 - [ ] Run `git diff --check`, inspect staged changes, and report what passed or could not run.

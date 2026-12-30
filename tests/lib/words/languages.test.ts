@@ -70,7 +70,8 @@ describe("the shape check", () => {
   });
 
   it("fails a language file whose list is shorter than en.ts's", () => {
-    const short = fixtureLanguage("zz", "Zback").replace('"November", "December"', '"November"');
+    const short = fixtureLanguage("zz", "Zback").replace(/"November",\s*"December"/, '"November"');
+    expect(short).not.toContain('"December"');
     expect(typeErrors("zz.ts", short)).not.toEqual([]);
   });
 

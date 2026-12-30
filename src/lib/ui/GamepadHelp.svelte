@@ -67,8 +67,8 @@
     data-drawing={art ? "here" : "coming"}
   >
     <svg class="draw" viewBox="0 0 {pad.w} {pad.h}" aria-hidden="true">
-      <!-- eslint-disable-next-line svelte/no-at-html-tags -- the drawing is our own file, made from the approved mockup -->
       <g class="art">
+        <!-- eslint-disable-next-line svelte/no-at-html-tags -- the drawing is our own file, made from the approved mockup -->
         {#if opened}{@html art}{/if}
       </g>
       <g class="lead">

@@ -1934,10 +1934,10 @@ it("goes one way when a lock and another press, a removal or the deletion land a
       () => held(lena, id, letShow),
       () => held(lena, id, keepOut),
       () => held(lena, id, lock),
-      () =>
-        editor()
-          [kind](null)
-          .then(() => 0),
+      async () => {
+        await editor()[kind](null);
+        return 0;
+      },
     ][round % 4]!;
     const [won] = await Promise.all([held(rae, id, lock), against()]);
     const row = await db.childSafetyCase.findFirst({ where: { subjectId: id } });

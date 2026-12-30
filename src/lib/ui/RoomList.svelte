@@ -167,8 +167,9 @@
       onclick: () => pick(room.id),
     }}
     {#if room.href}
-      <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- The caller supplies the full address. -->
+      <!-- eslint-disable svelte/no-navigation-without-resolve -- The caller supplies the full address. -->
       <a href={room.href} {...said}>{@render inside(room)}</a>
+      <!-- eslint-enable svelte/no-navigation-without-resolve -->
     {:else}<button type="button" {...said}>{@render inside(room)}</button>{/if}
   {/each}
   {#if more}
@@ -182,7 +183,7 @@
             <div role="group" aria-label={part.label}>
               <b aria-hidden="true">{part.label}</b>
               {#each part.links as { href, label } (href)}
-                <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- The caller supplies the full address. -->
+                <!-- eslint-disable svelte/no-navigation-without-resolve -- The caller supplies the full address. -->
                 <a
                   {href}
                   class={["room", lit(href) && "on"]}
@@ -194,6 +195,7 @@
                 >
                   {label}
                 </a>
+                <!-- eslint-enable svelte/no-navigation-without-resolve -->
               {/each}
             </div>
           {/each}

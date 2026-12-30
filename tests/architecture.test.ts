@@ -142,6 +142,12 @@ const plus = (path: string, line: string): Source => [path, readFileSync(path, "
 /** What a browser's command answers to another site, letter for letter. */
 const ORIGIN =
   'if (request.headers.get("origin") !== url.origin) return new Response(null, { status: 403, headers: noStore });';
+/** A statement on one line, however long lines are laid out. */
+const onOneLine = (text: string) =>
+  text
+    .replace(/\s+/g, " ")
+    .replace(/([([]) /g, "$1")
+    .replace(/,? ([)\]])/g, "$1");
 /** How a route of creators asks its gate, letter for letter, and for its own address. */
 const gateLines = (path: string) =>
   ["event.locals", "locals"].flatMap(from =>
@@ -893,7 +899,7 @@ it("checks address shapes before queries and requires a strict Origin check on e
         expect(index, `${path} ${method} needs a ${param} guard`).toBeGreaterThanOrEqual(0);
         for (const statement of statements
           .slice(0, index)
-          .filter(node => !gateLines(path).includes(node.getText(file))))
+          .filter(node => !gateLines(path).includes(onOneLine(node.getText(file)))))
           expect(statement.getText(file), path).not.toMatch(/\bawait\b|\bparams\b|\b(?:slug|handle)\b/);
       }
       if (!origin || !mutation.test(method)) return;
@@ -1017,21 +1023,26 @@ it("stores a picture a person sends only from the places that clean it", () => {
 });
 
 it("every route that saves what people post writes down its look, and has it looked at", () => {
-  // Taking a review away saves no words.
-  const saves = files("src/routes").flatMap(path =>
-    [
-      ...readFileSync(path, "utf8").matchAll(
-        /^.*\b(?:saveReview|answerReview|startTalk|editTalk|reply|editReply)\((?:review|talk)Repository\(.*$/gm,
-      ),
-    ]
-      .filter(([line]) => !line.includes("params.slug, null)"))
-      .map(([line]) => [path, line.trim()] as const),
-  );
+  const SAVES = /^(?:saveReview|answerReview|startTalk|editTalk|reply|editReply)$/;
+  const saves: { path: string; store: string; looked: boolean }[] = [];
+  for (const path of files("src/routes")) {
+    const visit = (node: ts.Node, looked: boolean) => {
+      const named = ts.isCallExpression(node) ? node.expression.getText() : "";
+      if (ts.isCallExpression(node) && SAVES.test(named)) {
+        const store = node.arguments[0]?.getText() ?? "";
+        // Taking a review away saves no words.
+        if (/^(?:review|talk)Repository\(/.test(store) && node.arguments.at(-1)?.kind !== ts.SyntaxKind.NullKeyword)
+          saves.push({ path, store, looked });
+      }
+      ts.forEachChild(node, child => visit(child, looked || named === "andLook"));
+    };
+    visit(parse(path), false);
+  }
   expect(saves).toHaveLength(8);
-  for (const [path, line] of saves)
-    expect(line, path).toMatch(
-      /\bandLook\(.*Repository\((?:undefined, ){1,2}(?:event\.locals\.|locals\.)?root\.looker\)/,
-    );
+  for (const { path, store, looked } of saves) {
+    expect(store, path).toMatch(/^\w+Repository\((?:undefined, ){1,2}(?:event\.locals\.|locals\.)?root\.looker\)$/);
+    expect(looked, path + " has it looked at").toBe(true);
+  }
 });
 
 it("keeps SvelteKit's origin protection for form actions", () => {
@@ -2415,7 +2426,7 @@ describe("the store, the kit, the money and creators", () => {
                 value.parameters.some(one => one.getText().includes("="))
               )
                 return true;
-              const [first = "", second = ""] = value.body.statements.map(one => one.getText());
+              const [first = "", second = ""] = value.body.statements.map(one => onOneLine(one.getText()));
               return !gateLines(path).includes(first === ORIGIN ? second : first);
             })
             .map(({ name }) => `${path} ${name} must ask its own gate before anything else`),

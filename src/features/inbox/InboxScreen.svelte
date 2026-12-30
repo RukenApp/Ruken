@@ -88,9 +88,8 @@
     const step = event.key === "ArrowLeft" ? -1 : event.key === "ArrowRight" ? 1 : 0;
     if (!step) return;
     event.preventDefault();
-    screen
-      .querySelectorAll<HTMLButtonElement>("[aria-pressed]")
-      [(index + step + filters.length) % filters.length]?.focus();
+    const choices = screen.querySelectorAll<HTMLButtonElement>("[aria-pressed]");
+    choices[(index + step + filters.length) % filters.length]?.focus();
   }
 
   async function choose(value: InboxFilter, retry = false) {

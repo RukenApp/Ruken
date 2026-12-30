@@ -14,8 +14,8 @@
   <PageTop title={w.headline} line={w.intro} ways={[{ label: see, href: "/feed" }]} />
   <ul>
     {#each newestFirst as id (id)}
-      <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- The list holds the posts the address takes, and links.test.ts checks each. -->
       <li>
+        <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- The list holds the posts the address takes, and links.test.ts checks each. -->
         <a href={"/news/" + id}>
           <time datetime={posts[id].on}>{dayOf(id, locale)}</time>
           <div>

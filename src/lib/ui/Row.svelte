@@ -53,7 +53,7 @@
 {/snippet}
 
 {#if href}
-  <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- The caller supplies the full address. -->
+  <!-- eslint-disable svelte/no-navigation-without-resolve -- The caller supplies the full address. -->
   <a
     class="row"
     {href}
@@ -63,6 +63,7 @@
   >
     {@render inside()}
   </a>
+  <!-- eslint-enable svelte/no-navigation-without-resolve -->
 {:else if onclick}
   <button type="button" class="row" data-state={fresh ? "new" : "rest"} {onclick}>{@render inside()}</button>
 {:else}
