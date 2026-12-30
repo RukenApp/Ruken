@@ -859,6 +859,17 @@ it("asks what is drawn, and shows things over everything, only through the helpe
   ).toEqual([]);
 });
 
+it("every frame has a sandbox, and none may take our page away", () => {
+  const unsafe = (source: string) =>
+    [...source.matchAll(/<iframe\b(?:\{[^}]*\}|[^>{])*>/g)].filter(([frame]) => !/\ssandbox=(?:"|\{)/.test(frame))
+      .length + [...source.matchAll(/allow-top-navigation/g)].length;
+  expect(files("src").filter(path => unsafe(readFileSync(path, "utf8")))).toEqual([]);
+  expect(files("src").filter(path => /<iframe\b/.test(readFileSync(path, "utf8")))).not.toEqual([]);
+  expect(unsafe("<iframe src={frame} onload={event => ready(event)}></iframe>")).toBe(1);
+  expect(unsafe('<iframe src="/a" sandbox="allow-scripts allow-top-navigation"></iframe>')).toBe(1);
+  expect(unsafe("<iframe onload={event => ready(event)} sandbox={MAY}></iframe>")).toBe(0);
+});
+
 it("imports UI components directly, never through the folder or index", () => {
   const wrong: string[] = [];
   for (const path of sourceFiles) {
