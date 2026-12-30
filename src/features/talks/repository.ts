@@ -9,13 +9,13 @@ import { isTheirs, isAdultOn, selvesOf, staffRolesOf, voicesOf } from "../accoun
 import {
   actionLimit,
   decided,
+  decideReported,
   fingerprint,
   hiddenAs,
   holdTold,
   ownOf,
   receipted,
   recordOutcomes,
-  reportedSince,
   waitingSince,
   type Decider,
   type HiddenResult,
@@ -28,7 +28,7 @@ import { mayReadReports } from "../checks/checks.ts";
 import { wordsLocked } from "../childsafety/childsafety.ts";
 import { REPORT_LIMITS, visibleAges } from "../games/games.ts";
 import { playedSecondsOf } from "../play/play.ts";
-import { appendRecord, closeFlag, tell, wantLook } from "../record/record.ts";
+import { appendRecord, closeFlag, wantLook } from "../record/record.ts";
 import type { Change, Post, Reason, Sort, TalkRepository } from "./ports.ts";
 import { mayPost, pageSize } from "./rules.ts";
 
@@ -141,7 +141,7 @@ export function talkRepository(
             return result;
           },
         },
-        (tx, now) => apply(tx, viewer, change, now, played, user, looker, nextId),
+        (tx, now) => apply({ tx, viewer, now, played, user, looker, nextId }, change),
         clock,
       );
     },
@@ -179,13 +179,15 @@ async function holdPeople(tx: Tx, post: Post) {
   return whose;
 }
 
+const talkOf = async (tx: Tx, post: Post) =>
+  "talkId" in post
+    ? post.talkId
+    : (await tx.talkReply.findUnique({ where: { id: post.replyId }, select: { talkId: true } }))?.talkId;
+
 /** Locks a post and those it tells, unless it tells nobody, its talk before a reply as everywhere here, and answers the talk's id. */
 async function lockPost(tx: Tx, post: Post, tells = true) {
   if (tells) await holdPeople(tx, post);
-  const talkId =
-    "talkId" in post
-      ? post.talkId
-      : (await tx.talkReply.findUnique({ where: { id: post.replyId }, select: { talkId: true } }))?.talkId;
+  const talkId = await talkOf(tx, post);
   if (!talkId) return null;
   await tx.$queryRaw`SELECT id FROM "Talk" WHERE id = ${talkId} FOR UPDATE`;
   if ("replyId" in post) await tx.$queryRaw`SELECT id FROM "TalkReply" WHERE id = ${post.replyId} FOR UPDATE`;
@@ -287,48 +289,68 @@ async function recount(tx: Tx, talkId: string) {
   await tx.talk.update({ where: { id: talkId }, data: { replyCount: rows._count, lastReplyAt: rows._max.madeAt } });
 }
 
-async function apply(
-  tx: Tx,
-  viewer: Player,
-  change: Change,
-  now: Date,
-  played: Awaited<ReturnType<typeof playedGame>>,
-  user: Prisma.UserWhereInput,
-  looker: Pick<Looker, "name">,
-  nextId?: () => string,
-): Promise<Refusal | { result: Result }> {
-  const { userId } = viewer;
-  const look = (kind: "talk" | "reply", thingId: string) =>
-    wantLook(tx, looker, { kind, thingId, personId: userId, at: now });
-  const dates = { madeAt: now, changedAt: now };
-  const writer = await tx.$queryRaw<{ id: string }[]>`
-    SELECT id FROM "User" WHERE id = ${userId} AND status = 'active' FOR SHARE`;
-  if (!writer.length) return 404;
-  if (change.kind === "start") {
-    const game = await tx.game.findFirst({ where: { id: change.gameId, ...live(viewer) }, select: gameFields });
-    if (!game) return 404;
-    if (!mayPost(isTheirs(viewer, game.makerUserId), played?.gameId === game.id ? played.seconds : 0)) return 403;
-    const result = await tx.talk.create({
-      data: { id: nextId?.(), gameId: game.id, userId, ...change.topic, ...dates },
-      select: { id: true },
-    });
-    await look("talk", result.id);
-    return { result };
-  }
+/** What every change to a talk is made with. */
+interface Turn {
+  tx: Tx;
+  viewer: Player;
+  now: Date;
+  played: Awaited<ReturnType<typeof playedGame>>;
+  /** Whose posts this person can see. */
+  user: Prisma.UserWhereInput;
+  looker: Pick<Looker, "name">;
+  nextId?: () => string;
+}
+type Effect = Refusal | { result: Result };
+type Of<Kind extends Change["kind"]> = Extract<Change, { kind: Kind }>;
 
+const lookAt = ({ tx, looker, viewer, now }: Turn, kind: "talk" | "reply", thingId: string) =>
+  wantLook(tx, looker, { kind, thingId, personId: viewer.userId, at: now });
+/** Whether this person may write under a game: they played it long enough, or it is theirs. */
+const mayWriteOn = ({ viewer, played }: Turn, game: { id: string; makerUserId: string }) =>
+  mayPost(isTheirs(viewer, game.makerUserId), played?.gameId === game.id ? played.seconds : 0);
+
+const isSetting = (change: Change): change is Of<"pin" | "closed"> => change.kind === "pin" || change.kind === "closed";
+
+async function apply(turn: Turn, change: Change): Promise<Effect> {
+  const { tx, viewer } = turn;
+  const writer = await tx.$queryRaw<{ id: string }[]>`
+    SELECT id FROM "User" WHERE id = ${viewer.userId} AND status = 'active' FOR SHARE`;
+  if (!writer.length) return 404;
+  if (change.kind === "start") return startTalk(turn, change);
+  const found = await lockTalk(turn, change);
+  if (!found) return 404;
+  if (isSetting(change)) return setTalk(turn, found, change);
+  if (change.kind === "reply") return replyTo(turn, found, change);
+  const post = await lockTarget(turn, found, change);
+  if (!post) return 404;
+  if (change.kind === "like") return like(turn, post, change);
+  if (change.kind === "report") return report(turn, post, change);
+  if (change.kind === "moderate") return moderate(turn, post, change);
+  if (post.userId !== viewer.userId) return 403;
+  return change.kind === "delete" ? remove(turn, post) : edit(turn, post, change);
+}
+
+async function startTalk(turn: Turn, { gameId, topic }: Of<"start">): Promise<Effect> {
+  const { tx, viewer, now, nextId } = turn,
+    game = await tx.game.findFirst({ where: { id: gameId, ...live(viewer) }, select: gameFields });
+  if (!game) return 404;
+  if (!mayWriteOn(turn, game)) return 403;
+  const result = await tx.talk.create({
+    data: { id: nextId?.(), gameId: game.id, userId: viewer.userId, ...topic, madeAt: now, changedAt: now },
+    select: { id: true },
+  });
+  await lookAt(turn, "talk", result.id);
+  return { result };
+}
+
+/** Locks the talk a change is about, and answers it as it is then. Nothing when this person can't reach it. */
+async function lockTalk({ tx, viewer, user }: Turn, change: Exclude<Change, { kind: "start" }>) {
+  const { userId } = viewer,
+    post = "post" in change ? change.post : change;
   // Always lock the talk before a reply, matching account deletion. Recheck visibility after waiting.
-  const post = "post" in change ? change.post : change;
   const replyId = "replyId" in post ? post.replyId : null;
-  const talkId =
-    "talkId" in post
-      ? post.talkId
-      : (
-          await tx.talkReply.findUnique({
-            where: { id: post.replyId },
-            select: { talkId: true },
-          })
-        )?.talkId;
-  if (!talkId) return 404;
+  const talkId = await talkOf(tx, post);
+  if (!talkId) return null;
   const held = change.kind === "moderate" ? await holdPeople(tx, change.post) : undefined;
   await tx.$queryRaw`SELECT id FROM "Talk" WHERE id = ${talkId} FOR UPDATE`;
   const talk = await tx.talk.findFirst({
@@ -348,130 +370,128 @@ async function apply(
       hiddenAt: true,
     },
   });
-  if (!talk || (talk.hiddenAt && (replyId || change.kind !== "delete" || talk.userId !== userId))) return 404;
-  const maker = talk.game.makerUserId === userId;
-  if (change.kind === "report" && change.gameId && change.gameId !== talk.gameId) return 404;
-  if (change.kind === "pin" || change.kind === "closed") {
-    if (!maker || talk.gameId !== change.gameId) return 404;
-    const field = change.kind === "pin" ? "pinnedAt" : "closedAt";
-    await tx.talk.update({ where: { id: talkId }, data: { [field]: change.on ? (talk[field] ?? now) : null } });
-    return { result: { on: change.on } };
-  }
-  const aimedAt = change.kind === "reply" ? change.under : replyId;
-  const scope =
-    aimedAt && change.kind !== "moderate" && !(maker && change.kind === "report")
-      ? await replyScope(tx, viewer, user, talkId, aimedAt)
-      : parentInView;
-  if (change.kind === "reply") {
-    const parent =
-      change.under &&
-      (await tx.talkReply.findFirst({
-        where: { id: change.under, talkId, ...replyInView, AND: scope },
-        select: { id: true, parentId: true },
-      }));
-    if (change.under && !parent) return 404;
-    if (talk.closedAt) return 409;
-    if (!mayPost(isTheirs(viewer, talk.game.makerUserId), played?.gameId === talk.gameId ? played.seconds : 0))
-      return 403;
-    const parentId = parent ? (parent.parentId ?? parent.id) : null;
-    const result = await tx.talkReply.create({
-      data: { id: nextId?.(), talkId, userId, parentId, words: change.words, ...dates },
+  // One that was taken down is still its writer's to delete.
+  if (!talk || (talk.hiddenAt && (replyId || change.kind !== "delete" || talk.userId !== userId))) return null;
+  if (change.kind === "report" && change.gameId && change.gameId !== talk.gameId) return null;
+  return { talk, talkId, replyId, held, maker: talk.game.makerUserId === userId };
+}
+type Found = NonNullable<Awaited<ReturnType<typeof lockTalk>>>;
+
+async function setTalk(
+  { tx, now }: Turn,
+  { talk, talkId, maker }: Found,
+  change: Of<"pin" | "closed">,
+): Promise<Effect> {
+  if (!maker || talk.gameId !== change.gameId) return 404;
+  const field = change.kind === "pin" ? "pinnedAt" : "closedAt";
+  await tx.talk.update({ where: { id: talkId }, data: { [field]: change.on ? (talk[field] ?? now) : null } });
+  return { result: { on: change.on } };
+}
+
+async function replyTo(turn: Turn, { talk, talkId }: Found, { under, words }: Of<"reply">): Promise<Effect> {
+  const { tx, viewer, now, user, nextId } = turn;
+  const parent =
+    under &&
+    (await tx.talkReply.findFirst({
+      where: { id: under, talkId, ...replyInView, AND: await replyScope(tx, viewer, user, talkId, under) },
+      select: { id: true, parentId: true },
+    }));
+  if (under && !parent) return 404;
+  if (talk.closedAt) return 409;
+  if (!mayWriteOn(turn, talk.game)) return 403;
+  const parentId = parent ? (parent.parentId ?? parent.id) : null;
+  const result = await tx.talkReply.create({
+    data: { id: nextId?.(), talkId, userId: viewer.userId, parentId, words, madeAt: now, changedAt: now },
+    select: { id: true },
+  });
+  await recount(tx, talkId);
+  await lookAt(turn, "reply", result.id);
+  return { result };
+}
+
+/** The post a change is about: the talk, or one of its replies, which is locked after it. */
+async function lockTarget(
+  { tx, viewer, user }: Turn,
+  { talk, talkId, replyId, held, maker }: Found,
+  change: { kind: Change["kind"] },
+) {
+  if (!replyId) return { ...talk, talkId, replyId, held };
+  // Staff see every reply, and so does the maker who reports one.
+  const all = change.kind === "moderate" || (maker && change.kind === "report"),
+    scope = all ? parentInView : await replyScope(tx, viewer, user, talkId, replyId);
+  await tx.$queryRaw`SELECT id FROM "TalkReply" WHERE id = ${replyId} FOR UPDATE`;
+  const reply = await tx.talkReply.findFirst({
+    where: { id: replyId, talkId, user: active, AND: scope },
+    select: { userId: true, changedAt: true, hiddenAt: true },
+  });
+  if (!reply || (reply.hiddenAt && (change.kind !== "delete" || reply.userId !== viewer.userId))) return null;
+  return { ...reply, talkId, replyId, held };
+}
+type Target = NonNullable<Awaited<ReturnType<typeof lockTarget>>>;
+
+async function like({ tx, viewer, now }: Turn, { talkId, replyId }: Target, { post, on }: Of<"like">): Promise<Effect> {
+  const where = { ...post, userId: viewer.userId };
+  if (on) await tx.talkLike.createMany({ data: [{ ...where, likedAt: now }], skipDuplicates: true });
+  else await tx.talkLike.deleteMany({ where });
+  const likeCount = await tx.talkLike.count({ where: { ...post, user: active } });
+  if (replyId) await tx.talkReply.update({ where: { id: replyId }, data: { likeCount } });
+  else await tx.talk.update({ where: { id: talkId }, data: { likeCount } });
+  return { result: { on, likeCount } };
+}
+
+async function report(
+  { tx, viewer: { userId }, now }: Turn,
+  target: Target,
+  { post, report }: Of<"report">,
+): Promise<Effect> {
+  if (target.userId === userId) return 403;
+  const { talkId, replyId } = target,
+    where = { ...post, userId };
+  if (!report) await tx.talkReport.deleteMany({ where });
+  else
+    await tx.talkReport.upsert({
+      where: replyId ? { userId_replyId: { userId, replyId } } : { userId_talkId: { userId, talkId } },
+      create: { ...where, ...report, madeAt: now, changedAt: now },
+      update: { ...report, changedAt: now },
       select: { id: true },
     });
-    await recount(tx, talkId);
-    await look("reply", result.id);
-    return { result };
-  }
+  return { result: { reported: !!report } };
+}
 
-  let target: Pick<typeof talk, "userId" | "changedAt" | "hiddenAt"> = talk;
+async function moderate({ tx, now }: Turn, target: Target, { post, decision, by }: Of<"moderate">): Promise<Effect> {
+  const [kind, thingId] = keyOf(post);
+  return decideReported(tx, {
+    by,
+    decision,
+    at: now,
+    post: { kind, thingId, userId: target.userId, changedAt: target.changedAt },
+    held: target.held,
+    whose: await whosePost(post, tx),
+    reports: () => tx.talkReport.count({ where: { ...post, user: active } }),
+    hide: data => mark(tx, post, target.talkId, data),
+    close: down => closeReports(tx, post, down, target.userId, now),
+  });
+}
+
+async function remove({ tx }: Turn, { talkId, replyId }: Target): Promise<Effect> {
   if (replyId) {
-    await tx.$queryRaw`SELECT id FROM "TalkReply" WHERE id = ${replyId} FOR UPDATE`;
-    const reply = await tx.talkReply.findFirst({
-      where: { id: replyId, talkId, user: active, AND: scope },
-      select: { userId: true, changedAt: true, hiddenAt: true },
-    });
-    if (!reply || (reply.hiddenAt && (change.kind !== "delete" || reply.userId !== userId))) return 404;
-    target = reply;
-  }
-  const own = userId === target.userId;
-  if (change.kind === "like") {
-    const where = { ...change.post, userId };
-    if (change.on) await tx.talkLike.createMany({ data: [{ ...where, likedAt: now }], skipDuplicates: true });
-    else await tx.talkLike.deleteMany({ where });
-    const likeCount = await tx.talkLike.count({ where: { ...change.post, user: active } });
-    if (replyId) await tx.talkReply.update({ where: { id: replyId }, data: { likeCount } });
-    else await tx.talk.update({ where: { id: talkId }, data: { likeCount } });
-    return { result: { on: change.on, likeCount } };
-  }
-  if (change.kind === "report") {
-    if (own) return 403;
-    const where = { ...change.post, userId };
-    if (!change.report) await tx.talkReport.deleteMany({ where });
-    else
-      await tx.talkReport.upsert({
-        where: replyId ? { userId_replyId: { userId, replyId } } : { userId_talkId: { userId, talkId } },
-        create: { ...where, ...change.report, ...dates },
-        update: { ...change.report, changedAt: now },
-        select: { id: true },
-      });
-    return { result: { reported: !!change.report } };
-  }
-  if (change.kind === "moderate") {
-    const { decision, by } = change;
-    const whose = await whosePost(change.post, tx),
-      press = await decided(tx, by, whose);
-    if (!press) return 404;
-    if (target.changedAt.toISOString() !== decision.version || reportedSince(held, whose)) return 409;
-    const down = decision.action === "take-down",
-      [kind, thingId] = keyOf(change.post),
-      reported = await tx.talkReport.count({ where: { ...change.post, user: active } });
-    // Our AI can ask about a post that nobody reported.
-    if (
-      !(await closeFlag(
-        tx,
-        { kind, thingId, changedAt: target.changedAt },
-        down ? "taken_down" : "left_up",
-        userId,
-        now,
-      )) &&
-      !reported
-    )
-      return 404;
-    if (down) {
-      const data = { hiddenAt: now, hiddenById: userId, hiddenReason: decision.reason };
-      if (replyId) {
-        await tx.talkReply.update({ where: { id: replyId }, data });
-        await recount(tx, talkId);
-      } else await tx.talk.update({ where: { id: talkId }, data });
-      await tell(tx, { userId: target.userId, kind: "message_taken_down", reason: decision.reason, at: now });
-    }
-    const count = await closeReports(tx, change.post, down, target.userId, now);
-    await appendRecord(tx, {
-      actor: "person",
-      ...press,
-      at: now,
-      action: down ? "report.post.take_down" : "report.post.leave_up",
-      room: reported ? "reports" : "held",
-      subjectKind: kind,
-      subjectId: thingId,
-      detail: { reports: count, ...(decision.reason && { reason: decision.reason }) },
-    });
-    return { result: { hidden: down } };
-  }
-  if (!own) return 403;
-  if (change.kind === "delete") {
-    if (replyId) {
-      await tx.talkReply.delete({ where: { id: replyId } });
-      await recount(tx, talkId);
-    } else await tx.talk.delete({ where: { id: talkId } });
-    return { result: { deleted: true } };
-  }
-  const changedAt = new Date(Math.max(now.getTime(), target.changedAt.getTime() + 1));
+    await tx.talkReply.delete({ where: { id: replyId } });
+    await recount(tx, talkId);
+  } else await tx.talk.delete({ where: { id: talkId } });
+  return { result: { deleted: true } };
+}
+
+async function edit(
+  turn: Turn,
+  { talkId, replyId, ...post }: Target,
+  change: Of<"edit-talk" | "edit-reply">,
+): Promise<Effect> {
+  const { tx, now } = turn,
+    changedAt = new Date(Math.max(now.getTime(), post.changedAt.getTime() + 1));
   if (change.kind === "edit-talk")
     await tx.talk.update({ where: { id: talkId }, data: { ...change.topic, changedAt } });
-  if (change.kind === "edit-reply")
-    await tx.talkReply.update({ where: { id: change.replyId }, data: { words: change.words, changedAt } });
-  await look(replyId ? "reply" : "talk", replyId ?? talkId);
+  else await tx.talkReply.update({ where: { id: change.replyId }, data: { words: change.words, changedAt } });
+  await lookAt(turn, replyId ? "reply" : "talk", replyId ?? talkId);
   return { result: { changed: true } };
 }
 

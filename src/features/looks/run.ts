@@ -46,6 +46,7 @@ import {
   tellOfFlood,
   tidy,
   wantFiles,
+  type Answered,
   type Kept,
   type Row,
   type SeenPost,
@@ -114,23 +115,18 @@ async function lookAtRow(
   if (held) return handOn(row, held, files, now());
   if (!how || looker.name === "off") return;
   // One that waited so long isn't read again first, so a store that is down never keeps it from staff.
-  if (isPicture(row.kind) && !row.said && isOld(row, now())) return giveUp(row, looker, now());
   const fan = row.kind === "fan_clip";
-  if (fan && isOld(row, now())) return giveUp(row, looker, now());
+  if ((fan || (isPicture(row.kind) && !row.said)) && isOld(row, now())) return giveUp(row, looker, now());
   const peopleLook = fan && !!auth && gate({ auth }, "peopleLook", undefined, since, clock);
   const post = await read(row, files, clock, fan && !!auth && gate({ auth }, "young", undefined, since, clock));
   if (post === "unclean") return giveUp(row, looker, now());
   if (!post) return close(row, "skipped", now());
-  let look = lookAt(post.thing, now(), how.care),
-    sound = post.sound,
-    again = false,
-    unheard = false;
-  const at = now(),
+  const look = lookAt(post.thing, now(), how.care),
+    at = now(),
     printed = (sent: typeof look) => printOf(allOf({ ...sent, sound: post.sound?.bytes }));
   const print = printed(look),
-    plain = how.care ? printed(lookAt(post.thing, at)) : print,
-    words = printOf(post.wrote);
-  const before = await saidBefore(row, { print, plain, words }, at);
+    prints = { print, plain: how.care ? printed(lookAt(post.thing, at)) : print, words: printOf(post.wrote) };
+  const before = await saidBefore(row, prints, at);
   // A person let just these words stay up, for this post or another. Whether this writer needs help is still asked, as that is about a person.
   if (before.leftUp && !how.care) return close(row, "done", now());
   // Once the Owner said that these words on this post aren't harm to a child, no answer says so again, an old one or a new one.
@@ -138,41 +134,78 @@ async function lookAtRow(
     const word = (before.notHarm ? wordWithoutChild : wordOf)(...answer);
     return before.leftUp && word.say !== "owner" ? { say: "fine" } : word;
   };
-  const about = <K extends Pick<Kept, "scores">>(kept: K) => ({
-    changedAt: post.changedAt,
-    wrote: post.wrote,
-    place: post.place,
-    was: post.was,
-    sent: post.thing.pictures,
+  const asked: Asked = {
+    post,
+    look,
+    care: how.care,
     print,
-    plain,
-    words,
-    word: judged(row.kind, look.wrote, kept.scores),
-    kept,
-  });
+    judged,
+    about: (wrote, kept) => ({
+      changedAt: post.changedAt,
+      wrote: post.wrote,
+      place: post.place,
+      was: post.was,
+      sent: post.thing.pictures,
+      ...prints,
+      word: judged(row.kind, wrote, kept.scores),
+      kept,
+    }),
+    end: answer => finish(row, { files, looker, peopleLook }, answer, now()),
+  };
   if (before.kept) {
-    const answer = about(before.kept);
+    const answer = asked.about(look.wrote, before.kept);
     await keep(row, answer, now());
-    return finish(row, { files, looker, peopleLook }, answer, now());
+    return asked.end(answer);
   }
   if (isOld(row, now())) return giveUp(row, looker, now());
   // Someone who posts more than that in a day gets the free checker for the rest, at once, so harm to a child is always looked for.
   // It can't see that in a picture, so staff get those. They hear of a lot of posts, and never of a lot of new names: only the last one shows.
-  const mayPay = await mayPayFor(row, clock),
-    isSeen = fan || isPicture(row.kind) || isFile(row.kind);
-  if (!mayPay && isSeen) return giveUp(row, looker, now());
+  const mayPay = await mayPayFor(row, clock);
+  if (!mayPay && isSeen(row)) return giveUp(row, looker, now());
   if (!mayPay && isPost(row.kind)) await tellOfFlood(row, now());
+  return askChecker({ looker, clock, wait, until }, row, asked, mayPay && how.paid);
+}
 
+/** Whether it is a picture, a clip or a file, which the free checker can't look at. */
+const isSeen = ({ kind }: Row) => kind === "fan_clip" || isPicture(kind) || isFile(kind);
+
+/** A post that a checker is asked about, and what is done with its answer. */
+interface Asked {
+  post: Exclude<Awaited<ReturnType<typeof read>>, "unclean" | null | undefined>;
+  look: ReturnType<typeof lookAt>;
+  care: boolean;
+  print: string;
+  judged: typeof wordOf;
+  /** All there is to say about an answer. `wrote` is what the checker read, which for a clip is also what is said in it. */
+  about: <K extends Pick<Kept, "scores">>(wrote: string, kept: K) => Omit<Answered, "kept"> & { kept: K };
+  end: (answer: Answered) => Promise<void>;
+}
+
+/** What to look at once the words said in a clip are known. */
+const lookWithWords = ({ post: { thing }, care }: Asked, { kind }: Row, words: string, at: Date) =>
+  lookAt({ ...thing, wrote: kind === "fan_clip" ? [thing.wrote, words].filter(Boolean).join("\n") : words }, at, care);
+
+/** Asks the checker until it answers, or there is a reason to stop, and does what follows from it. */
+async function askChecker(
+  { looker, clock, wait, until }: Pick<Run, "clock" | "wait" | "until"> & { looker: Exclude<Looker, { name: "off" }> },
+  row: Row,
+  asked: Asked,
+  paid: boolean,
+): Promise<unknown> {
+  const now = () => new Date(clock.epochMs());
+  let { look } = asked,
+    { sound } = asked.post,
+    again = false,
+    unheard = false;
   for (;;) {
     const at = now(),
-      aside =
-        mayPay && how.paid
-          ? await setAside({ lane: isSeen ? "pictures" : "words", micros: mostOf(looker, sound ?? look), at })
-          : "free";
+      aside = paid
+        ? await setAside({ lane: isSeen(row) ? "pictures" : "words", micros: mostOf(looker, sound ?? look), at })
+        : "free";
     // Whatever stops the money, a call that cost too much included, the free checker goes on. It hides only possible harm to a child.
     const hold = typeof aside === "string" ? null : aside;
     // It takes no clip, so one waits up to a day for money, and a person decides without our AI.
-    if (!hold && (fan || row.kind === "clip")) return later(row, now());
+    if (!hold && (row.kind === "fan_clip" || row.kind === "clip")) return later(row, now());
     const { costMicros, ...got } = !hold
       ? { ...(await looker.glance(look)), costMicros: 0 }
       : sound
@@ -190,25 +223,15 @@ async function lookAtRow(
     // The sound of a clip comes first, as what is said in it goes with its stills. Those words are kept nowhere, so another try hears it again.
     if (got.got === "words" || (sound && got.got === "unread")) {
       await count(row, hold, call(got.got), costMicros);
-      if (got.got === "words")
-        look = lookAt(
-          { ...post.thing, wrote: fan ? [post.thing.wrote, got.words].filter(Boolean).join("\n") : got.words },
-          at,
-          how.care,
-        );
+      if (got.got === "words") look = lookWithWords(asked, row, got.words, at);
       else unheard = true;
       sound = null;
       continue;
     }
     if (got.got === "answers" || got.got === "flags" || got.got === "refused" || got.got === "unread") {
-      const scores: Said =
-        unheard && got.got === "answers" ? { ...got, answers: { ...got.answers, sound: "unread" } } : got;
-      const word = judged(row.kind, look.wrote, scores),
-        code = codeOf(scores, word);
-      // One that couldn't be read or heard says nothing about the same words next time. Nor does the free checker, but for harm to a child.
-      const kept = { said: code === "unread" || unheard || (!hold && word.say !== "owner") ? null : print, scores };
-      const aiCallId = await count(row, hold, call(code), costMicros, about(kept));
-      return finish(row, { files, looker, peopleLook }, about({ ...kept, aiCallId }), now());
+      const { code, kept } = keptOf(asked, row, look.wrote, got, { unheard, paid: !!hold });
+      const aiCallId = await count(row, hold, call(code), costMicros, asked.about(look.wrote, kept));
+      return asked.end(asked.about(look.wrote, { ...kept, aiCallId }));
     }
     await count(row, hold, call(got.got), costMicros);
     if (got.got === "mistake") return giveUp(row, looker, now());
@@ -217,6 +240,22 @@ async function lookAtRow(
     await wait(AGAIN_MS);
     again = true;
   }
+}
+
+/** What is written down of an answer. One that couldn't be read or heard says nothing about the same words next time. Nor does the free checker, but for harm to a child. */
+function keptOf(
+  { judged, print }: Asked,
+  { kind }: Row,
+  wrote: string,
+  got: Said,
+  { unheard, paid }: { unheard: boolean; paid: boolean },
+) {
+  const scores: Said =
+      unheard && got.got === "answers" ? { ...got, answers: { ...got.answers, sound: "unread" } } : got,
+    word = judged(kind, wrote, scores),
+    code = codeOf(scores, word),
+    forgotten = code === "unread" || unheard || (!paid && word.say !== "owner");
+  return { code, kept: { said: forgotten ? null : print, scores } };
 }
 
 /**

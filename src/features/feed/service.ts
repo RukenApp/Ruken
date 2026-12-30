@@ -51,6 +51,31 @@ const OPEN_PREFIX = "o.";
 /** A private address whose page starts where the person is caught up: the page before ended right at that point. */
 const CAUGHT_UP_PREFIX = "pc.";
 
+/** Where a page goes on, and which ranker made its address. */
+interface Cursor {
+  made: "private" | "open";
+  rest: string;
+  caughtUp?: true;
+}
+/**
+ * Where "You're all caught up" goes: the first clip shown at or after the ranker's point, or this page's first when the page
+ * before ended right at it. With nothing shown from there on, it goes on to the next page's first clip.
+ */
+function caughtUpOn(ranked: RankedPage, shown: ReadonlySet<string>, prefix: string, cursor: Cursor | null) {
+  const from = cursor?.caughtUp && prefix === PRIVATE_PREFIX ? 0 : ranked.caughtUpAt,
+    caughtUp = from === null ? undefined : ranked.items.slice(from).find(item => shown.has(item.key))?.key,
+    carryOn = from !== null && caughtUp === undefined && prefix === PRIVATE_PREFIX;
+  return { caughtUp, next: ranked.next === null ? null : (carryOn ? CAUGHT_UP_PREFIX : prefix) + ranked.next };
+}
+
+/** Reads a page's address. Nothing for one the feed did not make. */
+function readCursor(after: string): Cursor | undefined {
+  const rest = (prefix: string) => (after.startsWith(prefix) ? after.slice(prefix.length) : "");
+  if (rest(CAUGHT_UP_PREFIX)) return { made: "private", rest: rest(CAUGHT_UP_PREFIX), caughtUp: true };
+  if (rest(PRIVATE_PREFIX)) return { made: "private", rest: rest(PRIVATE_PREFIX) };
+  return rest(OPEN_PREFIX) ? { made: "open", rest: rest(OPEN_PREFIX) } : undefined;
+}
+
 interface ClipMarks extends Counts {
   liked: boolean;
   saved: boolean;
@@ -494,6 +519,84 @@ export function createFeedService(deps: FeedServiceDeps) {
     return makePage(after, asking, viewerId, ageBand);
   }
 
+  /** Who played what, for the private ranker alone. A read that fails gives this page the open order. */
+  async function playsFor(facts: FeedFacts, asking: Asking, nowMs: number): Promise<FeedPlays | undefined | "failed"> {
+    if (deps.playDays === undefined) return undefined;
+    const since = nowMs - (deps.windowDays?.() ?? FEED_PUBLIC_DEFAULTS.windowDays) * 24 * 60 * 60 * 1000;
+    const gameIds = facts.games.map(game => game.id);
+    try {
+      const rows = await playRows(deps.playDays, since, nowMs, gameIds);
+      return packPlays(rows, gameIds, asking.kind === "full" ? asking.id : null, since, nowMs);
+    } catch {
+      log("feed: the play read failed; the open order was used.");
+      return "failed";
+    }
+  }
+
+  /** The games in the private ranker's order, or in the open one when it is missing or doesn't answer. */
+  async function rankedBy(request: Omit<RankRequest, "after">, cursor: Cursor | null, asking: Asking) {
+    const bound = privateRanker(),
+      at = (made: Cursor["made"]) => (cursor?.made === made ? cursor.rest : null);
+    // An open address goes on in the open order, so a lasting outage still scrolls. A private one is from before, and starts
+    // the feed again.
+    const inOpenOrder = async () => ({
+      ranked: await open.page({ ...request, after: at("open") }),
+      prefix: OPEN_PREFIX,
+    });
+    if (bound === null) {
+      if (deps.logMissing || cursor?.made !== "private")
+        log("feed: the private ranker is missing; the open order was used.");
+      return inOpenOrder();
+    }
+    const plays = await playsFor(request.facts, asking, request.asOf);
+    if (plays === "failed") return inOpenOrder();
+    const facts = plays ? { ...request.facts, plays } : request.facts;
+    // An open address is from while the private ranker was not answering: it starts the private feed again.
+    const answer = await askPrivate(bound, { ...request, facts, after: at("private") });
+    if (answer !== "slow" && answer !== "threw" && answer !== "bad answer")
+      return { ranked: answer, prefix: PRIVATE_PREFIX };
+    log(`feed: the private ranker did not answer (${answer}); the open order was used.`);
+    return inOpenOrder();
+  }
+
+  /** The clip the ranker wants to ask this person about, when it shows on this page and they may be asked. */
+  async function askOn(
+    { ask, items }: RankedPage,
+    asking: Asking,
+    byId: ReadonlyMap<string, ListedGame>,
+    shown: ReadonlySet<string>,
+  ): Promise<FeedPage["ask"]> {
+    if (ask === null || asking.kind !== "full" || deps.asking === undefined) return undefined;
+    const asked = byId.get(ask.gameId),
+      key = items[ask.index]?.key;
+    if (asked === undefined || key === undefined || !shown.has(key)) return undefined;
+    return (await deps.asking(asking.id, asked.id)) ? { key, slug: asked.slug, name: asked.name } : undefined;
+  }
+
+  /** Whether someone sent this person a game they haven't seen. */
+  const unseenOf = (viewerId: string | null, games: ListedGame[]) =>
+    viewerId
+      ? deps.hasUnseen?.(
+          viewerId,
+          games.map(game => game.id),
+        )
+      : false;
+
+  /** The creators' posts that go between these clips. */
+  const postsOn = (
+    seed: string,
+    shown: { key: string; game: ListedGame }[],
+    viewerId: string | null,
+    ageBand: ListAge,
+  ) =>
+    orNone(posts =>
+      posts.forPage(
+        viewerId === null ? null : readerOf(viewerId, ageBand),
+        seed,
+        shown.map(({ key, game }) => ({ key, gameId: game.id })),
+      ),
+    );
+
   /** `lead` is a live game that goes on top, wherever the ranker put it; a page for one that isn't live is null. */
   async function makePage(
     after: string | null,
@@ -502,15 +605,8 @@ export function createFeedService(deps: FeedServiceDeps) {
     ageBand: ListAge,
     lead?: string,
   ): Promise<FeedPage | null> {
-    let cursor: { made: "private" | "open"; rest: string; caughtUp?: true } | null = null;
-    if (after !== null) {
-      if (after.startsWith(CAUGHT_UP_PREFIX))
-        cursor = { made: "private", rest: after.slice(CAUGHT_UP_PREFIX.length), caughtUp: true };
-      else if (after.startsWith(PRIVATE_PREFIX)) cursor = { made: "private", rest: after.slice(PRIVATE_PREFIX.length) };
-      else if (after.startsWith(OPEN_PREFIX)) cursor = { made: "open", rest: after.slice(OPEN_PREFIX.length) };
-      else return null;
-      if (!cursor.rest) return null;
-    }
+    const cursor = after === null ? null : readCursor(after);
+    if (cursor === undefined) return null;
 
     const playing = deps.playingNow?.();
     const nowMs = deps.clock.epochMs();
@@ -523,52 +619,10 @@ export function createFeedService(deps: FeedServiceDeps) {
     if (lead !== undefined && !top) return null;
 
     const facts = factsFor(games, nowMs, beats);
-    const bound = privateRanker();
     const seed = chicagoDayOf(nowMs);
     const viewer: Viewer = asking.kind === "crowd" ? { kind: "crowd", seed } : { kind: "full", seed, id: asking.id };
-    // Only the private ranker is sent who played what. A read that fails gives this page the open order.
-    let plays: FeedPlays | undefined;
-    let playsFailed = false;
-    if (bound !== null && deps.playDays !== undefined) {
-      const since = nowMs - (deps.windowDays?.() ?? FEED_PUBLIC_DEFAULTS.windowDays) * 24 * 60 * 60 * 1000;
-      const gameIds = facts.games.map(game => game.id);
-      try {
-        const rows = await playRows(deps.playDays, since, nowMs, gameIds);
-        plays = packPlays(rows, gameIds, asking.kind === "full" ? asking.id : null, since, nowMs);
-      } catch {
-        playsFailed = true;
-        log("feed: the play read failed; the open order was used.");
-      }
-    }
-    const request = (from: string | null, withPlays = false): RankRequest => ({
-      v: 1,
-      viewer,
-      after: from,
-      asOf: nowMs,
-      facts: withPlays && plays !== undefined ? { ...facts, plays } : facts,
-    });
-
-    let ranked: RankedPage | "bad-cursor";
-    let prefix: string;
-    if (bound === null && (deps.logMissing || cursor?.made !== "private"))
-      log("feed: the private ranker is missing; the open order was used.");
-    if (bound === null || playsFailed) {
-      // No private ranker here (or nothing to hand it): a private address is from before, and starts the feed again.
-      ranked = await open.page(request(cursor?.made === "open" ? cursor.rest : null));
-      prefix = OPEN_PREFIX;
-    } else {
-      // An open address is from while the private ranker was not answering: it starts the private feed again.
-      const answer = await askPrivate(bound, request(cursor?.made === "private" ? cursor.rest : null, true));
-      if (answer === "slow" || answer === "threw" || answer === "bad answer") {
-        log(`feed: the private ranker did not answer (${answer}); the open order was used.`);
-        // An open address goes on in the open order, so a lasting outage still scrolls; a private one starts it fresh.
-        ranked = await open.page(request(cursor?.made === "open" ? cursor.rest : null));
-        prefix = OPEN_PREFIX;
-      } else {
-        ranked = answer;
-        prefix = PRIVATE_PREFIX;
-      }
-    }
+    const request = { v: 1, viewer, asOf: nowMs, facts } as const;
+    const { ranked, prefix } = await rankedBy(request, cursor, asking);
     if (ranked === "bad-cursor") return null;
 
     // A ranker may name a game that is no longer live (or one this viewer may not see): it is left out.
@@ -583,84 +637,38 @@ export function createFeedService(deps: FeedServiceDeps) {
       ...new Map([...shown.map(({ game }) => game), ...(top ? [top] : [])].map(game => [game.id, game])).values(),
     ];
     const makerIds = [...new Set(shownGames.map(game => game.makerUserId))];
-    const [makers, marks, friends, unseen, followed, placed] = await Promise.all([
+    const [makers, marks, friends, followed, unseen, placed] = await Promise.all([
       shownGames.length === 0 ? new Map<string, Maker>() : deps.makersOf(makerIds),
       marksFor(viewerId, shownGames),
       friendLikesOf(viewerId, shownGames),
-      viewerId && after === null
-        ? deps.hasUnseen?.(
-            viewerId,
-            all.map(game => game.id),
-          )
-        : false,
       viewerId === null || makerIds.length === 0 ? undefined : deps.followedAmong?.(viewerId, makerIds),
-      after === null
-        ? []
-        : orNone(posts =>
-            posts.forPage(
-              viewerId === null ? null : readerOf(viewerId, ageBand),
-              `${seed}~${after}`,
-              shown.map(({ key, game }) => ({ key, gameId: game.id })),
-            ),
-          ),
+      after === null && unseenOf(viewerId, all),
+      after === null ? [] : postsOn(`${seed}~${after}`, shown, viewerId, ageBand),
     ]);
-    // Where "You're all caught up" goes: the first clip shown at or after the ranker's point, or this page's first when
-    // the page before ended right at it. With nothing shown from there on, it goes on to the next page's first clip.
-    const carried = cursor?.caughtUp === true && prefix === PRIVATE_PREFIX;
-    const from = carried ? 0 : ranked.caughtUpAt;
-    const shownKeys = new Set(shown.map(({ key }) => key));
-    const caughtUp = from === null ? undefined : ranked.items.slice(from).find(item => shownKeys.has(item.key))?.key;
-    const carryOn = from !== null && caughtUp === undefined && prefix === PRIVATE_PREFIX;
+    const shownKeys = new Set(shown.map(({ key }) => key)),
+      { caughtUp, next } = caughtUpOn(ranked, shownKeys, prefix, cursor);
+    const follows = ({ makerUserId }: ListedGame) => !!followed?.has(makerUserId);
+    const clip = (key: string, slot: number, game: ListedGame, soon?: boolean) =>
+      clipOf(key, slot, game, makers.get(game.makerUserId), follows(game), viewerId, marks, friends, soon);
     const result: FeedPage = {
-      next: ranked.next === null ? null : `${carryOn ? CAUGHT_UP_PREFIX : prefix}${ranked.next}`,
-      clips: shown.map(({ key, slot, game }) =>
-        clipOf(
-          key,
-          slot,
-          game,
-          makers.get(game.makerUserId),
-          !!followed?.has(game.makerUserId),
-          viewerId,
-          marks,
-          friends,
-          upcoming.has(game.id),
-        ),
-      ),
+      next,
+      clips: shown.map(({ key, slot, game }) => clip(key, slot, game, upcoming.has(game.id))),
     };
     if (top) {
       const { id } = selection(top, 0);
-      const head =
-        result.clips.find(clip => clip.id === id) ??
-        clipOf(
-          `slug~${top.slug}`,
-          0,
-          top,
-          makers.get(top.makerUserId),
-          !!followed?.has(top.makerUserId),
-          viewerId,
-          marks,
-          friends,
-        );
+      const head = result.clips.find(clip => clip.id === id) ?? clip(`slug~${top.slug}`, 0, top);
       result.clips = [head, ...result.clips.filter(clip => clip.id !== id)];
     }
     const posts = placed.flatMap(({ key, after, view }) => {
       const game = byId.get(view.gameId);
-      return game
-        ? [postOf(key, after, view, game, makers.get(game.makerUserId), !!followed?.has(game.makerUserId), viewerId)]
-        : [];
+      return game ? [postOf(key, after, view, game, makers.get(game.makerUserId), follows(game), viewerId)] : [];
     });
     if (posts.length) result.posts = posts;
     if (after === null && deps.posts) result.postsSeed = seed;
     if (unseen) result.unseen = true;
     if (caughtUp !== undefined) result.caughtUp = caughtUp;
-    const ask = ranked.ask;
-    if (ask !== null && asking.kind === "full" && deps.asking !== undefined) {
-      const asked = byId.get(ask.gameId);
-      const at = ranked.items[ask.index]?.key;
-      if (asked !== undefined && at !== undefined && shown.some(one => one.key === at)) {
-        if (await deps.asking(asking.id, asked.id)) result.ask = { key: at, slug: asked.slug, name: asked.name };
-      }
-    }
+    const ask = await askOn(ranked, asking, byId, shownKeys);
+    if (ask) result.ask = ask;
     return withPlaying(result, shownGames, playing);
   }
 
