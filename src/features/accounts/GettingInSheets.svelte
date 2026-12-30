@@ -947,6 +947,13 @@
       overflow: visible;
       clip-path: none;
     }
+    /* Two boxes share the row, so each hint gets smaller letters, as on a phone held upright, to be read whole. */
+    .fields :global(:is(.rk-field input, .cc)) {
+      font-size: var(--text-md);
+    }
+    .fields :global(.cc) {
+      padding-inline: var(--space-2);
+    }
     .fields {
       align-items: start;
     }

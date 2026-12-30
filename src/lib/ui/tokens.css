@@ -144,7 +144,8 @@
   --glass-edge:
     inset 0 1.5px 0 rgb(255 255 255 / 0.55), inset 0 -1px 0 rgb(255 255 255 / 0.12),
     inset 3px 0 0 rgb(255 64 96 / 0.45), inset -3px 0 0 rgb(64 200 255 / 0.45), inset 0 3px 0 rgb(255 214 64 / 0.25),
-    inset 0 -3px 0 rgb(120 96 255 / 0.25), 0 12px 40px rgb(0 0 0 / 0.35);
+    inset 0 -3px 0 rgb(120 96 255 / 0.25);
+  --glass-shadow: 0 12px 40px rgb(0 0 0 / 0.35);
   --glass-ink: 0 0 2px rgb(0 0 0 / 0.9), 0 1px 4px rgb(0 0 0 / 0.7);
   --glass-icon: drop-shadow(0 0 1px rgb(0 0 0)) drop-shadow(0 0 4px rgb(0 0 0 / 0.8));
   --card-shadow: 0 -12px 40px rgb(0 0 0 / 0.4);
@@ -271,6 +272,8 @@
   --rise-from: 8px;
   --page-from: 14px;
   --toast-stay: 4000ms;
+  /* How long a held picture stands in for the clip before a spinner says that it's still coming. */
+  --held-still: 1s;
 }
 
 /* Off for someone whose device asks for less motion, unless they switched it on in Settings, and for anyone who switched
@@ -426,6 +429,24 @@ body::before {
   backdrop-filter: blur(24px);
   box-shadow: var(--glass-edge);
   text-shadow: var(--glass-ink);
+}
+/* On an iPhone a shadow round glass moves the blur away by as far as the shadow reaches, so the shadow is a layer of its own. */
+:where(.rk-glass, .rk-glass-pay) {
+  position: relative;
+}
+:is(.rk-glass, .rk-glass-pay)::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: var(--glass-shadow);
+  pointer-events: none;
+  will-change: transform;
+}
+[data-plain] .rk-glass::before,
+.studio[data-plain] .rk-glass-pay::before {
+  display: none;
 }
 
 /* What holds an element over everything where the browser has no popover (src/lib/ui/on-top.ts). It draws nothing itself. */

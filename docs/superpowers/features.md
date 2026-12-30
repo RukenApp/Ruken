@@ -26,6 +26,9 @@ One line per journey: what a person does, and the test that proves it, written `
 - In Ruken's apps a page runs behind the phone's clock, or the window's own buttons, with nothing to read or press there: `tests/journeys/behind-the-clock.pw.ts` › `in the apps nothing to read or press is behind the clock, signed out`
 - `tests/journeys/behind-the-clock.pw.ts` › `in the apps nothing to read or press is behind the clock, signed in and in a game`
 - `tests/journeys/behind-the-clock.pw.ts` › `in a browser there is no strip`
+- A clip leaves its last frame while the next page comes, and goes on from there on the way back: `tests/journeys/feed-comes-and-goes.pw.ts` › `the feed's clip leaves its last frame while the next page comes, and goes on from there on the way back`
+- `tests/journeys/feed-comes-and-goes.pw.ts` › `nothing with glass has a shadow outside itself, which would move its blur on an iPhone`
+- `tests/journeys/feed-comes-and-goes.pw.ts` › `sideways, the phone number's hint fits its box`
 - A wrong address says so, keeps its 404 and goes to the feed: `tests/journeys/not-found.pw.ts` › `a wrong address says there is nothing here, keeps its 404, and goes to the feed`
 - `tests/journeys/not-found.pw.ts` › `a wrong address keeps a member in the app, with its menu`
 - `tests/journeys/not-found.pw.ts` › `a form sent to a wrong address gets a 404 too`

@@ -377,6 +377,12 @@
   .glass {
     background: var(--glass-heavy);
   }
+  /* Only an iPhone knows this name. There a shadow moves the blur away (tokens.css), and the card scrolls, so none can lie under it. */
+  @supports (-webkit-touch-callout: none) {
+    .glass {
+      box-shadow: none;
+    }
+  }
   .top {
     display: flex;
     flex: none;

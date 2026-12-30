@@ -8,6 +8,7 @@
   import type { FeedClip, ClipSource } from "./service.ts";
   import { pickSize, clipRate, nextSmallerSize } from "../../lib/files/pick-size.ts";
   import { qualityInput } from "../../lib/files/video-quality.ts";
+  import type { Held } from "../../lib/ui/held-clips.ts";
   import { sound } from "./sound.ts";
   let {
     item,
@@ -17,6 +18,8 @@
     onclip,
     playing,
     failure,
+    held,
+    onshown = () => {},
     now,
   }: {
     item: FeedClip;
@@ -26,6 +29,9 @@
     playing: () => void;
     onclip?: () => void;
     failure: (bad: boolean) => void;
+    /** The frame it was left on, until `onshown` says that the clip itself shows. */
+    held?: Held;
+    onshown?: () => void;
     now?: "failed";
   } = $props();
   const words = getWords();
@@ -35,6 +41,23 @@
   let broken = $state(false);
   $effect(() => {
     if (active) failure(broken);
+  });
+  let video = $state<HTMLVideoElement>();
+  // Someone who comes back finds the frame they left on, and the clip goes on from there.
+  $effect(() => {
+    if (!active || !video || !held || !source) return;
+    if (held.poster !== source.poster) return onshown();
+    const clip = video,
+      { at, picture } = held;
+    clip.after(picture);
+    const goOn = () => (clip.currentTime = at);
+    if (clip.readyState) goOn();
+    else clip.addEventListener("loadedmetadata", goOn, { once: true });
+    return () => {
+      clip.removeEventListener("loadedmetadata", goOn);
+      picture.remove();
+      onshown();
+    };
   });
   let saveData = $state(false);
   const sizes = $derived(source?.files.map(file => file.size) ?? []);
@@ -80,7 +103,11 @@
           if (active) sound.keepSound(!muted);
         }
       }
+      bind:video
       onstate={state => {
+        // A clip says it plays a moment before its first frame is there.
+        if (state === "playing" && video?.requestVideoFrameCallback) video.requestVideoFrameCallback(onshown);
+        else if (state === "playing" || state === "failed" || state === "paused" || state === "ended") onshown();
         if (active && state === "playing") playing();
         broken = state === "failed";
       }}

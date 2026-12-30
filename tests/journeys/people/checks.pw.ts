@@ -90,6 +90,8 @@ test("a new picture says it is being checked, and visitors keep seeing the old o
     ]);
     await editor.getByRole("link", { name: "Banner" }).click();
     await expect(page).toHaveURL("/make/page/banner");
+    // The address changes a moment before the page does, and the page before has two of these.
+    await expect(editor.getByRole("button", { name: "Take the banner off" })).toBeVisible();
     await expect(editor.locator('[data-check="held"]')).toContainText("Players can't see it until a person looks.");
     expect(await layoutProblems(page)).toEqual([]);
     await editor.getByRole("button", { name: "Take the banner off" }).click();

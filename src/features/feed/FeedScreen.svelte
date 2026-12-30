@@ -15,6 +15,7 @@
   import { loader } from "../../lib/machines/loader.ts";
   import { command, startCommand } from "../../lib/machines/command.ts";
   import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
+  import { takeFrame, type Held } from "../../lib/ui/held-clips.ts";
   import { getWords } from "../../lib/ui/words.ts";
   import AppShell from "../../lib/ui/AppShell.svelte";
   import MenuBar from "../../lib/ui/MenuBar.svelte";
@@ -136,6 +137,7 @@
     failed = $state(false),
     share = $state(false),
     ask = $state(false);
+  let held = $state.raw<Held>();
   // Kit snapshots restore even an occurrence reached after many shuffled rounds.
   export function capture() {
     if (tab !== "fresh" || !list.items.length) return undefined;
@@ -161,6 +163,7 @@
     list = { ...append(emptyList<FeedClip>(), { clips: saved.items, next: saved.next }), end: saved.end };
     machine = loader.create("ready");
     index = Math.min(Math.max(0, saved.index), saved.items.length - 1);
+    held = takeFrame();
     const ready = !extra && saved.items.some(c => c.post) ? posts() : Promise.resolve();
     void ready.then(async () => {
       if (unavailable)
@@ -655,6 +658,7 @@
               bind:this={pager}
               {items}
               bind:index={() => (finite ? tabIndex : index), changeIndex}
+              bind:held
               bind:failed={() => failed, changeFailure}
               {playing}
             >

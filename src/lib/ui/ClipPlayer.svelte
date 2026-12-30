@@ -240,6 +240,7 @@
   }
   .backdrop,
   .still,
+  .clip > :global(canvas),
   video {
     position: absolute;
     inset: 0;
@@ -248,6 +249,21 @@
     height: 100%;
     object-fit: cover;
   }
+  /* The clip's last frame, while its page goes or comes back (held-clips.ts). A press is still the clip's. */
+  .clip > :global(canvas) {
+    pointer-events: none;
+  }
+  /* The picture is what a clip shows while it's fetched again, so a spinner over it waits a little. */
+  .clip:has(> :global(canvas)) > .round {
+    animation: held-still var(--held-still) step-end;
+  }
+  @keyframes held-still {
+    from,
+    to {
+      visibility: hidden;
+    }
+  }
+  .contained > :global(canvas),
   .contained video {
     object-fit: contain;
   }
