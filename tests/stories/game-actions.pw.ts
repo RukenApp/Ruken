@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { contrast } from "../../src/features/profiles/themes.ts";
 import { layoutProblems } from "../support/layout.ts";
-import { waitForState } from "../support/wait.ts";
+import { movesHaveEnded, waitForState } from "../support/wait.ts";
 import { storyHasSettled, storyPath, type StoryEntry } from "./support/story.ts";
 
 const { entries } = JSON.parse(readFileSync("storybook-static/index.json", "utf8")) as {
@@ -19,6 +19,8 @@ const sizes = [
 ] as const;
 
 async function checkColours(page: Page) {
+  // A button that has just come on fades to its colours.
+  await movesHaveEnded(page);
   const screen = page.locator('[data-themed="true"]');
   const { leaks, pairs } = await screen.evaluate(root => {
     const probe = document.body.appendChild(document.createElement("span"));

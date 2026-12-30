@@ -36,7 +36,8 @@ export const movesHaveEnded = (page: Page): Promise<void> =>
           move.playState === "running" &&
           move.effect?.getComputedTiming().endTime !== Infinity,
       );
-    await Promise.all(ending.map(move => move.finished.catch(() => undefined)));
+    // Chromium may never say `finished` for a move on something hidden, or for one page following another. Its state is right.
+    while (ending.some(move => move.playState === "running")) await new Promise(done => requestAnimationFrame(done));
   });
 
 /**
