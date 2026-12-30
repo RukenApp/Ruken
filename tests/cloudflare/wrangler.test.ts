@@ -94,7 +94,14 @@ describe("wrangler.jsonc", () => {
 
   it("adds the encoder and the private Worker in production, and runs cloudflare/worker.ts there", () => {
     expect(production.main).toBe("cloudflare/worker.ts");
-    expect(bindingKeys(production)).toEqual(["durable_objects", "hyperdrive", "media", "r2_buckets", "services", "vars"]);
+    expect(bindingKeys(production)).toEqual([
+      "durable_objects",
+      "hyperdrive",
+      "media",
+      "r2_buckets",
+      "services",
+      "vars",
+    ]);
     // The private beta is open, so new accounts need an invite. Only the owner's yes to end it takes this out.
     expect(production.vars).toEqual({ INVITE_ONLY: "yes" });
     expect(production.hyperdrive).toEqual(HYPERDRIVE);
