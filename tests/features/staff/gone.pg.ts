@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it, setDefaultTimeout } from "bun:test";
 import { GAMES, MEMBERS, seed, STAFF_PEOPLE } from "../../../scripts/seed-preview.ts";
 import { caseForStaff, reported } from "../../../src/features/gethelp/repository.ts";
+import { postOf } from "../../../src/features/looks/repository.ts";
+import { ownerOf } from "../../../src/features/looks/store/posts.ts";
 import type { RecordLine } from "../../../src/features/record/record.ts";
 import {
   flagged,
@@ -197,4 +199,77 @@ describe("what is deleted while a page reads it", () => {
       expect(await says(db)).toContain(about);
       expect(await betweenReads(database.url, parent, leave, says)).not.toContain(about);
     });
+});
+
+/** Takes one row away at once, though others still point to it, as a read in two parts can find it. */
+const drop = (table: "Game" | "User" | "MakerPage", id: string) => () =>
+  db.$transaction([
+    db.$executeRaw`SET LOCAL session_replication_role = replica`,
+    db.$executeRawUnsafe(`DELETE FROM "${table}" WHERE id = $1`, id),
+  ]);
+
+describe("a post that staff press on while it goes", () => {
+  for (const kind of ["review", "answer", "talk", "reply", "message"] as const)
+    for (const goes of ["Game", "User"] as const)
+      it(`is gone when the ${goes === "Game" ? "game" : "writer"} of a ${kind} is deleted`, async () => {
+        const id = "press" + number++,
+          words = "Words of " + id,
+          by = { userId: id, words, madeAt: at };
+        await db.user.create({ data: { id, name: id, email: id + "@example.test" } });
+        const { id: made } = await db.game.create({
+          data: {
+            id: "game" + id,
+            publicId: "pressgame" + "abcdefghijklmnopqrstuvwxyz"[number % 26],
+            slug: id,
+            name: "Game of " + id,
+            makerUserId: reporter.id,
+          },
+        });
+        const under = { gameId: made, userId: reporter.id, ...dates };
+        if (kind === "review" || kind === "answer")
+          await db.playerReview.create({
+            data: {
+              ...under,
+              id,
+              stars: 4,
+              playedSeconds: 900,
+              ...(kind === "review" ? { userId: id, words } : { answer: { create: { ...by, changedAt: at } } }),
+            },
+          });
+        else if (kind === "talk")
+          await db.talk.create({ data: { ...under, id, userId: id, title: "Any tips?", body: words } });
+        else if (kind === "reply")
+          await db.talk.create({
+            data: { ...under, title: "Any tips?", replies: { create: { ...by, id, changedAt: at } } },
+          });
+        else
+          await db.helpThread.create({
+            data: {
+              gameId: made,
+              userId: reporter.id,
+              topic: "other",
+              state: "fixed",
+              madeAt: at,
+              lastAt: at,
+              fixedAt: at,
+              messages: { create: { ...by, id, fromMaker: false } },
+            },
+          });
+        const read = (client: PrismaClient) => postOf(client, kind, id);
+        expect((await read(db))?.wrote).toContain(words);
+        const parent = goes === "Game" ? /"Game"\."id" (IN \(|= )\$/ : /"User"\."id" (IN \(|= )\$/;
+        expect(await betweenReads(database.url, parent, drop(goes, goes === "Game" ? made : id), read)).toBeNull();
+      });
+
+  it("has no owner when the page of a link is deleted", async () => {
+    const id = "press" + number++;
+    await db.user.create({ data: { id, name: id, email: id + "@example.test" } });
+    const link = { id, kind: "link" as const, title: "Shop", url: "https://shop.example/", position: 0 };
+    await db.makerPage.create({ data: { id, userId: id, handle: id, name: "Theirs", links: { create: link } } });
+    const read = (client: PrismaClient) => ownerOf(client, "link", id);
+    expect(await read(db)).toBe(id);
+    expect(
+      await betweenReads(database.url, /"MakerPage"\."id" (IN \(|= )\$/, drop("MakerPage", id), read),
+    ).toBeUndefined();
+  });
 });

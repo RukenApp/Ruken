@@ -67,10 +67,11 @@ async function linkOf(db: Tx, id: string): Promise<Post | null> {
   };
 }
 /** Whose page a label is on, or undefined when it is a link that is gone. */
-export const ownerOf = async (db: Tx, kind: LabelKind, id: string) =>
-  kind === "link"
-    ? (await db.pageLink.findUnique({ where: { id }, select: { page: { select: { userId: true } } } }))?.page.userId
-    : id;
+export async function ownerOf(db: Tx, kind: LabelKind, id: string) {
+  if (kind !== "link") return id;
+  const link = await db.pageLink.findUnique({ where: { id }, select: { page: { select: { userId: true } } } });
+  return whole(link, "page") ? link.page.userId : undefined;
+}
 /**
  * The same of any of the short words on a page, by that person's id or a link's own. The words of a hidden name or line are those that
  * its card keeps, not what stands in for them.
@@ -141,7 +142,8 @@ export async function fanOf(db: Tx, id: string): Promise<Post | null> {
     select: { state: true, sentAt: true, gameId: true, creator: person, game, clip: true },
   });
   const clip = row?.clip;
-  if (!row?.sentAt || row.state !== "waiting" || !clip || clipIdOf(postId, clip.round) !== id) return null;
+  if (!row?.sentAt || row.state !== "waiting" || !clip || clipIdOf(postId, clip.round) !== id || !whole(row, "game"))
+    return null;
   const key = originalOf(postId, clip.round, clip.type as ClipType);
   return {
     user: row.creator,
@@ -157,22 +159,30 @@ export async function fanOf(db: Tx, id: string): Promise<Post | null> {
   };
 }
 
-/** A post, a label, a picture or a game's file as it is now, with whoever wrote each part of what would be sent. */
+/**
+ * A post, a label, a picture or a game's file as it is now, with whoever wrote each part of what would be sent. Null once it is gone,
+ * also when its writer's account goes while it is read.
+ */
 export async function postOf(db: Tx, kind: Looked, id: string): Promise<Post | null> {
+  const post = await readPost(db, kind, id);
+  return whole(post, "user") ? post : null;
+}
+async function readPost(db: Tx, kind: Looked, id: string): Promise<Post | null> {
   if (kind === "fan_clip") return fanOf(db, id);
   if (isFile(kind)) return fileOf(db, id);
   if (isLabel(kind)) return labelOf(db, kind, id);
   if (isPicture(kind)) return pictureOf(db, kind, id);
   if (kind === "review") {
     const row = await db.playerReview.findUnique({ where: { id }, select: { ...own, words: true, game } });
-    return row && { ...row, wrote: row.words ?? "", place: placeOf(row.game, "reviews") };
+    if (!whole(row, "game")) return null;
+    return { ...row, wrote: row.words ?? "", place: placeOf(row.game, "reviews") };
   }
   if (kind === "answer") {
     const row = await db.reviewAnswer.findUnique({
       where: { reviewId: id },
       select: { ...own, words: true, review: { select: { words: true, game } } },
     });
-    return !whole(row, "review")
+    return !whole(row, "review") || !whole(row.review, "game")
       ? null
       : {
           ...row,
@@ -183,7 +193,8 @@ export async function postOf(db: Tx, kind: Looked, id: string): Promise<Post | n
   }
   if (kind === "talk") {
     const row = await db.talk.findUnique({ where: { id }, select: { ...own, title: true, body: true, game } });
-    return row && { ...row, wrote: inFull(row), place: placeOf(row.game, "talks/" + id) };
+    if (!whole(row, "game")) return null;
+    return { ...row, wrote: inFull(row), place: placeOf(row.game, "talks/" + id) };
   }
   if (kind === "message") {
     const row = await db.helpMessage.findUnique({
@@ -198,7 +209,7 @@ export async function postOf(db: Tx, kind: Looked, id: string): Promise<Post | n
       },
     });
     // Nothing else of the chat goes with it, and nobody can change one.
-    return !whole(row, "thread")
+    return !whole(row, "thread") || !whole(row.thread, "game")
       ? null
       : {
           ...row,
@@ -217,7 +228,7 @@ export async function postOf(db: Tx, kind: Looked, id: string): Promise<Post | n
       parent: { select: { words: true, hiddenAt: true, user: person } },
     },
   });
-  return !whole(row, "talk")
+  return !whole(row, "talk") || !whole(row.talk, "game")
     ? null
     : {
         ...row,
