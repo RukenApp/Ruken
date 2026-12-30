@@ -3,6 +3,7 @@ import { PREFIX } from "./prefix.js";
 const VALUES = /** @type {Record<string, string>} */ ({
   players: "alone",
   offline: "yes or no",
+  madeWith: "custom_web, godot, unity, unreal, gamemaker, bevy or other",
   release: "now",
   about: '"What players do in it"',
   line: '"What it is, in one line"',
@@ -85,6 +86,16 @@ export const games = {
   playersHave: (label) => `Players have ${label} again.`,
   /** @param {string[]} hosts */
   websitesLine: (hosts) => `Other websites: ${hosts.length === 0 ? "none" : hosts.join(", ")}`,
+  /** What it says about itself, by the names `set` takes. What the server didn't mention has no line. @param {Record<string, any>} game */
+  answerLines: ({ madeWith, plays, players, servers, languages, offline }) =>
+    [
+      ["Made with", madeWith],
+      ["Plays with", plays?.join(", ")],
+      ["Who can play", players?.join(", ")],
+      ["Servers", servers?.join(", ") || undefined],
+      ["Languages", languages?.join(", ")],
+      ["Works offline", typeof offline === "boolean" ? (offline ? "yes" : "no") : offline],
+    ].flatMap(([title, said]) => (said === undefined ? [] : [`${title}: ${said || "not answered"}`])),
   /** @param {boolean} on */
   playerCountLine: (on) => `Player count on its page: ${on ? "on" : "off"}`,
   /** @param {string} problem */
@@ -146,6 +157,9 @@ export const games = {
   /** @param {string} name @param {string} game */
   sentNewVersion: (name, game) =>
     `Sent. ${name}'s new version waits for review. See it with: ${PREFIX} game ${game}`,
+  /** @param {string} name @param {string} game */
+  sentChanges: (name, game) =>
+    `Sent. What you changed in ${name} waits for review, with the files it already has. See it with: ${PREFIX} game ${game}`,
   /** @param {string} problem @param {string} game */
   sendAgainInstead: (problem, game) => `${problem} Send what you have again with: ${PREFIX} send ${game}`,
   /** @param {string} problem @param {string} game */
@@ -157,6 +171,9 @@ export const games = {
   /** @param {string} game @param {string[]} missing */
   stillToAnswer: (game, missing) =>
     ["Still to answer before you can send it:", ...missing.map((question) => `  ${howTo(game, question)}`)].join("\n"),
+  /** @param {string} game @param {string[]} missing */
+  newFilesNeed: (game, missing) =>
+    ["What you change can go for review by itself. New files also need:", ...missing.map((question) => `  ${howTo(game, question)}`)].join("\n"),
   /** @param {string} game @param {string} question @param {string[]} now @param {string[]} choices */
   choices: (game, question, now, choices) => {
     const one = question === "madeWith";

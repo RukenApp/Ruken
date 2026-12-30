@@ -790,7 +790,7 @@ export function v1MakerGames(makerUserId: string, slug?: string) {
       pictures: { select: { position: true } }, heldPictures: { select: { position: true } },
       _count: { select: { clips: { where: clip.where }, heldClips: { where: clip.where } } },
       heldAgeRating: true, heldContentMarks: true, showsPlayerCount: true, repoFullName: true, zipName: true, repoBranch: true,
-      repoFolder: true, connectHosts: true, pullProblem: true, pendingSince: true, toFix: true,
+      repoFolder: true, connectHosts: true, pullProblem: true, pendingSince: true, pendingPullId: true, livePullId: true, toFix: true,
       clips: first, heldClips: first, pulls: { where: { editionId: null }, take: 1, select: { id: true } },
       reviews: {
         where: { OR: [{ goesOutOn: null }, { outcome: { result: "applied" } }] },

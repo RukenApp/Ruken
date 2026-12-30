@@ -14,13 +14,13 @@ import {
   aboutProblem, factFields, factsFrom, hasFiles, MADE_WITH, filesFrom, freeSlug, GameError, nameProblem, oneLineProblem,
   playsOnFromControls, slugOf, text, websites,
 } from "./fields.ts";
-import { clearedHeld, hasChanges, mergedAnswers, withoutHeld, type HeldAnswers } from "./held.ts";
+import { clearedHeld, hasChanges, holdsUp, mergedAnswers, withoutHeld, type HeldAnswers } from "./held.ts";
 import { backTo } from "./history.ts";
 import { kindsFrom } from "./kinds.ts";
 import { canPutBack } from "./live-send.ts";
 import { forOwner, ownGameOr404 } from "./own-game.ts";
 import type { Changes, GamesRepository, GameStore, Hand, MakerGame, State } from "./ports.ts";
-import { firstUnanswered, type Part } from "./questions.ts";
+import { firstUnanswered, isAnswered, QUESTIONS, type Part } from "./questions.ts";
 import { releaseAt } from "./release.ts";
 import { gamesRepository, ladderRepository, mayEditNow, type StillOpen } from "./repository.ts";
 import { pickChangesWords } from "../../lib/words/changes/index.ts";
@@ -161,13 +161,22 @@ async function answer(store: GameStore, game: MakerGame, body: Record<string, un
     }
   }
   data.toFix = game.toFix.filter(part => !fixed.includes(part) || part === "files");
+  // New files, or a copy for new websites, would take the place of what waits, so they need every answer before anything is touched.
+  if (live && game.pendingSince) {
+    const was = { ...game, ...mergedAnswers(game) }, next = { ...was, ...held.files, connectHosts: held.other_websites ?? was.connectHosts };
+    if (next.repoFullName !== was.repoFullName || next.repoBranch !== was.repoBranch || next.repoFolder !== was.repoFolder ||
+        next.connectHosts.join() !== was.connectHosts.join()) mustBeWhole({ ...game, ...data } as MakerGame, clock);
+  }
   await store.save(game.id, data);
   await store.credit(game.id, Object.keys(held) as Part[], now(clock));
   return { slug: data.slug ?? game.slug };
 }
 
-/** Looks whether a game is whole, so it can go to a person. Answers what is written down with it as it goes. */
-function whole(game: MakerGame, clock: Clock, live: boolean) {
+/**
+ * Looks whether a game is whole, so it can go to a person. Answers what is written down with it as it goes. A live game needs only what
+ * holds up its changes, or with `all` every answer.
+ */
+function whole(game: MakerGame, clock: Clock, live: boolean, all = !live) {
   const preview = { ...game, ...mergedAnswers(game) };
   // Only a live game's yes puts its waiting clips and pictures where players see them.
   if (live) {
@@ -176,29 +185,46 @@ function whole(game: MakerGame, clock: Clock, live: boolean) {
     preview.pictures += game.addedPictures ?? 0;
   }
   preview.hasFiles = hasFiles(preview, !!preview.newestPullId);
-  const missing = firstUnanswered(preview);
+  const missing = all ? firstUnanswered(preview) : QUESTIONS.find(question => !isAnswered(question, preview) && holdsUp(question, preview));
   if (missing === "files") checkFiles(game);
   if (missing === "clips") checkClips(preview);
   if (missing) throw new GameError(w.unfinished, 400, missing);
   check(nameProblem(preview.name));
   if (!live || game.heldAnswers?.one_line !== undefined) check(oneLineProblem(preview.oneLine!));
-  check(aboutProblem(preview.about!));
-  kindsFrom([...preview.genres, ...preview.moods]);
-  filesFrom({ ...preview, repoBranch: preview.repoBranch ?? "main" }, preview.zipName);
-  const facts = factsFrom(preview);
-  const content = contentFrom(preview.contentAnswers, preview.contentNote ?? "");
-  if (isOtherRating(game, content)) throw new GameError(w.unfinished, 400, "whats-in");
-  if (content.ageRating === "age_18" && !isAdultOn(game.adultOn, clock)) throw new GameError(words.content.adult);
+  // What is still blank here is something players see it without already.
+  if (isAnswered("about", preview)) check(aboutProblem(preview.about!));
+  if (isAnswered("kind", preview)) kindsFrom([...preview.genres, ...preview.moods]);
+  if (preview.madeWith) filesFrom({ ...preview, repoBranch: preview.repoBranch ?? "main" }, preview.zipName);
+  const facts = isAnswered("facts", preview) ? factsFrom(preview) : undefined;
+  const content = isAnswered("whats-in", preview) ? contentFrom(preview.contentAnswers, preview.contentNote ?? "") : undefined;
+  if (content && isOtherRating(game, content)) throw new GameError(w.unfinished, 400, "whats-in");
+  if ((content ?? preview).ageRating === "age_18" && !isAdultOn(game.adultOn, clock)) throw new GameError(words.content.adult);
   if (game.toFix.length) throw new GameError(w.fix);
   return { ...content, ...facts };
 }
 
-/** Whether a live game could go to a person once it has new files, whatever was wrong with the ones before. */
+/** Stops a live game that couldn't go to a person even with new files, so they aren't copied for nothing. What was wrong with the ones before doesn't count. */
+export const mustBeWhole = (game: MakerGame, clock = systemClock) =>
+  void whole({ ...game, pullProblem: null, toFix: game.toFix.filter(part => part !== "files") }, clock, true, true);
+
+/** Whether files wait in it that players don't have. */
+const hasNewFiles = (game: Pick<MakerGame, "pendingPullId" | "livePullId">) => !!game.pendingPullId && game.pendingPullId !== game.livePullId;
+
+/** Whether a live game could go to a person once it has new files. */
 export function isWhole(game: MakerGame, clock: Clock) {
-  try { return !!whole({ ...game, pullProblem: null }, clock, true); } catch (error) {
+  try {
+    mustBeWhole(game, clock);
+    return true;
+  } catch (error) {
     if (error instanceof GameError) return false;
     throw error;
   }
+}
+
+/** New files that wait keep every answer they were sent with, so a change that takes one away is stopped. */
+function staysWhole(game: MakerGame, changes: Partial<Changes>, clock: Clock) {
+  const after = { ...game, ...changes } as MakerGame;
+  if (game.state === "live" && after.pendingSince && hasNewFiles(after) && isWhole(game, clock)) mustBeWhole(after, clock);
 }
 
 /** `seen` is when the game last changed as an Owner's page showed it: what was changed since isn't sent unread. */
@@ -376,8 +402,8 @@ export function createGames(repository: GamesRepository = gamesRepository(), clo
           : { look, ...game.heldAnswers?.page_look && { heldAnswers: rest, ...clean } };
         if (key && edits) Object.assign(data, { heldBannerKey: key, ...clean });
         // A check takes all that waits in a game. In a studio the rest waits for an Owner who looked at it, and this waits with it.
-        // Facts that are only half answered wait too, until the maker sends them with the rest.
-        else if (key && !game.pendingSince && (game.hand && !game.hand.own && hasChanges(game) || isHalf(game.heldAnswers?.facts))) Object.assign(data, { heldBannerKey: key, ...clean });
+        // Facts that are only half answered wait too, until the maker sends them with the rest. So do new files while an answer is missing.
+        else if (key && !game.pendingSince && (game.hand && !game.hand.own && hasChanges(game) || isHalf(game.heldAnswers?.facts) || hasNewFiles(game) && !isWhole({ ...game, ...clean }, clock))) Object.assign(data, { heldBannerKey: key, ...clean });
         else if (key) {
           await stillOpen?.(tx);
           if (clean.toFix.length || game.pullProblem || !game.livePullId) throw new GameError(w.fix);
@@ -447,6 +473,7 @@ export function createGames(repository: GamesRepository = gamesRepository(), clo
         if (!same && game.contentAnswers && (game.pendingSince || (!live && game.state !== "draft")))
           throw new GameError(w.unfinished, 400, "whats-in");
         const held = same ? withoutHeld(game, "age_rating") : { heldAgeRating: ageRating, heldContentMarks: contentMarks };
+        if (live) staysWhole(game, held, clock);
         await store.save(game.id, {
           changedAt: changed(game, clock), toFix: game.toFix.filter(part => part !== "age_rating"),
           ...(live ? held :
@@ -472,6 +499,7 @@ export function createGames(repository: GamesRepository = gamesRepository(), clo
       const found = await store.lineOf(game.id, id), back = found?.newest ? backTo(game, found.line, now(clock)) : null;
       if (!found || !back) throw new GameError(pickHistoryWords(asked()).wrong.newer, 409);
       const part = found.line.what as keyof HeldAnswers, after = { ...game, ...back.data };
+      staysWhole(game, back.data, clock);
       await store.save(game.id, back.data);
       await store.undid(id, now(clock));
       if (part === "age_rating" && game.pendingSince && (after.heldAgeRating ?? after.ageRating) === "age_18" && !isAdultOn(game.adultOn, clock)) throw new GameError(words.content.adult);
@@ -597,6 +625,7 @@ export function createGames(repository: GamesRepository = gamesRepository(), clo
       }
       if (!part || !hasChanges({ ...game, ...data }))
         Object.assign(data, { pendingPullId: null, pendingSince: null, toFix: [] });
+      staysWhole(game, data, clock);
       await store.save(game.id, data);
       if (part) {
         await store.uncredit(game.id, [part as Part]);
@@ -676,6 +705,7 @@ export function undoTakeDown(id: string, wasUp: boolean, repository = gamesRepos
 export function pullLanded(id: string, pullId: string, clock: Clock = systemClock, repository = gamesRepository(), noted = false) {
   return repository.byId(id, async (store, game) => {
     if (game.state === "taken_down" || !await store.ownsPull(id, pullId)) throw new GameError(w.changed, 409);
+    if (game.state === "live" && game.pendingSince) mustBeWhole(game, clock);
     await store.save(id, { pullProblem: null, pendingPullId: game.state === "draft" ? null : pullId,
       changedAt: changed(game, clock),
       toFix: game.toFix.filter(part => part !== "files") });

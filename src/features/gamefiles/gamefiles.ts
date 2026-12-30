@@ -1,7 +1,7 @@
 import type { AppRoot } from "../../lib/server/root.ts";
 import { asked } from "../../lib/words/asked.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
-import { GameError, mergedAnswers, recordClips, type MakerGame, type StillOpen } from "../games/games.ts";
+import { GameError, hasChanges, mergedAnswers, mustBeWhole, recordClips, type MakerGame, type StillOpen } from "../games/games.ts";
 import { editionFilesOf } from "./editions.ts";
 import { githubOf } from "./github.ts";
 import { pullGame } from "./pull.ts";
@@ -37,6 +37,8 @@ export function gameFilesOf(root: Pick<AppRoot, "auth" | "github" | "files">) {
     async land(game: MakerGame, id: string, stillOpen: StillOpen, editionId?: string) {
       const uploads = uploadsOf(root.files, game), before = await uploads.landed(id);
       if (before) return before;
+      // It would take the place of what waits. A .zip says "other" itself when nobody said what the game is made with.
+      if (!editionId && game.state === "live" && game.pendingSince) mustBeWhole({ ...game, madeWith: game.madeWith ?? "other" });
       try {
         const upload = await uploads.whole(id);
         const pull = editionId ? await editionFilesOf(root, game, editionId).zip(upload)
@@ -77,6 +79,23 @@ export function gameFilesOf(root: Pick<AppRoot, "auth" | "github" | "files">) {
       const [newest, was] = await Promise.all([this.newest(game), repository.scanned(pendingPullId)]);
       if (!newest || was?.commitSha !== newest.sha || was.connectHosts.join() !== (game.heldAnswers?.other_websites ?? game.connectHosts).join()) return false;
       await copyFiles({ files: root.files, repository }, game);
+      return true;
+    },
+    /**
+     * Sends what changed in a live game without copying its files from GitHub, when what is newest there is what we have. New websites
+     * get a new copy of ours. Says whether it did: when it didn't, there are newer files, or ours can't be used.
+     */
+    async sendSame(game: MakerGame, stillOpen: StillOpen, send: () => Promise<unknown>) {
+      const from = game.pendingPullId ?? game.livePullId;
+      if (game.state !== "live" || !from || game.pullProblem || game.toFix.some(part => part === "files") || !hasChanges(game)) return false;
+      const [newest, was] = await Promise.all([this.newest(game), repository.copied(from)]);
+      if (!newest || was?.commitSha !== newest.sha) return false;
+      if (was.connectHosts.join() !== { ...game, ...mergedAnswers(game) }.connectHosts.join()) {
+        // Files from before we scanned them have nothing to hold against the answers. They can only go as they are.
+        if (!was.scan) return false;
+        mustBeWhole(game);
+      }
+      if (!was.scan || !await copyFiles({ files: root.files, repository: gameFilesRepository(undefined, stillOpen) }, game, true)) await send();
       return true;
     },
     /** What is newest on GitHub for this game. Null for a game whose files come in a .zip. */
