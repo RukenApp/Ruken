@@ -36,7 +36,12 @@ describe("agoIn", () => {
 describe("countriesIn", () => {
   it("names one country", () => expect([countryName("AU", "en"), countryName("AU", "fr")]).toEqual(["Australia", "Australie"]));
 
-  it("leaves the English list as it is", () => expect(countriesIn("en")).toEqual([...COUNTRIES]));
+  it("puts every open country before the closed ones in English too", () => {
+    const listed = countriesIn("en");
+    expect(listed.slice(0, 6).map(({ code }) => code)).toEqual(["US", "CA", "AU", "JP", "NZ", "AD"]);
+    expect(listed.filter(({ open }) => !open)).toEqual(COUNTRIES.filter(({ open }) => !open));
+    expect(listed).toHaveLength(COUNTRIES.length);
+  });
 
   it("names the countries in the language, the open ones first", () => {
     const names = countriesIn("fr").map(({ name }) => name);
