@@ -42,6 +42,8 @@
       "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "eb64483c638e4f5eab2ce9dd1b7ea081" }],
       "r2_buckets": [{ "binding": "GAME_FILES", "bucket_name": "ruken-games" }],
       "media": { "binding": "MEDIA" },
+      // The private beta: a new account needs the Owner's invite, or waits (docs/superpowers/private-beta.md). Without this line anyone can join.
+      "vars": { "INVITE_ONLY": "yes" },
       // `ruken-private`, built from the private repo, which puts the feed in order over Workers RPC.
       "services": [{ "binding": "PRIVATE", "service": "ruken-private" }],
       // The live encoder, kept exactly as V1 deployed it (its namespace ruken_ClipEncoder and the container application
