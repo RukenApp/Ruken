@@ -256,6 +256,8 @@
   --sound-end: var(--sound-ring), 0 0 0 12px rgb(255 255 255 / 0);
   --sound-still: var(--sound-ring), 0 0 0 7px rgb(255 255 255 / 0.25);
   --move-sound: rk-sound 1.4s ease-out infinite;
+  /* A clear top row takes its colour as the page scrolls. */
+  --move-fill: rk-fill linear both;
   --move-spin: 900ms;
   --move-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   /* Goes a little past the end and comes back. */
@@ -284,6 +286,7 @@
     --move-spring: 0ms;
     --move-wait: 0ms;
     --move-sound: none;
+    --move-fill: none;
     --press-scale: 1;
     --press-fade: 1;
     --press-icon: 1;
@@ -304,6 +307,7 @@
   --move-spring: 0ms;
   --move-wait: 0ms;
   --move-sound: none;
+  --move-fill: none;
   --press-scale: 1;
   --press-fade: 1;
   --press-icon: 1;

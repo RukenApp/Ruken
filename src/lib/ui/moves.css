@@ -3,7 +3,7 @@
    the device switch them all off at once. Everything here has no weight of its own (`:where`), so a block's own rule wins.
    Nothing changes the size or the place of what is pressed: a finger at its edge must not miss. */
 
-/* A press dims what it is on, and its picture springs back when it is let go. */
+/* A press dims what it is on (but not what holds glass, which would lose its blur), and its picture springs back when it is let go. */
 :where(button, a, summary) {
   transition:
     opacity var(--move-press),
@@ -11,7 +11,7 @@
     background-color var(--move-quick),
     color var(--move-quick);
 }
-:where(button:not(:disabled, [aria-disabled="true"]), a[href], summary):where(:active) {
+:where(button:not(:disabled, [aria-disabled="true"]), a[href], summary):where(:active):where(:not(:has(.rk-glass))) {
   opacity: var(--press-fade);
 }
 :where(button, a, summary) :where(.icon) {
@@ -48,12 +48,13 @@
     scale: 0.5;
   }
 }
-details[open] > :where(:not(summary)) {
+:where(details[open] > :not(summary)) {
   animation: rk-arrive var(--move-toast) var(--move-ease);
 }
 
 /* One page after another (src/features/shell/page-moves.ts): the old one goes, the new one comes in from the side it lies
-   on. The menu stays where it is. A whole new page load does the same where the browser can. */
+   on. The menu stays where it is. A whole new page load does the same where the browser can and
+   the device wants it: the switch can turn that off, but not on. */
 @media (prefers-reduced-motion: no-preference) {
   @view-transition {
     navigation: auto;

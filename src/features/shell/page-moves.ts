@@ -5,17 +5,22 @@ import { moves } from "../../lib/ui/moves.ts";
 import { hasOwnMove } from "./own-moves.ts";
 
 export function movePages() {
+  // Until the browser has its picture of the old page, the next page waits. One asked for meanwhile waits behind it, or the
+  // earlier page would be drawn over the later one.
+  let started: Promise<void> | undefined;
   onNavigate(navigation => {
     const { from, to, shallow, complete } = navigation;
-    if (shallow || !from || !to || hasOwnMove(from.url.pathname, to.url.pathname)) return;
-    if (!document.startViewTransition || !moves()) return;
+    if (shallow || !from || !to || hasOwnMove(from.url.pathname, to.url.pathname)) return started;
+    // Safari draws its own move for a swipe back.
+    const drawn = navigation.type === "popstate" && navigation.event.hasUAVisualTransition;
+    if (drawn || !document.startViewTransition || !moves()) return started;
     document.documentElement.dataset.going = navigation.type === "popstate" && navigation.delta < 0 ? "back" : "on";
     // Settings is a card over an empty page, which may open only once its screen is in.
     document.documentElement.toggleAttribute(
       "data-cards",
       [from, to].some(({ url }) => url.pathname.startsWith("/settings")),
     );
-    return new Promise<void>(go => {
+    return (started = new Promise<void>(go => {
       const move = document.startViewTransition(() => {
         go();
         return complete;
@@ -25,6 +30,6 @@ export function movePages() {
       move.ready.catch(early);
       move.updateCallbackDone.catch(early);
       move.finished.catch(early);
-    });
+    }));
   });
 }
