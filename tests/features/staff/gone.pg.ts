@@ -160,4 +160,41 @@ describe("what is deleted while a page reads it", () => {
       expect(await says(db)).toContain(id);
       expect(await betweenReads(database.url, PARENT[kind], remove, says)).not.toContain(id);
     });
+  // The page of a link and the owner of a picture go with their account.
+  for (const [kind, parent] of [
+    ["link", /"MakerPage"\."id" (IN \(|= )\$/],
+    ["photo", /"User"\."id" (IN \(|= )\$/],
+  ] as const)
+    it(`is left out of Held's cards about a ${kind}`, async () => {
+      const personId = "gone" + number++,
+        about = "about-" + personId;
+      await db.user.create({
+        data: {
+          id: personId,
+          name: "Name of " + personId,
+          email: personId + "@example.test",
+          makerPage: {
+            create: {
+              handle: personId,
+              name: "Theirs",
+              links: { create: { id: about, kind: "link", title: "Shop", url: "https://shop.example/", position: 0 } },
+            },
+          },
+        },
+      });
+      await db.mediaCheck.create({
+        data: { id: about, ownerId: personId, kind: "photo", key: "photos/" + personId, state: "shown", at },
+      });
+      await db.aiFlag.create({ data: { kind, thingId: about, personId, reason: "scam", wouldHide: true, at } });
+      const says = async (client: PrismaClient) => Bun.inspect(await within(client, () => flagged()), { depth: 9 });
+      const leave = () =>
+        db.$transaction([
+          db.aiFlag.deleteMany({ where: { personId } }),
+          db.mediaCheck.deleteMany({ where: { ownerId: personId } }),
+          db.makerPage.delete({ where: { userId: personId } }),
+          db.user.delete({ where: { id: personId } }),
+        ]);
+      expect(await says(db)).toContain(about);
+      expect(await betweenReads(database.url, parent, leave, says)).not.toContain(about);
+    });
 });

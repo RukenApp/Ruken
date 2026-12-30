@@ -262,6 +262,54 @@ test("All reviews pressed while a direct game link puts its clip under the page 
   await onFirstGame(page);
 });
 
+test("a press just before a direct game link puts its clip under the page still leads back to the game", async ({
+  page,
+}) => {
+  // The next page's address is known, and only opening it is held. The game must not write its clip in that moment.
+  const next = "/g/test-orbit-hop/reviews";
+  await page.route(next + "/__route.js", route =>
+    route.fulfill({
+      contentType: "text/javascript",
+      body: `
+      import * as game from "./__route.js?original";
+      let imports = 0;
+      export function then(resolve) {
+        // The page also looks it up ahead of a press.
+        if (!window.pressing || ++imports !== 2) return resolve(game);
+        document.documentElement.dataset.pendingNext = "yes";
+        window.addEventListener("release-next", () => resolve(game), { once: true });
+      }
+    `,
+    }),
+  );
+  await page.addInitScript(() => {
+    const replace = history.replaceState;
+    history.replaceState = function (...entry) {
+      replace.apply(this, entry);
+      if (JSON.stringify(entry[0]).includes("revealed")) window.dispatchEvent(new Event("release-next"));
+    };
+  });
+  const { lookup, release } = await holdGameLookup(page);
+  await page.evaluate(() => {
+    Object.assign(window, { pressing: true });
+  });
+  await page.getByRole("button", { name: /^All (?:\d+ )?reviews$/ }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-pending-next", "yes");
+  release();
+  // The game looks its address up twice before it writes. A few more turns of the same, and it has written or left it.
+  await page.evaluate(async url => {
+    for (let turn = 0; turn < 5; turn++) {
+      await import(url);
+      await new Promise(requestAnimationFrame);
+    }
+    window.dispatchEvent(new Event("release-next"));
+  }, lookup);
+  await expect(page).toHaveURL(next);
+  await page.goBack();
+  await pageHasSettled(page, "[data-page]");
+  await onFirstGame(page);
+});
+
 test("browser Back from a direct game link reveals its clip", async ({ page }) => {
   const { release } = await holdGameLookup(page);
   const entries = await page.evaluate(() => history.length);

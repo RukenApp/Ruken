@@ -27,7 +27,7 @@ export function heldRows(clock: Clock = systemClock, db: PrismaClient = prisma()
           at: { gte: after.at },
           OR: [{ at: { gt: after.at } }, { at: after.at, id: { gt: after.id } }],
         };
-      const found = (
+      const read = (
         await Promise.all(
           WAITING.map(state =>
             db.mediaCheck.findMany({
@@ -48,9 +48,11 @@ export function heldRows(clock: Clock = systemClock, db: PrismaClient = prisma()
             }),
           ),
         )
-      )
-        .flat()
-        .sort((a, b) => a.at.getTime() - b.at.getTime() || (a.id < b.id ? -1 : 1));
+      ).flat();
+      // A check that answers between the two reads is in both, and the page can't show one row twice. The later state stands.
+      const found = [...new Map(read.map(row => [row.id, row])).values()].sort(
+        (a, b) => a.at.getTime() - b.at.getTime() || (a.id < b.id ? -1 : 1),
+      );
       const rows = found.slice(0, HELD_PAGE).filter(row => whole(row, "owner")),
         more = found.length > HELD_PAGE;
       // A link's row has the link's own id as its key.

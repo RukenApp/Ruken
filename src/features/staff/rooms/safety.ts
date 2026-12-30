@@ -29,7 +29,6 @@ import { moneyOn } from "../../money/money.ts";
 import { ASK_WHY_LONGEST, type CodeProblem } from "./asks.browser.ts";
 import { askerGone, banAsks, checkBan, endsWithAsker, kindOf, KINDS, seatOf, yesTo } from "./asks.ts";
 import { isCodeProblem, noCode, typedCode } from "./codes.ts";
-import { listIn } from "./fields.ts";
 import {
   LIFT_WHY_LONGEST,
   STRIKE_NOTE_LONGEST,
@@ -43,7 +42,7 @@ import {
 import { pressOf } from "./record.ts";
 import { refundRoom } from "./refunds.ts";
 import type { Access, PressRun } from "./shell.ts";
-import { only, typedIn } from "./fields.ts";
+import { listIn, only, typedIn } from "./fields.ts";
 
 const { shell: words, account, standing: w, secondYes } = pickStaffWords("en");
 const refusals: Record<Exclude<StandingRefusal, "missing">, string> = {
