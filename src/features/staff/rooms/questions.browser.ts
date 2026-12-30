@@ -1,5 +1,3 @@
-export { default as MoneyQuestions } from "../money/MoneyQuestions.svelte";
-
 /** One line of a statement, or one person's part of it, with its amount. */
 export interface StatementRow {
   says: string;

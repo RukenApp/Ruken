@@ -3,8 +3,6 @@ import type { StaffJob, Tick } from "../jobs.ts";
 import type { AskRow } from "./asks.browser.ts";
 import type { InvitesView } from "./invites.browser.ts";
 
-export { default as Owner } from "../Owner.svelte";
-
 /** Someone at work, and what a press about them sends back. */
 export interface Worker {
   id: string;

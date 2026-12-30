@@ -10,7 +10,7 @@
   import Spinner from "../../lib/ui/Spinner.svelte";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickReviewWords } from "../../lib/words/reviews/index.ts";
-  import { helpful, mutation, read, save, type Review, type Summary } from "./reviews.browser.ts";
+  import { helpful, mutation, read, save, type Review, type Summary } from "./calls.browser.ts";
 
   let {
     data,

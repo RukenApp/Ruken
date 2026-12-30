@@ -2,15 +2,13 @@ import type { RequestHandler } from "./$types";
 import { empty, fieldsOf, respond } from "../../../../../features/actions/actions.ts";
 import { buy, readBuy } from "../../../../../features/store/store.ts";
 import { buyingOf } from "../../../buying.server.ts";
+import { fromHerePrivately, privately } from "../../../../../lib/server/from-here.ts";
 
-const noStore = { "cache-control": "private, no-store" };
-
-export const POST: RequestHandler = async ({ request, url, locals, params }) => {
-  if (request.headers.get("origin") !== url.origin) return new Response(null, { status: 403, headers: noStore });
+export const POST: RequestHandler = fromHerePrivately(async ({ request, locals, params }) => {
   const response = await answer(request, locals, params.extra);
-  response.headers.set("cache-control", noStore["cache-control"]);
+  response.headers.set("cache-control", privately["cache-control"]);
   return response;
-};
+});
 
 async function answer(request: Request, { root, viewer }: App.Locals, extra: string) {
   const buying = buyingOf(root);

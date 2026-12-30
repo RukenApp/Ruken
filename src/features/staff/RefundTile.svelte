@@ -8,7 +8,7 @@
   import FieldError from "../../lib/ui/FieldError.svelte";
   import Tile from "../../lib/ui/Tile.svelte";
   import Toast from "../../lib/ui/Toast.svelte";
-  import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
+  import { timedFetch } from "../../lib/machines/budget.ts";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
   import { send } from "../actions/actions.browser.ts";
@@ -88,7 +88,7 @@
       const response = await send(
         `/api/staff/accounts/${view.id}/refund`,
         { method: "POST", id: pending.key, body: order },
-        ((url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(WAIT_BUDGET_MS) })) as typeof fetch,
+        timedFetch,
       );
       if (response.ok) {
         const now = (await response.json()) as RefundView;

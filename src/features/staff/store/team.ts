@@ -5,7 +5,7 @@ import { heldAt } from "../../accounts/accounts.ts";
 import { receipted } from "../../actions/actions.ts";
 import { appendRecord, blot, recordLines, type Detail, type Press, type StaffJob } from "../../record/record.ts";
 import { inJob, rolesOf, TICK_ROOMS, type Tick } from "../jobs.ts";
-import { accessRows, endStaffSessions, resetCodeApp, stillOnStaff, type Presser } from "../repository.ts";
+import { accessRows, endStaffSessions, resetCodeApp, stillOnStaff, type Presser } from "./access.ts";
 
 // Who is on staff, and every change to it. A person's job and the roles the features below staff read are written together.
 

@@ -1,5 +1,5 @@
 import { captureException } from "@sentry/sveltekit";
-import { error, fail, redirect } from "@sveltejs/kit";
+import { fail, redirect } from "@sveltejs/kit";
 import { createChecks } from "../../features/checks/checks.ts";
 import { asksFor, createGames, makerGames, weekOf } from "../../features/games/games.ts";
 import { lookSoon } from "../../features/looks/looks.ts";
@@ -9,6 +9,7 @@ import { handOf, historyOpen, studiosOpen } from "../../features/studios/studios
 import { keepAs } from "./page/editor.server.ts";
 import { maker } from "./studio.server.ts";
 import type { Actions, PageServerLoad } from "./$types";
+import { needsFromHere } from "../../lib/server/from-here.ts";
 
 export const load: PageServerLoad = async event => {
   const { userId, handle, name } = maker(event);
@@ -61,7 +62,7 @@ export const load: PageServerLoad = async event => {
 
 export const actions: Actions = {
   default: async event => {
-    if (event.request.headers.get("origin") !== event.url.origin) error(403);
+    needsFromHere(event);
     const { userId } = maker(event);
     const form = await event.request.formData();
     const issue = await pageEditor(userId, event.locals.root.files, event.locals.root).name(

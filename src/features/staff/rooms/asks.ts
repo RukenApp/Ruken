@@ -52,7 +52,6 @@ import {
   type Ask,
   type AskTx,
   type Settle,
-  type TypedCode,
 } from "../repository.ts";
 import {
   SECOND_YES,
@@ -61,7 +60,6 @@ import {
   type AskSeat,
   type BanAsk,
   type CashOutAsk,
-  type CodeProblem,
   type FinalAsk,
   type FixAsk,
   type GiveBackAsk,
@@ -74,13 +72,13 @@ import {
   type Waiting,
   type WayAsk,
 } from "./asks.browser.ts";
-import { cashOutEnds, cashOutOver, placeIn, placeSeen } from "./cash-out.ts";
-import { booksIn, finalSays, seenIn } from "./close.ts";
-import { giveBackOver, losingNow, tellToGiveBack, whoseDispute } from "./disputes.ts";
-import { fixOf, fixOver, fixSeen, mustNotFit, whoseFix } from "./fixes.ts";
-import { behindHolds, holdOver } from "./holds.ts";
-import { enterSaid, saidOf, saidOver } from "./lost-pay.ts";
-import { dropPayday, paydayOver } from "./payday.ts";
+import { cashOutEnds, cashOutOver, placeIn, placeSeen } from "./cash-out-yes.ts";
+import { booksIn, finalSays, seenIn } from "./close-yes.ts";
+import { giveBackOver, losingNow, tellToGiveBack, whoseDispute } from "./disputes-yes.ts";
+import { fixOf, fixOver, fixSeen, mustNotFit, whoseFix } from "./fixes-yes.ts";
+import { behindHolds, holdOver } from "./holds-yes.ts";
+import { enterSaid, saidOf, saidOver } from "./lost-pay-yes.ts";
+import { dropPayday, paydayOver } from "./payday-yes.ts";
 import { playsQuery } from "./plays.browser.ts";
 import { REFUND_REASONS, type RefundReason } from "./refunds.browser.ts";
 import type { Access } from "./shell.ts";
@@ -308,16 +306,6 @@ export const KINDS: Record<AskKind, Kind> = {
   },
 };
 export const kindOf = (kind: string) => (Object.hasOwn(KINDS, kind) ? (kind as AskKind) : null);
-
-/** The six numbers a press brought, as they came in now, or null when they aren't six numbers. */
-export const typedCode = (typed: unknown, root: Pick<AppRoot, "staff">): TypedCode | null =>
-  typeof typed === "string" && /^\d{6}$/.test(typed)
-    ? { typed, at: new Date(systemClock.epochMs()), key: root.staff.sealKey }
-    : null;
-/** Says why the numbers didn't count, and the page has the words. Nothing was asked or answered, so the card stays as it is. */
-export const noCode = (code: CodeProblem) => Response.json({ code }, { status: 409 });
-export const isCodeProblem = (no: string | null): no is CodeProblem =>
-  no === "wrong" || no === "used" || no === "locked";
 
 /** Asked before a ban is asked for, with the account locked. Everyone whose suspension runs made a first call, so someone else says yes. */
 export async function checkBan(tx: AskTx, about: string, at: Date, reason: StrikeReason) {

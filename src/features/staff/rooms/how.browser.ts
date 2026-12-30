@@ -1,5 +1,3 @@
-export { default as How } from "../How.svelte";
-
 /** The most letters one page holds, in one press. */
 export const HOW_LONGEST = 2000;
 

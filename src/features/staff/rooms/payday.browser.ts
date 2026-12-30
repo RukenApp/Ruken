@@ -1,10 +1,10 @@
+import { fetchWithin } from "../../../lib/machines/budget.ts";
+import { answerTo, MONEY_WAIT_MS } from "../answer.ts";
 import type { MoneyDeskWords } from "../../../lib/words/moneydesk/index.ts";
 import type { StaffWords } from "../../../lib/words/staff/index.ts";
 import { send } from "../send.ts";
-import { MONEY_WAIT_MS, type CodeProblem, type PaydayAsk } from "./asks.browser.ts";
+import type { CodeProblem, PaydayAsk } from "./asks.browser.ts";
 import type { LostPay } from "./lost-pay.browser.ts";
-
-export { default as Payday } from "../money/Payday.svelte";
 
 /** A list as someone saw it, sent back with the yes to it. In cents. */
 export interface SeenList {
@@ -143,23 +143,15 @@ export const START_WAIT_MS = 130_000 + MONEY_WAIT_MS;
 export async function pressPayday<T>(
   run: string | null,
   body: object,
-  { shell, failed }: StaffWords,
+  words: StaffWords,
 ): Promise<{ now?: T; view?: PaydayView; says?: string; short?: Short; code?: CodeProblem; late?: true }> {
-  try {
-    const response = await send(
+  const { yes, no } = await answerTo<T, { view?: PaydayView; says?: string; short?: Short; code?: CodeProblem }>(
+    send(
       "/api/staff/money/payday" + (run ? "/" + run : ""),
       { method: run ? "PUT" : "POST", body },
-      ((url, init) =>
-        fetch(url, { ...init, signal: AbortSignal.timeout(run ? MONEY_WAIT_MS : START_WAIT_MS) })) as typeof fetch,
-    );
-    if (response.ok) return { now: (await response.json()) as T };
-    if (response.status === 409)
-      return (await response.json()) as { view?: PaydayView; says?: string; short?: Short; code?: CodeProblem };
-    const { status } = response;
-    return status >= 500
-      ? { says: failed, late: true }
-      : { says: status === 429 ? shell.limited : status === 404 ? shell.changed : shell.nogo };
-  } catch {
-    return { says: failed, late: true };
-  }
+      fetchWithin(run ? MONEY_WAIT_MS : START_WAIT_MS),
+    ),
+    words,
+  );
+  return no ?? { now: yes };
 }

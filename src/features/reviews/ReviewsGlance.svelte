@@ -12,7 +12,7 @@
   import IconButton from "../../lib/ui/IconButton.svelte";
   import Stars from "../../lib/ui/Stars.svelte";
   import ReviewList from "./ReviewList.svelte";
-  import { minimumSeconds, stateOf, type Summary } from "./reviews.browser.ts";
+  import { minimumSeconds, stateOf, type Summary } from "./calls.browser.ts";
   import { tenths } from "../../lib/words/together.ts";
 
   let {

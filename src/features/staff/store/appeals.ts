@@ -24,7 +24,8 @@ import { appendRecord, blot, tell, undoFlag, type Press } from "../../record/rec
 import { undoHidden } from "../../reviews/reviews.ts";
 import { undoHiddenPost } from "../../talks/talks.ts";
 import { may, type Power } from "../jobs.ts";
-import { aloneWith, atWork, stillOnStaff, type Presser } from "../repository.ts";
+import { aloneWith, atWork } from "./alone.ts";
+import { stillOnStaff, type Presser } from "./access.ts";
 
 // Look again (staff spec, section 4.3): what a player asked about, and the second look at it. An ask names the decision and not
 // the thing. A maker's ask is about a `GameReview`. One about a take-down is answered here. One about a game that was sent back
@@ -116,216 +117,222 @@ async function postOf(db: Tx, kind: PostKind, id: string) {
   return whole(row, "talk") ? { ...row, game: row.talk.game } : null;
 }
 
-/**
- * The decision with this id while it stands, or null: undone, over, or gone with its thing. One nobody on staff made can't be
- * asked about, because a person looks at it anyway. A picture kept for the police has no row, so it reads the same as one that
- * never was. A strike whose suspension runs is asked about as the suspension, which takes the strike with it.
- */
-async function decisionOf(db: Tx, kind: LookKind, id: string, at: Date): Promise<Decision | null> {
-  if (kind === "hold") {
-    const row = await db.accountHold.findFirst({
-      where: { id, ...heldAt(at) },
-      select: {
-        userId: true,
-        kind: true,
-        reason: true,
-        fromAt: true,
-        until: true,
-        madeById: true,
-        strike: { select: { note: true, liftedAt: true } },
-      },
-    });
-    if (!row) return null;
-    const { userId, until } = row,
-      yes = until
-        ? null
-        : await db.staffAsk.findFirst({
-            where: { kind: "ban", answer: "yes", subjectKind: "account", subjectId: userId },
-            orderBy: { answeredAt: "desc" },
-            select: { answeredById: true, why: true },
-          });
-    return {
-      owner: userId,
-      first: [row.madeById, ...(yes?.answeredById ? [yes.answeredById] : [])],
-      at: row.fromAt,
-      reason: row.reason,
-      note: yes?.why ?? row.strike?.note ?? null,
-      power: ownersOwn(row.reason, until ? "lift" : "ban_yes"),
-      room: "safety",
-      subject: { subjectKind: "account", subjectId: userId },
-      shown: until?.toISOString() ?? null,
-      strike: !!row.strike && !row.strike.liftedAt,
-    };
-  }
-  if (kind === "strike") {
-    const row = await db.accountStrike.findFirst({
-      where: { id, liftedAt: null, fadesAt: { gt: at }, holds: { none: heldAt(at) } },
-      select: {
-        userId: true,
-        reason: true,
-        note: true,
-        givenById: true,
-        givenAt: true,
-        holds: { orderBy: { until: "desc" }, take: 1, select: { until: true } },
-      },
-    });
-    return (
-      row && {
-        owner: row.userId,
-        first: [row.givenById],
-        at: row.givenAt,
-        reason: row.reason,
-        note: row.note,
-        power: ownersOwn(row.reason, "lift"),
-        room: "safety",
-        subject: { subjectKind: "account", subjectId: row.userId },
-        shown: row.holds[0]?.until?.toISOString() ?? null,
-      }
-    );
-  }
-  if (kind === "page") {
-    const row = await db.pageTakedown.findFirst({
-      where: { id, liftedAt: null },
-      select: {
-        pageUserId: true,
-        reason: true,
-        note: true,
-        byId: true,
-        at: true,
-        wasUp: true,
-        page: { select: { makerPage: { select: { handle: true } } } },
-      },
-    });
-    if (!whole(row, "page")) return null;
-    return {
-      owner: row.pageUserId,
-      first: [row.byId],
-      at: row.at,
+async function holdDecision(db: Tx, id: string, at: Date): Promise<Decision | null> {
+  const row = await db.accountHold.findFirst({
+    where: { id, ...heldAt(at) },
+    select: {
+      userId: true,
+      kind: true,
+      reason: true,
+      fromAt: true,
+      until: true,
+      madeById: true,
+      strike: { select: { note: true, liftedAt: true } },
+    },
+  });
+  if (!row) return null;
+  const { userId, until } = row,
+    yes = until
+      ? null
+      : await db.staffAsk.findFirst({
+          where: { kind: "ban", answer: "yes", subjectKind: "account", subjectId: userId },
+          orderBy: { answeredAt: "desc" },
+          select: { answeredById: true, why: true },
+        });
+  return {
+    owner: userId,
+    first: [row.madeById, ...(yes?.answeredById ? [yes.answeredById] : [])],
+    at: row.fromAt,
+    reason: row.reason,
+    note: yes?.why ?? row.strike?.note ?? null,
+    power: ownersOwn(row.reason, until ? "lift" : "ban_yes"),
+    room: "safety",
+    subject: { subjectKind: "account", subjectId: userId },
+    shown: until?.toISOString() ?? null,
+    strike: !!row.strike && !row.strike.liftedAt,
+  };
+}
+
+async function strikeDecision(db: Tx, id: string, at: Date): Promise<Decision | null> {
+  const row = await db.accountStrike.findFirst({
+    where: { id, liftedAt: null, fadesAt: { gt: at }, holds: { none: heldAt(at) } },
+    select: {
+      userId: true,
+      reason: true,
+      note: true,
+      givenById: true,
+      givenAt: true,
+      holds: { orderBy: { until: "desc" }, take: 1, select: { until: true } },
+    },
+  });
+  return (
+    row && {
+      owner: row.userId,
+      first: [row.givenById],
+      at: row.givenAt,
       reason: row.reason,
       note: row.note,
-      power: "reports",
-      room: "reports",
-      subject: { subjectKind: "page", subjectId: row.pageUserId },
-      shown: null,
-      handle: row.page.makerPage?.handle,
-      wasOff: row.wasUp === false,
-    };
-  }
-  if (kind === "game") {
-    const row = await db.gameReview.findFirst({
-      where: { id, decision: "taken_down", game: { state: "taken_down" } },
-      select: {
-        staffUserId: true,
-        decidedAt: true,
-        wasUp: true,
-        game: {
-          select: {
-            id: true,
-            name: true,
-            makerUserId: true,
-            stateReason: true,
-            reviews: { orderBy: { createdAt: "desc" }, take: 1, select: { id: true } },
-          },
+      power: ownersOwn(row.reason, "lift"),
+      room: "safety",
+      subject: { subjectKind: "account", subjectId: row.userId },
+      shown: row.holds[0]?.until?.toISOString() ?? null,
+    }
+  );
+}
+
+async function pageDecision(db: Tx, id: string): Promise<Decision | null> {
+  const row = await db.pageTakedown.findFirst({
+    where: { id, liftedAt: null },
+    select: {
+      pageUserId: true,
+      reason: true,
+      note: true,
+      byId: true,
+      at: true,
+      wasUp: true,
+      page: { select: { makerPage: { select: { handle: true } } } },
+    },
+  });
+  if (!whole(row, "page")) return null;
+  return {
+    owner: row.pageUserId,
+    first: [row.byId],
+    at: row.at,
+    reason: row.reason,
+    note: row.note,
+    power: "reports",
+    room: "reports",
+    subject: { subjectKind: "page", subjectId: row.pageUserId },
+    shown: null,
+    handle: row.page.makerPage?.handle,
+    wasOff: row.wasUp === false,
+  };
+}
+
+async function gameDecision(db: Tx, id: string): Promise<Decision | null> {
+  const row = await db.gameReview.findFirst({
+    where: { id, decision: "taken_down", game: { state: "taken_down" } },
+    select: {
+      staffUserId: true,
+      decidedAt: true,
+      wasUp: true,
+      game: {
+        select: {
+          id: true,
+          name: true,
+          makerUserId: true,
+          stateReason: true,
+          reviews: { orderBy: { createdAt: "desc" }, take: 1, select: { id: true } },
         },
       },
-    });
-    if (!row || row.game.reviews[0]?.id !== id) return null;
-    return {
-      owner: row.game.makerUserId,
-      first: (await calledByNobody(db, row.game.id)) ? [] : [row.staffUserId],
-      at: row.decidedAt,
-      reason: row.game.stateReason ?? "",
-      note: null,
-      power: "reports",
-      room: "games",
-      subject: { subjectKind: "game", subjectId: row.game.id },
-      shown: row.game.name,
-      wasOff: row.wasUp === false,
-    };
-  }
-  if (kind === "fan_clip") {
-    const thing = postIn(id),
-      row = await postForCase(db, thing, false);
-    if (
-      row?.state === "sent_back" &&
-      row.sentAt &&
-      row.clip?.encodedAt &&
-      row.clip.sizes[0] &&
-      clipIdOf(thing, row.clip.round) === id
-    ) {
-      const flag = await db.aiFlag.findFirst({
-        where: { kind, thingId: id, decision: "sent_back", decidedById: { not: null } },
-        select: { decidedById: true, decidedAt: true },
-      });
-      return {
-        owner: row.creatorUserId,
-        first: flag?.decidedById ? [flag.decidedById] : [],
-        at: flag?.decidedAt ?? row.sentAt,
-        reason: row.why ?? "",
-        note: null,
-        power: "reports",
-        room: "reports",
-        subject: { subjectKind: kind, subjectId: thing },
-        shown: row.game.name,
-        sentBack: { video: `/media/fan/${thing}/${row.clip.round}/${row.clip.sizes[0]}.mp4`, caption: row.clip.says },
-      };
-    }
-    if (
-      row?.kind !== "clip" ||
-      row.state !== "taken_down" ||
-      !row.downAt ||
-      !row.downById ||
-      postDecision(thing, row.downAt) !== id
-    )
-      return null;
-    return {
-      owner: row.creatorUserId,
-      first: [row.downById],
-      maker: row.game.makerUserId,
-      at: row.downAt,
-      reason: row.why ?? "",
-      note: null,
-      power: "reports",
-      room: "reports",
-      subject: { subjectKind: kind, subjectId: thing },
-      shown: row.game.name,
-    };
-  }
-  if (isPost(kind)) {
-    const thing = postIn(id),
-      row = await postOf(db, kind, thing);
-    if (!row?.hiddenAt || !row.hiddenById || postDecision(thing, row.hiddenAt) !== id) return null;
-    return {
-      owner: row.userId,
-      first: [row.hiddenById],
-      at: row.hiddenAt,
-      reason: row.hiddenReason ?? "other",
-      note: null,
-      maker: row.game.makerUserId,
-      power: "reports",
-      room: "reports",
-      subject: { subjectKind: kind, subjectId: thing },
-      shown: row.words,
-    };
-  }
-  if (isLabel(kind)) {
-    const row = await db.aiFlag.findFirst({
-      where: { id, kind, kept: { not: null }, decision: { in: TAKEN } },
-      select: { personId: true, kept: true, reason: true, decidedAt: true, decidedById: true },
-    });
-    if (!row?.decidedById || !row.decidedAt) return null;
-    return {
-      owner: row.personId,
-      first: [row.decidedById],
-      at: row.decidedAt,
-      reason: row.reason,
-      note: null,
-      power: "reports",
-      room: "held",
-      subject: { subjectKind: kind, subjectId: row.personId },
-      shown: row.kept,
-    };
-  }
+    },
+  });
+  if (!row || row.game.reviews[0]?.id !== id) return null;
+  return {
+    owner: row.game.makerUserId,
+    first: (await calledByNobody(db, row.game.id)) ? [] : [row.staffUserId],
+    at: row.decidedAt,
+    reason: row.game.stateReason ?? "",
+    note: null,
+    power: "reports",
+    room: "games",
+    subject: { subjectKind: "game", subjectId: row.game.id },
+    shown: row.game.name,
+    wasOff: row.wasUp === false,
+  };
+}
+
+type ClipRow = NonNullable<Awaited<ReturnType<typeof postForCase>>>;
+/** A clip that was sent back to be changed, in the round this id names. */
+async function sentBackDecision(db: Tx, id: string, thing: string, row: ClipRow): Promise<Decision | null> {
+  const { clip, sentAt } = row,
+    size = clip?.encodedAt && clip.sizes[0];
+  if (row.state !== "sent_back" || !sentAt || !size || clipIdOf(thing, clip.round) !== id) return null;
+  const flag = await db.aiFlag.findFirst({
+    where: { kind: "fan_clip", thingId: id, decision: "sent_back", decidedById: { not: null } },
+    select: { decidedById: true, decidedAt: true },
+  });
+  return {
+    owner: row.creatorUserId,
+    first: flag?.decidedById ? [flag.decidedById] : [],
+    at: flag?.decidedAt ?? sentAt,
+    reason: row.why ?? "",
+    note: null,
+    power: "reports",
+    room: "reports",
+    subject: { subjectKind: "fan_clip", subjectId: thing },
+    shown: row.game.name,
+    sentBack: { video: `/media/fan/${thing}/${clip.round}/${size}.mp4`, caption: clip.says },
+  };
+}
+
+async function clipDecision(db: Tx, id: string): Promise<Decision | null> {
+  const thing = postIn(id),
+    row = await postForCase(db, thing, false);
+  const sentBack = row && (await sentBackDecision(db, id, thing, row));
+  if (sentBack) return sentBack;
+  if (
+    row?.kind !== "clip" ||
+    row.state !== "taken_down" ||
+    !row.downAt ||
+    !row.downById ||
+    postDecision(thing, row.downAt) !== id
+  )
+    return null;
+  return {
+    owner: row.creatorUserId,
+    first: [row.downById],
+    maker: row.game.makerUserId,
+    at: row.downAt,
+    reason: row.why ?? "",
+    note: null,
+    power: "reports",
+    room: "reports",
+    subject: { subjectKind: "fan_clip", subjectId: thing },
+    shown: row.game.name,
+  };
+}
+
+async function postedDecision(db: Tx, kind: PostKind, id: string): Promise<Decision | null> {
+  const thing = postIn(id),
+    row = await postOf(db, kind, thing);
+  if (!row?.hiddenAt || !row.hiddenById || postDecision(thing, row.hiddenAt) !== id) return null;
+  return {
+    owner: row.userId,
+    first: [row.hiddenById],
+    at: row.hiddenAt,
+    reason: row.hiddenReason ?? "other",
+    note: null,
+    maker: row.game.makerUserId,
+    power: "reports",
+    room: "reports",
+    subject: { subjectKind: kind, subjectId: thing },
+    shown: row.words,
+  };
+}
+
+async function labelDecision(db: Tx, kind: "name" | "line", id: string): Promise<Decision | null> {
+  const row = await db.aiFlag.findFirst({
+    where: { id, kind, kept: { not: null }, decision: { in: TAKEN } },
+    select: { personId: true, kept: true, reason: true, decidedAt: true, decidedById: true },
+  });
+  if (!row?.decidedById || !row.decidedAt) return null;
+  return {
+    owner: row.personId,
+    first: [row.decidedById],
+    at: row.decidedAt,
+    reason: row.reason,
+    note: null,
+    power: "reports",
+    room: "held",
+    subject: { subjectKind: kind, subjectId: row.personId },
+    shown: row.kept,
+  };
+}
+
+type FileKind = Exclude<LookKind, PostKind | "name" | "line" | "hold" | "strike" | "page" | "game" | "fan_clip">;
+/** A picture or a link somebody on staff refused. */
+async function fileDecision(db: Tx, kind: FileKind, id: string): Promise<Decision | null> {
   const row = await db.mediaCheck.findFirst({
     where: { id, kind, state: "refused", decidedById: { not: null } },
     select: { ownerId: true, key: true, why: true, decidedAt: true, decidedById: true },
@@ -346,6 +353,30 @@ async function decisionOf(db: Tx, kind: LookKind, id: string, at: Date): Promise
     subject: { subjectKind: kind, subjectId: id },
     shown: link && link.title + "\n" + link.url,
   };
+}
+
+/**
+ * The decision with this id while it stands, or null: undone, over, or gone with its thing. One nobody on staff made can't be
+ * asked about, because a person looks at it anyway. A picture kept for the police has no row, so it reads the same as one that
+ * never was. A strike whose suspension runs is asked about as the suspension, which takes the strike with it.
+ */
+async function decisionOf(db: Tx, kind: LookKind, id: string, at: Date): Promise<Decision | null> {
+  if (isPost(kind)) return postedDecision(db, kind, id);
+  if (isLabel(kind)) return labelDecision(db, kind, id);
+  switch (kind) {
+    case "hold":
+      return holdDecision(db, id, at);
+    case "strike":
+      return strikeDecision(db, id, at);
+    case "page":
+      return pageDecision(db, id);
+    case "game":
+      return gameDecision(db, id);
+    case "fan_clip":
+      return clipDecision(db, id);
+    default:
+      return fileDecision(db, kind, id);
+  }
 }
 
 /** The decision a person means when they ask about this thing of theirs. `thing` is the strike, the link or the post. */

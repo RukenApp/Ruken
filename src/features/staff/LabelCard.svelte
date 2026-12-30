@@ -1,7 +1,7 @@
 <!-- Xbox Game Pass tile, staff.html #holdp. A name, a line, an address, a link, a picture or a private message our AI asks about, and a person's call. One it hid says so. -->
 <script lang="ts">
   import { tick, untrack } from "svelte";
-  import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
+  import { timedFetch } from "../../lib/machines/budget.ts";
   import Button from "../../lib/ui/Button.svelte";
   import Row from "../../lib/ui/Row.svelte";
   import Tile from "../../lib/ui/Tile.svelte";
@@ -80,10 +80,11 @@
     going = action;
     phase = "saving";
     try {
-      const { status } = await send("/api/staff/held/" + label.id, { method: "POST", body: { do: action, reason } }, ((
-        url,
-        init,
-      ) => fetch(url, { ...init, signal: AbortSignal.timeout(WAIT_BUDGET_MS) })) as typeof fetch);
+      const { status } = await send(
+        "/api/staff/held/" + label.id,
+        { method: "POST", body: { do: action, reason } },
+        timedFetch,
+      );
       phase =
         status === 204
           ? OVER[action]

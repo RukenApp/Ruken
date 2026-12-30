@@ -1,7 +1,8 @@
 import { systemClock } from "../../../lib/clock.ts";
 import { askAboutWallet, inLedger, type Month } from "../../money/money.ts";
 import { appendRecord, type Press } from "../../record/record.ts";
-import { atWork, stillOnStaff, type Presser } from "../repository.ts";
+import { atWork } from "./alone.ts";
+import { stillOnStaff, type Presser } from "./access.ts";
 
 /**
  * Asks someone whether the wallet that a month's payday goes to is theirs, with the line about it. Says why when they can't be asked, and `missing` too for someone who left staff meanwhile.

@@ -5,8 +5,6 @@ import type { Stopped } from "../../record/record.browser.ts";
 import type { AiView } from "../finding.ts";
 import type { LimitAsk } from "./asks.browser.ts";
 
-export { default as AIFinding } from "../AIFinding.svelte";
-export { default as OurAi } from "../OurAi.svelte";
 export type { AiView } from "../finding.ts";
 
 /** One of the week's five calls: what it was about as that is now, what the AI said, and whether a person agreed. */

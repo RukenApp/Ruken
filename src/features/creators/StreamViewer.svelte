@@ -1,6 +1,9 @@
 <!-- Instagram Reels, feed-a-reels.html#fresh.live.watch. The player owns its entire rectangle. -->
 <script module lang="ts">
   let agreedThisVisit = false;
+  /** What Twitch's own script gives its player, read on 2026-12-30. It can't take our page away. Kick's opens on its own page. */
+  const MAY =
+    "allow-modals allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-storage-access-by-user-activation";
 </script>
 
 <script lang="ts">
@@ -177,6 +180,7 @@
           title={w.title(creator)}
           src={frame}
           allow="autoplay; fullscreen"
+          sandbox={MAY}
           onload={event => {
             if (event.currentTarget instanceof HTMLIFrameElement) ready(event.currentTarget);
           }}

@@ -4,8 +4,10 @@ import { handOf } from "../../../../features/studios/studios.ts";
 import { asked, inAsked } from "../../../../lib/words/asked.ts";
 import { pickMakerWords } from "../../../../lib/words/maker/index.ts";
 import { pickSellingWords } from "../../../../lib/words/selling/index.ts";
+import { noStore } from "../../../../lib/server/from-here.ts";
 
-export const noStore = { "cache-control": "no-store" };
+export { noStore };
+
 export { noStore as makerHeaders };
 const words = inAsked(pickMakerWords);
 

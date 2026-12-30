@@ -22,6 +22,23 @@ export class Answered extends Error {
   }
 }
 
+/** What each part of an address has to look like. A part that isn't here can be anything, and its own endpoint looks at it. */
+const SHAPES: Record<string, (value: string, all: Partial<Record<string, string>>) => boolean> = {
+  game: value => !slugProblem(value),
+  slug: value => !slugProblem(value),
+  shape: value => value === "upright" || value === "wide",
+  part: value => ["age", "upright", "wide"].includes(value),
+  n: (value, { shape }) => (shape ? /^[0-4]$/ : /^[0-9]$/).test(value),
+  handle: validHandle,
+  review: value => !!match(value),
+  thread: value => !!match(value),
+  message: value => !!match(value),
+  talk: value => !!match(value),
+  id: value => itemId.test(value),
+};
+const fits = (name: string, value: string, all: Partial<Record<string, string>>) =>
+  !Object.hasOwn(SHAPES, name) || SHAPES[name]!(value, all);
+
 /**
  * Wraps an endpoint so an `Answered` thrown from inside it (a 401 from `maker`, a 429) is the answer, and anything else that
  * goes wrong is a plain-words 500 that carries no detail: never a request header, never the key.
@@ -31,19 +48,9 @@ export function api<Event extends RequestEvent>(handler: (event: Event) => Promi
     let response: Response;
     try {
       // Reject malformed path parameters before even looking up a computer key.
-      const { game, slug, shape, n, part, handle, id, review, talk, thread, message, code } = event.params;
+      const { code } = event.params;
       if (
-        (game !== undefined && slugProblem(game)) ||
-        (slug !== undefined && slugProblem(slug)) ||
-        (shape !== undefined && shape !== "upright" && shape !== "wide") ||
-        (part !== undefined && !["age", "upright", "wide"].includes(part)) ||
-        (n !== undefined && !(shape ? /^[0-4]$/ : /^[0-9]$/).test(n)) ||
-        (handle !== undefined && !validHandle(handle)) ||
-        (review !== undefined && !match(review)) ||
-        (thread !== undefined && !match(thread)) ||
-        (message !== undefined && !match(message)) ||
-        (talk !== undefined && !match(talk)) ||
-        (id !== undefined && !itemId.test(id))
+        !Object.entries(event.params).every(([name, value]) => value === undefined || fits(name, value, event.params))
       )
         throw new GameError("We can't find that game.", 404);
       if (code !== undefined && !isCode(code)) throw new GameError(pickSellingWords("en").wrong.code, 404);

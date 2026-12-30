@@ -1,4 +1,4 @@
-import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
+import { timedFetch } from "../../lib/machines/budget.ts";
 import { send } from "./send.ts";
 import type { LabelKind, PostKind } from "./views.ts";
 
@@ -24,8 +24,7 @@ async function press(
   body: Record<string, string>,
 ): Promise<"locked" | "waits" | "gone" | "limited" | "failed"> {
   try {
-    const { ok, status } = await send(path, { method: "POST", body }, ((url, init) =>
-      fetch(url, { ...init, signal: AbortSignal.timeout(WAIT_BUDGET_MS) })) as typeof fetch);
+    const { ok, status } = await send(path, { method: "POST", body }, timedFetch);
     return status === 202
       ? "waits"
       : ok

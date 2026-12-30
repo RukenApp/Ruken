@@ -1,5 +1,4 @@
 import { systemClock, type Clock } from "../../../lib/clock.ts";
-import type { AppRoot } from "../../../lib/server/root.ts";
 import { pickMoneyDeskWords } from "../../../lib/words/moneydesk/index.ts";
 import { pickStaffWords } from "../../../lib/words/staff/index.ts";
 import { empty } from "../../actions/actions.ts";
@@ -21,7 +20,6 @@ import {
   rukenPlaces,
   WAY_ASK,
   type CashOut,
-  type NewPlace,
 } from "../../money/money.ts";
 import { namesOf } from "../../record/record.ts";
 import { may } from "../jobs.ts";
@@ -36,59 +34,22 @@ import {
   switches,
   takeMonth,
   takeStanding,
-  type Ask,
 } from "../repository.ts";
-import { dollars } from "../views.ts";
 import { MOST_PAYOUT_CENTS } from "./ai.browser.ts";
-import { ASK_WHY_LONGEST, type AskSeat, type Place } from "./asks.browser.ts";
-import { cashOutAsks, isCodeProblem, noCode, typedCode, wayAsks, yesTo } from "./asks.ts";
+import { ASK_WHY_LONGEST } from "./asks.browser.ts";
+import { cashOutAsks, wayAsks, yesTo } from "./asks.ts";
+import { isCodeProblem, noCode, typedCode } from "./codes.ts";
 import type { CashOutAnswer, CashOutRow, CashOutView, PastCashOut } from "./cash-out.browser.ts";
 import { lostPays } from "./lost-pay.ts";
 import { pressOf, refusal } from "./record.ts";
-import { only, typedIn } from "./safety.ts";
+import { only, typedIn } from "./fields.ts";
 import type { Access, PressRun } from "./shell.ts";
+import { whyNoCashOut } from "./cash-out-yes.ts";
 
 // Ruken's own money: what is ready, a cash-out that two people agree to, where it goes and what is kept back. The hourly job sends it, and nothing here does.
 
 const { secondYes, shell } = pickStaffWords("en"),
-  { cashOut: w, payday, two } = pickMoneyDeskWords("en");
-/** Why a press about a cash-out was refused. */
-const saysOf = ({ problem, readyCents }: CashOutRefused) =>
-  ({
-    off: payday.wrong.coinflow,
-    down: payday.wrong.coinflow,
-    odd: w.odd,
-    old: payday.lost.old,
-    open: w.open,
-    way: w.where.moved,
-    less: w.now(dollars(Number(readyCents), "en")),
-    over: two.moved,
-    own: payday.mine,
-  })[problem];
-/** Says why a yes to a cash-out doesn't count now. */
-export function cashOutOver(cause: unknown): never {
-  throw cause instanceof CashOutRefused ? new GameError(saysOf(cause), 409) : cause;
-}
-/** Asks Coinflow once more, right before the yes and outside its transaction. Answers why the ask is over: less is ready by now, or the owner chose another place. Anything else only has to wait. */
-export async function cashOutEnds({ id }: Ask, root: AppRoot): Promise<string | null> {
-  const { readyCents } = await askForCashOut(root).catch(cashOutOver),
-    stops = await askStops(id, BigInt(readyCents));
-  return !stops ? null : stops.problem === "odd" || stops.problem === "down" ? cashOutOver(stops) : saysOf(stops);
-}
-
-/** The place an ask keeps until its yes. */
-export function placeIn({ bank, usdc, network, last4 }: Ask["payload"]): NewPlace {
-  const end = String(last4);
-  return typeof bank === "string" ? { bank, last4: end } : { usdc: String(usdc), network: String(network), last4: end };
-}
-/** The same as a page shows it. The whole address of a wallet is only for who has to check it: whoever can say yes, and the owner who asked. Of a bank there is only its end. */
-export function placeSeen(payload: Ask["payload"], seat: AskSeat): { way: Place; address: string | null } {
-  const place = placeIn(payload),
-    checks = seat === "second" || seat === "alone" || seat === "own";
-  return "bank" in place
-    ? { way: { kind: "bank", last4: place.last4 }, address: null }
-    : { way: { kind: "usdc", last4: place.last4 }, address: checks ? place.usdc : null };
-}
+  { cashOut: w, payday } = pickMoneyDeskWords("en");
 
 const LEFT_OUT: Partial<Record<string, PastCashOut["state"]>> = { "no-way": "way", stopped: "stopped" };
 const stateOf = ({ payout, reason }: CashOut): PastCashOut["state"] =>
@@ -229,7 +190,7 @@ export const startCashOut: PressRun = async (access, fields, { locals: { root } 
           ? noCode(made.no)
           : refusedNow(access, w.open);
   } catch (cause) {
-    if (cause instanceof CashOutRefused) return refusedNow(access, saysOf(cause));
+    if (cause instanceof CashOutRefused) return refusedNow(access, whyNoCashOut(cause));
     if (cause instanceof GameError && cause.status === 409) return refusedNow(access, cause.message);
     throw cause;
   }

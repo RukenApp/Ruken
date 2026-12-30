@@ -1,7 +1,5 @@
 import type { Went } from "../../money/money.browser.ts";
 
-export { default as RukenMoney } from "../money/RukenMoney.svelte";
-
 /** One month, or the year so far. In cents. */
 export type MoneySpan = Went & {
   /** What makers are owed for this month: what is `onward` is paid with the next one, and what was `brought` with this one. For a year it is what they were paid in it and what they are owed now. */

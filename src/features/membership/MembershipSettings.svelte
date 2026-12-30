@@ -2,7 +2,8 @@
      month's money back, join again. Reference: Xbox Game Pass's own membership page, one card with one main action. -->
 <script lang="ts">
   import { tick, untrack } from "svelte";
-  import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
+  import { timedFetch } from "../../lib/machines/budget.ts";
+  import { send } from "../../lib/send.ts";
   import { watchInputWay } from "../../lib/pad/input-way.ts";
   import Button from "../../lib/ui/Button.svelte";
   import Card from "../../lib/ui/Card.svelte";
@@ -105,12 +106,11 @@
     // No answer, or one that broke on the way, can still have landed.
     failure = own.unsure;
     try {
-      const response = await fetch("/api/membership/" + what, {
-        method: "POST",
-        headers: { "content-type": "application/json", "Idempotency-Key": crypto.randomUUID() },
-        body: "{}",
-        signal: AbortSignal.timeout(WAIT_BUDGET_MS),
-      });
+      const response = await send(
+        "/api/membership/" + what,
+        { method: "POST", id: crypto.randomUUID(), body: {} },
+        timedFetch,
+      );
       if (response.status === 401) return location.replace("/settings/membership");
       if (!response.ok) {
         if (response.status < 500)

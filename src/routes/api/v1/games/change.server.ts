@@ -50,89 +50,100 @@ export async function changeFiles({ event, game, userId, service }: GameCall, fi
   }
 }
 
-export async function change(call: GameCall, body: Record<string, unknown> | null) {
-  if (!body) return bad();
-  const { game, userId, service } = call;
-  const keys = Object.keys(body).filter(
-    key => !(key === "contentMarks" && body.ageRating !== undefined) && !(key === "note" && body.content !== undefined),
+type Body = Record<string, unknown>;
+type Problem = ReturnType<typeof bad>;
+type Change = (call: GameCall, body: Body, key: string) => Promise<unknown>;
+
+const isObject = (value: unknown): value is Body => !!value && typeof value === "object" && !Array.isArray(value);
+const isList = (value: unknown): value is string[] =>
+  Array.isArray(value) && value.every(one => typeof one === "string");
+
+/** An answer that is saved as it is. */
+const asked: Change = ({ game, userId, service }, body, key) =>
+  service.answers(game.slug, userId, { question: key, [key]: body[key] });
+const field: Change = ({ game, userId, service }, body, key) =>
+  service.changeField(game.slug, userId, key as Parameters<typeof service.changeField>[2], body[key]);
+
+const rate: Change = async ({ game, userId, service }, { ageRating, contentMarks }) => {
+  if (ageRating !== undefined && (typeof ageRating !== "string" || !ages.includes(ageRating))) return bad();
+  if (contentMarks !== undefined && (!isList(contentMarks) || contentMarks.some(mark => !marks.includes(mark))))
+    return bad();
+  return service.declareRating(
+    game.slug,
+    userId,
+    ageRating as NonNullable<MakerGame["ageRating"]> | undefined,
+    contentMarks as MakerGame["contentMarks"] | undefined,
   );
+};
+
+/** What each thing that can be changed does. */
+const changes: Record<string, Change> = {
+  async name({ game, userId, service }, { name }) {
+    if (typeof name !== "string") return bad();
+    const base = game.state === "draft" && slugOf(name);
+    const slug = base && base !== game.slug ? await service.freeSlug(base) : game.slug;
+    return service.answers(game.slug, userId, { question: "name", name, slug });
+  },
+  async oneLine({ game, userId, service }, { oneLine }) {
+    if (typeof oneLine !== "string") return bad();
+    return service.answers(game.slug, userId, {
+      question: "line",
+      oneLine: oneLine.replace(/\s*[\r\n]+\s*/g, " "),
+    });
+  },
+  about: asked,
+  kind: asked,
+  async content({ game, userId, service }, body) {
+    if (!isObject(body.content)) return bad();
+    const { note, ...answers } = body.content;
+    if (note !== undefined && body.note !== undefined) return bad();
+    return service.answers(game.slug, userId, {
+      question: "whats-in",
+      contentAnswers: answers,
+      contentNote: note === undefined ? body.note : note,
+    });
+  },
+  release: ({ game, userId, service }, { release }) =>
+    service.answers(game.slug, userId, { question: "when", release }),
+  address: field,
+  madeWith: field,
+  plays: field,
+  players: field,
+  servers: field,
+  languages: field,
+  offline: field,
+  alsoTrue: field,
+  files: (call, { files }) => changeFiles(call, files),
+  async websites({ event, game, userId, service }, { websites }) {
+    if (!isList(websites)) return bad();
+    const has = !!(game.repoFullName || game.zipName || game.heldAnswers?.files);
+    if (has && game.pendingSince) await newGamesOpen();
+    await service.answers(game.slug, userId, { question: "websites", connectHosts: websites });
+    if (has) await gameFilesOf(event.locals.root).refresh(await ownGameOr404(service, game.slug, userId), newGamesOpen);
+  },
+  ageRating: rate,
+  contentMarks: rate,
+  async playerCount({ game }, { playerCount }) {
+    if (typeof playerCount !== "boolean") return bad();
+    if (game.state !== "live") return problem(400, "This game isn't live.");
+    return setShowsPlayerCount(game, playerCount);
+  },
+};
+
+/** The marks go with an age, and the note goes with what's in a game. Anything else is changed by itself. */
+const partOf: Record<string, string> = { contentMarks: "ageRating", note: "content" };
+
+export async function change(call: GameCall, body: Body | null) {
+  if (!body) return bad();
+  const keys = Object.keys(body).filter(key => !Object.hasOwn(partOf, key) || body[partOf[key]!] === undefined);
   if (keys.length > 1) return problem(400, "Change one thing at a time.");
   const [key] = keys;
-  const { name, oneLine, websites, ageRating, contentMarks, playerCount } = body;
+  if (key === undefined || !Object.hasOwn(changes, key)) return bad();
   try {
-    switch (key) {
-      case "name": {
-        if (typeof name !== "string") return bad();
-        const base = game.state === "draft" && slugOf(name);
-        const slug = base && base !== game.slug ? await service.freeSlug(base) : game.slug;
-        return await service.answers(game.slug, userId, { question: "name", name, slug });
-      }
-      case "oneLine":
-        if (typeof oneLine !== "string") return bad();
-        return await service.answers(game.slug, userId, {
-          question: "line",
-          oneLine: oneLine.replace(/\s*[\r\n]+\s*/g, " "),
-        });
-      case "about":
-      case "kind":
-        return await service.answers(game.slug, userId, { question: key, [key]: body[key] });
-      case "content": {
-        const content = body.content;
-        if (!content || typeof content !== "object" || Array.isArray(content)) return bad();
-        const { note, ...answers } = content as Record<string, unknown>;
-        if (note !== undefined && body.note !== undefined) return bad();
-        return await service.answers(game.slug, userId, {
-          question: "whats-in",
-          contentAnswers: answers,
-          contentNote: note === undefined ? body.note : note,
-        });
-      }
-      case "release":
-        return await service.answers(game.slug, userId, { question: "when", release: body.release });
-      case "address":
-      case "madeWith":
-      case "plays":
-      case "players":
-      case "servers":
-      case "languages":
-      case "offline":
-      case "alsoTrue":
-        return await service.changeField(game.slug, userId, key, body[key]);
-      case "files":
-        return await changeFiles(call, body.files);
-      case "websites": {
-        if (!Array.isArray(websites) || websites.some(value => typeof value !== "string")) return bad();
-        const has = !!(game.repoFullName || game.zipName || game.heldAnswers?.files);
-        if (has && game.pendingSince) await newGamesOpen();
-        await service.answers(game.slug, userId, { question: "websites", connectHosts: websites });
-        if (has)
-          await gameFilesOf(call.event.locals.root).refresh(
-            await ownGameOr404(service, game.slug, userId),
-            newGamesOpen,
-          );
-        return;
-      }
-      case "ageRating":
-      case "contentMarks":
-        if (ageRating !== undefined && (typeof ageRating !== "string" || !ages.includes(ageRating))) return bad();
-        if (contentMarks !== undefined && (!Array.isArray(contentMarks) || contentMarks.some(m => !marks.includes(m))))
-          return bad();
-        return await service.declareRating(
-          game.slug,
-          userId,
-          ageRating as NonNullable<MakerGame["ageRating"]> | undefined,
-          contentMarks as MakerGame["contentMarks"] | undefined,
-        );
-      case "playerCount":
-        if (typeof playerCount !== "boolean") return bad();
-        if (game.state !== "live") return problem(400, "This game isn't live.");
-        return await setShowsPlayerCount(game, playerCount);
-      default:
-        return bad();
-    }
+    return (await changes[key]!(call, body, key)) as Problem | undefined;
   } catch (error) {
     if (!(error instanceof GameError)) throw error;
-    const field = error.question === "marks" ? "marks" : key === "name" || key === "oneLine" ? key : null;
-    return gameProblem(error, field ? { field } : {});
+    const at = error.question === "marks" ? "marks" : key === "name" || key === "oneLine" ? key : null;
+    return gameProblem(error, at ? { field: at } : {});
   }
 }

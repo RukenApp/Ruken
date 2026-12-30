@@ -3,7 +3,7 @@
      card can't open from a column that is shut away: their account, or a report on their page. Reference: Xbox Game Pass tiles. -->
 <script lang="ts">
   import { tick, untrack } from "svelte";
-  import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
+  import { timedFetch } from "../../lib/machines/budget.ts";
   import FieldError from "../../lib/ui/FieldError.svelte";
   import Tile from "../../lib/ui/Tile.svelte";
   import { getWords } from "../../lib/ui/words.ts";
@@ -66,10 +66,11 @@
     busy = kind;
     said[kind] = undefined;
     try {
-      const { ok, status } = await send("/api/staff/child-safety", { method: "POST", body: { ...at, kind, key } }, ((
-        url,
-        init,
-      ) => fetch(url, { ...init, signal: AbortSignal.timeout(WAIT_BUDGET_MS) })) as typeof fetch);
+      const { ok, status } = await send(
+        "/api/staff/child-safety",
+        { method: "POST", body: { ...at, kind, key } },
+        timedFetch,
+      );
       if (ok) {
         locked.push(kind);
         onlocked?.(kind);

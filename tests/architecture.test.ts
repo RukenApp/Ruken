@@ -12,7 +12,18 @@ import { NO_GATE, ROUTES, SINCE, type Gate } from "../src/features/creators/gate
 import { POWERS, ROOMS } from "../src/features/staff/jobs.ts";
 import { roomAt } from "../src/features/staff/room-at.ts";
 import { presses } from "./features/staff/presses.ts";
-import { addressOf, code, exportsOf, files, imports, parse, target, UNREADABLE } from "./support/source.ts";
+import {
+  addressOf,
+  circles,
+  code,
+  exportsOf,
+  files,
+  imports,
+  parse,
+  startsWith,
+  target,
+  UNREADABLE,
+} from "./support/source.ts";
 
 /** The layers, lowest first: a file may import only from its own layer or one below it. */
 const LAYERS = [
@@ -140,8 +151,6 @@ function proves(rule: (one: Source) => string[], refused: Source[], allowed: Sou
 const plus = (path: string, line: string): Source => [path, readFileSync(path, "utf8") + "\n" + line];
 
 /** What a browser's command answers to another site, letter for letter. */
-const ORIGIN =
-  'if (request.headers.get("origin") !== url.origin) return new Response(null, { status: 403, headers: noStore });';
 /** A statement on one line, however long lines are laid out. */
 const onOneLine = (text: string) =>
   text
@@ -151,9 +160,13 @@ const onOneLine = (text: string) =>
 /** How a route of creators asks its gate, letter for letter, and for its own address. */
 const gateLines = (path: string) =>
   ["event.locals", "locals"].flatMap(from =>
-    ["error(404)", "return empty(404)", "return new Response(null, { status: 404, headers: noStore })"].map(
-      shut => `if (!gate(${from}.root, "${addressOf(path)}")) ${shut};`,
-    ),
+    [
+      "error(404)",
+      "return empty(404)",
+      "return emptyPrivately(404)",
+      "return new Response(null, { status: 404, headers: noStore })",
+      "return new Response(null, { status: 404, headers: privately })",
+    ].map(shut => `if (!gate(${from}.root, "${addressOf(path)}")) ${shut};`),
   );
 
 /** Every file that these load, and what those load, by the imports `read` counts. `changed` stands in for one of them. */
@@ -235,6 +248,32 @@ describe("the layer rule", () => {
     ).toEqual([]);
   });
 
+  it("no files need each other before they can start", () => {
+    expect(circles(new Map(files("src").map(path => [path, startsWith(path)])))).toEqual([]);
+  });
+  it("finds a circle of any length, and none in what only a type or a later import() closes", () => {
+    const written = (all: Record<string, string>) =>
+      circles(new Map(Object.entries(all).map(([path, source]) => [path, startsWith(path, source)])));
+    expect(written({ "a.ts": 'import { b } from "./b.ts";', "b.ts": 'export * from "./a.ts";' })).toEqual([
+      ["a.ts", "b.ts"],
+    ]);
+    expect(
+      written({
+        "door.ts": 'export { default as Page } from "./Page.svelte";',
+        "Page.svelte": '<script lang="ts">import { save } from "./calls.ts";</script>',
+        "calls.ts": 'import "./door.ts";',
+        "other.ts": 'import { save } from "./calls.ts";',
+      }),
+    ).toEqual([["Page.svelte", "calls.ts", "door.ts"]]);
+    expect(written({ "a.ts": 'import "./a.ts";' })).toEqual([["a.ts"]]);
+    expect(
+      written({
+        "a.ts": 'import type { B } from "./b.ts"; export type * from "./b.ts"; const later = () => import("./b.ts");',
+        "b.ts": 'import { a } from "./a.ts";',
+      }),
+    ).toEqual([]);
+  });
+
   it("src/lib imports no feature", () => {
     const wrong = files("src/lib").flatMap(path =>
       imports(path)
@@ -267,13 +306,13 @@ describe("the layer rule", () => {
     expect(wrong).toEqual([]);
   });
 
-  it("only feature repositories outside shell, pages and you, the store's second one and the stores of staff, money and creators, may reach Prisma or the database client", () => {
+  it("only feature repositories outside shell, pages and you, the store's second one and the features whose store is a folder, may reach Prisma or the database client", () => {
     const strays = ([path, source]: Source) =>
       imports(path, source)
         .filter(from => PRISMA.test(from))
         .filter(
           from =>
-            !/^src\/features\/(?:(?!shell\/|pages\/|you\/|staff\/|money\/|creators\/)[^/]+\/repository|store\/selling-repository|(?:staff|money|creators)\/store\/[^/]+)\.ts$/.test(
+            !/^src\/features\/(?:(?!shell\/|pages\/|you\/|staff\/|money\/|creators\/)[^/]+\/repository|store\/selling-repository|(?:accounts|creators|games|looks|money|profiles|staff)\/store\/[^/]+)\.ts$/.test(
               path,
             ) || !/(generated\/prisma|lib\/server\/db(\.ts)?$)/.test(from),
         )
@@ -300,6 +339,7 @@ describe("the layer rule", () => {
         [selling, db],
         ["src/features/money/store/months.ts", db],
         ["src/features/creators/store/posts.ts", db],
+        ["src/features/accounts/store/purge.ts", db],
         ["src/features/store/repository.ts", db],
         ["src/features/kit/repository.ts", db],
       ],
@@ -691,9 +731,10 @@ it("the legal pages bring no code of a game, its page or its store", () => {
   expect(visited).toContain("src/features/pages/long-read.ts");
 });
 
-it("only repositories, and the team's store for receipted, import receipted or recordOutcomes", () => {
+it("only repositories and the folders they are split into, and the team's store for receipted, import receipted or recordOutcomes", () => {
   for (const path of files("src")) {
-    if (path.endsWith("/repository.ts")) continue;
+    if (path.endsWith("/repository.ts") || /^src\/features\/(?:accounts|games|looks|profiles)\/store\//.test(path))
+      continue;
     const kept = path === "src/features/staff/store/team.ts" ? "recordOutcomes" : "receipted|recordOutcomes",
       source = readFileSync(path, "utf8");
     expect(source, path).not.toMatch(
@@ -706,6 +747,29 @@ it("only repositories, and the team's store for receipted, import receipted or r
   }
 });
 
+it("only a repository, and the files it is split into, import those files", () => {
+  const strays = (path: string, source?: string) =>
+    imports(path, source)
+      .map(from => target(path, from))
+      .filter(to => {
+        const [home] = /^src\/features\/(?:accounts|games|looks|profiles)\/(?=store\/)/.exec(to ?? "") ?? [];
+        return home && path !== home + "repository.ts" && !path.startsWith(home + "store/");
+      })
+      .map(to => `${path} -> ${to}`);
+  expect(files("src").flatMap(path => strays(path))).toEqual([]);
+  expect(
+    strays("src/features/accounts/deletion.ts", 'import { finishDeletion } from "./store/purge.ts";'),
+  ).toHaveLength(1);
+  // Each file is passed on, or read by one that is.
+  for (const name of ["accounts", "games", "looks", "profiles"]) {
+    const home = `src/features/${name}/`,
+      read = [home + "repository.ts", ...files(home + "store")].flatMap(path =>
+        imports(path).map(from => target(path, from)),
+      );
+    expect(files(home + "store").filter(path => !read.includes(path))).toEqual([]);
+  }
+});
+
 it("only actions and accounts write User.feedPersonal and User.feedResetAt", () => {
   const writesUser = (call: string) => /\.\s*user\s*\.\s*(?:update|create|upsert)/.test(call);
   // The second is how Prettier lays out a call that goes on.
@@ -713,7 +777,7 @@ it("only actions and accounts write User.feedPersonal and User.feedResetAt", () 
     expect(writesUser(call), call).toBe(true);
   expect(writesUser("tx.userNote.update")).toBe(false);
   for (const path of files("src")) {
-    if (/^src\/features\/(actions|accounts)\/repository\.ts$/.test(path)) continue;
+    if (/^src\/features\/(?:actions\/repository|accounts\/store\/(?:parents|purge))\.ts$/.test(path)) continue;
     const source = readFileSync(path, "utf8");
     if (!/\b(feedPersonal|feedResetAt)\b/.test(source)) continue;
     expect(source, path).not.toMatch(/(?:UPDATE|INSERT INTO)\s+"User"[^;`]*"(?:feedPersonal|feedResetAt)"/i);
@@ -795,6 +859,17 @@ it("asks what is drawn, and shows things over everything, only through the helpe
   ).toEqual([]);
 });
 
+it("every frame has a sandbox, and none may take our page away", () => {
+  const unsafe = (source: string) =>
+    [...source.matchAll(/<iframe\b(?:\{[^}]*\}|[^>{])*>/g)].filter(([frame]) => !/\ssandbox=(?:"|\{)/.test(frame))
+      .length + [...source.matchAll(/allow-top-navigation/g)].length;
+  expect(files("src").filter(path => unsafe(readFileSync(path, "utf8")))).toEqual([]);
+  expect(files("src").filter(path => /<iframe\b/.test(readFileSync(path, "utf8")))).not.toEqual([]);
+  expect(unsafe("<iframe src={frame} onload={event => ready(event)}></iframe>")).toBe(1);
+  expect(unsafe('<iframe src="/a" sandbox="allow-scripts allow-top-navigation"></iframe>')).toBe(1);
+  expect(unsafe("<iframe onload={event => ready(event)} sandbox={MAY}></iframe>")).toBe(0);
+});
+
 it("imports UI components directly, never through the folder or index", () => {
   const wrong: string[] = [];
   for (const path of sourceFiles) {
@@ -833,48 +908,6 @@ it("checks address shapes before queries and requires a strict Origin check on e
     expect(safeBeat(bad), bad).toBe(false);
   const handler = /^(GET|HEAD|OPTIONS|POST|PUT|PATCH|DELETE|fallback)$/;
   const mutation = /^(POST|PUT|PATCH|DELETE|fallback)$/;
-  function hasCallAwaitOrNew(node: ts.Node): boolean {
-    return (
-      ts.isCallExpression(node) ||
-      ts.isAwaitExpression(node) ||
-      ts.isNewExpression(node) ||
-      !!ts.forEachChild(node, hasCallAwaitOrNew)
-    );
-  }
-  const strict = /^request\.headers\.get\(["']origin["']\)\s*!==\s*url\.origin$/;
-  const forbidden = /^return new Response\(null,\s*\{\s*status:\s*403\s*}\)/;
-  const uncachedForbidden = /^return new Response\(null,\s*\{\s*status:\s*403,\s*headers: noStore\s*}\)/;
-  const older = new Set([
-    "POST accounts/age-check/fake",
-    "POST accounts/age-check/start",
-    "POST accounts/country-waitlist",
-    "POST accounts/getting-in",
-    "POST accounts/parent-ask",
-    "DELETE accounts/parent-ask",
-    "POST accounts/settings",
-    "POST make/new",
-    "POST make/[game]/answers",
-    "POST make/[game]/branches",
-    "POST make/[game]/send",
-    "POST make/[game]/state",
-    "POST make/[game]/clips/[shape]",
-    "DELETE make/[game]/clips/[shape]",
-    "POST make/[game]/pictures",
-    "DELETE make/[game]/pictures",
-    "POST make/[game]/playtesters",
-    "PATCH make/[game]/playtesters",
-    "DELETE make/[game]/playtesters",
-    "POST make/[game]/updates",
-    "PATCH make/[game]/updates",
-    "DELETE make/[game]/updates",
-    "POST membership/checkout",
-    "POST pages/[handle]/report",
-    "DELETE pages/[handle]/report",
-    "POST play/load-failed",
-    "POST playtest/[slug]",
-    "DELETE playtest/[slug]",
-  ]);
-  expect(older.size).toBe(28);
   // Existing playtest and page handlers, and staff and v1 handlers using shared dispatch.
   const existing = new Set([
     "api/playtest/[slug]",
@@ -890,7 +923,7 @@ it("checks address shapes before queries and requires a strict Origin check on e
     const param = !existing.has(route) && path.match(/\[(slug|handle)\]/)?.[1];
     if (!origin && !param) return;
     const file = parse(path, source);
-    function check(method: string, body: ts.Node | undefined) {
+    function check(method: string, body: ts.Node | undefined, door?: string) {
       if (param && handler.test(method)) {
         const shape = param === "slug" ? /^slugProblem\(params\.slug\)$/ : /^!validHandle\(params\.handle\)$/;
         const statements = body && ts.isBlock(body) ? body.statements : [];
@@ -907,21 +940,8 @@ it("checks address shapes before queries and requires a strict Origin check on e
           .filter(node => !gateLines(path).includes(onOneLine(node.getText(file)))))
           expect(statement.getText(file), path).not.toMatch(/\bawait\b|\bparams\b|\b(?:slug|handle)\b/);
       }
-      if (!origin || !mutation.test(method)) return;
-      const guard =
-        body &&
-        ts.isBlock(body) &&
-        body.statements.find(statement => {
-          if (!ts.isVariableStatement(statement)) return true;
-          expect(hasCallAwaitOrNew(statement), `${path} ${method} before Origin check`).toBe(false);
-          return false;
-        });
-      const legacy = older.has(`${method} ${route.slice(4)}`);
-      if (!guard || !ts.isIfStatement(guard)) throw new Error(`${path} ${method} needs an Origin guard`);
-      const condition = guard.expression.getText(file);
-      const response = guard.thenStatement.getText(file);
-      expect(condition, path).toMatch(strict);
-      expect(uncachedForbidden.test(response) || (legacy && forbidden.test(response)), `${path} ${method}`).toBe(true);
+      if (origin && mutation.test(method))
+        expect(door, `${path} ${method} must stand behind fromHere or signedIn`).toMatch(/^(?:fromHere|signedIn)/);
     }
     const wrappers = file.statements.flatMap(one =>
       ts.isImportDeclaration(one) &&
@@ -934,7 +954,7 @@ it("checks address shapes before queries and requires a strict Origin check on e
             .map(({ name }) => name.text)
         : [],
     );
-    for (const { name, value } of exportsOf(path, source)) {
+    for (const { name, value, door } of exportsOf(path, source)) {
       // A key's press as a player, or with a staff code, goes through one wrapper, which checks the address and runs what the site runs.
       if (/^api\/v1\/(?:player|staff)\//.test(route) && value && ts.isCallExpression(value)) {
         const called = value.expression.getText(file);
@@ -947,17 +967,17 @@ it("checks address shapes before queries and requires a strict Origin check on e
       const written =
         value && (ts.isArrowFunction(value) || ts.isFunctionExpression(value) || ts.isFunctionDeclaration(value));
       // A handler passed on from another file would put its checks outside the one being read.
-      check(name, written ? value.body : undefined);
+      check(name, written ? value.body : undefined, door);
     }
   }
   for (const path of files("src/routes", /^\+server\.ts$/)) guards(path);
 
-  const guard =
-    'if (request.headers.get("origin") !== url.origin) return new Response(null, { status: 403, headers: noStore });';
-  const guarded = `= ({ request, url }) => { ${guard} return save(); };`;
+  const from = (folder: string, names = "fromHere") =>
+    `import { ${names} } from "${"../".repeat(folder.split("/").length + 1)}lib/server/from-here.ts"; `;
   const allowed = [
-    ["staff/desk", `export const POST ${guarded}`],
-    ["(staff)/api/staff/notes", `export const POST ${guarded}`],
+    ["staff/desk", from("staff/desk") + "export const POST = fromHere(() => save());"],
+    ["staff/desk", from("staff/desk", "signedIn") + "export const POST = signedIn((_, viewer) => save(viewer));"],
+    ["(staff)/api/staff/notes", from("(staff)/api/staff/notes") + "export const POST = fromHere(() => save());"],
     ["api/staff/notes", "export const GET = () => read();"],
     [
       "api/v1/player/makers/[handle]",
@@ -984,7 +1004,15 @@ it("checks address shapes before queries and requires a strict Origin check on e
     ["staff/desk", "export const POST = () => save();"],
     ["(team)/staff/desk", "export const POST = () => save();"],
     ["[[lang]]/api/staff/notes", "export const POST = () => save();"],
-    ["api/staff/notes", `const save = 1; export const PUT = async ({ request, url }) => { await save(); ${guard} };`],
+    ["staff/desk", "export const POST = fromHere(() => save());"],
+    ["staff/desk", 'import { fromHere } from "../save.ts"; export const POST = fromHere(() => save());'],
+    ["staff/desk", "const fromHere = run => run; export const POST = fromHere(() => save());"],
+    ["staff/desk", from("staff/desk", "empty as fromHere") + "export const POST = fromHere(() => save());"],
+    ["staff/desk", from("staff/desk") + "export const POST = fromHere(save);"],
+    ["staff/desk", from("staff/desk") + "export const POST = open ? () => save() : fromHere(() => save());"],
+    ["staff/desk", from("staff/desk") + "export const POST = () => { save(); return fromHere(() => save()); };"],
+    // A read's door lets through what says nothing of where it came from.
+    ["staff/desk", from("staff/desk", "notFromElsewhere") + "export const POST = notFromElsewhere(() => save());"],
     ["api/staff/notes", 'export { POST } from "../save.ts";'],
     ["api/staff/notes", 'export * from "../save.ts";'],
     ["api/staff/notes", "export import POST = save.POST;"],
@@ -1002,7 +1030,7 @@ it("stores a picture a person sends only from the places that clean it", () => {
       .sort();
   expect(using(/\bcleanPicture\(/)).toEqual([
     "src/features/games/pictures.ts",
-    "src/features/looks/repository.ts",
+    "src/features/looks/store/claim.ts",
     "src/features/profiles/editor.ts",
     "src/lib/files/picture.ts",
   ]);
@@ -1217,7 +1245,7 @@ it("only the people repository accesses limits and friend settings outside accou
   for (const path of sourceFiles) {
     if (path === "src/features/people/repository.ts") continue;
     let source = readFileSync(path, "utf8");
-    if (path === "src/features/accounts/repository.ts")
+    if (path === "src/features/accounts/store/purge.ts")
       source = source.replace(/^export function finishDeletion\([\s\S]*?^}/m, purge =>
         purge.replace(/\btx\.(personLimit|friendSettings)\.deleteMany\s*\(/g, ""),
       );
@@ -1251,13 +1279,14 @@ it("classifies every repository and tracks adoption of the people rule", () => {
   const stores = new Set(files("src/features").flatMap(path => /^src\/features\/[^/]+\/store(?=\/)/.exec(path) ?? []));
   const found = [...files("src/features", /repository\.ts$/), ...stores],
     classified = [
-      // Money and creators have a folder of them and no other.
+      // The biggest are a folder of files that `repository.ts` passes on. Money and creators have the folder and no other.
       ...[...showing, ...Object.keys(exceptions)].map(
         name => "src/features/" + name + (name === "money" || name === "creators" ? "/store" : "/repository.ts"),
       ),
       // The store's second one, for makers and staff, and the rest of staff's.
       "src/features/store/selling-repository.ts",
       "src/features/staff/store",
+      ...["accounts", "games", "looks", "profiles"].map(name => `src/features/${name}/store`),
     ];
   /** Each repository that is only in one of the two lists. */
   const unmatched = (all: string[]) => [
@@ -1279,21 +1308,23 @@ it("classifies every repository and tracks adoption of the people rule", () => {
   ])
     expect(unmatched(found.filter(one => one !== path))).toEqual([path]);
   for (const name of showing) {
-    const path = "src/features/" + name + "/repository.ts";
-    const file = ts.createSourceFile(path, readFileSync(path, "utf8"), ts.ScriptTarget.Latest);
-    const usesRule = file.statements.some(
-      node =>
-        ts.isImportDeclaration(node) &&
-        node.importClause &&
-        !node.importClause.isTypeOnly &&
-        ts.isStringLiteral(node.moduleSpecifier) &&
-        target(path, node.moduleSpecifier.text) === "src/features/people/people.ts" &&
-        (node.importClause.name ||
-          (node.importClause.namedBindings &&
-            (ts.isNamespaceImport(node.importClause.namedBindings) ||
-              node.importClause.namedBindings.elements.some(binding => !binding.isTypeOnly)))),
+    const home = "src/features/" + name + "/",
+      paths = [home + "repository.ts", ...files("src/features").filter(path => path.startsWith(home + "store/"))];
+    const usesRule = paths.some(path =>
+      parse(path).statements.some(
+        node =>
+          ts.isImportDeclaration(node) &&
+          node.importClause &&
+          !node.importClause.isTypeOnly &&
+          ts.isStringLiteral(node.moduleSpecifier) &&
+          target(path, node.moduleSpecifier.text) === "src/features/people/people.ts" &&
+          (node.importClause.name ||
+            (node.importClause.namedBindings &&
+              (ts.isNamespaceImport(node.importClause.namedBindings) ||
+                node.importClause.namedBindings.elements.some(binding => !binding.isTypeOnly)))),
+      ),
     );
-    expect(usesRule, path).toBe(true);
+    expect(usesRule, home).toBe(true);
   }
 });
 
@@ -1567,10 +1598,10 @@ describe("the store, the kit, the money and creators", () => {
 
   /** The functions that may read a draft, as `path name`: all for the maker, staff or the purge. A unit that writes one adds it here. */
   const DRAFT_READERS = [
-    "src/features/accounts/repository.ts leaveGames",
-    "src/features/accounts/repository.ts stopSelling",
-    "src/features/accounts/repository.ts heldFiles",
-    "src/features/accounts/repository.ts finishDeletion",
+    "src/features/accounts/store/games.ts leaveGames",
+    "src/features/accounts/store/games.ts stopSelling",
+    "src/features/accounts/store/files.ts heldFiles",
+    "src/features/accounts/store/purge.ts finishDeletion",
     ...[
       "extrasIn",
       "extraBy",
@@ -1602,9 +1633,10 @@ describe("the store, the kit, the money and creators", () => {
     "src/features/gethelp/repository.ts listingNews",
     // A picture that waits on one is looked at, locked and put back like any other in the game.
     "src/features/record/repository.ts takeFile",
-    ...["sells", "fileById", "newFiles", "roomFor"].map(name => `src/features/games/repository.ts ${name}`),
+    ...["sells", "fileById", "newFiles"].map(name => `src/features/games/store/files.ts ${name}`),
+    "src/features/games/store/media.ts roomFor",
     "src/features/staff/store/reads.ts waitingCounts",
-    "src/features/staff/store/first-week.ts listingsIn",
+    ...["listingRows", "saidOf"].map(name => `src/features/staff/store/first-week.ts ${name}`),
   ];
   const drafts = (readers: string[]) => (one: Source) =>
     uses(one, ["extraDraft", "achievementDraft", "languageDraft"])
@@ -1621,7 +1653,7 @@ describe("the store, the kit, the money and creators", () => {
         [selling, "export const onShelf = () => prisma().extraDraft.findMany();"],
         [selling, "export const onShelf = () => prisma().gameExtra.findMany({ include: { extraDraft: true } });"],
         [
-          "src/features/games/repository.ts",
+          "src/features/games/store/page.ts",
           "export const gamePage = () => prisma().game.findFirst({ select: { achievementDrafts: true } });",
         ],
         [players, 'export const onShelf = () => prisma().$queryRaw`SELECT name FROM "ExtraDraft" WHERE id = ${id}`;'],
@@ -1810,7 +1842,7 @@ describe("the store, the kit, the money and creators", () => {
       [ledger, "tx.journalEntry.delete({})"],
       [ledger, "const { journalLine } = tx; journalLine.deleteMany();"],
       [ledger, 'tx.$executeRaw`UPDATE "JournalLine" SET amount = 0`'],
-      ["src/features/accounts/repository.ts", "tx.user.update({ data: { journalLines: { deleteMany: {} } } })"],
+      ["src/features/accounts/store/purge.ts", "tx.user.update({ data: { journalLines: { deleteMany: {} } } })"],
     ] as const)
       expect(posts([[path, source]]), source).not.toEqual([]);
   });
@@ -2127,7 +2159,10 @@ describe("the store, the kit, the money and creators", () => {
 
     /** The files of other features that may ask creators' tables something, and why. Those of the looks, the lock and the money come here, and no other needs one. */
     const OUTSIDE: Record<string, string> = {
-      "src/features/looks/repository.ts": "look at the submitted round and move only that clip when its look ends",
+      "src/features/looks/store/posts.ts": "look at the submitted round",
+      "src/features/looks/store/hold.ts": "hold a post before anything is done to it",
+      "src/features/looks/store/finish.ts": "move only that clip when its look ends",
+      "src/features/looks/store/files.ts": "clear a clip's stills once nobody looks at it",
       "src/features/childsafety/repository.ts": "lock the submitted round when a look finds possible harm",
       [money + "store/creators.ts"]:
         "the final and earnings page check the post and open harm reports before counting its players",
@@ -2339,7 +2374,7 @@ describe("the store, the kit, the money and creators", () => {
           ["src/routes/jobs/creators/+server.ts", 'const all = "https://api.kick.com/public/v1/channels";'],
           [creators + "on-air.ts", "await fetch(address);"],
           [creators + "on-air.ts", 'import { fakeStreams } from "./fake-streams.ts";'],
-          ["src/features/looks/repository.ts", "tx.liveStream.findUnique({ where, select: { title: true } });"],
+          ["src/features/looks/store/posts.ts", "tx.liveStream.findUnique({ where, select: { title: true } });"],
           ["src/features/childsafety/fan-clips.ts", 'tx.$queryRaw`SELECT title FROM "LiveStream"`;'],
         ],
         [
@@ -2431,8 +2466,10 @@ describe("the store, the kit, the money and creators", () => {
         return [
           ...stuck,
           ...handlers
-            .filter(({ name, value }) => {
+            .filter(({ name, value, door }) => {
               if (free.includes(name)) return false;
+              // Who is asking comes after the gate, so nobody learns of an address that is shut.
+              if (door?.startsWith("signedIn")) return true;
               // `HEAD` can be `GET`, which is read by itself.
               if (value && ts.isIdentifier(value)) return !handlers.some(({ name }) => name === value.text);
               if (
@@ -2443,8 +2480,7 @@ describe("the store, the kit, the money and creators", () => {
                 value.parameters.some(one => one.getText().includes("="))
               )
                 return true;
-              const [first = "", second = ""] = value.body.statements.map(one => onOneLine(one.getText()));
-              return !gateLines(path).includes(first === ORIGIN ? second : first);
+              return !gateLines(path).includes(onOneLine(value.body.statements[0]?.getText() ?? ""));
             })
             .map(({ name }) => `${path} ${name} must ask its own gate before anything else`),
         ];
@@ -2473,8 +2509,8 @@ describe("the store, the kit, the money and creators", () => {
         sweep = "jobs/creators/+server.ts",
         report = "api/creators/posts/[post=id]/report/+server.ts",
         media = "media/fan/[post=id]/[round]/[file]/+server.ts";
-      const press = (body: string) =>
-        `export const POST: RequestHandler = async ({ request, url, locals }) => { ${body} };`;
+      const press = (body: string, door = "fromHere") =>
+        `import { ${door} } from "${up(report)}lib/server/from-here.ts";\nexport const POST: RequestHandler = ${door}(async ({ request, locals }) => { ${body} });`;
       const load = (body: string) => `export const load: PageServerLoad = async event => { ${body} };`;
       const reported = shut("/api/creators/posts/[post=id]/report", "locals", "return empty(404)"),
         gone = "return new Response(null, { status: 404, headers: noStore })";
@@ -2532,12 +2568,9 @@ describe("the store, the kit, the money and creators", () => {
               pick,
               `${from(pick, "gate")}export const load = async (event, view = await read(event)) => { ${shut("/studio/creator/post")} return view; };`,
             ],
-            [report, from(report, "gate") + press(`${ORIGIN} return save();`)],
-            [
-              report,
-              from(report, "gate") +
-                press(`${ORIGIN} const said = await request.json(); ${reported} return save(said);`),
-            ],
+            [report, from(report, "gate") + press("return save();")],
+            [report, from(report, "gate") + press(`const said = await request.json(); ${reported} return save(said);`)],
+            [report, from(report, "gate") + press(`${reported} return save();`, "signedIn")],
             ["c/[post=id]/+page.svelte", "<h1>A clip</h1>"],
             // Taking back what is one's own waits for no gate, and neither does what staff still owe an answer. Sending does.
             [home, from(home, "gate") + load(`${shut("/studio/creator")} return {};`)],
@@ -2570,7 +2603,7 @@ describe("the store, the kit, the money and creators", () => {
             [home, from(home, "postsOfPerson") + load("return mine();")],
             [answer, from(answer, "answerReport") + "export const PUT: RequestHandler = async () => save();"],
             [clip, from(clip, "gate") + load(`${shut("/c/[post=id]")} return {};`)],
-            [report, from(report, "gate") + press(`${ORIGIN} ${reported} return save();`)],
+            [report, from(report, "gate") + press(`${reported} return save();`)],
             [
               media,
               `${from(media, "gate")}export const GET: RequestHandler = async ({ locals }) => { ${shut("/media/fan/[post=id]/[round]/[file]", "locals", gone)} return read(); };\nexport const HEAD = GET;`,
@@ -2899,7 +2932,7 @@ describe("the store, the kit, the money and creators", () => {
     /** The four places where a clip gets to be seen: a look that found nothing, a person who puts it back, a staff answer on a held or sent-back clip, and the Owner, whose answer `childsafety` hands over. */
     const HUMAN = creators + "store/people-look.ts showClip";
     const SHOWS = [
-      "src/features/looks/repository.ts finish",
+      "src/features/looks/store/finish.ts finish",
       creators + "store/reports.ts putBack",
       posts + " fromLock",
     ];
@@ -3005,7 +3038,7 @@ describe("the store, the kit, the money and creators", () => {
           ],
           [creators + "store/people-look.ts", "function showClip() { tx.creatorPost.update(args); }"],
           [posts, `export async function send(tx: Tx) { await ${show} }`],
-          ["src/features/looks/repository.ts", `export async function claim(tx: Tx) { await ${show} }`],
+          ["src/features/looks/store/claim.ts", `export async function claim(tx: Tx) { await ${show} }`],
           [posts, "export const move = (tx: Tx, state: State) => tx.creatorPost.update({ where, data: { state } });"],
           [
             posts,
@@ -3057,7 +3090,7 @@ describe("the store, the kit, the money and creators", () => {
             creators + "store/people-look.ts",
             'function showClip() { tx.creatorPost.update({ where, data: { state: "shown" } }); }',
           ],
-          ["src/features/looks/repository.ts", `export async function finish(tx: Tx) { await ${show} }`],
+          ["src/features/looks/store/finish.ts", `export async function finish(tx: Tx) { await ${show} }`],
           [
             posts,
             "export const fromLock = (tx: Tx) => tx.creatorPost.update({ where, data: { state: afterLock(post, rest) } });",
@@ -3103,11 +3136,8 @@ describe("every staff page and press checks a power", () => {
   const DOOR = "/staff/sign-in";
   const staffAddress = (path: string) => /^\/(?:api\/)?staff(?:\/|$)/.test(addressOf(path)) && addressOf(path) !== DOOR;
 
-  /** The refusals that may come before the guard, letter for letter: the Origin check, and a handle that cannot be one. A gate may too. */
-  const REFUSALS = [
-    ORIGIN,
-    "if (!validHandle(params.handle)) return new Response(null, { status: 404, headers: noStore });",
-  ];
+  /** The refusal that may come before the guard, letter for letter: a handle that cannot be one. A gate may too. */
+  const REFUSALS = ["if (!validHandle(params.handle)) return new Response(null, { status: 404, headers: noStore });"];
   /** The one more the layout has: the door, which it goes round as well, gets the frame and nothing in it. */
   const AT_THE_DOOR = "if (event.route.id === STAFF_SIGN_IN) return { ...frame, shell: null };";
   const LAYOUT = "src/routes/staff/+layout.server.ts";
@@ -3210,7 +3240,7 @@ describe("every staff page and press checks a power", () => {
       const door = path === LAYOUT && fromBarrel(path, file, "STAFF_SIGN_IN") ? [AT_THE_DOOR] : [];
       const first = body.find(
         node =>
-          ![...REFUSALS, ...door, ...gateLines(path)].includes(node.getText(file)) &&
+          ![...REFUSALS, ...door, ...gateLines(path)].includes(onOneLine(node.getText(file))) &&
           !(ts.isVariableStatement(node) && !runs(node).length),
       );
       const asked =
@@ -3303,9 +3333,10 @@ describe("every staff page and press checks a power", () => {
       api = "api/staff/notes/+server.ts";
     const barrel = (path: string, names = "staffLoad, staffPress") =>
       `import { ${names} } from "${"../".repeat(path.split("/").length)}features/staff/staff.ts";\n`;
-    const [origin, handle] = REFUSALS;
+    const [handle] = REFUSALS;
+    const door = `import { fromHere } from "${"../".repeat(api.split("/").length)}lib/server/from-here.ts";\n`;
     const press = (body: string) =>
-      `export const POST: RequestHandler = ({ request, url, locals, params }) => { ${body} };`;
+      `${door}export const POST: RequestHandler = fromHere(({ request, locals, params }) => { ${body} });`;
     const read = (body: string) => `export const load = async event => { ${body} };`;
     const ask = 'staffLoad(event, "every_job", read)',
       pressed = 'staffPress({ request, locals, params }, "look_up", keep)';
@@ -3323,13 +3354,9 @@ describe("every staff page and press checks a power", () => {
         ),
         "reports",
       ],
-      [api, press(`${origin} return ${pressed};`), "look_up"],
-      [api, press(`${origin} ${handle} return ${pressed};`), "look_up"],
-      [
-        api,
-        press(`${origin} if (!gate(locals.root, "/api/staff/notes")) return empty(404); return ${pressed};`),
-        "look_up",
-      ],
+      [api, press(`return ${pressed};`), "look_up"],
+      [api, press(`${handle} return ${pressed};`), "look_up"],
+      [api, press(`if (!gate(locals.root, "/api/staff/notes")) return empty(404); return ${pressed};`), "look_up"],
       [api, 'export const GET = async event => Response.json(await staffLoad(event, "look_up", read));', "look_up"],
       [
         "staff/+layout.server.ts",
@@ -3347,8 +3374,8 @@ describe("every staff page and press checks a power", () => {
       [load, "export const load = event => staffLoad(event);"],
       [load, 'export { load } from "./load.ts";'],
       [load, "export const actions = { go: save };"],
-      [api, press(origin + " return save();")],
-      [api, press(origin + ' return staffLoad({ request, locals, params }, "look_up", keep);')],
+      [api, press("return save();")],
+      [api, press('return staffLoad({ request, locals, params }, "look_up", keep);')],
       [api, "export const GET = event => Response.json(read(event));"],
       // It may not run.
       [load, read(`if (event.url.search) return { view: 1 }; return ${ask};`)],
@@ -3361,7 +3388,9 @@ describe("every staff page and press checks a power", () => {
       [load, read(`const { view = await ${ask} } = event; return { view };`)],
       [load, read(`for (const one of event.all) await ${ask}; return { view: 1 };`)],
       [load, read(`const later = () => ${ask}; return { later };`)],
-      [api, press(`${origin} if (params.id) return ${pressed}; return save();`)],
+      [api, press(`if (params.id) return ${pressed}; return save();`)],
+      [api, door + `export const POST = fromHere(keep(({ request, locals, params }) => ${pressed}));`],
+      [api, `export const POST = other(({ request, locals, params }) => ${pressed});`],
       ["staff/+layout.server.ts", read(`${AT_THE_DOOR} return ${ask};`)],
       [
         "staff/+layout.server.ts",
@@ -3378,7 +3407,7 @@ describe("every staff page and press checks a power", () => {
       [load, read(`const view = ${ask}; return { view: await read() };`)],
       [load, `export const load = event => ({ view: ${ask} });`],
       [load, read(`await ${ask}.catch(() => null); return { view: 1 };`)],
-      [api, press(`${origin} const answer = await ${pressed}; return save();`)],
+      [api, press(`const answer = await ${pressed}; return save();`)],
       // Something else runs first.
       [load, read(`const view = await read(event); return staffLoad(event, "every_job", () => view);`)],
       [load, read(`const view = read(event); return ${ask};`)],
@@ -3389,8 +3418,8 @@ describe("every staff page and press checks a power", () => {
       [load, `export const load = async event => read(event)(await ${ask});`],
       [load, 'export const load = event => staffLoad(event, "every_job", read(event));'],
       [load, `export const load = async (event, view = read(event)) => ${ask};`],
-      [api, press(`${origin} await save(); return ${pressed};`)],
-      [api, press(`${origin} if (!gate(locals.root, "/api/staff/others")) return empty(404); return ${pressed};`)],
+      [api, press(`await save(); return ${pressed};`)],
+      [api, press(`if (!gate(locals.root, "/api/staff/others")) return empty(404); return ${pressed};`)],
       [api, press(`if (save()) return new Response(null, { status: 403, headers: noStore }); return ${pressed};`)],
       // What it is handed is not what Kit gave.
       [load, 'export const load = event => staffLoad({ ...event, locals }, "every_job", read);'],

@@ -2,6 +2,7 @@ import { json } from "@sveltejs/kit";
 import { GameError } from "../../../../../features/games/games.ts";
 import { playtests, type MakerAction } from "../../../../../features/playtest/playtest.ts";
 import type { RequestHandler, RequestEvent } from "./$types";
+import { fromHere, notFromElsewhere } from "../../../../../lib/server/from-here.ts";
 
 async function handle({ locals, params, request }: RequestEvent) {
   if (!locals.viewer) return new Response(null, { status: 401 });
@@ -29,27 +30,18 @@ async function handle({ locals, params, request }: RequestEvent) {
   }
 }
 
-export const GET: RequestHandler = async event => {
-  const { request, url } = event;
-  const origin = request.headers.get("origin");
-  if (origin && origin !== url.origin) return new Response(null, { status: 403 });
+export const GET: RequestHandler = notFromElsewhere(async event => {
   return handle(event);
-};
+});
 
-export const POST: RequestHandler = async event => {
-  const { request, url } = event;
-  if (request.headers.get("origin") !== url.origin) return new Response(null, { status: 403 });
+export const POST: RequestHandler = fromHere(async event => {
   return handle(event);
-};
+});
 
-export const PATCH: RequestHandler = async event => {
-  const { request, url } = event;
-  if (request.headers.get("origin") !== url.origin) return new Response(null, { status: 403 });
+export const PATCH: RequestHandler = fromHere(async event => {
   return handle(event);
-};
+});
 
-export const DELETE: RequestHandler = async event => {
-  const { request, url } = event;
-  if (request.headers.get("origin") !== url.origin) return new Response(null, { status: 403 });
+export const DELETE: RequestHandler = fromHere(async event => {
   return handle(event);
-};
+});

@@ -1,4 +1,4 @@
-import { WAIT_BUDGET_MS } from "../../../lib/machines/budget.ts";
+import { fetchWithin, WAIT_BUDGET_MS } from "../../../lib/machines/budget.ts";
 import type { MoneyDeskWords } from "../../../lib/words/moneydesk/index.ts";
 import type { StaffWords } from "../../../lib/words/staff/index.ts";
 import type { StrikeReason } from "../../accounts/accounts.browser.ts";
@@ -8,6 +8,7 @@ import type { RefundReason } from "./refunds.browser.ts";
 import type { MonthBooks, MonthSeen } from "./close.browser.ts";
 import type { Losing } from "./disputes.browser.ts";
 import type { FixSeen } from "./fixes.browser.ts";
+import { answerTo, type Refused } from "../answer.ts";
 import type { Asked, Standing } from "./safety.browser.ts";
 
 /** The kinds of ask someone can answer. Each has its line in `KINDS` in asks.ts, and its words under the name here: those about money in the words of the money rooms. A fix has three, and `fixWords()` picks. */
@@ -186,9 +187,6 @@ export type AskRow =
   | CashOutAsk
   | WayAsk;
 
-/** How long an answer about money is waited for. It takes its turn in the books, which can be 10 seconds, and a month that goes final may take 60 after that. */
-export const MONEY_WAIT_MS = 75_000;
-
 /**
  * Sends an ask, or an answer to the ask `id`. `now` is how the account stands after it, which a refusal says too, and
  * `refund` the same of its payments when the ask was about one. `says` is why it was refused, and `code` says it of the six numbers. When no answer came back it may have been kept, so nobody is told that nothing changed: then it is `late`.
@@ -196,30 +194,16 @@ export const MONEY_WAIT_MS = 75_000;
 export async function sendAsk(
   id: string | null,
   body: object,
-  { shell, failed }: StaffWords,
+  words: StaffWords,
   wait = WAIT_BUDGET_MS,
 ): Promise<{ now?: Asked["standing"]; refund?: Asked["refund"]; code?: CodeProblem; says?: string; late?: true }> {
-  try {
-    const response = await send("/api/staff/asks" + (id ? "/" + id : ""), { method: id ? "PUT" : "POST", body }, ((
-      url,
-      init,
-    ) => fetch(url, { ...init, signal: AbortSignal.timeout(wait) })) as typeof fetch);
-    if (response.ok || response.status === 409) {
-      const {
-        standing: now,
-        refund,
-        code,
-        says,
-      } = (await response.json()) as Asked & { code?: CodeProblem; says?: string };
-      return { now, refund, code, says };
-    }
-    const { status } = response;
-    return status >= 500
-      ? { says: failed, late: true }
-      : { says: status === 429 ? shell.limited : status === 404 ? shell.changed : shell.nogo };
-  } catch {
-    return { says: failed, late: true };
-  }
+  type Answer = Asked & { code?: CodeProblem; says?: string };
+  const { yes, no } = await answerTo<Answer, Answer>(
+    send("/api/staff/asks" + (id ? "/" + id : ""), { method: id ? "PUT" : "POST", body }, fetchWithin(wait)),
+    words,
+  );
+  const { standing: now, refund, code, says, late }: Partial<Answer & Refused> = yes ?? no;
+  return { now, refund, code, says, late };
 }
 
 /**

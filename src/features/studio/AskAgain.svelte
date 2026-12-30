@@ -1,7 +1,7 @@
 <!-- "Ask us to look again" about a game that was sent back or taken down (studio.html #appealp, .link). -->
 <script lang="ts">
   import { deserialize } from "$app/forms";
-  import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
+  import { timedFetch } from "../../lib/machines/budget.ts";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
   import { loadLookAgain, type AppealState } from "../actions/actions.browser.ts";
@@ -27,11 +27,10 @@
     const body = new FormData();
     body.set("words", words);
     if (seen !== undefined) body.set("seen", seen ?? "");
-    const response = await fetch("/make/" + slug + "/check?/look-again", {
+    const response = await timedFetch("/make/" + slug + "/check?/look-again", {
       method: "POST",
       body,
       headers: { accept: "application/json", "x-sveltekit-action": "true" },
-      signal: AbortSignal.timeout(WAIT_BUDGET_MS),
     });
     const result = deserialize<{ asked: true }, { problem: string }>(await response.text());
     // A game that was sent back waits again, so its page is another one now.

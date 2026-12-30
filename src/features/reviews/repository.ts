@@ -8,13 +8,13 @@ import { whole } from "../../lib/whole.ts";
 import { isTheirs, isAdultOn, selvesOf } from "../accounts/accounts.ts";
 import {
   decided,
+  decideReported,
   fingerprint,
   hiddenAs,
   holdTold,
   ownOf,
   receipted,
   recordOutcomes,
-  reportedSince,
   waitingSince,
   type Decider,
   type HiddenResult,
@@ -27,7 +27,7 @@ import { mayReadReports } from "../checks/checks.ts";
 import { wordsLocked } from "../childsafety/childsafety.ts";
 import { visibleAges } from "../games/games.ts";
 import { playedSecondsOf } from "../play/play.ts";
-import { appendRecord, closeFlag, tell, wantLook } from "../record/record.ts";
+import { appendRecord, closeFlag, wantLook } from "../record/record.ts";
 import type { PostKind, ReportReason, ReviewChange, ReviewPage, ReviewRepository, ScoreSince } from "./ports.ts";
 import { reportLimit } from "./reports.ts";
 import { minimumSeconds } from "./rules.ts";
@@ -80,39 +80,8 @@ export function reviewRepository(
         { userId, id, kind, fingerprint: await fingerprint(kind, asked), limit },
         async (tx, now) => {
           if (!canReport) return 404;
-          if (change.kind !== "review") return onPost(tx, viewer, change, now, muted, looker);
-          const { gameId, input } = change;
-          const game = await tx.game.findFirst({
-            where: { id: gameId, ...visible(viewer) },
-            select: { makerUserId: true },
-          });
-          if (!game) return 404;
-          if (isTheirs(viewer, game.makerUserId)) return 403;
-          // Serialize even two first writes, when there is no review row to lock yet.
-          await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR NO KEY UPDATE`;
-          await tx.$queryRaw`SELECT id FROM "PlayerReview" WHERE "gameId" = ${gameId} AND "userId" = ${userId} FOR UPDATE`;
-          const where = { gameId_userId: { gameId, userId } };
-          const prior = await tx.playerReview.findUnique({
-            where,
-            select: { hiddenAt: true, changedAt: true, words: true },
-          });
-          if (!input) {
-            await tx.playerReview.deleteMany({ where: { gameId, userId } });
-            return { result: { deleted: true } };
-          }
-          if (prior?.hiddenAt) return 404;
-          if (!played || played.seconds < minimumSeconds) return 403;
-          const data = { ...input, playedSeconds: played.seconds, changedAt: revision(now, prior) };
-          const result = await tx.playerReview.upsert({
-            where,
-            update: data,
-            select: { id: true },
-            create: { ...data, userId, gameId, madeAt: now, fromPlaytest: played.playtestOnly },
-          });
-          // Words that were taken out are a change too: an answer about them is thrown away. Stars alone need no look.
-          if (input.words || prior?.words)
-            await wantLook(tx, looker, { kind: "review", thingId: result.id, personId: userId, at: now });
-          return { result };
+          const turn = { tx, viewer, now, looker };
+          return change.kind === "review" ? saveReview(turn, change, played) : onPost(turn, change, muted);
         },
         clock,
       );
@@ -124,17 +93,69 @@ function revision(now: Date, prior: { changedAt: Date } | null) {
   return prior && prior.changedAt >= now ? new Date(prior.changedAt.getTime() + 1) : now;
 }
 
-async function onPost(
-  tx: Tx,
-  viewer: Player,
-  change: Exclude<ReviewChange, { kind: "review" }>,
-  now: Date,
-  muted: string[],
-  looker: Pick<Looker, "name">,
+/** What every change to a review is made with. */
+interface Turn {
+  tx: Tx;
+  viewer: Player;
+  now: Date;
+  looker: Pick<Looker, "name">;
+}
+type Of<Kind extends ReviewChange["kind"]> = Extract<ReviewChange, { kind: Kind }>;
+
+/** Writes, changes or deletes this person's own review of a game. */
+async function saveReview(
+  { tx, viewer, now, looker }: Turn,
+  { gameId, input }: Of<"review">,
+  played: Awaited<ReturnType<typeof playedSecondsOf>> | null,
 ): Promise<Effect> {
   const { userId } = viewer,
+    game = await tx.game.findFirst({ where: { id: gameId, ...visible(viewer) }, select: { makerUserId: true } });
+  if (!game) return 404;
+  if (isTheirs(viewer, game.makerUserId)) return 403;
+  // Serialize even two first writes, when there is no review row to lock yet.
+  await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR NO KEY UPDATE`;
+  await tx.$queryRaw`SELECT id FROM "PlayerReview" WHERE "gameId" = ${gameId} AND "userId" = ${userId} FOR UPDATE`;
+  const where = { gameId_userId: { gameId, userId } };
+  const prior = await tx.playerReview.findUnique({
+    where,
+    select: { hiddenAt: true, changedAt: true, words: true },
+  });
+  if (!input) {
+    await tx.playerReview.deleteMany({ where: { gameId, userId } });
+    return { result: { deleted: true } };
+  }
+  if (prior?.hiddenAt) return 404;
+  if (!played || played.seconds < minimumSeconds) return 403;
+  const data = { ...input, playedSeconds: played.seconds, changedAt: revision(now, prior) };
+  const result = await tx.playerReview.upsert({
+    where,
+    update: data,
+    select: { id: true },
+    create: { ...data, userId, gameId, madeAt: now, fromPlaytest: played.playtestOnly },
+  });
+  // Words that were taken out are a change too: an answer about them is thrown away. Stars alone need no look.
+  if (input.words || prior?.words)
+    await wantLook(tx, looker, { kind: "review", thingId: result.id, personId: userId, at: now });
+  return { result };
+}
+
+/** Changes something on a review that is there: a vote, the maker's answer, a report, or a person's decision on one. */
+async function onPost(turn: Turn, change: Exclude<ReviewChange, { kind: "review" }>, muted: string[]): Promise<Effect> {
+  const found = await lockReview(turn, change, muted);
+  if (!found) return 404;
+  if (change.kind === "helpful") return vote(turn, found, change);
+  if (change.kind === "answer") return answerIt(turn, found, change);
+  const { review, visibleAnswer } = found,
+    post = change.post === "answer" ? visibleAnswer : review;
+  if (!post) return 404;
+  return change.kind === "report-review" ? report(turn, post, change) : moderate(turn, found, post, change);
+}
+
+/** Locks the review a change is about, and answers it as it is then. Nothing when this person can't reach it. */
+async function lockReview({ tx, viewer }: Turn, change: Exclude<ReviewChange, { kind: "review" }>, muted: string[]) {
+  const { userId } = viewer,
     { reviewId } = change;
-  if (change.kind === "moderate-review" && !(await staff(tx, userId))) return 404;
+  if (change.kind === "moderate-review" && !(await staff(tx, userId))) return null;
   const held = change.kind === "moderate-review" ? await holdPeople(tx, change.post, reviewId) : undefined;
   await tx.$queryRaw`SELECT id FROM "PlayerReview" WHERE id = ${reviewId} FOR UPDATE`;
   const review = await tx.playerReview.findFirst({
@@ -157,95 +178,93 @@ async function onPost(
       answer: { select: { userId: true, changedAt: true, hiddenAt: true, user: { select: { status: true } } } },
     },
   });
-  if (!review) return 404;
-  if (change.kind === "helpful") {
-    if (review.userId === userId) return 403;
-    const key = { reviewId, userId };
-    const data = { helpful: change.vote === "yes", votedAt: now };
-    if (change.vote === null) await tx.reviewVote.deleteMany({ where: key });
-    else await tx.reviewVote.upsert({ where: { reviewId_userId: key }, create: { ...key, ...data }, update: data });
-    const counts = await tx.reviewVote.groupBy({ by: ["helpful"], where: { reviewId, ...active }, _count: true });
-    const yes = counts.find(row => row.helpful)?._count ?? 0,
-      no = counts.find(row => !row.helpful)?._count ?? 0;
-    await tx.playerReview.update({ where: { id: reviewId }, data: { yesCount: yes, noCount: no } });
-    return { result: { yes, no, voted: change.vote !== null } };
-  }
-  const answer = review.answer;
-  const visibleAnswer = answer && !answer.hiddenAt && answer.user.status === "active" ? answer : null;
-  if (change.kind === "answer") {
-    if (review.game.slug !== change.game || review.game.makerUserId !== userId || (answer && !visibleAnswer))
-      return 404;
-    // The answer is the maker's. One from before the game moved into a studio becomes the studio's once it changes it.
-    const data = { words: change.words, changedAt: revision(now, answer) };
-    await tx.reviewAnswer.upsert({
-      where: { reviewId },
-      create: { ...data, reviewId, userId, madeAt: now },
-      update: { ...data, userId },
-    });
-    await wantLook(tx, looker, { kind: "answer", thingId: reviewId, personId: userId, at: now });
-    return { result: { id: reviewId } };
-  }
-  const onAnswer = change.post === "answer";
-  const post = onAnswer ? visibleAnswer : review;
-  if (!post) return 404;
-  if (change.kind === "report-review") {
-    if (post.userId === userId) return 403;
-    const key = { userId, reviewId, onAnswer };
-    const data = { ...change.report, changedAt: now };
-    if (!change.report) await tx.reviewReport.deleteMany({ where: key });
-    else
-      await tx.reviewReport.upsert({
-        where: { userId_reviewId_onAnswer: key },
-        select: { id: true },
-        create: { ...key, ...change.report, madeAt: now, changedAt: now },
-        update: data,
-      });
-    return { result: { reported: !!change.report } };
-  }
-  const { decision, by } = change;
-  const whose = await whoseReview(change.post, reviewId, tx),
-    press = await decided(tx, by, whose);
-  if (!press) return 404;
-  if (post.changedAt.toISOString() !== decision.version || reportedSince(held, whose)) return 409;
-  const hidden = decision.action === "take-down",
-    reported = await tx.reviewReport.count({ where: { reviewId, onAnswer, ...active } });
-  // Our AI can ask about a post that nobody reported.
-  if (
-    !(await closeFlag(
-      tx,
-      { kind: change.post, thingId: reviewId, changedAt: post.changedAt },
-      hidden ? "taken_down" : "left_up",
-      userId,
-      now,
-    )) &&
-    !reported
-  )
-    return 404;
-  if (hidden) {
-    const data = { hiddenAt: now, hiddenById: userId, hiddenReason: decision.reason };
-    if (onAnswer) await tx.reviewAnswer.update({ where: { reviewId }, data });
-    else await tx.playerReview.update({ where: { id: reviewId }, data });
-    await tell(tx, { userId: post.userId, kind: "message_taken_down", reason: decision.reason, at: now });
-  }
-  const count = await closeReports(
-    tx,
-    change.post,
-    reviewId,
-    hidden,
-    { review: review.userId, answer: answer?.userId },
-    now,
-  );
-  await appendRecord(tx, {
-    actor: "person",
-    ...press,
-    at: now,
-    action: hidden ? "report.post.take_down" : "report.post.leave_up",
-    room: reported ? "reports" : "held",
-    subjectKind: change.post,
-    subjectId: reviewId,
-    detail: { reports: count, ...(decision.reason && { reason: decision.reason }) },
+  if (!review) return null;
+  const { answer } = review;
+  return {
+    review,
+    held,
+    visibleAnswer: answer && !answer.hiddenAt && answer.user.status === "active" ? answer : null,
+  };
+}
+type Found = NonNullable<Awaited<ReturnType<typeof lockReview>>>;
+/** A review or its answer, whichever a change is about. */
+type Target = Pick<Found["review"], "userId" | "changedAt">;
+
+async function vote(
+  { tx, viewer: { userId }, now }: Turn,
+  { review }: Found,
+  { reviewId, vote }: Of<"helpful">,
+): Promise<Effect> {
+  if (review.userId === userId) return 403;
+  const key = { reviewId, userId };
+  const data = { helpful: vote === "yes", votedAt: now };
+  if (vote === null) await tx.reviewVote.deleteMany({ where: key });
+  else await tx.reviewVote.upsert({ where: { reviewId_userId: key }, create: { ...key, ...data }, update: data });
+  const counts = await tx.reviewVote.groupBy({ by: ["helpful"], where: { reviewId, ...active }, _count: true });
+  const yes = counts.find(row => row.helpful)?._count ?? 0,
+    no = counts.find(row => !row.helpful)?._count ?? 0;
+  await tx.playerReview.update({ where: { id: reviewId }, data: { yesCount: yes, noCount: no } });
+  return { result: { yes, no, voted: vote !== null } };
+}
+
+async function answerIt(
+  { tx, viewer: { userId }, now, looker }: Turn,
+  { review, visibleAnswer }: Found,
+  { reviewId, game, words }: Of<"answer">,
+): Promise<Effect> {
+  const { answer } = review;
+  if (review.game.slug !== game || review.game.makerUserId !== userId || (answer && !visibleAnswer)) return 404;
+  // The answer is the maker's. One from before the game moved into a studio becomes the studio's once it changes it.
+  const data = { words, changedAt: revision(now, answer) };
+  await tx.reviewAnswer.upsert({
+    where: { reviewId },
+    create: { ...data, reviewId, userId, madeAt: now },
+    update: { ...data, userId },
   });
-  return { result: { hidden } };
+  await wantLook(tx, looker, { kind: "answer", thingId: reviewId, personId: userId, at: now });
+  return { result: { id: reviewId } };
+}
+
+async function report(
+  { tx, viewer: { userId }, now }: Turn,
+  target: Target,
+  { reviewId, post, report }: Of<"report-review">,
+): Promise<Effect> {
+  if (target.userId === userId) return 403;
+  const key = { userId, reviewId, onAnswer: post === "answer" };
+  if (!report) await tx.reviewReport.deleteMany({ where: key });
+  else
+    await tx.reviewReport.upsert({
+      where: { userId_reviewId_onAnswer: key },
+      select: { id: true },
+      create: { ...key, ...report, madeAt: now, changedAt: now },
+      update: { ...report, changedAt: now },
+    });
+  return { result: { reported: !!report } };
+}
+
+async function moderate(
+  { tx, now }: Turn,
+  { review, held }: Found,
+  { userId, changedAt }: Target,
+  { reviewId, post, decision, by }: Of<"moderate-review">,
+): Promise<Effect> {
+  const onAnswer = post === "answer",
+    writers = { review: review.userId, answer: review.answer?.userId };
+  return decideReported(tx, {
+    by,
+    decision,
+    at: now,
+    post: { kind: post, thingId: reviewId, userId, changedAt },
+    held,
+    whose: await whoseReview(post, reviewId, tx),
+    reports: () => tx.reviewReport.count({ where: { reviewId, onAnswer, ...active } }),
+    hide: data =>
+      onAnswer
+        ? tx.reviewAnswer.update({ where: { reviewId }, data })
+        : tx.playerReview.update({ where: { id: reviewId }, data }),
+    close: down => closeReports(tx, post, reviewId, down, writers, now),
+  });
 }
 
 /** Holds everyone a decision on a review or its answer may tell, before the review is locked, and answers whose it was then. */

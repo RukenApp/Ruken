@@ -2,9 +2,9 @@ import type { RequestEvent } from "@sveltejs/kit";
 import type { Viewer } from "../../../features/accounts/accounts.ts";
 import { empty, fieldsOf } from "../../../features/actions/actions.ts";
 import { mayPress, studiosOpen } from "../../../features/studios/studios.ts";
+import { privately } from "../../../lib/server/from-here.ts";
 
-export const noStore = { "cache-control": "private, no-store" };
-type Said = { done: true } | { problem: string };
+export type Said = { done: true } | { problem: string };
 
 /**
  * One press about a studio's team, by whoever is signed in, whichever studio they work in. Until the owner's date there is no such address in
@@ -15,7 +15,7 @@ export async function pressed(
   press: (person: Viewer, fields: Record<string, unknown>) => Promise<Said | null> | null,
 ): Promise<Response> {
   const response = await answer();
-  response.headers.set("cache-control", noStore["cache-control"]);
+  response.headers.set("cache-control", privately["cache-control"]);
   return response;
 
   async function answer() {

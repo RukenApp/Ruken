@@ -8,7 +8,7 @@
   import Row from "../../lib/ui/Row.svelte";
   import SearchField from "../../lib/ui/SearchField.svelte";
   import Tile from "../../lib/ui/Tile.svelte";
-  import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
+  import { timedFetch } from "../../lib/machines/budget.ts";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
   import { send } from "../actions/actions.browser.ts";
@@ -40,8 +40,7 @@
     found = undefined;
     phase = "loading";
     try {
-      const response = await send("/api/staff/find", { method: "POST", body: { q } }, ((url, init) =>
-        fetch(url, { ...init, signal: AbortSignal.timeout(WAIT_BUDGET_MS) })) as typeof fetch);
+      const response = await send("/api/staff/find", { method: "POST", body: { q } }, timedFetch);
       const answer = response.ok ? ((await response.json()) as Found) : undefined;
       // A later search, or an emptied box, has taken over.
       if (mine !== turn) return;

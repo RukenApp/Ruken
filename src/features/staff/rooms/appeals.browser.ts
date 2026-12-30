@@ -1,7 +1,5 @@
 import type { LookKind } from "../../actions/actions.browser.ts";
 
-export { default as Appeals } from "../Appeals.svelte";
-
 /** The longest why of a second look. It goes in the record. */
 export const LOOK_WHY_LONGEST = 500;
 /** Where the asks to look again are. Reports and Safety link here. */

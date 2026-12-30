@@ -33,6 +33,7 @@
   import SoundCue from "./SoundCue.svelte";
   import { sound } from "./sound.ts";
   import { append, emptyList, type FirstPage } from "./item-list.ts";
+  import { keyOf, leavesTab, pressOf } from "./presses.ts";
   import { destination, playPath, rememberPress, takePress } from "./share.ts";
   import { TABS, stepOfWheel, stepOfSwipe, tabFrom, onBrowserEdge, WHEEL_STILL, type TabKey } from "./tabs.ts";
   import type { FeedClip, FeedPage } from "./service.ts";
@@ -309,57 +310,50 @@
   }
   function press(kind: string, replay = false) {
     if (item?.post && !extra) return;
-    // A mark on the clip leaves a tab on its way alone. Anything else opens something that tab would take away.
-    if (!signedIn || !["like", "save", "repost", "follow", "wishlist", "remove"].includes(kind)) stay();
-    if (kind === "studio") return void go(resolve("/studio"));
-    if (kind === "inbox" && signedIn) {
-      void go(resolve("/inbox"));
-      return;
-    }
-    if (kind === "you" && signedIn) {
-      void go(resolve("/me"));
-      return;
-    }
-    if (kind === "game") return openGame();
-    if (!share && !taste && !watching)
-      opener =
-        document.activeElement instanceof HTMLElement && document.activeElement.closest("button")
-          ? document.activeElement
-          : lastButton;
-    if (kind === "watch") {
+    if (!leavesTab(kind, signedIn)) stay();
+    const does = pressOf(kind, { signedIn, item, turn: !!turn });
+    if (typeof does === "object" && "go" in does) return void go(resolve(does.go));
+    if (does === "game") return openGame();
+    if (!share && !taste && !watching) opener = pressedButton();
+    if (does === "watch") {
       watching = true;
       return;
     }
     if (kind !== "follow" || !signedIn) watching = false;
-    if (kind === "share" || (kind === "send" && signedIn)) {
-      share = true;
+    share = does === "share";
+    if (share) return;
+    if (does === "more") {
+      taste = true;
       return;
     }
-    share = false;
-    if (item && signedIn) {
-      if (turn && kind === "remove") return remove(item.slug);
-      if (kind === "more") {
-        taste = true;
-        return;
-      }
-      if (kind === "like" || kind === "save" || kind === "repost" || kind === "follow" || kind === "wishlist")
-        return actions.tap(item, kind, replay, item.post ? extra?.mark : undefined);
-    }
-    if (kind === "play" && item && (!item.soon || item.earlyPlay)) {
-      events.play(item.id);
-      if (item.post) extra?.count(item.post.id, true);
-      if (signedIn) {
-        const box = document.querySelector("[data-current=true] video")?.getBoundingClientRect();
-        const playFrom = box && { left: box.left, top: box.top, width: box.width, height: box.height };
-        void go(playPath(item.slug, item.post?.id, page.data.counts && !page.route.id?.startsWith("/feed")), {
-          state: { playFrom },
-        });
-        return;
-      }
-    }
+    if (item && does === "remove") return remove(item.slug);
+    if (item && typeof does === "object")
+      return actions.tap(item, does.mark, replay, item.post ? extra?.mark : undefined);
+    if (item && does === "play" && play(item)) return;
     sendingAfterSignIn = kind === "send";
+    askToSignIn(kind);
+  }
+  /** Keeps the press, which goes on once they are in. */
+  function askToSignIn(kind: string) {
     rememberPress(item?.slug ?? "", kind, page.url.pathname + page.url.search, item?.post?.id);
     if (guard.can("signedOut")) ask = guard.send("signedOut") === "askSignIn";
+  }
+  /** Where the focus goes back to when a card closes. */
+  const pressedButton = () =>
+    document.activeElement instanceof HTMLElement && document.activeElement.closest("button")
+      ? document.activeElement
+      : lastButton;
+  /** Counts a play, and opens the game for someone signed in. False when they have to sign in first. */
+  function play(clip: FeedClip) {
+    events.play(clip.id);
+    if (clip.post) extra?.count(clip.post.id, true);
+    if (!signedIn) return false;
+    const box = document.querySelector("[data-current=true] video")?.getBoundingClientRect();
+    const playFrom = box && { left: box.left, top: box.top, width: box.width, height: box.height };
+    void go(playPath(clip.slug, clip.post?.id, page.data.counts && !page.route.id?.startsWith("/feed")), {
+      state: { playFrom },
+    });
+    return true;
   }
   function close(keep = false) {
     if (guard.can("close")) guard.send("close");
@@ -433,44 +427,44 @@
     step(result.step);
   }
   function key(event: KeyboardEvent) {
-    if (
-      covered ||
-      event.defaultPrevented ||
-      event.altKey ||
-      event.ctrlKey ||
-      event.metaKey ||
-      document.querySelector("dialog[open]")
-    )
-      return;
-    const key = event.key.toLowerCase();
+    const held = event.altKey || event.ctrlKey || event.metaKey;
+    if (covered || event.defaultPrevented || held || document.querySelector("dialog[open]")) return;
     const focus = document.activeElement;
-    if (focus?.closest("[role=tablist]") && event.isTrusted && key.startsWith("arrow")) return;
-    if (key === "arrowright" || key === "arrowleft") {
-      if (!event.isTrusted) return;
-      const buttons = [
-        ...document.querySelectorAll<HTMLElement>("main button,main a[href],header button,nav button"),
-      ].filter(b => b.offsetWidth && !b.closest("[inert], [role=tablist]"));
-      const from = buttons.indexOf(focus as HTMLElement);
-      const target =
-        from < 0
-          ? document.querySelector<HTMLElement>("main [data-pad-first]")
-          : buttons[(from + (key === "arrowright" ? 1 : -1) + buttons.length) % buttons.length];
-      target?.focus({ preventScroll: true });
-    } else if (tab !== "fresh" && !finite) return;
-    else if (key === "arrowdown" || key === "pagedown" || (key === " " && !focus?.closest("button"))) move(1);
-    else if (key === "arrowup" || key === "pageup") move(-1);
-    else if (key === "m") {
-      if (!event.repeat) toggle();
-    } else if (item && key === "r") {
-      if (!event.repeat) press("repost");
-    } else if (item && key === "i") {
-      if (!event.repeat) openGame();
-    } else if (item && key === "enter" && !focus?.closest("button, a")) {
+    const does = keyOf({
+      key: event.key.toLowerCase(),
+      isTrusted: event.isTrusted,
+      pages: tab === "fresh" || !!finite,
+      hasItem: !!item,
+      inTabs: !!focus?.closest("[role=tablist]"),
+      onButton: !!focus?.closest("button"),
+      onLink: !!focus?.closest("a"),
+    });
+    if (!does) return;
+    event.preventDefault();
+    if (does === "next") move(1);
+    else if (does === "back") move(-1);
+    else if (does === "focusNext") focusBeside(focus, 1);
+    else if (does === "focusBack") focusBeside(focus, -1);
+    else if (does === "play") {
       const button = document.querySelector<HTMLElement>(".info .play");
       button?.focus();
       if (!event.repeat) button?.click();
-    } else return;
-    event.preventDefault();
+    } else if (event.repeat) return;
+    else if (does === "sound") toggle();
+    else if (does === "repost") press("repost");
+    else openGame();
+  }
+  /** Goes to the button beside the one in focus, around the ends, or to the clip's main one. */
+  function focusBeside(focus: Element | null, by: 1 | -1) {
+    const buttons = [
+      ...document.querySelectorAll<HTMLElement>("main button,main a[href],header button,nav button"),
+    ].filter(b => b.offsetWidth && !b.closest("[inert], [role=tablist]"));
+    const from = buttons.indexOf(focus as HTMLElement);
+    const target =
+      from < 0
+        ? document.querySelector<HTMLElement>("main [data-pad-first]")
+        : buttons[(from + by + buttons.length) % buttons.length];
+    target?.focus({ preventScroll: true });
   }
   function move(by: number) {
     if (!document.activeElement?.closest(".info,.rail")) {

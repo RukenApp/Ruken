@@ -1,8 +1,8 @@
 import type { RequestHandler } from "./$types";
-import { lookFor, noStore, staffPress } from "../../../../features/staff/staff.ts";
+import { lookFor, staffPress } from "../../../../features/staff/staff.ts";
+import { fromHerePrivately } from "../../../../lib/server/from-here.ts";
 
 // A POST, so what was typed is in no address.
-export const POST: RequestHandler = ({ request, url, locals, params }) => {
-  if (request.headers.get("origin") !== url.origin) return new Response(null, { status: 403, headers: noStore });
+export const POST: RequestHandler = fromHerePrivately(({ request, locals, params }) => {
   return staffPress({ request, locals, params }, "look_up", lookFor);
-};
+});

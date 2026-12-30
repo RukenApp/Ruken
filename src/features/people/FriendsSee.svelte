@@ -7,7 +7,8 @@
   import FieldError from "../../lib/ui/FieldError.svelte";
   import HintRow from "../../lib/ui/HintRow.svelte";
   import { startCommand } from "../../lib/machines/command.ts";
-  import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
+  import { timedFetch } from "../../lib/machines/budget.ts";
+  import { send } from "../../lib/send.ts";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickPeopleWords } from "../../lib/words/people/index.ts";
   import type { FriendsProps } from "./people.browser.ts";
@@ -34,12 +35,7 @@
     const previous = commands[key];
     if (previous?.machine.state === "failed") return previous.retry();
     const command = startCommand(async id => {
-      const response = await fetch("/api/people/friends-see", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json", "Idempotency-Key": id },
-        body: JSON.stringify({ [key]: on }),
-        signal: AbortSignal.timeout(WAIT_BUDGET_MS),
-      });
+      const response = await send("/api/people/friends-see", { method: "PUT", id, body: { [key]: on } }, timedFetch);
       return response.ok && (await response.json()).on === on;
     });
     commands[key] = command;

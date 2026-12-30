@@ -165,6 +165,30 @@ async function isUnderWay(db: LedgerTx, userId: string): Promise<boolean> {
   );
 }
 
+type State = Awaited<ReturnType<typeof stateBy>>;
+
+/** What somebody has to do before their last pay can go, or null. A check that passes doesn't help someone whose tax form isn't done. */
+function firstTodo(state: State, { check = "none", tax }: { check?: string; tax?: string }) {
+  if (state === "no-way" || state === "bank-no") return "none";
+  if (state === "confirm") return state;
+  if (state === "tax" || (state === "checking" && tax !== "done")) return "tax";
+  return state === "check-no" && check === "none" ? "check" : null;
+}
+
+/** How their last pay goes, or what keeps it. While they are suspended there is nothing they can do first. */
+function wayOf(
+  state: State,
+  { payable, onHold, ...person }: { payable: boolean; onHold: boolean; check?: string; tax?: string },
+  saved: LastPay["way"],
+): LastPay["way"] {
+  if (state === "under-18") return "young";
+  const first = firstTodo(state, person);
+  if (!payable || (first && onHold)) return "cant";
+  if (first) return first;
+  if (state === "checking") return state;
+  return state === "ready" || state === "next-time" ? saved : "cant";
+}
+
 /** What the delete card says about someone's last pay. Null is today's card: money is off, or nothing is owed, on its way or still to come, and no month needs them. */
 export async function lastPayOf(
   on: boolean,
@@ -204,35 +228,12 @@ export async function lastPayOf(
   const saved = ways.find(way => !unconfirmed(way));
   // Money that is held, and money that only pays back what they owe or lost, may never be theirs. So the card promises neither. More that comes may still be, after a loss too.
   const payable = free > lost || (free >= 0n && coming);
-  // A check that passes doesn't help someone whose tax form isn't done.
-  const first =
-    state === "no-way" || state === "bank-no"
-      ? "none"
-      : state === "confirm"
-        ? state
-        : state === "tax" || (state === "checking" && person?.tax !== "done")
-          ? "tax"
-          : state === "check-no" && (person?.check ?? "none") === "none"
-            ? "check"
-            : null;
   return {
     cents: free > 0n && !lost ? Number(free) : null,
     sharers: !!split?.shares.some(share => share.userId !== userId),
     // The purge's own reasons to say no.
     late: stays || (!NEVER.includes(state) && (free + held > 0n || coming)),
-    // While they are suspended there is nothing they can do first.
-    way: none
-      ? "nothing"
-      : state === "under-18"
-        ? "young"
-        : !payable || (first && onHold)
-          ? "cant"
-          : (first ??
-            (state === "checking"
-              ? state
-              : state === "ready" || state === "next-time"
-                ? (saved?.kind ?? "none")
-                : "cant")),
+    way: none ? "nothing" : wayOf(state, { payable, onHold, ...person }, saved?.kind ?? "none"),
   };
 }
 

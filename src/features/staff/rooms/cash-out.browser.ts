@@ -1,9 +1,9 @@
+import { fetchWithin } from "../../../lib/machines/budget.ts";
+import { answerTo, MONEY_WAIT_MS } from "../answer.ts";
 import type { StaffWords } from "../../../lib/words/staff/index.ts";
 import { send } from "../send.ts";
-import { MONEY_WAIT_MS, type CashOutAsk, type CodeProblem, type Place, type WayAsk } from "./asks.browser.ts";
+import type { CashOutAsk, CodeProblem, Place, WayAsk } from "./asks.browser.ts";
 import type { LostPay } from "./lost-pay.browser.ts";
-
-export { default as CashOut } from "../money/CashOut.svelte";
 
 /** A cash-out that somebody said yes to. In cents. */
 export interface PastCashOut {
@@ -89,21 +89,13 @@ const PRESSES = {
 export async function pressCashOut(
   what: keyof typeof PRESSES,
   body: object,
-  { shell, failed }: StaffWords,
+  words: StaffWords,
   id = "",
 ): Promise<{ now?: CashOutAnswer; view?: CashOutView; says?: string; code?: CodeProblem; late?: true }> {
   const [method, path, wait] = PRESSES[what];
-  try {
-    const response = await send("/api/staff/money/" + path + (id && "/" + id), { method, body }, ((url, init) =>
-      fetch(url, { ...init, signal: AbortSignal.timeout(wait) })) as typeof fetch);
-    if (response.ok) return { now: (await response.json()) as CashOutAnswer };
-    if (response.status === 409)
-      return (await response.json()) as { view?: CashOutView; says?: string; code?: CodeProblem };
-    const { status } = response;
-    return status >= 500
-      ? { says: failed, late: true }
-      : { says: status === 429 ? shell.limited : status === 404 ? shell.changed : shell.nogo };
-  } catch {
-    return { says: failed, late: true };
-  }
+  const { yes, no } = await answerTo<CashOutAnswer, { view?: CashOutView; says?: string; code?: CodeProblem }>(
+    send("/api/staff/money/" + path + (id && "/" + id), { method, body }, fetchWithin(wait)),
+    words,
+  );
+  return no ?? { now: yes };
 }

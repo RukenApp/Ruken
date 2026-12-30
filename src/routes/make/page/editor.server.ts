@@ -3,6 +3,7 @@ import { lookSoon } from "../../../features/looks/looks.ts";
 import { pageEditor, type EditorProblem } from "../../../features/profiles/profiles.ts";
 import { languageOfRequest } from "../../../features/shell/languages.ts";
 import { pickProfileWords } from "../../../lib/words/profiles/index.ts";
+import { needsFromHere } from "../../../lib/server/from-here.ts";
 
 export function owner({ locals, url, request, cookies }: RequestEvent) {
   if (!locals.viewer) redirect(303, "/sign-in?next=" + encodeURIComponent(url.pathname));
@@ -15,7 +16,7 @@ export function owner({ locals, url, request, cookies }: RequestEvent) {
 }
 
 export async function submission(event: RequestEvent) {
-  if (event.request.headers.get("origin") !== event.url.origin) error(403);
+  needsFromHere(event);
   const editor = owner(event);
   const form = await event.request.formData();
   const text = (field: string) => {

@@ -1,8 +1,10 @@
+import { fetchWithin } from "../../../lib/machines/budget.ts";
+import { answerTo, MONEY_WAIT_MS } from "../answer.ts";
 import type { MoneyDeskWords } from "../../../lib/words/moneydesk/index.ts";
 import type { StaffWords } from "../../../lib/words/staff/index.ts";
 import { send } from "../send.ts";
 import type { Searched } from "../../money/money.browser.ts";
-import { MONEY_WAIT_MS, type CodeProblem, type CoinflowSays, type SaidAsk } from "./asks.browser.ts";
+import type { CodeProblem, CoinflowSays, SaidAsk } from "./asks.browser.ts";
 
 /** One payout that somebody asks Coinflow about. In cents. */
 export interface LostPay extends Searched {
@@ -43,19 +45,11 @@ export const againstSaid = (
 export async function sendPayout(
   id: string,
   body: object,
-  { shell, failed }: StaffWords,
+  words: StaffWords,
 ): Promise<{ now?: PayoutAnswer; pay?: LostPay | null; says?: string; code?: CodeProblem; late?: true }> {
-  try {
-    const response = await send("/api/staff/money/payouts/" + id, { method: "PUT", body }, ((url, init) =>
-      fetch(url, { ...init, signal: AbortSignal.timeout(MONEY_WAIT_MS) })) as typeof fetch);
-    if (response.ok) return { now: (await response.json()) as PayoutAnswer };
-    if (response.status === 409)
-      return (await response.json()) as { pay?: LostPay | null; says?: string; code?: CodeProblem };
-    const { status } = response;
-    return status >= 500
-      ? { says: failed, late: true }
-      : { says: status === 429 ? shell.limited : status === 404 ? shell.changed : shell.nogo };
-  } catch {
-    return { says: failed, late: true };
-  }
+  const { yes, no } = await answerTo<PayoutAnswer, { pay?: LostPay | null; says?: string; code?: CodeProblem }>(
+    send("/api/staff/money/payouts/" + id, { method: "PUT", body }, fetchWithin(MONEY_WAIT_MS)),
+    words,
+  );
+  return no ?? { now: yes };
 }

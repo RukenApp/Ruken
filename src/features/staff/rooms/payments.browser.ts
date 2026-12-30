@@ -1,11 +1,9 @@
-import { WAIT_BUDGET_MS } from "../../../lib/machines/budget.ts";
+import { timedFetch } from "../../../lib/machines/budget.ts";
 import type { StaffWords } from "../../../lib/words/staff/index.ts";
 import { send } from "../../actions/actions.browser.ts";
 import type { DisputeState } from "./disputes.browser.ts";
 import type { Why } from "./find.browser.ts";
 import type { Whose } from "./plays.browser.ts";
-
-export { default as PaymentPage } from "../money/PaymentPage.svelte";
 
 /** One payment, in cents. */
 export interface PaymentView {
@@ -43,10 +41,7 @@ export async function whoPaidIt(
   { shell, failed }: StaffWords,
 ): Promise<Whose | { says: string }> {
   try {
-    const response = await send("/api/staff/money/payments/" + payment, { method: "POST", body: { why } }, ((
-      url,
-      init,
-    ) => fetch(url, { ...init, signal: AbortSignal.timeout(WAIT_BUDGET_MS) })) as typeof fetch);
+    const response = await send("/api/staff/money/payments/" + payment, { method: "POST", body: { why } }, timedFetch);
     if (response.ok) return (await response.json()) as Whose;
     return { says: response.status === 429 ? shell.limited : response.status === 404 ? shell.changed : failed };
   } catch {

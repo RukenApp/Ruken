@@ -3,8 +3,6 @@ import { pickCreatorDeskWords } from "../../../lib/words/creatordesk/index.ts";
 import type { StaffWords } from "../../../lib/words/staff/index.ts";
 import type { SwitchAsk } from "./asks.browser.ts";
 
-export { default as SetUp } from "../SetUp.svelte";
-
 /** Each thing Is everything working asks after. */
 export const SERVICES = ["site", "database", "decisions", "writer", "pictures", "links", "looks"] as const;
 /**

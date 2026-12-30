@@ -8,7 +8,7 @@ import { may } from "../jobs.ts";
 import { answerOnce, atWork, takeStanding } from "../repository.ts";
 import type { QuestionsView } from "./questions.browser.ts";
 import { refusal } from "./record.ts";
-import { only, typedIn } from "./safety.ts";
+import { only, typedIn } from "./fields.ts";
 import type { Access, PressRun } from "./shell.ts";
 
 const { questions: w } = pickMoneyDeskWords("en"),

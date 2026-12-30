@@ -2,9 +2,6 @@ import type { RoomLine } from "../record-lines.ts";
 import type { PostKind } from "../views.ts";
 import type { PersonView } from "./people.browser.ts";
 
-export { default as FirstWeek } from "../FirstWeek.svelte";
-export { default as Practice } from "../Practice.svelte";
-
 export const PRACTICE_CALLS = { game: ["accept", "send_back"], post: ["leave", "take_down"] } as const;
 export type PracticeCall = (typeof PRACTICE_CALLS)[keyof typeof PRACTICE_CALLS][number];
 

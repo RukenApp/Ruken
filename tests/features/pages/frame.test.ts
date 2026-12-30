@@ -12,7 +12,9 @@ import { load } from "../../../src/routes/(public)/+layout.server.ts";
 
 it("says a person looks at every game for as long as ruken.io's AI is off", () => {
   const [, live] =
-    /\bai: production\s*\?\s*\{ decisions: (\w+)\(/.exec(readFileSync("src/lib/server/root.ts", "utf8")) ?? [];
+    /\nfunction livePorts\([^]*?\n {4}ai: \{ decisions: (\w+)\([^]*?\n\}\n/.exec(
+      readFileSync("src/lib/server/root.ts", "utf8"),
+    ) ?? [];
   expect(live, "root.ts names ruken.io's AI").toBeString();
   expect(aiLooksFirst).toBe(live !== "createOffDecisions");
 });

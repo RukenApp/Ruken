@@ -1,13 +1,12 @@
 import type { RequestHandler } from "./$types";
 import { newGamesOpen } from "../../../../new-games.server.ts";
-import { makerRequest, noStore } from "../../maker.server.ts";
+import { makerRequest } from "../../maker.server.ts";
+import { signedIn } from "../../../../../../lib/server/from-here.ts";
 
-export const POST: RequestHandler = async ({ request, url, locals, params }) => {
-  if (request.headers.get("origin") !== url.origin) return new Response(null, { status: 403, headers: noStore });
-  if (!locals.viewer) return new Response(null, { status: 401, headers: noStore });
+export const POST: RequestHandler = signedIn(async ({ request, locals, params }) => {
   return makerRequest(
     params.game,
     locals,
     async (games, game) => (await games.saveLook(game, request, locals.root.files, newGamesOpen)) && { unsent: true },
   );
-};
+});

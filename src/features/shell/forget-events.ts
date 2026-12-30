@@ -1,4 +1,4 @@
-import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
+import { timedFetch } from "../../lib/machines/budget.ts";
 
 /** How it went. With `sign-in`, whoever this page was opened for isn't signed in any more. */
 export type Forgot = "gone" | "sign-in" | "failed";
@@ -26,10 +26,9 @@ export async function forgetEvents(whose: Whose, said = Date.now()): Promise<For
   stored(storage => storage.setItem(owed(whose), String(said)));
   try {
     // It goes on when the page closes. It says how long ago the no was, because this device's clock can be wrong.
-    const { status } = await fetch("/api/me/events", {
+    const { status } = await timedFetch("/api/me/events", {
       method: "DELETE",
       keepalive: true,
-      signal: AbortSignal.timeout(WAIT_BUDGET_MS),
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ whose, ago: Date.now() - said }),
     });

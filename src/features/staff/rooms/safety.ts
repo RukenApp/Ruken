@@ -27,20 +27,8 @@ import {
 } from "../repository.ts";
 import { moneyOn } from "../../money/money.ts";
 import { ASK_WHY_LONGEST, type CodeProblem } from "./asks.browser.ts";
-import {
-  askerGone,
-  banAsks,
-  checkBan,
-  endsWithAsker,
-  isCodeProblem,
-  kindOf,
-  KINDS,
-  noCode,
-  seatOf,
-  typedCode,
-  yesTo,
-} from "./asks.ts";
-import { listIn } from "./payday.ts";
+import { askerGone, banAsks, checkBan, endsWithAsker, kindOf, KINDS, seatOf, yesTo } from "./asks.ts";
+import { isCodeProblem, noCode, typedCode } from "./codes.ts";
 import {
   LIFT_WHY_LONGEST,
   STRIKE_NOTE_LONGEST,
@@ -54,6 +42,7 @@ import {
 import { pressOf } from "./record.ts";
 import { refundRoom } from "./refunds.ts";
 import type { Access, PressRun } from "./shell.ts";
+import { listIn, only, typedIn } from "./fields.ts";
 
 const { shell: words, account, standing: w, secondYes } = pickStaffWords("en");
 const refusals: Record<Exclude<StandingRefusal, "missing">, string> = {
@@ -93,15 +82,8 @@ export async function standingOf(access: Pick<Access, "staff" | "userId">, id: s
     })),
   };
 }
-
-/** Words that were typed, or null for anything Postgres can't keep or that is longer than its box. */
-export const typedIn = (value: unknown, longest: number) =>
-  typeof value === "string" && !value.includes("\0") && value.trim().length <= longest ? value.trim() : null;
 /** More than can run at once. */
 const MOST_HOLDS = 20;
-/** Whether a body has these fields and no other. */
-export const only = (fields: Record<string, unknown>, ...names: string[]) =>
-  Object.keys(fields).length === names.length && names.every(name => Object.hasOwn(fields, name));
 
 /** What was pressed, or null when it is not one of the three. Only a strike and a suspension have a reason from the list. */
 function readPress(fields: Record<string, unknown>) {
@@ -267,6 +249,25 @@ export const askForGood: PressRun = async (access, fields) => {
   );
 };
 
+/** Reads the answer to an ask, or null when it isn't one: a no has its why, and a yes about money the six numbers and the list that was seen. */
+function answerIn(
+  fields: Parameters<PressRun>[1],
+  money: (typeof KINDS)[keyof typeof KINDS]["money"],
+  root: App.Locals["root"],
+) {
+  const { do: act } = fields;
+  if (act === "take-back") return only(fields, "do") ? { act } : null;
+  if (act === "no") {
+    const why = typedIn(fields.why, ASK_WHY_LONGEST);
+    return why && only(fields, "do", "why") ? { act, why } : null;
+  }
+  if (act !== "yes") return null;
+  const code = money?.code ? typedCode(fields.code, root) : undefined,
+    saw = money?.list ? listIn(fields.list) : undefined;
+  if (code === null || saw === null) return null;
+  return only(fields, "do", ...(money?.code ? ["code"] : []), ...(saw ? ["list"] : [])) ? { act, code, saw } : null;
+}
+
 /** Answers an ask, or takes one's own back. Any kind is answered here, and `KINDS` says who may and what a yes does. */
 export const answerAsk: PressRun = async (access, fields, { params, locals }) => {
   const { staff, userId } = access,
@@ -276,19 +277,9 @@ export const answerAsk: PressRun = async (access, fields, { params, locals }) =>
   const kind = KINDS[name],
     can = (power: typeof kind.ask) => may(staff.job, staff.ticks, power);
   if ((!can(kind.ask) && !can(kind.yes)) || (kind.money && !moneyOn(locals.root))) return empty(404);
-  const { do: act } = fields,
-    numbers = act === "yes" && !!kind.money?.code,
-    code = numbers ? typedCode(fields.code, locals.root) : undefined,
-    why = act === "no" ? typedIn(fields.why, ASK_WHY_LONGEST) : undefined;
-  const saw = act === "yes" && kind.money?.list ? listIn(fields.list) : undefined;
-  if (
-    (act !== "yes" && act !== "no" && act !== "take-back") ||
-    !only(fields, "do", ...(act === "no" ? ["why"] : []), ...(numbers ? ["code"] : []), ...(saw ? ["list"] : [])) ||
-    (act === "no" && !why) ||
-    code === null ||
-    saw === null
-  )
-    return empty(400);
+  const typed = answerIn(fields, kind.money, locals.root);
+  if (!typed) return empty(400);
+  const { act, why, code, saw } = typed;
   if (!(await takeStanding(userId)).allowed) throw new GameError(words.limited, 429);
   const { room } = kind,
     by = { staff, press: { ...pressOf(access), why: why ?? undefined } };

@@ -2,9 +2,9 @@ import type { RequestHandler } from "./$types";
 import { empty, fieldsOf, noStore } from "../../../../../features/actions/actions.ts";
 import { lockReportedPost } from "../../../../../features/childsafety/childsafety.ts";
 import { deletePost, gate, SAYS_MOST, sendClip } from "../../../../../features/creators/creators.ts";
+import { fromHere } from "../../../../../lib/server/from-here.ts";
 
-export const PUT: RequestHandler = async ({ request, url, locals, params }) => {
-  if (request.headers.get("origin") !== url.origin) return new Response(null, { status: 403, headers: noStore });
+export const PUT: RequestHandler = fromHere(async ({ request, locals, params }) => {
   if (!gate(locals.root, "/api/creators/posts/[post=id]")) return empty(404);
   if (!locals.viewer) return empty(401);
   const body = await fieldsOf(request);
@@ -20,15 +20,14 @@ export const PUT: RequestHandler = async ({ request, url, locals, params }) => {
   const result = await sendClip(locals.root, locals.viewer, params.post, { says, send: body.send === true });
   if (typeof result !== "string") return Response.json(result, { status: 409, headers: noStore });
   return empty(result === "missing" ? 404 : result === "changed" ? 409 : 204);
-};
+});
 
 /**
  * A creator can delete their clip even with uploads shut. An open child report makes
  * `lockReportedPost` keep it for the Owner and record the creator's request to delete it.
  */
-export const DELETE: RequestHandler = async ({ request, url, locals, params }) => {
-  if (request.headers.get("origin") !== url.origin) return new Response(null, { status: 403, headers: noStore });
+export const DELETE: RequestHandler = fromHere(async ({ locals, params }) => {
   const { root, viewer } = locals;
   const removed = viewer && (await deletePost(root, viewer.userId, params.post, lockReportedPost));
   return new Response(null, { status: removed ? 204 : 404, headers: { "cache-control": "private, no-store" } });
-};
+});

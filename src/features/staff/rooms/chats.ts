@@ -20,7 +20,7 @@ import type { ChatListName, ChatRow, ChatsView, StaffChatView } from "./chats.br
 import { accountAddress } from "./find.browser.ts";
 import { GameError } from "../../games/games.ts";
 import { refusal } from "./record.ts";
-import { only, typedIn } from "./safety.ts";
+import { only, typedIn } from "./fields.ts";
 import type { Access, PressRun } from "./shell.ts";
 
 const w = pickHelpDeskWords("en"),

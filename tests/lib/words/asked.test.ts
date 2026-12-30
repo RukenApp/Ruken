@@ -80,7 +80,7 @@ const ENGLISH = {
   "src/features/games/reports.ts": 1,
   "src/features/games/service.ts": 1,
   "src/features/helpchat/pages.ts": 3,
-  "src/features/profiles/repository.ts": 1,
+  "src/features/profiles/store/labels.ts": 1,
   "src/features/record/repository.ts": 1,
 };
 
@@ -123,6 +123,12 @@ function taken(source: string) {
     isWords = (one: ts.VariableDeclaration) => isCall(bare(one.initializer), /(?:^|\.)inAsked$/),
     names = new Set(values.filter(isWords).map(one => one.name.getText()));
   const early = (node: ts.Node): boolean => {
+    // Words are only the whole value of a name. Anything more reads them at once.
+    if (isCall(node, /(?:^|\.)inAsked$/)) return true;
+    // A function that is called where it is written runs at once.
+    const called = ts.isCallExpression(node) ? bare(node.expression) : undefined;
+    if (called && (ts.isArrowFunction(called) || ts.isFunctionExpression(called)))
+      return !!ts.forEachChild(called, early) || (node as ts.CallExpression).arguments.some(early);
     if (ts.isFunctionLike(node) || ts.isTypeNode(node)) return false;
     if (isCall(node, /(?:^|\.)pick\w*Words$/) && isCall(node.arguments[0], /(?:^|\.)asked$/)) return true;
     if (ts.isPropertyAccessExpression(node)) return early(node.expression);
@@ -138,9 +144,10 @@ function taken(source: string) {
         (!!node.propertyName && ts.isComputedPropertyName(node.propertyName) && early(node.propertyName)) ||
         fallsBack(node.name)
       : !ts.isIdentifier(node) && !!ts.forEachChild(node, fallsBack);
-  return values
-    .filter(one => fallsBack(one.name) || (!!one.initializer && early(one.initializer)))
-    .map(one => one.getText());
+  const atOnce = values.filter(
+    one => fallsBack(one.name) || (!!one.initializer && !isWords(one) && early(one.initializer)),
+  );
+  return [...atOnce, ...file.statements.filter(ts.isExpressionStatement).filter(early)].map(one => one.getText());
 }
 /** Words that are taken apart where they are made, which reads them at once. */
 const TAKEN_APART = /\{[^{}]*\}\s*=\s*inAsked\(/;
@@ -160,6 +167,11 @@ it("takes no word out before anyone asks, which would keep it in English for eve
     "const { [w.b]: a } = {};",
     "const A = { [w.b.c]: 1 };",
     "const A = { w };",
+    "const a = inAsked(pick).b;",
+    "const v = inAsked(pick) ?? other;",
+    "let v;\nv = inAsked(pick);",
+    "const a = (() => w.b)();",
+    "const a = (function () {\n  return w.b;\n})();",
     // The same, as Prettier lays out long ones.
     "const other = 1,\n  a = w.b;",
     "const a =\n  w.b;",
@@ -175,6 +187,8 @@ it("takes no word out before anyone asks, which would keep it in English for eve
     "const a = b.w;",
     "const A = { w: 1 };",
     "const { w: a } = b;",
+    "const v = inAsked(pick) as any;",
+    "const a = (() => 1)();",
   ])
     expect(taken(w + good), good).toEqual([]);
   expect("const { a, b } = inAsked(pick);").toMatch(TAKEN_APART);

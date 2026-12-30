@@ -51,52 +51,61 @@ export class DiditAgeVerifier implements AgeVerifier {
     const { webhookSecret, workflowId } = this.settings;
     if (!webhookSecret || !workflowId || !this.settings.apiKey) return { ok: false };
     const raw = Buffer.from(await request.arrayBuffer());
-    function matches(header: string, data: string | Buffer) {
-      const signature = request.headers.get(header) ?? "";
-      if (!/^[a-f\d]{64}$/i.test(signature)) return false;
-      const digest = createHmac("sha256", webhookSecret).update(data).digest();
-      return timingSafeEqual(digest, Buffer.from(signature, "hex"));
-    }
     try {
       const body = JSON.parse(raw.toString());
-      if (!matches("x-signature-v2", JSON.stringify(canonical(body))) && !matches("x-signature", raw))
-        return { ok: false };
-      const { session_id: sessionId, status, decision, timestamp } = body;
-      if (
-        body.environment !== "live" ||
-        body.session_kind === "business" ||
-        (request.headers.has("x-timestamp") && Number(request.headers.get("x-timestamp")) !== timestamp) ||
-        body.webhook_type !== "status.updated" ||
-        body.workflow_id !== workflowId ||
-        typeof sessionId !== "string" ||
-        !sessionId ||
-        !Number.isSafeInteger(timestamp) ||
-        Math.abs(timestamp * 1000 - this.clock.epochMs()) > 300_000
-      )
-        return { ok: false };
-      const ids = decision?.id_verifications ?? [];
-      const live = decision?.liveness_checks ?? [];
-      const tier = ids.length ? "id" : "face";
-      const banned = [decision, ...ids, ...live, ...(decision?.face_matches ?? [])].some(item =>
-        item?.warnings?.some(
-          (warning: { log_type?: string }) =>
-            warning.log_type === "FACE_IN_BLOCKLIST" || warning.log_type === "POSSIBLE_FACE_IN_BLOCKLIST",
-        ),
-      );
-      if (banned) return { ok: true, sessionId, tier, outcome: "banned_face" };
-      if (status === "In Review") return { ok: true, sessionId, tier, outcome: "borderline" };
-      if (["Declined", "Abandoned", "Expired", "Kyc Expired"].includes(status))
-        return { ok: true, sessionId, tier, outcome: "failed" };
-      if (status !== "Approved" || decision?.status !== "Approved") return { ok: false };
-      const face = live.at(-1);
-      const passed =
-        face?.status === "Approved" &&
-        (tier === "id"
-          ? ids.at(-1)?.status === "Approved" && Number.isInteger(ids.at(-1)?.age) && ids.at(-1).age >= 18
-          : typeof face.age_estimation === "number" && face.age_estimation >= 18);
-      return { ok: true, sessionId, tier, outcome: passed ? "passed" : "failed" };
+      if (!this.isSigned(request, raw, body) || !this.isOurs(request, body)) return { ok: false };
+      const checked = resultOf(body);
+      return checked ? { ok: true, sessionId: body.session_id, ...checked } : { ok: false };
     } catch {
       return { ok: false };
     }
   }
+
+  private isSigned(request: Request, raw: Buffer, body: unknown) {
+    const matches = (header: string, data: string | Buffer) => {
+      const signature = request.headers.get(header) ?? "";
+      if (!/^[a-f\d]{64}$/i.test(signature)) return false;
+      const digest = createHmac("sha256", this.settings.webhookSecret).update(data).digest();
+      return timingSafeEqual(digest, Buffer.from(signature, "hex"));
+    };
+    return matches("x-signature-v2", JSON.stringify(canonical(body))) || matches("x-signature", raw);
+  }
+
+  /** Whether it is about a person's age check on ruken.io, and from the last five minutes. */
+  private isOurs({ headers }: Request, { session_id: sessionId, timestamp, ...body }: Webhook) {
+    return (
+      body.environment === "live" &&
+      body.session_kind !== "business" &&
+      (!headers.has("x-timestamp") || Number(headers.get("x-timestamp")) === timestamp) &&
+      body.webhook_type === "status.updated" &&
+      body.workflow_id === this.settings.workflowId &&
+      typeof sessionId === "string" &&
+      !!sessionId &&
+      Number.isSafeInteger(timestamp) &&
+      Math.abs(timestamp * 1000 - this.clock.epochMs()) <= 300_000
+    );
+  }
 }
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- what they send, read field by field.
+type Webhook = any;
+
+const isBlocked = ({ log_type }: { log_type?: string }) =>
+  log_type === "FACE_IN_BLOCKLIST" || log_type === "POSSIBLE_FACE_IN_BLOCKLIST";
+
+/** What an age check came to, or null for news that says nothing yet. */
+function resultOf({ status, decision }: Webhook): Omit<AgeResult, "sessionId"> | null {
+  const ids = decision?.id_verifications ?? [],
+    live = decision?.liveness_checks ?? [],
+    tier = ids.length ? "id" : "face";
+  if ([decision, ...ids, ...live, ...(decision?.face_matches ?? [])].some(item => item?.warnings?.some(isBlocked)))
+    return { tier, outcome: "banned_face" };
+  if (status === "In Review") return { tier, outcome: "borderline" };
+  if (["Declined", "Abandoned", "Expired", "Kyc Expired"].includes(status)) return { tier, outcome: "failed" };
+  if (status !== "Approved" || decision?.status !== "Approved") return null;
+  const face = live.at(-1),
+    isAdult = ids.length ? isAdultById(ids.at(-1)) : isAdultByFace(face);
+  return { tier, outcome: face?.status === "Approved" && isAdult ? "passed" : "failed" };
+}
+const isAdultById = (id: Webhook) => id?.status === "Approved" && Number.isInteger(id.age) && id.age >= 18;
+const isAdultByFace = (face: Webhook) => typeof face?.age_estimation === "number" && face.age_estimation >= 18;

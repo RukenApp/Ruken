@@ -1,5 +1,6 @@
 import type { RequestHandler } from "@sveltejs/kit";
 import { accountsOf, outcomes } from "../../../../../features/accounts/accounts.ts";
+import { fromHere } from "../../../../../lib/server/from-here.ts";
 
 /** The only addresses it goes back to: a game, an extra somebody was buying, and a game to play, also from a post. */
 const BACK =
@@ -13,8 +14,7 @@ export const GET: RequestHandler = ({ locals }) => {
   });
 };
 
-export const POST: RequestHandler = async ({ locals, request, url }) => {
-  if (request.headers.get("origin") !== url.origin) return new Response(null, { status: 403 });
+export const POST: RequestHandler = fromHere(async ({ locals, request, url }) => {
   const { root, viewer } = locals;
   if (root.auth.production || viewer?.ageBand !== "adult") return new Response(null, { status: 404 });
   const value = (await request.formData()).get("result");
@@ -38,4 +38,4 @@ export const POST: RequestHandler = async ({ locals, request, url }) => {
   const next = url.searchParams.get("next");
   if (next && BACK.test(next)) return new Response(null, { status: 303, headers: { location: next } });
   return Response.json({ passed: outcome === "passed" });
-};
+});

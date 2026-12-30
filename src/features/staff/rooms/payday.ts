@@ -18,7 +18,6 @@ import {
   paydayRuns,
   payoutsOn,
   refusedBefore,
-  stopPayday,
   toMonth,
   agreedOn,
   bigPays,
@@ -36,23 +35,13 @@ import {
   type PaydayPerson,
   type PaydayRun,
 } from "../../money/money.ts";
-import { appendRecord, blot, namesOf, recordLines } from "../../record/record.ts";
+import { appendRecord, namesOf, recordLines } from "../../record/record.ts";
 import { forOthers, may, type Power } from "../jobs.ts";
-import {
-  aloneWith,
-  askAboutMoney,
-  atWork,
-  keepStop,
-  stillHere,
-  switches,
-  takeMonth,
-  yesOn,
-  type Ask,
-  type AskTx,
-} from "../repository.ts";
+import { aloneWith, askAboutMoney, atWork, keepStop, stillHere, switches, takeMonth, yesOn } from "../repository.ts";
 import { monthOf } from "../views.ts";
 import { ASK_WHY_LONGEST } from "./asks.browser.ts";
-import { isCodeProblem, noCode, paydayAsks, typedCode, yesTo } from "./asks.ts";
+import { isCodeProblem, noCode, typedCode } from "./codes.ts";
+import { paydayAsks, yesTo } from "./asks.ts";
 import { lostPays } from "./lost-pay.ts";
 import type {
   PaydayLookRow,
@@ -67,51 +56,12 @@ import type {
   StartAnswer,
 } from "./payday.browser.ts";
 import { pressOf, refusal } from "./record.ts";
-import { only, typedIn } from "./safety.ts";
+import { listIn, only, typedIn } from "./fields.ts";
 import type { Access, PressRun } from "./shell.ts";
+import { whyNoPayday } from "./payday-yes.ts";
 
 const { shell } = pickStaffWords("en"),
-  { payday: w, two } = pickMoneyDeskWords("en");
-/** Why a press about a payday was refused. */
-const saysOf = ({ problem }: PaydayRefused) =>
-  ({
-    off: w.wrong.coinflow,
-    down: w.wrong.coinflow,
-    "no-month": w.wrong.month,
-    already: w.wrong.open,
-    nobody: w.nobody,
-    old: w.wrong.old,
-    short: w.short,
-    over: two.moved,
-    own: w.mine,
-    changed: w.wrong.changed,
-  })[problem];
-/** Says why a yes to a payday doesn't count any more. */
-export function paydayOver(cause: unknown): never {
-  throw cause instanceof PaydayRefused ? new GameError(saysOf(cause), 409) : cause;
-}
-
-/** The list that someone's page showed them, or null when it isn't one. */
-export function listIn(typed: unknown): AgreedList | null {
-  if (!typed || typeof typed !== "object") return null;
-  const { count, cents, hash, ...rest } = typed as { [name in keyof SeenList]?: unknown };
-  return Number.isSafeInteger(count) &&
-    Number.isSafeInteger(cents) &&
-    typeof hash === "string" &&
-    /^[0-9a-f]{64}$/.test(hash) &&
-    !Object.keys(rest).length
-    ? { count: Number(count), totalCents: BigInt(Number(cents)), hash }
-    : null;
-}
-/** A no to the ask, or taking it back, ends its list too. */
-export async function dropPayday(tx: AskTx, { id }: Ask, by: string, why: string | null): Promise<void> {
-  await stopPayday(tx, { askId: id }, blot(why ?? w.tookBack, new Date(systemClock.epochMs())), by).catch(
-    (cause: unknown) => {
-      // Its list ended already, so only the ask was left.
-      if (!(cause instanceof PaydayRefused)) throw cause;
-    },
-  );
-}
+  { payday: w } = pickMoneyDeskWords("en");
 
 const GONE = ["sending", "sent", "paid", "returned"] as const;
 const went = ({ tally }: PaydayRun): Some => ({
@@ -256,6 +206,54 @@ async function lookRows(
 }
 const mayStart = (state: PaydayState) => state === "ready" || state === "short" || state === "stopped";
 
+const datesOf = (final: Awaited<ReturnType<typeof standing>>["final"], next: Month) =>
+  final ? { day: final.day, month: final.month, finalOn: final.on } : { day: null, month: next, finalOn: null };
+
+/** The list that was picked, or else the one there is now, and whether another can be started. */
+async function listFor(wanted: string | null, clock: Clock) {
+  const { final, next, runs, run, state } = await standing(clock),
+    picked = runs.find(({ id }) => id === wanted);
+  return picked
+    ? {
+        ...{ final, next, runs, run: picked, old: true, state: stateOf(picked), starts: false },
+        dates: { day: picked.day, month: picked.month, finalOn: null },
+      }
+    : { final, next, runs, run, old: false, state, starts: mayStart(state), dates: datesOf(final, next) };
+}
+
+/** The ask that a list waits on, with whether this person may answer it. */
+const askOn = async (access: Access, run: PaydayRun) =>
+  run.state === "asked" ? ((await paydayAsks(access)).find(({ day }) => day === run.day) ?? null) : null;
+
+/** Everyone that a list started now would pay, or null when it would pay nobody. */
+const comesNext = ({ list, people }: NonNullable<Awaited<ReturnType<typeof paydayNow>>>) =>
+  list.count ? people : null;
+
+/** What is owed now, and to how many it can't go. Nobody can put right those who left, so they aren't among the ones who can't be paid yet. Who can be paid has them apart. */
+async function owedOn(now: NonNullable<Awaited<ReturnType<typeof paydayNow>>>) {
+  const owed = now.people.filter(({ owedCents }) => owedCents > 0n),
+    gone = await leftOf(owed.map(({ userId }) => userId));
+  return {
+    all: sumOf(owed).cents,
+    least: now.leastCents,
+    held: now.heldCents,
+    small: sumOf(owed.filter(({ state }) => state === "small")),
+    cant: sumOf(owed.filter(({ userId, state }) => !gone.has(userId) && state !== "small" && !isListed(state))),
+  };
+}
+
+/** How many on a list are paid as creators, and to how many of those it went. */
+async function creatorsOn(listed: readonly ListedPay[], month: Month) {
+  const creators = await paidCreators(
+    listed.map(one => one.userId),
+    month,
+  );
+  return {
+    listed: creators.size,
+    sent: listed.filter(one => creators.has(one.userId) && ["sending", "sent", "paid"].includes(one.state)).length,
+  };
+}
+
 /** Payday: the one there is now, or one of the lists before it. `payout` is one that was picked, to ask Coinflow about. */
 export async function paydayRoom(
   access: Access,
@@ -263,63 +261,34 @@ export async function paydayRoom(
   payout: string | null = null,
   clock: Clock = systemClock,
 ): Promise<PaydayView> {
-  const { final, next, runs, run: newest, state: stands } = await standing(clock),
-    picked = runs.find(({ id }) => id === wanted),
-    old = !!picked,
-    run = picked ?? newest;
-  const state = picked ? stateOf(picked) : stands,
+  const { final, next, runs, run, old, state, starts, dates } = await listFor(wanted, clock),
     mays = (power: Power) => may(access.staff.job, access.staff.ticks, power),
     can = mays("money_move");
   const now = old || !final ? null : await paydayNow(final.month, clock),
-    owed = now?.people.filter(({ owedCents }) => owedCents > 0n) ?? [],
-    starts = !old && mayStart(state);
-  // Nobody can put those right, so they aren't among the ones who can't be paid yet. Who can be paid has them apart.
-  const gone = await leftOf(owed.map(({ userId }) => userId)),
-    cant = owed.filter(({ userId, state }) => !gone.has(userId) && state !== "small" && !isListed(state));
+    owed = now && (await owedOn(now));
   const listed = starts && now ? now.listed : run ? await payoutsOn(run.id) : [];
-  const month = old ? run!.month : (final?.month ?? next);
-  const creators =
-    access.pool && listed.length
-      ? await paidCreators(
-          listed.map(one => one.userId),
-          month,
-        )
-      : null;
+  const creators = access.pool && listed.length ? await creatorsOn(listed, dates.month) : null;
+  const waits = !old && (state === "not-yet" || state === "done"),
+    lookAt = now && (state === "asked" ? await agreedOn(run!.id) : starts && comesNext(now));
   return {
     now: clock.epochMs(),
     can,
     alone: can && (await aloneWith(["money_move"], { writer: access.userId, reporters: [] })),
     state,
-    day: old ? run!.day : (final?.day ?? null),
-    month,
-    finalOn: old ? null : (final?.on ?? null),
-    waitsFor: !old && (state === "not-yet" || state === "done") ? next : null,
+    ...dates,
+    waitsFor: waits ? next : null,
     off: !(await switches()).payouts,
-    owed: now && {
-      all: sumOf(owed).cents,
-      least: now.leastCents,
-      held: now.heldCents,
-      small: sumOf(owed.filter(({ state }) => state === "small")),
-      cant: sumOf(cant),
-    },
-    look:
-      final && now && (starts ? now.list.count : state === "asked")
-        ? await lookRows(access, final.month, state === "asked" ? await agreedOn(run!.id) : now.people, clock)
-        : null,
+    owed,
+    look: lookAt ? await lookRows(access, dates.month, lookAt, clock) : null,
     opens: mays("look_up"),
     holds: mays("money_hold"),
     next: starts && now ? { ...seenOf(now.list), refused: await refusedOf(now.listed) } : null,
     run: run && (await runSeen(run, access.userId)),
     // A list that stopped says who it paid, and what can be started now says who comes next.
     people: await rowsOf(listed, now?.people),
-    ...(creators && {
-      creators: {
-        listed: creators.size,
-        sent: listed.filter(one => creators.has(one.userId) && ["sending", "sent", "paid"].includes(one.state)).length,
-      },
-    }),
-    ask: run?.state === "asked" ? ((await paydayAsks(access)).find(({ day }) => day === run.day) ?? null) : null,
-    lost: await lostPays(access, payout && /^[\w-]{1,64}$/.test(payout) ? payout : null, { alone: old, of: "makers" }),
+    ...(creators && { creators }),
+    ask: run && (await askOn(access, run)),
+    lost: await lostPays(access, /^[\w-]{1,64}$/.exec(payout ?? "")?.[0] ?? null, { alone: old, of: "makers" }),
     before: runs
       .filter(one => one !== run || starts)
       .map((one): PastList => ({ id: one.id, day: one.day, state: one.state, went: went(one) })),
@@ -411,7 +380,7 @@ export const startPayday: PressRun = async (access, fields, { locals: { root } }
     if (!(cause instanceof PaydayRefused)) throw cause;
     return refusedNow(
       access,
-      saysOf(cause),
+      whyNoPayday(cause),
       cause.problem === "short" && heard
         ? { has: heard.readyCents, needs: heard.readyCents + Number(cause.missingCents) }
         : undefined,

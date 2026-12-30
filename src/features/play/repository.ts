@@ -11,6 +11,25 @@ const hosts = { select: { id: true, connectHosts: true } } as const;
 
 export const playLimiter = () => createRateLimiter(prisma(), systemClock);
 
+const VERSION = { adults: true, ageRating: true, liveAge: true, newPull: hosts, livePull: hosts } as const;
+type Version = Prisma.GameEditionGetPayload<{ select: typeof VERSION }>;
+
+/**
+ * A version's own files and age, on the game they are of. Someone the game itself isn't for can't play a version of it either, and a
+ * try link opens the game's own newest files, never a version nobody checked.
+ */
+function ofVersion({ adults, ageRating, liveAge, newPull, livePull }: Version, ofGame: Version["ageRating"]) {
+  return {
+    livePullId: livePull?.id ?? null,
+    ageRating: stricter(ofGame ?? "age_3", liveAge ?? (adults ? "age_18" : ageRating)),
+    heldAgeRating: null,
+    testPullId: (newPull ?? livePull)?.id ?? null,
+    testSentBack: true,
+    connectHosts: livePull?.connectHosts ?? [],
+    waitingHosts: newPull?.connectHosts,
+  };
+}
+
 export function playRepository(db = prisma(), follow?: (at: Date) => Prisma.Sql): PlayRepository {
   return {
     async gameBySlug(slug, version) {
@@ -59,7 +78,7 @@ export function playRepository(db = prisma(), follow?: (at: Date) => Prisma.Sql)
       const edition = version
         ? await db.gameEdition.findFirst({
             where: { gameId: game.id, code: version, goneAt: null },
-            select: { adults: true, ageRating: true, liveAge: true, newPull: hosts, livePull: hosts },
+            select: VERSION,
           })
         : null;
       if (version && !edition) return null;
@@ -73,22 +92,7 @@ export function playRepository(db = prisma(), follow?: (at: Date) => Prisma.Sql)
           return { shape, poster: folder + "poster.jpg", src: folder + String(ladder[0]) + ".mp4" };
         }),
       };
-      if (edition) {
-        const { adults, ageRating, liveAge, newPull, livePull } = edition;
-        // Its own files and age, on the game they are of. Someone the game itself isn't for can't play a version of it either, and a
-        // try link opens the game's own newest files, never a version nobody checked.
-        return {
-          ...details,
-          preview,
-          livePullId: livePull?.id ?? null,
-          ageRating: stricter(details.ageRating ?? "age_3", liveAge ?? (adults ? "age_18" : ageRating)),
-          heldAgeRating: null,
-          testPullId: (newPull ?? livePull)?.id ?? null,
-          testSentBack: true,
-          connectHosts: livePull?.connectHosts ?? [],
-          waitingHosts: newPull?.connectHosts,
-        };
-      }
+      if (edition) return { ...details, preview, ...ofVersion(edition, details.ageRating) };
       const testPullId = testPlayPullId({
         state: game.state,
         livePullId: game.livePullId,

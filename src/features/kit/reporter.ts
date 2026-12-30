@@ -1,4 +1,4 @@
-import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
+import { timedFetch } from "../../lib/machines/budget.ts";
 import type { GameNote } from "../play/play.browser.ts";
 import { SIGNALS_MAX, TIMES_MAX } from "./limits.ts";
 import type { Earned } from "./ports.ts";
@@ -10,12 +10,11 @@ const LONGEST_WAIT_MS = 60_000;
 export const LOAD_TRIES = 5;
 
 const post = (body: object): Promise<Response | null> =>
-  fetch("/api/play/report", {
+  timedFetch("/api/play/report", {
     method: "POST",
     keepalive: true,
     headers: { "content-type": "application/json" },
     body: JSON.stringify(body),
-    signal: AbortSignal.timeout(WAIT_BUDGET_MS),
   }).catch(() => null);
 
 /** Waits this long, or until the connection is back. */

@@ -6,7 +6,7 @@
   import { getWords } from "../../lib/ui/words.ts";
   import { pickTalkWords, type TalkWords } from "../../lib/words/talks/index.ts";
   import type { LoaderState } from "../../lib/machines/loader.ts";
-  import { readPage, type List } from "./talks.browser.ts";
+  import { readPage, type List } from "./calls.browser.ts";
   import Icon from "../../lib/ui/Icon.svelte";
   import Chips from "../../lib/ui/Chips.svelte";
   import Spinner from "../../lib/ui/Spinner.svelte";

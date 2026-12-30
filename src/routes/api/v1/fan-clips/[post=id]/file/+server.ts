@@ -7,13 +7,14 @@ import {
   takeClipFile,
 } from "../../../../../../features/creators/creators.ts";
 import { checkedLength } from "../../../../../../features/games/games.ts";
-import { creator, empty, owner } from "../../../creator.server.ts";
+import { creator, owner } from "../../../creator.server.ts";
+import { emptyPrivately } from "../../../../../../lib/server/from-here.ts";
 import { refused, words } from "../../clip.server.ts";
 import { systemClock } from "../../../../../../lib/clock.ts";
 import { problem } from "../../../api.server.ts";
 
 export const PUT: RequestHandler = async event => {
-  if (!gate(event.locals.root, "/api/v1/fan-clips/[post=id]/file")) return empty(404);
+  if (!gate(event.locals.root, "/api/v1/fan-clips/[post=id]/file")) return emptyPrivately(404);
   return creator(event, async caller => {
     const {
       request,
@@ -31,6 +32,6 @@ export const PUT: RequestHandler = async event => {
     if (!(await canBeLookedAt(root, new Date(systemClock.epochMs())))) return refused("break");
     const result = await takeClipFile(root, caller.userId, event.params.post, request.body, bytes);
     if (result === "missing") return problem(404, words.missing);
-    return result === "taken" ? empty(204) : refused(result, true);
+    return result === "taken" ? emptyPrivately(204) : refused(result, true);
   });
 };

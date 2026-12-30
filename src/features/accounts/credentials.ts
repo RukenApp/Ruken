@@ -175,6 +175,42 @@ export function credentials({ db, clock, root, auth, limiter, send, codeFailure,
     return next && (production || isMadeUpNumber(next)) ? next : "shortph";
   }
 
+  /** Sends a code to a new number or address, or with that code makes it theirs. */
+  async function changeName(
+    viewer: Viewer,
+    proofs: Exclude<Awaited<ReturnType<typeof proofsOf>>, "gone" | null | undefined>,
+    address: string,
+    step: "phone" | "confirm",
+    field: (key: string) => string,
+  ): Promise<Answer> {
+    const next = nameIn(field);
+    if (next === "shutph" || next === "shortph") return { outcome: next };
+    if (step === "phone") {
+      // Keep signed-in changes separate from the sign-up address budget. The plugin still
+      // applies the same per-number and per-address/number limits to both paths. Counted before we say
+      // whether it is taken, and by the account too, so nobody can check a list of them.
+      for (const from of [address, viewer.userId])
+        if (!(await limiter.hit("api:change-phone:" + from, { max: 5, windowMs: 3600000 })).allowed)
+          return { outcome: "many" };
+      if (await rows.isTaken(next, bannedPhoneKey(secret))) return { outcome: "usedph" };
+      const response = await auth().api.sendPhoneNumberOTP({
+        body: { phoneNumber: next },
+        headers: { [CLIENT_IP_HEADER]: address },
+        asResponse: true,
+      });
+      return { outcome: response.ok ? "sent" : response.status === 429 ? "many" : "failed" };
+    }
+    const outcome = await consume(next, field("code"), false);
+    if (outcome !== "ok") return { outcome };
+    if (
+      (await rows.isTaken(next, bannedPhoneKey(secret))) ||
+      !(await rows.replaceName(viewer, proofs.names, proofs.hash, next))
+    )
+      return { outcome: "usedph" };
+    notice(proofs, isEmail(next) ? "emailChanged" : "phoneChanged");
+    return { outcome: "saved" };
+  }
+
   async function change(
     viewer: Viewer,
     address: string,
@@ -190,32 +226,8 @@ export function credentials({ db, clock, root, auth, limiter, send, codeFailure,
       if (wrong) return { outcome: wrong };
       if (step === "current") return grant("phone");
     }
-    if (step === "phone" || step === "confirm") {
-      if (!proved("phone")) return { outcome: "expired" };
-      const next = nameIn(field);
-      if (next === "shutph" || next === "shortph") return { outcome: next };
-      if (step === "phone") {
-        // Keep signed-in changes separate from the sign-up address budget. The plugin still
-        // applies the same per-number and per-address/number limits to both paths. Counted before we say
-        // whether it is taken, and by the account too, so nobody can check a list of them.
-        for (const from of [address, viewer.userId])
-          if (!(await limiter.hit("api:change-phone:" + from, { max: 5, windowMs: 3600000 })).allowed)
-            return { outcome: "many" };
-        if (await rows.isTaken(next, bannedPhoneKey(secret))) return { outcome: "usedph" };
-        const response = await auth().api.sendPhoneNumberOTP({
-          body: { phoneNumber: next },
-          headers: { [CLIENT_IP_HEADER]: address },
-          asResponse: true,
-        });
-        return { outcome: response.ok ? "sent" : response.status === 429 ? "many" : "failed" };
-      }
-      const outcome = await consume(next, field("code"), false);
-      if (outcome !== "ok") return { outcome };
-      if ((await rows.isTaken(next, bannedPhoneKey(secret))) || !(await rows.replaceName(viewer, names, hash, next)))
-        return { outcome: "usedph" };
-      notice(proofs, isEmail(next) ? "emailChanged" : "phoneChanged");
-      return { outcome: "saved" };
-    }
+    if (step === "phone" || step === "confirm")
+      return proved("phone") ? changeName(viewer, proofs, address, step, field) : { outcome: "expired" };
     if (step === "forgot") return textCode(number, address);
     if (step === "check") {
       const outcome = await consume(number, field("code"), true);

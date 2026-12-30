@@ -1,7 +1,7 @@
 import type { Answer } from "./ports.ts";
+import { empty, noStore } from "../../lib/server/from-here.ts";
 
-export const noStore = { "cache-control": "no-store" };
-export const empty = (status: number) => new Response(null, { status, headers: noStore });
+export { empty, noStore };
 export const commandId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const MOST_BYTES = 8192;
 

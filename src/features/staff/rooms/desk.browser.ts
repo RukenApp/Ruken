@@ -1,4 +1,4 @@
-import { WAIT_BUDGET_MS } from "../../../lib/machines/budget.ts";
+import { fetchWithin, WAIT_BUDGET_MS } from "../../../lib/machines/budget.ts";
 import type { StaffWords } from "../../../lib/words/staff/index.ts";
 import { send } from "../../actions/actions.browser.ts";
 import type { Shut } from "../../looks/looks.browser.ts";
@@ -69,8 +69,11 @@ export async function askAi(
   { shell, ask }: StaffWords,
 ): Promise<{ answer?: AskAnswer; says?: string }> {
   try {
-    const response = await send("/api/staff/ai/ask", { method: "POST", body: { question } }, ((url, init) =>
-      fetch(url, { ...init, signal: AbortSignal.timeout(ASK_BUDGET_MS) })) as typeof fetch);
+    const response = await send(
+      "/api/staff/ai/ask",
+      { method: "POST", body: { question } },
+      fetchWithin(ASK_BUDGET_MS),
+    );
     if (response.ok) return { answer: (await response.json()) as AskAnswer };
     return { says: response.status === 429 ? shell.limited : response.status >= 500 ? ask.failed : shell.nogo };
   } catch {

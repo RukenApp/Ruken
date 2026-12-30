@@ -1,5 +1,6 @@
 import type { RequestHandler } from "./$types";
 import { askLookAgain, noStore, readAppeal } from "../../../features/staff/staff.ts";
+import { fromHere } from "../../../lib/server/from-here.ts";
 
 async function personal(answer: Promise<Response>) {
   const response = await answer;
@@ -9,8 +10,6 @@ async function personal(answer: Promise<Response>) {
 
 export const GET: RequestHandler = event => personal(readAppeal(event));
 
-export const POST: RequestHandler = event => {
-  const { request, url } = event;
-  if (request.headers.get("origin") !== url.origin) return new Response(null, { status: 403, headers: noStore });
+export const POST: RequestHandler = fromHere(event => {
   return personal(askLookAgain(event));
-};
+});

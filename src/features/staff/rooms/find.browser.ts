@@ -3,10 +3,6 @@ import type { PutUp } from "./child-safety.browser.ts";
 import type { RefundView } from "./refunds.browser.ts";
 import type { Standing } from "./safety.browser.ts";
 
-export { default as Find } from "../Find.svelte";
-export { default as AccountPage } from "../AccountPage.svelte";
-export { default as StaffError } from "../StaffError.svelte";
-
 export type PersonState = "member" | "maker" | "staff" | "paused" | "gone" | "leaving";
 export interface PersonFound {
   id: string;

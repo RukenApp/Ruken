@@ -5,7 +5,9 @@ import { finishRefund, refundsStarted, startRefund, type Refunds } from "../../m
 import { appendRecord, lastDone, recordLines } from "../../record/record.ts";
 import { may } from "../jobs.ts";
 import { refundStep, type RefundStep } from "../refunds.ts";
-import { aloneWith, pressOnce, type Presser } from "../repository.ts";
+import { aloneWith } from "./alone.ts";
+import { pressOnce } from "./team.ts";
+import { type Presser } from "./access.ts";
 
 // Giving a membership payment back, and asking Money to (staff spec, section 8).
 

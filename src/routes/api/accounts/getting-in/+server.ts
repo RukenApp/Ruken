@@ -10,30 +10,46 @@ import { lookSoon } from "../../../../features/looks/looks.ts";
 import { switches } from "../../../../features/staff/staff.ts";
 import { asked } from "../../../../lib/words/asked.ts";
 import { pickSiteWords } from "../../../../lib/words/site/index.ts";
+import { fromHere } from "../../../../lib/server/from-here.ts";
 
 const browserKey = "rk_signup_browser";
 const reply = (outcome: string, extra = {}) =>
   Response.json({ outcome, ...extra }, { headers: { "cache-control": "no-store" } });
 
-export const POST: RequestHandler = async ({ locals, request, cookies, url, getClientAddress }) => {
-  if (request.headers.get("origin") !== url.origin) return new Response(null, { status: 403 });
+async function saveName(accounts: ReturnType<typeof accountsOf>, userId: string, name: string, handle: string) {
+  if (handle.includes("-")) return reply("badaddr");
+  const result = await accounts.saveName(userId, name, handle);
+  return reply(result.status === "invalid" ? "badaddr" : result.status, { suggestions: result.suggestions });
+}
+
+/** An old password can be shorter than what a new one has to be. */
+const fitsPassword = (password: string, isNew: boolean) => password.length <= 128 && (!isNew || password.length >= 8);
+
+const SIGN_UP_SAYS = {
+  closed: "country-closed",
+  "no-region": "noprovince",
+  "too-young": "too-young",
+  invalid: "nobday",
+  "bad-phone": "badphone",
+  "too-many": "many",
+  "not-sent": "failed",
+  sent: "sent",
+  taken: "taken",
+};
+
+export const POST: RequestHandler = fromHere(async ({ locals, request, cookies, url, getClientAddress }) => {
   const data = await request.json().catch(() => null);
   if (!data || typeof data !== "object") return reply("failed");
   const field = (key: string): string => (typeof data[key] === "string" ? data[key] : "");
   const step = field("step");
-  const { root } = locals,
-    viewer = locals.viewer ?? locals.waiting;
+  const { root } = locals;
   const accounts = accountsOf(root, undefined, undefined, request);
   const country = field("country");
   const region = field("region") || null;
   if (step === "name" || step === "about") {
+    const viewer = locals.viewer ?? locals.waiting;
     if (!viewer) return new Response(null, { status: 401 });
-    if (step === "name") {
-      const handle = field("handle");
-      if (handle.includes("-")) return reply("badaddr");
-      const result = await accounts.saveName(viewer.userId, field("name"), handle);
-      return reply(result.status === "invalid" ? "badaddr" : result.status, { suggestions: result.suggestions });
-    }
+    if (step === "name") return saveName(accounts, viewer.userId, field("name"), field("handle"));
     const saved = await accounts.savePlace(viewer.userId, country, region);
     if (saved === "removed") {
       const { secure, sessionCookieName } = cookiePolicy(root.auth.baseURL);
@@ -65,18 +81,7 @@ export const POST: RequestHandler = async ({ locals, request, cookies, url, getC
         secure: cookiePolicy(url.origin).secure,
         maxAge: PENDING_MS / 1000,
       });
-    const states = {
-      closed: "country-closed",
-      "no-region": "noprovince",
-      "too-young": "too-young",
-      invalid: "nobday",
-      "bad-phone": "badphone",
-      "too-many": "many",
-      "not-sent": "failed",
-      sent: "sent",
-      taken: "taken",
-    };
-    return reply(states[result]);
+    return reply(SIGN_UP_SAYS[result]);
   }
   const number = accounts.nameOf({ country, phone, email });
   if (!number) return reply("badphone");
@@ -90,9 +95,9 @@ export const POST: RequestHandler = async ({ locals, request, cookies, url, getC
     return reply("verified", { adult: result.adult, waits: result.waits });
   }
   if (step !== "signin" && step !== "newpw") return reply("failed");
-  if (password.length > 128 || (step === "newpw" && password.length < 8)) return reply("short");
+  if (!fitsPassword(password, step === "newpw")) return reply("short");
   const result = await accounts.signIn(number, password, address, step === "newpw" ? code : undefined);
   if (typeof result === "string") return reply(result);
   copyAuthCookies(cookies, result);
   return reply("signed-in", { waits: await accounts.waits(number) });
-};
+});

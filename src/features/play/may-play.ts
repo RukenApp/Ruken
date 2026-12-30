@@ -59,6 +59,16 @@ export type PlayDecision =
   | { refused: "missing" | "not-out" | "sign-in" | "age-check" | "join" }
   | { basis: PlayBasis; userId: string; game: PlayGame; pullId: string };
 
+/** Which files they get: the newest for the maker's own people, and for who tries it unless they were sent back. */
+function filesFor({ testPullId, testSentBack }: PlayGame, live: string | null, own: boolean, tries: boolean) {
+  if (own && testPullId !== undefined) return testPullId;
+  return tries && live && testPullId && !testSentBack ? testPullId : live;
+}
+
+/** An 18+ game is there for grown-ups alone, so it is hidden from someone signed out too. */
+const isTooYoung = ({ ageRating }: PlayGame, viewer: PlayViewer | null) =>
+  (ageRating === "age_18" && viewer?.ageBand !== "adult") || (ageRating === "age_16" && viewer?.ageBand === "under16");
+
 export function mayPlay(
   game: PlayGame | null,
   viewer: PlayViewer | null,
@@ -72,20 +82,14 @@ export function mayPlay(
     tries = reason !== "own_game" && !!viewer?.tries && !!viewer.isPlaytester;
   // A try is a playtest whoever makes it, staff and members too, so it never counts for pay.
   const basis = tries ? "playtest" : reason;
-  const live = game.state === "live" && game.ageRating ? game.livePullId : null;
-  const pullId =
-    own && game.testPullId !== undefined
-      ? game.testPullId
-      : tries && live && game.testPullId && !game.testSentBack
-        ? game.testPullId
-        : live;
+  const live = game.state === "live" && game.ageRating ? game.livePullId : null,
+    pullId = filesFor(game, live, own, tries);
   if (!pullId) return { refused: "missing" };
   // The new files may be for older people than the game that passed its check.
   if (tries && pullId !== live) game = { ...game, ageRating: stricter(game.ageRating, game.heldAgeRating ?? null) };
-  if (game.releasedAt && game.releasedAt > now && basis !== "own_game" && basis !== "staff" && !viewer?.isPlaytester)
-    return { refused: "not-out" };
-  if (game.ageRating === "age_18" && viewer?.ageBand !== "adult") return { refused: "missing" };
-  if (game.ageRating === "age_16" && viewer?.ageBand === "under16") return { refused: "missing" };
+  const early = basis === "own_game" || basis === "staff" || viewer?.isPlaytester;
+  if (game.releasedAt && game.releasedAt > now && !early) return { refused: "not-out" };
+  if (isTooYoung(game, viewer)) return { refused: "missing" };
   if (!viewer) return { refused: "sign-in" };
   if (game.ageRating === "age_18" && !viewer.ageVerified) return { refused: "age-check" };
   if (!basis) return { refused: "join" };

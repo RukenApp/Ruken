@@ -13,7 +13,7 @@
   import Spinner from "../../lib/ui/Spinner.svelte";
   import Tile from "../../lib/ui/Tile.svelte";
   import Toast from "../../lib/ui/Toast.svelte";
-  import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
+  import { timedFetch } from "../../lib/machines/budget.ts";
   import type { LoaderState } from "../../lib/machines/loader.ts";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
@@ -86,7 +86,7 @@
     turn++;
     clearTimeout(wait);
   });
-  const request = ((url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(WAIT_BUDGET_MS) })) as typeof fetch;
+  const request = timedFetch;
 
   let room: HTMLElement;
   /** When the control that had the focus is gone, the focus goes to `to`. Someone who has moved on is left where they are. */

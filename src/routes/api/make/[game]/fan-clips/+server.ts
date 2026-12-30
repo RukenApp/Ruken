@@ -4,13 +4,12 @@ import { asked } from "../../../../../lib/words/asked.ts";
 import { pickMakerWords } from "../../../../../lib/words/maker/index.ts";
 import { bodyOf, makerChange } from "../maker.server.ts";
 import type { RequestHandler } from "./$types";
+import { fromHerePrivately, privately } from "../../../../../lib/server/from-here.ts";
 
-const noStore = { "cache-control": "private, no-store" };
-export const PUT: RequestHandler = async ({ request, url, locals, params }) => {
-  if (request.headers.get("origin") !== url.origin) return new Response(null, { status: 403, headers: noStore });
-  if (!gate(locals.root, "/api/make/[game]/fan-clips")) return new Response(null, { status: 404, headers: noStore });
+export const PUT: RequestHandler = fromHerePrivately(async ({ request, locals, params }) => {
+  if (!gate(locals.root, "/api/make/[game]/fan-clips")) return new Response(null, { status: 404, headers: privately });
   const { viewer } = locals;
-  if (!viewer) return new Response(null, { status: 401, headers: noStore });
+  if (!viewer) return new Response(null, { status: 401, headers: privately });
   const response = await makerChange(params.game, locals, async game => {
     const body = await bodyOf(request),
       { on } = body,
@@ -20,6 +19,6 @@ export const PUT: RequestHandler = async ({ request, url, locals, params }) => {
     if (!(await takePosts(viewer.userId, game.id, on))) throw new GameError(w.missing, 404);
     return { on };
   });
-  response.headers.set("cache-control", noStore["cache-control"]);
+  response.headers.set("cache-control", privately["cache-control"]);
   return response;
-};
+});

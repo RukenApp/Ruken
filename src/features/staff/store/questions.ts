@@ -2,7 +2,8 @@ import { systemClock } from "../../../lib/clock.ts";
 import { prisma } from "../../../lib/server/db.ts";
 import { keepAnswer, questionToAnswer } from "../../money/money.ts";
 import { appendRecord } from "../../record/record.ts";
-import { aloneWith, stillOnStaff, type Presser } from "../repository.ts";
+import { aloneWith } from "./alone.ts";
+import { stillOnStaff, type Presser } from "./access.ts";
 
 /**
  * Answers a question about money, once, with its line in the record. The line has neither the question nor the answer in it, which go with the

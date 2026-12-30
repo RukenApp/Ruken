@@ -1,7 +1,7 @@
 <!-- Xbox Game Pass tile, staff.html #holdp. One person who may want to hurt themselves: what they put up, what a call to 911 needs, and our message. -->
 <script lang="ts">
   import { tick, untrack } from "svelte";
-  import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
+  import { timedFetch } from "../../lib/machines/budget.ts";
   import Button from "../../lib/ui/Button.svelte";
   import Row from "../../lib/ui/Row.svelte";
   import Tile from "../../lib/ui/Tile.svelte";
@@ -78,9 +78,7 @@
     warned = $derived(words && !locks ? stop : undefined);
   const stateOf = (action: typeof going) => (phase !== "saving" ? "rest" : going === action ? "busy" : "disabled");
 
-  const press = (path: string, body: object, id?: string) =>
-    send(path, { method: "POST", id, body }, ((url, init) =>
-      fetch(url, { ...init, signal: AbortSignal.timeout(WAIT_BUDGET_MS) })) as typeof fetch);
+  const press = (path: string, body: object, id?: string) => send(path, { method: "POST", id, body }, timedFetch);
   /** Runs one press, and moves the focus to what it came to. */
   async function run(action: typeof going, go: () => Promise<Phase>) {
     if (phase === "saving") return;

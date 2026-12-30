@@ -5,7 +5,7 @@
   import Row from "../../lib/ui/Row.svelte";
   import Tile from "../../lib/ui/Tile.svelte";
   import Toast from "../../lib/ui/Toast.svelte";
-  import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
+  import { timedFetch } from "../../lib/machines/budget.ts";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
@@ -103,9 +103,7 @@
   let lines = $derived(view.happened);
   async function reread() {
     try {
-      const response = await fetch(`/api/staff/accounts/${view.id}/happened`, {
-        signal: AbortSignal.timeout(WAIT_BUDGET_MS),
-      });
+      const response = await timedFetch(`/api/staff/accounts/${view.id}/happened`);
       if (response.ok) lines = (await response.json()) as AccountView["happened"];
     } catch {
       /* The press was kept, and the line is here the next time the page opens. */

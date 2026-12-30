@@ -1,7 +1,7 @@
 <!-- Xbox Game Pass tiles, staff.html #fanclips, in Held. -->
 <script lang="ts">
   import { tick, untrack } from "svelte";
-  import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
+  import { timedFetch } from "../../lib/machines/budget.ts";
   import Button from "../../lib/ui/Button.svelte";
   import Card from "../../lib/ui/Card.svelte";
   import Row from "../../lib/ui/Row.svelte";
@@ -44,8 +44,7 @@
     pickingClip = undefined;
     try {
       const body = { state: "waiting", do: reason ? "send-back" : "show-clip", reason };
-      const { status } = await send("/api/staff/held/" + clip.id, { method: "POST", body }, ((url, init) =>
-        fetch(url, { ...init, signal: AbortSignal.timeout(WAIT_BUDGET_MS) })) as typeof fetch);
+      const { status } = await send("/api/staff/held/" + clip.id, { method: "POST", body }, timedFetch);
       done = status === 204 || status === 409 || status === 404;
       line =
         status === 204

@@ -1,6 +1,5 @@
-import { MONEY_WAIT_MS, type FinalAsk } from "./asks.browser.ts";
-
-export { default as MonthClose } from "../money/MonthClose.svelte";
+import { MONEY_WAIT_MS } from "../answer.ts";
+import type { FinalAsk } from "./asks.browser.ts";
 
 /** A payout nobody can explain, as a check took it: gone, or back. Its cents are its own, without a fee. The name is null for Ruken's own, and for someone who left. */
 export interface UnsurePayout {

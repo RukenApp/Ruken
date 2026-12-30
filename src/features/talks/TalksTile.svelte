@@ -7,7 +7,7 @@
   import { getWords } from "../../lib/ui/words.ts";
   import { pickTalkWords, type TalkWords } from "../../lib/words/talks/index.ts";
   import type { LoaderState } from "../../lib/machines/loader.ts";
-  import type { List } from "./talks.browser.ts";
+  import type { List } from "./calls.browser.ts";
 
   type Sort = keyof TalkWords["sorts"];
   let {

@@ -12,7 +12,7 @@
   import { createReporter, saidYesToEvents } from "../../../features/kit/kit.browser.ts";
   import { readConsent } from "../../../features/shell/consent.ts";
   import type { pageOf } from "../../../features/store/store.browser.ts";
-  import { WAIT_BUDGET_MS } from "../../../lib/machines/budget.ts";
+  import { timedFetch } from "../../../lib/machines/budget.ts";
   import Button from "../../../lib/ui/Button.svelte";
   import Card from "../../../lib/ui/Card.svelte";
   import Spinner from "../../../lib/ui/Spinner.svelte";
@@ -58,7 +58,7 @@
     !!data.extras && (!data.extras.unread || rows.some(row => row.owned || row.paying || !row.over)),
   );
   async function read() {
-    const response = await fetch(`/api/games/${data.slug}/extras`, { signal: AbortSignal.timeout(WAIT_BUDGET_MS) });
+    const response = await timedFetch(`/api/games/${data.slug}/extras`);
     if (!response.ok) throw new Error(`The extras answered ${response.status}`);
     view = await response.json();
     return rows.filter(row => row.owned);

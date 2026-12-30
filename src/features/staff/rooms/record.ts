@@ -154,7 +154,7 @@ export async function roomLines(lines: RecordLine[], { userId }: Pick<Access, "u
                 name:
                   subjectKind === "hold"
                     ? (holds.get(id)?.name ?? null)
-                    : subjectKind === "switch" || subjectKind === "month" || subjectKind === "payday"
+                    : ["switch", "month", "payday"].includes(subjectKind)
                       ? subjectId
                       : (subjectName ?? games.get(subjectId!) ?? (subjectKind === "how" ? howTitle(subjectId!) : null)),
               },
@@ -163,16 +163,17 @@ export async function roomLines(lines: RecordLine[], { userId }: Pick<Access, "u
           ...(room === "ai" && detail?.cents !== undefined && { cents: Number(detail.cents) }),
           ...holds.get(id)?.held,
           ...(action.startsWith("staff.") && { gave: detail?.tick ?? detail?.job }),
-          reasons:
-            action === "game.send_back"
-              ? Object.entries(detail ?? {}).map(([part, code]) => ({ part, code: String(code) }))
-              : action === "listing.send_back"
-                ? Object.keys(detail ?? {}).map(code => ({ code }))
-                : typeof detail?.reason === "string"
-                  ? [{ code: detail.reason }]
-                  : [],
+          reasons: reasonsIn(action, detail),
         }) as RoomLine,
     );
+}
+
+/** The codes picked as reasons. A game that went back has one for each part. */
+function reasonsIn(action: string, detail: RecordLine["detail"]): RoomLine["reasons"] {
+  if (action === "game.send_back")
+    return Object.entries(detail ?? {}).map(([part, code]) => ({ part, code: String(code) }));
+  if (action === "listing.send_back") return Object.keys(detail ?? {}).map(code => ({ code }));
+  return typeof detail?.reason === "string" ? [{ code: detail.reason }] : [];
 }
 
 /** The room as it opens. `?show=` picks a filter, so another room can link to one. */

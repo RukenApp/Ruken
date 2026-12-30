@@ -1,6 +1,7 @@
 import type { RequestHandler } from "./$types";
 import { ownsAs } from "../../../../features/accounts/accounts.ts";
-import { empty, inboxLimit, isoDate, markSeen, noStore } from "../../../../features/inbox/inbox.ts";
+import { empty, inboxLimit, isoDate, markSeen } from "../../../../features/inbox/inbox.ts";
+import { fromHerePrivately } from "../../../../lib/server/from-here.ts";
 
 async function readMoment(request: Request) {
   const max = 256;
@@ -35,8 +36,7 @@ async function readMoment(request: Request) {
   }
 }
 
-export const POST: RequestHandler = async ({ request, url, locals }) => {
-  if (request.headers.get("origin") !== url.origin) return new Response(null, { status: 403, headers: noStore });
+export const POST: RequestHandler = fromHerePrivately(async ({ request, locals }) => {
   if (!locals.viewer) return empty(401);
   const limit = await inboxLimit(locals.viewer.userId, "seen");
   if (!limit.allowed) return empty(429, limit.retryAfterSeconds);
@@ -49,4 +49,4 @@ export const POST: RequestHandler = async ({ request, url, locals }) => {
   if (!userId) return empty(403);
   await markSeen({ ...viewer, userId }, asOf.at, undefined, studio !== null);
   return empty(204);
-};
+});

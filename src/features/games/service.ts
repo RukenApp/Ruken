@@ -93,111 +93,171 @@ async function settle(store: GameStore, game: MakerGame) {
   await store.uncredit(game.id);
 }
 
+/** What someone answers one question with. */
+interface Answering {
+  store: GameStore;
+  game: MakerGame;
+  body: Record<string, unknown>;
+  clock: Clock;
+}
+/** The answer, which waits when the game is live, and what is saved with it at once. */
+interface Answered {
+  held: HeldAnswers;
+  data?: Changes;
+}
+
+/** Reads the answer to each question. */
+const READS: Record<string, (asking: Answering) => Answered | Promise<Answered>> = {
+  async name({ store, game, body }) {
+    const name = text(body.name).trim();
+    if (game.state !== "draft" && body.slug !== undefined && body.slug !== game.slug) throw new GameError(w.fixed);
+    return { held: { name }, data: { slug: await address(store, name, body.slug, game.slug) } };
+  },
+  line({ body }) {
+    const one_line = text(body.oneLine).trim();
+    check(oneLineProblem(one_line));
+    return { held: { one_line } };
+  },
+  files({ game, body }) {
+    const current = (game.state === "live" && game.heldAnswers?.files) || game;
+    if (body.zip === true && !current.zipName) throw new GameError(w.noPull);
+    const { connectHosts, ...files } = filesFrom(body, body.zip === true ? current.zipName : null);
+    return {
+      held: { files, other_websites: connectHosts },
+      data: isSamePlace(files, current) ? {} : { pullProblem: NO_PULL, pendingPullId: null },
+    };
+  },
+  websites: ({ body }) => ({ held: { other_websites: websites(body.connectHosts) } }),
+  about({ body }) {
+    const about = text(body.about);
+    check(aboutProblem(about));
+    return { held: { about } };
+  },
+  kind: ({ body }) => ({ held: { kind: kindsFrom(body.kind) } }),
+  facts: ({ body }) => ({ held: { facts: factsFrom(body) } }),
+  "whats-in"({ game, body, clock }) {
+    const { contentAnswers, contentNote, ageRating, contentMarks } = contentFrom(body.contentAnswers, body.contentNote);
+    if (game.pendingSince && ageRating === "age_18" && !isAdultOn(game.adultOn, clock))
+      throw new GameError(words.content.adult);
+    return {
+      held: { age_rating: { contentAnswers, contentNote } },
+      data:
+        game.state === "live"
+          ? { heldAgeRating: ageRating, heldContentMarks: contentMarks }
+          : { ageRating, contentMarks },
+    };
+  },
+  when: ({ body, clock }) => ({ held: { release: releaseAt(body.release, clock)?.toISOString() ?? null } }),
+};
+
+type Place = Pick<MakerGame, "repoFullName" | "repoBranch" | "repoFolder">;
+const isSamePlace = (a: Place, b: Place) =>
+  a.repoFullName === b.repoFullName && a.repoBranch === b.repoBranch && a.repoFolder === b.repoFolder;
+
+/**
+ * A draft needs to distinguish an explicit "Right away" from an unanswered last question. The marker lives only until send, when
+ * the eight answers are written back on their own.
+ */
+function markRightAway(game: MakerGame, held: HeldAnswers): Changes {
+  if (game.state !== "draft" || (held.release === undefined && !held.age_rating)) return {};
+  const rightAway = held.release === null || (held.release === undefined && game.releaseAnswered && !game.releasedAt),
+    answers = held.age_rating?.contentAnswers ?? game.contentAnswers;
+  if (!answers) return { contentAnswers: rightAway ? { rightAway } : null };
+  const { contentAnswers } = contentFrom(answers);
+  return { contentAnswers: rightAway ? { ...contentAnswers, rightAway } : contentAnswers };
+}
+
+/** New files, or a copy for new websites, would take the place of what waits, so they need every answer before anything is touched. */
+function staysSent(game: MakerGame, held: HeldAnswers, data: Changes, clock: Clock) {
+  if (game.state !== "live" || !game.pendingSince) return;
+  const was = { ...game, ...mergedAnswers(game) },
+    next = { ...was, ...held.files, connectHosts: held.other_websites ?? was.connectHosts };
+  if (!isSamePlace(next, was) || next.connectHosts.join() !== was.connectHosts.join())
+    mustBeWhole({ ...game, ...data } as MakerGame, clock);
+}
+
 async function answer(store: GameStore, game: MakerGame, body: Record<string, unknown>, clock: Clock) {
   if (game.state === "taken_down") throw new GameError(w.locked);
-  const live = game.state === "live";
-  const data: Changes = { changedAt: changed(game, clock) };
-  const held: HeldAnswers = {};
-  switch (body.question) {
-    case "name": {
-      const name = text(body.name).trim();
-      if (game.state !== "draft" && body.slug !== undefined && body.slug !== game.slug) throw new GameError(w.fixed);
-      data.slug = await address(store, name, body.slug, game.slug);
-      held.name = name;
-      break;
-    }
-    case "line":
-      held.one_line = text(body.oneLine).trim();
-      check(oneLineProblem(held.one_line));
-      break;
-    case "files": {
-      const current = live && game.heldAnswers?.files ? game.heldAnswers.files : game;
-      if (body.zip === true && !current.zipName) throw new GameError(w.noPull);
-      const { connectHosts, ...files } = filesFrom(body, body.zip === true ? current.zipName : null);
-      held.files = files;
-      held.other_websites = connectHosts;
-      if (
-        files.repoFullName !== current.repoFullName ||
-        files.repoBranch !== current.repoBranch ||
-        files.repoFolder !== current.repoFolder
-      ) {
-        data.pullProblem = NO_PULL;
-        data.pendingPullId = null;
-      }
-      break;
-    }
-    case "websites":
-      held.other_websites = websites(body.connectHosts);
-      break;
-    case "clips":
-      checkClips(game);
-      return { slug: game.slug };
-    case "about":
-      held.about = text(body.about);
-      check(aboutProblem(held.about));
-      break;
-    case "kind":
-      held.kind = kindsFrom(body.kind);
-      break;
-    case "facts":
-      held.facts = factsFrom(body);
-      break;
-    case "whats-in": {
-      const { contentAnswers, contentNote, ageRating, contentMarks } = contentFrom(
-        body.contentAnswers,
-        body.contentNote,
-      );
-      held.age_rating = { contentAnswers, contentNote };
-      if (game.pendingSince && ageRating === "age_18" && !isAdultOn(game.adultOn, clock))
-        throw new GameError(words.content.adult);
-      if (live) Object.assign(data, { heldAgeRating: ageRating, heldContentMarks: contentMarks });
-      else Object.assign(data, { ageRating, contentMarks });
-      break;
-    }
-    case "when":
-      held.release = releaseAt(body.release, clock)?.toISOString() ?? null;
-      break;
-    default:
-      throw new GameError(w.invalid);
+  const { question } = body;
+  if (question === "clips") {
+    checkClips(game);
+    return { slug: game.slug };
   }
-  const fixed = Object.keys(held) as Part[];
+  if (typeof question !== "string" || !Object.hasOwn(READS, question)) throw new GameError(w.invalid);
+  const changedAt = changed(game, clock),
+    { held, data: atOnce } = await READS[question]!({ store, game, body, clock });
+  const parts = Object.keys(held) as Part[],
+    fixed: Part[] = held.facts ? [...parts, "plays_on"] : parts;
   if (fixed.some(part => OWNERS_PARTS.includes(part))) forOwner(game);
-  if (held.facts) fixed.push("plays_on");
-  if (live) {
-    data.heldAnswers = { ...game.heldAnswers, ...held };
-  } else {
-    Object.assign(data, mergedAnswers({ ...clearedHeld, heldAnswers: held }));
-    // A draft needs to distinguish an explicit "Right away" from an unanswered last question.
-    // The marker lives only until send, when the eight answers are written back on their own.
-    if (game.state === "draft" && (held.release !== undefined || held.age_rating)) {
-      const rightAway =
-        held.release === null || (held.release === undefined && game.releaseAnswered && !game.releasedAt);
-      const answers = held.age_rating?.contentAnswers ?? game.contentAnswers;
-      if (answers) {
-        const { contentAnswers } = contentFrom(answers);
-        data.contentAnswers = rightAway ? { ...contentAnswers, rightAway } : contentAnswers;
-      } else {
-        data.contentAnswers = rightAway ? { rightAway } : null;
-      }
-    }
-  }
-  data.toFix = game.toFix.filter(part => !fixed.includes(part) || part === "files");
-  // New files, or a copy for new websites, would take the place of what waits, so they need every answer before anything is touched.
-  if (live && game.pendingSince) {
-    const was = { ...game, ...mergedAnswers(game) },
-      next = { ...was, ...held.files, connectHosts: held.other_websites ?? was.connectHosts };
-    if (
-      next.repoFullName !== was.repoFullName ||
-      next.repoBranch !== was.repoBranch ||
-      next.repoFolder !== was.repoFolder ||
-      next.connectHosts.join() !== was.connectHosts.join()
-    )
-      mustBeWhole({ ...game, ...data } as MakerGame, clock);
-  }
+  const data: Changes = {
+    changedAt,
+    ...atOnce,
+    ...(game.state === "live"
+      ? { heldAnswers: { ...game.heldAnswers, ...held } }
+      : { ...mergedAnswers({ ...clearedHeld, heldAnswers: held }), ...markRightAway(game, held) }),
+    toFix: game.toFix.filter(part => !fixed.includes(part) || part === "files"),
+  };
+  staysSent(game, held, data, clock);
   await store.save(game.id, data);
-  await store.credit(game.id, Object.keys(held) as Part[], now(clock));
+  await store.credit(game.id, parts, now(clock));
   return { slug: data.slug ?? game.slug };
 }
+
+/** The age and marks a maker says their game has. What isn't sent stays as it was. */
+function ratingFrom(
+  game: MakerGame,
+  age: MakerGame["ageRating"] | undefined,
+  marks: MakerGame["contentMarks"] | undefined,
+  clock: Clock,
+): Pick<MakerGame, "contentMarks"> & { ageRating: NonNullable<MakerGame["ageRating"]> } {
+  const current = game.heldAgeRating ?? game.ageRating,
+    ageRating = age ?? current;
+  if (!age && current !== "age_18") throw new GameError("This question is only for games that are 18+.");
+  if (!ageRating) throw new GameError(w.invalid);
+  if (ageRating !== "age_18") return { ageRating, contentMarks: [] };
+  const selected = marks ?? (game.heldAgeRating ? game.heldContentMarks : game.contentMarks);
+  if (!selected.length && (marks || game.state !== "draft"))
+    throw new GameError("Choose at least one, or None of these.", 400, "marks");
+  if (game.pendingSince && !isAdultOn(game.adultOn, clock)) throw new GameError(words.content.adult);
+  return { ageRating, contentMarks: selected.includes("none") ? ["none"] : [...new Set(selected)] };
+}
+
+/** What is left to fix once the look of its page is new. */
+const withoutLook = (game: MakerGame) => game.toFix.filter(part => part !== "page_look");
+
+/** An Owner's pick of colours shows at once. What someone who can edit picks waits for an Owner, and so does their picture. */
+function lookSaved(game: MakerGame, look: ReturnType<typeof readLook>, clock: Clock): Changes {
+  const clean = { changedAt: changed(game, clock), toFix: withoutLook(game) };
+  if (game.hand?.edits) return { heldAnswers: { ...game.heldAnswers, page_look: look }, ...clean };
+  return {
+    look,
+    ...(game.heldAnswers?.page_look && { heldAnswers: withoutHeld(game, "page_look").heldAnswers, ...clean }),
+  };
+}
+
+/**
+ * Whether a new banner waits for the rest instead of going to a person now. A check takes all that waits in a game. In a studio the
+ * rest waits for an Owner who looked at it, and this waits with it. Facts that are only half answered wait too, until the maker sends
+ * them with the rest. So do new files while an answer is missing.
+ */
+function bannerWaits(game: MakerGame, clock: Clock) {
+  if (game.hand?.edits) return true;
+  if (game.pendingSince) return false;
+  return (
+    (!!game.hand && !game.hand.own && hasChanges(game)) ||
+    isHalf(game.heldAnswers?.facts) ||
+    (hasNewFiles(game) && !isWhole({ ...game, changedAt: changed(game, clock), toFix: withoutLook(game) }, clock))
+  );
+}
+const bannerSaved = (game: MakerGame, key: string, waits: boolean, clock: Clock): Changes => ({
+  heldBannerKey: key,
+  changedAt: changed(game, clock),
+  toFix: withoutLook(game),
+  ...(!waits && {
+    pendingSince: game.pendingSince ?? now(clock),
+    pendingPullId: game.pendingPullId ?? game.livePullId,
+  }),
+});
 
 /**
  * Looks whether a game is whole, so it can go to a person. Answers what is written down with it as it goes. A live game needs only what
@@ -487,35 +547,14 @@ export function createGames(
       const save = (key?: string) =>
         own(owner.slug, owner.makerUserId, async (store, game, tx) => {
           if (game.id !== owner.id || game.state !== "live") throw new GameError(w.missing, 404);
-          const edits = !!game.hand?.edits,
-            rest = withoutHeld(game, "page_look").heldAnswers;
-          const clean = { changedAt: changed(game, clock), toFix: game.toFix.filter(part => part !== "page_look") };
-          // An Owner's pick of colours shows at once. What someone who can edit picks waits for an Owner, and so does their picture.
-          const data: Changes = !look
-            ? {}
-            : edits
-              ? { heldAnswers: { ...game.heldAnswers, page_look: look }, ...clean }
-              : { look, ...(game.heldAnswers?.page_look && { heldAnswers: rest, ...clean }) };
-          if (key && edits) Object.assign(data, { heldBannerKey: key, ...clean });
-          // A check takes all that waits in a game. In a studio the rest waits for an Owner who looked at it, and this waits with it.
-          // Facts that are only half answered wait too, until the maker sends them with the rest. So do new files while an answer is missing.
-          else if (
-            key &&
-            !game.pendingSince &&
-            ((game.hand && !game.hand.own && hasChanges(game)) ||
-              isHalf(game.heldAnswers?.facts) ||
-              (hasNewFiles(game) && !isWhole({ ...game, ...clean }, clock)))
-          )
-            Object.assign(data, { heldBannerKey: key, ...clean });
-          else if (key) {
-            await stillOpen?.(tx);
-            if (clean.toFix.length || game.pullProblem || !game.livePullId) throw new GameError(w.fix);
-            Object.assign(data, {
-              heldBannerKey: key,
-              ...clean,
-              pendingSince: game.pendingSince ?? now(clock),
-              pendingPullId: game.pendingPullId ?? game.livePullId,
-            });
+          const data: Changes = look ? lookSaved(game, look, clock) : {};
+          if (key) {
+            const waits = bannerWaits(game, clock);
+            if (!waits) {
+              await stillOpen?.(tx);
+              if (withoutLook(game).length || game.pullProblem || !game.livePullId) throw new GameError(w.fix);
+            }
+            Object.assign(data, bannerSaved(game, key, waits, clock));
           }
           await store.save(game.id, data);
           const after = { ...game, ...data };
@@ -584,22 +623,10 @@ export function createGames(
     ) =>
       own(slug, userId, async (store, game) => {
         if (game.state === "taken_down") throw new GameError(w.locked);
-        const current = game.heldAgeRating ?? game.ageRating;
-        const ageRating = age ?? current;
-        if (!age && current !== "age_18") throw new GameError("This question is only for games that are 18+.");
-        if (!ageRating) throw new GameError(w.invalid);
-        const selected = marks ?? (game.heldAgeRating ? game.heldContentMarks : game.contentMarks);
-        const contentMarks: MakerGame["contentMarks"] =
-          ageRating !== "age_18" ? [] : selected.includes("none") ? ["none"] : [...new Set(selected)];
-        if (ageRating === "age_18" && !contentMarks.length && (marks || game.state !== "draft"))
-          throw new GameError("Choose at least one, or None of these.", 400, "marks");
-        if (game.pendingSince && ageRating === "age_18" && !isAdultOn(game.adultOn, clock))
-          throw new GameError(words.content.adult);
-        const live = game.state === "live";
-        const same =
-          ageRating === game.ageRating &&
-          contentMarks.length === game.contentMarks.length &&
-          contentMarks.every(mark => game.contentMarks.includes(mark));
+        const rating = ratingFrom(game, age, marks, clock),
+          { ageRating, contentMarks } = rating,
+          live = game.state === "live",
+          same = sameRating(game, rating);
         if (live && same && !game.heldAgeRating) return;
         if (!same && game.contentAnswers && (game.pendingSince || (!live && game.state !== "draft")))
           throw new GameError(w.unfinished, 400, "whats-in");
@@ -839,6 +866,11 @@ export type Decision = {
   seen: Date | null;
 } & ({ decision: "accepted" } | { decision: "sent_back"; parts: Part[] } | { decision: "taken_down"; reason: string });
 
+const conflict = () => new GameError(w.changed, 409);
+const RESET = { pendingSince: null, pendingPullId: null, changedAt: null };
+type Kind<D extends Decision["decision"]> = Extract<Decision, { decision: D }>;
+
+/** Writes down what a person decided about a game that waits, or takes one down. Answers the files nothing uses any more. */
 export function applyDecision(
   id: string,
   decision: Decision,
@@ -846,73 +878,84 @@ export function applyDecision(
   repository = gamesRepository(),
 ) {
   return repository.byId(id, async (store, game) => {
-    const conflict = () => new GameError(w.changed, 409);
     if (game.state !== decision.state || game.changedAt?.getTime() !== decision.seen?.getTime()) throw conflict();
-    if (decision.decision === "taken_down") {
-      if (
-        (!["live", "taken_off"].includes(game.state) && !game.everLive) ||
-        !decision.reason.trim() ||
-        [...decision.reason].length > 500 ||
-        decision.pullId !== (game.livePullId ?? game.pendingPullId ?? game.newestPullId)
-      )
-        throw conflict();
-      if (game.state === "live") await store.notedThrown(id, now(clock));
-      return leaveLive(store, game, "taken_down", decision.reason, clock);
-    }
-    const live = game.state === "live";
+    if (decision.decision === "taken_down") return takeDown(store, game, decision, clock);
     if (
-      !(live || game.state === "waiting") ||
+      !(game.state === "live" || game.state === "waiting") ||
       !game.pendingSince ||
       game.pendingPullId !== decision.pullId ||
       !(await store.ownsPull(id, decision.pullId)) ||
       game.pullProblem
     )
       throw conflict();
-    const reset = { pendingSince: null, pendingPullId: null, changedAt: null };
-    if (decision.decision === "sent_back") {
-      if (!decision.parts.length) throw new GameError(w.invalid);
-      const rejected = decision.parts.includes("page_look") && game.heldBannerKey;
-      await store.save(id, {
-        ...reset,
-        state: live ? "live" : "sent_back",
-        toFix: decision.parts,
-        ...(rejected && { heldBannerKey: null }),
-        ...(game.everLive && game.pendingPullId !== game.livePullId && { pendingPullId: game.pendingPullId }),
-      });
-      return rejected ? [rejected] : [];
-    }
-    const changes = mergedAnswers(game);
-    if ((changes.ageRating ?? game.ageRating) === "age_18" && !isAdultOn(game.adultOn, clock))
-      throw new GameError(words.content.adult);
-    const release = changes.releasedAt === undefined ? game.releasedAt : changes.releasedAt;
-    const at = now(clock);
-    // Held against what was written down, not against the game: one that isn't live has its new age on it already.
-    const rated = {
-      ageRating: changes.ageRating ?? game.ageRating,
-      contentMarks: changes.contentMarks ?? game.contentMarks,
-    };
-    const [last] = (await versionsWritten(store, game, clock)).live;
-    if (last?.pullId !== decision.pullId || !sameRating(last, rated))
-      await store.versionLive(id, decision.pullId, at, rated);
-    await store.save(id, {
-      ...changes,
-      ...clearedHeld,
-      ...reset,
-      state: "live",
-      livePullId: decision.pullId,
-      releasedAt: live && changes.releasedAt === undefined ? release : release && release > at ? release : at,
-      playsOn: playsOnFromControls(changes.controls ?? game.controls),
-      stateReason: null,
-      toFix: [],
-      ...(!game.everLive && { acceptedSeenAt: null }),
-    });
-    await store.uncredit(id);
-    await store.dropAsk(id);
-    await store.notedOut(id, at);
-    const unused = live ? await store.promoteMedia(id, at) : [];
-    if (game.heldBannerKey && game.bannerKey && game.bannerKey !== game.heldBannerKey) unused.push(game.bannerKey);
-    return unused;
+    return decision.decision === "sent_back"
+      ? sendBack(store, game, decision)
+      : letIn(store, game, decision.pullId, clock);
   });
+}
+
+async function takeDown(store: GameStore, game: MakerGame, { pullId, reason }: Kind<"taken_down">, clock: Clock) {
+  if (
+    (!["live", "taken_off"].includes(game.state) && !game.everLive) ||
+    !reason.trim() ||
+    [...reason].length > 500 ||
+    pullId !== (game.livePullId ?? game.pendingPullId ?? game.newestPullId)
+  )
+    throw conflict();
+  if (game.state === "live") await store.notedThrown(game.id, now(clock));
+  return leaveLive(store, game, "taken_down", reason, clock);
+}
+
+async function sendBack(store: GameStore, game: MakerGame, { parts }: Kind<"sent_back">) {
+  if (!parts.length) throw new GameError(w.invalid);
+  const rejected = parts.includes("page_look") && game.heldBannerKey;
+  await store.save(game.id, {
+    ...RESET,
+    state: game.state === "live" ? "live" : "sent_back",
+    toFix: parts,
+    ...(rejected && { heldBannerKey: null }),
+    ...(game.everLive && game.pendingPullId !== game.livePullId && { pendingPullId: game.pendingPullId }),
+  });
+  return rejected ? [rejected] : [];
+}
+
+/** When a game that is let in comes out: its own day while that is ahead, or now. A live game keeps its day unless a new one waited. */
+function releaseOn({ releasedAt }: Changes, game: MakerGame, at: Date) {
+  if (releasedAt === undefined && game.state === "live") return game.releasedAt;
+  const release = releasedAt === undefined ? game.releasedAt : releasedAt;
+  return release && release > at ? release : at;
+}
+
+async function letIn(store: GameStore, game: MakerGame, pullId: string, clock: Clock) {
+  const { id } = game,
+    at = now(clock),
+    changes = mergedAnswers(game);
+  // Held against what was written down, not against the game: one that isn't live has its new age on it already.
+  const rated = {
+    ageRating: changes.ageRating ?? game.ageRating,
+    contentMarks: changes.contentMarks ?? game.contentMarks,
+  };
+  if (rated.ageRating === "age_18" && !isAdultOn(game.adultOn, clock)) throw new GameError(words.content.adult);
+  const [last] = (await versionsWritten(store, game, clock)).live;
+  if (last?.pullId !== pullId || !sameRating(last, rated)) await store.versionLive(id, pullId, at, rated);
+  await store.save(id, {
+    ...changes,
+    ...clearedHeld,
+    ...RESET,
+    state: "live",
+    livePullId: pullId,
+    releasedAt: releaseOn(changes, game, at),
+    playsOn: playsOnFromControls(changes.controls ?? game.controls),
+    stateReason: null,
+    toFix: [],
+    ...(!game.everLive && { acceptedSeenAt: null }),
+  });
+  await store.uncredit(id);
+  await store.dropAsk(id);
+  await store.notedOut(id, at);
+  const unused = game.state === "live" ? await store.promoteMedia(id, at) : [];
+  if (game.heldBannerKey && game.bannerKey && game.bannerKey !== game.heldBannerKey) unused.push(game.bannerKey);
+  return unused;
 }
 
 /**

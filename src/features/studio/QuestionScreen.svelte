@@ -89,6 +89,12 @@
     visit(onechange ? "/make/" + slug + returnTo : previous ? "/make/" + slug + "/" + previous : "/make");
   }
 
+  /** What comes after this question. Files are for an Owner, so someone who can edit goes past them. */
+  function after() {
+    const next = edits && QUESTIONS[step.n] === "files" ? QUESTIONS[step.n + 1] : QUESTIONS[step.n];
+    return next ?? (agreed ? "check" : "agreement");
+  }
+
   async function save(finish = false) {
     if (saving || saved || uploading) return;
     const untouched = !changed;
@@ -111,10 +117,7 @@
         if (!finish) return;
       }
       saved = true;
-      const next =
-        (edits && QUESTIONS[step.n] === "files" ? QUESTIONS[step.n + 1] : QUESTIONS[step.n]) ??
-        (agreed ? "check" : "agreement");
-      visit(finish ? later : "/make/" + result.slug + (onechange ? returnTo : "/" + next));
+      visit(finish ? later : "/make/" + result.slug + (onechange ? returnTo : "/" + after()));
     } catch (e) {
       const message = e instanceof Error ? e.message : w.failed;
       if (question === "files" && !zipped) {

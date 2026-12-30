@@ -7,7 +7,7 @@
   import Switch from "../../lib/ui/Switch.svelte";
   import TextArea from "../../lib/ui/TextArea.svelte";
   import Tile from "../../lib/ui/Tile.svelte";
-  import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
+  import { timedFetch } from "../../lib/machines/budget.ts";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
@@ -75,10 +75,9 @@
     }
     phase = "deciding";
     try {
-      const response = await fetch("/api" + list + "/" + view.slug, {
+      const response = await timedFetch("/api" + list + "/" + view.slug, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        signal: AbortSignal.timeout(WAIT_BUDGET_MS),
         body: JSON.stringify({ do: order, version: view.version, reason, parts }),
       });
       message = (await response.json()).says;

@@ -9,7 +9,7 @@
   import FieldError from "../../lib/ui/FieldError.svelte";
   import Row from "../../lib/ui/Row.svelte";
   import TextField from "../../lib/ui/TextField.svelte";
-  import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
+  import { timedFetch } from "../../lib/machines/budget.ts";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
   import { send } from "../actions/actions.browser.ts";
@@ -93,8 +93,7 @@
       no = words.shell.loadFailed;
     try {
       // The sign in front says it is an address, so one made of numbers is never looked for as a phone number.
-      const response = await send("/api/staff/find", { method: "POST", body: { q: "@" + handle } }, ((url, init) =>
-        fetch(url, { ...init, signal: AbortSignal.timeout(WAIT_BUDGET_MS) })) as typeof fetch);
+      const response = await send("/api/staff/find", { method: "POST", body: { q: "@" + handle } }, timedFetch);
       if (response.ok) {
         person = ((await response.json()) as Found).people.find(one => one.handle === handle);
         next = person ? "found" : "none";

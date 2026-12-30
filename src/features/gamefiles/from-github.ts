@@ -14,7 +14,7 @@ import {
   type StillOpen,
 } from "../games/games.ts";
 import { refusalFor } from "./files-check.ts";
-import { gameFilesOf } from "./gamefiles.ts";
+import { gameFilesOf } from "./service.ts";
 import { endGitHubSend, gameFilesRepository, githubGames, holdsGitHubSend, sawCommit } from "./repository.ts";
 
 /** How many games one hour asks GitHub about, how many it sends, and how long it goes on starting new ones. */
@@ -32,70 +32,83 @@ export async function sendFromGitHub(
   clock = systemClock,
 ) {
   await stillOpen();
-  const files = gameFilesOf(root),
-    began = clock.epochMs();
+  const began = clock.epochMs();
   let sent = 0;
-  for (const { id, slug, makerId, byId, since, seen } of await githubGames(LOOKS)) {
+  for (const row of await githubGames(LOOKS)) {
     if (sent >= SENDS || clock.epochMs() - began > GOES_ON_MS) break;
-    const now = () => new Date(clock.epochMs());
-    let sha = seen ?? "";
+    const turn: Turn = { sha: row.seen ?? "", isSent: false };
     try {
-      // Whoever turned it on must still be an Owner, and here.
-      const may = await maySendFor(clock, byId, makerId);
-      if (may === "never") await endGitHubSend(makerId, byId);
-      if (may !== "yes") continue;
-      const hand: Hand = {
-        personId: byId,
-        edits: false,
-        helper: GITHUB,
-        ...(byId === makerId && { own: true as const }),
-      };
-      const games = gamesBy(hand),
-        game = await games.gameForMaker(slug, makerId);
-      if (!game || game.state !== "live" || game.pendingSince || game.toFix.length || hasChanges(game)) continue;
-      // What can't be sent isn't copied for nothing. The page of the keys says it when the agreement is why.
-      if (!(await hasAgreed(gamesRepository(), makerId))) continue;
-      const newest = await files.newest(game);
-      if (!newest || newest.sha === seen) continue;
-      const have = game.livePullId && (await gameFilesRepository().scanned(game.livePullId))?.commitSha;
-      // What was there before it was turned on waits for someone to send it.
-      if (have === newest.sha || (!seen && Date.parse(newest.at) <= +since)) {
-        sha = newest.sha;
-        continue;
-      }
-      await recordClips(root.files, id);
-      const ready = await games.gameForMaker(slug, makerId);
-      if (!ready || !isWhole(ready, clock)) continue;
-      sent++;
-      try {
-        // As it was before anybody was asked, so what someone changed since stops it.
-        await files.pull(
-          game,
-          async tx => {
-            await stillOpen(tx);
-            if (!(await holdsGitHubSend(tx, makerId, byId))) throw new GameError("GitHub was turned off", 409);
-          },
-          true,
-        );
-        sha = newest.sha;
-      } catch (error) {
-        // Files that can't be used are said on the game's own page, and aren't tried again until there are newer ones. Anything else can be put right.
-        if (
-          !(error instanceof GameError) ||
-          error.status !== 400 ||
-          refusalFor((await games.gameForMaker(slug, makerId))?.pullProblem ?? "") !== error.message
-        )
-          throw error;
-        sha = newest.sha;
-      }
+      await sendNewest(root, row, turn, stillOpen, clock);
     } catch (error) {
       console.error(
         "github:send",
         error instanceof GameError ? error.status : error instanceof Error ? error.name : typeof error,
       );
     } finally {
-      await sawCommit(id, makerId, sha, now()).catch(() => {});
+      await sawCommit(row.id, row.makerId, turn.sha, new Date(clock.epochMs())).catch(() => {});
     }
+    if (turn.isSent) sent++;
   }
   return sent;
+}
+
+/** What became of one game: the commit that needs no other look, and whether its files were sent. It is filled in on the way, so what stops halfway keeps what was done. */
+type Turn = { sha: string; isSent: boolean };
+
+/** Sends the newest files of one game, when they are new and nothing else in the game waits. */
+async function sendNewest(
+  root: Pick<AppRoot, "auth" | "github" | "files">,
+  { id, slug, makerId, byId, since, seen }: Awaited<ReturnType<typeof githubGames>>[number],
+  turn: Turn,
+  stillOpen: StillOpen & (() => Promise<void>),
+  clock: typeof systemClock,
+) {
+  // Whoever turned it on must still be an Owner, and here.
+  const may = await maySendFor(clock, byId, makerId);
+  if (may === "never") await endGitHubSend(makerId, byId);
+  if (may !== "yes") return;
+  const hand: Hand = {
+    personId: byId,
+    edits: false,
+    helper: GITHUB,
+    ...(byId === makerId && { own: true as const }),
+  };
+  const files = gameFilesOf(root),
+    games = gamesBy(hand),
+    game = await games.gameForMaker(slug, makerId);
+  if (!game || game.state !== "live" || game.pendingSince || game.toFix.length || hasChanges(game)) return;
+  // What can't be sent isn't copied for nothing. The page of the keys says it when the agreement is why.
+  if (!(await hasAgreed(gamesRepository(), makerId))) return;
+  const newest = await files.newest(game);
+  if (!newest || newest.sha === seen) return;
+  const have = game.livePullId && (await gameFilesRepository().scanned(game.livePullId))?.commitSha;
+  // What was there before it was turned on waits for someone to send it.
+  if (have === newest.sha || (!seen && Date.parse(newest.at) <= +since)) {
+    turn.sha = newest.sha;
+    return;
+  }
+  await recordClips(root.files, id);
+  const ready = await games.gameForMaker(slug, makerId);
+  if (!ready || !isWhole(ready, clock)) return;
+  turn.isSent = true;
+  try {
+    // As it was before anybody was asked, so what someone changed since stops it.
+    await files.pull(
+      game,
+      async tx => {
+        await stillOpen(tx);
+        if (!(await holdsGitHubSend(tx, makerId, byId))) throw new GameError("GitHub was turned off", 409);
+      },
+      true,
+    );
+  } catch (error) {
+    // Files that can't be used are said on the game's own page, and aren't tried again until there are newer ones. Anything else can be put right.
+    if (
+      !(error instanceof GameError) ||
+      error.status !== 400 ||
+      refusalFor((await games.gameForMaker(slug, makerId))?.pullProblem ?? "") !== error.message
+    )
+      throw error;
+  }
+  turn.sha = newest.sha;
 }

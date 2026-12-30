@@ -11,27 +11,26 @@ import {
   heldMoney,
   HOLD_ASKS,
   holdCreator,
-  HoldGone,
   holdMoney,
-  HoldOver,
   holdsGo,
   holdToEnd,
   inLedger,
   isHoldReason,
   isMonth,
-  StudioHeld,
   studioMonth,
   type HoldProblem,
 } from "../../money/money.ts";
-import { appendRecord, namesOf, whysOf } from "../../record/record.ts";
+import { appendRecord, namesOf } from "../../record/record.ts";
 import { forOthers, may } from "../jobs.ts";
 import { askAboutMoney, atWork, openAsks, stillOnStaff, takeStanding } from "../repository.ts";
 import { ASK_WHY_LONGEST } from "./asks.browser.ts";
-import { holdAsks, isCodeProblem, noCode, typedCode, yesTo } from "./asks.ts";
+import { holdAsks, yesTo } from "./asks.ts";
+import { isCodeProblem, noCode, typedCode } from "./codes.ts";
 import { HOLD_NOTE_LONGEST, MOST_TICKED, type HoldsRow, type HoldsView } from "./holds.browser.ts";
 import { pressOf, refusal } from "./record.ts";
-import { only, typedIn } from "./safety.ts";
+import { only, typedIn } from "./fields.ts";
 import type { Access, PressRun } from "./shell.ts";
+import { behindHolds } from "./holds-yes.ts";
 
 const { shell, secondYes } = pickStaffWords("en"),
   { hold: w, plays, two } = pickMoneyDeskWords("en");
@@ -41,40 +40,6 @@ const ROOM = "money_held",
 /** Whether letting money of these people go always takes two, whoever asks: more than one of those who may isn't one of them. */
 export const takesTwo = (movers: readonly string[], people: readonly string[] = []) =>
   movers.filter(one => !people.includes(one)).length > 1;
-
-type Held = Awaited<ReturnType<typeof heldMoney>>[number];
-/** What someone reads of who is behind held money: whoever held it wrote the note for staff, and it is the why of that line in the record and kept nowhere else. */
-export async function behindHolds(userId: string, holds: readonly Held[]) {
-  const notes = await whysOf(
-      "hold.make",
-      "hold",
-      holds.map(({ heldAs }) => heldAs),
-    ),
-    can = await atWork();
-  const name = await namesOf(holds.flatMap(h => (h.pay ? [h.pay.source] : [])));
-  return ({ heldAs, people, accounts, pay }: Held) => {
-    const own = forOthers(can, userId, people);
-    return {
-      own,
-      note: own ? null : (notes.get(heldAs) ?? null),
-      accounts: own ? [] : accounts.map(({ made, seconds, cents }) => ({ made: made.toISOString(), seconds, cents })),
-      ...(pay && {
-        pay: {
-          source: name(pay.source),
-          studioFirst: pay.studioFirst,
-          conflict: pay.conflict,
-          players: own
-            ? []
-            : pay.players.map(({ made, came, cents }) => ({
-                made: made.toISOString(),
-                came: came?.toISOString() ?? null,
-                cents,
-              })),
-        },
-      }),
-    };
-  };
-}
 
 /** Held payouts. */
 export async function holdsRoom(access: Access, clock: Clock = systemClock): Promise<HoldsView> {
@@ -139,43 +104,30 @@ export const rowKey = (key: Uint8Array, month: string, game: string) => (userId:
   createHmac("sha256", key).update(`plays:${month}:${game}:${userId}`).digest("base64url");
 export const isId = (value: unknown): value is string => typeof value === "string" && /^[\w-]{1,64}$/.test(value);
 
-/** Holds money, by one person: `{ studio, month, game?, people?, reason, note, owed }`. `people` has the keys of the rows that are ticked. They read the `reason`, and only staff the `note`. `owed` is what their page said is still owed of that month. */
-export const holdPay: PressRun = async (access, fields, { locals: { root } }) => {
+/** Reads the form of a hold, or null when it isn't one. */
+function holdIn(fields: Parameters<PressRun>[1]) {
   const { studio, creator, month, game, people, reason, owed } = fields,
     note = typedIn(fields.note, HOLD_NOTE_LONGEST),
-    { staff, userId } = access;
-  if (creator !== undefined && !gate(root, "pool")) return empty(404);
-  if (creator !== undefined && (!isId(creator) || game !== undefined)) return empty(400);
-  if (
-    !only(
-      fields,
-      "studio",
-      "month",
-      "reason",
-      "note",
-      "owed",
-      ...(creator === undefined ? [] : ["creator"]),
-      ...(game === undefined ? [] : ["game"]),
-      ...(people === undefined ? [] : ["people"]),
-    ) ||
-    !note ||
-    !isHoldReason(reason) ||
-    !isId(studio) ||
-    typeof month !== "string" ||
-    !isMonth(month) ||
-    (game !== undefined && !isId(game)) ||
-    typeof owed !== "number" ||
-    !Number.isSafeInteger(owed) ||
-    owed < 0
-  )
-    return empty(400);
-  const ticked =
-    people === undefined
-      ? null
-      : Array.isArray(people) && people.length && people.length <= MOST_TICKED && people.every(isId)
-        ? people
-        : undefined;
-  if (ticked === undefined || (ticked && game === undefined && creator === undefined)) return empty(400);
+    extra = Object.entries({ creator, game, people }).flatMap(([name, value]) => (value === undefined ? [] : [name]));
+  if (creator !== undefined && (!isId(creator) || game !== undefined)) return null;
+  if (!only(fields, "studio", "month", "reason", "note", "owed", ...extra)) return null;
+  if (!note || !isHoldReason(reason) || !isId(studio) || typeof month !== "string" || !isMonth(month)) return null;
+  if (game !== undefined && !isId(game)) return null;
+  if (typeof owed !== "number" || !Number.isSafeInteger(owed) || owed < 0) return null;
+  if (people === undefined) return { studio, creator, month, game, ticked: null, reason, owed, note };
+  // Ticked people are of one game, or of one creator.
+  if (!Array.isArray(people) || !people.length || people.length > MOST_TICKED || !people.every(isId)) return null;
+  if (game === undefined && creator === undefined) return null;
+  return { studio, creator, month, game, ticked: people, reason, owed, note };
+}
+
+/** Holds money, by one person: `{ studio, month, game?, people?, reason, note, owed }`. `people` has the keys of the rows that are ticked. They read the `reason`, and only staff the `note`. `owed` is what their page said is still owed of that month. */
+export const holdPay: PressRun = async (access, fields, { locals: { root } }) => {
+  const { staff, userId } = access;
+  if (fields.creator !== undefined && !gate(root, "pool")) return empty(404);
+  const typed = holdIn(fields);
+  if (!typed) return empty(400);
+  const { studio, creator, month, game, ticked, reason, owed, note } = typed;
   const no = refusal(await takeStanding(userId));
   if (no) return no;
   const held = await inLedger(async tx => {
@@ -224,17 +176,6 @@ export const holdPay: PressRun = async (access, fields, { locals: { root } }) =>
     ? Response.json({ says: held === "own" ? w.own : WHY_NOT[held] }, { status: 409 })
     : Response.json({ cents: held.cents });
 };
-
-/** Says that a hold isn't as it was asked about any more, or that nobody is there to pay it to. */
-export function holdOver(cause: unknown): never {
-  throw cause instanceof StudioHeld
-    ? new GameError(w.studioFirst, 409)
-    : cause instanceof HoldOver
-      ? new GameError(two.moved, 409)
-      : cause instanceof HoldGone
-        ? new GameError(w.gone, 409)
-        : cause;
-}
 
 /**
  * Asks for a second yes to end a hold: `{ end, why, code, alone }`, with `end` as `pay` or `fake`. `alone` is what their page said: that nobody else can say yes.

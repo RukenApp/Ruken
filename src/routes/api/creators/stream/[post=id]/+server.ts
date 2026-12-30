@@ -1,21 +1,17 @@
 import { json } from "@sveltejs/kit";
 import { gate, isLive, postForAddress, watchLimit } from "../../../../../features/creators/creators.ts";
 import { apartOf } from "../../../../../features/people/people.ts";
-import type { RequestHandler } from "./$types";
+import type { RequestEvent, RequestHandler } from "./$types";
+import { emptyPrivately, notFromElsewherePrivately, privately } from "../../../../../lib/server/from-here.ts";
 
-const noStore = { "cache-control": "private, no-store" };
-const empty = (status: number) => new Response(null, { status, headers: noStore });
-
-export const GET: RequestHandler = async ({ locals, params, getClientAddress, request, url }) => {
-  if (!gate(locals.root, "/api/creators/stream/[post=id]")) return empty(404);
-  // Same-origin GETs normally omit Origin.
-  if (request.headers.has("origin")) {
-    if (request.headers.get("origin") !== url.origin) return new Response(null, { status: 403, headers: noStore });
-  }
+const whetherLive = notFromElsewherePrivately(async ({ locals, params, getClientAddress }: RequestEvent) => {
   const { root, viewer } = locals;
   const limit = await watchLimit(viewer?.userId, getClientAddress, root.auth.secret, 1);
   if (!limit.allowed)
-    return new Response(null, { status: 429, headers: { ...noStore, "retry-after": String(limit.retryAfterSeconds) } });
+    return new Response(null, {
+      status: 429,
+      headers: { ...privately, "retry-after": String(limit.retryAfterSeconds) },
+    });
   const card = await postForAddress(
     root,
     viewer && {
@@ -26,5 +22,11 @@ export const GET: RequestHandler = async ({ locals, params, getClientAddress, re
     params.post,
   );
   const status = card && isLive(card);
-  return status ? json(status, { headers: noStore }) : empty(404);
+  return status ? json(status, { headers: privately }) : emptyPrivately(404);
+});
+
+/** The gate answers first, so while it is shut every request gets the same 404. */
+export const GET: RequestHandler = event => {
+  if (!gate(event.locals.root, "/api/creators/stream/[post=id]")) return emptyPrivately(404);
+  return whetherLive(event);
 };

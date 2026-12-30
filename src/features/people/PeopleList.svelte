@@ -1,7 +1,7 @@
 <!-- Xbox Game Pass settings card with Linktree person rows. -->
 <script lang="ts">
   import { onMount, tick, untrack } from "svelte";
-  import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
+  import { timedFetch } from "../../lib/machines/budget.ts";
   import Button from "../../lib/ui/Button.svelte";
   import Card from "../../lib/ui/Card.svelte";
   import EmptyState from "../../lib/ui/EmptyState.svelte";
@@ -46,7 +46,7 @@
     status = cursor ? "more" : "loading";
     const query = "kind=" + kind + (cursor ? "&cursor=" + encodeURIComponent(cursor) : "");
     try {
-      const response = await fetch("/api/people/limits?" + query, { signal: AbortSignal.timeout(WAIT_BUDGET_MS) });
+      const response = await timedFetch("/api/people/limits?" + query);
       if (!response.ok) throw new Error();
       const page: Page = await response.json();
       if (request !== id) return;
