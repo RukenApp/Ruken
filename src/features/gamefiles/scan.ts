@@ -16,8 +16,12 @@ const FILE_LIMIT = 5_000_000;
 const TOTAL_LIMIT = 50_000_000;
 
 /** What a scan found, held against what the maker says about the game now. The flags about the files themselves stay. */
-export function flagsOf(found: { outsideHosts: string[]; flags: readonly string[] }, { connectHosts, playsOffline }: Answers) {
-  const { outsideHosts } = found, listed = new Set(connectHosts.map(host => host.toLowerCase()));
+export function flagsOf(
+  found: { outsideHosts: string[]; flags: readonly string[] },
+  { connectHosts, playsOffline }: Answers,
+) {
+  const { outsideHosts } = found,
+    listed = new Set(connectHosts.map(host => host.toLowerCase()));
   const unlistedHosts = outsideHosts.filter(host => !listed.has(host));
   const flags: Flag[] = [];
   if (unlistedHosts.length) flags.push("unlisted_host");

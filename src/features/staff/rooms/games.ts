@@ -24,9 +24,24 @@ const words = pickMakerWords("en").checks;
 
 export async function queue({ checks, userId }: Access) {
   const { waiting, week } = await checks.list(userId);
-  const rows = await seriousFirst(waiting.filter(game => !game.decided), game => ({ purpose: "game", kind: "game", id: game.id, since: sentAt(game) }));
-  return { waiting: rows.map(({ game, name, maker, kind, since, flagged, seen }) => ({ game, name, maker, kind, since, flagged, seen })),
-    listings: await checks.listings(userId), week, now: systemClock.epochMs() };
+  const rows = await seriousFirst(
+    waiting.filter(game => !game.decided),
+    game => ({ purpose: "game", kind: "game", id: game.id, since: sentAt(game) }),
+  );
+  return {
+    waiting: rows.map(({ game, name, maker, kind, since, flagged, seen }) => ({
+      game,
+      name,
+      maker,
+      kind,
+      since,
+      flagged,
+      seen,
+    })),
+    listings: await checks.listings(userId),
+    week,
+    now: systemClock.epochMs(),
+  };
 }
 
 export type StoreRoot = Partial<Pick<AppRoot, "auth">>;
@@ -37,41 +52,81 @@ const sells = ({ auth }: StoreRoot) => !!auth && storePaymentsOf({ auth }).name 
 export async function storeOf({ staff, slug }: Access, root: StoreRoot, whose: Whose): Promise<GameStore | null> {
   if (!sells(root)) return null;
   const { maker, extras, off } = await storeNow(slug);
-  const can = !!(extras || off) && may(staff.job, staff.ticks, "reports") && !await ownFor({ staff, power: "reports" }, whose);
+  const can =
+    !!(extras || off) && may(staff.job, staff.ticks, "reports") && !(await ownFor({ staff, power: "reports" }, whose));
   return off || can ? { maker, off, can } : null;
 }
 
 /** The games whose store is off, for the list of reports, each only for someone who may turn it on again. */
 export async function storesOff(access: Access, root: StoreRoot): Promise<ReportQueue["stores"]> {
   if (!sells(root)) return [];
-  const all = await Promise.all((await storesOffNow()).map(async store =>
-    await ownFor(access, (await access.checks.whoseGame(access.userId, store.slug)).down) ? [] : [store]));
+  const all = await Promise.all(
+    (await storesOffNow()).map(async store =>
+      (await ownFor(access, (await access.checks.whoseGame(access.userId, store.slug)).down)) ? [] : [store],
+    ),
+  );
   return all.flat();
 }
 
 /** The calls on a game that its page names once nothing about it waits. A take-down is one only while the game is off: it may have been put back since. */
-const CALLS: Record<string, NonNullable<Review["decision"]>["did"]> =
-  { "game.let_in": "gameIn", "game.send_back": "gameBack", "game.take_down": "tookDown", "report.game.take_down": "tookDown" };
+const CALLS: Record<string, NonNullable<Review["decision"]>["did"]> = {
+  "game.let_in": "gameIn",
+  "game.send_back": "gameBack",
+  "game.take_down": "tookDown",
+  "report.game.take_down": "tookDown",
+};
 
 export async function review(access: Access, root: StoreRoot) {
   const { checks, userId, slug } = access;
   const game = await checks.gameForReview(userId, slug);
   if (!["live", "waiting", "taken_off", "sent_back"].includes(game.state)) throw new GameError(words.missing, 404);
-  const { notCopied, day, ...view } = caseView(game, await checks.files(userId, game)), whose = await checks.whoseGame(userId, slug);
+  const { notCopied, day, ...view } = caseView(game, await checks.files(userId, game)),
+    whose = await checks.whoseGame(userId, slug);
   // Someone who reported the game may still let it in or send it back, but not take it down. For who sent it back it is the other way round.
-  const letIn = await ownFor(access, whose.check), down = await ownFor(access, whose.down, TAKES_DOWN);
+  const letIn = await ownFor(access, whose.check),
+    down = await ownFor(access, whose.down, TAKES_DOWN);
   const can = { canPlay: view.canPlay && !letIn, waiting: view.waiting && !letIn, canRemove: view.canRemove && !down };
-  const rest = notCopied ? "not_copied" as const : can.waiting && view.canRemove ? restOf(down) : can.canRemove && view.waiting && letIn ? letIn === "first_call" ? "let_in_first" as const : "let_in" as const : null;
+  const rest = notCopied
+    ? ("not_copied" as const)
+    : can.waiting && view.canRemove
+      ? restOf(down)
+      : can.canRemove && view.waiting && letIn
+        ? letIn === "first_call"
+          ? ("let_in_first" as const)
+          : ("let_in" as const)
+        : null;
   const { id, pendingSince, changedAt } = game;
-  const waits = pendingSince && !day, asked = waits ? await checks.asked(id) : null;
+  const waits = pendingSince && !day,
+    asked = waits ? await checks.asked(id) : null;
   // A game somebody asked about waits again as it was, so what the AI found before still holds.
-  const ai = waits ? await findingFor(access, { purpose: "game", kind: "game", id, since: asked ? new Date(0) : sentAt({ pendingSince, changedAt }) }) : null;
+  const ai = waits
+    ? await findingFor(access, {
+        purpose: "game",
+        kind: "game",
+        id,
+        since: asked ? new Date(0) : sentAt({ pendingSince, changedAt }),
+      })
+    : null;
   const calls = Object.keys(CALLS).filter(action => game.state === "taken_off" || CALLS[action] !== "tookDown");
-  const [last] = waits ? [] : (await recordLines({ see: "every", about: { kind: "game", id }, any: { actions: calls } }))!.lines;
-  const decision = last ? { did: CALLS[last.action]!, by: { actor: last.actor, actorName: last.actorName }, at: last.at, day: day ?? null } : null;
+  const [last] = waits
+    ? []
+    : (await recordLines({ see: "every", about: { kind: "game", id }, any: { actions: calls } }))!.lines;
+  const decision = last
+    ? { did: CALLS[last.action]!, by: { actor: last.actor, actorName: last.actorName }, at: last.at, day: day ?? null }
+    : null;
   const lock = await mayLock(access, whose.down.writer);
-  return { ...lock ? await withWords(view) : view, ...can, decision, rest, ai, asked, own: can.waiting || can.canRemove || notCopied ? null : letIn ?? down,
-    lock, locks: mayLockPosts(access.looks), store: await storeOf(access, root, whose.down) };
+  return {
+    ...(lock ? await withWords(view) : view),
+    ...can,
+    decision,
+    rest,
+    ai,
+    asked,
+    own: can.waiting || can.canRemove || notCopied ? null : (letIn ?? down),
+    lock,
+    locks: mayLockPosts(access.looks),
+    store: await storeOf(access, root, whose.down),
+  };
 }
 
 function fixes(parts: unknown) {
@@ -92,7 +147,8 @@ export const DECIDE_GAME_BYTES = (GAME_PARTS.length + 1) * NOTE_LETTERS * 6 + 81
 
 /** A call on a game waiting to get in. "Play it yourself" is one too, because it opens a session on the game's own address. */
 export const decideGame: PressRun = async (access, body) => {
-  const { checks, userId, slug } = access, press = pressOf(access, body.do === "take-down" ? TAKES_DOWN : undefined);
+  const { checks, userId, slug } = access,
+    press = pressOf(access, body.do === "take-down" ? TAKES_DOWN : undefined);
   // The features below staff keep their own check of who may do this, and it comes before anything the body says.
   await checks.requireStaff(userId);
   if (typeof body.version !== "string") throw new GameError(words.changed, 409);
@@ -103,27 +159,54 @@ export const decideGame: PressRun = async (access, body) => {
   const seen = game.changedAt?.toISOString();
   const reason = typeof body.reason === "string" ? body.reason : "";
   switch (body.do) {
-    case "look": return Response.json(await checks.look(press, game, body.runs === true));
-    case "accept": return Response.json(await checks.decide(press, game, { do: "accept", seen }));
-    case "send-back": return Response.json(await checks.decide(press, game, { do: "send-back", parts: fixes(body.parts), seen }));
-    case "take-down": return Response.json(await checks.decide(press, game, { do: "take-down", reason, seen }));
-    default: throw new GameError(words.action);
+    case "look":
+      return Response.json(await checks.look(press, game, body.runs === true));
+    case "accept":
+      return Response.json(await checks.decide(press, game, { do: "accept", seen }));
+    case "send-back":
+      return Response.json(await checks.decide(press, game, { do: "send-back", parts: fixes(body.parts), seen }));
+    case "take-down":
+      return Response.json(await checks.decide(press, game, { do: "take-down", reason, seen }));
+    default:
+      throw new GameError(words.action);
   }
 };
 
 /** An extra, an achievement or a version that waits for a check, for the page. */
 export async function listingCase(access: Access, id: string): Promise<Listing> {
-  const { view, writer } = await access.checks.listing(access.userId, id), lock = await mayLock(access, writer);
-  const inStore = view.kind === "extra" ? view.out?.picture : null, shown = view.kind === "extra" ? [...new Set([view.asked.picture, inStore])] : [];
-  const pictures = shown.flatMap(src => src ? [{ key: src.slice("/media/".length), src, held: src !== inStore }] : []);
-  const found = view.kind === "edition" && view.files.flags ? { findings: findingsOf({ flags: view.files.flags, outsideHosts: view.files.outside, unlistedHosts: view.files.unlisted }) } : {};
-  return { ...view, ...found, own: await ownFor(access, { writer, reporters: [] }), lock, locks: mayLockPosts(access.looks),
-    pictures: lock ? (await withWords({ clips: [], pictures })).pictures : pictures };
+  const { view, writer } = await access.checks.listing(access.userId, id),
+    lock = await mayLock(access, writer);
+  const inStore = view.kind === "extra" ? view.out?.picture : null,
+    shown = view.kind === "extra" ? [...new Set([view.asked.picture, inStore])] : [];
+  const pictures = shown.flatMap(src =>
+    src ? [{ key: src.slice("/media/".length), src, held: src !== inStore }] : [],
+  );
+  const found =
+    view.kind === "edition" && view.files.flags
+      ? {
+          findings: findingsOf({
+            flags: view.files.flags,
+            outsideHosts: view.files.outside,
+            unlistedHosts: view.files.unlisted,
+          }),
+        }
+      : {};
+  return {
+    ...view,
+    ...found,
+    own: await ownFor(access, { writer, reporters: [] }),
+    lock,
+    locks: mayLockPosts(access.looks),
+    pictures: lock ? (await withWords({ clips: [], pictures })).pictures : pictures,
+  };
 }
 
 /** An answer about an extra or an achievement, or "Play it yourself", which opens the game it is in. */
 export const decideListing: PressRun = async (access, body, { params }) => {
-  const { checks, userId } = access, press = pressOf(access), id = params.listing!, { version, decision, reasons, note = null } = body;
+  const { checks, userId } = access,
+    press = pressOf(access),
+    id = params.listing!,
+    { version, decision, reasons, note = null } = body;
   await checks.requireStaff(userId);
   if (typeof version !== "number") throw new GameError(words.changed, 409);
   const limited = await tooMany(access);
@@ -131,7 +214,11 @@ export const decideListing: PressRun = async (access, body, { params }) => {
   if (body.do === "look") return Response.json(await checks.lookListing(press, id, version, body.runs === true));
   if (decision === "accepted") return Response.json(await checks.decideListing(press, id, { version, decision }));
   if (decision !== "sent_back") throw new GameError(words.action);
-  if (!Array.isArray(reasons) || !reasons.every(reason => typeof reason === "string") || note !== null && typeof note !== "string")
+  if (
+    !Array.isArray(reasons) ||
+    !reasons.every(reason => typeof reason === "string") ||
+    (note !== null && typeof note !== "string")
+  )
     throw new GameError(pickSellingWords("en").check.reason);
   return Response.json(await checks.decideListing(press, id, { version, decision, reasons, note }));
 };

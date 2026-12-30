@@ -7,7 +7,8 @@ import { pickMoneyPageWords } from "../../../lib/words/moneypages/index.ts";
 export const load: PageServerLoad = async ({ locals, params, parent, setHeaders }) => {
   if (!fansOpen(locals.root)) error(404);
   setHeaders({ "x-robots-tag": "noindex" });
-  const handle = params.handle.slice(1), maker = await bringing(handle, locals.viewer?.userId ?? null);
+  const handle = params.handle.slice(1),
+    maker = await bringing(handle, locals.viewer?.userId ?? null);
   if (!maker) return { from: null };
   // Its words come from here, so the join page itself loads none of the money pages' words.
   const { join } = pickMoneyPageWords((await parent()).languages);

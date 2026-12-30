@@ -5,12 +5,20 @@ import { tarEntries } from "../../lib/files/tar.ts";
 import { inAsked } from "../../lib/words/asked.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { GameError, mergedAnswers, type Held, type MakerGame } from "../games/games.ts";
-import { checkGameFiles, MAX_GAME_BYTES, MAX_GAME_FILES, MAX_UNREAL_FILE_BYTES, safePath, type PulledFile } from "./files-check.ts";
+import {
+  checkGameFiles,
+  MAX_GAME_BYTES,
+  MAX_GAME_FILES,
+  MAX_UNREAL_FILE_BYTES,
+  safePath,
+  type PulledFile,
+} from "./files-check.ts";
 import { lfsPointer } from "./github.ts";
 import type { GameFile, GameFilesRepository, GitHub, Target } from "./ports.ts";
 import { fileScanner } from "./scan.ts";
 
-const w = inAsked(language => pickMakerWords(language).gameFiles), questions = inAsked(language => pickMakerWords(language).questions);
+const w = inAsked(language => pickMakerWords(language).gameFiles),
+  questions = inAsked(language => pickMakerWords(language).questions);
 const BUFFER_LIMIT = 8_000_000;
 type Archive = Awaited<ReturnType<GitHub["tarball"]>>;
 
@@ -87,8 +95,11 @@ interface PullDeps {
 
 type PullSource = Pick<MakerGame, Exclude<keyof Target, "send">> & Held;
 
-export async function pullGame({ github, files, repository, clock = systemClock }: PullDeps,
-  game: PullSource, send = false) {
+export async function pullGame(
+  { github, files, repository, clock = systemClock }: PullDeps,
+  game: PullSource,
+  send = false,
+) {
   const current = { ...game, ...mergedAnswers(game) };
   const repo = current.repoFullName;
   if (!repo) throw new GameError(questions.noPull, 400, "files");

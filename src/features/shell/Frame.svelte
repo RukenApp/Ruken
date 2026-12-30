@@ -28,13 +28,18 @@
   import { SERVICES } from "./services.ts";
   import { capture, startTelemetry, type ServiceState, type Telemetry } from "./telemetry.ts";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
+  import { movePages } from "./page-moves.ts";
 
-  let { children, account, signingIn = false }: { children: Snippet; account?: Snippet; signingIn?: boolean } = $props();
+  let {
+    children,
+    account,
+    signingIn = false,
+  }: { children: Snippet; account?: Snippet; signingIn?: boolean } = $props();
 
   const words = getWords();
 
   // Try again asks the app itself: any answer at all, even a failing one, means the network is back.
-  const watch = startConnection((signal) =>
+  const watch = startConnection(signal =>
     fetch("/health", { signal, cache: "no-store" }).then(
       () => true,
       () => false,
@@ -63,8 +68,10 @@
   // A page that is not the feed names itself in the top row, with Back.
   const title = $derived(page.data.title as string | undefined);
   // Missing games render their own game-page navigation, too.
-  const fullBleed = $derived(page.status === 404 && (page.route.id?.startsWith("/g/") || page.route.id === "/play/[slug]")
-    || page.status === 200 && page.data.fullBleed === true);
+  const fullBleed = $derived(
+    (page.status === 404 && (page.route.id?.startsWith("/g/") || page.route.id === "/play/[slug]")) ||
+      (page.status === 200 && page.data.fullBleed === true),
+  );
   setContext(FRAME, {
     get now() {
       return now;
@@ -80,9 +87,15 @@
   const menu = $derived(page.data.menu !== false);
   let room = $state(0);
   const publicPage = $derived(page.data.sideMenu === true);
-  const current = $derived(/^\/inbox(\/|$)/.test(page.url.pathname) ? "inbox"
-    : /^\/(me|settings)(\/|$)/.test(page.url.pathname) ? "you"
-    : /^\/(studio|make)(\/|$)/.test(page.url.pathname) ? "studio" : undefined);
+  const current = $derived(
+    /^\/inbox(\/|$)/.test(page.url.pathname)
+      ? "inbox"
+      : /^\/(me|settings)(\/|$)/.test(page.url.pathname)
+        ? "you"
+        : /^\/(studio|make)(\/|$)/.test(page.url.pathname)
+          ? "studio"
+          : undefined,
+  );
   // The gamepad help card, opened by the pad's middle button or Gamepad help in the top row (owner 2026-12-06 00:28
   // UTC), labels what the pad does on every page; the back triggers move along the menu bar only where there is one, or where the page
   // draws a menu of its own (`sideMenu`: the public pages).
@@ -97,7 +110,7 @@
         ...(menu || publicPage ? (["menu-l", "menu-r"] as const) : []),
         "help",
       ] as const
-    ).map((job) => ({
+    ).map(job => ({
       job,
       label: words.pad.jobs[job],
     })),
@@ -105,6 +118,8 @@
   // Where Sentry and PostHog are, written on the page root for the journeys: off until the person's yes.
   const services = $state<Record<"errors" | "analytics", ServiceState>>({ errors: "off", analytics: "off" });
   setContext(SERVICES, (service: "errors" | "analytics", state: ServiceState) => (services[service] = state));
+
+  movePages();
 
   // Back goes where the person came from, or to the feed when they opened this page first.
   let depth = 0;
@@ -116,7 +131,7 @@
       return readConsent(null);
     }
   }
-  afterNavigate((navigation) => {
+  afterNavigate(navigation => {
     needsConsent = !currentConsent().answered;
     // Kit keeps the index unchanged when a search replaces its history entry.
     const index = history.state?.["sveltekit:metadata"]?.historyIndex;
@@ -138,7 +153,12 @@
   /** The feed loads this file first, so what deletes events comes only for someone whose events Ruken keeps. */
   function forget(what: "forgetEvents" | "forgetOwed") {
     const whose = eventsOf;
-    if (whose) void import("./forget-events.ts").then(async file => { await file[what](whose); }).catch(() => {});
+    if (whose)
+      void import("./forget-events.ts")
+        .then(async file => {
+          await file[what](whose);
+        })
+        .catch(() => {});
   }
   // What an earlier visit couldn't delete is asked for again, once for each account that opens a page here.
   $effect(() => forget("forgetOwed"));
@@ -151,7 +171,12 @@
     // WebKit can leave focus on Save until the closed dialog leaves the DOM.
     await tick();
     if (document.activeElement === document.body) {
-      giveFocus(document.querySelector<HTMLElement>(".content :is([role=tab][aria-selected=true], main [data-pad-first], main button:enabled, main input)"), { preventScroll: true });
+      giveFocus(
+        document.querySelector<HTMLElement>(
+          ".content :is([role=tab][aria-selected=true], main [data-pad-first], main button:enabled, main input)",
+        ),
+        { preventScroll: true },
+      );
     }
   }
 
@@ -167,7 +192,7 @@
   });
 
   onMount(() => {
-    const stopWatching = watch.subscribe((state) => (now = state));
+    const stopWatching = watch.subscribe(state => (now = state));
     const lost = () => watch.lost();
     addEventListener("offline", lost);
     if (!navigator.onLine) watch.lost();
@@ -206,17 +231,26 @@
   <div class="content" inert={started && signingIn}>
     {#if fullBleed}{@render children()}{:else}
       <AppShell look="solid">
-        {#if topRow}<TopRow {title} onlanguage={() => (language = true)} onback={title === undefined ? undefined : back} />{/if}
+        {#if topRow}<TopRow
+            {title}
+            onlanguage={() => (language = true)}
+            onback={title === undefined ? undefined : back}
+          />{/if}
         <main class="main" class:inbox={page.route.id === "/inbox" && now === "on"}>
           {#if now === "on"}
             {@render children()}
           {:else}
-            <div class="offline"><NoConnectionCard now={now === "off" ? "off" : now} onretry={() => watch.retry()} /></div>
+            <div class="offline">
+              <NoConnectionCard now={now === "off" ? "off" : now} onretry={() => watch.retry()} />
+            </div>
           {/if}
         </main>
         {#if menu}
-          <MenuBar {current} inboxNew={page.data.inboxNew ?? 0}
-            onsearch={() => goto(resolve("/search"))} onpick={(place, button) => {
+          <MenuBar
+            {current}
+            inboxNew={page.data.inboxNew ?? 0}
+            onsearch={() => goto(resolve("/search"))}
+            onpick={(place, button) => {
               if (place === "studio") void goto(resolve("/studio"));
               else if (place === "inbox") void goto(resolve("/inbox"));
               else if (place !== "you") void goto(resolve("/feed"));
@@ -225,9 +259,14 @@
                 opener = button;
                 ask = true;
               }
-            }} />
-          {#if ask}<SignInAskCard bind:open={ask} onclose={closeAsk} onsignin={() => location.assign("/sign-in?next=/me")}
-            onmake={() => location.assign("/sign-up?next=/me")} />{/if}
+            }}
+          />
+          {#if ask}<SignInAskCard
+              bind:open={ask}
+              onclose={closeAsk}
+              onsignin={() => location.assign("/sign-in?next=/me")}
+              onmake={() => location.assign("/sign-up?next=/me")}
+            />{/if}
         {/if}
       </AppShell>
     {/if}
@@ -239,38 +278,95 @@
 </div>
 {#snippet consent()}
   <!-- The address, not the route's id: the id is longer, and the feed loads this file first. -->
-  <ConsentDialog beside={publicPage} bind:room errors={currentConsent().errors} onsaved={saved} onwhole={() => goto(resolve("cookies"))} />
+  <ConsentDialog
+    beside={publicPage}
+    bind:room
+    errors={currentConsent().errors}
+    onsaved={saved}
+    onwhole={() => goto(resolve("cookies"))}
+  />
 {/snippet}
+
 <style>
-  .content { display: contents; }
+  .content {
+    display: contents;
+  }
   /* The menu sits at the bottom when upright, so the page keeps clear of it. */
-  .page { --menu-clear: calc(var(--menu-item) + 2 * var(--space-2) + var(--menu-gap)); }
-  .main { padding: 0 var(--edge) var(--menu-clear); }
-  .main.inbox { height: calc(100dvh - var(--menu-clear)); padding-bottom: 0; overflow: auto; }
+  .page {
+    --menu-clear: calc(var(--menu-item) + 2 * var(--space-2) + var(--menu-gap));
+  }
+  .main {
+    padding: 0 var(--edge) var(--menu-clear);
+  }
+  .main.inbox {
+    height: calc(100dvh - var(--menu-clear));
+    padding-bottom: 0;
+    overflow: auto;
+  }
   /* With no connection the frame fills the screen exactly: the top row takes what it needs and the card centres in the
      rest, scrolling inside itself if it ever needs more, so the page never runs past the screen. */
-  .page:not(.bleed)[data-state="offline"] :global(.shell > .front) { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
-  .page:not(.bleed)[data-state="offline"] .main { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; }
-  .offline { display: grid; place-items: center; flex: 1 1 0; min-height: 0; }
-  .offline > :global(*) { max-height: 100%; overflow-y: auto; }
+  .page:not(.bleed)[data-state="offline"] :global(.shell > .front) {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    height: 100dvh;
+  }
+  .page:not(.bleed)[data-state="offline"] .main {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 0;
+    min-height: 0;
+  }
+  .offline {
+    display: grid;
+    place-items: center;
+    flex: 1 1 0;
+    min-height: 0;
+  }
+  .offline > :global(*) {
+    max-height: 100%;
+    overflow-y: auto;
+  }
   /* A landscape phone has the menu at the top left, where the top row starts: the top row starts after it. */
   @media (max-height: 31.25rem) and (orientation: landscape) {
-    .page { --menu-clear: var(--space-3); }
-    .page:not(.bare,.bleed) :global(header.top[data-state]) { padding-left: calc(2 * var(--space-3) + 4 * var(--target) + 5 * var(--space-1)); }
+    .page {
+      --menu-clear: var(--space-3);
+    }
+    .page:not(.bare, .bleed) :global(header.top[data-state]) {
+      padding-left: calc(2 * var(--space-3) + 4 * var(--target) + 5 * var(--space-1));
+    }
   }
   /* A computer has the menu as a rail down the left edge, with Ruken's mark atop it: the whole page starts after it,
      and the top row leaves out its own wordmark, so the name shows once. */
   @media (min-width: 68.75rem) and (min-height: 37.5rem) {
-    .page { --menu-clear: var(--space-5); }
-    .page:not(.bare,.bleed) { padding-left: calc(var(--rail-width) + 2 * var(--space-5)); }
-    .page:not(.bare,.bleed) :global(header.top[data-state]) { padding-left: var(--edge); }
-    .page.bare :global(header.top[data-state]) { padding-inline: max(var(--edge), (100% - var(--top-width, var(--reading-width))) / 2); }
-    .page:not(.bare,.bleed) :global(.top .wordmark) { visibility: hidden; }
+    .page {
+      --menu-clear: var(--space-5);
+    }
+    .page:not(.bare, .bleed) {
+      padding-left: calc(var(--rail-width) + 2 * var(--space-5));
+    }
+    .page:not(.bare, .bleed) :global(header.top[data-state]) {
+      padding-left: var(--edge);
+    }
+    .page.bare :global(header.top[data-state]) {
+      padding-inline: max(var(--edge), (100% - var(--top-width, var(--reading-width))) / 2);
+    }
+    .page:not(.bare, .bleed) :global(.top .wordmark) {
+      visibility: hidden;
+    }
   }
   /* With no menu the page keeps no room for it, and a toast sits at the bottom edge (site.html #cookiep.saved). */
-  .page.bare.headless .main { padding: 0; }
-  .page.bare { --menu-clear: var(--space-5); --toast-bottom: var(--space-4); }
+  .page.bare.headless .main {
+    padding: 0;
+  }
+  .page.bare {
+    --menu-clear: var(--space-5);
+    --toast-bottom: var(--space-4);
+  }
   @media (min-width: 37.5625rem) and (max-height: 31.25rem) and (orientation: landscape) {
-    .page.bare :global(.toast) { left: var(--edge); transform: none; }
+    .page.bare :global(.toast) {
+      left: var(--edge);
+      transform: none;
+    }
   }
 </style>

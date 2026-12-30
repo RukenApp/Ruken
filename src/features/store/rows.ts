@@ -26,7 +26,11 @@ export interface Extra {
 
 export type BuyStep = "card" | "sign-in" | "join" | "age-check" | "none";
 /** `over` is a season that has ended. `pressed` is a press of Pay so fresh that its payment may still be about to start. */
-type StoreRow = Omit<Extra, "pictureKey" | "offAt" | "pressedAt"> & { picture: string | null; over: boolean; pressed: boolean };
+type StoreRow = Omit<Extra, "pictureKey" | "offAt" | "pressedAt"> & {
+  picture: string | null;
+  over: boolean;
+  pressed: boolean;
+};
 export interface Store {
   /** `paused` is buying off everywhere, and `store-off` is this game's store. */
   state: "open" | "paused" | "store-off";
@@ -46,12 +50,29 @@ export interface ShownRow extends StoreRow {
 
 function shownRow(row: StoreRow, step: BuyStep, w: StoreWords, language: string): ShownRow {
   // The last day is a day already, so no time zone may move it.
-  const format = makeFormat({ language, timeZone: "UTC" }), price = format.price((row.paying ?? row).priceCents, "USD");
+  const format = makeFormat({ language, timeZone: "UTC" }),
+    price = format.price((row.paying ?? row).priceCents, "USD");
   // A payment that was started can be finished, whatever has changed since. While buying is off its card says that it isn't known.
-  const state = row.owned ? "owned" : row.paying ? "buy" : row.over ? "season-over" : step === "none" ? "price-only" : "buy";
-  const actions = { owned: w.owned, "season-over": undefined, "price-only": price, buy: row.kind === "pass" ? w.buyPass(row.name, price) : w.buy(price) };
+  const state = row.owned
+    ? "owned"
+    : row.paying
+      ? "buy"
+      : row.over
+        ? "season-over"
+        : step === "none"
+          ? "price-only"
+          : "buy";
+  const actions = {
+    owned: w.owned,
+    "season-over": undefined,
+    "price-only": price,
+    buy: row.kind === "pass" ? w.buyPass(row.name, price) : w.buy(price),
+  };
   return {
-    ...row, state, price, action: actions[state],
+    ...row,
+    state,
+    price,
+    action: actions[state],
     kicker: row.kind === "pass" ? w.pass : undefined,
     note: row.over ? w.over : row.lastDay ? w.until(format.date(new Date(row.lastDay))) : undefined,
   };
@@ -75,19 +96,28 @@ export interface StoreView {
 }
 
 function view({ state, step, rows }: Store, maker: string, w: StoreWords, language: string) {
-  const shown = rows.map(row => shownRow(row, step, w, language)), passes = shown.filter(row => row.kind === "pass");
+  const shown = rows.map(row => shownRow(row, step, w, language)),
+    passes = shown.filter(row => row.kind === "pass");
   // A season still on sale goes before one that is over, and of those the last to end.
-  const pass = passes.find(row => !row.over) ?? passes.sort((a, b) => (b.lastDay ?? "").localeCompare(a.lastDay ?? ""))[0];
+  const pass =
+    passes.find(row => !row.over) ?? passes.sort((a, b) => (b.lastDay ?? "").localeCompare(a.lastDay ?? ""))[0];
   const place = { title: w.title, step, pass, extras: shown.filter(row => row !== pass) };
-  if (!rows.length && state !== "store-off") return { ...place, state: "none" as const, heading: w.tile.none, line: w.tile.noneLine(maker) };
+  if (!rows.length && state !== "store-off")
+    return { ...place, state: "none" as const, heading: w.tile.none, line: w.tile.noneLine(maker) };
   return state === "open" ? { ...place, state: "ready" as const } : { ...place, state, heading: w.paused };
 }
 
 /** Null when there is nothing in it for this person: the game page leaves the store out (owner, 2026-12-23). */
 export function tileOf(store: Store, maker: string, w: StoreWords, language: string): StoreView | null {
-  const all = view(store, maker, w, language), count = store.rows.length;
+  const all = view(store, maker, w, language),
+    count = store.rows.length;
   if (!count) return null;
-  return { line: w.tile.from(maker), ...all, extras: all.extras.filter(row => !row.over).slice(0, 3), more: w.tile.all(count) };
+  return {
+    line: w.tile.from(maker),
+    ...all,
+    extras: all.extras.filter(row => !row.over).slice(0, 3),
+    more: w.tile.all(count),
+  };
 }
 
 export function pageOf(store: Store, maker: string, w: StoreWords, language: string): StoreView {
@@ -100,4 +130,11 @@ export function pageOf(store: Store, maker: string, w: StoreWords, language: str
   };
 }
 
-export const failedStore = ({ title, page }: StoreWords): StoreView => ({ state: "failed", step: "none", title, heading: page.failed, line: page.failedLine, extras: [] });
+export const failedStore = ({ title, page }: StoreWords): StoreView => ({
+  state: "failed",
+  step: "none",
+  title,
+  heading: page.failed,
+  line: page.failedLine,
+  extras: [],
+});

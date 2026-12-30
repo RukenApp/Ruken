@@ -2,13 +2,18 @@ import { expect, test } from "@playwright/test";
 import { clip, player } from "../support/feed-actions.ts";
 import { waitForState } from "../support/wait.ts";
 
-test("a player sends a game to one friend and to all friends, undoes one, and sees it didn't send with no connection", async ({ page }, info) => {
+test("a player sends a game to one friend and to all friends, undoes one, and sees it didn't send with no connection", async ({
+  page,
+}, info) => {
   const { db, id, finish, button } = await player(page, info, "711");
   try {
     const followedAt = new Date();
-    await db.makerFollow.createMany({ data: ["seed-maker-pixel", "seed-member-two"].flatMap(friend => [
-      { followerId: id, makerId: friend, followedAt }, { followerId: friend, makerId: id, followedAt },
-    ]) });
+    await db.makerFollow.createMany({
+      data: ["seed-maker-pixel", "seed-member-two"].flatMap(friend => [
+        { followerId: id, makerId: friend, followedAt },
+        { followerId: friend, makerId: id, followedAt },
+      ]),
+    });
     await clip(page, "test-orbit-hop");
     await page.locator('[data-action="share"]').click();
     const sheet = page.locator("dialog .share");
@@ -45,7 +50,9 @@ test("a player sends a game to one friend and to all friends, undoes one, and se
   }
 });
 
-test("Share offers the link, more ways, and the QR code to a visitor and to a player with no friends", async ({ page }, info) => {
+test("Share offers the link, more ways, and the QR code to a visitor and to a player with no friends", async ({
+  page,
+}, info) => {
   const { finish, button } = await player(page, info, "712");
   try {
     for (const state of ["no-friends", "signed-out"]) {
@@ -60,5 +67,7 @@ test("Share offers the link, more ways, and the QR code to a visitor and to a pl
       await button("QR code").click();
       await waitForState(page.locator("dialog .qr[data-state=qr]"), "qr");
     }
-  } finally { await finish(); }
+  } finally {
+    await finish();
+  }
 });

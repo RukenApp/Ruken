@@ -9,7 +9,16 @@ import * as replyLike from "../../../src/routes/api/replies/[reply=id]/like/+ser
 import * as talkReport from "../../../src/routes/api/talks/[talk=id]/report/+server.ts";
 import * as replyReport from "../../../src/routes/api/replies/[reply=id]/report/+server.ts";
 
-const writes = [list.POST, talk.PUT, replies.POST, reply.PUT, talkLike.PUT, replyLike.PUT, talkReport.PUT, replyReport.PUT];
+const writes = [
+  list.POST,
+  talk.PUT,
+  replies.POST,
+  reply.PUT,
+  talkLike.PUT,
+  replyLike.PUT,
+  talkReport.PUT,
+  replyReport.PUT,
+];
 const deletes = [talk.DELETE, reply.DELETE, talkReport.DELETE, replyReport.DELETE];
 const url = new URL("https://example.test");
 const viewer = { userId: "one", ageBand: "adult" };
@@ -40,8 +49,17 @@ it("guards every command before opening the database and never consumes DELETE b
       continue;
     }
     await check(handler, 415, request);
-    for (const [body, status] of [["x".repeat(8193), 413], ["{", 400], ["{}", 400], ['{"on":true}', 400]] as const) {
-      await check(handler, status, new Request(url, { method, body, headers: { ...headers, "content-type": "application/json" } }));
+    for (const [body, status] of [
+      ["x".repeat(8193), 413],
+      ["{", 400],
+      ["{}", 400],
+      ['{"on":true}', 400],
+    ] as const) {
+      await check(
+        handler,
+        status,
+        new Request(url, { method, body, headers: { ...headers, "content-type": "application/json" } }),
+      );
     }
   }
 });
@@ -61,7 +79,8 @@ it("counts characters, validates exact fields and distinguishes any counted play
   expect(mayPost(false, 0)).toBe(false);
   expect(mayPost(true, 0)).toBe(true);
   expect(mayPost(false, 1)).toBe(true);
-  const title = "🌱".repeat(80), words = "x".repeat(2000);
+  const title = "🌱".repeat(80),
+    words = "x".repeat(2000);
   expect(readTopic({ title, body: words })).toEqual({ title, body: words });
   for (const bad of [" ", title + "a", "\0", "\ud800"]) expect(readTopic({ title: bad, body: null })).toBeNull();
   for (const bad of ["", words + "a", 42]) {

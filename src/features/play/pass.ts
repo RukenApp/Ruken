@@ -55,7 +55,7 @@ function macOf(payload: string, secret: string): Buffer {
 
 /** A new pass id: 16 random bytes. A test hands in its own bytes to get a known id. */
 export function newPassId(
-  randomBytes: (count: number) => Uint8Array = (count) => crypto.getRandomValues(new Uint8Array(count)),
+  randomBytes: (count: number) => Uint8Array = count => crypto.getRandomValues(new Uint8Array(count)),
 ): string {
   return Buffer.from(randomBytes(16)).toString("base64url");
 }

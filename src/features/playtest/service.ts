@@ -14,8 +14,12 @@ export function computerPlaytests(root: { opensAt: Date | null }) {
   return playtests(root, playtestRepository(true));
 }
 
-export function playtests({ opensAt }: { opensAt: Date | null }, store: PlaytestStore = playtestRepository(),
-  now = new Date(systemClock.epochMs()), token = newLinkToken) {
+export function playtests(
+  { opensAt }: { opensAt: Date | null },
+  store: PlaytestStore = playtestRepository(),
+  now = new Date(systemClock.epochMs()),
+  token = newLinkToken,
+) {
   function visible(game: Game | null, viewer: Player | null): game is Game {
     return !!game?.ageRating && visibleAges(viewer).includes(game.ageRating) && eligible(game, now, opensAt);
   }
@@ -23,7 +27,10 @@ export function playtests({ opensAt }: { opensAt: Date | null }, store: Playtest
   async function viewOf(slug: string, viewer: Player | null) {
     const game = await store.game(slug, viewer?.userId);
     return visible(game, viewer)
-      ? lookOf(game.playtesters[0] ?? null, { asking: game.playtestAsking, isMaker: isTheirs(viewer, game.makerUserId) })
+      ? lookOf(game.playtesters[0] ?? null, {
+          asking: game.playtestAsking,
+          isMaker: isTheirs(viewer, game.makerUserId),
+        })
       : NO_LOOK;
   }
 
@@ -35,7 +42,7 @@ export function playtests({ opensAt }: { opensAt: Date | null }, store: Playtest
 
   async function room(game: Game): Promise<Room> {
     const { slug, name, playtestAsking: asking } = game;
-    return { slug, name, asking, ...await store.people(game.id) };
+    return { slug, name, asking, ...(await store.people(game.id)) };
   }
 
   return {
@@ -89,6 +96,7 @@ export function playtests({ opensAt }: { opensAt: Date | null }, store: Playtest
 
 export async function playtestsOf(viewer: Player, opensAt: Date | null, now: Date, read = readPlaytests) {
   const rows = await read(viewer);
-  return rows.filter(({ game }) => eligible(game, now, opensAt))
+  return rows
+    .filter(({ game }) => eligible(game, now, opensAt))
     .map(({ game, state }) => ({ id: game.id, name: game.name, slug: game.slug, invited: state === "in" }));
 }

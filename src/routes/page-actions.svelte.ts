@@ -15,10 +15,16 @@ export function pageCommands(address: string, signedIn: boolean, failed: string)
     let phase = $state<Phase>("rest");
     let task: ReturnType<typeof startCommand> | undefined;
     function tap() {
-      if (!signedIn) { ask = kind; return; }
+      if (!signedIn) {
+        ask = kind;
+        return;
+      }
       if (phase === "saving") return;
       notice = undefined;
-      if (task?.machine.state === "failed") { task.retry(); return; }
+      if (task?.machine.state === "failed") {
+        task.retry();
+        return;
+      }
       const next = !on;
       const command = startCommand(async id => {
         const response = await request(id, next);
@@ -40,15 +46,34 @@ export function pageCommands(address: string, signedIn: boolean, failed: string)
       });
       command.tap();
     }
-    controls[kind] = { resume: () => { if (!on) tap(); }, leave: () => task?.leave() };
-    return { get on() { return on; }, get phase() { return phase; }, tap };
+    controls[kind] = {
+      resume: () => {
+        if (!on) tap();
+      },
+      leave: () => task?.leave(),
+    };
+    return {
+      get on() {
+        return on;
+      },
+      get phase() {
+        return phase;
+      },
+      tap,
+    };
   }
 
   return {
     toggle,
-    get notice() { return notice; },
-    get asking() { return !!ask; },
-    cancel() { ask = undefined; },
+    get notice() {
+      return notice;
+    },
+    get asking() {
+      return !!ask;
+    },
+    cancel() {
+      ask = undefined;
+    },
     account(path: string) {
       if (ask) rememberPress(address, ask, address);
       return path + "?next=" + encodeURIComponent(address);
@@ -59,6 +84,8 @@ export function pageCommands(address: string, signedIn: boolean, failed: string)
       if (press?.address === address && press.game === address) controls[press.kind]?.resume();
       else if (press) rememberPress(press.game, press.kind, press.address);
     },
-    leave() { for (const control of Object.values(controls)) control.leave(); },
+    leave() {
+      for (const control of Object.values(controls)) control.leave();
+    },
   };
 }

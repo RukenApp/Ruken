@@ -8,7 +8,8 @@ const words = inAsked(pickMakerWords);
 
 export function releaseAt(value: unknown, clock: Clock): Date | null {
   if (value === null) return null;
-  if (typeof value !== "string" || !/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(value)) throw new GameError(words.questions.date);
+  if (typeof value !== "string" || !/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(value))
+    throw new GameError(words.questions.date);
   let at;
   try {
     at = Temporal.PlainDateTime.from(value).toZonedDateTime(CALENDAR_ZONE);

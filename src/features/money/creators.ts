@@ -63,7 +63,12 @@ export interface CreatorShares {
   /** Every player, also at 0 cents, by game and then by id. */
   players: CountedPlayer[];
   /** Each studio with a deal, by id: what each of its games made, and what of that went to creators. */
-  studios: { makerUserId: string; percent: number; cents: bigint; games: { gameId: string; madeCents: bigint; cents: bigint }[] }[];
+  studios: {
+    makerUserId: string;
+    percent: number;
+    cents: bigint;
+    games: { gameId: string; madeCents: bigint; cents: bigint }[];
+  }[];
 }
 
 /** The fan clips of one game, or its streams: what there is for them, and who they brought. */
@@ -98,15 +103,20 @@ function madeBy(lines: StudioMonth["lines"]): Map<string, bigint> {
  */
 function partsOf(made: ReadonlyMap<string, bigint>, percent: number, month: bigint): Map<string, bigint> {
   const parts = [...made].map(([gameId, cents]) => [gameId, cents > 0n ? partOf(cents, percent) : 0n] as const);
-  const wanted = sum(parts.map(([, cents]) => cents)), most = month > 0n ? partOf(month, percent) : 0n;
-  return new Map(wanted > most ? parts.map(([gameId, cents]) => [gameId, cents * most / wanted]) : parts);
+  const wanted = sum(parts.map(([, cents]) => cents)),
+    most = month > 0n ? partOf(month, percent) : 0n;
+  return new Map(wanted > most ? parts.map(([gameId, cents]) => [gameId, (cents * most) / wanted]) : parts);
 }
 
 /** A side that brought nobody leaves its part to the other. */
 function sidesOf(gameId: string, cents: bigint, clipsPercent: number, players: readonly BroughtPlayer[]): Side[] {
-  const clips = players.filter(({ kind }) => kind === "clip"), streams = players.filter(({ kind }) => kind === "stream");
+  const clips = players.filter(({ kind }) => kind === "clip"),
+    streams = players.filter(({ kind }) => kind === "stream");
   const forClips = !streams.length ? cents : clips.length ? partOf(cents, clipsPercent) : 0n;
-  return [{ gameId, cents: forClips, players: clips }, { gameId, cents: cents - forClips, players: streams }].filter(side => side.players.length);
+  return [
+    { gameId, cents: forClips, players: clips },
+    { gameId, cents: cents - forClips, players: streams },
+  ].filter(side => side.players.length);
 }
 
 /**
@@ -115,70 +125,125 @@ function sidesOf(gameId: string, cents: bigint, clipsPercent: number, players: r
  * nobody gets stays with the studio.
  */
 export function shareCreators({ studios, deals, players, payments }: CreatorMonth): CreatorShares {
-  if (new Set(players.map(({ gameId, playerUserId }) => `${gameId} ${playerUserId}`)).size < players.length) throw new RangeError("A player is counted twice for one game");
-  if (players.some(({ studioUserId }) => !deals.get(studioUserId)?.percent)) throw new RangeError("A player was brought to a studio that gives creators nothing");
+  if (new Set(players.map(({ gameId, playerUserId }) => `${gameId} ${playerUserId}`)).size < players.length)
+    throw new RangeError("A player is counted twice for one game");
+  if (players.some(({ studioUserId }) => !deals.get(studioUserId)?.percent))
+    throw new RangeError("A player was brought to a studio that gives creators nothing");
 
-  const monthOf = new Map(studios.map(studio => [studio.makerUserId, studio])), playersOf = Map.groupBy(players, ({ studioUserId }) => studioUserId);
+  const monthOf = new Map(studios.map(studio => [studio.makerUserId, studio])),
+    playersOf = Map.groupBy(players, ({ studioUserId }) => studioUserId);
   const sides: Side[] = [];
-  const given = [...deals].filter(([, { percent }]) => percent).sort(([a], [b]) => byText(a, b)).map(([makerUserId, { percent, clips }]) => {
-    const lines = monthOf.get(makerUserId)?.lines ?? [], theirs = Map.groupBy(playersOf.get(makerUserId) ?? [], ({ gameId }) => gameId);
-    const made = madeBy(lines), parts = partsOf(made, percent, sum(lines.map(({ cents }) => cents)));
-    for (const [gameId, brought] of theirs) sides.push(...sidesOf(gameId, parts.get(gameId) ?? 0n, clips, brought));
-    return { makerUserId, percent, made };
-  });
+  const given = [...deals]
+    .filter(([, { percent }]) => percent)
+    .sort(([a], [b]) => byText(a, b))
+    .map(([makerUserId, { percent, clips }]) => {
+      const lines = monthOf.get(makerUserId)?.lines ?? [],
+        theirs = Map.groupBy(playersOf.get(makerUserId) ?? [], ({ gameId }) => gameId);
+      const made = madeBy(lines),
+        parts = partsOf(made, percent, sum(lines.map(({ cents }) => cents)));
+      for (const [gameId, brought] of theirs) sides.push(...sidesOf(gameId, parts.get(gameId) ?? 0n, clips, brought));
+      return { makerUserId, percent, made };
+    });
   // The order the cents left over are given in. The sort keeps a game's clips before its streams.
   sides.sort((a, b) => byText(a.gameId, b.gameId));
 
   // What each payment can still bring each creator, and then all of them, of what the first limits leave.
-  const inSides = Map.groupBy(sides.flatMap(side => side.players.map(player => ({ side, player }))), ({ player }) => player.moneyInId);
-  const limits = new Map([...inSides].map(([id, rows]) => {
-    const payment = payments.get(id);
-    if (!payment) throw new RangeError("A player's payment is missing");
-    if (rows.some(({ player }) => player.playerUserId !== rows[0]!.player.playerUserId)) throw new RangeError("A payment is of two players");
-    const { poolCents, broughtCents } = payment, whole = rows.reduce((all, { side }) => all * BigInt(side.players.length), 1n);
-    const each = new Map([...Map.groupBy(rows, ({ player }) => player.creatorUserId)].map(([creatorUserId, theirs]) => [creatorUserId, limitOf(
-      partOf(poolCents, MOST_FOR_ONE_PERCENT) - (broughtCents.get(creatorUserId) ?? 0n), sum(theirs.map(({ side }) => side.cents * whole / BigInt(side.players.length))), whole)]));
-    return [id, { each, all: limitOf(partOf(poolCents, MOST_BROUGHT_PERCENT) - sum(broughtCents.values()), sum([...each.values()].map(({ kept }) => kept)), whole) }] as const;
-  }));
-  const limitsOn = ({ moneyInId, creatorUserId }: BroughtPlayer) => { const { each, all } = limits.get(moneyInId)!; return [each.get(creatorUserId)!, all] as const; };
+  const inSides = Map.groupBy(
+    sides.flatMap(side => side.players.map(player => ({ side, player }))),
+    ({ player }) => player.moneyInId,
+  );
+  const limits = new Map(
+    [...inSides].map(([id, rows]) => {
+      const payment = payments.get(id);
+      if (!payment) throw new RangeError("A player's payment is missing");
+      if (rows.some(({ player }) => player.playerUserId !== rows[0]!.player.playerUserId))
+        throw new RangeError("A payment is of two players");
+      const { poolCents, broughtCents } = payment,
+        whole = rows.reduce((all, { side }) => all * BigInt(side.players.length), 1n);
+      const each = new Map(
+        [...Map.groupBy(rows, ({ player }) => player.creatorUserId)].map(([creatorUserId, theirs]) => [
+          creatorUserId,
+          limitOf(
+            partOf(poolCents, MOST_FOR_ONE_PERCENT) - (broughtCents.get(creatorUserId) ?? 0n),
+            sum(theirs.map(({ side }) => (side.cents * whole) / BigInt(side.players.length))),
+            whole,
+          ),
+        ]),
+      );
+      return [
+        id,
+        {
+          each,
+          all: limitOf(
+            partOf(poolCents, MOST_BROUGHT_PERCENT) - sum(broughtCents.values()),
+            sum([...each.values()].map(({ kept }) => kept)),
+            whole,
+          ),
+        },
+      ] as const;
+    }),
+  );
+  const limitsOn = ({ moneyInId, creatorUserId }: BroughtPlayer) => {
+    const { each, all } = limits.get(moneyInId)!;
+    return [each.get(creatorUserId)!, all] as const;
+  };
 
   /** One player's part of a side, in billionths of a cent times the players of that side: so what isn't made smaller is exact, and a third of a cent stays a third. */
   function partIn({ cents, players: { length } }: Side, player: BroughtPlayer): bigint {
-    const [one, all] = limitsOn(player), wanted = one.wanted * all.wanted, brought = BigInt(length);
+    const [one, all] = limitsOn(player),
+      wanted = one.wanted * all.wanted,
+      brought = BigInt(length);
     if (one.kept === one.wanted && all.kept === all.wanted) return cents * FINE;
-    return wanted ? cents * one.kept * all.kept * FINE / (brought * wanted) * brought : 0n;
+    return wanted ? ((cents * one.kept * all.kept * FINE) / (brought * wanted)) * brought : 0n;
   }
   // The whole cents of every part are set aside first, so a cent left over in one game never takes a payment's room in the next.
-  const take = (player: BroughtPlayer, cents: bigint) => { for (const limit of limitsOn(player)) limit.room -= cents; };
+  const take = (player: BroughtPlayer, cents: bigint) => {
+    for (const limit of limitsOn(player)) limit.room -= cents;
+  };
   const cut = sides.map(side => {
-    const whole = FINE * BigInt(side.players.length), parts = new Map(side.players.map(player => [player.playerUserId, partIn(side, player)]));
+    const whole = FINE * BigInt(side.players.length),
+      parts = new Map(side.players.map(player => [player.playerUserId, partIn(side, player)]));
     for (const player of side.players) take(player, parts.get(player.playerUserId)! / whole);
     return { ...side, whole, parts };
   });
 
-  const counted = cut.flatMap(({ players: brought, whole, parts }) => {
-    const byCreator = Map.groupBy(brought, ({ creatorUserId }) => creatorUserId);
-    const theirs = (creatorUserId: string) => new Map(byCreator.get(creatorUserId)!.map(({ playerUserId }) => [playerUserId, parts.get(playerUserId)!]));
-    const creators = roundParts(new Map([...byCreator.keys()].map(id => [id, sum(theirs(id).values())])), whole);
-    const byId = new Map(brought.map(player => [player.playerUserId, player]));
-    // What a creator got beyond their players' own whole cents goes on to those players, where their payments still have room.
-    const cents = new Map([...creators].flatMap(([id, total]) => [...roundParts(theirs(id), whole, total, player => limitsOn(byId.get(player)!).every(({ room }) => room > 0n))]));
-    return brought.map((player): CountedPlayer => {
-      const got = cents.get(player.playerUserId)!;
-      take(player, got - parts.get(player.playerUserId)! / whole);
-      return { ...player, cents: got };
-    });
-  }).sort((a, b) => byText(a.gameId, b.gameId) || byText(a.playerUserId, b.playerUserId));
+  const counted = cut
+    .flatMap(({ players: brought, whole, parts }) => {
+      const byCreator = Map.groupBy(brought, ({ creatorUserId }) => creatorUserId);
+      const theirs = (creatorUserId: string) =>
+        new Map(byCreator.get(creatorUserId)!.map(({ playerUserId }) => [playerUserId, parts.get(playerUserId)!]));
+      const creators = roundParts(new Map([...byCreator.keys()].map(id => [id, sum(theirs(id).values())])), whole);
+      const byId = new Map(brought.map(player => [player.playerUserId, player]));
+      // What a creator got beyond their players' own whole cents goes on to those players, where their payments still have room.
+      const cents = new Map(
+        [...creators].flatMap(([id, total]) => [
+          ...roundParts(theirs(id), whole, total, player => limitsOn(byId.get(player)!).every(({ room }) => room > 0n)),
+        ]),
+      );
+      return brought.map((player): CountedPlayer => {
+        const got = cents.get(player.playerUserId)!;
+        take(player, got - parts.get(player.playerUserId)! / whole);
+        return { ...player, cents: got };
+      });
+    })
+    .sort((a, b) => byText(a.gameId, b.gameId) || byText(a.playerUserId, b.playerUserId));
 
   const centsOf = Map.groupBy(counted, ({ studioUserId }) => studioUserId);
   return {
     players: counted,
     studios: given.map(({ makerUserId, percent, made }) => {
-      const theirs = centsOf.get(makerUserId) ?? [], byGame = Map.groupBy(theirs, player => player.gameId);
+      const theirs = centsOf.get(makerUserId) ?? [],
+        byGame = Map.groupBy(theirs, player => player.gameId);
       const games = [...new Set([...made.keys(), ...byGame.keys()])].sort(byText);
       return {
-        makerUserId, percent, cents: sum(theirs.map(({ cents }) => cents)),
-        games: games.map(gameId => ({ gameId, madeCents: made.get(gameId) ?? 0n, cents: sum((byGame.get(gameId) ?? []).map(({ cents }) => cents)) })),
+        makerUserId,
+        percent,
+        cents: sum(theirs.map(({ cents }) => cents)),
+        games: games.map(gameId => ({
+          gameId,
+          madeCents: made.get(gameId) ?? 0n,
+          cents: sum((byGame.get(gameId) ?? []).map(({ cents }) => cents)),
+        })),
       };
     }),
   };
@@ -194,7 +259,7 @@ export interface TurnedPlayer {
 
 /** How many players, as Numbers and the pulse say it: "few" is fewer than 10, because a small count can tell on one person. */
 type PlayerCount = number | "few";
-const told = (count: number): PlayerCount => count < 10 ? "few" : count;
+const told = (count: number): PlayerCount => (count < 10 ? "few" : count);
 
 /** What is kept of one creator's month, for good. It is plain JSON, so what it must not tell, such as which players they brought, isn't in it. */
 export interface CreatorStatementDocument {
@@ -205,23 +270,63 @@ export interface CreatorStatementDocument {
   cents: number;
 }
 
-const SIDES = [["clip", "clips"], ["stream", "streams"]] as const;
-const TURNS = [["player_back", "players-back", -1n], ["player_again", "players-again", 1n]] as const;
+const SIDES = [
+  ["clip", "clips"],
+  ["stream", "streams"],
+] as const;
+const TURNS = [
+  ["player_back", "players-back", -1n],
+  ["player_again", "players-again", 1n],
+] as const;
 
 /** One creator's month: the players it counted, by game, and then those that turned. Below zero, it comes off what they earn later. */
-export function creatorStatementOf(creatorUserId: string, month: Month, players: readonly CountedPlayer[], turned: readonly TurnedPlayer[] = []): CreatorStatementDocument {
-  if ([...players, ...turned].some(player => player.creatorUserId !== creatorUserId)) throw new RangeError("A player on this statement was brought by someone else");
+export function creatorStatementOf(
+  creatorUserId: string,
+  month: Month,
+  players: readonly CountedPlayer[],
+  turned: readonly TurnedPlayer[] = [],
+): CreatorStatementDocument {
+  if ([...players, ...turned].some(player => player.creatorUserId !== creatorUserId))
+    throw new RangeError("A player on this statement was brought by someone else");
   if (turned.some(({ cents }) => cents <= 0n)) throw new RangeError("A player who turned has no cents above zero");
-  const games = [...Map.groupBy(players, ({ studioUserId, gameId }) => `${studioUserId}:${gameId}`)].sort(([, [a]], [, [b]]) => byText(a!.gameId, b!.gameId) || byText(a!.studioUserId, b!.studioUserId));
+  const games = [...Map.groupBy(players, ({ studioUserId, gameId }) => `${studioUserId}:${gameId}`)].sort(
+    ([, [a]], [, [b]]) => byText(a!.gameId, b!.gameId) || byText(a!.studioUserId, b!.studioUserId),
+  );
   const lines = [
-    ...games.flatMap(([key, rows]) => SIDES.flatMap(([kind, side]) => {
-      const brought = rows.filter(player => player.kind === kind), { studioUserId, gameId } = rows[0]!;
-      return brought.length ? [{ key: `${side}:${key}`, studioUserId, gameId, cents: sum(brought.map(({ cents }) => cents)), players: told(brought.length) }] : [];
-    })),
+    ...games.flatMap(([key, rows]) =>
+      SIDES.flatMap(([kind, side]) => {
+        const brought = rows.filter(player => player.kind === kind),
+          { studioUserId, gameId } = rows[0]!;
+        return brought.length
+          ? [
+              {
+                key: `${side}:${key}`,
+                studioUserId,
+                gameId,
+                cents: sum(brought.map(({ cents }) => cents)),
+                players: told(brought.length),
+              },
+            ]
+          : [];
+      }),
+    ),
     ...TURNS.flatMap(([kind, key, sign]) => {
       const rows = turned.filter(player => player.kind === kind);
-      return rows.length ? [{ key, cents: sign * sum(rows.map(({ cents }) => cents)), players: told(new Set(rows.map(({ playerUserId }) => playerUserId)).size) }] : [];
+      return rows.length
+        ? [
+            {
+              key,
+              cents: sign * sum(rows.map(({ cents }) => cents)),
+              players: told(new Set(rows.map(({ playerUserId }) => playerUserId)).size),
+            },
+          ]
+        : [];
     }),
   ];
-  return { month, creatorUserId, lines: lines.map(line => ({ ...line, cents: plain(line.cents) })), cents: plain(sum(lines.map(({ cents }) => cents))) };
+  return {
+    month,
+    creatorUserId,
+    lines: lines.map(line => ({ ...line, cents: plain(line.cents) })),
+    cents: plain(sum(lines.map(({ cents }) => cents))),
+  };
 }

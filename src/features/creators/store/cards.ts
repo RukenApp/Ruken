@@ -13,7 +13,11 @@ import { STREAMS_SWITCH } from "./settings.ts";
  * Which posts are wanted. `games`: of each, who is live and the newest clips, `most` of either. `people`: what these people show since then.
  * `person`: all of one creator's.
  */
-type Wanted = { posts: readonly string[] } | { games: readonly string[]; most: number } | { people: readonly string[]; since: Date; most: number } | { person: string };
+type Wanted =
+  | { posts: readonly string[] }
+  | { games: readonly string[]; most: number }
+  | { people: readonly string[]; since: Date; most: number }
+  | { person: string };
 /** The newest streams of one creator that are read. They can have 20 a day. */
 const STREAMS_OF_ONE = 50;
 
@@ -21,25 +25,56 @@ const STREAMS_OF_ONE = 50;
 export async function watchedOf(clips: readonly SignedPost[]): Promise<ReadonlyMap<string, number>> {
   if (!clips.length) return new Map();
   const days = await prisma().postDay.groupBy({
-    by: ["postId"], where: { postId: { in: clips.map(clip => clip.post) } }, _sum: { watched: true },
+    by: ["postId"],
+    where: { postId: { in: clips.map(clip => clip.post) } },
+    _sum: { watched: true },
   });
   return new Map(days.map(day => [day.postId, day._sum.watched ?? 0]));
 }
 
-type Row = Pick<PostRows, "id" | "gone" | "round" | "seenAt" | "encoded" | "reported" | "switchedOff"> & Pick<PostRows["game"], "makerId" | "ageRating" | "out" | "takesPosts" | "apart"> & {
-  kind: PostKind; state: PostState; shownAt: Date | null; harm: OpenHarm[];
-  creatorId: string; adultOn: Date | null; here: boolean; stopped: boolean; creatorName: string; handle: string | null; photoKey: string | null; following: boolean;
-  gameId: string; slug: string; gameName: string;
-  says: string | null; durationMs: number | null; sizes: number[] | null; wide: boolean;
-  place: Place | null; channel: string | null; startedAt: Date | null; endedAt: Date | null; title: string | null; watching: number | null;
-} & PostCard["marks"];
+type Row = Pick<PostRows, "id" | "gone" | "round" | "seenAt" | "encoded" | "reported" | "switchedOff"> &
+  Pick<PostRows["game"], "makerId" | "ageRating" | "out" | "takesPosts" | "apart"> & {
+    kind: PostKind;
+    state: PostState;
+    shownAt: Date | null;
+    harm: OpenHarm[];
+    creatorId: string;
+    adultOn: Date | null;
+    here: boolean;
+    stopped: boolean;
+    creatorName: string;
+    handle: string | null;
+    photoKey: string | null;
+    following: boolean;
+    gameId: string;
+    slug: string;
+    gameName: string;
+    says: string | null;
+    durationMs: number | null;
+    sizes: number[] | null;
+    wide: boolean;
+    place: Place | null;
+    channel: string | null;
+    startedAt: Date | null;
+    endedAt: Date | null;
+    title: string | null;
+    watching: number | null;
+  } & PostCard["marks"];
 
 /**
  * Posts with what their cards show, the newest first, and only those that whoever asks can see. It is one question, whatever is wanted. What
  * surely nobody sees is left out as it looks for the newest, so that it doesn't take the place of others. Who sees the rest only `canSee()` says.
  */
-export async function cardsOf(root: Parameters<typeof factsOf>[0], asker: Asker, wanted: Wanted, clock = systemClock): Promise<PostCard[]> {
-  const now = new Date(clock.epochMs()), fresh = new Date(now.getTime() - LIVE_FOR_MS), person = asker === "reports" ? null : asker, me = person?.userId ?? null;
+export async function cardsOf(
+  root: Parameters<typeof factsOf>[0],
+  asker: Asker,
+  wanted: Wanted,
+  clock = systemClock,
+): Promise<PostCard[]> {
+  const now = new Date(clock.epochMs()),
+    fresh = new Date(now.getTime() - LIVE_FOR_MS),
+    person = asker === "reports" ? null : asker,
+    me = person?.userId ?? null;
   const here = Prisma.sql`(u."status" = 'active' AND NOT EXISTS (SELECT FROM "AccountHold" h
     WHERE h."userId" = u."id" AND h."liftedAt" IS NULL AND (h."until" IS NULL OR h."until" > ${now}::timestamptz)))`;
   const left = person ? [...person.apart.apart, ...person.apart.muted] : [];
@@ -52,20 +87,24 @@ export async function cardsOf(root: Parameters<typeof factsOf>[0], asker: Asker,
       AND (p."kind" = 'clip' AND h."postId" = p."id"
         OR p."kind" = 'stream' AND h."kind" = 'stream' AND h."creatorUserId" = p."creatorUserId"))`;
   const newest = Prisma.sql`ORDER BY p."shownAt" DESC, p."id"`;
-  const which = "posts" in wanted ? Prisma.sql`SELECT unnest(${[...new Set(wanted.posts)]}::text[]) AS "id"`
-    : "games" in wanted ? Prisma.sql`
+  const which =
+    "posts" in wanted
+      ? Prisma.sql`SELECT unnest(${[...new Set(wanted.posts)]}::text[]) AS "id"`
+      : "games" in wanted
+        ? Prisma.sql`
       SELECT o."id" FROM unnest(${[...new Set(wanted.games)]}::text[]) AS a("gameId") JOIN "Game" game ON game."id" = a."gameId" CROSS JOIN LATERAL (
         (SELECT p."id" FROM "CreatorPost" p JOIN "LiveStream" s ON s."postId" = p."id"
           WHERE p."gameId" = a."gameId" AND p."state" = 'live' AND s."seenAt" >= ${fresh}::timestamptz AND ${others} ${newest} LIMIT ${wanted.most}::int)
         UNION ALL
         (SELECT p."id" FROM "CreatorPost" p JOIN "FanClip" c ON c."postId" = p."id"
           WHERE p."gameId" = a."gameId" AND p."state" = 'shown' AND c."encodedAt" IS NOT NULL AND ${others} ${newest} LIMIT ${wanted.most}::int)) o`
-    : "people" in wanted ? Prisma.sql`
+        : "people" in wanted
+          ? Prisma.sql`
       SELECT p."id" FROM "CreatorPost" p JOIN "Game" game ON game."id" = p."gameId" LEFT JOIN "LiveStream" s ON s."postId" = p."id" LEFT JOIN "FanClip" c ON c."postId" = p."id"
       WHERE game."ageRating" <> 'age_18' AND p."creatorUserId" = ANY(${[...new Set(wanted.people)]}::text[]) AND p."shownAt" >= ${wanted.since}::timestamptz AND ${others}
         AND (p."state" = 'shown' AND c."encodedAt" IS NOT NULL OR p."state" = 'live' AND s."seenAt" >= ${fresh}::timestamptz)
       ${newest} LIMIT ${wanted.most}::int`
-    : Prisma.sql`
+          : Prisma.sql`
       (SELECT p."id" FROM "CreatorPost" p WHERE p."creatorUserId" = ${wanted.person} AND p."kind" = 'clip' AND p."state" <> 'deleted'
         ORDER BY p."createdAt" DESC, p."id" LIMIT ${LIMITS.kept}::int)
       UNION ALL
@@ -111,21 +150,62 @@ export async function cardsOf(root: Parameters<typeof factsOf>[0], asker: Asker,
         FROM "CreatorMark" v WHERE v."postId" = p."id") k
     ORDER BY COALESCE(p."shownAt", p."createdAt") DESC, p."id"`);
   return rows.flatMap(row => {
-    const seen = canSee(asker, factsOf(root, {
-      id: row.id, kind: row.kind, state: row.state, gone: row.gone, round: row.round, seenAt: row.seenAt, encoded: row.encoded, harm: row.harm, reported: row.reported, switchedOff: row.switchedOff,
-      creator: { id: row.creatorId, ageBand: ageBand(row.adultOn, clock), here: row.here, stopped: row.stopped },
-      game: { makerId: row.makerId, ageRating: row.ageRating, out: row.out, takesPosts: row.takesPosts, apart: row.apart },
-    }, clock));
+    const seen = canSee(
+      asker,
+      factsOf(
+        root,
+        {
+          id: row.id,
+          kind: row.kind,
+          state: row.state,
+          gone: row.gone,
+          round: row.round,
+          seenAt: row.seenAt,
+          encoded: row.encoded,
+          harm: row.harm,
+          reported: row.reported,
+          switchedOff: row.switchedOff,
+          creator: { id: row.creatorId, ageBand: ageBand(row.adultOn, clock), here: row.here, stopped: row.stopped },
+          game: {
+            makerId: row.makerId,
+            ageRating: row.ageRating,
+            out: row.out,
+            takesPosts: row.takesPosts,
+            apart: row.apart,
+          },
+        },
+        clock,
+      ),
+    );
     if (!seen) return [];
-    const live = seen.state === "live", { likes, saves, reposts, liked, saved, reposted } = row;
-    return [{
-      seen, at: row.shownAt, game: { id: row.gameId, slug: row.slug, name: row.gameName }, marks: { likes, saves, reposts, liked, saved, reposted },
-      creator: { id: row.creatorId, name: row.creatorName, handle: row.handle, photoKey: seen.nicknameOnly ? null : row.photoKey, following: row.following },
-      about: row.place === null ? { says: row.says, durationMs: row.durationMs, sizes: row.sizes ?? [], wide: row.wide } : {
-        place: row.place, channel: row.channel, startedAt: row.startedAt,
-        // One that nobody ended was over when it was last seen on the air. What its place said of it is only for while it is live.
-        endedAt: live ? null : row.endedAt ?? row.seenAt, title: live ? row.title : null, watching: live ? row.watching : null,
+    const live = seen.state === "live",
+      { likes, saves, reposts, liked, saved, reposted } = row;
+    return [
+      {
+        seen,
+        at: row.shownAt,
+        game: { id: row.gameId, slug: row.slug, name: row.gameName },
+        marks: { likes, saves, reposts, liked, saved, reposted },
+        creator: {
+          id: row.creatorId,
+          name: row.creatorName,
+          handle: row.handle,
+          photoKey: seen.nicknameOnly ? null : row.photoKey,
+          following: row.following,
+        },
+        about:
+          row.place === null
+            ? { says: row.says, durationMs: row.durationMs, sizes: row.sizes ?? [], wide: row.wide }
+            : {
+                place: row.place,
+                channel: row.channel,
+                startedAt: row.startedAt,
+                // One that nobody ended was over when it was last seen on the air. What its place said of it is only for while it is live.
+                endedAt: live ? null : (row.endedAt ?? row.seenAt),
+                title: live ? row.title : null,
+                watching: live ? row.watching : null,
+              },
       },
-    }];
+    ];
   });
 }

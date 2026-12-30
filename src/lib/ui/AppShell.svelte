@@ -2,14 +2,14 @@
      page that scrolls (`solid`). A maker's page sets its own colours, which the blocks inside read as --pg-*. It mounts the one gamepad keyboard
      the page's fields share, once there is a gamepad: most people never have one, so its script stays out of a first load. -->
 <script module lang="ts">
-export interface MakerColours {
-  bg: string;
-  card: string;
-  text: string;
-  soft: string;
-  accent: string;
-  main: string;
-}
+  export interface MakerColours {
+    bg: string;
+    card: string;
+    text: string;
+    soft: string;
+    accent: string;
+    main: string;
+  }
 </script>
 
 <script lang="ts">
@@ -34,12 +34,15 @@ export interface MakerColours {
     if (Keyboard) return;
     let coming: Promise<void> | undefined, field: unknown;
     const load = () => {
-      coming ??= import("./GamepadKeyboard.svelte").then(async (keys) => {
-        Keyboard = keys.default;
-        await tick();
-        // A field pressed while the keyboard was on its way gets it now.
-        if (field) dispatchEvent(new CustomEvent(PAD_TYPE, { detail: field }));
-      }, () => (coming = undefined));
+      coming ??= import("./GamepadKeyboard.svelte").then(
+        async keys => {
+          Keyboard = keys.default;
+          await tick();
+          // A field pressed while the keyboard was on its way gets it now.
+          if (field) dispatchEvent(new CustomEvent(PAD_TYPE, { detail: field }));
+        },
+        () => (coming = undefined),
+      );
     };
     const type = (event: Event) => {
       field = (event as CustomEvent).detail;
@@ -62,10 +65,34 @@ export interface MakerColours {
 {#if Keyboard}<Keyboard />{/if}
 
 <style>
-  .shell { position: relative; min-height: 100vh; color: var(--pg-text); }
-  .solid { background: var(--pg-bg); overflow-x: clip; }
-  .over-clip { min-height: 100dvh; height: 100dvh; overflow: hidden; background: var(--felt-deep); }
-  .behind { position: absolute; inset: 0; }
-  .front { position: relative; min-height: 100%; }
-  .maker { --felt: var(--pg-bg); --felt-raised: var(--pg-card); --pay: var(--pg-main); --pay-light: var(--pg-accent); --sage: var(--pg-soft); }
+  .shell {
+    position: relative;
+    min-height: 100vh;
+    color: var(--pg-text);
+  }
+  .solid {
+    background: var(--pg-bg);
+    overflow-x: clip;
+  }
+  .over-clip {
+    min-height: 100dvh;
+    height: 100dvh;
+    overflow: hidden;
+    background: var(--felt-deep);
+  }
+  .behind {
+    position: absolute;
+    inset: 0;
+  }
+  .front {
+    position: relative;
+    min-height: 100%;
+  }
+  .maker {
+    --felt: var(--pg-bg);
+    --felt-raised: var(--pg-card);
+    --pay: var(--pg-main);
+    --pay-light: var(--pg-accent);
+    --sage: var(--pg-soft);
+  }
 </style>

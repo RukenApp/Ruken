@@ -7,14 +7,21 @@
   import { consentCookie, consentValue, readConsent, type Choices } from "./consent.ts";
   import LanguagePicker from "./LanguagePicker.svelte";
 
-  let { errors = false, beside = false, room = $bindable(0), onsaved, onwhole }: {
+  let {
+    errors = false,
+    beside = false,
+    room = $bindable(0),
+    onsaved,
+    onwhole,
+  }: {
     /** "Finds what breaks" as it was saved. It stands when the card opens again to ask about the other switch, which starts off. */
     errors?: boolean;
     /** In the corner, beside a page that stays open. */
     beside?: boolean;
     /** How tall the corner card is, for the page to keep clear of. */
     room?: number;
-    onsaved: (choices: Choices) => void; onwhole: () => void;
+    onsaved: (choices: Choices) => void;
+    onwhole: () => void;
   } = $props();
   let dialog = $state<HTMLDialogElement>();
   let notice: CookiesNotice;
@@ -33,7 +40,10 @@
     active = true;
     dialog.showModal();
     dialog.focus();
-    return () => { active = false; dialog?.close(); };
+    return () => {
+      active = false;
+      dialog?.close();
+    };
   });
 
   async function save({ breaks, likes }: { breaks: boolean; likes: boolean }) {
@@ -63,40 +73,106 @@
 </script>
 
 {#snippet card()}
-  <CookiesNotice bind:this={notice} bind:breaks={switchedOn} bind:view {beside} {now} onsave={save} {onwhole} onlanguage={() => (language = true)} />
+  <CookiesNotice
+    bind:this={notice}
+    bind:breaks={switchedOn}
+    bind:view
+    {beside}
+    {now}
+    onsave={save}
+    {onwhole}
+    onlanguage={() => (language = true)}
+  />
 {/snippet}
 
 {#if beside}
   <!-- Escape goes back from the list, as it does in the dialog. -->
-  <div class="beside" bind:offsetHeight={room} role="dialog" tabindex="-1" aria-labelledby="rk-cookies-title" onkeydown={(event) => { if (event.key === "Escape") cancel(event); }}>{@render card()}</div>
+  <div
+    class="beside"
+    bind:offsetHeight={room}
+    role="dialog"
+    tabindex="-1"
+    aria-labelledby="rk-cookies-title"
+    onkeydown={event => {
+      if (event.key === "Escape") cancel(event);
+    }}
+  >
+    {@render card()}
+  </div>
 {:else}
   <Dim />
-  <dialog tabindex="-1" bind:this={dialog} aria-labelledby="rk-cookies-title" oncancel={cancel} onclose={recover}>{@render card()}</dialog>
+  <dialog tabindex="-1" bind:this={dialog} aria-labelledby="rk-cookies-title" oncancel={cancel} onclose={recover}>
+    {@render card()}
+  </dialog>
 {/if}
 <LanguagePicker bind:open={language} />
 
 <style>
-  dialog { inset-block: var(--window-top) 0; border: 0; padding: 0; width: min(var(--card-width-upright), 100% - var(--space-6)); max-height: calc(100dvh - var(--space-5) - var(--window-top)); background: transparent; border-radius: var(--radius-card); }
-  :is(dialog, .beside):focus { outline: none; box-shadow: none; }
-  dialog::backdrop { background: transparent; }
-  .beside { position: fixed; z-index: var(--layer-menu); right: var(--space-5); bottom: var(--space-5); width: min(var(--notice-width), 100% - 2 * var(--space-5)); }
+  dialog {
+    inset-block: var(--window-top) 0;
+    border: 0;
+    padding: 0;
+    width: min(var(--card-width-upright), 100% - var(--space-6));
+    max-height: calc(100dvh - var(--space-5) - var(--window-top));
+    background: transparent;
+    border-radius: var(--radius-card);
+  }
+  :is(dialog, .beside):focus {
+    outline: none;
+    box-shadow: none;
+  }
+  dialog::backdrop {
+    background: transparent;
+  }
+  .beside {
+    position: fixed;
+    z-index: var(--layer-menu);
+    right: var(--space-5);
+    bottom: var(--space-5);
+    width: min(var(--notice-width), 100% - 2 * var(--space-5));
+  }
   /* The public pages' own menu opens over the card, so the card can't be reached until it closes. */
-  :global(.page:has([data-public-frame][data-state="open"])) > .beside { visibility: hidden; }
+  :global(.page:has([data-public-frame][data-state="open"])) > .beside {
+    visibility: hidden;
+  }
   /* On a computer Home's Play is down the right side, so there the card takes the other corner, beside the menu. */
   @media (min-width: 62.5rem) {
-    :global(.page:has([data-pick])) > .beside { right: auto; left: calc(var(--site-menu) + var(--space-3)); }
+    :global(.page:has([data-pick])) > .beside {
+      right: auto;
+      left: calc(var(--site-menu) + var(--space-3));
+    }
   }
   @media (max-height: 31.25rem) and (orientation: landscape) {
-    dialog { width: min(var(--card-width-sideways), 100% - var(--space-5)); }
-    .beside { right: var(--space-3); bottom: var(--space-3); }
+    dialog {
+      width: min(var(--card-width-sideways), 100% - var(--space-5));
+    }
+    .beside {
+      right: var(--space-3);
+      bottom: var(--space-3);
+    }
   }
   /* On the shortest screens it is as wide as the page and lower, so the top row's buttons stay in reach. */
   @media (max-height: 22rem) and (orientation: landscape) {
-    .beside { width: calc(100% - 2 * var(--space-3)); }
+    .beside {
+      width: calc(100% - 2 * var(--space-3));
+    }
   }
   @media (max-width: 37.5rem) and (orientation: portrait) {
-    dialog { inset: auto 0 0; margin: 0; width: 100%; max-width: 100%; }
-    dialog, dialog :global(.notice) { border-bottom-left-radius: var(--radius-none); border-bottom-right-radius: var(--radius-none); }
-    .beside { right: var(--space-2); bottom: var(--space-2); width: calc(100% - 2 * var(--space-2)); }
+    dialog {
+      inset: auto 0 0;
+      margin: 0;
+      width: 100%;
+      max-width: 100%;
+    }
+    dialog,
+    dialog :global(.notice) {
+      border-bottom-left-radius: var(--radius-none);
+      border-bottom-right-radius: var(--radius-none);
+    }
+    .beside {
+      right: var(--space-2);
+      bottom: var(--space-2);
+      width: calc(100% - 2 * var(--space-2));
+    }
   }
 </style>

@@ -14,8 +14,8 @@ async function consent(context: BrowserContext, value: string): Promise<void> {
 
 /** Throws an error in the page outside any handler, as a broken screen would. */
 async function breakThePage(page: Page, marker: string): Promise<void> {
-  const thrown = page.waitForEvent("pageerror", (error) => error.message.includes(marker));
-  await page.evaluate((message) => {
+  const thrown = page.waitForEvent("pageerror", error => error.message.includes(marker));
+  await page.evaluate(message => {
     requestAnimationFrame(() => {
       throw new Error(message);
     });
@@ -28,8 +28,8 @@ async function stored(page: Page) {
   return page.evaluate(() => ({
     cookies: document.cookie
       .split(";")
-      .map((part) => part.trim().split("=")[0])
-      .filter((name) => name !== "" && name !== "rk_consent"),
+      .map(part => part.trim().split("=")[0])
+      .filter(name => name !== "" && name !== "rk_consent"),
     local: Object.keys(localStorage),
     session: Object.keys(sessionStorage),
   }));
@@ -39,7 +39,7 @@ async function stored(page: Page) {
 async function openCounting(page: Page) {
   const posthog = await catchPostHog(page.context());
   const sentry: Request[] = [];
-  page.on("request", (request) => {
+  page.on("request", request => {
     if (toSentry(request)) sentry.push(request);
   });
   await openApp(page, `${BASE}/`, "preserve");
@@ -76,12 +76,12 @@ test("with Shows what people like on, PostHog starts and Sentry stays off", asyn
   await consent(context, "v2.2026-12-12.01");
   const posthog = await catchPostHog(context);
   const sentry: Request[] = [];
-  page.on("request", (request) => {
+  page.on("request", request => {
     if (toSentry(request)) sentry.push(request);
   });
   await openApp(page, `${BASE}/`);
   await expect(pageRoot(page)).toHaveAttribute("data-analytics", "on");
-  await expect.poll(async () => (await stored(page)).local.some((name) => name.startsWith("ph_"))).toBe(true);
+  await expect.poll(async () => (await stored(page)).local.some(name => name.startsWith("ph_"))).toBe(true);
   await expect(pageRoot(page)).toHaveAttribute("data-errors", "off");
   await breakThePage(page, "journey analytics only");
   await page.waitForLoadState("networkidle");
@@ -90,7 +90,10 @@ test("with Shows what people like on, PostHog starts and Sentry stays off", asyn
   expect(posthog).toEqual([]);
 });
 
-test("with Finds what breaks on, a broken page reaches Sentry with its environment and release", async ({ page, context }) => {
+test("with Finds what breaks on, a broken page reaches Sentry with its environment and release", async ({
+  page,
+  context,
+}) => {
   await consent(context, "v2.2026-12-12.10");
   const posthog = await catchPostHog(context);
   await openApp(page, `${BASE}/`);
@@ -101,9 +104,9 @@ test("with Finds what breaks on, a broken page reaches Sentry with its environme
   await breakThePage(page, marker);
   await sent;
   await expect
-    .poll(async () => (await sentrySeen()).find((event) => JSON.stringify(event).includes(marker)))
+    .poll(async () => (await sentrySeen()).find(event => JSON.stringify(event).includes(marker)))
     .toMatchObject({ environment: "preview", release: expect.stringMatching(/^[0-9a-f]{40}$/) });
-  const event = (await sentrySeen()).find((one) => JSON.stringify(one).includes(marker)) ?? {};
+  const event = (await sentrySeen()).find(one => JSON.stringify(one).includes(marker)) ?? {};
   // No IP address, no cookies.
   expect(JSON.stringify(event)).not.toContain("rk_consent");
   expect((event.user as { ip_address?: string } | undefined)?.ip_address).toBeUndefined();
@@ -121,10 +124,10 @@ test("an error in a route on the Worker reaches Sentry with its environment and 
   });
   expect(answer.status()).toBe(500);
   await expect
-    .poll(async () => (await sentrySeen()).find((event) => JSON.stringify(event).includes(marker)))
+    .poll(async () => (await sentrySeen()).find(event => JSON.stringify(event).includes(marker)))
     .toMatchObject({ environment: "preview", release: expect.stringMatching(/^[0-9a-f]{40}$/) });
   // No IP address, no cookies.
-  const event = JSON.stringify((await sentrySeen()).find((one) => JSON.stringify(one).includes(marker)));
+  const event = JSON.stringify((await sentrySeen()).find(one => JSON.stringify(one).includes(marker)));
   expect(event).not.toContain(address);
   expect(event).not.toContain("rk_consent");
   expect(event).not.toContain("ip_address");
@@ -135,14 +138,14 @@ test("when Sentry's code cannot come in, the page still works and says errors fa
   const plain = await browser.newContext();
   const first: string[] = [];
   const firstPage = await plain.newPage();
-  firstPage.on("request", (request) => first.push(request.url()));
+  firstPage.on("request", request => first.push(request.url()));
   await openApp(firstPage, `${BASE}/`);
   await firstPage.waitForLoadState("networkidle");
   await plain.close();
 
   const context = await browser.newContext();
   await consent(context, "v2.2026-12-12.10");
-  await context.route(/\/_app\/immutable\/.*\.js$/, (route) =>
+  await context.route(/\/_app\/immutable\/.*\.js$/, route =>
     first.includes(route.request().url()) ? route.continue() : route.abort("internetdisconnected"),
   );
   const page = await context.newPage();

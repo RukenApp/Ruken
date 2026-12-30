@@ -38,7 +38,8 @@ function commonHeaders(): Headers {
 }
 
 /** `br;q=0` is a no. */
-const takesBrotli = (request: Request) => /(?:^|,)\s*br\s*(?:;\s*q=(?!0(?:\.0*)?\s*(?:,|$))|,|$)/i.test(request.headers.get("accept-encoding") ?? "");
+const takesBrotli = (request: Request) =>
+  /(?:^|,)\s*br\s*(?:;\s*q=(?!0(?:\.0*)?\s*(?:,|$))|,|$)/i.test(request.headers.get("accept-encoding") ?? "");
 
 /** An answer that is not a file: a line of plain text, and nothing a browser could run. */
 function plain(status: number, body: string, deps: GateDeps, extra: Record<string, string> = {}): Response {
@@ -56,7 +57,13 @@ function plain(status: number, body: string, deps: GateDeps, extra: Record<strin
  * With `copies`, an engine that has a Brotli copy beside it (`game.wasm.br`) goes out as that when it is asked for whole. Nothing
  * else does: the check reads a page and its scripts but no `.br`, so what runs must be what was read.
  */
-async function serveFile(request: Request, deps: GateDeps, key: string, headers: Headers, copies = false): Promise<Response> {
+async function serveFile(
+  request: Request,
+  deps: GateDeps,
+  key: string,
+  headers: Headers,
+  copies = false,
+): Promise<Response> {
   let stored = await deps.files.head(key);
   if (stored === null) return plain(404, NOT_FOUND, deps);
 
@@ -138,7 +145,7 @@ function serveGameFile(
   const name = rest === "" ? "index.html" : normalizePath(rest);
   if (name === null) return plain(400, UNREADABLE, deps);
 
-  const connect = claims.connect.map((host) => ` https://${host} wss://${host}`).join("");
+  const connect = claims.connect.map(host => ` https://${host} wss://${host}`).join("");
   const headers = commonHeaders();
   // Only Ruken's page may frame the game, and the game's scripts may connect to its own files, to what the browser
   // makes itself (`blob:` and `data:`, which engines read their sounds and pictures through) and to the servers its
@@ -206,7 +213,7 @@ function normalizePath(raw: string): string | null {
   if (decoded === "") return "";
   if (decoded.includes("\\") || decoded.includes("\0")) return null;
   const segments = decoded.split("/");
-  if (segments.some((segment) => segment === "" || segment === "." || segment === "..")) return null;
+  if (segments.some(segment => segment === "" || segment === "." || segment === "..")) return null;
   // A game's files are stored under their composed (NFC) Unicode name, so a name typed with a combining accent
   // still finds its file.
   return decoded.normalize("NFC");

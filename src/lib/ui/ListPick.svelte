@@ -28,7 +28,7 @@
   } = $props();
 
   const id = $props.id();
-  const shown = $derived(choices.find((choice) => choice.value === value)?.label);
+  const shown = $derived(choices.find(choice => choice.value === value)?.label);
   let open = $state(false);
   let byPointer = $state(false);
   let button: HTMLButtonElement | undefined = $state();
@@ -49,7 +49,7 @@
     showOnTop(list);
     open = true;
     await tick();
-    const at = items().find((item) => item.getAttribute("aria-selected") === "true") ?? items()[0];
+    const at = items().find(item => item.getAttribute("aria-selected") === "true") ?? items()[0];
     giveFocus(at, { focusVisible: !byPointer });
     at?.scrollIntoView({ block: "nearest" });
   }
@@ -153,50 +153,127 @@
     <span class="words" class:quiet={shown === undefined}>{shown ?? label}</span><Icon name="down" size="small" />
   </button>
   {#if !onopen}
-  <div
-    bind:this={list}
-    {id}
-    class="rk-pick-list"
-    class:up={place.up}
-    popover="manual"
-    role="listbox"
-    aria-label={label}
-    tabindex="-1"
-    data-pad-scope={open ? "" : undefined}
-    style:left="{place.left}px"
-    style:top="{place.top}px"
-    style:min-width="{place.width}px"
-    style:max-height="min(var(--list-height), {place.height}px - var(--space-4))"
-    onkeydown={keys}
-    onfocusout={(event) => {
-      const to = event.relatedTarget as Node | null;
-      if (to !== null && !list?.contains(to) && to !== button) hide(false);
-    }}
-  >
-    {#each choices as choice (choice.value)}
-      <button type="button" role="option" class="rk-pick-item" aria-selected={choice.value === value} onclick={() => pick(choice.value)}>
-        {choice.label}{#if choice.value === value}<Icon name="check" size="small" />{/if}
-      </button>
-    {/each}
-  </div>
+    <div
+      bind:this={list}
+      {id}
+      class="rk-pick-list"
+      class:up={place.up}
+      popover="manual"
+      role="listbox"
+      aria-label={label}
+      tabindex="-1"
+      data-pad-scope={open ? "" : undefined}
+      style:left="{place.left}px"
+      style:top="{place.top}px"
+      style:min-width="{place.width}px"
+      style:max-height="min(var(--list-height), {place.height}px - var(--space-4))"
+      onkeydown={keys}
+      onfocusout={event => {
+        const to = event.relatedTarget as Node | null;
+        if (to !== null && !list?.contains(to) && to !== button) hide(false);
+      }}
+    >
+      {#each choices as choice (choice.value)}
+        <button
+          type="button"
+          role="option"
+          class="rk-pick-item"
+          aria-selected={choice.value === value}
+          onclick={() => pick(choice.value)}
+        >
+          {choice.label}{#if choice.value === value}<Icon name="check" size="small" />{/if}
+        </button>
+      {/each}
+    </div>
   {/if}
 </div>
 
 <style>
-  .pick { min-width: 0; }
-  .rk-pick { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); width: 100%; min-height: var(--field-height); padding: 0 var(--space-3) 0 var(--space-4); border: 0; border-radius: var(--radius-field); font: var(--weight-text) var(--text-lg) / 1 var(--font-text); cursor: pointer; }
-  .rk-pick[data-pointer]:focus-visible { outline: none; box-shadow: inset 0 0 0 var(--line) var(--field-edge); }
-  .rk-pick:not(:lang(en)) { font-size: var(--text-md); }
-  .words { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .rk-pick-list { position: fixed; inset: auto; margin: var(--space-1) 0 0; display: none; flex-direction: column; overflow: auto; padding: var(--space-1); border: 0; border-radius: var(--radius-field); background: var(--felt-raised); color: var(--chalk); box-shadow: var(--card-shadow); }
+  .pick {
+    min-width: 0;
+  }
+  .rk-pick {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    width: 100%;
+    min-height: var(--field-height);
+    padding: 0 var(--space-3) 0 var(--space-4);
+    border: 0;
+    border-radius: var(--radius-field);
+    font: var(--weight-text) var(--text-lg) / 1 var(--font-text);
+    cursor: pointer;
+  }
+  .rk-pick[data-pointer]:focus-visible {
+    outline: none;
+    box-shadow: inset 0 0 0 var(--line) var(--field-edge);
+  }
+  .rk-pick:not(:lang(en)) {
+    font-size: var(--text-md);
+  }
+  .words {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .rk-pick-list {
+    position: fixed;
+    inset: auto;
+    margin: var(--space-1) 0 0;
+    display: none;
+    flex-direction: column;
+    overflow: auto;
+    padding: var(--space-1);
+    border: 0;
+    border-radius: var(--radius-field);
+    background: var(--felt-raised);
+    color: var(--chalk);
+    box-shadow: var(--card-shadow);
+    animation: rk-appear var(--move-quick);
+  }
   /* Two rules: a browser that doesn't know the first drops it whole. The second is all `:global`, or Svelte takes it out: here the list
      never lies in that layer, only `showOnTop` puts it there. */
-  .rk-pick-list:popover-open { display: flex; }
-  :global(.rk-on-top > .rk-pick-list.rk-pick-list) { display: flex; }
-  .up { translate: 0 -100%; margin: calc(var(--space-1) * -1) 0 0; }
-  .rk-pick-item { display: flex; flex: none; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: var(--target-small); padding: 0 var(--space-3); border: 0; border-radius: var(--radius-chip); background: none; color: var(--chalk); font: var(--weight-strong) var(--text-md) / 1 var(--font-text); text-align: left; cursor: pointer; }
+  .rk-pick-list:popover-open {
+    display: flex;
+  }
+  :global(.rk-on-top > .rk-pick-list.rk-pick-list) {
+    display: flex;
+  }
+  .up {
+    translate: 0 -100%;
+    margin: calc(var(--space-1) * -1) 0 0;
+  }
+  .rk-pick-item {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    min-height: var(--target-small);
+    padding: 0 var(--space-3);
+    border: 0;
+    border-radius: var(--radius-chip);
+    background: none;
+    color: var(--chalk);
+    font: var(--weight-strong) var(--text-md) / 1 var(--font-text);
+    text-align: left;
+    cursor: pointer;
+  }
   /* The lit choice is drawn by its fill, for keys, the pad and a finger alike, so no ring on top of it. */
-  .rk-pick-item:focus-visible { outline: none; box-shadow: none; }
-  .rk-pick-item:focus, .rk-pick-item:hover { background: var(--felt-deep); color: var(--pay-light); }
-  @media (max-width: 37.5rem) and (orientation: portrait) { .rk-pick { min-height: var(--field-height-phone); font-size: var(--text-md); } }
+  .rk-pick-item:focus-visible {
+    outline: none;
+    box-shadow: none;
+  }
+  .rk-pick-item:focus,
+  .rk-pick-item:hover {
+    background: var(--felt-deep);
+    color: var(--pay-light);
+  }
+  @media (max-width: 37.5rem) and (orientation: portrait) {
+    .rk-pick {
+      min-height: var(--field-height-phone);
+      font-size: var(--text-md);
+    }
+  }
 </style>

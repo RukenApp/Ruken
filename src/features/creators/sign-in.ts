@@ -3,7 +3,11 @@
 const queries = new WeakMap<object, URLSearchParams>();
 export function signInPath(id: string | null, path: string) {
   if (id === "/studio/creator/streams/back/[place=place]" || id === "/studio/creator/streams/fake/[page]") return true;
-  try { path = decodeURIComponent(path); } catch { /* Still protect a readable prefix before a malformed segment. */ }
+  try {
+    path = decodeURIComponent(path);
+  } catch {
+    /* Still protect a readable prefix before a malformed segment. */
+  }
   return /^\/studio\/creator\/streams\/(?:back(?:\/|$)|fake\/sign-in\/?$)/.test(path);
 }
 

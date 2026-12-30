@@ -22,19 +22,27 @@ export const load: LayoutServerLoad = async ({ url, route, locals, setHeaders })
   const slug = gameSlugOfNext(next);
   const age = viewer?.ageBand ?? null;
   const target = member && slug ? await feed.pageForSlug(slug, undefined, null, age) : null;
-  const page = target ?? await feed.page(null, undefined, null, age);
+  const page = target ?? (await feed.page(null, undefined, null, age));
   // What brought them goes along to the game, once that is kept at all. The version they picked always does.
-  const kept = { from: gate(root, "brings"), by: deeperOpen(root) }, back = playOfNext(next, kept);
+  const kept = { from: gate(root, "brings"), by: deeperOpen(root) },
+    back = playOfNext(next, kept);
   const play = kept.from || kept.by || back?.includes("?version=") ? back : null;
   // The feed has no game for over 18. Whoever came to join from its play page still goes back there, by its name.
   const asked = !target && member && slug && play ? await gamePage(slug, viewer) : null;
   const game = target?.clips[0] ?? (asked?.state === "ready" ? { name: asked.name, slug: slug! } : null);
-  const clips = page.clips.flatMap(clip => {
-    const source = clip.wide ?? clip.upright;
-    return source?.files[0] ? [{ label: clip.name, src: source.files[0].url, poster: source.poster }] : [];
-  }).slice(0, 3);
+  const clips = page.clips
+    .flatMap(clip => {
+      const source = clip.wide ?? clip.upright;
+      return source?.files[0] ? [{ label: clip.name, src: source.files[0].url, poster: source.poster }] : [];
+    })
+    .slice(0, 3);
   return {
-    fullBleed: true, menu: false, next, clips, member, signedOut: !viewer,
-    game: game ? { name: game.name, slug: game.slug, ...play && { href: play } } : null,
+    fullBleed: true,
+    menu: false,
+    next,
+    clips,
+    member,
+    signedOut: !viewer,
+    game: game ? { name: game.name, slug: game.slug, ...(play && { href: play }) } : null,
   };
 };

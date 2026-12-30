@@ -17,7 +17,7 @@ export function normalizePath(raw: string): string | null {
   if (decoded === "") return "";
   if (decoded.includes("\\") || decoded.includes("\0")) return null;
   const segments = decoded.split("/");
-  if (segments.some((segment) => segment === "" || segment === "." || segment === "..")) return null;
+  if (segments.some(segment => segment === "" || segment === "." || segment === "..")) return null;
   // A game's files are stored under their composed (NFC) Unicode name, so a name typed with a combining accent
   // still finds its file.
   return decoded.normalize("NFC");

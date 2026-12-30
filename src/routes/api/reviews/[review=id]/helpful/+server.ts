@@ -2,11 +2,9 @@ import type { RequestHandler } from "./$types";
 import { command, empty, noStore } from "../../../../../features/actions/actions.ts";
 import { readVote, reviewRepository } from "../../../../../features/reviews/reviews.ts";
 import { match } from "../../../../../params/id.ts";
+import { signedIn } from "../../../../../lib/server/from-here.ts";
 
-export const PUT: RequestHandler = async ({ request, url, locals, params }) => {
-  if (request.headers.get("origin") !== url.origin) return new Response(null, { status: 403, headers: noStore });
-  const viewer = locals.viewer;
-  if (!viewer) return empty(401);
+export const PUT: RequestHandler = signedIn(async ({ request, params }, viewer) => {
   if (!match(params.review)) return empty(404);
   // Receipts keep only counts and flags. The fingerprint binds a replay to the same vote.
   let result: Response | undefined;
@@ -17,4 +15,4 @@ export const PUT: RequestHandler = async ({ request, url, locals, params }) => {
     return answer;
   });
   return result ?? response;
-};
+});

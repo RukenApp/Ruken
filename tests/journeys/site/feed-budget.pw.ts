@@ -42,7 +42,10 @@ async function swipe(cdp: CDPSession, x: number, y: number, dx: number, dy: numb
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", timestamp: start + 9 * frame, touchPoints: [] });
 }
 
-test("on a phone, a vertical finger swipe advances one clip and a sideways swipe opens Followed", async ({ page, context }) => {
+test("on a phone, a vertical finger swipe advances one clip and a sideways swipe opens Followed", async ({
+  page,
+  context,
+}) => {
   const cdp = await context.newCDPSession(page);
   await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true });
   await presetConsent(page);
@@ -55,19 +58,31 @@ test("on a phone, a vertical finger swipe advances one clip and a sideways swipe
   await expect(page).toHaveURL("/feed/followed");
 });
 
-test("on a phone, a swipe that starts on the caption, Play or a rail button moves the clips and presses nothing", async ({ page, context }) => {
+test("on a phone, a swipe that starts on the caption, Play or a rail button moves the clips and presses nothing", async ({
+  page,
+  context,
+}) => {
   const cdp = await context.newCDPSession(page);
   await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true });
   await presetConsent(page);
   await page.goto("/feed");
   await waitForState(page.locator("[data-current=true] .clip"), "playing");
   let at = 0;
-  for (const start of [".info p", ".info h1", ".info .play", ".actions [data-action=like]", ".actions [data-action=share]"]) {
+  for (const start of [
+    ".info p",
+    ".info h1",
+    ".info .play",
+    ".actions [data-action=like]",
+    ".actions [data-action=share]",
+  ]) {
     for (const by of [1, -1]) {
       const box = (await page.locator(start).boundingBox())!;
       await swipe(cdp, box.x + box.width / 2, box.y + box.height / 2, 0, by === 1 ? -270 : 200);
       at += by;
-      await expect(page.locator("[data-id]").nth(at), `${start}, ${by === 1 ? "up" : "down"}`).toHaveAttribute("data-current", "true");
+      await expect(page.locator("[data-id]").nth(at), `${start}, ${by === 1 ? "up" : "down"}`).toHaveAttribute(
+        "data-current",
+        "true",
+      );
       await expect(page.locator("[data-moving]")).toHaveAttribute("data-moving", "no");
     }
   }

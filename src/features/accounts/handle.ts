@@ -69,8 +69,20 @@ export const RESERVED_HANDLES: ReadonlySet<string> = new Set([
   "new",
   "null",
   "undefined",
-  "how-we-choose", "for-makers", "how-makers-are-paid", "makers", "news", "press", "decide", "how-we-decide",
-  "out", "studio", "errors-check", "health", "p", "try",
+  "how-we-choose",
+  "for-makers",
+  "how-makers-are-paid",
+  "makers",
+  "news",
+  "press",
+  "decide",
+  "how-we-decide",
+  "out",
+  "studio",
+  "errors-check",
+  "health",
+  "p",
+  "try",
 ]);
 
 export function validHandle(handle: string): boolean {
@@ -83,7 +95,8 @@ export async function suggestHandles(handle: string, free: (handle: string) => P
   for (let i = 1; suggestions.length < 3; i++) {
     const suffix = String(i);
     const candidate = handle.slice(0, 30 - suffix.length).replace(/[.-]$/, "") + suffix;
-    if (candidate !== handle && !RESERVED_HANDLES.has(candidate) && await free(candidate)) suggestions.push(candidate);
+    if (candidate !== handle && !RESERVED_HANDLES.has(candidate) && (await free(candidate)))
+      suggestions.push(candidate);
   }
   return suggestions;
 }

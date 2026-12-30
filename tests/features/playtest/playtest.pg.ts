@@ -14,20 +14,38 @@ import { TestClock } from "../../support/test-clock.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 
 let database: TestDatabase;
-const handle = databasePerRequest(() => database.prisma, () => {});
-const request = (work: () => Promise<void>) => handle({
-  event: {} as never, resolve: async () => { await work(); return new Response(); },
-});
+const handle = databasePerRequest(
+  () => database.prisma,
+  () => {},
+);
+const request = (work: () => Promise<void>) =>
+  handle({
+    event: {} as never,
+    resolve: async () => {
+      await work();
+      return new Response();
+    },
+  });
 beforeAll(async () => {
   database = await startTestDatabase();
   await seed(database.prisma as unknown as PrismaClient);
 }, 60000);
-afterAll(async () => { await database?.stop(); });
+afterAll(async () => {
+  await database?.stop();
+});
 
 const clock = new TestClock("2026-12-18T16:00:00Z");
 const now = new Date(clock.epochMs());
-const player = { userId: "seed-member-three", ageBand: "adult", ageVerified: true, isMember: true, isStaff: false } as const;
-const maker = "seed-maker-pixel", slug = "test-soon", gameId = "seed-game-soon";
+const player = {
+  userId: "seed-member-three",
+  ageBand: "adult",
+  ageVerified: true,
+  isMember: true,
+  isStaff: false,
+} as const;
+const maker = "seed-maker-pixel",
+  slug = "test-soon",
+  gameId = "seed-game-soon";
 const where = { gameId, userId: player.userId };
 const tests = (opensAt: Date | null = null) => playtests({ opensAt }, undefined, now);
 
@@ -43,9 +61,14 @@ it("only the owner can read or change a game, even with a valid row ID from anot
     const id = (await tests().pageFor(slug, maker)).waiting[0]!.id;
     for (const [method, handler] of Object.entries(api)) {
       const response = await handler({
-        url, locals: { root: { opensAt: null }, viewer: player }, params: { game: slug },
-        request: new Request(url, { method, headers: { origin: url.origin },
-          body: method === "GET" ? undefined : JSON.stringify({ asking: false, action: "yes", id }) }),
+        url,
+        locals: { root: { opensAt: null }, viewer: player },
+        params: { game: slug },
+        request: new Request(url, {
+          method,
+          headers: { origin: url.origin },
+          body: method === "GET" ? undefined : JSON.stringify({ asking: false, action: "yes", id }),
+        }),
       } as never);
       expect(response.status).toBe(404);
     }
@@ -61,7 +84,8 @@ it("only the owner can read or change a game, even with a valid row ID from anot
 it("each press from every state with asking off and on, including taking back a no and leaving", async () => {
   await request(async () => {
     const db = database.prisma;
-    const old = await link(), current = await link(true);
+    const old = await link(),
+      current = await link(true);
     expect(await link()).toBe(current);
     expect(current).not.toBe(old);
     expect(current).toMatch(/^[A-Za-z0-9_-]{22}$/);
@@ -76,15 +100,30 @@ it("each press from every state with asking off and on, including taking back a 
         in: ["in", "in", "in", "in", "removed", "none", "in", "in"],
         removed: actions.map(() => "removed"),
       };
-      const looks = { none: on ? "ask" : "none", back: on ? "ask" : "none", in: "play",
-        removed: "none", asked: "asked", declined: "declined" } as const;
+      const looks = {
+        none: on ? "ask" : "none",
+        back: on ? "ask" : "none",
+        in: "play",
+        removed: "none",
+        asked: "asked",
+        declined: "declined",
+      } as const;
       for (const state of Object.keys(table) as (keyof typeof table)[]) {
         for (const [index, action] of actions.entries()) {
           await db.playtester.deleteMany({ where });
-          const row = state === "none" ? null : await db.playtester.create({ data: {
-            ...where, via: "ask", state: state === "back" ? "declined" : state,
-            askedAt: now, takenBackAt: state === "back" ? now : null, decidedAt: state === "asked" ? null : now,
-          } });
+          const row =
+            state === "none"
+              ? null
+              : await db.playtester.create({
+                  data: {
+                    ...where,
+                    via: "ask",
+                    state: state === "back" ? "declined" : state,
+                    askedAt: now,
+                    takenBackAt: state === "back" ? now : null,
+                    decidedAt: state === "asked" ? null : now,
+                  },
+                });
           if (!index) {
             const badge = on && state !== "in" && state !== "removed";
             expect(await tests().viewOf(slug, player)).toEqual({ action: looks[state], badge });
@@ -96,7 +135,9 @@ it("each press from every state with asking off and on, including taking back a 
             await tests().manage(slug, maker, { id: row?.id ?? "missing", action });
           else await tests().change(slug, player, action);
           const after = await db.playtester.findFirst({ where });
-          expect(after?.takenBackAt ? "back" : after?.state ?? "none", [on, state, action].join(" ")).toBe(table[state][index]!);
+          expect(after?.takenBackAt ? "back" : (after?.state ?? "none"), [on, state, action].join(" ")).toBe(
+            table[state][index]!,
+          );
           if (table[state][index] === state) expect(after).toEqual(row);
         }
       }
@@ -116,17 +157,26 @@ it("restricts the badge, ask, link and play together and keeps rows at the openi
     await setPlaytestAsking(game.id, true);
     // One with no day of its own comes out when Ruken opens.
     await db.game.update({ where: { id: game.id }, data: { releasedAt: null } });
-    for (const [ageRating, ageBand] of [["age_16", "under16"], ["age_18", "under16"], ["age_18", "under18"]] as const) {
+    for (const [ageRating, ageBand] of [
+      ["age_16", "under16"],
+      ["age_18", "under16"],
+      ["age_18", "under18"],
+    ] as const) {
       const viewer = { ...player, ageBand };
-      await db.game.update({ where: { id: gameId }, data: { ageRating, playtestAsking: true,
-        contentMarks: ageRating === "age_18" ? ["sex_or_nudity"] : [] } });
+      await db.game.update({
+        where: { id: gameId },
+        data: { ageRating, playtestAsking: true, contentMarks: ageRating === "age_18" ? ["sex_or_nudity"] : [] },
+      });
       const ids = [gameId, game.id];
       expect(await tests().playtestBadgesForViewer(ids, viewer)).toEqual(new Set([game.id]));
       expect((await tests().playtestBadgesForViewer(ids, null)).has(gameId)).toBe(ageRating === "age_16");
       expect(await tests().change(slug, viewer, "ask")).toBeNull();
       await tests().openLink(token, viewer);
       expect(await db.playtester.count({ where })).toBe(0);
-      expect(await tests().viewOf(slug, { ...viewer, userId: "seed-member-two" })).toEqual({ badge: false, action: "none" });
+      expect(await tests().viewOf(slug, { ...viewer, userId: "seed-member-two" })).toEqual({
+        badge: false,
+        action: "none",
+      });
       expect(await tests(now).viewOf(slug, player)).toEqual({ badge: true, action: "ask" });
     }
     await tests(now).openLink(token, player);
@@ -143,18 +193,31 @@ it("restricts the badge, ask, link and play together and keeps rows at the openi
 
 it("ends a playtest the moment its game comes out, whether or not Ruken is open", async () => {
   await request(async () => {
-    const db = database.prisma, waits = "seed-member-two", old = new Date(+now - 1000);
-    await db.game.update({ where: { id: gameId }, data: { ageRating: "age_12", contentMarks: [], playtestAsking: true, releasedAt: new Date(+now + 1) } });
+    const db = database.prisma,
+      waits = "seed-member-two",
+      old = new Date(+now - 1000);
+    await db.game.update({
+      where: { id: gameId },
+      data: { ageRating: "age_12", contentMarks: [], playtestAsking: true, releasedAt: new Date(+now + 1) },
+    });
     await db.playtester.deleteMany({ where: { gameId } });
-    await db.playtester.createMany({ data: [{ ...where, state: "in", via: "ask", askedAt: old, decidedAt: old }, { gameId, userId: waits, state: "asked", via: "ask", askedAt: old }] });
-    const token = await link(), before = await db.playtester.findMany({ where: { gameId }, orderBy: { id: "asc" } });
-    const asker = before.find(row => row.userId === waits)!.id, late = { ...player, userId: "seed-member-one" };
+    await db.playtester.createMany({
+      data: [
+        { ...where, state: "in", via: "ask", askedAt: old, decidedAt: old },
+        { gameId, userId: waits, state: "asked", via: "ask", askedAt: old },
+      ],
+    });
+    const token = await link(),
+      before = await db.playtester.findMany({ where: { gameId }, orderBy: { id: "asc" } });
+    const asker = before.find(row => row.userId === waits)!.id,
+      late = { ...player, userId: "seed-member-one" };
     expect(await tests().viewOf(slug, player)).toMatchObject({ action: "play" });
 
     await db.game.update({ where: { id: gameId }, data: { releasedAt: now } });
     for (const opensAt of [null, new Date(+now + 1000), now]) {
       const service = tests(opensAt);
-      for (const viewer of [null, player, late, { ...player, userId: maker }]) expect(await service.viewOf(slug, viewer)).toEqual({ badge: false, action: "none" });
+      for (const viewer of [null, player, late, { ...player, userId: maker }])
+        expect(await service.viewOf(slug, viewer)).toEqual({ badge: false, action: "none" });
       expect(await service.playtestBadgesForViewer([gameId], null)).toEqual(new Set());
       expect((await playtestsOf(player, opensAt, now)).some(game => game.slug === slug)).toBe(false);
       // Nobody asks, and nobody is let in, by a yes or by a link that still leads to the game.
@@ -170,7 +233,14 @@ it("ends a playtest the moment its game comes out, whether or not Ruken is open"
 
     // The maker's old address of the room leads to the game's own, and nobody else learns the game is theirs.
     await db.game.update({ where: { id: gameId }, data: { releasedAt: new Date("2020-01-01") } });
-    const open = (viewer: object) => room({ params: { game: slug }, url: new URL("https://ruken.test/make/x"), request: new Request("https://ruken.test/make/x"), setHeaders() {}, locals: { viewer, root: { opensAt: null } } } as never);
+    const open = (viewer: object) =>
+      room({
+        params: { game: slug },
+        url: new URL("https://ruken.test/make/x"),
+        request: new Request("https://ruken.test/make/x"),
+        setHeaders() {},
+        locals: { viewer, root: { opensAt: null } },
+      } as never);
     await expect(open({ ...player, userId: maker })).rejects.toMatchObject({ status: 303, location: "/make/" + slug });
     await expect(open(player)).rejects.toMatchObject({ status: 404 });
     await db.game.update({ where: { id: gameId }, data: { releasedAt: new Date("2027-06-01") } });
@@ -182,9 +252,17 @@ it("even a member's playtest session with an attentive beat earns no pay or week
     const game = GAMES[0];
     await database.prisma.game.update({ where: { id: game.id }, data: { showsPlayerCount: true } });
     const repository = playRepository();
-    const play = await startPlay({ clock, repository, siteOrigin: "https://app.test", passSecret: "test",
-      address: host => "https://" + host + ".games.test", rateLimiter: { hit: async () => ({ allowed: true }) } },
-      { slug: game.slug, viewer: { ...player, isPlaytester: true }, clientAddress: "127.0.0.1" });
+    const play = await startPlay(
+      {
+        clock,
+        repository,
+        siteOrigin: "https://app.test",
+        passSecret: "test",
+        address: host => "https://" + host + ".games.test",
+        rateLimiter: { hit: async () => ({ allowed: true }) },
+      },
+      { slug: game.slug, viewer: { ...player, isPlaytester: true }, clientAddress: "127.0.0.1" },
+    );
     if ("refused" in play) throw new Error(play.refused);
     const { id, token } = play.session;
     expect(await database.prisma.playSession.findUnique({ where: { id } })).toMatchObject({ basis: "playtest" });
@@ -199,12 +277,23 @@ it("even a member's playtest session with an attentive beat earns no pay or week
     const members = Array.from({ length: 10 }, (_, i) => "test-week-" + i);
     await db.user.createMany({ data: members.map(id => ({ id, name: id, email: id + "@test.invalid" })) });
     const passes = members.map((userId, i) => ({
-      id: String(i).repeat(22), gameId: game.id, pullId: game.pullId, userId,
+      id: String(i).repeat(22),
+      gameId: game.id,
+      pullId: game.pullId,
+      userId,
     }));
-    await db.playPass.createMany({ data: passes.map(pass => ({ ...pass, madeAt: now, expiresAt: new Date(+now + 60000) })) });
-    await db.playSession.createMany({ data: passes.map(pass => ({
-      ...pass, passId: pass.id, startedAt: now, basis: "member" as const, tokenHash: "a".repeat(64),
-    })) });
+    await db.playPass.createMany({
+      data: passes.map(pass => ({ ...pass, madeAt: now, expiresAt: new Date(+now + 60000) })),
+    });
+    await db.playSession.createMany({
+      data: passes.map(pass => ({
+        ...pass,
+        passId: pass.id,
+        startedAt: now,
+        basis: "member" as const,
+        tokenHash: "a".repeat(64),
+      })),
+    });
     expect(await gamePage(game.slug, null, clock)).toMatchObject({ week: 10 });
   });
 });
@@ -224,12 +313,13 @@ it("only mutual friends can be invited and an existing pass keeps its source and
       return response;
     }
     expect((await invite(handle, crypto.randomUUID(), player.userId)).status).toBe(404);
-    for (const name of [handle, "test-pixel", "unknown-player"])
-      expect((await invite(name)).status).toBe(403);
-    await db.makerFollow.createMany({ data: [
-      { followerId: maker, makerId: player.userId, followedAt: now },
-      { followerId: player.userId, makerId: maker, followedAt: now },
-    ] });
+    for (const name of [handle, "test-pixel", "unknown-player"]) expect((await invite(name)).status).toBe(403);
+    await db.makerFollow.createMany({
+      data: [
+        { followerId: maker, makerId: player.userId, followedAt: now },
+        { followerId: player.userId, makerId: maker, followedAt: now },
+      ],
+    });
     await db.game.update({ where: { id: gameId }, data: { ageRating: "age_18", contentMarks: ["sex_or_nudity"] } });
     const row = () => db.playtester.findFirstOrThrow({ where });
     for (const state of [null, "asked", "declined", "removed"] as const) {
@@ -241,9 +331,15 @@ it("only mutual friends can be invited and an existing pass keeps its source and
       expect(await row()).toMatchObject({ state: "in", via: "invite", decidedAt: expect.any(Date) });
     }
     expect((await playtestsOf(player, null, now)).some(game => game.slug === slug)).toBe(true);
-    expect((await playtestsOf({ ...player, ageBand: "under18" }, null, now)).some(game => game.slug === slug)).toBe(false);
-    expect((await service.inviteRoom(slug, maker)).friends.find(friend => friend.handle === handle))
-      .toEqual({ handle, name: "Test Player Three", photoKey: null, invited: true });
+    expect((await playtestsOf({ ...player, ageBand: "under18" }, null, now)).some(game => game.slug === slug)).toBe(
+      false,
+    );
+    expect((await service.inviteRoom(slug, maker)).friends.find(friend => friend.handle === handle)).toEqual({
+      handle,
+      name: "Test Player Three",
+      photoKey: null,
+      invited: true,
+    });
     await db.playtester.updateMany({ where, data: { via: "link", decidedAt: new Date(+now - 1000) } });
     const before = await row();
     const key = crypto.randomUUID();

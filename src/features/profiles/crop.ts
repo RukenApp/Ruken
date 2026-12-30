@@ -13,7 +13,16 @@ async function crop(ratio: number, src: string, size: number, x: number, y: numb
   canvas.width = canvas.height * ratio;
   const context = canvas.getContext("2d");
   if (!context) throw new Error("canvas");
-  context.drawImage(image, (image.naturalWidth - width) / 2 - x * width / 100,
-    (image.naturalHeight - height) / 2 - y * height / 100, width, height, 0, 0, canvas.width, canvas.height);
-  return new Promise((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(), "image/png"));
+  context.drawImage(
+    image,
+    (image.naturalWidth - width) / 2 - (x * width) / 100,
+    (image.naturalHeight - height) / 2 - (y * height) / 100,
+    width,
+    height,
+    0,
+    0,
+    canvas.width,
+    canvas.height,
+  );
+  return new Promise((resolve, reject) => canvas.toBlob(blob => (blob ? resolve(blob) : reject()), "image/png"));
 }

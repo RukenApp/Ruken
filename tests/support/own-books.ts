@@ -20,9 +20,25 @@ export const idOf = (name: string) => name.toLowerCase().padEnd(24, "0");
 async function crewOf(db: PrismaClient, page: Page, info: TestInfo) {
   /** Someone with an account, a sign-in and a browser. */
   async function signIn(on: Page, name: string) {
-    const id = idOf(name), token = crypto.randomUUID();
-    await db.user.create({ data: { id, name, email: id + "@test.ruken.invalid", adultOn: new Date("2015-01-01"), sessions: { create: { id: token, token, expiresAt: new Date(Date.now() + 3600_000) } } } });
-    await on.context().addCookies([{ name: "rk_session", url: BOOKS_ORIGIN, httpOnly: true, value: encodeURIComponent(token + "." + createHmac("sha256", secret).update(token).digest("base64")) }]);
+    const id = idOf(name),
+      token = crypto.randomUUID();
+    await db.user.create({
+      data: {
+        id,
+        name,
+        email: id + "@test.ruken.invalid",
+        adultOn: new Date("2015-01-01"),
+        sessions: { create: { id: token, token, expiresAt: new Date(Date.now() + 3600_000) } },
+      },
+    });
+    await on.context().addCookies([
+      {
+        name: "rk_session",
+        url: BOOKS_ORIGIN,
+        httpOnly: true,
+        value: encodeURIComponent(token + "." + createHmac("sha256", secret).update(token).digest("base64")),
+      },
+    ]);
     return { id, name, page: on, session: token };
   }
   async function atWork(on: Page, name: string, job: "money" | "lead") {
@@ -31,8 +47,15 @@ async function crewOf(db: PrismaClient, page: Page, info: TestInfo) {
     await passStaffDoor(db, on.context(), one.id, { id: one.session }, job);
     return one;
   }
-  const other = await page.context().browser()!.newContext({ ...info.project.use, baseURL: BOOKS_ORIGIN });
-  return { noor: await atWork(page, "Noor", "money"), sam: await atWork(await other.newPage(), "Sam", "lead"), close: () => other.close() };
+  const other = await page
+    .context()
+    .browser()!
+    .newContext({ ...info.project.use, baseURL: BOOKS_ORIGIN });
+  return {
+    noor: await atWork(page, "Noor", "money"),
+    sam: await atWork(await other.newPage(), "Sam", "lead"),
+    close: () => other.close(),
+  };
 }
 
 /**
@@ -40,7 +63,9 @@ async function crewOf(db: PrismaClient, page: Page, info: TestInfo) {
  * before closed, and emptying the tables it reads can cross with that. Those reads end by themselves; anything else that goes wrong is thrown.
  */
 async function onceReadsEnd(work: () => Promise<void>, tries = 5): Promise<void> {
-  try { await work(); } catch (error) {
+  try {
+    await work();
+  } catch (error) {
     if (tries <= 1 || !(error instanceof Error && error.message.includes("40P01"))) throw error;
     await onceReadsEnd(work, tries - 1);
   }
@@ -58,40 +83,77 @@ export async function withOwnBooks(page: Page, info: TestInfo, work: (at: Crew &
     await inTurn(client, "own-books", async () => {
       await onceReadsEnd(async () => {
         await booksIn(db).clear();
-        await empty(db, "User", "StaffMember", "StaffRecord", "StaffAsk", "StaffSwitch", "RukenWay", "RukenReserve", "RateLimit");
+        await empty(
+          db,
+          "User",
+          "StaffMember",
+          "StaffRecord",
+          "StaffAsk",
+          "StaffSwitch",
+          "RukenWay",
+          "RukenReserve",
+          "RateLimit",
+        );
       });
       const crew = await crewOf(client, page, info);
-      try { await work({ ...crew, db }); } finally { await crew.close(); }
+      try {
+        await work({ ...crew, db });
+      } finally {
+        await crew.close();
+      }
     });
-  } finally { await client.$disconnect(); }
+  } finally {
+    await client.$disconnect();
+  }
 }
 
 /** The books' database, or no answer at all: these tests empty it first, so it is one on this computer, or CI's own, whose name says it is theirs. */
 export function booksToEmpty(journeys = process.env.TEST_DATABASE_URL): string {
-  const url = booksDatabase(journeys), { hostname, pathname } = url ? new URL(url) : { hostname: "", pathname: "" };
-  const here = ["localhost", "127.0.0.1", "[::1]"].includes(hostname) || (process.env.GITHUB_ACTIONS === "true" && hostname === "postgres");
-  if (!here || !/^\/\w+_books$/.test(pathname) || new URL(url).search) throw new Error("Journeys that press money need a local test database.");
+  const url = booksDatabase(journeys),
+    { hostname, pathname } = url ? new URL(url) : { hostname: "", pathname: "" };
+  const here =
+    ["localhost", "127.0.0.1", "[::1]"].includes(hostname) ||
+    (process.env.GITHUB_ACTIONS === "true" && hostname === "postgres");
+  if (!here || !/^\/\w+_books$/.test(pathname) || new URL(url).search)
+    throw new Error("Journeys that press money need a local test database.");
   return url;
 }
 
 /** An account in the books with a name a page can show, before a test's money names it by its id. */
 export async function named(db: Books, ...names: string[]) {
-  await db.user.createMany({ data: names.map(name => ({ id: idOf(name), name, email: idOf(name) + "@test.ruken.invalid" })) });
+  await db.user.createMany({
+    data: names.map(name => ({ id: idOf(name), name, email: idOf(name) + "@test.ruken.invalid" })),
+  });
   return names.map(idOf);
 }
 
 /** Types the six numbers that everyone's code app shows now, or six that no step near now has. */
 export async function typeNumbers(card: Locator, right = true) {
   const near = await Promise.all([-1, 0, 1, 2].map(step => codeAt(codeAppSecret, Date.now() + step * 30_000)));
-  await card.getByRole("textbox", { name: "The 6 numbers from your code app" }).fill(right ? near[1]! : ["000000", "111111", "222222", "333333", "444444"].find(typed => !near.includes(typed))!);
+  await card
+    .getByRole("textbox", { name: "The 6 numbers from your code app" })
+    .fill(right ? near[1]! : ["000000", "111111", "222222", "333333", "444444"].find(typed => !near.includes(typed))!);
 }
 
 /** What staff did about money, oldest first: the press, whose it was and why. */
-export const recordOf = async (db: Books, ...rooms: string[]) => (await db.staffRecord.findMany({ where: { room: { in: rooms } }, orderBy: [{ at: "asc" }, { action: "asc" }], select: { action: true, actorId: true, why: true, doneAlone: true } }))
-  .map(({ action, actorId, why, doneAlone }) => [action, ["Noor", "Sam"].find(name => idOf(name) === actorId), why, doneAlone]);
+export const recordOf = async (db: Books, ...rooms: string[]) =>
+  (
+    await db.staffRecord.findMany({
+      where: { room: { in: rooms } },
+      orderBy: [{ at: "asc" }, { action: "asc" }],
+      select: { action: true, actorId: true, why: true, doneAlone: true },
+    })
+  ).map(({ action, actorId, why, doneAlone }) => [
+    action,
+    ["Noor", "Sam"].find(name => idOf(name) === actorId),
+    why,
+    doneAlone,
+  ]);
 
 /** One hour's run of the job that sends money, as Cloudflare starts it. */
 export async function payoutsRun(page: Page) {
-  const response = await page.request.post("/jobs/payouts", { headers: { authorization: "Bearer local-journeys-only", "content-type": "application/json" } });
+  const response = await page.request.post("/jobs/payouts", {
+    headers: { authorization: "Bearer local-journeys-only", "content-type": "application/json" },
+  });
   expect(response.status()).toBe(200);
 }

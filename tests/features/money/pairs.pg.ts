@@ -13,7 +13,9 @@ beforeAll(async () => {
   db = database.prisma;
   world = moneyWorld(db);
 }, 60_000);
-afterAll(async () => { await database?.stop(); });
+afterAll(async () => {
+  await database?.stop();
+});
 
 const [MARCH, APRIL, MAY] = ["2027-03", "2027-04", "2027-05"].map(toMonth) as [Month, Month, Month];
 /**
@@ -22,7 +24,10 @@ const [MARCH, APRIL, MAY] = ["2027-03", "2027-04", "2027-05"].map(toMonth) as [M
  */
 async function march() {
   await world.begin("2027-03-05T18:00:00Z");
-  const maker = await world.payee(), friend = await world.payee(), game = await world.books.game(maker), sale = await world.sale(maker, game);
+  const maker = await world.payee(),
+    friend = await world.payee(),
+    game = await world.books.game(maker),
+    sale = await world.sale(maker, game);
   await world.fix(maker, 9681);
   await world.shares(maker, MARCH, { [maker]: 60, [friend]: 40 });
   await goesFinal(MARCH);
@@ -38,7 +43,8 @@ async function payday(month: Month, but: string[] = []) {
   world.to(paydayOf(month));
   expect(await world.lists(month)).toBe(true);
   const out = await world.sends();
-  for (const [userId, id] of Object.entries(out)) await world.moves(id, ...but.includes(userId) ? ["sent"] as const : ["sent", "paid"] as const);
+  for (const [userId, id] of Object.entries(out))
+    await world.moves(id, ...(but.includes(userId) ? (["sent"] as const) : (["sent", "paid"] as const)));
   return out;
 }
 const held = async (studio: string, month = MARCH) => {
@@ -46,39 +52,60 @@ const held = async (studio: string, month = MARCH) => {
   if (!("id" in hold) || !hold.id) throw new Error(JSON.stringify(hold));
   return hold.id;
 };
-const PAID = (month: Month) => ({ money: ["paid", paydayOf(month)], statement: { paid: paydayOf(month), coming: null, fake: 0, mine: null } });
-const WAITS = (coming: Month) => ({ money: ["final", null], statement: { paid: null, coming: paydayOf(coming), fake: 0, mine: null } });
+const PAID = (month: Month) => ({
+  money: ["paid", paydayOf(month)],
+  statement: { paid: paydayOf(month), coming: null, fake: 0, mine: null },
+});
+const WAITS = (coming: Month) => ({
+  money: ["final", null],
+  statement: { paid: null, coming: paydayOf(coming), fake: 0, mine: null },
+});
 
 describe("a payout that came back", () => {
   it("is owed again for its own month, also when a later month was paid meanwhile", async () => {
-    const { maker, friend } = await march(), first = await payday(MARCH);
+    const { maker, friend } = await march(),
+      first = await payday(MARCH);
     await world.fix(maker, 10_000);
     await goesFinal(APRIL);
     await payday(APRIL);
-    expect([await world.reads(maker, maker, MARCH), await world.reads(maker, maker, APRIL)]).toMatchObject([{ owed: 0, ...PAID(MARCH) }, PAID(APRIL)]);
+    expect([await world.reads(maker, maker, MARCH), await world.reads(maker, maker, APRIL)]).toMatchObject([
+      { owed: 0, ...PAID(MARCH) },
+      PAID(APRIL),
+    ]);
     world.to("2027-05-20");
     await world.moves(first[maker]!, "returned");
     // April's pay had nothing of March's in it.
-    expect([await world.reads(maker, maker, MARCH), await world.reads(maker, maker, APRIL)]).toMatchObject([{ owed: 6000, ...WAITS(MAY) }, PAID(APRIL)]);
+    expect([await world.reads(maker, maker, MARCH), await world.reads(maker, maker, APRIL)]).toMatchObject([
+      { owed: 6000, ...WAITS(MAY) },
+      PAID(APRIL),
+    ]);
     expect(await world.reads(friend, maker, MARCH)).toMatchObject({ owed: 0, ...PAID(MARCH) });
     await goesFinal(MAY);
     await payday(MAY);
-    expect([await world.reads(maker, maker, MARCH), await world.reads(maker, maker, APRIL)]).toMatchObject([{ owed: 0, ...PAID(MAY) }, PAID(APRIL)]);
+    expect([await world.reads(maker, maker, MARCH), await world.reads(maker, maker, APRIL)]).toMatchObject([
+      { owed: 0, ...PAID(MAY) },
+      PAID(APRIL),
+    ]);
   });
 
   it("isn't paid by a later pay while nobody knows yet whether it arrived", async () => {
-    const { maker } = await march(), first = await payday(MARCH, [maker]);
+    const { maker } = await march(),
+      first = await payday(MARCH, [maker]);
     await world.fix(maker, 10_000);
     await goesFinal(APRIL);
     await payday(APRIL);
-    expect([await world.reads(maker, maker, MARCH), await world.reads(maker, maker, APRIL)]).toMatchObject([{ owed: 0, money: ["final", null], statement: { paid: null, coming: null } }, PAID(APRIL)]);
+    expect([await world.reads(maker, maker, MARCH), await world.reads(maker, maker, APRIL)]).toMatchObject([
+      { owed: 0, money: ["final", null], statement: { paid: null, coming: null } },
+      PAID(APRIL),
+    ]);
     world.to("2027-05-20");
     await world.moves(first[maker]!, "paid");
     expect((await world.reads(maker, maker, MARCH)).money).toEqual(["paid", "2027-05-20"]);
   });
 
   it("is owed again less what a fix took meanwhile", async () => {
-    const { maker, friend } = await march(), first = await payday(MARCH);
+    const { maker, friend } = await march(),
+      first = await payday(MARCH);
     await world.fix(maker, -2000, MARCH);
     await world.moves(first[maker]!, "returned");
     await goesFinal(APRIL);
@@ -86,11 +113,15 @@ describe("a payout that came back", () => {
     expect(await world.owed(maker, friend)).toEqual([4800, -800]);
     await payday(APRIL);
     expect(await world.owed(maker, friend)).toEqual([0, -800]);
-    expect([await world.reads(maker, maker, MARCH), await world.reads(maker, maker, APRIL)]).toMatchObject([PAID(APRIL), { money: ["final", null], statement: { paid: null, coming: null } }]);
+    expect([await world.reads(maker, maker, MARCH), await world.reads(maker, maker, APRIL)]).toMatchObject([
+      PAID(APRIL),
+      { money: ["final", null], statement: { paid: null, coming: null } },
+    ]);
   });
 
   it("is owed again less what a lost dispute took, and whole once that is turned round", async () => {
-    const { maker, friend, sale } = await march(), first = await payday(MARCH);
+    const { maker, friend, sale } = await march(),
+      first = await payday(MARCH);
     await world.bank(sale, "lost");
     await world.moves(first[maker]!, "returned");
     await goesFinal(APRIL);
@@ -102,7 +133,8 @@ describe("a payout that came back", () => {
   });
 
   it("is still theirs, and paid, once they share the studio no more", async () => {
-    const { maker, friend } = await march(), first = await payday(MARCH);
+    const { maker, friend } = await march(),
+      first = await payday(MARCH);
     await world.shares(maker, MAY, { [maker]: 100 });
     await world.moves(first[friend]!, "returned");
     await goesFinal(APRIL);
@@ -133,38 +165,64 @@ describe("money that is held", () => {
     world.to(paydayOf(APRIL));
     for (const id of Object.values(await world.sends())) await world.moves(id, "sent", "paid");
     // The list had April's 6,000, and a send never goes above its list.
-    expect([await world.reads(maker, maker, MARCH), await world.reads(maker, maker, APRIL)]).toMatchObject([{ owed: 6000, held: 0, money: ["part", null], statement: { paid: null, mine: "part" } }, PAID(APRIL)]);
+    expect([await world.reads(maker, maker, MARCH), await world.reads(maker, maker, APRIL)]).toMatchObject([
+      { owed: 6000, held: 0, money: ["part", null], statement: { paid: null, mine: "part" } },
+      PAID(APRIL),
+    ]);
   });
 
   it("reads as paid on the day it was, and not on a payday that went without it", async () => {
-    const { maker } = await march(), hold = await held(maker);
+    const { maker } = await march(),
+      hold = await held(maker);
     await world.fix(maker, 10_000);
     await goesFinal(APRIL);
     await payday(APRIL);
     await world.end(hold, "pay");
-    expect(await world.reads(maker, maker, MARCH)).toMatchObject({ owed: 6000, money: ["part", null], statement: { paid: null, mine: "part" } });
+    expect(await world.reads(maker, maker, MARCH)).toMatchObject({
+      owed: 6000,
+      money: ["part", null],
+      statement: { paid: null, mine: "part" },
+    });
     await goesFinal(MAY);
     await payday(MAY);
-    expect([await world.reads(maker, maker, MARCH), await world.reads(maker, maker, APRIL)]).toMatchObject([{ owed: 0, ...PAID(MAY) }, PAID(APRIL)]);
+    expect([await world.reads(maker, maker, MARCH), await world.reads(maker, maker, APRIL)]).toMatchObject([
+      { owed: 0, ...PAID(MAY) },
+      PAID(APRIL),
+    ]);
   });
 
   it("isn't touched by a fix, also by one that puts right that its plays were called fake", async () => {
-    const { maker, friend } = await march(), hold = await held(maker);
+    const { maker, friend } = await march(),
+      hold = await held(maker);
     await world.fix(maker, -1000, MARCH);
     expect((await world.books.accounts())[`held:${hold}`]).toBe(-10_000);
     await world.end(hold, "fake");
     await world.fix(maker, 10_000, MARCH);
     await goesFinal(APRIL);
     // Nobody played, so what went back to April's pool goes on to May's.
-    expect(await world.books.accounts()).toEqual({ "coinflow:held": 455, "platform:revenue:extras": -136, "platform:costs": 18_681, "pool:premium:2027-05": -10_000, [`maker:${maker}:payable`]: -5400, [`maker:${friend}:payable`]: -3600 });
-    expect([await world.reads(maker, maker, MARCH), await world.reads(maker, maker, APRIL)]).toMatchObject([{ owed: 5400, money: ["fake", null], statement: { paid: null, coming: null, fake: 6000 } }, WAITS(APRIL)]);
+    expect(await world.books.accounts()).toEqual({
+      "coinflow:held": 455,
+      "platform:revenue:extras": -136,
+      "platform:costs": 18_681,
+      "pool:premium:2027-05": -10_000,
+      [`maker:${maker}:payable`]: -5400,
+      [`maker:${friend}:payable`]: -3600,
+    });
+    expect([await world.reads(maker, maker, MARCH), await world.reads(maker, maker, APRIL)]).toMatchObject([
+      { owed: 5400, money: ["fake", null], statement: { paid: null, coming: null, fake: 6000 } },
+      WAITS(APRIL),
+    ]);
   });
 
   it("pays for no lost dispute while it is held, and does once it is let go", async () => {
-    const { maker, friend, sale } = await march(), hold = await held(maker);
+    const { maker, friend, sale } = await march(),
+      hold = await held(maker);
     await world.bank(sale, "lost");
     await goesFinal(APRIL);
-    expect([await world.owed(maker, friend), (await world.books.accounts())[`held:${hold}`]]).toEqual([[-191, -128], -10_000]);
+    expect([await world.owed(maker, friend), (await world.books.accounts())[`held:${hold}`]]).toEqual([
+      [-191, -128],
+      -10_000,
+    ]);
     await world.end(hold, "pay");
     expect(await world.owed(maker, friend)).toEqual([5809, 3872]);
     await payday(APRIL);
@@ -190,9 +248,18 @@ describe("a fix and a dispute", () => {
     await world.fix(maker, 700, MARCH);
     await world.bank(sale, "won");
     await goesFinal(APRIL);
-    const { lines, cents, people } = readStatement(await db.statement.findUniqueOrThrow({ where: { makerUserId_period: { makerUserId: maker, period: APRIL } } }));
-    expect(lines.map(line => [line.key.split(":")[0], line.cents])).toEqual([["dispute", -319], ["dispute-back", 319], ["fix", 700]]);
-    expect([cents, Object.fromEntries(people.map(one => [one.userId, one.cents]))]).toEqual([700, { [maker]: 420, [friend]: 280 }]);
+    const { lines, cents, people } = readStatement(
+      await db.statement.findUniqueOrThrow({ where: { makerUserId_period: { makerUserId: maker, period: APRIL } } }),
+    );
+    expect(lines.map(line => [line.key.split(":")[0], line.cents])).toEqual([
+      ["dispute", -319],
+      ["dispute-back", 319],
+      ["fix", 700],
+    ]);
+    expect([cents, Object.fromEntries(people.map(one => [one.userId, one.cents]))]).toEqual([
+      700,
+      { [maker]: 420, [friend]: 280 },
+    ]);
     expect(await world.owed(maker, friend)).toEqual([6420, 4280]);
   });
 

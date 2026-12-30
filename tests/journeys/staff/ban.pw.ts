@@ -11,17 +11,34 @@ import { checkPage } from "../inbox/check-page.ts";
 const call = (page: Page) => page.locator("[data-account-call]");
 
 test("gone for good waits for a second person", async ({ page }, info) => {
-  const checker = await settingsFixture(page, info, "803"), { db, id } = checker, base = info.project.use.baseURL!;
-  const mark = crypto.randomUUID().replaceAll("-", "").slice(0, 23), member = "b" + mark, lead = "l" + mark;
+  const checker = await settingsFixture(page, info, "803"),
+    { db, id } = checker,
+    base = info.project.use.baseURL!;
+  const mark = crypto.randomUUID().replaceAll("-", "").slice(0, 23),
+    member = "b" + mark,
+    lead = "l" + mark;
   const contexts: Awaited<ReturnType<Page["context"]>>[] = [];
   /** Someone else, signed in, with a browser of their own. */
   const other = async (userId: string, name: string) => {
     const token = crypto.randomUUID();
-    await db.user.create({ data: { id: userId, name, email: userId + "@test.ruken.invalid", adultOn: new Date("2020-01-01"),
-      sessions: { create: { token, expiresAt: new Date(Date.now() + 3600_000) } } } });
+    await db.user.create({
+      data: {
+        id: userId,
+        name,
+        email: userId + "@test.ruken.invalid",
+        adultOn: new Date("2020-01-01"),
+        sessions: { create: { token, expiresAt: new Date(Date.now() + 3600_000) } },
+      },
+    });
     const context = await page.context().browser()!.newContext({ baseURL: base, viewport: page.viewportSize() });
     contexts.push(context);
-    await context.addCookies([{ name: "rk_session", url: base, value: encodeURIComponent(token + "." + createHmac("sha256", secret).update(token).digest("base64")) }]);
+    await context.addCookies([
+      {
+        name: "rk_session",
+        url: base,
+        value: encodeURIComponent(token + "." + createHmac("sha256", secret).update(token).digest("base64")),
+      },
+    ]);
     return { token, context };
   };
   try {
@@ -35,7 +52,8 @@ test("gone for good waits for a second person", async ({ page }, info) => {
     await pageHasSettled(page);
     await cardGivesFocusBack(page, "Gone for good");
     await page.keyboard.press("Enter");
-    const asking = page.getByRole("dialog", { name: "Close Robin's account for good?" }), ask = asking.getByRole("button", { name: "Ask for a second yes" });
+    const asking = page.getByRole("dialog", { name: "Close Robin's account for good?" }),
+      ask = asking.getByRole("button", { name: "Ask for a second yes" });
     await pageHasSettled(page, "dialog[open]");
     await checkPage(page);
     await ask.focus();
@@ -58,10 +76,15 @@ test("gone for good waits for a second person", async ({ page }, info) => {
     await expect(mine.getByRole("button")).toHaveText(["Take it back"]);
     await page.evaluate(() => scrollTo(0, 0));
     await checkPage(page);
-    expect([await db.accountHold.count({ where: { userId: member } }), await db.session.count({ where: { userId: member } })]).toEqual([0, 1]);
+    expect([
+      await db.accountHold.count({ where: { userId: member } }),
+      await db.session.count({ where: { userId: member } }),
+    ]).toEqual([0, 1]);
 
     // A Lead finds it in Safety and says yes with the pad alone.
-    const second = await sam.context.newPage(), room = second.locator('[data-staff-room="safety"]'), theirs = second.locator(`[data-ask="${askId}"]`);
+    const second = await sam.context.newPage(),
+      room = second.locator('[data-staff-room="safety"]'),
+      theirs = second.locator(`[data-ask="${askId}"]`);
     await plugInPad(second);
     await openApp(second, "/staff/safety");
     await waitForState(room, "ready");
@@ -78,8 +101,15 @@ test("gone for good waits for a second person", async ({ page }, info) => {
     await pressPad(second, PAD.a);
     await expect(theirs).toHaveCount(0);
     await expect(second.getByRole("status")).toHaveText("Gone for good.");
-    await expect(room.locator(".tile", { hasText: "Gone for good" }).getByRole("link", { name: /Robin/ })).toContainText("said yes");
-    expect(await db.accountHold.findMany({ where: { userId: member }, select: { kind: true, reason: true, madeById: true } })).toEqual([{ kind: "for_good", reason: "fraud", madeById: id }]);
+    await expect(
+      room.locator(".tile", { hasText: "Gone for good" }).getByRole("link", { name: /Robin/ }),
+    ).toContainText("said yes");
+    expect(
+      await db.accountHold.findMany({
+        where: { userId: member },
+        select: { kind: true, reason: true, madeById: true },
+      }),
+    ).toEqual([{ kind: "for_good", reason: "fraud", madeById: id }]);
     expect(await db.session.count({ where: { userId: member } })).toBe(0);
 
     // Both people see it on the account, and nothing is left to press there.

@@ -10,7 +10,7 @@ const { cli, kinds } = pickNoticesWords("en");
 async function person(event: RequestEvent) {
   if (!noticesOpen(event.locals.root)) throw new Answered(problem(404, cli.missing));
   const { service, personId } = await maker(event);
-  if (await service.ageBandOf(personId) !== "adult") throw new Answered(problem(403, cli.young));
+  if ((await service.ageBandOf(personId)) !== "adult") throw new Answered(problem(403, cli.young));
   return personId;
 }
 async function list(event: RequestEvent, userId: string) {
@@ -22,7 +22,8 @@ async function list(event: RequestEvent, userId: string) {
 export const GET = api(async event => list(event, await person(event)));
 
 export const PUT = api(async event => {
-  const userId = await person(event), pick = readPick(await readJson(event.request) ?? {});
+  const userId = await person(event),
+    pick = readPick((await readJson(event.request)) ?? {});
   if (!pick) return problem(400, cli.pick);
   // Without an email there is nothing to pick yet, and it says so before it saves.
   if (!(await noticesOf(userId, { sells: false })).email) return problem(409, cli.noEmail);

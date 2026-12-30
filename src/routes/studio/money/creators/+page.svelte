@@ -6,5 +6,6 @@
   import type { PageProps } from "./$types";
   let { data }: PageProps = $props();
 </script>
+
 <svelte:head><title>{pickMoneyWords(getWords().locale).pool.title}</title></svelte:head>
 <CreatorPool page={data.page} paid={data.paid} percents={data.percents} splits={data.splits} />

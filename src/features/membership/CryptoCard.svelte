@@ -2,6 +2,7 @@
 <script module lang="ts">
   export type CryptoState = "crypto" | "cloading" | "cloadfail" | "cwait" | "scan" | "cfail";
 </script>
+
 <script lang="ts">
   import Button from "../../lib/ui/Button.svelte";
   import Card from "../../lib/ui/Card.svelte";
@@ -10,9 +11,22 @@
   import Spinner from "../../lib/ui/Spinner.svelte";
   import { getWords } from "../../lib/ui/words.ts";
 
-  let { state, code, choose, respond, retry, close, back }: {
-    state: CryptoState; code: string; choose: (scan: boolean) => void; respond: (yes: boolean) => void;
-    retry: () => void; close: () => void; back: () => void;
+  let {
+    state,
+    code,
+    choose,
+    respond,
+    retry,
+    close,
+    back,
+  }: {
+    state: CryptoState;
+    code: string;
+    choose: (scan: boolean) => void;
+    respond: (yes: boolean) => void;
+    retry: () => void;
+    close: () => void;
+    back: () => void;
   } = $props();
   const { join: w, cardForm, common } = getWords();
   const waiting = $derived(state === "cwait" || state === "scan");
@@ -23,9 +37,11 @@
     {#if state === "cloading"}
       <Spinner />
     {:else if state === "cloadfail"}
-      <FieldError text={w.walletFail} /><p>{w.retry}</p>
+      <FieldError text={w.walletFail} />
+      <p>{w.retry}</p>
     {:else if state === "scan"}
-      <p>{w.scan}</p><QRBox size="small" name={cardForm.crypto} link={code} />
+      <p>{w.scan}</p>
+      <QRBox size="small" name={cardForm.crypto} link={code} />
     {:else if state === "cwait"}
       <p><Spinner /> {w.confirm}</p>
     {:else}
@@ -45,6 +61,12 @@
 </Card>
 
 <style>
-  .wallet { display: grid; gap: var(--space-3); justify-items: center; }
-  .wallet :global(button) { font-size: var(--text-md); }
+  .wallet {
+    display: grid;
+    gap: var(--space-3);
+    justify-items: center;
+  }
+  .wallet :global(button) {
+    font-size: var(--text-md);
+  }
 </style>

@@ -16,30 +16,57 @@
   import RoomTop from "../../shell/RoomTop.svelte";
   import "../studio.css";
 
-  let { visit = (path: string) => location.assign(path), reload = invalidateAll, home = HOME, form, sample }: {
-    visit?: (path: string) => void; reload?: () => Promise<void>; /** Where it goes back to. Money doesn't open for everyone who can be paid. */ home?: typeof HOME | "/studio";
+  let {
+    visit = (path: string) => location.assign(path),
+    reload = invalidateAll,
+    home = HOME,
+    form,
+    sample,
+  }: {
+    visit?: (path: string) => void;
+    reload?: () => Promise<void>;
+    /** Where it goes back to. Money doesn't open for everyone who can be paid. */ home?: typeof HOME | "/studio";
     form: TaxForm;
-    /** For the catalogue: a done form that they change, the form that is open, what the last press was answered, and that a change of it may not have been sent. */ sample?: { change?: boolean; url?: string; said?: Said; kept?: boolean };
+    /** For the catalogue: a done form that they change, the form that is open, what the last press was answered, and that a change of it may not have been sent. */ sample?: {
+      change?: boolean;
+      url?: string;
+      said?: Said;
+      kept?: boolean;
+    };
   } = $props();
-  const words = getWords(), w = pickMoneyPageWords(words.locale), { tax } = w;
+  const words = getWords(),
+    w = pickMoneyPageWords(words.locale),
+    { tax } = w;
 
-  let where = $state<string>(untrack(() => form.where ?? "us")), changing = $state(untrack(() => !!sample?.change));
-  let url = $state(untrack(() => sample?.url ?? "")), said = $state<Said | null>(untrack(() => sample?.said ?? null));
+  let where = $state<string>(untrack(() => form.where ?? "us")),
+    changing = $state(untrack(() => !!sample?.change));
+  let url = $state(untrack(() => sample?.url ?? "")),
+    said = $state<Said | null>(untrack(() => sample?.said ?? null));
   /** They came back from a form that changes a done one. */
   let kept = $state(untrack(() => !!sample?.kept));
-  let busy = $state(false), asks = $state<"" | "first" | "again">(""), heading = $state<HTMLElement>();
+  let busy = $state(false),
+    asks = $state<"" | "first" | "again">(""),
+    heading = $state<HTMLElement>();
   const signIn = () => visit(signInTo("/studio/money/tax"));
   // It stays in this page, for as long as it lasts.
   let proof = "";
 
-  const step = $derived(form.young ? "young" : url ? "form" : form.state !== "done" ? form.state : changing ? "change" : "done");
+  const step = $derived(
+    form.young ? "young" : url ? "form" : form.state !== "done" ? form.state : changing ? "change" : "done",
+  );
   const problem = $derived.by(() => {
     switch (said?.outcome) {
-      case undefined: return "";
-      case "down": return tax.down;
-      case "unfinished": return tax.notDone;
-      case "many": case "gone": return reasonOf(said!, w);
-      default: return w.sure.failed;
+      case undefined:
+        return "";
+      case "down":
+        return tax.down;
+      case "unfinished":
+        return tax.notDone;
+      case "many":
+      case "gone":
+        return reasonOf(said!, w);
+      default:
+        return w.sure.failed;
     }
   });
 
@@ -96,7 +123,16 @@
     {#if step !== "young"}<p class="hint">{step === "done" ? tax.doneLine : tax.line}</p>{/if}
   </div>
   {#if step === "form"}
-    <FormFrame {url} title={tax.form} ondone={shut} onclose={shut} ondown={() => { url = ""; said = { outcome: "down" }; }} />
+    <FormFrame
+      {url}
+      title={tax.form}
+      ondone={shut}
+      onclose={shut}
+      ondown={() => {
+        url = "";
+        said = { outcome: "down" };
+      }}
+    />
   {:else if step === "young"}
     <div class="panel group">
       <h2>{w.pay["under-18"].title}</h2>
@@ -123,18 +159,33 @@
       {/if}
       <div class="group">
         <h2>{tax.where}</h2>
-        <Chips label={tax.where} chips={[{ value: "us", label: tax.us }, { value: "other", label: tax.other }]} value={[where]} onpick={id => { where = id; }} />
+        <Chips
+          label={tax.where}
+          chips={[
+            { value: "us", label: tax.us },
+            { value: "other", label: tax.other },
+          ]}
+          value={[where]}
+          onpick={id => {
+            where = id;
+          }}
+        />
       </div>
       <p class="hint">{tax.safe}</p>
     </div>
     <div class="split foot">
       {#if problem}<FieldError text={problem} />{/if}
-      {#if step === "change"}<Button variant="quiet" state={busy ? "disabled" : "rest"} onclick={() => change(false)}>{tax.keep}</Button>{/if}
+      {#if step === "change"}<Button variant="quiet" state={busy ? "disabled" : "rest"} onclick={() => change(false)}>
+          {tax.keep}
+        </Button>{/if}
       {#if said?.outcome === "gone"}
         <Button onclick={signIn}>{words.common.signIn}</Button>
       {:else}
         <Button state={busy ? "busy" : "rest"} busyWord={w.add.opening} onclick={open}>
-          {#if problem && said?.outcome !== "unfinished"}<Icon name="restart" size="small" />{w.retry}{:else}{tax.open}{/if}
+          {#if problem && said?.outcome !== "unfinished"}<Icon
+              name="restart"
+              size="small"
+            />{w.retry}{:else}{tax.open}{/if}
         </Button>
       {/if}
     </div>
@@ -142,9 +193,21 @@
 </section>
 
 {#if asks}
-  {#key asks}<SureCard go={w.sure.go} line={w.sure.formLine} old={asks === "again"} onproof={proved} onsignin={signIn} onclose={() => { asks = ""; void giveLostFocus(() => heading); }} />{/key}
+  {#key asks}<SureCard
+      go={w.sure.go}
+      line={w.sure.formLine}
+      old={asks === "again"}
+      onproof={proved}
+      onsignin={signIn}
+      onclose={() => {
+        asks = "";
+        void giveLostFocus(() => heading);
+      }}
+    />{/key}
 {/if}
 
 <style>
-  .foot { justify-content: end; }
+  .foot {
+    justify-content: end;
+  }
 </style>

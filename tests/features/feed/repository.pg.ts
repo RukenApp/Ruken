@@ -21,20 +21,35 @@ const name = `ruken_feed_${process.pid}`;
 const connectionString = new URL("/" + name, database).href;
 const admin = new pg.Client({ connectionString: database });
 const db = new pg.Client({ connectionString });
-const run = (...args: string[]) => execFileSync("pnpm", args, {
-  env: { PATH: process.env.PATH, HOME: process.env.HOME, DATABASE_URL: connectionString, DIRECT_DATABASE_URL: connectionString },
+const run = (...args: string[]) =>
+  execFileSync("pnpm", args, {
+    env: {
+      PATH: process.env.PATH,
+      HOME: process.env.HOME,
+      DATABASE_URL: connectionString,
+      DIRECT_DATABASE_URL: connectionString,
+    },
+  });
+const client = new PrismaClient({
+  adapter: new PrismaPg({ connectionString }),
+  log: [{ emit: "event", level: "query" }],
 });
-const client = new PrismaClient({ adapter: new PrismaPg({ connectionString }), log: [{ emit: "event", level: "query" }] });
 let statements = 0;
-client.$on("query", () => { statements++; });
-const handle = databasePerRequest(() => client as never, () => {});
-const request = (work: () => Promise<void>) => handle({
-  event: {} as never,
-  resolve: async () => {
-    await work();
-    return new Response();
-  },
+client.$on("query", () => {
+  statements++;
 });
+const handle = databasePerRequest(
+  () => client as never,
+  () => {},
+);
+const request = (work: () => Promise<void>) =>
+  handle({
+    event: {} as never,
+    resolve: async () => {
+      await work();
+      return new Response();
+    },
+  });
 const game = GAMES[0];
 const user = MEMBERS[0].id;
 
@@ -79,33 +94,57 @@ it("rolls back and reapplies clip_ladders preserving every original clip field",
 
 it("accepts pending and encoded clips at both bounds and rejects invalid positions and ladders", async () => {
   const update = (position: number, ladder: number[], made: boolean) =>
-    db.query(`UPDATE "GameClip" SET position=$1, ladder=$2, "encodedAt"=CASE WHEN $3 THEN now() END`,
-      [position, ladder, made]);
+    db.query(`UPDATE "GameClip" SET position=$1, ladder=$2, "encodedAt"=CASE WHEN $3 THEN now() END`, [
+      position,
+      ladder,
+      made,
+    ]);
   await update(0, [], false);
   for (const position of [-1, 5])
     await expect(update(position, [], false)).rejects.toMatchObject({ constraint: "GameClip_position_check" });
-  for (const [sizes, made] of [[[240, 241], true], [[], true], [[720], false]] as [number[], boolean][])
+  for (const [sizes, made] of [
+    [[240, 241], true],
+    [[], true],
+    [[720], false],
+  ] as [number[], boolean][])
     await expect(update(0, sizes, made)).rejects.toMatchObject({ constraint: "GameClip_ladder_check" });
   await update(4, [240, 360, 480, 720, 1080], true);
   await update(0, [], false);
 });
 
 it("reads each repository method in one statement and serves signed-out pages", async () => {
-  await db.query(`UPDATE "GameClip" SET ladder='{720,360}', "encodedAt"=now()
-    WHERE "gameId"=$1 AND shape='upright'`, [game.id]);
-  await db.query(`INSERT INTO "GameMark" (id,"gameId","userId",kind,"madeAt")
-    SELECT kind::text,$1,$2,kind,now() FROM unnest(enum_range(NULL::"MarkKind")) kind`, [game.id, user]);
+  await db.query(
+    `UPDATE "GameClip" SET ladder='{720,360}', "encodedAt"=now()
+    WHERE "gameId"=$1 AND shape='upright'`,
+    [game.id],
+  );
+  await db.query(
+    `INSERT INTO "GameMark" (id,"gameId","userId",kind,"madeAt")
+    SELECT kind::text,$1,$2,kind,now() FROM unnest(enum_range(NULL::"MarkKind")) kind`,
+    [game.id, user],
+  );
   await db.query(`UPDATE "User" SET "adultOn"='2000-01-01' WHERE id=$1`, [user]);
-  await db.query(`INSERT INTO "PlayPass" (id,"gameId","pullId","userId","madeAt","expiresAt")
-    VALUES (repeat('a',22),$1,$2,$3,'2026-12-11','2026-12-12')`, [game.id, game.pullId, user]);
-  await db.query(`INSERT INTO "PlaySession" (id,"gameId","pullId","userId","passId",basis,"tokenHash","startedAt")
-    VALUES ('session',$1,$2,$3,repeat('a',22),'member',repeat('a',64),'2026-12-11 00:00Z')`, [game.id, game.pullId, user]);
+  await db.query(
+    `INSERT INTO "PlayPass" (id,"gameId","pullId","userId","madeAt","expiresAt")
+    VALUES (repeat('a',22),$1,$2,$3,'2026-12-11','2026-12-12')`,
+    [game.id, game.pullId, user],
+  );
+  await db.query(
+    `INSERT INTO "PlaySession" (id,"gameId","pullId","userId","passId",basis,"tokenHash","startedAt")
+    VALUES ('session',$1,$2,$3,repeat('a',22),'member',repeat('a',64),'2026-12-11 00:00Z')`,
+    [game.id, game.pullId, user],
+  );
   await db.query(`INSERT INTO "PlayBeat" ("sessionId","receivedAt",attentive) VALUES
     ('session','2026-12-11 01:00Z',true), ('session','2026-12-11 02:00Z',false)`);
-  await db.query(`INSERT INTO "GameReview" (id,"gameId","pullId","staffUserId",decision,"decidedAt","goesOutOn")
+  await db.query(
+    `INSERT INTO "GameReview" (id,"gameId","pullId","staffUserId",decision,"decidedAt","goesOutOn")
     VALUES ('held',$1,$2,$3,'accepted','2026-01-01Z','2026-01-02'),
-           ('live',$1,$2,$3,'accepted','2026-02-01Z','2026-02-02')`, [game.id, game.pullId, user]);
-  await db.query(`INSERT INTO "DecisionDay" (id,day,seats,"wentOutAt") VALUES ('day','2026-02-02',2,'2026-02-02 15:00Z')`);
+           ('live',$1,$2,$3,'accepted','2026-02-01Z','2026-02-02')`,
+    [game.id, game.pullId, user],
+  );
+  await db.query(
+    `INSERT INTO "DecisionDay" (id,day,seats,"wentOutAt") VALUES ('day','2026-02-02',2,'2026-02-02 15:00Z')`,
+  );
   await db.query(`INSERT INTO "DecisionOutcome" (id,"reviewId",result) VALUES ('yes','live','applied')`);
   await request(async () => {
     const repo = feedRepository();
@@ -117,7 +156,7 @@ it("reads each repository method in one statement and serves signed-out pages", 
     };
     const games = await one(repo.liveGames);
     const live = await one(() => repo.liveGameBySlug(game.slug));
-    expect(live).toEqual(games.find((row) => row.id === game.id) ?? null);
+    expect(live).toEqual(games.find(row => row.id === game.id) ?? null);
     expect(live?.liveSince).toEqual(new Date("2026-02-02T15:00Z"));
     expect(live?.clips.upright).toHaveLength(1);
     expect(live?.clips.wide).toEqual([]);
@@ -136,7 +175,10 @@ it("reads each repository method in one statement and serves signed-out pages", 
       page: async ({ viewer }: RankRequest) => {
         viewers.push(viewer);
         return {
-          items: [{ key: "private-key", gameId: game.id, slot: 0 }], next: "next", caughtUpAt: null, ask: null,
+          items: [{ key: "private-key", gameId: game.id, slot: 0 }],
+          next: "next",
+          caughtUpAt: null,
+          ask: null,
         };
       },
       health: async () => "partial",
@@ -144,9 +186,13 @@ it("reads each repository method in one statement and serves signed-out pages", 
     };
     let bound = false;
     const root = {
-      files: new MemoryFileStore(), auth: { production: false }, runInBackground: () => {},
-      feedPublic: "", privateFeed: () => bound ? privateFeed : null,
-      services: { sentryDsn: "", posthogKey: "" }, askDatabase: async () => {},
+      files: new MemoryFileStore(),
+      auth: { production: false },
+      runInBackground: () => {},
+      feedPublic: "",
+      privateFeed: () => (bound ? privateFeed : null),
+      services: { sentryDsn: "", posthogKey: "" },
+      askDatabase: async () => {},
     };
     const service = feedOf(root);
     const first = await service.page(null);
@@ -154,18 +200,22 @@ it("reads each repository method in one statement and serves signed-out pages", 
     const clip = first.clips[0];
     expect(clip?.id).toBe(`${game.id}.${live?.clips.upright[0]?.id}.-`);
     expect(clip?.marks).toEqual({ ...counts, liked: false, saved: false, reposted: false });
-    expect(clip?.upright?.files.map((file) => file.size)).toEqual([360, 720]);
+    expect(clip?.upright?.files.map(file => file.size)).toEqual([360, 720]);
     expect(clip?.upright?.poster).toMatch(/^\/media\/clips\/testorbit2\/mp4\/upright-[a-f0-9]{16}\/poster.jpg$/);
     expect(clip?.wide).toEqual({ ...clip!.upright!, contained: true });
     expect(await service.pageForSlug(game.slug)).toEqual(first);
     expect(await service.pageForSlug(GAMES[1].slug)).toBeNull();
     expect(await service.pageForSlug("missing")).toBeNull();
-    const event = (query: string) => ({
-      locals: { root, viewer: null, consent: { day: null, analytics: false, errors: false } },
-      url: new URL("https://example.test/api/feed" + query),
-    }) as never;
+    const event = (query: string) =>
+      ({
+        locals: { root, viewer: null, consent: { day: null, analytics: false, errors: false } },
+        url: new URL("https://example.test/api/feed" + query),
+      }) as never;
     for (const query of ["", "?after=", "?after=bad", "?after=o.broken", "?after=pc."])
-      await expect(more(event(query))).rejects.toMatchObject({ status: 400, body: { message: "That is not a page of the feed." } });
+      await expect(more(event(query))).rejects.toMatchObject({
+        status: 400,
+        body: { message: "That is not a page of the feed." },
+      });
     const next = await more(event("?after=" + encodeURIComponent(first.next ?? "")));
     expect(next.status).toBe(200);
     expect(next.headers.get("cache-control")).toBe("no-store");
@@ -180,7 +230,8 @@ it("reads each repository method in one statement and serves signed-out pages", 
 
     // A private cursor is not permission to keep learning after a change of consent.
     const personal = {
-      ...root, feedPublic: JSON.stringify({ learned: true, teenPersonal: true, windowDays: 7 }),
+      ...root,
+      feedPublic: JSON.stringify({ learned: true, teenPersonal: true, windowDays: 7 }),
     };
     for (const analytics of [true, false]) {
       const response = await more({
@@ -197,10 +248,17 @@ it("reads the maker's Playing now with the game, and only while it is open", asy
   const pulse = async (open: boolean) => {
     const repo = feedRepository(undefined, () => open);
     statements = 0;
-    const games = await repo.liveGames(), one = await repo.liveGameBySlug(game.slug);
+    const games = await repo.liveGames(),
+      one = await repo.liveGameBySlug(game.slug);
     expect(statements).toBe(2);
     expect(one?.pulse).toBe(games.find(row => row.id === game.id)!.pulse!);
-    return [one?.pulse, games.filter(row => row.pulse).map(row => row.id).sort()];
+    return [
+      one?.pulse,
+      games
+        .filter(row => row.pulse)
+        .map(row => row.id)
+        .sort(),
+    ];
   };
   await request(async () => {
     expect(await pulse(true)).toEqual([false, ["seed-money-lantern"]]);
@@ -209,7 +267,9 @@ it("reads the maker's Playing now with the game, and only while it is open", asy
       expect(await pulse(true)).toEqual([true, [game.id, "seed-money-lantern"].sort()]);
       expect(await pulse(false)).toEqual([false, []]);
       expect((await feedRepository().liveGameBySlug(game.slug))?.pulse).toBe(false);
-    } finally { await db.query(`DELETE FROM "GamePulse" WHERE "gameId" = $1`, [game.id]); }
+    } finally {
+      await db.query(`DELETE FROM "GamePulse" WHERE "gameId" = $1`, [game.id]);
+    }
     expect(await pulse(true)).toEqual([false, ["seed-money-lantern"]]);
   });
 });
@@ -218,10 +278,20 @@ it("never names the makers' switches while that is shut, so the feed works with 
   await db.query('ALTER TABLE "GamePulse" RENAME TO "GamePulseAway"');
   try {
     await request(async () => {
-      const root = { files: new MemoryFileStore(), auth: { production: true }, runInBackground: () => { throw new Error("It counted"); },
-        feedPublic: "", privateFeed: () => null, services: { sentryDsn: "", posthogKey: "" }, askDatabase: async () => {} };
+      const root = {
+        files: new MemoryFileStore(),
+        auth: { production: true },
+        runInBackground: () => {
+          throw new Error("It counted");
+        },
+        feedPublic: "",
+        privateFeed: () => null,
+        services: { sentryDsn: "", posthogKey: "" },
+        askDatabase: async () => {},
+      };
       if (PULSE_SINCE === null) {
-        const service = feedOf(root), first = await service.page(null);
+        const service = feedOf(root),
+          first = await service.page(null);
         expect(first.clips.map(clip => clip.slug)).toContain(game.slug);
         expect(first.clips.filter(clip => "playing" in clip)).toEqual([]);
         expect(await service.pageForSlug(game.slug)).not.toBeNull();
@@ -231,7 +301,9 @@ it("never names the makers' switches while that is shut, so the feed works with 
       await shut.soonGames();
       await expect(feedRepository(undefined, () => true).liveGames()).rejects.toThrow("GamePulse");
     });
-  } finally { await db.query('ALTER TABLE "GamePulseAway" RENAME TO "GamePulse"'); }
+  } finally {
+    await db.query('ALTER TABLE "GamePulseAway" RENAME TO "GamePulse"');
+  }
 });
 
 it("Your turn groups the seeded senders and never lists a game Fresh cannot show", async () => {
@@ -239,14 +311,27 @@ it("Your turn groups the seeded senders and never lists a game Fresh cannot show
     WHERE "gameId" IN ('seed-game-tide', 'seed-game-night')`);
   await request(async () => {
     const service = feedOf({
-      files: new MemoryFileStore(), auth: { production: false }, runInBackground: () => {}, feedPublic: "", privateFeed: () => null,
-      services: { sentryDsn: "", posthogKey: "" }, askDatabase: async () => {},
+      files: new MemoryFileStore(),
+      auth: { production: false },
+      runInBackground: () => {},
+      feedPublic: "",
+      privateFeed: () => null,
+      services: { sentryDsn: "", posthogKey: "" },
+      askDatabase: async () => {},
     });
-    await client.$transaction(tx => setLimit(tx as never, {
-      userId: user, otherId: game.makerUserId, kind: "mute", on: false, now: new Date(),
-    }));
+    await client.$transaction(tx =>
+      setLimit(tx as never, {
+        userId: user,
+        otherId: game.makerUserId,
+        kind: "mute",
+        on: false,
+        now: new Date(),
+      }),
+    );
     const read = () => service.yourTurnPage(user, "adult");
-    expect((await read()).clips).toMatchObject([{ gameId: "seed-game-tide", senders: [expect.anything(), expect.anything()] }]);
+    expect((await read()).clips).toMatchObject([
+      { gameId: "seed-game-tide", senders: [expect.anything(), expect.anything()] },
+    ]);
     const change = (field: string) => db.query(`UPDATE "Game" SET ${field} WHERE id='seed-game-tide'`);
     await change(`"ageRating"='age_16'`);
     for (const band of ["adult", "under18", "under16"] as const) {

@@ -1,13 +1,12 @@
 import pg from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test";
-import {
-  purgeDueAccounts,
-  requestDeletion,
-  restoreOnSignIn,
-} from "../../../src/features/accounts/deletion.ts";
+import { purgeDueAccounts, requestDeletion, restoreOnSignIn } from "../../../src/features/accounts/deletion.ts";
 import { leavers } from "../../../src/features/money/store/leaving.ts";
 import { hashNumber } from "../../../src/features/accounts/phone.ts";
-const newPublicId = () => Array.from(crypto.getRandomValues(new Uint8Array(10)), byte => "abcdefghijklmnopqrstuvwxyz234567"[byte % 32]).join("");
+const newPublicId = () =>
+  Array.from(crypto.getRandomValues(new Uint8Array(10)), byte => "abcdefghijklmnopqrstuvwxyz234567"[byte % 32]).join(
+    "",
+  );
 
 import type { FileStore } from "../../../src/lib/files/store.ts";
 import type { PrismaClient } from "../../../src/lib/server/db.ts";
@@ -97,7 +96,9 @@ async function seedPerson() {
     },
   });
   // A wrong password, and a wish to hear when a country opens. Both are kept by the number alone.
-  await db().signInGuard.create({ data: { numberHash: hashNumber(number, SECRET), failures: 1, windowStartedAt: expiresAt } });
+  await db().signInGuard.create({
+    data: { numberHash: hashNumber(number, SECRET), failures: 1, windowStartedAt: expiresAt },
+  });
   await db().countryWaitlist.create({ data: { countryCode: "GB", phoneNumber: number } });
   return { id: user.id, email, number };
 }
@@ -157,7 +158,9 @@ async function seedGame(
   await files.put(clipKey, new Uint8Array([1, 2, 3]));
   await files.put(`files/${publicId}/${pull.id}/index.html`, new Uint8Array([1, 2, 3]));
   const key = `pictures/${publicId}/0123456789abcdef.jpg`;
-  await db().gamePicture.create({ data: { gameId: game.id, key, position: 0, bytes: 1, alt: "Test", contentType: "image/jpeg" } });
+  await db().gamePicture.create({
+    data: { gameId: game.id, key, position: 0, bytes: 1, alt: "Test", contentType: "image/jpeg" },
+  });
   await files.put(key, new Uint8Array([1]));
   return { id: game.id, publicId, slug: game.slug, pullId: pull.id };
 }
@@ -165,15 +168,15 @@ async function seedGame(
 /** The test's bucket, except that deleting the folder `prefix` fails, as a bucket that is down does. */
 function brokenFor(prefix: string): FileStore {
   return {
-    head: (key) => files.head(key),
+    head: key => files.head(key),
     get: (key, range) => files.get(key, range),
     putStream: (key, body, size) => files.putStream(key, body, size),
     put: (key, bytes) => files.put(key, bytes),
-    delete: (key) => files.delete(key),
-    deleteAll: (folder) =>
+    delete: key => files.delete(key),
+    deleteAll: folder =>
       folder === prefix ? Promise.reject(new Error("the bucket is down")) : files.deleteAll(folder),
-    hasAny: (folder) => files.hasAny(folder),
-    list: (folder) => files.list(folder),
+    hasAny: folder => files.hasAny(folder),
+    list: folder => files.list(folder),
   };
 }
 
@@ -204,7 +207,9 @@ describe("purgeDueAccounts", () => {
 
     clock.advance(13 * DAY_MS);
 
-    expect(await purgeDueAccounts({ prisma: db(), clock, files, secret: SECRET, money: leavers(false, clock, db()) })).toBe(0);
+    expect(
+      await purgeDueAccounts({ prisma: db(), clock, files, secret: SECRET, money: leavers(false, clock, db()) }),
+    ).toBe(0);
     const user = await db().user.findUniqueOrThrow({ where: { id } });
     expect(user.status).toBe("pending_deletion");
     expect(user.name).toBe("Leaving");
@@ -219,7 +224,9 @@ describe("purgeDueAccounts", () => {
     });
 
     clock.advance(15 * DAY_MS);
-    expect(await purgeDueAccounts({ prisma: db(), clock, files, secret: SECRET, money: leavers(false, clock, db()) })).toBe(1);
+    expect(
+      await purgeDueAccounts({ prisma: db(), clock, files, secret: SECRET, money: leavers(false, clock, db()) }),
+    ).toBe(1);
 
     expect(await db().user.findUniqueOrThrow({ where: { id } })).toMatchObject({
       status: "deleted",
@@ -259,7 +266,9 @@ describe("purgeDueAccounts", () => {
     clock.advance(15 * DAY_MS);
     await purgeDueAccounts({ prisma: db(), clock, files, secret: SECRET, money: leavers(false, clock, db()) });
 
-    expect(await purgeDueAccounts({ prisma: db(), clock, files, secret: SECRET, money: leavers(false, clock, db()) })).toBe(0);
+    expect(
+      await purgeDueAccounts({ prisma: db(), clock, files, secret: SECRET, money: leavers(false, clock, db()) }),
+    ).toBe(0);
   });
 
   it("skips a request that signing in cancelled", async () => {
@@ -270,7 +279,9 @@ describe("purgeDueAccounts", () => {
 
     clock.advance(12 * DAY_MS);
 
-    expect(await purgeDueAccounts({ prisma: db(), clock, files, secret: SECRET, money: leavers(false, clock, db()) })).toBe(0);
+    expect(
+      await purgeDueAccounts({ prisma: db(), clock, files, secret: SECRET, money: leavers(false, clock, db()) }),
+    ).toBe(0);
     const user = await db().user.findUniqueOrThrow({ where: { id } });
     expect(user.status).toBe("active");
     expect(user.name).toBe("Leaving");
@@ -340,12 +351,16 @@ describe("purgeDueAccounts", () => {
     const clock = await askToBeDeleted(leaving.id);
 
     clock.advance(13 * DAY_MS);
-    expect(await purgeDueAccounts({ prisma: db(), clock, files, secret: SECRET, money: leavers(false, clock, db()) })).toBe(0);
+    expect(
+      await purgeDueAccounts({ prisma: db(), clock, files, secret: SECRET, money: leavers(false, clock, db()) }),
+    ).toBe(0);
     expect(await db().makerPage.count({ where: { userId: leaving.id } })).toBe(1);
     expect(await db().pageLink.count({ where: { page: { userId: leaving.id } } })).toBe(2);
 
     clock.advance(2 * DAY_MS);
-    expect(await purgeDueAccounts({ prisma: db(), clock, files, secret: SECRET, money: leavers(false, clock, db()) })).toBe(1);
+    expect(
+      await purgeDueAccounts({ prisma: db(), clock, files, secret: SECRET, money: leavers(false, clock, db()) }),
+    ).toBe(1);
 
     expect(await db().makerPage.count({ where: { userId: leaving.id } })).toBe(0);
     expect(await db().pageLink.count({ where: { page: { handle: "leaving-maker" } } })).toBe(0);
@@ -385,7 +400,9 @@ describe("purgeDueAccounts", () => {
     await requestDeletion({ prisma: db(), clock }, without.id);
 
     clock.advance(15 * DAY_MS);
-    expect(await purgeDueAccounts({ prisma: db(), clock, files, secret: SECRET, money: leavers(false, clock, db()) })).toBe(2);
+    expect(
+      await purgeDueAccounts({ prisma: db(), clock, files, secret: SECRET, money: leavers(false, clock, db()) }),
+    ).toBe(2);
 
     expect(await files.head(keys.leaving)).toBeNull();
     expect(await files.head(keys.staying)).not.toBeNull();
@@ -415,14 +432,17 @@ describe("purgeDueAccounts", () => {
     await db().wishlistMail.create({ data: { userId: leaving.id, sentAt: new Date(START) } });
     const clock = await askToBeDeleted(leaving.id);
 
-
     clock.advance(13 * DAY_MS);
-    expect(await purgeDueAccounts({ prisma: db(), clock, files, secret: SECRET, money: leavers(false, clock, db()) })).toBe(0);
+    expect(
+      await purgeDueAccounts({ prisma: db(), clock, files, secret: SECRET, money: leavers(false, clock, db()) }),
+    ).toBe(0);
     expect(await db().wishlist.count({ where: { userId: leaving.id } })).toBe(1);
     expect(await db().wishlist.count({ where: { gameId: game.id } })).toBe(2);
 
     clock.advance(2 * DAY_MS);
-    expect(await purgeDueAccounts({ prisma: db(), clock, files, secret: SECRET, money: leavers(false, clock, db()) })).toBe(1);
+    expect(
+      await purgeDueAccounts({ prisma: db(), clock, files, secret: SECRET, money: leavers(false, clock, db()) }),
+    ).toBe(1);
 
     expect(await db().wishlist.count({ where: { userId: leaving.id } })).toBe(0);
     expect(await db().wishlist.count({ where: { gameId: game.id } })).toBe(1);
@@ -447,11 +467,15 @@ describe("purgeDueAccounts", () => {
     const clock = await askToBeDeleted(leaving.id);
 
     clock.advance(13 * DAY_MS);
-    expect(await purgeDueAccounts({ prisma: db(), clock, files, secret: SECRET, money: leavers(false, clock, db()) })).toBe(0);
+    expect(
+      await purgeDueAccounts({ prisma: db(), clock, files, secret: SECRET, money: leavers(false, clock, db()) }),
+    ).toBe(0);
     expect(await db().gameReport.count({ where: { userId: leaving.id } })).toBe(1);
 
     clock.advance(2 * DAY_MS);
-    expect(await purgeDueAccounts({ prisma: db(), clock, files, secret: SECRET, money: leavers(false, clock, db()) })).toBe(1);
+    expect(
+      await purgeDueAccounts({ prisma: db(), clock, files, secret: SECRET, money: leavers(false, clock, db()) }),
+    ).toBe(1);
     expect(await db().gameReport.count({ where: { userId: leaving.id } })).toBe(0);
     expect(await db().gameReport.count({ where: { userId: staying.id } })).toBe(1);
   });
@@ -463,7 +487,9 @@ describe("purgeDueAccounts", () => {
     const game = await seedGame(leaving.id, "live");
     const clock = await askToBeDeleted(leaving.id);
     clock.advance(14 * DAY_MS);
-    expect(await purgeDueAccounts({ prisma: db(), clock, files, secret: SECRET, money: leavers(false, clock, db()) })).toBe(1);
+    expect(
+      await purgeDueAccounts({ prisma: db(), clock, files, secret: SECRET, money: leavers(false, clock, db()) }),
+    ).toBe(1);
     expect(await db().makerPage.findUnique({ where: { handle: "ruken" } })).toMatchObject({ userId: staying.id });
     const id = "ruken-custodian";
     expect(await db().makerPage.findUnique({ where: { userId: id } })).toMatchObject({ name: "Ruken", listed: false });
@@ -472,19 +498,42 @@ describe("purgeDueAccounts", () => {
 
   // Slice 9, section 9.1: a sale can never be changed, so it says who made the game when it was sold.
   it("deletes a maker who has sold an extra, and the sale still names them", async () => {
-    const leaving = await seedPerson(), buyer = await seedPerson();
-    const game = await seedGame(leaving.id, "live"), at = new Date(START);
-    const extra = await db().gameExtra.create({ data: {
-      gameId: game.id, code: "red-hat", kind: "keep", name: "Red hat", says: "A hat.", priceCents: 299, version: 1, position: 0, acceptedAt: at,
-    } });
+    const leaving = await seedPerson(),
+      buyer = await seedPerson();
+    const game = await seedGame(leaving.id, "live"),
+      at = new Date(START);
+    const extra = await db().gameExtra.create({
+      data: {
+        gameId: game.id,
+        code: "red-hat",
+        kind: "keep",
+        name: "Red hat",
+        says: "A hat.",
+        priceCents: 299,
+        version: 1,
+        position: 0,
+        acceptedAt: at,
+      },
+    });
     const sold = { userId: buyer.id, extraId: extra.id, provider: "fake", priceCents: 299 };
-    const checkout = await db().extraCheckout.create({ data: { ...sold, extraVersion: 1, providerSessionId: "sold", state: "paid", openedAt: at, paidAt: at } });
-    const sale = await db().extraPurchase.create({ data: {
-      ...sold, gameId: game.id, makerUserId: leaving.id, checkoutId: checkout.id, providerPaymentId: "sold", boughtAt: at,
-    } });
+    const checkout = await db().extraCheckout.create({
+      data: { ...sold, extraVersion: 1, providerSessionId: "sold", state: "paid", openedAt: at, paidAt: at },
+    });
+    const sale = await db().extraPurchase.create({
+      data: {
+        ...sold,
+        gameId: game.id,
+        makerUserId: leaving.id,
+        checkoutId: checkout.id,
+        providerPaymentId: "sold",
+        boughtAt: at,
+      },
+    });
     const clock = await askToBeDeleted(leaving.id);
     clock.advance(14 * DAY_MS);
-    expect(await purgeDueAccounts({ prisma: db(), clock, files, secret: SECRET, money: leavers(false, clock, db()) })).toBe(1);
+    expect(
+      await purgeDueAccounts({ prisma: db(), clock, files, secret: SECRET, money: leavers(false, clock, db()) }),
+    ).toBe(1);
     expect(await db().user.findUnique({ where: { id: leaving.id } })).toMatchObject({ status: "deleted" });
     expect(await db().game.findUnique({ where: { id: game.id } })).toMatchObject({ makerUserId: "ruken-custodian" });
     expect(await db().extraPurchase.findUnique({ where: { id: sale.id } })).toEqual(sale);
@@ -537,11 +586,15 @@ describe("purgeDueAccounts", () => {
     const clock = await askToBeDeleted(leaving.id);
 
     clock.advance(13 * DAY_MS);
-    expect(await purgeDueAccounts({ prisma: db(), clock, files, secret: SECRET, money: leavers(false, clock, db()) })).toBe(0);
+    expect(
+      await purgeDueAccounts({ prisma: db(), clock, files, secret: SECRET, money: leavers(false, clock, db()) }),
+    ).toBe(0);
     expect(await db().feedTaste.count()).toBeGreaterThanOrEqual(5);
 
     clock.advance(2 * DAY_MS);
-    expect(await purgeDueAccounts({ prisma: db(), clock, files, secret: SECRET, money: leavers(false, clock, db()) })).toBe(1);
+    expect(
+      await purgeDueAccounts({ prisma: db(), clock, files, secret: SECRET, money: leavers(false, clock, db()) }),
+    ).toBe(1);
     expect(await db().feedTaste.count({ where: { userId: leaving.id } })).toBe(0);
     expect(await db().goodPickAsked.count({ where: { userId: leaving.id } })).toBe(0);
     const left = await db().feedTaste.findMany({
@@ -581,11 +634,15 @@ describe("purgeDueAccounts", () => {
     const clock = await askToBeDeleted(leaving.id);
 
     clock.advance(13 * DAY_MS);
-    expect(await purgeDueAccounts({ prisma: db(), clock, files, secret: SECRET, money: leavers(false, clock, db()) })).toBe(0);
+    expect(
+      await purgeDueAccounts({ prisma: db(), clock, files, secret: SECRET, money: leavers(false, clock, db()) }),
+    ).toBe(0);
     expect(await db().parentAsk.count({ where: { teenUserId: leaving.id } })).toBe(2);
 
     clock.advance(2 * DAY_MS);
-    expect(await purgeDueAccounts({ prisma: db(), clock, files, secret: SECRET, money: leavers(false, clock, db()) })).toBe(1);
+    expect(
+      await purgeDueAccounts({ prisma: db(), clock, files, secret: SECRET, money: leavers(false, clock, db()) }),
+    ).toBe(1);
     expect(await db().parentAsk.count({ where: { teenUserId: leaving.id } })).toBe(0);
     expect(await db().parentAsk.count({ where: { teenUserId: staying.id } })).toBe(1);
   });
@@ -607,14 +664,18 @@ describe("purgeDueAccounts", () => {
     const clock = await askToBeDeleted(leaving.id);
 
     clock.advance(13 * DAY_MS);
-    expect(await purgeDueAccounts({ prisma: db(), clock, files, secret: SECRET, money: leavers(false, clock, db()) })).toBe(0);
+    expect(
+      await purgeDueAccounts({ prisma: db(), clock, files, secret: SECRET, money: leavers(false, clock, db()) }),
+    ).toBe(0);
     expect(await db().makerFollow.count({ where: { followerId: { in: [leaving.id, fan.id] } } })).toBe(3);
 
     clock.advance(2 * DAY_MS);
-    expect(await purgeDueAccounts({ prisma: db(), clock, files, secret: SECRET, money: leavers(false, clock, db()) })).toBe(1);
     expect(
-      await db().makerFollow.count({ where: { OR: [{ followerId: leaving.id }, { makerId: leaving.id }] } }),
-    ).toBe(0);
+      await purgeDueAccounts({ prisma: db(), clock, files, secret: SECRET, money: leavers(false, clock, db()) }),
+    ).toBe(1);
+    expect(await db().makerFollow.count({ where: { OR: [{ followerId: leaving.id }, { makerId: leaving.id }] } })).toBe(
+      0,
+    );
     expect(
       await db().makerFollow.findMany({
         where: { followerId: { in: [leaving.id, fan.id] } },
@@ -641,14 +702,18 @@ describe("purgeDueAccounts", () => {
     const clock = await askToBeDeleted(leaving.id);
 
     clock.advance(13 * DAY_MS);
-    expect(await purgeDueAccounts({ prisma: db(), clock, files, secret: SECRET, money: leavers(false, clock, db()) })).toBe(0);
+    expect(
+      await purgeDueAccounts({ prisma: db(), clock, files, secret: SECRET, money: leavers(false, clock, db()) }),
+    ).toBe(0);
     expect(await db().gameSend.count({ where: { gameId: game.id } })).toBe(3);
 
     clock.advance(2 * DAY_MS);
-    expect(await purgeDueAccounts({ prisma: db(), clock, files, secret: SECRET, money: leavers(false, clock, db()) })).toBe(1);
     expect(
-      await db().gameSend.findMany({ where: { gameId: game.id }, select: { fromId: true, toId: true } }),
-    ).toEqual([{ fromId: friend.id, toId: other.id }]);
+      await purgeDueAccounts({ prisma: db(), clock, files, secret: SECRET, money: leavers(false, clock, db()) }),
+    ).toBe(1);
+    expect(await db().gameSend.findMany({ where: { gameId: game.id }, select: { fromId: true, toId: true } })).toEqual([
+      { fromId: friend.id, toId: other.id },
+    ]);
   });
 
   // Playtesting (playtesting spec, "What is kept"): a person's own rows go, and so do every row and the invite link of a
@@ -689,11 +754,15 @@ describe("purgeDueAccounts", () => {
     const clock = await askToBeDeleted(leaving.id);
 
     clock.advance(13 * DAY_MS);
-    expect(await purgeDueAccounts({ prisma: db(), clock, files, secret: SECRET, money: leavers(false, clock, db()) })).toBe(0);
+    expect(
+      await purgeDueAccounts({ prisma: db(), clock, files, secret: SECRET, money: leavers(false, clock, db()) }),
+    ).toBe(0);
     expect(await db().playtester.count({ where: { gameId: { in: [others.id, theirs.id] } } })).toBe(3);
 
     clock.advance(2 * DAY_MS);
-    expect(await purgeDueAccounts({ prisma: db(), clock, files, secret: SECRET, money: leavers(false, clock, db()) })).toBe(1);
+    expect(
+      await purgeDueAccounts({ prisma: db(), clock, files, secret: SECRET, money: leavers(false, clock, db()) }),
+    ).toBe(1);
     expect(
       await db().playtester.findMany({
         where: { gameId: { in: [others.id, theirs.id] } },
@@ -740,12 +809,16 @@ describe("purgeDueAccounts", () => {
     const clock = await askToBeDeleted(leaving.id);
 
     clock.advance(13 * DAY_MS);
-    expect(await purgeDueAccounts({ prisma: db(), clock, files, secret: SECRET, money: leavers(false, clock, db()) })).toBe(0);
+    expect(
+      await purgeDueAccounts({ prisma: db(), clock, files, secret: SECRET, money: leavers(false, clock, db()) }),
+    ).toBe(0);
     expect(await db().gameMark.count({ where: { userId: leaving.id } })).toBe(3);
     expect(await db().gameMark.count({ where: { gameId: theirs.id } })).toBe(3);
 
     clock.advance(2 * DAY_MS);
-    expect(await purgeDueAccounts({ prisma: db(), clock, files, secret: SECRET, money: leavers(false, clock, db()) })).toBe(1);
+    expect(
+      await purgeDueAccounts({ prisma: db(), clock, files, secret: SECRET, money: leavers(false, clock, db()) }),
+    ).toBe(1);
     expect(await db().gameMark.count({ where: { userId: leaving.id } })).toBe(0);
     expect(await db().gameMark.count({ where: { gameId: theirs.id } })).toBe(0);
     expect(await db().gameMark.count({ where: { userId: staying.id, gameId: others.id } })).toBe(3);
@@ -767,30 +840,52 @@ describe("purgeDueAccounts", () => {
     const removed = [made.waiting, made.sentBack, made.draft, made.takenOff, made.takenDown, made.thrownAway];
     async function addUpdate(game: typeof made.live) {
       const pictureKey = `pictures/${game.publicId}/fedcba9876543210.jpg`;
-      await db().gameUpdate.create({ data: {
-        gameId: game.id, title: "New level", body: "Level two is ready.", pictureKey, publishedAt: new Date(START),
-      } });
+      await db().gameUpdate.create({
+        data: {
+          gameId: game.id,
+          title: "New level",
+          body: "Level two is ready.",
+          pictureKey,
+          publishedAt: new Date(START),
+        },
+      });
       await files.put(pictureKey, new Uint8Array([2]));
       return pictureKey;
     }
     const livePicture = await addUpdate(made.live);
     const removedPicture = await addUpdate(made.takenOff);
     const play = { gameId: made.live.id, pullId: made.live.pullId, userId: staying.id };
-    const pass = await db().playPass.create({ data: {
-      ...play, id: "p".repeat(22), madeAt: new Date(START), expiresAt: new Date(Date.parse(START) + DAY_MS),
-    } });
-    const session = await db().playSession.create({ data: {
-      ...play, id: crypto.randomUUID(), passId: pass.id, basis: "free_game", tokenHash: "a".repeat(64), startedAt: new Date(START),
-    } });
+    const pass = await db().playPass.create({
+      data: {
+        ...play,
+        id: "p".repeat(22),
+        madeAt: new Date(START),
+        expiresAt: new Date(Date.parse(START) + DAY_MS),
+      },
+    });
+    const session = await db().playSession.create({
+      data: {
+        ...play,
+        id: crypto.randomUUID(),
+        passId: pass.id,
+        basis: "free_game",
+        tokenHash: "a".repeat(64),
+        startedAt: new Date(START),
+      },
+    });
     const clock = await askToBeDeleted(leaving.id);
 
     // Still up during the 14 days, so changing their mind loses nothing.
     clock.advance(13 * DAY_MS);
-    expect(await purgeDueAccounts({ prisma: db(), clock, files, secret: SECRET, money: leavers(false, clock, db()) })).toBe(0);
+    expect(
+      await purgeDueAccounts({ prisma: db(), clock, files, secret: SECRET, money: leavers(false, clock, db()) }),
+    ).toBe(0);
     expect(await stateOf(made.live.id)).toMatchObject({ state: "live" });
 
     clock.advance(2 * DAY_MS);
-    expect(await purgeDueAccounts({ prisma: db(), clock, files, secret: SECRET, money: leavers(false, clock, db()) })).toBe(1);
+    expect(
+      await purgeDueAccounts({ prisma: db(), clock, files, secret: SECRET, money: leavers(false, clock, db()) }),
+    ).toBe(1);
 
     for (const game of [made.waiting])
       expect(await stateOf(game.id)).toEqual({
@@ -820,7 +915,10 @@ describe("purgeDueAccounts", () => {
     expect(await db().game.count({ where: { makerUserId: leaving.id } })).toBe(removed.length);
     expect(await db().playPass.findUnique({ where: { id: pass.id } })).toEqual(pass);
     expect(await db().playSession.findUnique({ where: { id: session.id } })).toEqual(session);
-    expect(await db().game.findUnique({ where: { id: made.live.id } })).toMatchObject({ makerUserId: "ruken-custodian", state: "live" });
+    expect(await db().game.findUnique({ where: { id: made.live.id } })).toMatchObject({
+      makerUserId: "ruken-custodian",
+      state: "live",
+    });
     expect(await files.hasAny(`clips/${made.live.publicId}/`)).toBe(true);
     expect(await files.hasAny(`pictures/${made.live.publicId}/`)).toBe(true);
     expect(await db().gamePicture.count({ where: { gameId: made.live.id } })).toBe(1);
@@ -855,21 +953,27 @@ describe("purgeDueAccounts", () => {
     const order: string[] = [];
     const watched: FileStore = {
       ...brokenFor("no-folder-is-broken/"),
-      delete: (key) => (order.push(key), files.delete(key)),
-      deleteAll: (folder) => (order.push(folder), files.deleteAll(folder)),
+      delete: key => (order.push(key), files.delete(key)),
+      deleteAll: folder => (order.push(folder), files.deleteAll(folder)),
     };
     const clock = await askToBeDeleted(leaving.id);
 
     clock.advance(15 * DAY_MS);
-    expect(await purgeDueAccounts({ prisma: db(), clock, files: watched, secret: SECRET, money: leavers(false, clock, db()) })).toBe(1);
-
     expect(
-      order.indexOf(`clips/${mine.publicId}/hls/upright-${"0".repeat(16)}/ready`),
-    ).toBeGreaterThanOrEqual(0);
+      await purgeDueAccounts({
+        prisma: db(),
+        clock,
+        files: watched,
+        secret: SECRET,
+        money: leavers(false, clock, db()),
+      }),
+    ).toBe(1);
+
+    expect(order.indexOf(`clips/${mine.publicId}/hls/upright-${"0".repeat(16)}/ready`)).toBeGreaterThanOrEqual(0);
     expect(order.indexOf(`clips/${mine.publicId}/hls/upright-${"0".repeat(16)}/ready`)).toBeLessThan(
       order.indexOf(`clips/${mine.publicId}/`),
     );
-    expect(files.keys().filter((key) => key.startsWith(`clips/${mine.publicId}/`))).toEqual([]);
+    expect(files.keys().filter(key => key.startsWith(`clips/${mine.publicId}/`))).toEqual([]);
     for (const key of streamOf(others.publicId)) expect(await files.head(key)).not.toBeNull();
   });
 
@@ -888,21 +992,30 @@ describe("purgeDueAccounts", () => {
     const keys = [poster, picture(2), picture(3), picture(4), picture(5)];
     for (const key of keys) await files.put(key, new Uint8Array([1]));
     const update = { gameId: live.id, title: "Old", body: "Still here", publishedAt: new Date(START) };
-    await db().gameUpdate.createMany({ data: [
-      { ...update, waiting: true, pictureKey: picture(4) },
-      { ...update, heldTitle: "New", heldBody: "Change", heldPictureKey: picture(5) },
-    ] });
+    await db().gameUpdate.createMany({
+      data: [
+        { ...update, waiting: true, pictureKey: picture(4) },
+        { ...update, heldTitle: "New", heldBody: "Change", heldPictureKey: picture(5) },
+      ],
+    });
     await db().gameHeldPicture.create({
       data: { gameId: live.id, key: picture(3), position: 1, contentType: "image/jpeg", bytes: 1, alt: "Game" },
     });
     await db().game.update({
       where: { id: live.id },
-      data: { heldAgeRating: "age_18", heldContentMarks: ["gore"], heldAnswers: { about: "New" }, heldBannerKey: picture(2) },
+      data: {
+        heldAgeRating: "age_18",
+        heldContentMarks: ["gore"],
+        heldAnswers: { about: "New" },
+        heldBannerKey: picture(2),
+      },
     });
     const clock = await askToBeDeleted(leaving.id);
 
     clock.advance(15 * DAY_MS);
-    expect(await purgeDueAccounts({ prisma: db(), clock, files, secret: SECRET, money: leavers(false, clock, db()) })).toBe(1);
+    expect(
+      await purgeDueAccounts({ prisma: db(), clock, files, secret: SECRET, money: leavers(false, clock, db()) }),
+    ).toBe(1);
 
     expect(await stateOf(live.id)).toMatchObject({ state: "live" });
     expect(await db().gameHeldClip.count({ where: { gameId: live.id } })).toBe(0);
@@ -911,7 +1024,9 @@ describe("purgeDueAccounts", () => {
       heldContentMarks: [],
     });
     expect(await db().game.findUniqueOrThrow({ where: { id: live.id } })).toMatchObject({
-      makerUserId: "ruken-custodian", heldAnswers: null, heldBannerKey: null,
+      makerUserId: "ruken-custodian",
+      heldAnswers: null,
+      heldBannerKey: null,
     });
     expect(await db().gameHeldPicture.count({ where: { gameId: live.id } })).toBe(0);
     expect(await db().gameUpdate.findMany({ where: { gameId: live.id } })).toMatchObject([
@@ -922,17 +1037,26 @@ describe("purgeDueAccounts", () => {
   });
 
   it("stops showing how many play a game that passes to Ruken, and leaves every other game's switch", async () => {
-    const leaving = await seedPerson(), staying = await seedPerson();
+    const leaving = await seedPerson(),
+      staying = await seedPerson();
     const [passes, stays] = [await seedGame(leaving.id, "live"), await seedGame(staying.id, "live")];
     await db().gamePulse.createMany({ data: [passes, stays].map(({ id }) => ({ gameId: id, at: new Date(START) })) });
-    const clock = await askToBeDeleted(leaving.id), on = async () =>
-      (await db().gamePulse.findMany({ where: { gameId: { in: [passes.id, stays.id] } }, select: { gameId: true } })).map(({ gameId }) => gameId);
+    const clock = await askToBeDeleted(leaving.id),
+      on = async () =>
+        (
+          await db().gamePulse.findMany({ where: { gameId: { in: [passes.id, stays.id] } }, select: { gameId: true } })
+        ).map(({ gameId }) => gameId);
     // They can still come back, so nothing changes yet.
     expect((await on()).sort()).toEqual([passes.id, stays.id].sort());
 
     clock.advance(15 * DAY_MS);
-    expect(await purgeDueAccounts({ prisma: db(), clock, files, secret: SECRET, money: leavers(false, clock, db()) })).toBe(1);
-    expect(await db().game.findUniqueOrThrow({ where: { id: passes.id } })).toMatchObject({ state: "live", makerUserId: "ruken-custodian" });
+    expect(
+      await purgeDueAccounts({ prisma: db(), clock, files, secret: SECRET, money: leavers(false, clock, db()) }),
+    ).toBe(1);
+    expect(await db().game.findUniqueOrThrow({ where: { id: passes.id } })).toMatchObject({
+      state: "live",
+      makerUserId: "ruken-custodian",
+    });
     expect(await on()).toEqual([stays.id]);
   });
 
@@ -956,7 +1080,13 @@ describe("purgeDueAccounts", () => {
     try {
       await staff.query("BEGIN");
       await staff.query('SELECT "id" FROM "Game" WHERE "id" = $1 FOR UPDATE', [live.id]);
-      const purge = purgeDueAccounts({ prisma: db(), clock, files, secret: SECRET, money: leavers(false, clock, db()) });
+      const purge = purgeDueAccounts({
+        prisma: db(),
+        clock,
+        files,
+        secret: SECRET,
+        money: leavers(false, clock, db()),
+      });
       purge.catch(() => undefined);
       // Readiness, not a guess: the purge is stuck on the game's lock when the server shows it.
       for (let tries = 0; ; tries += 1) {
@@ -965,7 +1095,7 @@ describe("purgeDueAccounts", () => {
         );
         if (Number(waiting.rows[0]?.n ?? 0) > 0) break;
         if (tries > 400) throw new Error("the purge is not waiting for the game's lock");
-        await new Promise((resolve) => setTimeout(resolve, 25));
+        await new Promise(resolve => setTimeout(resolve, 25));
       }
       // What a yes does to the held row it made live.
       await staff.query('DELETE FROM "GameHeldClip" WHERE "id" = $1', [held.id]);
@@ -990,19 +1120,21 @@ describe("purgeDueAccounts", () => {
     clock.advance(15 * DAY_MS);
 
     const broken = brokenFor(`files/${failingGame.publicId}/`);
-    await expect(purgeDueAccounts({ prisma: db(), clock, files: broken, secret: SECRET, money: leavers(false, clock, db()) })).rejects.toThrow(
-      "1 account(s) could not be deleted; 1 were.",
-    );
+    await expect(
+      purgeDueAccounts({ prisma: db(), clock, files: broken, secret: SECRET, money: leavers(false, clock, db()) }),
+    ).rejects.toThrow("1 account(s) could not be deleted; 1 were.");
     expect(await statusOf(fine.id)).toBe("deleted");
     expect(await stateOf(fineGame.id)).toMatchObject({ state: "taken_off" });
     expect(await statusOf(failing.id)).toBe("pending_deletion");
     expect(await stateOf(failingGame.id)).toMatchObject({ state: "waiting" });
-    expect(
-      await db().deletionRequest.count({ where: { userId: failing.id, purgedAt: null, cancelledAt: null } }),
-    ).toBe(1);
+    expect(await db().deletionRequest.count({ where: { userId: failing.id, purgedAt: null, cancelledAt: null } })).toBe(
+      1,
+    );
 
     // The next run, with the bucket working, finishes it.
-    expect(await purgeDueAccounts({ prisma: db(), clock, files, secret: SECRET, money: leavers(false, clock, db()) })).toBe(1);
+    expect(
+      await purgeDueAccounts({ prisma: db(), clock, files, secret: SECRET, money: leavers(false, clock, db()) }),
+    ).toBe(1);
     expect(await statusOf(failing.id)).toBe("deleted");
     expect(await stateOf(failingGame.id)).toMatchObject({ state: "taken_off" });
     expect(await files.hasAny(`files/${failingGame.publicId}/`)).toBe(false);
@@ -1050,7 +1182,9 @@ describe("purgeDueAccounts", () => {
 
     clock.advance(15 * DAY_MS);
 
-    expect(await purgeDueAccounts({ prisma: db(), clock, files, secret: SECRET, money: leavers(false, clock, db()) })).toBe(1);
+    expect(
+      await purgeDueAccounts({ prisma: db(), clock, files, secret: SECRET, money: leavers(false, clock, db()) }),
+    ).toBe(1);
     expect(await moneyRowsOf(id)).toEqual(before);
     expect(before.payments).toHaveLength(1);
     expect(before.starts).toHaveLength(1);
@@ -1074,22 +1208,41 @@ it("erases age and achievement history while preserving other players' achieveme
   const other = await seedPerson();
   const game = await seedGame(userId, "live");
   await db().ageCheckAttempt.create({ data: { userId, provider: "fake", providerSessionId: "attempt", tier: "face" } });
-  await db().user.update({ where: { id: userId }, data: {
-    countryCode: "US", regionCode: "IL", ageVerifiedAt: new Date(START), ageCheckTier: "face",
-  } });
-  const achievement = await db().gameAchievement.create({ data: {
-    code: "first", gameId: game.id, title: "First", description: "First win", position: 0,
-    players: { create: [{ userId }, { userId: other.id }] },
-  } });
+  await db().user.update({
+    where: { id: userId },
+    data: {
+      countryCode: "US",
+      regionCode: "IL",
+      ageVerifiedAt: new Date(START),
+      ageCheckTier: "face",
+    },
+  });
+  const achievement = await db().gameAchievement.create({
+    data: {
+      code: "first",
+      gameId: game.id,
+      title: "First",
+      description: "First win",
+      position: 0,
+      players: { create: [{ userId }, { userId: other.id }] },
+    },
+  });
   const clock = await askToBeDeleted(userId);
   clock.advance(15 * DAY_MS);
-  expect(await purgeDueAccounts({ prisma: db(), clock, files, secret: SECRET, money: leavers(false, clock, db()) })).toBe(1);
+  expect(
+    await purgeDueAccounts({ prisma: db(), clock, files, secret: SECRET, money: leavers(false, clock, db()) }),
+  ).toBe(1);
   expect(await db().user.findUnique({ where: { id: userId } })).toMatchObject({
-    status: "deleted", countryCode: null, regionCode: null, ageVerifiedAt: null, ageCheckTier: null,
+    status: "deleted",
+    countryCode: null,
+    regionCode: null,
+    ageVerifiedAt: null,
+    ageCheckTier: null,
   });
   expect(await db().ageCheckAttempt.count({ where: { userId } })).toBe(0);
-  expect(await db().playerAchievement.findMany({ where: { achievementId: achievement.id }, select: { userId: true } }))
-    .toEqual([{ userId: other.id }]);
+  expect(
+    await db().playerAchievement.findMany({ where: { achievementId: achievement.id }, select: { userId: true } }),
+  ).toEqual([{ userId: other.id }]);
 });
 
 it.each(["reporter", "owner"])("purging the page %s deletes their report and leaves unrelated reports", async side => {
@@ -1098,39 +1251,63 @@ it.each(["reporter", "owner"])("purging the page %s deletes their report and lea
   const other = await seedPerson();
   const changedAt = new Date(START);
   await db().makerPage.create({ data: { userId: owner.id, name: "Maker", handle: "maker-" + side } });
-  const report = await db().pageReport.create({ data: {
-    userId: reporter.id, pageUserId: owner.id, reason: "scam", changedAt,
-  } });
-  const kept = await db().pageReport.create({ data: {
-    userId: other.id, pageUserId: side === "owner" ? reporter.id : owner.id, reason: "other", changedAt,
-  } });
+  const report = await db().pageReport.create({
+    data: {
+      userId: reporter.id,
+      pageUserId: owner.id,
+      reason: "scam",
+      changedAt,
+    },
+  });
+  const kept = await db().pageReport.create({
+    data: {
+      userId: other.id,
+      pageUserId: side === "owner" ? reporter.id : owner.id,
+      reason: "other",
+      changedAt,
+    },
+  });
   const clock = await askToBeDeleted(side === "owner" ? owner.id : reporter.id);
   clock.advance(15 * DAY_MS);
-  expect(await purgeDueAccounts({ prisma: db(), clock, files, secret: SECRET, money: leavers(false, clock, db()) })).toBe(1);
+  expect(
+    await purgeDueAccounts({ prisma: db(), clock, files, secret: SECRET, money: leavers(false, clock, db()) }),
+  ).toBe(1);
   expect(await db().pageReport.findUnique({ where: { id: report.id } })).toBeNull();
   expect(await db().pageReport.findUnique({ where: { id: kept.id } })).toEqual(kept);
 });
 
 it("purges a player's places and a removed game's roster, current link, replaced links and try link", async () => {
-  const maker = await seedPerson(), player = await seedPerson(), other = await seedPerson();
-  const removed = await seedGame(maker.id, "taken_off"), live = await seedGame(other.id, "live");
+  const maker = await seedPerson(),
+    player = await seedPerson(),
+    other = await seedPerson();
+  const removed = await seedGame(maker.id, "taken_off"),
+    live = await seedGame(other.id, "live");
   const gameId = removed.id;
-  await db().playtester.createMany({ data: [
-    { gameId, userId: other.id, state: "asked", via: "ask", askedAt: new Date(START) },
-    { gameId: live.id, userId: player.id, state: "in", via: "link", decidedAt: new Date(START) },
-  ] });
+  await db().playtester.createMany({
+    data: [
+      { gameId, userId: other.id, state: "asked", via: "ask", askedAt: new Date(START) },
+      { gameId: live.id, userId: player.id, state: "in", via: "link", decidedAt: new Date(START) },
+    ],
+  });
   await db().playtestLink.create({ data: { gameId, madeAt: new Date(START), token: "a".repeat(22) } });
   await db().playtestOldLink.create({ data: { gameId, replacedAt: new Date(START), token: "b".repeat(22) } });
-  await db().tryLink.createMany({ data: [
-    { gameId, madeAt: new Date(START), token: "a".repeat(10) }, { gameId: live.id, madeAt: new Date(START), token: "b".repeat(10) },
-  ] });
+  await db().tryLink.createMany({
+    data: [
+      { gameId, madeAt: new Date(START), token: "a".repeat(10) },
+      { gameId: live.id, madeAt: new Date(START), token: "b".repeat(10) },
+    ],
+  });
   const clock = await askToBeDeleted(maker.id);
   await askToBeDeleted(player.id);
   clock.advance(15 * DAY_MS);
-  expect(await purgeDueAccounts({ prisma: db(), clock, files, secret: SECRET, money: leavers(false, clock, db()) })).toBe(2);
+  expect(
+    await purgeDueAccounts({ prisma: db(), clock, files, secret: SECRET, money: leavers(false, clock, db()) }),
+  ).toBe(2);
   expect(await db().playtester.count({ where: { userId: player.id } })).toBe(0);
   expect(await db().playtester.count({ where: { gameId } })).toBe(0);
   expect(await db().playtestLink.count({ where: { gameId } })).toBe(0);
   expect(await db().playtestOldLink.count({ where: { gameId } })).toBe(0);
-  expect(await db().tryLink.findMany({ where: { gameId: { in: [gameId, live.id] } }, select: { gameId: true } })).toEqual([{ gameId: live.id }]);
+  expect(
+    await db().tryLink.findMany({ where: { gameId: { in: [gameId, live.id] } }, select: { gameId: true } }),
+  ).toEqual([{ gameId: live.id }]);
 });

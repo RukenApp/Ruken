@@ -135,9 +135,7 @@ describe("a code", () => {
     if (!started.ok) throw new Error("refused");
     d.clock.advance({ minutes: 10, seconds: 1 });
     expect(await answerSignIn(d, { code: started.code, userId, yes: true })).toBe("ran_out");
-    expect((await finishSignIn(d, { code: started.code, deviceSecret: started.deviceSecret })).status).toBe(
-      "gone",
-    );
+    expect((await finishSignIn(d, { code: started.code, deviceSecret: started.deviceSecret })).status).toBe("gone");
   });
 
   it("takes one Yes: a second press changes nothing", async () => {
@@ -172,9 +170,7 @@ describe("limits", () => {
     const d = deps();
     const address = nextAddress();
     for (let n = 0; n < 10; n += 1) {
-      expect((await startSignIn(d, { name: "A", startedFrom: LISBON, clientAddress: address })).ok).toBe(
-        true,
-      );
+      expect((await startSignIn(d, { name: "A", startedFrom: LISBON, clientAddress: address })).ok).toBe(true);
     }
     const eleventh = await startSignIn(d, { name: "A", startedFrom: LISBON, clientAddress: address });
     expect(eleventh.ok).toBe(false);
@@ -368,9 +364,9 @@ describe("reading a key", () => {
     expect((await db().computerKey.findFirstOrThrow({ where: { userId } })).lastUsedAt).toEqual(first);
     d.clock.advance({ minutes: 31 });
     await readKey(d, `Bearer ${key}`);
-    expect(
-      (await db().computerKey.findFirstOrThrow({ where: { userId } })).lastUsedAt.getTime(),
-    ).toBeGreaterThan(first.getTime());
+    expect((await db().computerKey.findFirstOrThrow({ where: { userId } })).lastUsedAt.getTime()).toBeGreaterThan(
+      first.getTime(),
+    );
   });
 
   it("is refused for an account waiting to be deleted, and deleting removes the keys at once", async () => {
@@ -394,9 +390,14 @@ describe("reading a key", () => {
     const d = deps();
     const userId = await createUser(db());
     const { key } = await letIn(d, userId);
-    const from = new Date(d.clock.epochMs()), until = new Date(from.getTime() + 7 * 864e5);
-    const strike = await db().accountStrike.create({ data: { userId, reason: "scam", givenById: "lead", givenAt: from, fadesAt: until } });
-    await db().accountHold.create({ data: { userId, kind: "days", reason: "scam", fromAt: from, until, strikeId: strike.id, madeById: "lead" } });
+    const from = new Date(d.clock.epochMs()),
+      until = new Date(from.getTime() + 7 * 864e5);
+    const strike = await db().accountStrike.create({
+      data: { userId, reason: "scam", givenById: "lead", givenAt: from, fadesAt: until },
+    });
+    await db().accountHold.create({
+      data: { userId, kind: "days", reason: "scam", fromAt: from, until, strikeId: strike.id, madeById: "lead" },
+    });
     const { lastUsedAt } = await db().computerKey.findFirstOrThrow({ where: { userId } });
     d.clock.advance({ days: 6, hours: 23 });
     expect(await readKey(d, `Bearer ${key}`)).toBeNull();
@@ -416,7 +417,9 @@ describe("reading a key", () => {
     const [before, during] = [await start(), await start()];
     expect(await answerSignIn(d, { code: before.code, userId, yes: true })).toBe("yes");
     const from = new Date(d.clock.epochMs());
-    const hold = await db().accountHold.create({ data: { userId, kind: "for_good", reason: "fraud", fromAt: from, madeById: "owner" } });
+    const hold = await db().accountHold.create({
+      data: { userId, kind: "for_good", reason: "fraud", fromAt: from, madeById: "owner" },
+    });
     for (const yes of [true, false]) expect(await answerSignIn(d, { code: during.code, userId, yes })).toBe("wrong");
     expect((await finishSignIn(d, before)).status).toBe("gone");
     expect(await db().computerKey.count({ where: { userId } })).toBe(0);
@@ -486,7 +489,7 @@ describe("reading a key", () => {
 });
 
 describe("at the same moment", () => {
-  const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+  const sleep = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
 
   /** A client whose transactions are slow at one step (a key made, or the computers counted), so another change can arrive halfway. */
   function slowKeys(model: "computerKey" | "computerSignIn" = "computerKey", step = "create"): PrismaClient {
@@ -514,7 +517,7 @@ describe("at the same moment", () => {
         const value: unknown = Reflect.get(from, name, from);
         if (name !== "$transaction" || typeof value !== "function") return value;
         return (run: (tx: PrismaClient) => Promise<unknown>) =>
-          (value as (fn: (tx: PrismaClient) => Promise<unknown>) => Promise<unknown>).call(from, (tx) =>
+          (value as (fn: (tx: PrismaClient) => Promise<unknown>) => Promise<unknown>).call(from, tx =>
             run(wrap(tx, () => sleep(150))),
           );
       },
@@ -555,12 +558,10 @@ describe("at the same moment", () => {
     }
     // The count of keys is slow, so every Yes would see room if they did not take turns.
     const slow = { ...d, prisma: slowKeys("computerKey", "count") };
-    const answers = await Promise.all(
-      asks.map((ask) => answerSignIn(slow, { code: ask.code, userId, yes: true })),
-    );
-    expect(answers.filter((answer) => answer === "yes")).toHaveLength(1);
-    expect(answers.filter((answer) => answer === "too_many_computers")).toHaveLength(4);
-    await Promise.all(asks.map((ask) => finishSignIn(d, { code: ask.code, deviceSecret: ask.deviceSecret })));
+    const answers = await Promise.all(asks.map(ask => answerSignIn(slow, { code: ask.code, userId, yes: true })));
+    expect(answers.filter(answer => answer === "yes")).toHaveLength(1);
+    expect(answers.filter(answer => answer === "too_many_computers")).toHaveLength(4);
+    await Promise.all(asks.map(ask => finishSignIn(d, { code: ask.code, deviceSecret: ask.deviceSecret })));
     expect(await db().computerKey.count({ where: { userId } })).toBeLessThanOrEqual(MAX_COMPUTERS);
   });
 
@@ -621,26 +622,38 @@ describe("where a request came from", () => {
 });
 
 describe("a computer let in for one maker with a role", () => {
-  async function answered(d: ComputerDeps, userId: string, as: { makerId: string; role: "owner" | "edit" | "numbers" }) {
+  async function answered(
+    d: ComputerDeps,
+    userId: string,
+    as: { makerId: string; role: "owner" | "edit" | "numbers" },
+  ) {
     const started = await startSignIn(d, { name: "Helper", startedFrom: CHICAGO, clientAddress: nextAddress() });
     if (!started.ok) throw new Error("start refused");
     return { started, answer: await answerSignIn(d, { code: started.code, userId, yes: true, as }) };
   }
-  const collect = (d: ComputerDeps, { code, deviceSecret }: { code: string; deviceSecret: string }) => finishSignIn(d, { code, deviceSecret });
+  const collect = (d: ComputerDeps, { code, deviceSecret }: { code: string; deviceSecret: string }) =>
+    finishSignIn(d, { code, deviceSecret });
 
   it("gets a key with that role once, and no computer", async () => {
-    const d = deps(), userId = await createUser(db()), { started, answer } = await answered(d, userId, { makerId: userId, role: "edit" });
+    const d = deps(),
+      userId = await createUser(db()),
+      { started, answer } = await answered(d, userId, { makerId: userId, role: "edit" });
     expect(answer).toBe("yes");
     const finished = await collect(d, started);
     if (finished.status !== "yes") throw new Error(finished.status);
-    expect(await readKey(d, "Bearer " + finished.key)).toMatchObject({ userId, scope: { makerId: userId, role: "edit", name: "Helper" } });
+    expect(await readKey(d, "Bearer " + finished.key)).toMatchObject({
+      userId,
+      scope: { makerId: userId, role: "edit", name: "Helper" },
+    });
     d.clock.advance(60_000);
     expect((await collect(d, started)).status).toBe("gone");
     expect(await db().computerKey.count({ where: { userId } })).toBe(0);
   });
 
   it("gets none for a maker its person has nothing to do with, nor after their computers were removed", async () => {
-    const d = deps(), userId = await createUser(db()), other = await createUser(db());
+    const d = deps(),
+      userId = await createUser(db()),
+      other = await createUser(db());
     expect((await answered(d, userId, { makerId: other, role: "numbers" })).answer).toBe("no_role");
     const { started } = await answered(d, userId, { makerId: userId, role: "owner" });
     await removeAllComputers(db(), userId);

@@ -18,7 +18,10 @@ export const fakePayments: StorePayments = {
     if (!answer) {
       if (method === "card" && token !== "fake-card") answer = { refused: "declined" };
       else if (method === "crypto" && token !== "approved") answer = { refused: "wallet_no" };
-      else answer = { paid: { deliveryId: "fake:event:" + key, sessionId, paymentId: "fake:payment:" + key, cents: Number(cents) } };
+      else
+        answer = {
+          paid: { deliveryId: "fake:event:" + key, sessionId, paymentId: "fake:payment:" + key, cents: Number(cents) },
+        };
       answers.set(key, answer);
     }
     return answer;

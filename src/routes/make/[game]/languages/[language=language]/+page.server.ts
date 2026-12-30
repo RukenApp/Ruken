@@ -6,9 +6,25 @@ import { editable } from "../../../studio.server.ts";
 import type { PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async event => {
-  const game = await editable(event), { slug, name } = game, making = makingLanguages(game, event.locals.root);
-  const [found] = await withReasons(game, (await making.list()).filter(({ code }) => code === event.params.language));
+  const game = await editable(event),
+    { slug, name } = game,
+    making = makingLanguages(game, event.locals.root);
+  const [found] = await withReasons(
+    game,
+    (await making.list()).filter(({ code }) => code === event.params.language),
+  );
   if (!found) error(404);
   const { why, ...language } = found;
-  return { menu: false, slug, name, language, why, ai: making.ai, off: game.state === "taken_off", edits: !!game.hand?.edits, quiet: await quietTeam(game.makerUserId), inbox: event.url.searchParams.has("inbox") };
+  return {
+    menu: false,
+    slug,
+    name,
+    language,
+    why,
+    ai: making.ai,
+    off: game.state === "taken_off",
+    edits: !!game.hand?.edits,
+    quiet: await quietTeam(game.makerUserId),
+    inbox: event.url.searchParams.has("inbox"),
+  };
 };

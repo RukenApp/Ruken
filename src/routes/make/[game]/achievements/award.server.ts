@@ -14,8 +14,21 @@ export async function awardGame(event: RequestEvent) {
 
 /** What the screens about one achievement of a maker's own game need. */
 export async function awardPage(event: RequestEvent) {
-  const game = await awardGame(event), rows = await makingAchievements(game).list();
-  const [award] = await withReasons(game, rows.filter(({ id }) => id === event.params.award));
+  const game = await awardGame(event),
+    rows = await makingAchievements(game).list();
+  const [award] = await withReasons(
+    game,
+    rows.filter(({ id }) => id === event.params.award),
+  );
   if (!award) error(404);
-  return { menu: false, slug: game.slug, award, off: game.state === "taken_off", edits: !!game.hand?.edits, quiet: await quietTeam(game.makerUserId), inbox: event.url.searchParams.has("inbox"), keep: keepAs(event) };
+  return {
+    menu: false,
+    slug: game.slug,
+    award,
+    off: game.state === "taken_off",
+    edits: !!game.hand?.edits,
+    quiet: await quietTeam(game.makerUserId),
+    inbox: event.url.searchParams.has("inbox"),
+    keep: keepAs(event),
+  };
 }

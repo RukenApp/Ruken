@@ -6,8 +6,14 @@ import { database, repository } from "./repository.ts";
 import { messagesIn } from "./text-words.ts";
 
 /** Tells someone from the wait list that they are in, by email when they have one and else by text. Answers whether it went. */
-export async function tellLetIn(root: Pick<AppRoot, "auth" | "texter" | "mailer">, userId: string, db = database()): Promise<boolean> {
-  const user = await repository(db, systemClock).credentials(userId), names = user && signsInWith(user), to = names?.email ?? names?.phoneNumber;
+export async function tellLetIn(
+  root: Pick<AppRoot, "auth" | "texter" | "mailer">,
+  userId: string,
+  db = database(),
+): Promise<boolean> {
+  const user = await repository(db, systemClock).credentials(userId),
+    names = user && signsInWith(user),
+    to = names?.email ?? names?.phoneNumber;
   if (!user || !to) return false;
   try {
     const w = await messagesIn(user.language);

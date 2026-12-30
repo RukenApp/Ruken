@@ -52,7 +52,15 @@
     if (focusNow) input?.focus();
   });
   const now = $derived(
-    error ? "wrong" : most !== undefined && value.length >= most ? "full" : focused ? "typing" : value === "" ? "blank" : "filled",
+    error
+      ? "wrong"
+      : most !== undefined && value.length >= most
+        ? "full"
+        : focused
+          ? "typing"
+          : value === ""
+            ? "blank"
+            : "filled",
   );
   watchInputWay();
 </script>
@@ -78,7 +86,17 @@
       oninput={() => oninput?.(value)}
     />
     {#if clear && value !== ""}
-      <button class="clear" type="button" aria-label={words.field.clear} onclick={() => { value = ""; oninput?.(value); }}><Icon name="close" size="small" /></button>
+      <button
+        class="clear"
+        type="button"
+        aria-label={words.field.clear}
+        onclick={() => {
+          value = "";
+          oninput?.(value);
+        }}
+      >
+        <Icon name="close" size="small" />
+      </button>
     {/if}
   </span>
   <span class="under">
@@ -88,15 +106,73 @@
 </label>
 
 <style>
-  .field { display: grid; gap: var(--space-2); width: 100%; }
-  .label { font: var(--weight-strong) var(--text-md) / 1 var(--font-text); }
-  .aloud { position: absolute; width: var(--thin-line); height: var(--thin-line); overflow: hidden; clip-path: inset(50%); }
-  .box { display: flex; align-items: center; gap: var(--space-2); min-height: var(--field-height); padding: 0 var(--space-2) 0 var(--space-4); border-radius: var(--radius-field); }
-  .wrong { box-shadow: 0 0 0 var(--ring-width) var(--wrong); }
-  input { flex: 1; width: 0; min-width: 0; min-height: var(--target-small); border: 0; background: none; color: inherit; font: var(--weight-text) var(--text-lg) / 1 var(--font-text); }
-  .clear { display: grid; place-items: center; flex: none; width: var(--target-small); height: var(--target-small); border: 0; border-radius: var(--radius-round); background: none; color: var(--field-quiet, var(--pg-soft)); cursor: pointer; }
-  .under { display: flex; justify-content: space-between; gap: var(--space-3); }
-  .under:empty { display: none; }
-  .count { margin-left: auto; font: var(--weight-text) var(--text-xs) / 1 var(--font-text); color: var(--sage); }
-  @media (max-width: 37.5rem) and (orientation: portrait) { .box { min-height: var(--field-height-phone); } input { font-size: var(--text-md); } }
+  .field {
+    display: grid;
+    gap: var(--space-2);
+    width: 100%;
+  }
+  .label {
+    font: var(--weight-strong) var(--text-md) / 1 var(--font-text);
+  }
+  .aloud {
+    position: absolute;
+    width: var(--thin-line);
+    height: var(--thin-line);
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .box {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: var(--field-height);
+    padding: 0 var(--space-2) 0 var(--space-4);
+    border-radius: var(--radius-field);
+  }
+  .wrong {
+    box-shadow: 0 0 0 var(--ring-width) var(--wrong);
+  }
+  input {
+    flex: 1;
+    width: 0;
+    min-width: 0;
+    min-height: var(--target-small);
+    border: 0;
+    background: none;
+    color: inherit;
+    font: var(--weight-text) var(--text-lg) / 1 var(--font-text);
+  }
+  .clear {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: var(--target-small);
+    height: var(--target-small);
+    border: 0;
+    border-radius: var(--radius-round);
+    background: none;
+    color: var(--field-quiet, var(--pg-soft));
+    cursor: pointer;
+  }
+  .under {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+  .under:empty {
+    display: none;
+  }
+  .count {
+    margin-left: auto;
+    font: var(--weight-text) var(--text-xs) / 1 var(--font-text);
+    color: var(--sage);
+  }
+  @media (max-width: 37.5rem) and (orientation: portrait) {
+    .box {
+      min-height: var(--field-height-phone);
+    }
+    input {
+      font-size: var(--text-md);
+    }
+  }
 </style>

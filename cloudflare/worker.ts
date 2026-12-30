@@ -10,10 +10,15 @@ import { ClipEncoder as Encoder, type EncoderEnv } from "./encoder/durable-objec
 export class ClipEncoder extends Encoder {
   constructor(ctx: DurableObjectState, env: Env & EncoderEnv) {
     super(ctx, env, async (post, round) => {
-      const response = await app.fetch(new Request("http://ruken.internal/jobs/look-clip", {
-        method: "POST", headers: { authorization: `Bearer ${env.JOBS_SECRET ?? ""}`, "content-type": "application/json" },
-        body: JSON.stringify({ post, round }),
-      }), env, ctx);
+      const response = await app.fetch(
+        new Request("http://ruken.internal/jobs/look-clip", {
+          method: "POST",
+          headers: { authorization: `Bearer ${env.JOBS_SECRET ?? ""}`, "content-type": "application/json" },
+          body: JSON.stringify({ post, round }),
+        }),
+        env,
+        ctx,
+      );
       void response.body?.cancel().catch(() => {});
       if (!response.ok) throw new Error("The fan clip job did not answer");
     });
@@ -25,7 +30,19 @@ const JOBS: Readonly<Record<string, readonly string[]>> = {
   "17 9 * * *": ["/jobs/money", "/jobs/purge-accounts"],
   // Every hour on the hour: record and retry clips, send out due decisions, sweep old receipts, send the payouts two people
   // agreed to (slice 10), clean up creator posts, send the texts people asked for, email makers their news, send new files on GitHub for a check, look after the help chats and then run the two AI jobs. A slow look never holds up pay or cleanup.
-  "0 * * * *": ["/jobs/encode-clips", "/jobs/decision-day", "/jobs/sweep-commands", "/jobs/payouts", "/jobs/creators", "/jobs/texts", "/jobs/notices", "/jobs/github", "/jobs/help-chats", "/jobs/staff-ai", "/jobs/look-posts"],
+  "0 * * * *": [
+    "/jobs/encode-clips",
+    "/jobs/decision-day",
+    "/jobs/sweep-commands",
+    "/jobs/payouts",
+    "/jobs/creators",
+    "/jobs/texts",
+    "/jobs/notices",
+    "/jobs/github",
+    "/jobs/help-chats",
+    "/jobs/staff-ai",
+    "/jobs/look-posts",
+  ],
 };
 
 interface Env {

@@ -21,12 +21,20 @@ export const load: PageServerLoad = async ({ locals, params, url, setHeaders, ge
     if ((await gamePage(slug, viewer)).state !== "ready") error(404);
     redirect(303, "/g/" + slug + (tried.soon ? "?try" : ""));
   }
-  const play = await playerFor(root).startPlay({ slug, viewer: { ...viewer, isPlaytester: true, tries: true }, clientAddress: getClientAddress() });
+  const play = await playerFor(root).startPlay({
+    slug,
+    viewer: { ...viewer, isPlaytester: true, tries: true },
+    clientAddress: getClientAddress(),
+  });
   if (!("refused" in play)) return { ...screen, slug, play };
   if (play.refused === "busy") error(429);
   if (play.refused === "unavailable") error(503);
   if (play.refused === "age-check") {
-    return { ...screen, slug, gate: { marks: tried.marks, initial: url.searchParams.has("checked") ? await checkResult(viewer) : undefined } };
+    return {
+      ...screen,
+      slug,
+      gate: { marks: tried.marks, initial: url.searchParams.has("checked") ? await checkResult(viewer) : undefined },
+    };
   }
   // The new files are for older people. The game they already test is still theirs.
   redirect(303, "/g/" + slug);

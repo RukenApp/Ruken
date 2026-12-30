@@ -26,7 +26,8 @@ test("a stranger goes from Home to Get the apps, and picks another device", asyn
 });
 
 test("only a listed file has an address, and it comes as a file to keep", async ({ page }) => {
-  for (const name of ["Ruken-nothing.exe", "constructor", "..%2FRuken-mac.dmg"]) expect((await page.request.get("/apps/get/" + name)).status(), name).toBe(404);
+  for (const name of ["Ruken-nothing.exe", "constructor", "..%2FRuken-mac.dmg"])
+    expect((await page.request.get("/apps/get/" + name)).status(), name).toBe(404);
   for (const { file } of Object.values(downloads)) {
     const answer = await page.request.get("/apps/get/" + file);
     expect(answer.status(), file).toBe(200);
@@ -44,7 +45,9 @@ test("Get the apps fits every size, and a phone with words at twice their size",
   }
   await page.setViewportSize({ width: 360, height: 640 });
   await page.addStyleTag({ content: "html { font-size: 200% !important }" });
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+  ).toBeLessThanOrEqual(0);
 });
 
 test("a computer app that is too old goes no further than the feed, and a browser is never asked", async ({ page }) => {
@@ -52,7 +55,9 @@ test("a computer app that is too old goes no further than the feed, and a browse
   await openApp(page, "/feed");
   await pageHasSettled(page);
   await expect(whole).toHaveCount(0);
-  await page.addInitScript(() => { Object.assign(window, { rukenApp: Object.freeze({ kind: "computer", system: "mac", version: "0.0.9" }) }); });
+  await page.addInitScript(() => {
+    Object.assign(window, { rukenApp: Object.freeze({ kind: "computer", system: "mac", version: "0.0.9" }) });
+  });
   await openApp(page, "/feed");
   await expect(whole.getByRole("button", { name: app.openSite })).toBeVisible();
 });

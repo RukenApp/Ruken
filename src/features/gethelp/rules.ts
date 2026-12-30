@@ -4,7 +4,7 @@ import type { InboxWordsShape } from "../../lib/words/inbox/index.ts";
 import type { Own } from "../actions/actions.browser.ts";
 
 export const topics = ["wont_start", "save", "other"] as const;
-export type OfferedTopic = typeof topics[number];
+export type OfferedTopic = (typeof topics)[number];
 export const offered = (value: unknown) => topics.find(topic => topic === value);
 
 export function readWords(value: unknown) {
@@ -46,25 +46,62 @@ export type StudioRow = { id: string; at: string; player: string; game: string; 
  * What Ruken decided about something they reported or asked. It never says who or what it was about. A studio has no inbox of its own but this
  * one, so what was decided about its page is here too, and who joined its team (`name`). The page writes those as `title`.
  */
-export type StudioNotice = { id: string; at: string; kind: keyof MakerWordsShape["inbox"]["told"] | keyof InboxWordsShape["told"] | "joined"; fresh: boolean; name?: string; title?: string };
+export type StudioNotice = {
+  id: string;
+  at: string;
+  kind: keyof MakerWordsShape["inbox"]["told"] | keyof InboxWordsShape["told"] | "joined";
+  fresh: boolean;
+  name?: string;
+  title?: string;
+};
 /**
  * What a person at Ruken answered about an extra, an achievement or a language of theirs, and why it came back. It never says who answered.
  * `opens` is its screen under their game in Studio, such as `store/<id>`, or null when it isn't there any more.
  */
-export type ListingNews = { id: string; at: string; kind: "listing"; fresh: boolean; name: string; game: string; slug: string; opens: string | null; accepted: boolean; why: string | null };
-export type StudioPage = { notices: (StudioNotice | ListingNews)[]; rows: StudioRow[]; next: string | null; asOf: string; studio: string };
+export type ListingNews = {
+  id: string;
+  at: string;
+  kind: "listing";
+  fresh: boolean;
+  name: string;
+  game: string;
+  slug: string;
+  opens: string | null;
+  accepted: boolean;
+  why: string | null;
+};
+export type StudioPage = {
+  notices: (StudioNotice | ListingNews)[];
+  rows: StudioRow[];
+  next: string | null;
+  asOf: string;
+  studio: string;
+};
 export function studioCursor({ at, id }: Pick<StudioRow, "at" | "id">) {
-  return btoa(at + "|" + id).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
+  return btoa(at + "|" + id)
+    .replaceAll("+", "-")
+    .replaceAll("/", "_")
+    .replace(/=+$/, "");
 }
 
 export function readCursor(value: string) {
   if (value.length > 200 || !/^[\w-]+$/.test(value)) return null;
   try {
     const [at, id] = atob(value.replaceAll("-", "+").replaceAll("_", "/")).split("|");
-    if (!at || !id || !/^[a-z][a-z0-9]{23}$/.test(id) || !/^[0-9]{4}-/.test(at) ||
-      at.startsWith("0000") || new Date(at).toISOString() !== at || studioCursor({ at, id }) !== value) return null;
+    if (
+      !at ||
+      !id ||
+      !/^[a-z][a-z0-9]{23}$/.test(id) ||
+      !/^[0-9]{4}-/.test(at) ||
+      at.startsWith("0000") ||
+      new Date(at).toISOString() !== at ||
+      studioCursor({ at, id }) !== value
+    )
+      return null;
     return { at, id };
-  } catch { return null; }
+  } catch {
+    return null;
+  }
 }
 
 export function studioQuery(params: URLSearchParams) {
@@ -75,7 +112,7 @@ export function studioQuery(params: URLSearchParams) {
 }
 
 export const reasons = ["hateful", "scam", "spam", "other"] as const;
-export type HelpReportReason = typeof reasons[number];
+export type HelpReportReason = (typeof reasons)[number];
 const reasonOf = (input: unknown) => reasons.find(reason => reason === input);
 
 export function readReport(fields: Record<string, unknown>) {
@@ -91,7 +128,9 @@ export function readDecision(fields: Record<string, unknown>) {
   const { decision } = fields;
   if (decision === "leave" && Object.keys(fields).length === 1) return { decision, reason: undefined } as const;
   const reason = reasonOf(fields.reason);
-  return decision === "take_down" && reason && Object.keys(fields).length === 2 ? { decision, reason } as const : null;
+  return decision === "take_down" && reason && Object.keys(fields).length === 2
+    ? ({ decision, reason } as const)
+    : null;
 }
 
 export interface AnswerCase {

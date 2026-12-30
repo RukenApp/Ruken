@@ -5,7 +5,8 @@ import { awardGame } from "./award.server.ts";
 import type { PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async event => {
-  const game = await awardGame(event), { slug, name } = game;
+  const game = await awardGame(event),
+    { slug, name } = game;
   const page = { menu: false, slug, name, off: game.state === "taken_off" };
   try {
     return { ...page, awards: await withReasons(game, await makingAchievements(game).list()) };

@@ -26,5 +26,9 @@
 </div>
 
 <style>
-  .demo { display: grid; width: 100%; max-width: var(--card-width-upright); }
+  .demo {
+    display: grid;
+    width: 100%;
+    max-width: var(--card-width-upright);
+  }
 </style>

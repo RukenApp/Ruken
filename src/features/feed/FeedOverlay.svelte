@@ -12,8 +12,21 @@
   import type { TabWords } from "./FeedEnd.svelte";
   import ClipInfo from "./ClipInfo.svelte";
 
-  let { item, failed, volume, press, move, tabWords, removing, info: Info = ClipInfo }: {
-    info?: import("svelte").Component<{ item: FeedClip & { pending?: Pending }; press: (kind: string) => void; failed: boolean }>;
+  let {
+    item,
+    failed,
+    volume,
+    press,
+    move,
+    tabWords,
+    removing,
+    info: Info = ClipInfo,
+  }: {
+    info?: import("svelte").Component<{
+      item: FeedClip & { pending?: Pending };
+      press: (kind: string) => void;
+      failed: boolean;
+    }>;
     tabWords?: TabWords;
     removing?: boolean;
     item?: FeedClip & { pending?: Pending };
@@ -29,7 +42,11 @@
 
 {#if item}
   {#if item.senders && !failed}
-    <div data-senders role="img" aria-label={tabWords?.sentBy + " " + new Intl.ListFormat(words.locale).format(item.senders.map(s => s.name))}>
+    <div
+      data-senders
+      role="img"
+      aria-label={tabWords?.sentBy + " " + new Intl.ListFormat(words.locale).format(item.senders.map(s => s.name))}
+    >
       {#each item.senders as sender (sender)}
         <Face name={sender.name} src={sender.photo ?? undefined} />
       {/each}
@@ -40,9 +57,14 @@
   {#if !failed}
     <div class="actions">
       <ActionRail
-        remove={tabWords?.removeLabel && tabWords.remove ? {
-          label: tabWords.removeLabel, text: tabWords.remove, busy: !!removing, onclick: () => press("remove"),
-        } : undefined}
+        remove={tabWords?.removeLabel && tabWords.remove
+          ? {
+              label: tabWords.removeLabel,
+              text: tabWords.remove,
+              busy: !!removing,
+              onclick: () => press("remove"),
+            }
+          : undefined}
         pending={item.pending}
         on={{ like: item.marks.liked, save: item.marks.saved, repost: item.marks.reposted }}
         counts={{
@@ -61,30 +83,95 @@
   <IconButton overClip icon="up" label={w.previous} onclick={() => move(-1)} />
   {#if item && !failed}<IconButton overClip icon="down" label={w.nextClip} onclick={() => move(1)} />{/if}
 </div>
+
 <style>
-  [data-senders] { position: absolute; top: 24%; left: 22%; display: flex; pointer-events: none; }
-  [data-senders] :global(.face) { width: var(--sender-size, var(--face)); height: var(--sender-size, var(--face)); box-shadow: 0 0 0 var(--ring-width) var(--chalk); }
-  [data-senders] :global(.face + .face) { margin-left: calc(-1 * var(--space-2)); }
-  [data-senders] span { box-shadow: 0 0 0 var(--line) var(--chalk); position: absolute; right: calc(-1 * var(--space-2)); bottom: calc(-1 * var(--space-1)); display: grid; place-items: center; background: var(--done); color: var(--chalk); border-radius: var(--radius-round); padding: var(--space-1); }
+  [data-senders] {
+    position: absolute;
+    top: 24%;
+    left: 22%;
+    display: flex;
+    pointer-events: none;
+  }
+  [data-senders] :global(.face) {
+    width: var(--sender-size, var(--face));
+    height: var(--sender-size, var(--face));
+    box-shadow: 0 0 0 var(--ring-width) var(--chalk);
+  }
+  [data-senders] :global(.face + .face) {
+    margin-left: calc(-1 * var(--space-2));
+  }
+  [data-senders] span {
+    box-shadow: 0 0 0 var(--line) var(--chalk);
+    position: absolute;
+    right: calc(-1 * var(--space-2));
+    bottom: calc(-1 * var(--space-1));
+    display: grid;
+    place-items: center;
+    background: var(--done);
+    color: var(--chalk);
+    border-radius: var(--radius-round);
+    padding: var(--space-1);
+  }
   @media (max-width: 37.5rem) and (orientation: portrait) {
-    [data-senders] { top: 22%; left: 26%; --sender-size: var(--face-small); }
+    [data-senders] {
+      top: 22%;
+      left: 26%;
+      --sender-size: var(--face-small);
+    }
   }
   @media (max-height: 31.25rem) and (orientation: landscape) {
-    [data-senders] { top: 30%; left: 24%; --sender-size: var(--space-7); }
+    [data-senders] {
+      top: 30%;
+      left: 24%;
+      --sender-size: var(--space-7);
+    }
   }
-  :global([data-feed]:has(.toast)) [data-senders] { top: max(24%, calc(var(--toast-top) + var(--target-big) + var(--space-3))); }
-  @media (max-height: 31.25rem) and (orientation: landscape) {
-    :global([data-feed]:has(.toast)) [data-senders] { top: 30%; left: var(--feed-edge); }
+  :global([data-feed]:has(.toast)) [data-senders] {
+    top: max(24%, calc(var(--toast-top) + var(--target-big) + var(--space-3)));
   }
-  .caption { position: absolute; bottom: var(--feed-bottom); left: var(--feed-edge); right: var(--feed-clear); max-width: var(--feed-info); }
-  .actions { position: absolute; bottom: var(--feed-rail-bottom); right: var(--feed-rail-edge); }
-  .caption, .actions, .steps { pointer-events: auto; }
-  .steps { display: none; }
   @media (max-height: 31.25rem) and (orientation: landscape) {
-    .caption { width: min(var(--feed-side), 45%); max-width: calc(100% - var(--feed-side) - 2 * var(--feed-edge)); }
+    :global([data-feed]:has(.toast)) [data-senders] {
+      top: 30%;
+      left: var(--feed-edge);
+    }
+  }
+  .caption {
+    position: absolute;
+    bottom: var(--feed-bottom);
+    left: var(--feed-edge);
+    right: var(--feed-clear);
+    max-width: var(--feed-info);
+  }
+  .actions {
+    position: absolute;
+    bottom: var(--feed-rail-bottom);
+    right: var(--feed-rail-edge);
+  }
+  .caption,
+  .actions,
+  .steps {
+    pointer-events: auto;
+  }
+  .steps {
+    display: none;
+  }
+  @media (max-height: 31.25rem) and (orientation: landscape) {
+    .caption {
+      width: min(var(--feed-side), 45%);
+      max-width: calc(100% - var(--feed-side) - 2 * var(--feed-edge));
+    }
   }
   @media (min-width: 68.75rem) and (min-height: 37.5rem) {
-    .caption { width: min(var(--feed-info), 46%); }
-    .steps { display: grid; gap: var(--space-3); position: absolute; right: var(--feed-edge); top: 50%; transform: translateY(-50%); }
+    .caption {
+      width: min(var(--feed-info), 46%);
+    }
+    .steps {
+      display: grid;
+      gap: var(--space-3);
+      position: absolute;
+      right: var(--feed-edge);
+      top: 50%;
+      transform: translateY(-50%);
+    }
   }
 </style>

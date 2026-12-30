@@ -7,8 +7,13 @@
 
   let { data }: PageProps = $props();
   let trying = $state(false);
-  const { locale } = getWords(), w = pickMoneyWords(locale);
-  const title = $derived(data.statement ? w.statement.tab(moneyFormat(locale).monthYear(data.statement.month), data.statement.studio ?? w.statement.left) : w.title);
+  const { locale } = getWords(),
+    w = pickMoneyWords(locale);
+  const title = $derived(
+    data.statement
+      ? w.statement.tab(moneyFormat(locale).monthYear(data.statement.month), data.statement.studio ?? w.statement.left)
+      : w.title,
+  );
   async function retry() {
     trying = true;
     await invalidate("studio:money");

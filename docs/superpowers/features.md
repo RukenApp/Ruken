@@ -205,6 +205,7 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 - `tests/journeys/game-page.pw.ts` › `All reviews survives a late game route lookup`
 - `tests/journeys/game-page.pw.ts` › `a press while a direct game link puts its clip under the page still opens the next game`
 - `tests/journeys/game-page.pw.ts` › `All reviews pressed while a direct game link puts its clip under the page still leads back to the game`
+- `tests/journeys/game-page.pw.ts` › `a press just before a direct game link puts its clip under the page still leads back to the game`
 - `tests/journeys/game-page.pw.ts` › `browser Back from a direct game link reveals its clip`
 - `tests/journeys/age-check.pw.ts` › `18+ games return 404 to signed-out and teen viewers and run the age check once for adults`
 - `tests/journeys/feed.pw.ts` › `Back to Followed after Search still loads Fresh`
@@ -240,6 +241,8 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 ## Settings, deletion, and the CLI (slice 3)
 
 - Settings changes name, `@handle`, phone, password, language, and cookies: `tests/journeys/settings.pw.ts` › `Settings updates name, handle, phone with old-number notice, password, language, and cookies`
+- Animations, on or off for this device: `tests/journeys/moves.pw.ts` › `Animations in Settings turns every move off on this device, and on again`
+- One page follows another with a move: `tests/journeys/moves.pw.ts` › `a page moves in from the side it lies on, and one that asks for less motion stays still`
 - Sessions and CLI computers: `tests/journeys/devices-and-cli.pw.ts` › `Where you're signed in manages browser sessions and CLI computers approved through /me/link`
 - Delete my account, keeping it, and the purge: `tests/journeys/account-deletion.pw.ts` › `Delete my account starts the 14-day wait, a sign-in keeps the account, and the purge hands live games to Ruken`
 - `tests/journeys/settings-edits.pw.ts` › `every row of Settings opens its card, and Back returns to Settings`

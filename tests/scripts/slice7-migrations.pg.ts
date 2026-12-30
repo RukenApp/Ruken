@@ -17,22 +17,29 @@ const enums = ["PersonLimitKind", "PageSectionKind"];
 
 function audit(source: string) {
   const created = new Set<string>();
-  const statements = source.split(";").map(s => s.trim()).filter(Boolean);
+  const statements = source
+    .split(";")
+    .map(s => s.trim())
+    .filter(Boolean);
   expect(statements.shift()).toBe("SET LOCAL lock_timeout = '5s'");
   for (const statement of statements) {
-    expect(statement.replace(/ON (DELETE|UPDATE) (CASCADE|RESTRICT)/g, "")).not.toMatch(/\b(UPDATE|DELETE|INSERT|DROP|RENAME|ALTER\s+TYPE|ALTER\s+COLUMN)\b/i);
+    expect(statement.replace(/ON (DELETE|UPDATE) (CASCADE|RESTRICT)/g, "")).not.toMatch(
+      /\b(UPDATE|DELETE|INSERT|DROP|RENAME|ALTER\s+TYPE|ALTER\s+COLUMN)\b/i,
+    );
     const table = statement.match(/^CREATE TABLE "(\w+)"\s*\(/);
     if (table) created.add(table[1]!);
     else if (!/^CREATE TYPE "\w+" AS ENUM\s*\(/.test(statement)) {
-      const target = statement.match(/^ALTER TABLE "(\w+)" ADD CONSTRAINT /)
-        ?? statement.match(/^CREATE (?:UNIQUE )?INDEX "\w+" ON "(\w+)"\s*\(/);
+      const target =
+        statement.match(/^ALTER TABLE "(\w+)" ADD CONSTRAINT /) ??
+        statement.match(/^CREATE (?:UNIQUE )?INDEX "\w+" ON "(\w+)"\s*\(/);
       expect(target && created.has(target[1]!), statement).toBe(true);
     }
   }
 }
 
 async function fingerprint(exclude: string[] = []) {
-  const result = await db.query(`
+  const result = await db.query(
+    `
     SELECT tablename,
       (SELECT json_agg(c ORDER BY ordinal_position) FROM information_schema.columns c
        WHERE table_schema='public' AND table_name=tablename) AS columns,
@@ -40,14 +47,21 @@ async function fingerprint(exclude: string[] = []) {
        FROM pg_constraint WHERE conrelid=quote_ident(tablename)::regclass) AS constraints,
       (SELECT json_agg(indexdef ORDER BY indexname) FROM pg_indexes i
        WHERE i.schemaname='public' AND i.tablename=t.tablename) AS indexes
-    FROM pg_tables t WHERE schemaname='public' AND NOT (tablename=ANY($1)) ORDER BY tablename`, [exclude]);
+    FROM pg_tables t WHERE schemaname='public' AND NOT (tablename=ANY($1)) ORDER BY tablename`,
+    [exclude],
+  );
   for (const row of result.rows)
-    row.data = (await db.query(`SELECT md5(row_to_json(t)::text) AS hash FROM "${row.tablename}" t ORDER BY hash`)).rows;
+    row.data = (
+      await db.query(`SELECT md5(row_to_json(t)::text) AS hash FROM "${row.tablename}" t ORDER BY hash`)
+    ).rows;
   return result.rows;
 }
 
-const types = async () => (await db.query(`SELECT typname FROM pg_type
-  WHERE typnamespace='public'::regnamespace AND typtype='e' ORDER BY typname`)).rows.map(row => row.typname);
+const types = async () =>
+  (
+    await db.query(`SELECT typname FROM pg_type
+  WHERE typnamespace='public'::regnamespace AND typtype='e' ORDER BY typname`)
+  ).rows.map(row => row.typname);
 
 beforeAll(async () => {
   await admin.connect();
@@ -104,7 +118,6 @@ afterAll(async () => {
   await admin.end();
 });
 
-
 async function exercise() {
   const mute = `INSERT INTO "PersonLimit" VALUES ('sender','recipient','mute',now())`;
   await db.query(`
@@ -118,17 +131,23 @@ async function exercise() {
   expect((await db.query('SELECT * FROM "PageExtra"')).rows).toEqual([]);
   await db.query(`INSERT INTO "PageExtra" VALUES ('page','pages/banners/1234567890abcdef.jpg',NULL,now())`);
   expect((await db.query('SELECT * FROM "FriendSettings"')).rows[0]).toMatchObject({
-    showPlaying: true, showPlayed: true, showEarned: true,
+    showPlaying: true,
+    showPlayed: true,
+    showEarned: true,
   });
   await expect(db.query(mute)).rejects.toMatchObject({ constraint: "PersonLimit_pkey" });
   for (const [constraint, query] of Object.entries({
     PersonLimit_self_check: 'UPDATE "PersonLimit" SET "otherId"="userId"',
     PageExtra_bannerKey_check: `UPDATE "PageExtra" SET "bannerKey"='bad'`,
     PageExtra_sections_check: `UPDATE "PageExtra" SET sections='{games,games,games,games,games,games}'`,
-  })) await expect(db.query(query)).rejects.toMatchObject({ constraint });
+  }))
+    await expect(db.query(query)).rejects.toMatchObject({ constraint });
   for (const [id, key] of Object.entries({
-    sender: "PersonLimit_userId", recipient: "PersonLimit_otherId", state: "FriendSettings_userId",
-  })) await expect(db.query('DELETE FROM "User" WHERE id=$1', [id])).rejects.toMatchObject({ constraint: key + "_fkey" });
+    sender: "PersonLimit_userId",
+    recipient: "PersonLimit_otherId",
+    state: "FriendSettings_userId",
+  }))
+    await expect(db.query('DELETE FROM "User" WHERE id=$1', [id])).rejects.toMatchObject({ constraint: key + "_fkey" });
 }
 
 it("adds only new objects, refuses populated rollbacks, restores empty tables exactly and reapplies the Prisma schema", async () => {
@@ -154,12 +173,19 @@ it("adds only new objects, refuses populated rollbacks, restores empty tables ex
   expect(await types()).toEqual([...original, ...enums].sort());
   const forward = await fingerprint();
   expect(forward.map(row => row.tablename).sort()).toEqual([...before.map(row => row.tablename), ...tables].sort());
-  const indexes = await db.query(`SELECT indexname FROM pg_indexes
-    WHERE schemaname='public' AND tablename=ANY($1)`, [tables]);
-  expect(indexes.rows.map(row => row.indexname).sort()).toEqual([
-    ...tables.map(table => table + "_pkey"),
-    "PersonLimit_otherId_kind_idx", "PersonLimit_userId_kind_madeAt_idx", "PageExtra_bannerKey_key",
-  ].sort());
+  const indexes = await db.query(
+    `SELECT indexname FROM pg_indexes
+    WHERE schemaname='public' AND tablename=ANY($1)`,
+    [tables],
+  );
+  expect(indexes.rows.map(row => row.indexname).sort()).toEqual(
+    [
+      ...tables.map(table => table + "_pkey"),
+      "PersonLimit_otherId_kind_idx",
+      "PersonLimit_userId_kind_madeAt_idx",
+      "PageExtra_bannerKey_key",
+    ].sort(),
+  );
   await exercise();
   expect(await fingerprint(tables)).toEqual(before);
   for (const unit of units.toReversed()) {
@@ -179,7 +205,16 @@ it("adds only new objects, refuses populated rollbacks, restores empty tables ex
   expect(await fingerprint()).toEqual(forward);
   for (const folder of readdirSync(migrations).sort())
     if (/^\d/.test(folder) && folder > units.at(-1)!) await db.query(sql(folder));
-  execFileSync("pnpm", ["exec", "prisma", "migrate", "diff", "--from-config-datasource", "--to-schema", "prisma/schema", "--exit-code"], {
-    env: { PATH: process.env.PATH, HOME: process.env.HOME, DATABASE_URL: connectionString, DIRECT_DATABASE_URL: connectionString },
-  });
+  execFileSync(
+    "pnpm",
+    ["exec", "prisma", "migrate", "diff", "--from-config-datasource", "--to-schema", "prisma/schema", "--exit-code"],
+    {
+      env: {
+        PATH: process.env.PATH,
+        HOME: process.env.HOME,
+        DATABASE_URL: connectionString,
+        DIRECT_DATABASE_URL: connectionString,
+      },
+    },
+  );
 }, 60_000);

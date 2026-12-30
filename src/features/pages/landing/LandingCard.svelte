@@ -12,7 +12,9 @@
   <b>{card.label}</b>
   <h2>{card.title}</h2>
   <p>{card.intro}</p>
-  <ul>{#each card.points as point (point)}<li>{point}</li>{/each}</ul>
+  <ul>
+    {#each card.points as point (point)}<li>{point}</li>{/each}
+  </ul>
   {#if id === "makers"}
     <div class="rate">{rate === undefined ? w.selective : w.rate(rate)}</div>
   {/if}
@@ -28,7 +30,21 @@
 </section>
 
 <style>
-  section { display: flex; flex-direction: column; }
-  .links { display: flex; align-items: center; gap: var(--space-4); flex-wrap: wrap; margin-top: auto; }
-  .rate { background: var(--felt); padding: var(--space-4); border-radius: var(--radius-field); font: var(--weight-text) var(--title-sm)/var(--line-tight) var(--font-display); }
+  section {
+    display: flex;
+    flex-direction: column;
+  }
+  .links {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    flex-wrap: wrap;
+    margin-top: auto;
+  }
+  .rate {
+    background: var(--felt);
+    padding: var(--space-4);
+    border-radius: var(--radius-field);
+    font: var(--weight-text) var(--title-sm)/var(--line-tight) var(--font-display);
+  }
 </style>

@@ -27,13 +27,18 @@ import { createFakeTranslator, createOffTranslator, type Translator } from "./tr
 import { createOpenAiLooker } from "./openai.ts";
 import { POST_LOCK_SINCE } from "./post-lock.ts";
 
-export interface Place { city: string | null; country: string | null; regionCode?: string | null }
+export interface Place {
+  city: string | null;
+  country: string | null;
+  regionCode?: string | null;
+}
 
-const sink = createFakeTexter(), mailSink = createFakeMailer();
+const sink = createFakeTexter(),
+  mailSink = createFakeMailer();
 
 function placeOf(request: Request): Place {
   const cf = (request as Request & { cf?: Record<string, unknown> }).cf;
-  const field = (key: string) => typeof cf?.[key] === "string" && cf[key] !== "" ? cf[key] : null;
+  const field = (key: string) => (typeof cf?.[key] === "string" && cf[key] !== "" ? cf[key] : null);
   return { city: field("city"), country: field("country"), regionCode: field("regionCode") };
 }
 
@@ -62,18 +67,31 @@ export interface SendLimits {
 }
 
 const hour = 60 * 60_000;
-const standIns: SendLimits = { rules: [
-  { name: "hour", rule: { max: 60, windowMs: hour } },
-  { name: "day", rule: { max: 300, windowMs: 24 * hour } },
-] };
+const standIns: SendLimits = {
+  rules: [
+    { name: "hour", rule: { max: 60, windowMs: hour } },
+    { name: "day", rule: { max: 300, windowMs: 24 * hour } },
+  ],
+};
 
 async function sendLimits(worker: Env["PRIVATE"]): Promise<SendLimits> {
   if (!worker) return standIns;
   try {
     const answer = await worker.sendLimits();
-    if (Array.isArray(answer?.rules) && answer.rules.length && answer.rules.every(({ name, rule }) =>
-      typeof name === "string" && name && Number.isSafeInteger(rule.max) && rule.max > 0 &&
-      Number.isSafeInteger(rule.windowMs) && rule.windowMs > 0 && rule.windowMs <= RATE_LIMIT_ROWS_KEPT_MS))
+    if (
+      Array.isArray(answer?.rules) &&
+      answer.rules.length &&
+      answer.rules.every(
+        ({ name, rule }) =>
+          typeof name === "string" &&
+          name &&
+          Number.isSafeInteger(rule.max) &&
+          rule.max > 0 &&
+          Number.isSafeInteger(rule.windowMs) &&
+          rule.windowMs > 0 &&
+          rule.windowMs <= RATE_LIMIT_ROWS_KEPT_MS,
+      )
+    )
       return answer;
   } catch {
     // Older workers expose only the feed.
@@ -185,88 +203,182 @@ let workerClient: PrismaClient | undefined;
 
 function sharedClient(): PrismaClient {
   workerClient ??= createSharedClient(
-    () => connectRequest(
-      (platformEnv as Env).HYPERDRIVE.connectionString,
-      // The page may have been served by the other connections, so nothing else would say it.
-      (cause) => captureException(new Error("A database connection didn't open", { cause })),
-    ),
+    () =>
+      connectRequest(
+        (platformEnv as Env).HYPERDRIVE.connectionString,
+        // The page may have been served by the other connections, so nothing else would say it.
+        cause => captureException(new Error("A database connection didn't open", { cause })),
+      ),
     PrismaClient,
   );
   return workerClient;
 }
 
+/** Reads this Worker's own variables. One that isn't set is empty. */
+const textsIn =
+  (env: Env) =>
+  (name: { [K in keyof Env]-?: Env[K] extends string | undefined ? K : never }[keyof Env]): string =>
+    env[name] ?? "";
+
+/** The outside services as ruken.io uses them. One without a key is off. */
+function livePorts(env: Env, site: string) {
+  const text = textsIn(env),
+    services = { account: text("TWILIO_ACCOUNT_SERVICE"), news: text("TWILIO_NEWS_SERVICE") },
+    { ENCODER, OPENAI_API_KEY, ANTHROPIC_API_KEY } = env;
+  return {
+    encoder: ENCODER
+      ? {
+          stream: (key, look) => ENCODER.get(ENCODER.idFromName(key)).stream(key, look),
+          line: key => ENCODER.get(ENCODER.idFromName("fan-clips")).line(key),
+        }
+      : null,
+    github: {
+      appId: text("GITHUB_APP_ID"),
+      appSlug: text("GITHUB_APP_SLUG"),
+      clientId: text("GITHUB_APP_CLIENT_ID"),
+      clientSecret: text("GITHUB_APP_CLIENT_SECRET"),
+      privateKey: text("GITHUB_APP_PRIVATE_KEY"),
+    },
+    texter: watchedTexter(
+      createTwilioTexter({
+        accountSid: text("TWILIO_ACCOUNT_SID"),
+        apiKey: text("TWILIO_API_KEY"),
+        apiSecret: text("TWILIO_API_SECRET"),
+        services,
+        verifyService: text("TWILIO_VERIFY_SERVICE"),
+        allowlist: env.TEXT_ALLOWLIST,
+      }),
+      captureException,
+    ),
+    texts: { signingToken: text("TWILIO_AUTH_TOKEN"), services },
+    mailer: watchedMailer(
+      createResendMailer({
+        apiKey: text("RESEND_API_KEY"),
+        from: text("MAIL_FROM"),
+        allowlist: env.MAIL_ALLOWLIST,
+        // The hourly job calls at an address of its own, which leads nowhere.
+        site,
+      }),
+      captureException,
+    ),
+    lastText: () => null,
+    ai: { decisions: createOffDecisions(), writer: createOffWriter() },
+    pictures: createOffPictureChecker(),
+    links: createLocalLinkChecker(),
+    looker: OPENAI_API_KEY ? createOpenAiLooker({ key: OPENAI_API_KEY }) : createOffLooker(),
+    helper: ANTHROPIC_API_KEY ? createClaudeHelper({ key: ANTHROPIC_API_KEY }) : createOffHelper(),
+    translator: createOffTranslator(),
+  } satisfies Partial<AppRoot>;
+}
+
+/** The same for a preview: made-up services that call nobody. */
+function previewPorts() {
+  return {
+    encoder: null,
+    github: null,
+    texter: sink,
+    texts: {
+      signingToken: "ruken-synthetic-preview-texts-only",
+      services: { account: "preview-account", news: "preview-news" },
+    },
+    mailer: mailSink,
+    lastText: to => sink.last(to) ?? mailSink.last(to),
+    ai: { decisions: createFakeDecisions(), writer: createFakeWriter() },
+    pictures: createFakePictureChecker(),
+    links: createFakeLinkChecker(),
+    looker: createFakeLooker(),
+    helper: createFakeHelper(),
+    translator: createFakeTranslator(),
+  } satisfies Partial<AppRoot>;
+}
+
+/** The keys that are made from the Worker's one secret. Worked out only when read: few requests need any of them. */
+const keysFrom = (secret: string) => ({
+  staff: {
+    get sealKey() {
+      return staffSealKey(secret);
+    },
+  },
+  bans: {
+    get phoneKey() {
+      return bannedPhoneKey(secret);
+    },
+  },
+  looks: {
+    get saidKey() {
+      return lookKey(secret);
+    },
+    postLockSince: POST_LOCK_SINCE,
+  },
+});
+
+function opensAt({ RUKEN_OPENS_AT }: Env): Date | null {
+  const parsed = RUKEN_OPENS_AT ? new Date(RUKEN_OPENS_AT) : null;
+  return parsed && !Number.isNaN(parsed.getTime()) ? parsed : null;
+}
+
+/** Whether this Worker has a key for each service. A preview calls the first three at no time, whatever it has. */
+const usesOf = (env: Env, production: boolean): AppRoot["uses"] => ({
+  twilio: production && !!env.TWILIO_API_KEY,
+  resend: production && !!env.RESEND_API_KEY,
+  github: production && !!env.GITHUB_APP_PRIVATE_KEY,
+  sentry: !!env.SENTRY_DSN,
+  posthog: !!env.PUBLIC_POSTHOG_KEY,
+  didit: !!env.DIDIT_API_KEY,
+  coinflow: !!env.COINFLOW_API_KEY,
+});
+
 /** The running request's Root, and the database client its connection goes through. */
-export function rootOf(origin = "https://ruken.io", production = true): { root: AppRoot; client: () => PrismaClient; afterAnswer: (work: Promise<unknown>) => void } {
+export function rootOf(
+  origin = "https://ruken.io",
+  production = true,
+): { root: AppRoot; client: () => PrismaClient; afterAnswer: (work: Promise<unknown>) => void } {
   const env = platformEnv as Env | undefined;
   if (env?.HYPERDRIVE === undefined) throw new Error("The Worker has no HYPERDRIVE binding (wrangler.jsonc).");
   if (env.GAME_FILES === undefined) throw new Error("The Worker has no GAME_FILES binding (wrangler.jsonc).");
-  const binding = production && env.ENCODER;
-  const secret = env.BETTER_AUTH_SECRET || (production ? "" : "ruken-synthetic-preview-accounts-only");
-  const services = { account: env.TWILIO_ACCOUNT_SERVICE ?? "", news: env.TWILIO_NEWS_SERVICE ?? "" };
-  const parsed = env.RUKEN_OPENS_AT ? new Date(env.RUKEN_OPENS_AT) : null;
+  const text = textsIn(env),
+    secret = env.BETTER_AUTH_SECRET || (production ? "" : "ruken-synthetic-preview-accounts-only"),
+    siteOrigin = env.SITE_ORIGIN || origin;
   return {
     client: sharedClient,
     afterAnswer: waitUntil,
     root: {
-      encoder: binding ? {
-        stream: (key, look) => binding.get(binding.idFromName(key)).stream(key, look),
-        line: key => binding.get(binding.idFromName("fan-clips")).line(key),
-      } : null,
-      opensAt: parsed && !Number.isNaN(parsed.getTime()) ? parsed : null,
+      ...(production ? livePorts(env, siteOrigin) : previewPorts()),
+      ...keysFrom(secret),
+      opensAt: opensAt(env),
       inviteOnly: env.INVITE_ONLY === "yes",
-      auth: {
-        production, baseURL: env.BETTER_AUTH_URL || origin, secret,
-      },
-      github: production ? {
-        appId: env.GITHUB_APP_ID ?? "", appSlug: env.GITHUB_APP_SLUG ?? "",
-        clientId: env.GITHUB_APP_CLIENT_ID ?? "", clientSecret: env.GITHUB_APP_CLIENT_SECRET ?? "",
-        privateKey: env.GITHUB_APP_PRIVATE_KEY ?? "",
-      } : null,
-      texter: production ? watchedTexter(createTwilioTexter({
-        accountSid: env.TWILIO_ACCOUNT_SID ?? "", apiKey: env.TWILIO_API_KEY ?? "", apiSecret: env.TWILIO_API_SECRET ?? "",
-        services,
-        verifyService: env.TWILIO_VERIFY_SERVICE ?? "", allowlist: env.TEXT_ALLOWLIST,
-      }), captureException) : sink,
-      texts: production ? { signingToken: env.TWILIO_AUTH_TOKEN ?? "", services }
-        : { signingToken: "ruken-synthetic-preview-texts-only", services: { account: "preview-account", news: "preview-news" } },
-      mailer: production ? watchedMailer(createResendMailer({
-        apiKey: env.RESEND_API_KEY ?? "", from: env.MAIL_FROM ?? "", allowlist: env.MAIL_ALLOWLIST,
-        // The hourly job calls at an address of its own, which leads nowhere.
-        site: env.SITE_ORIGIN || origin,
-      }), captureException) : mailSink,
+      auth: { production, baseURL: env.BETTER_AUTH_URL || origin, secret },
       language: "en",
-      lastText: production ? () => null : to => sink.last(to) ?? mailSink.last(to),
       placeOf,
-      runInBackground: (task) => waitUntil(task()),
-      ageCheck: { apiKey: env.DIDIT_API_KEY ?? "", workflowId: env.DIDIT_WORKFLOW_ID ?? "", webhookSecret: env.DIDIT_WEBHOOK_SECRET ?? "" },
-      payments: { apiKey: env.COINFLOW_API_KEY ?? "", merchantId: env.COINFLOW_MERCHANT_ID ?? "", webhookSecret: env.COINFLOW_WEBHOOK_SECRET ?? "", environment: env.COINFLOW_ENV ?? "" },
-      play: { passSecret: env.PLAY_PASS_SECRET ?? "", gameAddressPattern: env.GAME_ADDRESS_PATTERN ?? "", siteOrigin: env.SITE_ORIGIN || origin, pathHost: env.PATH_HOST ?? "" },
-      uses: {
-        twilio: production && !!env.TWILIO_API_KEY, resend: production && !!env.RESEND_API_KEY, github: production && !!env.GITHUB_APP_PRIVATE_KEY,
-        sentry: !!env.SENTRY_DSN, posthog: !!env.PUBLIC_POSTHOG_KEY, didit: !!env.DIDIT_API_KEY, coinflow: !!env.COINFLOW_API_KEY,
+      runInBackground: task => waitUntil(task()),
+      ageCheck: {
+        apiKey: text("DIDIT_API_KEY"),
+        workflowId: text("DIDIT_WORKFLOW_ID"),
+        webhookSecret: text("DIDIT_WEBHOOK_SECRET"),
       },
+      payments: {
+        apiKey: text("COINFLOW_API_KEY"),
+        merchantId: text("COINFLOW_MERCHANT_ID"),
+        webhookSecret: text("COINFLOW_WEBHOOK_SECRET"),
+        environment: text("COINFLOW_ENV"),
+      },
+      play: {
+        passSecret: text("PLAY_PASS_SECRET"),
+        gameAddressPattern: text("GAME_ADDRESS_PATTERN"),
+        siteOrigin,
+        pathHost: text("PATH_HOST"),
+      },
+      uses: usesOf(env, production),
       jobs: { secret: env.JOBS_SECRET },
       parentAsks: { limits: env.PARENT_ASK_LIMITS },
-      ai: production
-        ? { decisions: createOffDecisions(), writer: createOffWriter() }
-        : { decisions: createFakeDecisions(), writer: createFakeWriter() },
-      pictures: production ? createOffPictureChecker() : createFakePictureChecker(),
-      links: production ? createLocalLinkChecker() : createFakeLinkChecker(),
-      looker: production ? env.OPENAI_API_KEY ? createOpenAiLooker({ key: env.OPENAI_API_KEY }) : createOffLooker() : createFakeLooker(),
-      helper: production ? env.ANTHROPIC_API_KEY ? createClaudeHelper({ key: env.ANTHROPIC_API_KEY }) : createOffHelper() : createFakeHelper(),
-      translator: production ? createOffTranslator() : createFakeTranslator(),
-      // Worked out only when read: few requests need any of them.
-      staff: { get sealKey() { return staffSealKey(secret); } },
-      bans: { get phoneKey() { return bannedPhoneKey(secret); } },
-      looks: { get saidKey() { return lookKey(secret); }, postLockSince: POST_LOCK_SINCE },
       files: r2FileStore(env.GAME_FILES),
-      feedPublic: env.FEED_PUBLIC ?? "",
+      feedPublic: text("FEED_PUBLIC"),
       sendLimits: () => sendLimits(env.PRIVATE),
       privateFeed: () => env.PRIVATE?.feed ?? null,
       askDatabase: async () => {
         await prisma().$queryRaw`SELECT 1`;
       },
-      services: { sentryDsn: env.SENTRY_DSN ?? "", posthogKey: env.PUBLIC_POSTHOG_KEY ?? "" },
+      services: { sentryDsn: text("SENTRY_DSN"), posthogKey: text("PUBLIC_POSTHOG_KEY") },
     },
   };
 }

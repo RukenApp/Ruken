@@ -6,7 +6,8 @@ import { waitForState } from "../../support/wait.ts";
 
 const game = "/g/test-store-frog";
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
-const extra = (page: Page, name: string) => page.locator('[data-store="page"]').getByRole("article", { name, exact: true });
+const extra = (page: Page, name: string) =>
+  page.locator('[data-store="page"]').getByRole("article", { name, exact: true });
 
 test("a game's extras and season pass show with their prices", async ({ page }) => {
   await plugInPad(page);
@@ -40,7 +41,8 @@ test("a game's extras and season pass show with their prices", async ({ page }) 
   await page.keyboard.press("Enter");
   await waitForState(store, "ready");
   const pass = button(page, "Buy Season 2 pass · $4.99");
-  for (let i = 0; i < 12 && !await pass.evaluate(one => one === document.activeElement); i++) await page.keyboard.press(tabKey(page));
+  for (let i = 0; i < 12 && !(await pass.evaluate(one => one === document.activeElement)); i++)
+    await page.keyboard.press(tabKey(page));
   await expect(pass).toBeFocused();
   await page.keyboard.press("Escape");
   await waitForState(tile, "ready");

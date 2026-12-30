@@ -1,8 +1,24 @@
 import type { Choices } from "../shell/consent.ts";
 import type { TeamRole } from "./teams.ts";
 
-export const sections = ["name", "phone", "email", "password", "devices", "membership", "cookies", "language", "delete", "feed", "video", "people", "friends", "texts", "emails"] as const;
-export type Section = typeof sections[number];
+export const sections = [
+  "name",
+  "phone",
+  "email",
+  "password",
+  "devices",
+  "membership",
+  "cookies",
+  "language",
+  "delete",
+  "feed",
+  "video",
+  "people",
+  "friends",
+  "texts",
+  "emails",
+] as const;
+export type Section = (typeof sections)[number];
 export type Device = "phone" | "tablet" | "computer";
 export interface Devices {
   sessions: { id: string; current: boolean; device: Device; place: string; when: Date }[];
@@ -45,9 +61,11 @@ export interface ComputerAsk {
 
 export async function change(step: string, values: Record<string, string> = {}, signal?: AbortSignal) {
   const response = await fetch("/api/accounts/settings", {
-    method: "POST", headers: { "content-type": "application/json" }, signal,
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    signal,
     body: JSON.stringify({ step, ...values }),
   });
   if (!response.ok) throw new Error("Settings unavailable");
-  return await response.json() as { outcome: string; proof?: string; suggestions?: string[] };
+  return (await response.json()) as { outcome: string; proof?: string; suggestions?: string[] };
 }

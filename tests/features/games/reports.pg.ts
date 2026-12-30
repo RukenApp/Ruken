@@ -36,7 +36,7 @@ async function newGame() {
   const makerUserId = await createUser(db());
   return db().game.create({
     data: {
-      publicId: "reported" + String.fromCharCode(97 + Math.floor(made / 26), 97 + made % 26),
+      publicId: "reported" + String.fromCharCode(97 + Math.floor(made / 26), 97 + (made % 26)),
       slug: `reported-${String(made)}`,
       makerUserId,
       name: `Game ${String(made)}`,
@@ -81,7 +81,9 @@ describe("reports", () => {
     expect(await reports.save({ userId: game.makerUserId }, game, { reason: "broken", note: null })).toBe("own");
     // Nor can someone on the team of the studio that made it.
     const teams = [{ id: game.makerUserId, name: "Fern", handle: "fern", role: "numbers" as const, working: false }];
-    expect(await reports.save({ userId: await createUser(db()), teams }, game, { reason: "broken", note: null })).toBe("own");
+    expect(await reports.save({ userId: await createUser(db()), teams }, game, { reason: "broken", note: null })).toBe(
+      "own",
+    );
     expect(await db().gameReport.count({ where: { gameId: game.id } })).toBe(0);
   });
 
@@ -112,7 +114,7 @@ describe("reports", () => {
     await reports.save({ userId: b }, twice, { reason: "gambling", note: null });
     await reports.save({ userId: c }, twice, { reason: "ads", note: "Ads every level." });
     const listed = await reports.forReview();
-    expect(listed.map((one) => [one.game, one.count])).toEqual([
+    expect(listed.map(one => [one.game, one.count])).toEqual([
       [twice.slug, 2],
       [once.slug, 1],
     ]);
@@ -155,31 +157,35 @@ describe("reports", () => {
   it("refuses an unknown reason in the table too", async () => {
     const player = await createUser(db());
     const game = await newGame();
-    await expect(Promise.resolve(
-      db().$executeRaw`INSERT INTO "GameReport" (id, "userId", "gameId", reason, "madeAt", "changedAt")
+    await expect(
+      Promise.resolve(
+        db().$executeRaw`INSERT INTO "GameReport" (id, "userId", "gameId", reason, "madeAt", "changedAt")
         VALUES ('x-reason', ${player}, ${game.id}, 'boring', now(), now())`,
-    )).rejects.toThrow();
+      ),
+    ).rejects.toThrow();
   });
 
   it("keeps a note to 500 characters in the table too", async () => {
     const player = await createUser(db());
     const game = await newGame();
-    await expect(Promise.resolve(
-      db().gameReport.create({
-        data: {
-          userId: player,
-          gameId: game.id,
-          reason: "other",
-          note: "x".repeat(501),
-          madeAt: new Date(),
-          changedAt: new Date(),
-        },
-      }),
-    )).rejects.toThrow();
+    await expect(
+      Promise.resolve(
+        db().gameReport.create({
+          data: {
+            userId: player,
+            gameId: game.id,
+            reason: "other",
+            note: "x".repeat(501),
+            madeAt: new Date(),
+            changedAt: new Date(),
+          },
+        }),
+      ),
+    ).rejects.toThrow();
   });
 
   it("uses limits of an hour and a day, each within the time counters are kept", () => {
-    expect(REPORT_LIMITS.rules.map((one) => one.name)).toEqual(["hour", "day"]);
+    expect(REPORT_LIMITS.rules.map(one => one.name)).toEqual(["hour", "day"]);
   });
 });
 
@@ -188,19 +194,45 @@ it("the report endpoint reads and withdraws only this player's report without sp
   const { databasePerRequest } = await import("../../../src/lib/server/db.ts");
   const game = await newGame();
   const now = new Date();
-  await db().gamePull.create({ data: { id: game.slug, gameId: game.id, commitSha: "a".repeat(40),
-    fileCount: 1, totalBytes: 1, connectHosts: [], pulledAt: now } });
-  await db().game.update({ where: { id: game.id }, data: { state: "live", livePullId: game.slug, ageRating: "age_7",
-    oneLine: "Play a game.", repoFullName: "games/test", playsOn: "computer_only" } });
-  const player = await createUser(db()), other = await createUser(db());
+  await db().gamePull.create({
+    data: {
+      id: game.slug,
+      gameId: game.id,
+      commitSha: "a".repeat(40),
+      fileCount: 1,
+      totalBytes: 1,
+      connectHosts: [],
+      pulledAt: now,
+    },
+  });
+  await db().game.update({
+    where: { id: game.id },
+    data: {
+      state: "live",
+      livePullId: game.slug,
+      ageRating: "age_7",
+      oneLine: "Play a game.",
+      repoFullName: "games/test",
+      playsOn: "computer_only",
+    },
+  });
+  const player = await createUser(db()),
+    other = await createUser(db());
   await reports.save({ userId: player }, game, { reason: "ads", note: "Mine" });
   await reports.save({ userId: other }, game, { reason: "broken", note: "Theirs" });
   const url = new URL("https://example.test");
   const request = new Request(url, { headers: { origin: url.origin } });
-  const run = (handler: typeof GET, userId = player) => databasePerRequest(db, () => {})({
-    event: {} as never, resolve: async () => handler({ request, url, params: { slug: game.slug },
-      locals: { viewer: { userId, ageBand: "adult" } } } as never),
-  });
+  const run = (handler: typeof GET, userId = player) =>
+    databasePerRequest(db, () => {})({
+      event: {} as never,
+      resolve: async () =>
+        handler({
+          request,
+          url,
+          params: { slug: game.slug },
+          locals: { viewer: { userId, ageBand: "adult" } },
+        } as never),
+    });
   const limits = () => db().rateLimit.findMany({ orderBy: { key: "asc" } });
   const before = await limits();
   expect((await run(GET, game.makerUserId)).status).toBe(403);

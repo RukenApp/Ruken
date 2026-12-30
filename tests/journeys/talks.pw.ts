@@ -10,15 +10,28 @@ const thread = list + "/seedtalkorbitjumps000000";
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const box = (page: Page) => page.locator("[data-reply-box]");
 
-test("a player starts a talk, replies, replies to a reply, likes one, and deletes their own", async ({ page }, info) => {
+test("a player starts a talk, replies, replies to a reply, likes one, and deletes their own", async ({
+  page,
+}, info) => {
   const { db, id } = await player(page, info, "681");
   try {
     const startedAt = new Date(Date.now() - 60000);
     const play = { gameId: "seed-game-orbit", pullId: "seed-pull-orbit", userId: id };
     const passId = id.replaceAll("-", "").slice(0, 22);
-    await db.playPass.create({ data: { ...play, id: passId, madeAt: startedAt, expiresAt: new Date(Date.now() + 60000) } });
-    await db.playSession.create({ data: { ...play, passId, id: passId, basis: "member", startedAt,
-      tokenHash: id.replaceAll("-", "").repeat(2), beats: { create: { attentive: true, receivedAt: new Date() } } } });
+    await db.playPass.create({
+      data: { ...play, id: passId, madeAt: startedAt, expiresAt: new Date(Date.now() + 60000) },
+    });
+    await db.playSession.create({
+      data: {
+        ...play,
+        passId,
+        id: passId,
+        basis: "member",
+        startedAt,
+        tokenHash: id.replaceAll("-", "").repeat(2),
+        beats: { create: { attentive: true, receivedAt: new Date() } },
+      },
+    });
     await openApp(page, game);
     await waitForState(page.locator("[data-talks-tile]"), "ready");
     await button(page, "Start a talk").press("Enter");
@@ -96,8 +109,15 @@ test("a player reports a reply and a talk with the reasons for a post", async ({
   try {
     await openApp(page, thread);
     await waitForState(box(page), "cant-yet");
-    for (const [selector, reason] of [["article", "It's mean or hateful"], ["header", "It shares someone's private info"]] as const) {
-      await page.locator("[data-talk-thread] " + selector).first().getByRole("button", { name: "Report" }).click();
+    for (const [selector, reason] of [
+      ["article", "It's mean or hateful"],
+      ["header", "It shares someone's private info"],
+    ] as const) {
+      await page
+        .locator("[data-talk-thread] " + selector)
+        .first()
+        .getByRole("button", { name: "Report" })
+        .click();
       const panel = page.locator("[data-post-report]");
       await waitForState(panel, "rest");
       await page.getByRole("radio", { name: reason }).click();
@@ -140,10 +160,18 @@ test("missing and taken-down talks give non-writers the same uncached 404", asyn
   const account = await player(page, info, "684");
   try {
     const now = new Date();
-    const hidden = await account.db.talk.create({ data: {
-      gameId: "seed-game-orbit", userId: account.id, title: "Removed talk", madeAt: now, changedAt: now,
-      hiddenAt: now, hiddenReason: "other", hiddenById: account.id,
-    } });
+    const hidden = await account.db.talk.create({
+      data: {
+        gameId: "seed-game-orbit",
+        userId: account.id,
+        title: "Removed talk",
+        madeAt: now,
+        changedAt: now,
+        hiddenAt: now,
+        hiddenReason: "other",
+        hiddenById: account.id,
+      },
+    });
     // The isolated request fixture has none of the writer's cookies.
     for (const id of ["missingorbit000000000000", hidden.id]) {
       const response = await request.get(list + "/" + id);

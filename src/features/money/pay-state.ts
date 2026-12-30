@@ -5,7 +5,22 @@ import { rulesFor } from "./rules.ts";
 
 /** In the order they are asked: the first that fits is the answer. */
 export const PAY_STATES = [
-  "off", "suspended", "in-flight", "owes", "nothing", "under-18", "no-way", "bank-no", "confirm", "checking", "check-no", "tax", "next-time", "small", "pay-no", "ready",
+  "off",
+  "suspended",
+  "in-flight",
+  "owes",
+  "nothing",
+  "under-18",
+  "no-way",
+  "bank-no",
+  "confirm",
+  "checking",
+  "check-no",
+  "tax",
+  "next-time",
+  "small",
+  "pay-no",
+  "ready",
 ] as const;
 export type PayState = (typeof PAY_STATES)[number];
 
@@ -17,16 +32,24 @@ export interface SavedWay {
   confirmedAt: Date | null;
 }
 
-const newest = <T extends SavedWay>(ways: readonly T[]) => ways.toSorted((a, b) => b.addedAt.getTime() - a.addedAt.getTime())[0] ?? null;
+const newest = <T extends SavedWay>(ways: readonly T[]) =>
+  ways.toSorted((a, b) => b.addedAt.getTime() - a.addedAt.getTime())[0] ?? null;
 
 /** The way a month's payday uses: the newest one saved before the 10th began. */
-export const wayFor = <T extends SavedWay>(ways: readonly T[], month: Month): T | null => newest(ways.filter(({ addedAt }) => addedAt < waysFixedAt(month)));
+export const wayFor = <T extends SavedWay>(ways: readonly T[], month: Month): T | null =>
+  newest(ways.filter(({ addedAt }) => addedAt < waysFixedAt(month)));
 
 /** Staff asked whether it is theirs, and they haven't said yes since. */
-export const unconfirmed = ({ confirmAskedAt, confirmedAt }: Pick<SavedWay, "confirmAskedAt" | "confirmedAt">) => !!confirmAskedAt && !(confirmedAt && confirmedAt >= confirmAskedAt);
+export const unconfirmed = ({ confirmAskedAt, confirmedAt }: Pick<SavedWay, "confirmAskedAt" | "confirmedAt">) =>
+  !!confirmAskedAt && !(confirmedAt && confirmedAt >= confirmAskedAt);
 
 /** The newest way, when it is a wallet that its owner can still be asked about: on their page they can say yes only to the newest one, and only while nothing else is wrong with it. Null when they were asked about it before. */
-export function asksAbout<T extends SavedWay & { kind: "bank" | "usdc" }>({ ways, under18, onHold, leaving }: Pick<Payee, "under18" | "onHold" | "leaving"> & { ways: readonly T[] }): T | null {
+export function asksAbout<T extends SavedWay & { kind: "bank" | "usdc" }>({
+  ways,
+  under18,
+  onHold,
+  leaving,
+}: Pick<Payee, "under18" | "onHold" | "leaving"> & { ways: readonly T[] }): T | null {
   const way = newest(ways);
   return way?.kind === "usdc" && !way.refusedAt && !way.confirmAskedAt && !under18 && !onHold && !leaving ? way : null;
 }
@@ -87,11 +110,24 @@ export const isListed = (state: PayState) => state === "ready" || state === "pay
  * What still stands in the way of a pay, were there one: the same rule, for the pages where a person puts it right. At `list` it asks
  * about that month's payday, and at `send` about the newest way whenever it was saved.
  */
-export const wayState = (one: Pick<Payee, "under18" | "ways" | "check" | "tax">, month: Month, at: "list" | "send" = "send") =>
-  payState({ ...one, off: false, onHold: false, inFlight: false, owedCents: 1n, leaving: true, refusedTwice: false }, month, at);
+export const wayState = (
+  one: Pick<Payee, "under18" | "ways" | "check" | "tax">,
+  month: Month,
+  at: "list" | "send" = "send",
+) =>
+  payState(
+    { ...one, off: false, onHold: false, inFlight: false, owedCents: 1n, leaving: true, refusedTwice: false },
+    month,
+    at,
+  );
 
 /** The newest bank or the newest wallet. `refused` is one that a pay couldn't get to. */
-export interface PlaceToPay { way: string; kind: "bank" | "usdc"; last4: string; refused: boolean }
+export interface PlaceToPay {
+  way: string;
+  kind: "bank" | "usdc";
+  last4: string;
+  refused: boolean;
+}
 /** A payday, and the bank or wallet it goes to. */
 export type SetPay = Pick<PlaceToPay, "kind" | "last4"> & { day: Day };
 
@@ -117,7 +153,7 @@ export interface PayPage {
   /** Their next pay, or null while no day can be promised, as on Money. */
   next: (SetPay & { cents: number }) | null;
   /** Between the 10th and payday: that payday is made with the way it was fixed with, and a change now starts on `from`. */
-  set: SetPay & { from: Day } | null;
+  set: (SetPay & { from: Day }) | null;
   /** The whole wallet, only while staff ask its owner whether it is theirs. */
   ask: { way: string; address: string; /** It is the only one they ever saved. */ first: boolean } | null;
 }

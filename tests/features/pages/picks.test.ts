@@ -5,21 +5,36 @@ import { TestClock } from "../../support/test-clock.ts";
 
 const wide = { poster: "/media/poster.jpg", files: [{ size: 360, url: "/media/360.mp4" }] };
 const game = (slug: string): ShownGame => ({
-  id: slug, key: slug, slug, name: "Game " + slug, oneLine: "About " + slug + ".", upright: null, wide,
+  id: slug,
+  key: slug,
+  slug,
+  name: "Game " + slug,
+  oneLine: "About " + slug + ".",
+  upright: null,
+  wide,
   maker: { handle: "owl", name: "Night Owl", photo: null, listed: true, following: false, mine: false },
 });
 
 /** Home's reads, answering only for the games named in `out`. */
 function deps(out: string[], extra: Partial<HomePickDeps> = {}) {
-  const asked: string[][] = [], lines: string[] = [];
+  const asked: string[][] = [],
+    lines: string[] = [];
   return {
-    asked, lines,
+    asked,
+    lines,
     deps: {
       clock: new TestClock("2026-12-24T18:00:00Z"),
-      picks: [{ from: "2026-12-22", slug: "first" }, { from: "2026-12-24", slug: "second" }, { from: "2026-12-26", slug: "third" }],
-      shown: async (slugs) => { asked.push([...slugs]); return slugs.filter((slug) => out.includes(slug)).map(game); },
+      picks: [
+        { from: "2026-12-22", slug: "first" },
+        { from: "2026-12-24", slug: "second" },
+        { from: "2026-12-26", slug: "third" },
+      ],
+      shown: async slugs => {
+        asked.push([...slugs]);
+        return slugs.filter(slug => out.includes(slug)).map(game);
+      },
       glanceOf: async () => ({ controls: ["gamepad", "touch"], pictures: [{ src: "/media/a.jpg", alt: "A jump" }] }),
-      log: (line) => lines.push(line),
+      log: line => lines.push(line),
       ...extra,
     } satisfies HomePickDeps,
   };
@@ -46,10 +61,20 @@ it("picks the last row whose day has come in Ruken's own time zone, and says tod
 
 it("gives Home the game's name, line, maker, wide clip, what it plays with and its pictures", async () => {
   expect(await homePick(deps(all).deps)).toEqual({
-    slug: "second", name: "Game second", line: "About second.", maker: "Night Owl", clip: wide, today: true,
-    controls: ["gamepad", "touch"], stills: [{ src: "/media/a.jpg", alt: "A jump" }],
+    slug: "second",
+    name: "Game second",
+    line: "About second.",
+    maker: "Night Owl",
+    clip: wide,
+    today: true,
+    controls: ["gamepad", "touch"],
+    stills: [{ src: "/media/a.jpg", alt: "A jump" }],
   });
-  expect(await homePick(deps(all, { glanceOf: async () => null }).deps)).toMatchObject({ slug: "second", controls: [], stills: [] });
+  expect(await homePick(deps(all, { glanceOf: async () => null }).deps)).toMatchObject({
+    slug: "second",
+    controls: [],
+    stills: [],
+  });
 });
 
 it("goes back a row when a game can't be shown, up to five, and that one was not picked today", async () => {
@@ -68,7 +93,9 @@ it("shows no game, and writes nothing, when none can be shown", async () => {
 });
 
 it("shows no game and writes one line when either read fails", async () => {
-  const fail = async () => { throw new Error("the database is down"); };
+  const fail = async () => {
+    throw new Error("the database is down");
+  };
   for (const extra of [{ shown: fail }, { glanceOf: fail }]) {
     const failed = deps(all, extra);
     expect(await homePick(failed.deps)).toBeNull();
@@ -79,10 +106,17 @@ it("shows no game and writes one line when either read fails", async () => {
 
 it("stops waiting after 800 ms, and never leaves a timer behind", async () => {
   let run!: () => void;
-  const waits: number[] = [], cleared: unknown[] = [];
+  const waits: number[] = [],
+    cleared: unknown[] = [];
   const timer = {
-    setTimeout: (then: () => void, ms: number) => { run = then; waits.push(ms); return "timer"; },
-    clearTimeout: (id: unknown) => { cleared.push(id); },
+    setTimeout: (then: () => void, ms: number) => {
+      run = then;
+      waits.push(ms);
+      return "timer";
+    },
+    clearTimeout: (id: unknown) => {
+      cleared.push(id);
+    },
   };
   const slow = deps(all, { timer, shown: () => new Promise(() => {}) });
   const answer = homePick(slow.deps);

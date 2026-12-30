@@ -3,7 +3,8 @@
 export function clearFocus(page: HTMLElement): () => void {
   const clear = ({ target }: FocusEvent) => {
     const { way, pad } = document.documentElement.dataset;
-    if ((way !== "pointer" || pad === "on") && target instanceof Element && target.matches(":focus-visible")) target.scrollIntoView({ block: "nearest" });
+    if ((way !== "pointer" || pad === "on") && target instanceof Element && target.matches(":focus-visible"))
+      target.scrollIntoView({ block: "nearest" });
   };
   page.addEventListener("focusin", clear);
   return () => page.removeEventListener("focusin", clear);

@@ -1,6 +1,7 @@
-import { error, redirect } from "@sveltejs/kit";
+import { redirect } from "@sveltejs/kit";
 import { owned } from "../../studio.server.ts";
 import type { Actions, PageServerLoad } from "./$types";
+import { needsFromHere } from "../../../../lib/server/from-here.ts";
 
 export const load: PageServerLoad = async event => {
   const { game } = await owned(event, event.params.game);
@@ -9,7 +10,7 @@ export const load: PageServerLoad = async event => {
 
 export const actions: Actions = {
   default: async event => {
-    if (event.request.headers.get("origin") !== event.url.origin) error(403);
+    needsFromHere(event);
     const { games, userId } = await owned(event, event.params.game);
     await games.recordAgreement(userId);
     redirect(303, "/make/" + event.params.game + "/check");

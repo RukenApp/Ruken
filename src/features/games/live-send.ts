@@ -1,6 +1,15 @@
-export function liveSendOf(game: { hasPending: boolean; sentBackLast: boolean; pullProblem: string | null;
-  toFix: readonly { part: string }[] }) {
-  if (game.hasPending || !game.sentBackLast || game.pullProblem !== null || game.toFix.some(fix => fix.part === "files"))
+export function liveSendOf(game: {
+  hasPending: boolean;
+  sentBackLast: boolean;
+  pullProblem: string | null;
+  toFix: readonly { part: string }[];
+}) {
+  if (
+    game.hasPending ||
+    !game.sentBackLast ||
+    game.pullProblem !== null ||
+    game.toFix.some(fix => fix.part === "files")
+  )
     return "new_version";
   return game.toFix.length ? "none" : "again";
 }

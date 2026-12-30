@@ -23,7 +23,7 @@ export function append<T extends { id: string; key?: string }>(
   const added: ListedItem<T>[] = [];
   let lastId = list.items.at(-1)?.id;
   const firstId = lastId ?? page.clips[0]?.id;
-  const hasOtherId = counts.size > 1 || page.clips.some((item) => item.id !== firstId);
+  const hasOtherId = counts.size > 1 || page.clips.some(item => item.id !== firstId);
   for (const item of page.clips) {
     if (item.key !== undefined) {
       if (seenKeys.has(item.key)) continue;

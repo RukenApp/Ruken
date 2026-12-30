@@ -10,20 +10,35 @@ type Studio = Awaited<ReturnType<typeof studio>>;
 type Game = Awaited<ReturnType<typeof completeGame>>;
 
 /** A person at Ruken let the game in long ago, so what waits now is a change to it. */
-const letInBefore = ({ db }: Studio, { pull }: Game) => db.gameReview.create({ data: { gameId: pull.gameId, pullId: pull.id,
-  staffUserId: "seed-staff-one", decision: "accepted", decidedAt: new Date("2000-01-07") } });
+const letInBefore = ({ db }: Studio, { pull }: Game) =>
+  db.gameReview.create({
+    data: {
+      gameId: pull.gameId,
+      pullId: pull.id,
+      staffUserId: "seed-staff-one",
+      decision: "accepted",
+      decidedAt: new Date("2000-01-07"),
+    },
+  });
 /** What a person at Ruken says of what waits, as it stands now. */
 async function staffSay(page: Page, { db, slug }: Studio, say: object) {
   const { changedAt } = await db.game.findUniqueOrThrow({ where: { slug } });
-  const answer = await page.request.post("/jobs/review", { headers: { authorization: "Bearer local-journeys-only" }, data: { ...say, game: slug, seen: changedAt!.toISOString() } });
+  const answer = await page.request.post("/jobs/review", {
+    headers: { authorization: "Bearer local-journeys-only" },
+    data: { ...say, game: slug, seen: changedAt!.toISOString() },
+  });
   expect(answer.status(), await answer.text()).toBe(200);
 }
-const sent = (page: Page) => expect(page.getByText("We're looking at it. Come back here to see when it's live.")).toBeVisible();
+const sent = (page: Page) =>
+  expect(page.getByText("We're looking at it. Come back here to see when it's live.")).toBeVisible();
 
 test("a maker lists a website the machine found in their files, then sends the game", async ({ page }, info) => {
-  const fixture = await studio(page, info, "746"), { db, id, slug, button, pick } = fixture;
+  const fixture = await studio(page, info, "746"),
+    { db, id, slug, button, pick } = fixture;
   try {
-    const { base, link } = await completeGame(page, fixture, false), files = page.locator("[data-files]"), report = page.locator("#autocheck");
+    const { base, link } = await completeGame(page, fixture, false),
+      files = page.locator("[data-files]"),
+      report = page.locator("#autocheck");
     await db.makerAgreement.create({ data: { userId: id, version: "4", acceptedAt: new Date() } });
     // Another project takes the place of the copied one. Its page names a website that the maker didn't list.
     await openApp(page, base + "/files?onechange&check");
@@ -62,11 +77,18 @@ test("a maker lists a website the machine found in their files, then sends the g
   }
 });
 
-test("a live game's update is changed, and players read the old one until it is checked", async ({ page, browser }, info) => {
-  const fixture = await studio(page, info, "747"), { db, id: makerId, slug, button } = fixture;
-  const reader = await browser.newPage({ baseURL: info.project.use.baseURL!, viewport: page.viewportSize() }), fan = await member(reader, info, "748");
+test("a live game's update is changed, and players read the old one until it is checked", async ({
+  page,
+  browser,
+}, info) => {
+  const fixture = await studio(page, info, "747"),
+    { db, id: makerId, slug, button } = fixture;
+  const reader = await browser.newPage({ baseURL: info.project.use.baseURL!, viewport: page.viewportSize() }),
+    fan = await member(reader, info, "748");
   try {
-    const game = await completeGame(page, fixture), { base, link, pull } = game, post = page.locator("#r-post");
+    const game = await completeGame(page, fixture),
+      { base, link, pull } = game,
+      post = page.locator("#r-post");
     await letInBefore(fixture, game);
     await db.makerFollow.create({ data: { makerId, followerId: fan.userId, followedAt: new Date() } });
     await openApp(page, base + "/page/post");
@@ -104,7 +126,9 @@ test("a live game's update is changed, and players read the old one until it is 
     await staffSay(page, fixture, { do: "accept" });
     await openApp(reader, "/g/" + slug);
     await expect(reader.getByText("Climb the cliffs, then slide down.")).toBeVisible();
-    expect(await db.gameUpdate.findMany({ where: { gameId: pull.gameId }, select: { title: true, heldTitle: true } })).toEqual([{ title: "A new level", heldTitle: null }]);
+    expect(
+      await db.gameUpdate.findMany({ where: { gameId: pull.gameId }, select: { title: true, heldTitle: true } }),
+    ).toEqual([{ title: "A new level", heldTitle: null }]);
     await fan.open();
     await expect(fan.screen.getByRole("listitem")).toHaveText([/A new level/]);
   } finally {
@@ -114,10 +138,16 @@ test("a live game's update is changed, and players read the old one until it is 
   }
 });
 
-test("a live game's change is sent back, fixed and sent again, and another is taken back whole", async ({ page }, info) => {
-  const fixture = await studio(page, info, "749"), { db, slug, button } = fixture;
+test("a live game's change is sent back, fixed and sent again, and another is taken back whole", async ({
+  page,
+}, info) => {
+  const fixture = await studio(page, info, "749"),
+    { db, slug, button } = fixture;
   try {
-    const game = await completeGame(page, fixture), { base, link, pull } = game, fix = page.locator("#sentback"), held = page.locator("#live [data-state=held]");
+    const game = await completeGame(page, fixture),
+      { base, link, pull } = game,
+      fix = page.locator("#sentback"),
+      held = page.locator("#live [data-state=held]");
     await letInBefore(fixture, game);
     const about = async (words: string) => {
       await page.locator("textarea").fill(words);
@@ -137,7 +167,11 @@ test("a live game's change is sent back, fixed and sent again, and another is ta
     await expect(button("Send it again")).toBeDisabled();
     await checkPage(page);
     // The game stays up as it was.
-    expect(await db.game.findUnique({ where: { slug } })).toMatchObject({ state: "live", livePullId: pull.id, about: "Jump over the pond." });
+    expect(await db.game.findUnique({ where: { slug } })).toMatchObject({
+      state: "live",
+      livePullId: pull.id,
+      about: "Jump over the pond.",
+    });
     await link("Fix it").click();
     await about("Catch all ten stars to win.");
     await waitForState(fix, "all-fixed");
@@ -160,19 +194,35 @@ test("a live game's change is sent back, fixed and sent again, and another is ta
     await button("Take all changes back").click();
     await expect(held).toHaveCount(0);
     await expect(button("Send changes for a check")).toHaveCount(0);
-    expect(await db.game.findUnique({ where: { slug } })).toMatchObject({ about: "Catch all ten stars to win.", heldAnswers: null, pendingPullId: null });
+    expect(await db.game.findUnique({ where: { slug } })).toMatchObject({
+      about: "Catch all ten stars to win.",
+      heldAnswers: null,
+      pendingPullId: null,
+    });
     expect(await db.gameClip.count({ where: { gameId: pull.gameId } })).toBe(1);
-  } finally { await fixture.finish(); }
+  } finally {
+    await fixture.finish();
+  }
 });
 
-test("a live game's new files wait for a check, and players get them after a staff yes", async ({ page, browser }, info) => {
-  const fixture = await studio(page, info, "750"), { db, slug, button, pick } = fixture;
-  const theirs = await browser.newPage({ ...info.project.use }), who = await player(theirs);
+test("a live game's new files wait for a check, and players get them after a staff yes", async ({
+  page,
+  browser,
+}, info) => {
+  const fixture = await studio(page, info, "750"),
+    { db, slug, button, pick } = fixture;
+  const theirs = await browser.newPage({ ...info.project.use }),
+    who = await player(theirs);
   try {
-    const game = await completeGame(page, fixture), { base, link, pull } = game, files = page.locator("[data-files]");
+    const game = await completeGame(page, fixture),
+      { base, link, pull } = game,
+      files = page.locator("[data-files]");
     const now = () => db.game.findUniqueOrThrow({ where: { slug } });
     await letInBefore(fixture, game);
-    await db.game.update({ where: { slug }, data: { releasedAt: new Date(Date.now() - 60_000), playsOn: "phone_and_computer" } });
+    await db.game.update({
+      where: { slug },
+      data: { releasedAt: new Date(Date.now() - 60_000), playsOn: "phone_and_computer" },
+    });
     // Only the new copy names this website.
     const played = async () => {
       await openApp(theirs, "/play/" + slug);
@@ -197,7 +247,10 @@ test("a live game's new files wait for a check, and players get them after a sta
     await staffSay(page, fixture, { do: "accept" });
     const after = await now();
     expect(after.livePullId).not.toBe(pull.id);
-    expect(await db.gamePull.findUnique({ where: { id: after.livePullId! } })).toMatchObject({ commitSha: "2".repeat(40), connectHosts: ["outside.example"] });
+    expect(await db.gamePull.findUnique({ where: { id: after.livePullId! } })).toMatchObject({
+      commitSha: "2".repeat(40),
+      connectHosts: ["outside.example"],
+    });
     await openApp(page, base);
     await expect(page.locator("#live [data-state=held], #live [data-state=sent]")).toHaveCount(0);
     expect(await played()).toBe(true);

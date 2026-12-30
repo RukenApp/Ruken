@@ -12,7 +12,9 @@ import { openApp, tabKey } from "../support/phone.ts";
 import { player } from "../support/playing.ts";
 import { pageHasSettled } from "../support/wait.ts";
 
-const CHOOSE = "/how-we-choose", MAKERS = "/for-makers", PAID = "/how-makers-are-paid";
+const CHOOSE = "/how-we-choose",
+  MAKERS = "/for-makers",
+  PAID = "/how-makers-are-paid";
 const PAGES = [CHOOSE, MAKERS, PAID];
 const body = (page: Page) => page.locator("#the-page");
 const heading = (page: Page, name: string) => page.getByRole("heading", { level: 1, name, exact: true });
@@ -28,11 +30,22 @@ test("a stranger reads how a game gets in, and why one is sent back", async ({ p
   await expect(page.locator("h1")).toHaveCount(1);
   await expect(page.locator("main")).toHaveCount(1);
   await expect(body(page).locator("h2")).toHaveText([
-    w.choose.path, w.choose.getsIn, w.choose.sentBack, w.choose.again, w.choose.tools, w.choose.close,
+    w.choose.path,
+    w.choose.getsIn,
+    w.choose.sentBack,
+    w.choose.again,
+    w.choose.tools,
+    w.choose.close,
   ]);
   await expect(body(page).locator("ol b")).toHaveText(w.choose.steps.person.map(({ title }) => title));
   const { files, other_websites: websites } = sentBack.game;
-  for (const note of [files.not_good_enough(w.yourGame), files.breaks, files.wont_start, files.ads, websites.not_listed])
+  for (const note of [
+    files.not_good_enough(w.yourGame),
+    files.breaks,
+    files.wont_start,
+    files.ads,
+    websites.not_listed,
+  ])
     await expect(body(page).getByText(note)).toBeVisible();
   await expect(body(page).locator("u")).toHaveText(w.choose.example);
   expect(await layoutProblems(page)).toEqual([]);
@@ -50,13 +63,21 @@ test("a maker goes from For makers to the guide", async ({ page }) => {
   await openApp(page, MAKERS);
   await expect(page).toHaveTitle(w.makers.title);
   await expect(body(page).locator("h2")).toHaveText([
-    w.makers.decides, w.makers.tools, w.makers.yours, w.makers.find, w.makers.paid, w.makers.how, w.makers.close,
+    w.makers.decides,
+    w.makers.tools,
+    w.makers.yours,
+    w.makers.find,
+    w.makers.paid,
+    w.makers.how,
+    w.makers.close,
   ]);
   await expect(body(page).getByText(w.looks.person)).toHaveCount(2);
   expect(await layoutProblems(page)).toEqual([]);
   for (const picture of await body(page).locator("img").all()) {
     await picture.scrollIntoViewIfNeeded();
-    await expect.poll(() => picture.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
+    await expect
+      .poll(() => picture.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0))
+      .toBe(true);
   }
   await link(page, w.makers.guide).first().click();
   await expect(page).toHaveURL("/help/get-your-game-on-ruken");
@@ -73,10 +94,16 @@ test("a maker reads how pay works, and opens the maker agreement", async ({ page
   await expect(page).toHaveTitle(w.paid.title);
   await expect(heading(page, w.paid.headline)).toBeVisible();
   await expect(body(page).locator("h2")).toHaveText([
-    w.paid.extra.title, w.paid.membership.title, w.paid.member.title, w.paid.when.title, w.paid.asked, w.paid.close,
+    w.paid.extra.title,
+    w.paid.membership.title,
+    w.paid.member.title,
+    w.paid.when.title,
+    w.paid.asked,
+    w.paid.close,
   ]);
   await expect(body(page).locator("ul b")).toHaveText(["$7.00", "$3.00", "$5.00", "$5.00", "$3.00", "$1.50", "$0.50"]);
-  for (const today of [w.paid.extra.today, w.paid.membership.today]) await expect(body(page).getByText(today, { exact: true })).toBeVisible();
+  for (const today of [w.paid.extra.today, w.paid.membership.today])
+    await expect(body(page).getByText(today, { exact: true })).toBeVisible();
   for (const [at, { ask, answer }] of w.paid.questions.entries()) {
     const said = body(page).locator("details").getByText(answer, { exact: true });
     if (at > 0) {
@@ -104,9 +131,17 @@ test("keys reach everything on each maker page, and none hides under a bar", asy
         await page.keyboard.press(back ? tabKey(page).replace("Tab", "Shift+Tab") : tabKey(page));
         seen.push(await focused(page));
       }
-      expect(seen.filter(({ hidden }) => hidden), path).toEqual([]);
-      expect(seen.filter(({ inPage }) => inPage).map(({ name }) => name).slice(0, names.length), path)
-        .toEqual(back ? [...names].reverse() : names);
+      expect(
+        seen.filter(({ hidden }) => hidden),
+        path,
+      ).toEqual([]);
+      expect(
+        seen
+          .filter(({ inPage }) => inPage)
+          .map(({ name }) => name)
+          .slice(0, names.length),
+        path,
+      ).toEqual(back ? [...names].reverse() : names);
     }
   }
 });
@@ -137,7 +172,12 @@ test("the blue button of each maker page is on the first screen at every size", 
     await expect(main).toHaveCount(1);
     await expect(main).toHaveCSS("background-color", "rgb(0, 110, 184)");
     await expect(main).toBeInViewport({ ratio: 1 });
-    for (const [width, height] of [[1024, 640], [1080, 660], [1133, 590], [1024, 520]] as const) {
+    for (const [width, height] of [
+      [1024, 640],
+      [1080, 660],
+      [1133, 590],
+      [1024, 520],
+    ] as const) {
       await page.setViewportSize({ width, height });
       await expect(main).toBeInViewport({ ratio: 1 });
     }
@@ -147,13 +187,19 @@ test("the blue button of each maker page is on the first screen at every size", 
 test("a member reads each maker page and goes back to the feed", async ({ page }) => {
   const account = await player(page);
   try {
-    for (const [path, name] of [[CHOOSE, w.choose.headline], [MAKERS, w.makers.headline], [PAID, w.paid.headline]] as const) {
+    for (const [path, name] of [
+      [CHOOSE, w.choose.headline],
+      [MAKERS, w.makers.headline],
+      [PAID, w.paid.headline],
+    ] as const) {
       await openApp(page, path);
       await expect(heading(page, name)).toBeVisible();
       await expect(page.getByRole("link", { name: frame.join.signIn, exact: true })).toHaveCount(0);
       const menu = page.getByRole("button", { name: frame.menu.open, exact: true });
       if (await menu.isVisible()) await menu.click();
-      const here = page.getByRole("navigation", { name: frame.menu.name, exact: true }).locator('[aria-current="page"]');
+      const here = page
+        .getByRole("navigation", { name: frame.menu.name, exact: true })
+        .locator('[aria-current="page"]');
       // How makers are paid has no line in the menu: For makers leads there.
       if (path === PAID) await expect(here).toHaveCount(0);
       else await expect(here).toHaveAttribute("href", path);
@@ -168,7 +214,9 @@ test("a member reads each maker page and goes back to the feed", async ({ page }
 test("every link on each maker page goes somewhere", async ({ page }) => {
   for (const path of PAGES) {
     await openApp(page, path);
-    const links = await body(page).locator("a").evaluateAll(all => all.map(a => a.getAttribute("href")!));
+    const links = await body(page)
+      .locator("a")
+      .evaluateAll(all => all.map(a => a.getAttribute("href")!));
     expect(links.length).toBeGreaterThan(2);
     for (const href of new Set(links)) expect((await page.request.get(href)).ok(), href).toBe(true);
   }

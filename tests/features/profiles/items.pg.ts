@@ -11,16 +11,34 @@ beforeAll(async () => {
   database = await startTestDatabase();
   await seed(database.prisma as unknown as PrismaClient);
 }, 60_000);
-afterAll(async () => { await database?.stop(); });
+afterAll(async () => {
+  await database?.stop();
+});
 
-async function read(status: number, { handle = "test-player-one", query = "tab=reposts", origin, userId, address = "192.0.2.1" }: {
-  handle?: string; query?: string; origin?: string; userId?: string; address?: string;
-} = {}) {
+async function read(
+  status: number,
+  {
+    handle = "test-player-one",
+    query = "tab=reposts",
+    origin,
+    userId,
+    address = "192.0.2.1",
+  }: {
+    handle?: string;
+    query?: string;
+    origin?: string;
+    userId?: string;
+    address?: string;
+  } = {},
+) {
   const url = new URL("/api/pages/" + handle + "/items?" + query, site);
   const request = new Request(url, { headers: origin === undefined ? {} : { origin } });
   const locals = { viewer: userId ? { userId, ageBand: "adult" } : null, root: { auth: { secret: "test" } } };
   const event = { params: { handle }, request, url, locals, getClientAddress: () => address } as never;
-  const run = databasePerRequest(() => database.prisma, () => {});
+  const run = databasePerRequest(
+    () => database.prisma,
+    () => {},
+  );
   const response = await run({ event, resolve: async () => GET(event) });
   expect(response.status).toBe(status);
   expect(response.headers.get("cache-control")).toBe("private, no-store");

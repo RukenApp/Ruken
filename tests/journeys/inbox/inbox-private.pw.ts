@@ -17,5 +17,7 @@ test("a younger member never sees an 18+ game in the inbox or the bell", async (
     await open("empty");
     await expect(screen.locator("li")).toHaveCount(0);
     await expect(screen).not.toContainText("Test Night");
-  } finally { await finish(); }
+  } finally {
+    await finish();
+  }
 });

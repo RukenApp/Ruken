@@ -8,11 +8,20 @@ import { plain } from "./social.js";
 /** @type {Record<string, (value: string) => object>} */
 const code = { "--code": code => ({ code }) };
 /** Only a stat has a better way. Anything but `lower` and `higher` goes as it is, and Ruken refuses it. */
-const flags = { event: code, stat: { ...code, "--better": (/** @type {string} */ way) => ({ lowerIsBetter: way === "lower" ? true : way === "higher" ? false : way }) } };
+const flags = {
+  event: code,
+  stat: {
+    ...code,
+    "--better": (/** @type {string} */ way) => ({
+      lowerIsBetter: way === "lower" ? true : way === "higher" ? false : way,
+    }),
+  },
+};
 
 /** @param {string[]} args @param {import("../lib/types.js").Ctx} ctx */
 async function run(args, ctx) {
-  const [action = "", game, kind, target = "", ...rest] = args, { usage } = words;
+  const [action = "", game, kind, target = "", ...rest] = args,
+    { usage } = words;
   const path = `/api/v1/games/${segment(args.length === 1 ? action : game, usage)}/signals`;
   if (args.length === 1) {
     const { signals } = await askOrTell(ctx, "GET", path);
@@ -22,11 +31,14 @@ async function run(args, ctx) {
   }
   if ((kind !== "stat" && kind !== "event") || !target.trim()) throw new Told(usage);
   let saved;
-  if (action === "add") saved = await askOrTell(ctx, "POST", path, { json: { ...answers(rest, flags[kind], usage), kind, name: target } });
+  if (action === "add")
+    saved = await askOrTell(ctx, "POST", path, { json: { ...answers(rest, flags[kind], usage), kind, name: target } });
   else if (action === "stop" && !rest.length) {
     // One that is stopped already stays as it is, so nothing is asked about it.
     const { signals } = await askOrTell(ctx, "GET", path);
-    saved = signals.find((/** @type {{ kind: string, code: string }} */ one) => one.kind === kind && one.code === target);
+    saved = signals.find(
+      (/** @type {{ kind: string, code: string }} */ one) => one.kind === kind && one.code === target,
+    );
     if (!saved) throw new Told(words.missing);
     if (!saved.stopped) {
       if ((await ctx.prompt(words.sure(target))).trim() !== target) throw new Told(words.kept);

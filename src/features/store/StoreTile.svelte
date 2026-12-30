@@ -5,7 +5,12 @@
   import StoreFailed from "./StoreFailed.svelte";
   import type { StoreView } from "./rows.ts";
 
-  let { store, retry, onall, onbuy }: { store: StoreView; retry?: () => Promise<void>; onall?: () => void; onbuy?: (code: string) => void } = $props();
+  let {
+    store,
+    retry,
+    onall,
+    onbuy,
+  }: { store: StoreView; retry?: () => Promise<void>; onall?: () => void; onbuy?: (code: string) => void } = $props();
 </script>
 
 <div data-store="tile" data-state={store.state}>
@@ -25,14 +30,34 @@
 </div>
 
 <style>
-  div { min-width: 0; }
-  strong { font-weight: var(--weight-strong); }
-  span { color: var(--pg-soft); }
-  .extras { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4); }
-  div :global(.says) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+  div {
+    min-width: 0;
+  }
+  strong {
+    font-weight: var(--weight-strong);
+  }
+  span {
+    color: var(--pg-soft);
+  }
+  .extras {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-4);
+  }
+  div :global(.says) {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+  }
   /* A phone shows the pass, and the rest is one tap away. */
   @media (max-width: 37.5rem) and (orientation: portrait) {
-    .extras { grid-template-columns: minmax(0, 1fr); }
-    .after { display: none; }
+    .extras {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .after {
+      display: none;
+    }
   }
 </style>

@@ -6,7 +6,14 @@
 
   const words = getWords();
 
-  type Message = { id: string; who: "you" | "studio" | "helper" | "staff"; name?: string; face?: string; text: string; when: string };
+  type Message = {
+    id: string;
+    who: "you" | "studio" | "helper" | "staff";
+    name?: string;
+    face?: string;
+    text: string;
+    when: string;
+  };
   let { messages }: { messages: Message[] } = $props();
   let list: HTMLElement | undefined = $state();
 
@@ -16,12 +23,22 @@
   });
 </script>
 
-<section class="thread" bind:this={list} aria-label={words.chat.label} aria-live="polite" data-state={messages.length === 0 ? "empty" : "rest"}>
+<section
+  class="thread"
+  bind:this={list}
+  aria-label={words.chat.label}
+  aria-live="polite"
+  data-state={messages.length === 0 ? "empty" : "rest"}
+>
   {#each messages as message (message.id)}
     <MessageBubble who={message.who} name={message.name} face={message.face} text={message.text} when={message.when} />
   {/each}
 </section>
 
 <style>
-  .thread { display: grid; gap: var(--space-4); align-content: end; }
+  .thread {
+    display: grid;
+    gap: var(--space-4);
+    align-content: end;
+  }
 </style>

@@ -14,8 +14,13 @@ type Options = {
 
 function validate(value: string) {
   const url = URL.canParse(value) && new URL(value);
-  if (!url || !/^https?:\/\/[^/?#@\\\s]+\/?$/i.test(value) || url.username || url.password ||
-      (url.protocol !== "https:" && !["localhost", "127.0.0.1", "[::1]"].includes(url.hostname))) {
+  if (
+    !url ||
+    !/^https?:\/\/[^/?#@\\\s]+\/?$/i.test(value) ||
+    url.username ||
+    url.password ||
+    (url.protocol !== "https:" && !["localhost", "127.0.0.1", "[::1]"].includes(url.hostname))
+  ) {
     throw new Error("Expected an HTTPS origin or local HTTP origin without credentials");
   }
   return url.origin;
@@ -35,11 +40,14 @@ export async function runSmoke(options: Options) {
     let problem: string | undefined;
     try {
       const response = await request(url, {
-        method: "GET", redirect: "manual", credentials: "omit", signal: AbortSignal.timeout(15000),
+        method: "GET",
+        redirect: "manual",
+        credentials: "omit",
+        signal: AbortSignal.timeout(15000),
       });
       const body = await response.text();
-      problem = response.status === status ? inspect?.(response.headers, body)
-        : `expected ${status}, got ${response.status}`;
+      problem =
+        response.status === status ? inspect?.(response.headers, body) : `expected ${status}, got ${response.status}`;
     } catch {
       problem = "request failed or response unreadable";
     }
@@ -50,7 +58,8 @@ export async function runSmoke(options: Options) {
   function redirect(base: string, path: string, target: string) {
     return check(base, path, 308, headers => {
       const location = headers.get("location");
-      if (!location || new URL(location, base + path).href !== new URL(target, base).href) return "expected redirect to " + target;
+      if (!location || new URL(location, base + path).href !== new URL(target, base).href)
+        return "expected redirect to " + target;
     });
   }
 
@@ -63,9 +72,23 @@ export async function runSmoke(options: Options) {
     if (headers.get("cache-control") !== "private, no-store") return "expected private, no-store";
     if (headers.get("x-robots-tag") !== (live ? null : "noindex")) return "wrong x-robots-tag";
   });
-  for (const path of ["/feed", "/about", "/how-we-choose", "/for-makers", "/how-makers-are-paid", "/press",
-    "/news", ...newestFirst.map(id => "/news/" + id), "/terms", "/privacy", "/cookies", "/legal/maker-agreement", "/help",
-    ...topics.map(id => "/help/topic/" + id), ...articles.map(id => "/help/" + id)]) {
+  for (const path of [
+    "/feed",
+    "/about",
+    "/how-we-choose",
+    "/for-makers",
+    "/how-makers-are-paid",
+    "/press",
+    "/news",
+    ...newestFirst.map(id => "/news/" + id),
+    "/terms",
+    "/privacy",
+    "/cookies",
+    "/legal/maker-agreement",
+    "/help",
+    ...topics.map(id => "/help/topic/" + id),
+    ...articles.map(id => "/help/" + id),
+  ]) {
     await check(origin, path);
   }
   await check(origin, "/robots.txt", 200, (_, body) => {
@@ -81,7 +104,10 @@ export async function runSmoke(options: Options) {
   await redirect(origin, "/me/computers", "/settings/devices");
   await redirect(origin, "/followed", "/feed/followed");
   await redirect(origin, "/your-turn", "/feed/your-turn");
-  for (const [path, copy] of [["/help/not-a-page", help.moved], ["/no-such-place", words.notFound.line]] as const) {
+  for (const [path, copy] of [
+    ["/help/not-a-page", help.moved],
+    ["/no-such-place", words.notFound.line],
+  ] as const) {
     await check(origin, path, 404, (_, body) => {
       if (!body.includes(copy)) return "missing app error page";
     });
@@ -105,11 +131,13 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     console.error("Usage: bun scripts/smoke.ts <origin> [--also <workers.dev origin>]");
     process.exitCode = 1;
   } else {
-    runSmoke({ origin: args[0]!, also: args[2], log: console.log }).then(failures => {
-      if (failures.length) process.exitCode = 1;
-    }).catch(error => {
-      console.error(error.message);
-      process.exitCode = 1;
-    });
+    runSmoke({ origin: args[0]!, also: args[2], log: console.log })
+      .then(failures => {
+        if (failures.length) process.exitCode = 1;
+      })
+      .catch(error => {
+        console.error(error.message);
+        process.exitCode = 1;
+      });
   }
 }

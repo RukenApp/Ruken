@@ -5,8 +5,14 @@ import { checkPage } from "../inbox/check-page.ts";
 import { question } from "./help.ts";
 
 test("a maker adds an achievement, sends it for a check, and retires one that is live", async ({ page }, info) => {
-  const { db, base: { gameId }, finish } = await question(page, info, undefined, ["909"]);
-  const button = (name: string) => page.getByRole("button", { name, exact: true }), room = page.locator("[data-achievements-room]"), one = page.locator("[data-achievement-screen]");
+  const {
+    db,
+    base: { gameId },
+    finish,
+  } = await question(page, info, undefined, ["909"]);
+  const button = (name: string) => page.getByRole("button", { name, exact: true }),
+    room = page.locator("[data-achievements-room]"),
+    one = page.locator("[data-achievement-screen]");
   const next = async (step: string) => {
     await button("Next").click();
     await expect(page.locator(`[data-achievement-question="${step}"]`)).toBeVisible();
@@ -33,7 +39,9 @@ test("a maker adds an achievement, sends it for a check, and retires one that is
     await waitForState(pageRoot(page), "ready");
     await expect(room.locator("[data-listing=draft]")).toContainText("go on from question 3");
     await room.getByRole("link", { name: /Golden Leaf/ }).click();
-    await expect(page.getByRole("heading", { name: 'Keep "Golden Leaf" secret until a player earns it?' })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: 'Keep "Golden Leaf" secret until a player earns it?' }),
+    ).toBeVisible();
     await waitForState(pageRoot(page), "ready");
     await page.getByRole("radio", { name: /Yes, keep it secret/ }).click();
     await checkPage(page);
@@ -42,13 +50,21 @@ test("a maker adds an achievement, sends it for a check, and retires one that is
     await checkPage(page);
     // The code the page gives to copy is the one the server keeps for it.
     const kept = await db.achievementDraft.findFirstOrThrow({ where: { gameId } });
-    expect(kept).toMatchObject({ state: "waiting", version: 1, code: "golden-leaf", description: "Find every golden leaf in world 2", hidden: true });
+    expect(kept).toMatchObject({
+      state: "waiting",
+      version: 1,
+      code: "golden-leaf",
+      description: "Find every golden leaf in world 2",
+      hidden: true,
+    });
     await expect(one.locator("[data-part=code] .hint")).toHaveText(kept.code);
     await button("Back to Achievements").click();
     await waitForState(room, "ready");
     await expect(room.locator("[data-listing]")).toHaveAttribute("data-listing", "waiting");
 
-    await db.gameAchievement.create({ data: { gameId, code: "coin-keeper", title: "Coin Keeper", description: "Grab 100 coins", position: 0 } });
+    await db.gameAchievement.create({
+      data: { gameId, code: "coin-keeper", title: "Coin Keeper", description: "Grab 100 coins", position: 0 },
+    });
     await page.reload();
     await waitForState(pageRoot(page), "ready");
     // The line the kit page gives to copy has the code that players can earn now.

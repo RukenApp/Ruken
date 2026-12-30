@@ -14,25 +14,51 @@ const opener = (page: Page) => tile(page).getByRole("button", { name: "Refund la
 
 /** Someone on Help, and a member with two payments. Payments are only ever added, so the member stays, with an id of this run. */
 async function helper(page: Page, info: TestInfo, area: string) {
-  const staff = await settingsFixture(page, info, area), { db, id } = staff;
+  const staff = await settingsFixture(page, info, area),
+    { db, id } = staff;
   await passStaffDoor(db, page.context(), id, { id: staff.sessionId }, "help");
-  const mark = crypto.randomUUID().replaceAll("-", "").slice(0, 23), member = "r" + mark, money = "m" + mark, base = info.project.use.baseURL!;
+  const mark = crypto.randomUUID().replaceAll("-", "").slice(0, 23),
+    member = "r" + mark,
+    money = "m" + mark,
+    base = info.project.use.baseURL!;
   const contexts: ReturnType<Page["context"]>[] = [];
   await db.user.create({ data: { id: member, name: "Robin", email: member + "@test.ruken.invalid" } });
   await db.membershipCharge.createMany({ data: twoPayments(member) });
-  return { db, id, member, money,
+  return {
+    db,
+    id,
+    member,
+    money,
     /** Someone on Money, with a browser of their own. */
     async onMoney() {
       const token = crypto.randomUUID();
-      await db.user.create({ data: { id: money, name: "Noor", email: money + "@test.ruken.invalid", adultOn: new Date("2020-01-01"),
-        sessions: { create: { token, expiresAt: new Date(Date.now() + 3600_000) } } } });
+      await db.user.create({
+        data: {
+          id: money,
+          name: "Noor",
+          email: money + "@test.ruken.invalid",
+          adultOn: new Date("2020-01-01"),
+          sessions: { create: { token, expiresAt: new Date(Date.now() + 3600_000) } },
+        },
+      });
       const context = await page.context().browser()!.newContext({ baseURL: base, viewport: page.viewportSize() });
       contexts.push(context);
-      await context.addCookies([{ name: "rk_session", url: base, value: encodeURIComponent(token + "." + createHmac("sha256", secret).update(token).digest("base64")) }]);
+      await context.addCookies([
+        {
+          name: "rk_session",
+          url: base,
+          value: encodeURIComponent(token + "." + createHmac("sha256", secret).update(token).digest("base64")),
+        },
+      ]);
       await passStaffDoor(db, context, money, { token }, "money");
       return context.newPage();
     },
-    lines: () => db.staffRecord.findMany({ where: { subjectId: member, action: { startsWith: "refund." } }, orderBy: { at: "asc" }, select: { action: true, why: true, doneAlone: true } }),
+    lines: () =>
+      db.staffRecord.findMany({
+        where: { subjectId: member, action: { startsWith: "refund." } },
+        orderBy: { at: "asc" },
+        select: { action: true, why: true, doneAlone: true },
+      }),
     async finish() {
       for (const context of contexts) await context.close();
       await db.staffAsk.deleteMany({ where: { subjectId: member } });
@@ -47,7 +73,8 @@ async function helper(page: Page, info: TestInfo, area: string) {
 
 test("Help refunds one payment alone", async ({ page }, info) => {
   const { db, member, lines, finish } = await helper(page, info, "842");
-  const card = page.getByRole("dialog", { name: "Refund $9.99 to Robin?" }), refund = card.getByRole("button", { name: "Refund $9.99" });
+  const card = page.getByRole("dialog", { name: "Refund $9.99 to Robin?" }),
+    refund = card.getByRole("button", { name: "Refund $9.99" });
   try {
     await plugInPad(page);
     await openApp(page, "/staff/accounts/" + member);
@@ -70,7 +97,14 @@ test("Help refunds one payment alone", async ({ page }, info) => {
     await page.keyboard.press("Space");
     await expect(card.getByRole("alert")).toHaveCount(0);
     // The refund arrives and its answer is lost: pressing again is still one refund.
-    await page.route("**/refund", async route => { await route.fetch(); await route.abort(); }, { times: 1 });
+    await page.route(
+      "**/refund",
+      async route => {
+        await route.fetch();
+        await route.abort();
+      },
+      { times: 1 },
+    );
     await refund.focus();
     await page.keyboard.press("Enter");
     await waitForState(tile(page), "failed");
@@ -82,14 +116,27 @@ test("Help refunds one payment alone", async ({ page }, info) => {
     expect(await lines()).toEqual([{ action: "refund.done", why: "Charged twice", doneAlone: false }]);
     expect(await db.staffAsk.count({ where: { subjectId: member } })).toBe(0);
     await checkPage(page);
-  } finally { await finish(); }
+  } finally {
+    await finish();
+  }
 });
 
 test("a second refund asks Money", async ({ page }, info) => {
   const { db, id, member, money, onMoney, lines, finish } = await helper(page, info, "843");
   const card = page.getByRole("dialog", { name: "Ask Money to refund Robin?" });
   try {
-    await db.staffRecord.create({ data: { at: new Date(), actor: "person", actorId: id, job: "help", action: "refund.done", room: "find", subjectKind: "account", subjectId: member } });
+    await db.staffRecord.create({
+      data: {
+        at: new Date(),
+        actor: "person",
+        actorId: id,
+        job: "help",
+        action: "refund.done",
+        room: "find",
+        subjectKind: "account",
+        subjectId: member,
+      },
+    });
     await plugInPad(page);
     await openApp(page, "/staff/accounts/" + member);
     await pageHasSettled(page);
@@ -109,21 +156,29 @@ test("a second refund asks Money", async ({ page }, info) => {
     await expect(opener(page)).toHaveCount(0);
     await expect(tile(page)).toBeFocused();
     await expect(tile(page)).toContainText("We asked Money. The answer shows here.");
-    expect(await db.staffAsk.findMany({ where: { subjectId: member }, select: { kind: true, why: true, askedById: true, answer: true } }))
-      .toEqual([{ kind: "refund", why: "They asked in a help chat", askedById: id, answer: null }]);
+    expect(
+      await db.staffAsk.findMany({
+        where: { subjectId: member },
+        select: { kind: true, why: true, askedById: true, answer: true },
+      }),
+    ).toEqual([{ kind: "refund", why: "They asked in a help chat", askedById: id, answer: null }]);
     expect((await lines()).map(({ action }) => action)).toEqual(["refund.done", "refund.ask"]);
 
     // It still waits for whoever opens the account next.
     await openApp(page, "/staff/accounts/" + member);
     await expect(tile(page)).toContainText("We asked Money. The answer shows here.");
-    await expect(page.locator(".tile", { hasText: "What happened" })).toContainText("asked for a second yes: refund Robin");
-    const { id: askId } = await db.staffAsk.findFirstOrThrow({ where: { subjectId: member } }), mine = page.locator(`[data-ask="${askId}"]`);
+    await expect(page.locator(".tile", { hasText: "What happened" })).toContainText(
+      "asked for a second yes: refund Robin",
+    );
+    const { id: askId } = await db.staffAsk.findFirstOrThrow({ where: { subjectId: member } }),
+      mine = page.locator(`[data-ask="${askId}"]`);
     await expect(mine).toContainText("You asked for this, so someone else has to answer.");
     await expect(mine.getByRole("button")).toHaveText(["Take it back"]);
     await checkPage(page);
 
     // Money has no Safety room, so it waits on their Desk.
-    const second = await onMoney(), theirs = second.locator(`[data-ask="${askId}"]`);
+    const second = await onMoney(),
+      theirs = second.locator(`[data-ask="${askId}"]`);
     await plugInPad(second);
     await openApp(second, "/staff/desk");
     await waitForState(second.locator('[data-staff-room="desk"]'), "ready");
@@ -140,12 +195,20 @@ test("a second refund asks Money", async ({ page }, info) => {
     await pressPad(second, PAD.a);
     await expect(theirs).toHaveCount(0);
     await expect(second.getByRole("status")).toHaveText("Refunded $9.99.");
-    expect(await db.staffAsk.findMany({ where: { subjectId: member }, select: { answer: true, answeredById: true } })).toEqual([{ answer: "yes", answeredById: money }]);
-    expect((await lines()).at(-1)).toEqual({ action: "refund.done", why: "They asked in a help chat", doneAlone: false });
+    expect(
+      await db.staffAsk.findMany({ where: { subjectId: member }, select: { answer: true, answeredById: true } }),
+    ).toEqual([{ answer: "yes", answeredById: money }]);
+    expect((await lines()).at(-1)).toEqual({
+      action: "refund.done",
+      why: "They asked in a help chat",
+      doneAlone: false,
+    });
 
     // The ask is gone from the account, which can be refunded again.
     await openApp(page, "/staff/accounts/" + member);
     await expect(mine).toHaveCount(0);
     await expect(opener(page)).toBeVisible();
-  } finally { await finish(); }
+  } finally {
+    await finish();
+  }
 });

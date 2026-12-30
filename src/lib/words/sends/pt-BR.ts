@@ -4,8 +4,14 @@ export const words = {
   yourTurn: {
     sentBy: "Enviado por",
     unseenLabel: "Sua vez, novo",
-    empty: { title: "Ninguém mandou nada para você ainda", line: "Quando um amigo mandar um jogo para você, ele aparece aqui." },
-    end: { title: "Isso é tudo o que seus amigos mandaram", line: "Você já viu todos os jogos que seus amigos mandaram." },
+    empty: {
+      title: "Ninguém mandou nada para você ainda",
+      line: "Quando um amigo mandar um jogo para você, ele aparece aqui.",
+    },
+    end: {
+      title: "Isso é tudo o que seus amigos mandaram",
+      line: "Você já viu todos os jogos que seus amigos mandaram.",
+    },
     back: "Voltar para Novidades",
     remove: "Remover",
     removeLabel: "Remover de Sua vez",

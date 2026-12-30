@@ -37,7 +37,8 @@ export function sentryOptions(reports: ErrorReports) {
     release: reports.release,
     sendDefaultPii: false as const,
     dataCollection: { userInfo: false, cookies: false, httpHeaders: false, httpBodies: [] as never[] },
-    beforeBreadcrumb: <Crumb extends { category?: string }>(crumb: Crumb) => crumb.category === "fetch" || crumb.category === "xhr" ? null : crumb,
+    beforeBreadcrumb: <Crumb extends { category?: string }>(crumb: Crumb) =>
+      crumb.category === "fetch" || crumb.category === "xhr" ? null : crumb,
   };
 }
 

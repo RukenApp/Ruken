@@ -7,6 +7,7 @@
   import Toast from "../lib/ui/Toast.svelte";
   import type { Snippet } from "svelte";
   import "../lib/ui/tokens.css";
+  import "../lib/ui/moves.css";
   import "../lib/ui/letters.css";
   import Spinner from "../lib/ui/Spinner.svelte";
   import Speaking from "../lib/ui/Speaking.svelte";
@@ -26,15 +27,24 @@
   $effect(() => {
     const next = language;
     if (next === spoken) return;
-    void (next === "en" ? Promise.resolve() : import("../lib/words/loading.ts").then(({ loadWords }) => loadWords(next))).then(() => {
-      if (next !== language) return;
-      document.documentElement.lang = next;
-      spoken = next;
-    }, () => { if (next === language) location.reload(); });
+    void (
+      next === "en" ? Promise.resolve() : import("../lib/words/loading.ts").then(({ loadWords }) => loadWords(next))
+    ).then(
+      () => {
+        if (next !== language) return;
+        document.documentElement.lang = next;
+        spoken = next;
+      },
+      () => {
+        if (next === language) location.reload();
+      },
+    );
   });
   const address = $derived(page.shallow?.url ?? page.url);
   const path = $derived(address.pathname);
-  const entry = $derived(path === "/sign-in" ? "signin" : path === "/sign-up" ? "signup" : path === "/forgot-password" ? "forgot" : null);
+  const entry = $derived(
+    path === "/sign-in" ? "signin" : path === "/sign-up" ? "signup" : path === "/forgot-password" ? "forgot" : null,
+  );
   let welcomed = $state(false);
 </script>
 
@@ -47,40 +57,59 @@
         {@render children()}
         {#snippet account()}
           {#if inApp()?.kind === "computer"}
-            {#await import("../features/app-version/AppVersion.svelte") then version}<version.default {path} under={page.url.pathname} />{/await}
+            {#await import("../features/app-version/AppVersion.svelte") then version}<version.default
+                {path}
+                under={page.url.pathname}
+              />{/await}
           {/if}
           {#if entry}
             {#await import("../features/accounts/accounts.browser.ts") then accounts}
               {#await accounts.gettingIn() then sheets}
-              <sheets.default start={entry} country={data.country} region={data.regionCode}
-                adult={data.adult} signedIn={data.signedIn || data.waiting} waiting={data.waiting}
-                inviteOnly={data.inviteOnly} invite={data.invite}
-                resume={address.searchParams.get("step")}
-                onstep={(route, step) => {
-                  const url = new URL(route, location.origin);
-                  url.searchParams.set("next", accounts.safeNext(address.searchParams.get("next")));
-                  const invite = address.searchParams.get("invite");
-                  if (invite) url.searchParams.set("invite", invite);
-                  if (step) url.searchParams.set("step", step);
-                  void goto(resolve(`${route}?${url.searchParams}`), { shallow: true, replace: true, reset: false, state: page.state });
-                }}
-                onclose={() => {
-                  // Verification created a session. Refresh the viewer even if they close before finishing the profile.
-                  if (page.state.account && page.shallow && !address.searchParams.has("step")) history.back();
-                  else location.replace(resolve("/feed"));
-                }}
-                ondone={waits => {
-                  if (waits) return location.replace(resolve("/waiting"));
-                  const next = accounts.safeNext(address.searchParams.get("next"));
-                  // A game or maker page, a search, or a same-page return to the feed, keeps its in-memory press through sign-in. A copied address has no press.
-                  if (/^\/(g\/|@|search\?)/.test(next) || (page.state.account && next === page.url.pathname + page.url.search && next.startsWith("/feed"))) {
-                    // eslint-disable-next-line svelte/no-navigation-without-resolve
-                    void goto(next, {
-                      replace: true, invalidateAll: true,
-                      state: page.state.revealed ? { revealed: true } : {},
+                <sheets.default
+                  start={entry}
+                  country={data.country}
+                  region={data.regionCode}
+                  adult={data.adult}
+                  signedIn={data.signedIn || data.waiting}
+                  waiting={data.waiting}
+                  inviteOnly={data.inviteOnly}
+                  invite={data.invite}
+                  resume={address.searchParams.get("step")}
+                  onstep={(route, step) => {
+                    const url = new URL(route, location.origin);
+                    url.searchParams.set("next", accounts.safeNext(address.searchParams.get("next")));
+                    const invite = address.searchParams.get("invite");
+                    if (invite) url.searchParams.set("invite", invite);
+                    if (step) url.searchParams.set("step", step);
+                    void goto(resolve(`${route}?${url.searchParams}`), {
+                      shallow: true,
+                      replace: true,
+                      reset: false,
+                      state: page.state,
                     });
-                  } else location.replace(next);
-                }} />
+                  }}
+                  onclose={() => {
+                    // Verification created a session. Refresh the viewer even if they close before finishing the profile.
+                    if (page.state.account && page.shallow && !address.searchParams.has("step")) history.back();
+                    else location.replace(resolve("/feed"));
+                  }}
+                  ondone={waits => {
+                    if (waits) return location.replace(resolve("/waiting"));
+                    const next = accounts.safeNext(address.searchParams.get("next"));
+                    // A game or maker page, a search, or a same-page return to the feed, keeps its in-memory press through sign-in. A copied address has no press.
+                    if (
+                      /^\/(g\/|@|search\?)/.test(next) ||
+                      (page.state.account && next === page.url.pathname + page.url.search && next.startsWith("/feed"))
+                    ) {
+                      // eslint-disable-next-line svelte/no-navigation-without-resolve
+                      void goto(next, {
+                        replace: true,
+                        invalidateAll: true,
+                        state: page.state.revealed ? { revealed: true } : {},
+                      });
+                    } else location.replace(next);
+                  }}
+                />
               {/await}
             {/await}
           {:else if data.welcome && !welcomed}
@@ -95,5 +124,10 @@
 {/if}
 
 <style>
-  .changing { display: grid; place-content: center; min-height: 100dvh; margin: 0; }
+  .changing {
+    display: grid;
+    place-content: center;
+    min-height: 100dvh;
+    margin: 0;
+  }
 </style>

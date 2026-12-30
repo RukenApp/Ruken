@@ -22,16 +22,36 @@
   <img src={picture} alt={words.floorFifty} width="1280" height="648" />
   <div>
     <Idea title={w.anyone} line={w.ages} text={w.short} />
-    <Idea title={w.picky} text={`${aiFirst ? looks.ai : looks.person} ${w.getsIn}`} way={{ label: words.choose, href: "/how-we-choose" }} />
+    <Idea
+      title={w.picky}
+      text={`${aiFirst ? looks.ai : looks.person} ${w.getsIn}`}
+      way={{ label: words.choose, href: "/how-we-choose" }}
+    />
     <Idea title={w.who} text={w.makers} way={{ label: w.forMakers, href: "/for-makers" }} />
     <Idea title={w.never}><Ticks icon="block" lines={w.nevers} /></Idea>
     <Idea title={w.open} text={w.code} way={{ label: w.seeCode, href: w.github }} />
   </div>
-  <Close title={w.close} ways={signedIn ? [games] : [games, { label: page.data.beta?.join ?? words.join, href: "/join" }]} />
+  <Close
+    title={w.close}
+    ways={signedIn ? [games] : [games, { label: page.data.beta?.join ?? words.join, href: "/join" }]}
+  />
 </div>
 
 <style>
-  .read { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--site-gap); }
-  img { display: block; width: 100%; height: auto; border-radius: var(--radius-card); }
-  @media (max-width: 37.5rem) and (orientation: portrait) { img { border-radius: var(--radius-tile); } }
+  .read {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--site-gap);
+  }
+  img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: var(--radius-card);
+  }
+  @media (max-width: 37.5rem) and (orientation: portrait) {
+    img {
+      border-radius: var(--radius-tile);
+    }
+  }
 </style>

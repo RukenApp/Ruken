@@ -101,13 +101,7 @@ describe("a game's files", () => {
 
   // Design 8: someone who has not paid has no pass, so nothing loads.
   it("loads nothing without a pass", async () => {
-    for (const path of [
-      "/",
-      "/index.html",
-      "/main.js",
-      "/files/aaaaaaaaaa/p1/index.html",
-      "/v1.x.y/index.html",
-    ]) {
+    for (const path of ["/", "/index.html", "/main.js", "/files/aaaaaaaaaa/p1/index.html", "/v1.x.y/index.html"]) {
       expect((await get(path)).status).toBe(403);
     }
     expect(files.reads).toEqual([]);
@@ -168,7 +162,7 @@ describe("a game's files", () => {
   // reach it as they are. Whichever way, nothing is served and the bucket is never asked.
   it.each(["../p2/index.html", "..%2fp2/index.html", "a//b", "a%5cb", "%2e%2e/%2e%2e/clips/x"])(
     "refuses the path %j and never asks the bucket",
-    async (rest) => {
+    async rest => {
       const response = await get(`/${pass}/${rest}`);
       expect([400, 403, 404]).toContain(response.status);
       expect(files.reads).toEqual([]);
@@ -291,8 +285,16 @@ describe("a game that runs on threads", () => {
     const plain = await get(`/${threads}/${engine}`);
     expect(plain.headers.get("content-encoding")).toBeNull();
     expect(plain.headers.get("vary")).toBe("accept-encoding");
-    for (const [says, sent] of [["br;q=0", null], ["gzip, br;q=0.0", null], ["br;q=0.5, gzip", "br"], ["gzip,br", "br"]] as const)
-      expect((await get(`/${threads}/${engine}`, { headers: { "accept-encoding": says } })).headers.get("content-encoding"), says).toBe(sent);
+    for (const [says, sent] of [
+      ["br;q=0", null],
+      ["gzip, br;q=0.0", null],
+      ["br;q=0.5, gzip", "br"],
+      ["gzip,br", "br"],
+    ] as const)
+      expect(
+        (await get(`/${threads}/${engine}`, { headers: { "accept-encoding": says } })).headers.get("content-encoding"),
+        says,
+      ).toBe(sent);
     expect(plain.headers.get("content-length")).toBe("6");
     // Another game's files go out as they always did.
     expect((await get(`/${pass}/${engine}`, { headers: brotli })).headers.get("content-encoding")).toBeNull();
@@ -322,14 +324,7 @@ describe("the gate as a whole", () => {
   });
 
   it("never sets a cookie and never reads one", async () => {
-    const paths = [
-      `/${pass}/`,
-      `/${pass}/main.js`,
-      `/${pass}/missing.js`,
-      `/${pass}/a%2fb`,
-      "/",
-      "/robots.txt",
-    ];
+    const paths = [`/${pass}/`, `/${pass}/main.js`, `/${pass}/missing.js`, `/${pass}/a%2fb`, "/", "/robots.txt"];
     for (const path of paths) {
       const plain = await get(path);
       const withCookie = await get(path, { headers: { cookie: `session=abc; ${pass}=1` } });

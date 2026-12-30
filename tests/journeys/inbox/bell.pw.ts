@@ -18,11 +18,13 @@ test("the bell shows a dot until the inbox is opened", async ({ page }, info) =>
       }
       const overlaps = await bell.evaluate(button => {
         const boxes = [button, button.querySelector("[data-state=inbox]")!].map(el => el.getBoundingClientRect());
-        return [...button.parentElement!.querySelectorAll("button")].filter(other => {
-          if (other === button) return false;
-          const b = other.getBoundingClientRect();
-          return boxes.some(a => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom);
-        }).map(other => other.getAttribute("aria-label"));
+        return [...button.parentElement!.querySelectorAll("button")]
+          .filter(other => {
+            if (other === button) return false;
+            const b = other.getBoundingClientRect();
+            return boxes.some(a => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom);
+          })
+          .map(other => other.getAttribute("aria-label"));
       });
       expect(overlaps, path).toEqual([]);
       if (path === "/me") expect((await page.request.get("/inbox")).status()).toBe(200);
@@ -39,7 +41,9 @@ test("the bell shows a dot until the inbox is opened", async ({ page }, info) =>
     await expect(cleared.locator("[data-state=inbox]")).toHaveCount(0);
     expect(await document.evaluate(original => original === window.document)).toBe(true);
     expect(await layoutProblems(page)).toEqual([]);
-  } finally { await finish(); }
+  } finally {
+    await finish();
+  }
 });
 
 test("the feed's bell opens the inbox", async ({ page }, info) => {
@@ -55,5 +59,7 @@ test("the feed's bell opens the inbox", async ({ page }, info) => {
     await expect(page).toHaveURL("/inbox");
     await waitForState(screen, "empty");
     expect((await seen).status()).toBe(204);
-  } finally { await finish(); }
+  } finally {
+    await finish();
+  }
 });

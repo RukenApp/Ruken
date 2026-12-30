@@ -23,13 +23,22 @@ export async function nothingAhead(page: Page): Promise<void> {
  * Waits until everything that moves once (a card rising) has stopped. A spinner turns for ever, so only the moves that end
  * are waited on. WebKit moves a rising card on while a script still reads its boxes, so two of its buttons can seem to overlap.
  */
-export const movesHaveEnded = (page: Page): Promise<void> => page.evaluate(async () => {
-  // One that follows the scroll never ends by itself. It catches up with a jump as the page is next drawn.
-  if (document.getAnimations().some((move) => move.timeline !== document.timeline))
-    await new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())));
-  const ending = document.getAnimations().filter((move) => move.timeline === document.timeline && move.playState === "running" && move.effect?.getComputedTiming().endTime !== Infinity);
-  await Promise.all(ending.map((move) => move.finished.catch(() => undefined)));
-});
+export const movesHaveEnded = (page: Page): Promise<void> =>
+  page.evaluate(async () => {
+    // One that follows the scroll never ends by itself. It catches up with a jump as the page is next drawn.
+    if (document.getAnimations().some(move => move.timeline !== document.timeline))
+      await new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done())));
+    const ending = document
+      .getAnimations()
+      .filter(
+        move =>
+          move.timeline === document.timeline &&
+          move.playState === "running" &&
+          move.effect?.getComputedTiming().endTime !== Infinity,
+      );
+    // Chromium may never say `finished` for a move on something hidden, or for one page following another. Its state is right.
+    while (ending.some(move => move.playState === "running")) await new Promise(done => requestAnimationFrame(done));
+  });
 
 /**
  * Waits until the page has drawn its first state, its fonts are in and anything that moves once has stopped, so a picture,
@@ -39,19 +48,27 @@ export async function pageHasSettled(page: Page, root = "[data-state]"): Promise
   await expect(page.locator(root).first()).toBeAttached({ timeout: WAIT_BUDGET_MS });
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
   await movesHaveEnded(page);
-  await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
+  await page.evaluate(
+    () => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
+  );
 }
 
 /** Stops the page's own clock (`page.clock.install`), a second on, until the test moves it. It can't be stopped in the past, so
  * where a slow computer let that second go by, it is asked again. */
 export const stopClock = (page: Page) =>
-  expect(async () => page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000))).toPass({ timeout: WAIT_BUDGET_MS });
+  expect(async () => page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000))).toPass({
+    timeout: WAIT_BUDGET_MS,
+  });
 
 /** Looks again until what `look` expects is there, for what one look can miss: a page read at the turn of a five-minute mark. */
 export const lookAgain = (look: () => Promise<void>) => expect(look).toPass({ timeout: WAIT_BUDGET_MS * 3 });
 
 /** Runs `work` while no other journey holds `name`, for what the whole site has only one of. A turn may last as long as one test. */
-export const inTurn = <T>(db: PrismaClient, name: string, work: () => Promise<T>): Promise<T> => db.$transaction(async turn => {
-  await turn.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${"journey:" + name}, 0))`;
-  return await work();
-}, { maxWait: WAIT_BUDGET_MS * 12, timeout: WAIT_BUDGET_MS * 12 });
+export const inTurn = <T>(db: PrismaClient, name: string, work: () => Promise<T>): Promise<T> =>
+  db.$transaction(
+    async turn => {
+      await turn.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${"journey:" + name}, 0))`;
+      return await work();
+    },
+    { maxWait: WAIT_BUDGET_MS * 12, timeout: WAIT_BUDGET_MS * 12 },
+  );

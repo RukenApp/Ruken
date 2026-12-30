@@ -12,7 +12,17 @@
   type Phase = "rest" | "loading" | "sending" | "sent" | "failed" | "undoing" | "undone";
 
   let {
-    open = $bindable(true), game, talk, name, link, signedIn, onsignin, onclose, onway, onsent, initial,
+    open = $bindable(true),
+    game,
+    talk,
+    name,
+    link,
+    signedIn,
+    onsignin,
+    onclose,
+    onway,
+    onsent,
+    initial,
   }: {
     open?: boolean;
     name: string;
@@ -45,7 +55,7 @@
     const timer = setTimeout(() => request.abort(), WAIT_BUDGET_MS);
     try {
       const response = await fetch("/api/friends", { signal: request.signal });
-      const data = response.ok && await response.json();
+      const data = response.ok && (await response.json());
       if (!Array.isArray(data.friends)) throw new Error();
       friends = data.friends;
       now = "rest";
@@ -107,9 +117,30 @@
   }
 </script>
 
-<ShareCard bind:open {name} {link} {signedIn} {onway} {onsignin} {onclose} bind:picked {now} {undoFailed}
-  view={start?.view} pick={talk === undefined ? words.pick : undefined} undoing={words.undoing}
-  friends={friends.map(({ name, handle, photoKey }) => ({ name, id: handle, face: photoKey ? "/media/" + photoKey : undefined }))}
+<ShareCard
+  bind:open
+  {name}
+  {link}
+  {signedIn}
+  {onway}
+  {onsignin}
+  {onclose}
+  bind:picked
+  {now}
+  {undoFailed}
+  view={start?.view}
+  pick={talk === undefined ? words.pick : undefined}
+  undoing={words.undoing}
+  friends={friends.map(({ name, handle, photoKey }) => ({
+    name,
+    id: handle,
+    face: photoKey ? "/media/" + photoKey : undefined,
+  }))}
   notice={loadFailed ? words.loadingFailed : queued ? words.queued : picked.length >= 50 ? words.full : undefined}
   retryLoad={loadFailed ? load : undefined}
-  onpick={reset} onsend={() => run(null)} onundo={() => { if (sentId) run(sentId); }} />
+  onpick={reset}
+  onsend={() => run(null)}
+  onundo={() => {
+    if (sentId) run(sentId);
+  }}
+/>

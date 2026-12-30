@@ -6,14 +6,17 @@ import { addWords, languageOf } from "./languages.ts";
 function files(): Record<string, () => Promise<unknown>> {
   try {
     // Vite turns this into one import per file at build time.
-    return import.meta.glob(["./**/[a-z][a-z].ts", "./**/[a-z][a-z][a-z].ts", "./**/[a-z][a-z]-*.ts", "!./**/en.ts"], { import: "words" });
+    return import.meta.glob(["./**/[a-z][a-z].ts", "./**/[a-z][a-z][a-z].ts", "./**/[a-z][a-z]-*.ts", "!./**/en.ts"], {
+      import: "words",
+    });
   } catch {
     // Outside Vite (bun's unit tests) there is no glob: English alone.
     return {};
   }
 }
 
-const found = files(), read = new Set(["en"]);
+const found = files(),
+  read = new Set(["en"]);
 
 /** Every language Ruken has, read or not. */
 export const spoken = [...new Set(["en", ...Object.keys(found).flatMap(path => languageOf(path)?.language ?? [])])];

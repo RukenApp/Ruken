@@ -14,17 +14,40 @@ export const isRole = (said: unknown): said is TeamRole => (ROLES as readonly un
 
 /** A Ruken address as someone types it or copies it, as it is kept: `leo`, `@leo` or `ruken.io/@leo`. */
 export const typedHandle = (typed: string) =>
-  typed.trim().toLowerCase().replace(/^(?:https?:\/\/)?(?:www\.)?ruken\.io\//, "").replace(/^@/, "").replace(/\/$/, "");
+  typed
+    .trim()
+    .toLowerCase()
+    .replace(/^(?:https?:\/\/)?(?:www\.)?ruken\.io\//, "")
+    .replace(/^@/, "")
+    .replace(/\/$/, "");
 /** The address a new studio's name asks for: "Fern Nights!" is `fernnights`. */
 export const handleFrom = (name: string) =>
-  name.normalize("NFKD").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 30);
+  name
+    .normalize("NFKD")
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "")
+    .slice(0, 30);
 
 /**
  * Why nothing changed. `person`: nobody on Ruken who can be asked has that address. It never says that they exist, blocked the asker or are
  * under 18. `young`: who presses is under 18. `notOwner`: who they picked can't be an Owner now, and never why. `notEditor`: the same for someone who can edit. `last`: the only Owner has to say who takes over. `gone`: the studio, the person or
  * the invite isn't there any more, or it isn't theirs to change.
  */
-export type TeamProblem = "name" | "handle" | "taken" | "most" | "young" | "notOwner" | "notEditor" | "person" | "member" | "asked" | "full" | "last" | "gone" | "many";
+export type TeamProblem =
+  | "name"
+  | "handle"
+  | "taken"
+  | "most"
+  | "young"
+  | "notOwner"
+  | "notEditor"
+  | "person"
+  | "member"
+  | "asked"
+  | "full"
+  | "last"
+  | "gone"
+  | "many";
 export type Outcome<T = object, Why extends string = never> = ({ done: true } & T) | { problem: TeamProblem | Why };
 
 /** Why a game can't move into a studio now: Ruken is checking it, took it down, or it has made money. */
@@ -82,4 +105,11 @@ export interface HeldTeam {
   /** They are its only Owner, who can't leave it now. */
   last: boolean;
 }
-export interface Invitation { id: string; studio: string; by: string; role: TeamRole; /** Who was asked is under 18. */ young: boolean; people: { name: string; photo: string | null }[] }
+export interface Invitation {
+  id: string;
+  studio: string;
+  by: string;
+  role: TeamRole;
+  /** Who was asked is under 18. */ young: boolean;
+  people: { name: string; photo: string | null }[];
+}

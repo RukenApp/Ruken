@@ -10,12 +10,24 @@ export const WAIT_BUDGET_MS = 10_000;
 export function waitOrLeave(leaving: AbortSignal): AbortSignal {
   const either = new AbortController();
   for (const signal of [leaving, AbortSignal.timeout(WAIT_BUDGET_MS)]) {
-    const stop = () => { either.abort(signal.reason); };
+    const stop = () => {
+      either.abort(signal.reason);
+    };
     if (signal.aborted) stop();
     else signal.addEventListener("abort", stop, { once: true });
   }
   return either.signal;
 }
+
+/**
+ * `fetch` that gives up after `ms`. The time starts with each request, not when this is called. Pass it to `send` when an
+ * answer can take longer than the wait budget.
+ */
+export const fetchWithin = (ms: number) =>
+  ((url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(ms) })) as typeof fetch;
+
+/** `fetch` that gives up when the wait budget is over: what a screen loads and saves with. */
+export const timedFetch = fetchWithin(WAIT_BUDGET_MS);
 
 /** The two clock calls the machines use, so tests can move time by hand. */
 export interface Clock {
@@ -25,5 +37,5 @@ export interface Clock {
 
 export const realClock: Clock = {
   setTimeout: (run, ms) => globalThis.setTimeout(run, ms),
-  clearTimeout: (id) => globalThis.clearTimeout(id as ReturnType<typeof setTimeout>),
+  clearTimeout: id => globalThis.clearTimeout(id as ReturnType<typeof setTimeout>),
 };

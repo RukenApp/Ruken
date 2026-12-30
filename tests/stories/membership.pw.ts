@@ -6,7 +6,9 @@ import { join } from "node:path";
 import { waitForState } from "../support/wait.ts";
 import { storyHasSettled, storyPath, type StoryEntry } from "./support/story.ts";
 
-const { entries } = JSON.parse(readFileSync(join(process.cwd(), "storybook-static/index.json"), "utf8")) as { entries: Record<string, StoryEntry> };
+const { entries } = JSON.parse(readFileSync(join(process.cwd(), "storybook-static/index.json"), "utf8")) as {
+  entries: Record<string, StoryEntry>;
+};
 const canceling = { state: "canceling", until: "2027-01-11T12:00:00Z" };
 const screen = (page: Page) => page.locator("[data-membership]");
 const button = (page: Page, name: string) => page.getByRole("dialog").getByRole("button", { name, exact: true });
@@ -17,9 +19,15 @@ async function open(page: Page, name: string, answers: (object | number | null)[
   await page.route("**/api/membership/*", route => {
     sent.push(new URL(route.request().url()).pathname.split("/").at(-1)! + " " + route.request().postData());
     const answer = answers.shift() ?? null;
-    return answer === null ? route.abort() : typeof answer === "number" ? route.fulfill({ status: answer }) : route.fulfill({ json: answer });
+    return answer === null
+      ? route.abort()
+      : typeof answer === "number"
+        ? route.fulfill({ status: answer })
+        : route.fulfill({ json: answer });
   });
-  const story = Object.values(entries).find(entry => entry.type === "story" && entry.title === "Accounts/Settings" && entry.name === name)!;
+  const story = Object.values(entries).find(
+    entry => entry.type === "story" && entry.title === "Accounts/Settings" && entry.name === name,
+  )!;
   await page.setViewportSize({ width: 360, height: 640 });
   await page.goto(storyPath(story.id));
   await storyHasSettled(page);
@@ -54,7 +62,9 @@ test("a double click on Cancel asks once, sends once, and never reaches Keep", a
   expect(sent).toEqual(["cancel {}"]);
 });
 
-test("the second click of a double one leaves the focus on the words when the answer came before it", async ({ page }) => {
+test("the second click of a double one leaves the focus on the words when the answer came before it", async ({
+  page,
+}) => {
   const sent = await open(page, "smem paid", [canceling]);
   await button(page, "Cancel membership").click();
   await waitForState(screen(page), "asking-cancel");
@@ -66,7 +76,10 @@ test("the second click of a double one leaves the focus on the words when the an
   await expect(page.getByRole("status")).toBeFocused();
   // Wherever it lands: where Cancel was, and on Keep.
   const keep = (await button(page, "Keep my membership").boundingBox())!;
-  for (const at of [{ x: x + width / 2, y: y + height / 2 }, { x: keep.x + keep.width / 2, y: keep.y + keep.height / 2 }]) {
+  for (const at of [
+    { x: x + width / 2, y: y + height / 2 },
+    { x: keep.x + keep.width / 2, y: keep.y + keep.height / 2 },
+  ]) {
     await page.mouse.move(at.x, at.y);
     await page.mouse.down({ clickCount: 2 });
     await page.mouse.up({ clickCount: 2 });
@@ -76,7 +89,11 @@ test("the second click of a double one leaves the focus on the words when the an
 });
 
 test("a Keep that fails says so and can be tried again", async ({ page }) => {
-  const sent = await open(page, "smem canceling", [404, 429, { state: "paid", cents: 999, until: canceling.until, renews: true }]);
+  const sent = await open(page, "smem canceling", [
+    404,
+    429,
+    { state: "paid", cents: 999, until: canceling.until, renews: true },
+  ]);
   await button(page, "Keep my membership").click();
   await waitForState(screen(page), "failed");
   await expect(page.getByRole("alert")).toContainText("That didn't go through.");
@@ -94,7 +111,11 @@ test("a Keep that fails says so and can be tried again", async ({ page }) => {
 
 test("changing your mind sends nothing and goes back to the same place", async ({ page }) => {
   const sent = await open(page, "smem paid", []);
-  for (const leave of [() => page.keyboard.press("Escape"), () => button(page, "Back").click(), () => button(page, "Keep my membership").click()]) {
+  for (const leave of [
+    () => page.keyboard.press("Escape"),
+    () => button(page, "Back").click(),
+    () => button(page, "Keep my membership").click(),
+  ]) {
     await button(page, "Cancel membership").click();
     await waitForState(screen(page), "asking-cancel");
     await leave();
@@ -115,7 +136,11 @@ test("a refund says what each answer means, and leaving it cancels and keeps not
 
   await button(page, "Ask for your money back").click();
   await button(page, "Get my $9.99 back").click();
-  for (const says of ["We couldn't tell if that went through.", "Your money couldn't go back, so nothing changed.", "Too many tries."]) {
+  for (const says of [
+    "We couldn't tell if that went through.",
+    "Your money couldn't go back, so nothing changed.",
+    "Too many tries.",
+  ]) {
     await expect(page.getByRole("alert")).toContainText(says);
     // The way out promises nothing: the money may be on its way.
     await expect(button(page, "Keep my membership")).toHaveCount(0);

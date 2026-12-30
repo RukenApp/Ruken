@@ -12,7 +12,8 @@ const words = inAsked(language => pickMakerWords(language).checks);
 
 /** What the maker reads for one reason, by the first part or kind it is for. {name} stands for the game's name. */
 export function sentBackSays(of: "game" | "listing", about: string, code: string): string {
-  const all: Record<string, Record<string, string | ((name: string) => string)>> = pickSentBackWords(asked())[of], say = all[about]?.[code] ?? "";
+  const all: Record<string, Record<string, string | ((name: string) => string)>> = pickSentBackWords(asked())[of],
+    say = all[about]?.[code] ?? "";
   return typeof say === "string" ? say : say("{name}");
 }
 
@@ -33,24 +34,30 @@ export interface SendBackReason {
 /** The reasons a part can be sent back for, in the order staff see them, always ending with Something else. */
 export function reasonsFor(part: GamePart): SendBackReason[] {
   const own = reasons
-    .filter((reason) => reason.parts.includes(part))
-    .map((reason) => ({ part, code: reason.code, staff: reason.staff, maker: sentBackSays("game", reason.parts[0]!, reason.code), asks: !!reason.asks }));
+    .filter(reason => reason.parts.includes(part))
+    .map(reason => ({
+      part,
+      code: reason.code,
+      staff: reason.staff,
+      maker: sentBackSays("game", reason.parts[0]!, reason.code),
+      asks: !!reason.asks,
+    }));
   return [...own, { part, code: SOMETHING_ELSE, staff: words.other, maker: "", asks: true }];
 }
 
 /** Whether `code` is one of the reasons offered for `part`. */
 export function isReasonFor(part: GamePart, code: string): boolean {
-  return reasonsFor(part).some((reason) => reason.code === code);
+  return reasonsFor(part).some(reason => reason.code === code);
 }
 
 /** Whether staff must write a line of their own with this reason. */
 export function asksForNote(part: GamePart, code: string): boolean {
-  return reasonsFor(part).some((reason) => reason.code === code && reason.asks);
+  return reasonsFor(part).some(reason => reason.code === code && reason.asks);
 }
 
 /** What the maker reads on the card: the reason's own words with {name} filled in, then staff's line where it asks for one. */
 export function makerWords(part: GamePart, code: string, note: string | null, gameName: string): string {
-  const reason = reasonsFor(part).find((one) => one.code === code);
+  const reason = reasonsFor(part).find(one => one.code === code);
   const own = (reason?.maker ?? "").replaceAll("{name}", () => gameName);
   return together(own, reason?.asks && note);
 }
@@ -69,7 +76,11 @@ export const OBVIOUS_NOES = ["wont_start", "breaks", "past_limit", "pornography"
 export type ObviousNo = (typeof OBVIOUS_NOES)[number];
 
 export const GAME_PARTS = Object.keys(words.parts) as GamePart[];
-export interface Fix { part: GamePart; reason: string; note?: string | null }
+export interface Fix {
+  part: GamePart;
+  reason: string;
+  note?: string | null;
+}
 
 /** The most letters staff can write about one part. */
 export const NOTE_LETTERS = 500;
@@ -88,10 +99,16 @@ const WHY_LETTERS = 500;
  * each part keeps an equal share.
  */
 export function typedReasons(parts: Fix[], blot: (note: string) => string): string | undefined {
-  const typed = parts.flatMap(({ part, reason, note }) => note?.trim() && asksForNote(part, reason) ? [[...`${words.parts[part][0]}: ${blot(note.trim())}`]] : []);
-  const whole = typed.map(letters => letters.join("")).join(" "), share = Math.floor((WHY_LETTERS + 1) / typed.length) - 1;
-  return [...whole].length <= WHY_LETTERS ? whole || undefined
-    : typed.map(letters => letters.length > share ? letters.slice(0, share - 1).join("") + "…" : letters.join("")).join(" ");
+  const typed = parts.flatMap(({ part, reason, note }) =>
+    note?.trim() && asksForNote(part, reason) ? [[...`${words.parts[part][0]}: ${blot(note.trim())}`]] : [],
+  );
+  const whole = typed.map(letters => letters.join("")).join(" "),
+    share = Math.floor((WHY_LETTERS + 1) / typed.length) - 1;
+  return [...whole].length <= WHY_LETTERS
+    ? whole || undefined
+    : typed
+        .map(letters => (letters.length > share ? letters.slice(0, share - 1).join("") + "…" : letters.join("")))
+        .join(" ");
 }
 
 export function partsProblem(parts: Fix[]) {

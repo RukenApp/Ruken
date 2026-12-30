@@ -41,7 +41,7 @@ describe("servedTypeFor", () => {
   // never comes from the file's contents.
   it.each(["LICENSE", ".htaccess", "setup.exe", "shell.php", "main.exe.gz", "x.br"])(
     "serves %s as plain bytes",
-    (path) => {
+    path => {
       expect(servedTypeFor(path)).toEqual(PLAIN_BYTES);
     },
   );
@@ -55,7 +55,7 @@ describe("servedTypeFor", () => {
     "a.hasownproperty",
     "x.constructor.gz",
     "x.__proto__.br",
-  ])("serves the inherited key in %s as plain bytes", (path) => {
+  ])("serves the inherited key in %s as plain bytes", path => {
     expect(servedTypeFor(path)).toEqual(PLAIN_BYTES);
   });
 

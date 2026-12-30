@@ -71,7 +71,11 @@ export interface PostInfo {
   creator: { name: string; handle: string | null; photo: string | null; following: boolean; mine: boolean };
   /** Null for a clip. `channel` is its name at the place, or null once that was unlinked. `endedAt` is null while it is live. */
   stream: {
-    place: "twitch" | "kick"; channel: string | null; live: boolean; watching: number | null; endedAt: string | null;
+    place: "twitch" | "kick";
+    channel: string | null;
+    live: boolean;
+    watching: number | null;
+    endedAt: string | null;
     endedAgoMs?: number;
     pages?: { channel: string; frame: string | null };
   } | null;
@@ -87,7 +91,11 @@ export interface PostView {
 /** What the feed asks of creators' posts. Nothing in an answer is of a post that this person can't see. */
 export interface FeedPosts {
   /** The posts for one page, each after one of its clips. `gameId` is null for a clip whose game this person isn't shown. */
-  forPage(viewer: FeedReader, seed: string, clips: readonly { key: string; gameId: string | null }[]): Promise<{ key: string; after: string; view: PostView }[]>;
+  forPage(
+    viewer: FeedReader,
+    seed: string,
+    clips: readonly { key: string; gameId: string | null }[],
+  ): Promise<{ key: string; after: string; view: PostView }[]>;
   /** What these people posted lately, the newest first. */
   ofPeople(viewer: NonNullable<FeedReader>, creatorIds: readonly string[]): Promise<PostView[]>;
   one(viewer: FeedReader, postId: string): Promise<PostView | null>;
@@ -103,5 +111,9 @@ export interface Found {
   memberState: "none" | "ready" | "limited" | "signed-out";
   games: (Pick<ListedGame, "slug" | "name" | "oneLine"> & { maker: string | null; still: string })[];
   /** `following` is left out for the viewer's own page, which has no Follow. */
-  makers: (Pick<Maker, "handle" | "name"> & { photo: string | null; following?: boolean; /** Those this viewer can find. */ games: number })[];
+  makers: (Pick<Maker, "handle" | "name"> & {
+    photo: string | null;
+    following?: boolean;
+    /** Those this viewer can find. */ games: number;
+  })[];
 }

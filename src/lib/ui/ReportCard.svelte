@@ -69,16 +69,24 @@
       answer?.scrollIntoView({ block: "nearest" });
     });
   });
-  const choices = $derived([...reasons, r.other].map((reason) => ({ value: reason, title: reason })));
+  const choices = $derived([...reasons, r.other].map(reason => ({ value: reason, title: reason })));
   const shown = $derived(
-    now === "rest" ? (picked === "" ? "nothing" : picked === r.other ? "something-else" : "picked") : now === "thanks" ? "thanks" : now,
+    now === "rest"
+      ? picked === ""
+        ? "nothing"
+        : picked === r.other
+          ? "something-else"
+          : "picked"
+      : now === "thanks"
+        ? "thanks"
+        : now,
   );
 </script>
 
 {#if now === "thanks"}
   <Card bind:open title={details?.thanks ?? r.thanks} look={solid ? "solid" : "done"} {onlanguage} {onclose}>
     {#if solid}<span class="done"><Icon name="check" size="big" /></span>{/if}
-    <p data-state={shown}>{hidden && gone ? `${r.soon} ${gone}` : details?.soon ?? r.soon}</p>
+    <p data-state={shown}>{hidden && gone ? `${r.soon} ${gone}` : (details?.soon ?? r.soon)}</p>
     {#snippet actions()}<Button wide onclick={() => (open = false)}>{words.common.done}</Button>{/snippet}
   </Card>
 {:else}
@@ -87,53 +95,144 @@
       {#if what}<div class="what">{@render what()}</div>{/if}
       <p class="question">{r.question}</p>
       <ChoiceList label={r.question} {choices} bind:value={picked} />
-      {#if details || otherOpen || picked === r.other}<TextArea label={details?.note ?? r.otherLabel} bind:value={other} rows={2} most={solid ? 500 : undefined} />{/if}
-      {#if hide}<Switch title={hide.title} line={hide.line} checked={hidden} onchange={(on) => (hidden = on)} />{/if}
+      {#if details || otherOpen || picked === r.other}<TextArea
+          label={details?.note ?? r.otherLabel}
+          bind:value={other}
+          rows={2}
+          most={solid ? 500 : undefined}
+        />{/if}
+      {#if hide}<Switch title={hide.title} line={hide.line} checked={hidden} onchange={on => (hidden = on)} />{/if}
       {#if now === "failed"}<FieldError text={failure ?? r.didntSend} />{/if}
     </div>
     {#snippet actions()}
-      {#if edit}<Button variant="quiet" wide state={now === "sending" ? "disabled" : "rest"} onclick={edit.onwithdraw}>{edit.withdraw}</Button>{/if}
+      {#if edit}<Button variant="quiet" wide state={now === "sending" ? "disabled" : "rest"} onclick={edit.onwithdraw}>
+          {edit.withdraw}
+        </Button>{/if}
       <Button
         wide
         state={now === "sending" ? "busy" : now === "failed" ? "failed" : picked === "" ? "disabled" : "rest"}
-        onclick={() => onsend?.({ reason: picked, other: details || picked === r.other ? other : "", hide: hidden })}>{picked === "" ? details?.pick ?? r.pickReason : edit ? edit.change : r.send}</Button
+        onclick={() => onsend?.({ reason: picked, other: details || picked === r.other ? other : "", hide: hidden })}
       >
+        {picked === "" ? (details?.pick ?? r.pickReason) : edit ? edit.change : r.send}
+      </Button>
     {/snippet}
   </Card>
 {/if}
 
 <style>
-  .done { align-self: center; display: grid; place-items: center; width: var(--done-mark); height: var(--done-mark); border-radius: var(--radius-round); background: var(--felt-raised); color: var(--pay-light); }
-  .done :global(.icon) { width: var(--done-icon); height: var(--done-icon); }
-  .report { display: grid; gap: var(--space-3); }
-  .question { margin: 0; color: var(--sage); font: var(--weight-strong) var(--text-sm) / 1.3 var(--font-text); }
-  .what { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3); border-radius: var(--radius-field); background: var(--felt-raised); }
-  .solid .what { overflow-wrap: anywhere; }
-  .solid :global(textarea) { scroll-margin-block: var(--space-2); }
-  :global(.card:has(.report.solid) .body) { min-height: 0; overflow: auto; padding: var(--space-2); margin: calc(-1 * var(--space-2)); }
+  .done {
+    align-self: center;
+    display: grid;
+    place-items: center;
+    width: var(--done-mark);
+    height: var(--done-mark);
+    border-radius: var(--radius-round);
+    background: var(--felt-raised);
+    color: var(--pay-light);
+  }
+  .done :global(.icon) {
+    width: var(--done-icon);
+    height: var(--done-icon);
+  }
+  .report {
+    display: grid;
+    gap: var(--space-3);
+  }
+  .question {
+    margin: 0;
+    color: var(--sage);
+    font: var(--weight-strong) var(--text-sm) / 1.3 var(--font-text);
+  }
+  .what {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-3);
+    border-radius: var(--radius-field);
+    background: var(--felt-raised);
+  }
+  .solid .what {
+    overflow-wrap: anywhere;
+  }
+  .solid :global(textarea) {
+    scroll-margin-block: var(--space-2);
+  }
+  :global(.card:has(.report.solid) .body) {
+    min-height: 0;
+    overflow: auto;
+    padding: var(--space-2);
+    margin: calc(-1 * var(--space-2));
+  }
   @media (max-height: 45rem) {
     :global(.card .body:has(> .report:not(.solid))) {
-      min-height: 0; overflow: auto; padding: var(--space-2) var(--space-2) var(--space-5); margin: calc(-1 * var(--space-2));
-      scroll-padding-bottom: var(--space-5); mask-image: linear-gradient(to top, transparent, var(--chalk) var(--space-5));
+      min-height: 0;
+      overflow: auto;
+      padding: var(--space-2) var(--space-2) var(--space-5);
+      margin: calc(-1 * var(--space-2));
+      scroll-padding-bottom: var(--space-5);
+      mask-image: linear-gradient(to top, transparent, var(--chalk) var(--space-5));
     }
-    :global(.card.typing .body:has(> .report:not(.solid))) { padding-bottom: var(--space-2); mask-image: none; }
-    .report:not(.solid), .report:not(.solid) :global(.rk-choices) { gap: var(--space-1); }
-    .report:not(.solid) .what { padding: var(--space-2); font-size: var(--text-sm); }
-    .report:not(.solid) .what :global(p) { margin: 0; }
-    .report:not(.solid) :global(.rk-choice) { min-height: var(--target-small); padding: var(--space-1) var(--space-2); font-size: var(--text-sm); }
+    :global(.card.typing .body:has(> .report:not(.solid))) {
+      padding-bottom: var(--space-2);
+      mask-image: none;
+    }
+    .report:not(.solid),
+    .report:not(.solid) :global(.rk-choices) {
+      gap: var(--space-1);
+    }
+    .report:not(.solid) .what {
+      padding: var(--space-2);
+      font-size: var(--text-sm);
+    }
+    .report:not(.solid) .what :global(p) {
+      margin: 0;
+    }
+    .report:not(.solid) :global(.rk-choice) {
+      min-height: var(--target-small);
+      padding: var(--space-1) var(--space-2);
+      font-size: var(--text-sm);
+    }
   }
   @media (max-height: 34rem) {
-    .solid { gap: var(--space-2); }
-    .solid .question, .solid .what { display: none; }
-    .solid :global(.rk-choice) { min-height: var(--target-small); padding-block: var(--space-2); }
+    .solid {
+      gap: var(--space-2);
+    }
+    .solid .question,
+    .solid .what {
+      display: none;
+    }
+    .solid :global(.rk-choice) {
+      min-height: var(--target-small);
+      padding-block: var(--space-2);
+    }
   }
   @media (max-height: 31.25rem) and (orientation: landscape) {
-    .report:not(.solid) :global(.rk-choices) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .done { width: var(--target); height: var(--target); }
-    .solid :global(.field) { grid-template-columns: auto 1fr; align-items: center; }
-    .solid :global(textarea) { grid-column: 2; grid-row: 1 / 3; min-height: var(--target); padding-block: var(--space-2); }
-    .solid :global(.rk-choices) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-    .solid :global(.rk-choice) { font-size: var(--text-sm); padding: var(--space-1) var(--space-2); }
-    :global(.card:has(.report.solid) .actions) { flex-direction: row; }
+    .report:not(.solid) :global(.rk-choices) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .done {
+      width: var(--target);
+      height: var(--target);
+    }
+    .solid :global(.field) {
+      grid-template-columns: auto 1fr;
+      align-items: center;
+    }
+    .solid :global(textarea) {
+      grid-column: 2;
+      grid-row: 1 / 3;
+      min-height: var(--target);
+      padding-block: var(--space-2);
+    }
+    .solid :global(.rk-choices) {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .solid :global(.rk-choice) {
+      font-size: var(--text-sm);
+      padding: var(--space-1) var(--space-2);
+    }
+    :global(.card:has(.report.solid) .actions) {
+      flex-direction: row;
+    }
   }
 </style>

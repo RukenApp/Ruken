@@ -18,7 +18,16 @@
   import { giveFocus } from "../../lib/ui/give-focus.ts";
 
   type More = "idle" | "loading" | "failed";
-  let { inbox = null, state: view, filter = "everything", more = "idle", onback, onalerts, onfilter, onretry }: {
+  let {
+    inbox = null,
+    state: view,
+    filter = "everything",
+    more = "idle",
+    onback,
+    onalerts,
+    onfilter,
+    onretry,
+  }: {
     inbox?: InboxPage | null;
     state: "loading" | "ready" | "empty" | "nomatch" | "failed" | "signedout";
     filter?: InboxFilter;
@@ -29,22 +38,37 @@
     onretry?: () => Promise<void>;
   } = $props();
   const { locale, common } = getWords();
-  const w = pickInboxWords(locale), own = pickProfileWords(locale), { ago } = pickTalkWords(locale);
+  const w = pickInboxWords(locale),
+    own = pickProfileWords(locale),
+    { ago } = pickTalkWords(locale);
   const filters = ["everything", "answers", "games"] as const;
   let screen: HTMLElement;
   let pending = $state<InboxFilter>();
   let busy = $derived(!!pending || view === "loading");
   // Refreshing the menu count can replace the inbox object without loading a new page.
-  const pageKey = $derived(inbox
-    ? `${filter}\0${inbox.asOf}\0${inbox.seenAt}\0${inbox.next ?? ""}\0${inbox.rows.length}\0${inbox.rows[0]?.key ?? ""}`
-    : "");
-  let rows = $derived.by(() => { void pageKey; return untrack(() => inbox?.rows ?? []); });
-  let next = $derived.by(() => { void pageKey; return untrack(() => inbox?.next); });
+  const pageKey = $derived(
+    inbox
+      ? `${filter}\0${inbox.asOf}\0${inbox.seenAt}\0${inbox.next ?? ""}\0${inbox.rows.length}\0${inbox.rows[0]?.key ?? ""}`
+      : "",
+  );
+  let rows = $derived.by(() => {
+    void pageKey;
+    return untrack(() => inbox?.rows ?? []);
+  });
+  let next = $derived.by(() => {
+    void pageKey;
+    return untrack(() => inbox?.next);
+  });
   let status = $derived<More>(pageKey ? more : "idle");
-  let groups = $derived(inbox ? [true, false].map(fresh => ({
-    fresh, title: fresh ? w.new : w.earlier,
-    items: rows.filter(row => (row.at > inbox!.seenAt) === fresh),
-  })) : []);
+  let groups = $derived(
+    inbox
+      ? [true, false].map(fresh => ({
+          fresh,
+          title: fresh ? w.new : w.earlier,
+          items: rows.filter(row => row.at > inbox!.seenAt === fresh),
+        }))
+      : [],
+  );
 
   let request: AbortController | undefined;
 
@@ -64,7 +88,8 @@
     const step = event.key === "ArrowLeft" ? -1 : event.key === "ArrowRight" ? 1 : 0;
     if (!step) return;
     event.preventDefault();
-    screen.querySelectorAll<HTMLButtonElement>("[aria-pressed]")[(index + step + filters.length) % filters.length]?.focus();
+    const choices = screen.querySelectorAll<HTMLButtonElement>("[aria-pressed]");
+    choices[(index + step + filters.length) % filters.length]?.focus();
   }
 
   async function choose(value: InboxFilter, retry = false) {
@@ -126,15 +151,24 @@
     <div class="out">
       <EmptyState icon="bell" title={w.signedOut} line={w.signInHint} />
       <Button wide onclick={() => location.assign("/sign-in?next=/inbox")}>{w.signIn}</Button>
-      <Button wide variant="quiet" onclick={() => location.assign("/sign-up?next=/inbox")}>{page.data.beta?.join ?? w.makeAccount}</Button>
+      <Button wide variant="quiet" onclick={() => location.assign("/sign-up?next=/inbox")}>
+        {page.data.beta?.join ?? w.makeAccount}
+      </Button>
     </div>
   {:else}
     {#if busy || view === "ready" || view === "nomatch"}
       <div class="filters" role="group" aria-label={w.title}>
         {#each filters as value, i (value)}
-          <Button variant="quiet" aria-pressed={(pending ?? filter) === value} data-pad-first={value === filter ? "" : undefined}
-            state={busy ? "disabled" : "rest"} onkeydown={(event: KeyboardEvent) => move(event, i)}
-            onclick={() => choose(value)}>{w[value]}</Button>
+          <Button
+            variant="quiet"
+            aria-pressed={(pending ?? filter) === value}
+            data-pad-first={value === filter ? "" : undefined}
+            state={busy ? "disabled" : "rest"}
+            onkeydown={(event: KeyboardEvent) => move(event, i)}
+            onclick={() => choose(value)}
+          >
+            {w[value]}
+          </Button>
         {/each}
       </div>
     {/if}
@@ -160,43 +194,153 @@
         {/if}
       {/each}
       {#if next}
-        <Button variant="quiet" data-state={status} state={status === "loading" ? "busy" : "rest"}
-          busyWord={w.loading} onclick={append}>{status === "failed" ? w.retry : w.more}</Button>
+        <Button
+          variant="quiet"
+          data-state={status}
+          state={status === "loading" ? "busy" : "rest"}
+          busyWord={w.loading}
+          onclick={append}
+        >
+          {status === "failed" ? w.retry : w.more}
+        </Button>
       {/if}
     {/if}
   {/if}
 </section>
 
 <style>
-  section { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); max-width: var(--talk-width); margin: auto; padding-block: var(--space-2) var(--space-6); }
-  .heading, .filters { display: flex; gap: var(--space-2); align-items: center; justify-content: space-between; }
-  .heading { position: sticky; top: 0; border-top: var(--window-top) solid transparent; z-index: var(--layer-top); background: var(--felt); padding-block: var(--space-2); }
-  h1 { flex: 1; font: var(--weight-text) var(--title-lg) / var(--line-tight) var(--font-display); margin: 0; }
-  .heading :global(.button), .filters :global(.button) { padding: 0 var(--space-4); border-radius: var(--radius-field); font-size: var(--text-md); gap: var(--space-2); }
-  .filters { flex-wrap: wrap; justify-self: start; justify-content: start; gap: var(--space-1); padding: var(--space-1); background: var(--felt-raised); border-radius: var(--radius-button); }
-  .filters :global(.button) { min-height: var(--target-small); border-radius: var(--radius-small); }
-  .filters :global(.button[aria-pressed=true]) { background: var(--chalk); color: var(--felt-deep); }
-  .loading { padding: var(--space-2) var(--space-5); border-radius: var(--radius-card); background: var(--felt-raised); }
-  .count { position: absolute; clip-path: inset(50%); }
-  section :global(.tile) { gap: var(--space-3); padding-bottom: var(--space-2); border-radius: var(--radius-card); }
-  section :global(.tile h2) { font-size: var(--text-xl); }
-  section :global(.empty .mark) { background: var(--felt-raised); color: var(--pay-light); }
-  section :global(button) { scroll-margin-block: var(--top-row-height) var(--space-3); }
-  ul { margin: 0; padding: 0; list-style: none; }
-  .out, section :global(.failed) { width: min(100%, var(--card-width-upright)); margin: auto; padding: var(--space-5); display: grid; gap: var(--space-3); background: var(--felt-raised); border-radius: var(--radius-card); }
-  .out :global(.empty), section :global(.failed) { text-align: left; justify-items: start; }
-  .out :global(.empty) { padding: 0; }
-  .out :global(.empty .mark) { display: none; }
-  .out :global(.quiet) { background: var(--felt); }
-  section :global(.failed .button) { width: 100%; background: var(--pay); }
+  section {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+    max-width: var(--talk-width);
+    margin: auto;
+    padding-block: var(--space-2) var(--space-6);
+  }
+  .heading,
+  .filters {
+    display: flex;
+    gap: var(--space-2);
+    align-items: center;
+    justify-content: space-between;
+  }
+  .heading {
+    position: sticky;
+    top: 0;
+    border-top: var(--window-top) solid transparent;
+    z-index: var(--layer-top);
+    background: var(--felt);
+    padding-block: var(--space-2);
+  }
+  h1 {
+    flex: 1;
+    font: var(--weight-text) var(--title-lg) / var(--line-tight) var(--font-display);
+    margin: 0;
+  }
+  .heading :global(.button),
+  .filters :global(.button) {
+    padding: 0 var(--space-4);
+    border-radius: var(--radius-field);
+    font-size: var(--text-md);
+    gap: var(--space-2);
+  }
+  .filters {
+    flex-wrap: wrap;
+    justify-self: start;
+    justify-content: start;
+    gap: var(--space-1);
+    padding: var(--space-1);
+    background: var(--felt-raised);
+    border-radius: var(--radius-button);
+  }
+  .filters :global(.button) {
+    min-height: var(--target-small);
+    border-radius: var(--radius-small);
+  }
+  .filters :global(.button[aria-pressed="true"]) {
+    background: var(--chalk);
+    color: var(--felt-deep);
+  }
+  .loading {
+    padding: var(--space-2) var(--space-5);
+    border-radius: var(--radius-card);
+    background: var(--felt-raised);
+  }
+  .count {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  section :global(.tile) {
+    gap: var(--space-3);
+    padding-bottom: var(--space-2);
+    border-radius: var(--radius-card);
+  }
+  section :global(.tile h2) {
+    font-size: var(--text-xl);
+  }
+  section :global(.empty .mark) {
+    background: var(--felt-raised);
+    color: var(--pay-light);
+  }
+  section :global(button) {
+    scroll-margin-block: var(--top-row-height) var(--space-3);
+  }
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .out,
+  section :global(.failed) {
+    width: min(100%, var(--card-width-upright));
+    margin: auto;
+    padding: var(--space-5);
+    display: grid;
+    gap: var(--space-3);
+    background: var(--felt-raised);
+    border-radius: var(--radius-card);
+  }
+  .out :global(.empty),
+  section :global(.failed) {
+    text-align: left;
+    justify-items: start;
+  }
+  .out :global(.empty) {
+    padding: 0;
+  }
+  .out :global(.empty .mark) {
+    display: none;
+  }
+  .out :global(.quiet) {
+    background: var(--felt);
+  }
+  section :global(.failed .button) {
+    width: 100%;
+    background: var(--pay);
+  }
   @media (max-height: 31.25rem) and (orientation: landscape) {
-    .heading { padding-left: calc(4 * var(--target) + 5 * var(--space-1) + var(--space-3)); }
-    .out { grid-template-columns: 1fr 1fr; max-width: var(--card-width-sideways); }
-    .out :global(.empty) { grid-column: 1 / -1; }
+    .heading {
+      padding-left: calc(4 * var(--target) + 5 * var(--space-1) + var(--space-3));
+    }
+    .out {
+      grid-template-columns: 1fr 1fr;
+      max-width: var(--card-width-sideways);
+    }
+    .out :global(.empty) {
+      grid-column: 1 / -1;
+    }
   }
   @media (max-width: 25rem) {
-    .heading:not(:lang(en)) h1 { font-size: var(--title-sm); }
-    .heading:not(:lang(en)) :global(.button) { padding-inline: var(--space-2); font-size: var(--text-sm); }
-    .filters :global(.button) { padding-inline: var(--space-3); font-size: var(--text-sm); }
+    .heading:not(:lang(en)) h1 {
+      font-size: var(--title-sm);
+    }
+    .heading:not(:lang(en)) :global(.button) {
+      padding-inline: var(--space-2);
+      font-size: var(--text-sm);
+    }
+    .filters :global(.button) {
+      padding-inline: var(--space-3);
+      font-size: var(--text-sm);
+    }
   }
 </style>

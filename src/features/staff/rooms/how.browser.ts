@@ -1,5 +1,3 @@
-export { default as How } from "../How.svelte";
-
 /** The most letters one page holds, in one press. */
 export const HOW_LONGEST = 2000;
 
@@ -24,4 +22,8 @@ export interface HowView {
 }
 
 export const howAddress = (slug: string) => "/staff/how/" + slug;
-export const stepsOf = (body: string) => body.split("\n").map(step => step.trim()).filter(Boolean);
+export const stepsOf = (body: string) =>
+  body
+    .split("\n")
+    .map(step => step.trim())
+    .filter(Boolean);

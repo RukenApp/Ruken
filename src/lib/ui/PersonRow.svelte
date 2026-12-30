@@ -50,12 +50,60 @@
 </div>
 
 <style>
-  .initial { display: grid; place-items: center; flex: none; width: var(--face); height: var(--face); border-radius: var(--radius-box); background: var(--wash); color: var(--chalk); font: var(--weight-strong) var(--text-md) / 1 var(--font-text); }
-  .person { display: flex; flex-wrap: wrap; padding-block: var(--space-2); align-items: center; gap: var(--space-2); min-height: var(--target-big); border-top: var(--thin-line) solid var(--wash); }
-  .who { display: flex; align-items: center; gap: var(--space-3); flex: 1 1 11rem; min-width: 0; min-height: var(--target); padding: var(--space-1); border: 0; border-radius: var(--radius-field); background: none; color: var(--chalk); text-align: left; cursor: pointer; }
-  div.who { cursor: auto; }
-  .words { display: grid; gap: var(--space-1); min-width: 0; font: var(--weight-text) var(--text-md) / var(--line-tight) var(--font-text); }
-  .words b, .words span { white-space: normal; overflow-wrap: anywhere; }
-  .words span { color: var(--sage); font-size: var(--text-sm); }
-  .person > :global(.follow) { margin-left: auto; }
+  .initial {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: var(--face);
+    height: var(--face);
+    border-radius: var(--radius-box);
+    background: var(--wash);
+    color: var(--chalk);
+    font: var(--weight-strong) var(--text-md) / 1 var(--font-text);
+  }
+  .person {
+    display: flex;
+    flex-wrap: wrap;
+    padding-block: var(--space-2);
+    align-items: center;
+    gap: var(--space-2);
+    min-height: var(--target-big);
+    border-top: var(--thin-line) solid var(--wash);
+  }
+  .who {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    flex: 1 1 11rem;
+    min-width: 0;
+    min-height: var(--target);
+    padding: var(--space-1);
+    border: 0;
+    border-radius: var(--radius-field);
+    background: none;
+    color: var(--chalk);
+    text-align: left;
+    cursor: pointer;
+  }
+  div.who {
+    cursor: auto;
+  }
+  .words {
+    display: grid;
+    gap: var(--space-1);
+    min-width: 0;
+    font: var(--weight-text) var(--text-md) / var(--line-tight) var(--font-text);
+  }
+  .words b,
+  .words span {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .words span {
+    color: var(--sage);
+    font-size: var(--text-sm);
+  }
+  .person > :global(.follow) {
+    margin-left: auto;
+  }
 </style>

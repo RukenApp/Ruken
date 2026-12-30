@@ -1,15 +1,17 @@
-import { WAIT_BUDGET_MS } from "../../../lib/machines/budget.ts";
+import { fetchWithin, WAIT_BUDGET_MS } from "../../../lib/machines/budget.ts";
 import { match } from "../../../params/id.ts";
 import { send } from "../send.ts";
 import type { StaffWords } from "../../../lib/words/staff/index.ts";
 import type { StaffJob, Tick } from "../jobs.ts";
 
-export { default as Team } from "../Team.svelte";
-export { default as TeamPerson } from "../TeamPerson.svelte";
-
 /** Someone on staff now or before, as the list shows them. */
 export interface TeamRow {
-  id: string; name: string; own: boolean; job: StaffJob; firstWeek: boolean; paused: boolean;
+  id: string;
+  name: string;
+  own: boolean;
+  job: StaffJob;
+  firstWeek: boolean;
+  paused: boolean;
   /** Has a code app, without which no staff page opens for them. */
   setUp: boolean;
   /** They said they lost their phone. */
@@ -26,7 +28,7 @@ export interface TeamView {
 }
 
 /** Where someone's page opens. A preview's made-up ids are not of the shape the address takes, so those have none. */
-export const personAddress = (id: string) => match(id) ? "/staff/people/" + id : undefined;
+export const personAddress = (id: string) => (match(id) ? "/staff/people/" + id : undefined);
 
 /** The jobs someone can be given, in the order they are offered. Nobody makes an Owner. */
 export const ADDED_JOBS = ["checker", "help", "money", "read_only", "lead"] as const satisfies StaffJob[];
@@ -57,17 +59,27 @@ export interface PersonView extends TeamRow {
  * What a press about the team came to: the room as it is now, or why nothing changed. A press refused because the page was
  * old has both. When no answer came back, or the server broke, it may have been kept, so nobody is told that nothing changed: then it is `late`.
  */
-export async function pressTeam<T extends object>(address: string, method: "POST" | "PUT", id: string, body: object, { shell: says, failed }: StaffWords, wait = WAIT_BUDGET_MS): Promise<{ now: T; says?: string } | { now?: undefined; says: string; gone?: boolean; late?: boolean }> {
+export async function pressTeam<T extends object>(
+  address: string,
+  method: "POST" | "PUT",
+  id: string,
+  body: object,
+  { shell: says, failed }: StaffWords,
+  wait = WAIT_BUDGET_MS,
+): Promise<{ now: T; says?: string } | { now?: undefined; says: string; gone?: boolean; late?: boolean }> {
   try {
-    const response = await send("/api/staff/" + address, { method, id, body },
-      ((url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(wait) })) as typeof fetch);
-    if (response.ok) return { now: await response.json() as T };
+    const response = await send("/api/staff/" + address, { method, id, body }, fetchWithin(wait));
+    if (response.ok) return { now: (await response.json()) as T };
     if (response.status === 409) {
-      const { says: why = says.changed, now } = await response.json() as { says?: string; now?: T };
+      const { says: why = says.changed, now } = (await response.json()) as { says?: string; now?: T };
       return now ? { now, says: why } : { says: why };
     }
     // Out of this person's reach since the page was read. Only the page itself says what is there now.
     if (response.status === 404) return { says: says.changed, gone: true };
-    return response.status >= 500 ? { says: failed, late: true } : { says: response.status === 429 ? says.limited : says.nogo };
-  } catch { return { says: failed, late: true }; }
+    return response.status >= 500
+      ? { says: failed, late: true }
+      : { says: response.status === 429 ? says.limited : says.nogo };
+  } catch {
+    return { says: failed, late: true };
+  }
 }

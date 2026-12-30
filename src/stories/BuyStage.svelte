@@ -6,7 +6,8 @@
 
   type Flow = ComponentProps<Awaited<ReturnType<typeof loadBuyFlow>>>;
   let { first, game }: { first: NonNullable<Flow["extra"]>; game: Flow["game"] } = $props();
-  let extra = $state.raw<Flow["extra"]>(untrack(() => first)), failed = $state(false);
+  let extra = $state.raw<Flow["extra"]>(untrack(() => first)),
+    failed = $state(false);
   async function refresh() {
     const response = await fetch("/stories/extra");
     if (!response.ok) throw new Error("The store didn't load");
@@ -15,4 +16,5 @@
     extra = none ? undefined : { ...first, ...change };
   }
 </script>
+
 {#await loadBuyFlow() then BuyFlow}<BuyFlow {extra} {failed} step="card" {game} {refresh} onclose={() => {}} />{/await}

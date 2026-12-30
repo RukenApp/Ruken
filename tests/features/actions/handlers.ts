@@ -30,21 +30,44 @@ interface Options {
 }
 
 export async function call(action: Action, status: number, options: Options = {}) {
-  const { userId = "seed-member-two", ageBand = "adult", params = {}, type = "application/json",
-    origin = address, id = action === "undo" ? null : key() } = options;
-  const method = action === "card" ? "GET" : action === "chip" ? "DELETE" :
-    ["fresh", "undo", "sweep"].includes(action) ? "POST" : "PUT";
+  const {
+    userId = "seed-member-two",
+    ageBand = "adult",
+    params = {},
+    type = "application/json",
+    origin = address,
+    id = action === "undo" ? null : key(),
+  } = options;
+  const method =
+    action === "card"
+      ? "GET"
+      : action === "chip"
+        ? "DELETE"
+        : ["fresh", "undo", "sweep"].includes(action)
+          ? "POST"
+          : "PUT";
   const headers = new Headers();
   if (origin) headers.set("origin", origin);
   if (id) headers.set("Idempotency-Key", id);
   if (options.auth) headers.set("authorization", "Bearer example");
-  const input = options.body ?? (action === "taste" ? { game: "test-orbit-hop", kind: "game", direction: "more" }
-    : method === "PUT" ? { on: true } : undefined);
+  const input =
+    options.body ??
+    (action === "taste"
+      ? { game: "test-orbit-hop", kind: "game", direction: "more" }
+      : method === "PUT"
+        ? { on: true }
+        : undefined);
   if (input && type) headers.set("content-type", type);
   const url = new URL(address);
-  const request = new Request(url, { method, headers, body: typeof input === "string" ? input : JSON.stringify(input) });
+  const request = new Request(url, {
+    method,
+    headers,
+    body: typeof input === "string" ? input : JSON.stringify(input),
+  });
   const result = await handlers[action]({
-    request, url, locals: { viewer: userId && { userId, ageBand }, root: { auth: {}, jobs: { secret: "example" } } },
+    request,
+    url,
+    locals: { viewer: userId && { userId, ageBand }, root: { auth: {}, jobs: { secret: "example" } } },
     params: { slug: "test-orbit-hop", handle: "test-pixel", kind: "like", chip: "a".repeat(24), id: key(), ...params },
   } as never);
   expect(result.status, action).toBe(status);

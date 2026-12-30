@@ -6,7 +6,10 @@ import { gameProblem, problem } from "../../../api.server.ts";
 import { onGame } from "../../game-call.server.ts";
 import { gameView, liveSend, readGame, unanswered } from "../../game-view.server.ts";
 
-const { gameFiles: { notVisible }, questions: { unfinished } } = pickMakerWords("en");
+const {
+  gameFiles: { notVisible },
+  questions: { unfinished },
+} = pickMakerWords("en");
 
 export const POST = onGame(async ({ game, userId, event }) => {
   await newGamesOpen();
@@ -20,8 +23,12 @@ export const POST = onGame(async ({ game, userId, event }) => {
   } catch (error) {
     const repo = game.heldAnswers?.files?.repoFullName ?? game.repoFullName;
     if (error instanceof GameError && error.message === notVisible && repo)
-      return problem(400, `Ruken can't see your game on GitHub any more. Press Change next to ${repo} to add it again.`);
-    if (error instanceof GameError && error.message === unfinished) return gameProblem(error, await unanswered(game.slug, userId, error.question));
+      return problem(
+        400,
+        `Ruken can't see your game on GitHub any more. Press Change next to ${repo} to add it again.`,
+      );
+    if (error instanceof GameError && error.message === unfinished)
+      return gameProblem(error, await unanswered(game.slug, userId, error.question));
     throw error;
   }
 });

@@ -10,8 +10,18 @@
   import { clipLength, duration, ladderFolderOf } from "../games/games.browser.ts";
 
   type Item = { key: string; position: number; state?: string; held?: boolean; poster?: string; durationMs?: number };
-  let { slug, shape, busy = $bindable(false), undo = false, sample = [] }: {
-    slug: string; shape: "pictures" | "upright" | "wide"; busy?: boolean; undo?: boolean; sample?: Item[];
+  let {
+    slug,
+    shape,
+    busy = $bindable(false),
+    undo = false,
+    sample = [],
+  }: {
+    slug: string;
+    shape: "pictures" | "upright" | "wide";
+    busy?: boolean;
+    undo?: boolean;
+    sample?: Item[];
   } = $props();
   const { studio: w, media, gameFiles, rooms } = pickMakerWords(getWords().locale);
   const pictures = $derived(shape === "pictures");
@@ -35,20 +45,26 @@
     } catch (e) {
       issue = e instanceof Error ? e.message : w.failed;
       problem = "failed";
-    } finally { busy = false; }
+    } finally {
+      busy = false;
+    }
   }
   let issue = $state("");
   let machine = $state.raw(upload.create());
   let sending = $state<AbortController>();
   let retry = $state<File>();
-  const pending = $derived($machine === "picking" ? "measuring" : $machine === "going" ? "going-up" : busy ? "waiting" : "");
+  const pending = $derived(
+    $machine === "picking" ? "measuring" : $machine === "going" ? "going-up" : busy ? "waiting" : "",
+  );
   let problem = $state("");
   let mounted = false;
   let generation = 0;
   let timer: ReturnType<typeof setTimeout>;
   const status = $derived(pending || problem || (items.length >= limit ? "full" : items.length ? "added" : "empty"));
   async function request(options?: Parameters<typeof fetch>[1]) {
-    const response = await fetch(path + (undo && options?.method === "DELETE" ? "?undo" : ""), options).catch(() => null);
+    const response = await fetch(path + (undo && options?.method === "DELETE" ? "?undo" : ""), options).catch(
+      () => null,
+    );
     if (!response?.ok) {
       const error = await response?.json().catch(() => null);
       throw new Error(error?.problem ?? w.mediaFailed);
@@ -147,7 +163,7 @@
   <h2>{w[shape]}</h2>
   <p aria-live="polite" class="hint">{w.added(items.length, limit)}</p>
   {#each items as item, i (item.key)}
-    <div class="panel split" data-state={item.held ? "waiting" : item.state ?? "added"}>
+    <div class="panel split" data-state={item.held ? "waiting" : (item.state ?? "added")}>
       {#if pictures || item.state === "added"}
         <img src={item.poster ?? "/media/" + (pictures ? item.key : ladderFolderOf(item.key) + "poster.jpg")} alt="" />
       {/if}
@@ -158,34 +174,63 @@
         {:else if item.held}{w.waiting}
         {:else if item.durationMs}{item.position === 0 ? media.first : ""} {duration(item.durationMs)}{/if}
       </div>
-      <Button variant="remove" state={busy ? "disabled" : "rest"} onclick={() => change(undefined, item.key)}>{w.remove}</Button>
+      <Button variant="remove" state={busy ? "disabled" : "rest"} onclick={() => change(undefined, item.key)}>
+        {w.remove}
+      </Button>
     </div>
   {/each}
   {#each receipts as { token } (token)}
-    <div class="split" role="status">{pictures ? rooms.removed : media.removed}
+    <div class="split" role="status">
+      {pictures ? rooms.removed : media.removed}
       <Button variant="link" state={busy ? "disabled" : "rest"} onclick={() => restore(token)}>{media.undo}</Button>
     </div>
   {/each}
   {#if issue}
     <FieldError text={issue} />
     {#if problem === "failed"}
-      <Button variant="plain" onclick={() => {
-        issue = problem = "";
-        if (retry) void change(retry);
-        else void refresh();
-      }}>{gameFiles.retry}</Button>
+      <Button
+        variant="plain"
+        onclick={() => {
+          issue = problem = "";
+          if (retry) void change(retry);
+          else void refresh();
+        }}
+      >
+        {gameFiles.retry}
+      </Button>
     {/if}
   {/if}
   {#if $machine === "going"}<Button variant="plain" onclick={() => sending?.abort()}>{w.stop}</Button>{/if}
   {#if items.length < limit}
-    <input hidden type="file" bind:this={picker} accept={pictures ? "image/jpeg,image/png,image/webp" : "video/mp4,video/quicktime,video/webm"}
-      onchange={event => { void change(event.currentTarget.files?.[0]); event.currentTarget.value = ""; }} />
-    <Button variant="quiet" state={pending ? "busy" : "rest"} busyWord={pending === "measuring" ? w.measuring : w.uploading}
-      onclick={() => picker?.click()}>{w.addMedia[shape]}</Button>
+    <input
+      hidden
+      type="file"
+      bind:this={picker}
+      accept={pictures ? "image/jpeg,image/png,image/webp" : "video/mp4,video/quicktime,video/webm"}
+      onchange={event => {
+        void change(event.currentTarget.files?.[0]);
+        event.currentTarget.value = "";
+      }}
+    />
+    <Button
+      variant="quiet"
+      state={pending ? "busy" : "rest"}
+      busyWord={pending === "measuring" ? w.measuring : w.uploading}
+      onclick={() => picker?.click()}
+    >
+      {w.addMedia[shape]}
+    </Button>
   {/if}
 </section>
 
 <style>
-  img { width: var(--target); height: var(--target); object-fit: cover; border-radius: var(--radius-box); }
-  .panel :global(.remove) { color: var(--wrong); }
+  img {
+    width: var(--target);
+    height: var(--target);
+    object-fit: cover;
+    border-radius: var(--radius-box);
+  }
+  .panel :global(.remove) {
+    color: var(--wrong);
+  }
 </style>

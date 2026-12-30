@@ -4,9 +4,22 @@ import { pickWords } from "../../lib/words/index.ts";
 import { isTheirs, type Viewer } from "../accounts/accounts.ts";
 import { reportRepository } from "./repository.ts";
 
-export const REPORT_REASONS = ["sexual", "gambling", "ads", "violence", "hateful", "scam", "copied", "broken", "other"] as const;
-export type ReportReason = typeof REPORT_REASONS[number];
-export interface ReportInput { reason: ReportReason; note: string | null }
+export const REPORT_REASONS = [
+  "sexual",
+  "gambling",
+  "ads",
+  "violence",
+  "hateful",
+  "scam",
+  "copied",
+  "broken",
+  "other",
+] as const;
+export type ReportReason = (typeof REPORT_REASONS)[number];
+export interface ReportInput {
+  reason: ReportReason;
+  note: string | null;
+}
 export const NOTE_MAX = 500;
 
 const words = inAsked(language => pickWords(language).moderation);
@@ -14,7 +27,7 @@ const words = inAsked(language => pickWords(language).moderation);
 export const REASON_WORDS = pickWords("en").moderation.reasons;
 
 export function readReport(body: unknown): ReportInput | { problem: string } {
-  const fields = body && typeof body === "object" ? body as Record<string, unknown> : {};
+  const fields = body && typeof body === "object" ? (body as Record<string, unknown>) : {};
   const reason = REPORT_REASONS.find(value => value === fields.reason);
   if (!reason) return { problem: words.pick };
   const raw = fields.note ?? "";
@@ -25,10 +38,12 @@ export function readReport(body: unknown): ReportInput | { problem: string } {
 }
 
 const hour = 60 * 60_000;
-export const REPORT_LIMITS = { rules: [
-  { name: "hour", rule: { max: 10, windowMs: hour } },
-  { name: "day", rule: { max: 30, windowMs: 24 * hour } },
-] };
+export const REPORT_LIMITS = {
+  rules: [
+    { name: "hour", rule: { max: 10, windowMs: hour } },
+    { name: "day", rule: { max: 30, windowMs: 24 * hour } },
+  ],
+};
 
 interface ReportedForReview {
   game: string;
@@ -42,7 +57,11 @@ export function createReports(repository: ReturnType<typeof reportRepository>, c
   return {
     mine: repository.mine,
     withdraw: repository.withdraw,
-    async save(viewer: Parameters<typeof isTheirs>[0] & { userId: string }, game: { id: string; makerUserId: string }, input: ReportInput) {
+    async save(
+      viewer: Parameters<typeof isTheirs>[0] & { userId: string },
+      game: { id: string; makerUserId: string },
+      input: ReportInput,
+    ) {
       const { userId } = viewer;
       if (isTheirs(viewer, game.makerUserId)) return "own" as const;
       for (const { name, rule } of limits.rules) {

@@ -5,7 +5,9 @@ import { layoutProblems } from "../support/layout.ts";
 import { PAD, plugInPad, pressPad } from "../support/pad.ts";
 import { storyHasSettled, storyPath, tabKey } from "./support/story.ts";
 
-const PHONE = [360, 640] as const, TABLET = [820, 1180] as const, COMPUTER = [1440, 900] as const;
+const PHONE = [360, 640] as const,
+  TABLET = [820, 1180] as const,
+  COMPUTER = [1440, 900] as const;
 
 async function open(page: Page, name: string, [width, height]: readonly [number, number]) {
   await page.setViewportSize({ width, height });
@@ -16,11 +18,17 @@ const frame = (page: Page) => page.locator("[data-public-frame]");
 const menu = (page: Page) => page.getByRole("navigation", { name: "Main" });
 const more = (page: Page) => menu(page).locator("details");
 /** What has the focus, and how much of it the top row or the screen's edges hide. */
-const focused = (page: Page) => page.evaluate(() => {
-  const at = document.activeElement!, box = at.getBoundingClientRect(), row = document.querySelector("header.top")!;
-  const top = row.contains(at) || at.matches(".skip") ? 0 : row.getBoundingClientRect().bottom;
-  return { name: at.textContent!.trim() || at.getAttribute("aria-label"), hidden: Math.max(0, Math.round(top - box.top), Math.round(box.bottom - innerHeight)) };
-});
+const focused = (page: Page) =>
+  page.evaluate(() => {
+    const at = document.activeElement!,
+      box = at.getBoundingClientRect(),
+      row = document.querySelector("header.top")!;
+    const top = row.contains(at) || at.matches(".skip") ? 0 : row.getBoundingClientRect().bottom;
+    return {
+      name: at.textContent!.trim() || at.getAttribute("aria-label"),
+      hidden: Math.max(0, Math.round(top - box.top), Math.round(box.bottom - innerHeight)),
+    };
+  });
 
 for (const size of [PHONE, [844, 390], [667, 330], TABLET, [1000, 600], COMPUTER] as const)
   test(`no control that takes the focus is covered at ${size.join("x")}`, async ({ page }) => {
@@ -32,15 +40,19 @@ for (const size of [PHONE, [844, 390], [667, 330], TABLET, [1000, 600], COMPUTER
         if (await page.evaluate(() => document.activeElement !== document.body)) seen.push(await focused(page));
       }
       expect(seen.length).toBeGreaterThan(12);
-      expect(seen.filter(({ hidden }) => hidden), key).toEqual([]);
+      expect(
+        seen.filter(({ hidden }) => hidden),
+        key,
+      ).toEqual([]);
     }
   });
 
 test("a press by hand on a control the screen's edge cuts moves nothing", async ({ page }) => {
   await open(page, "signed-out", PHONE);
   const link = page.getByRole("button", { name: "Read more" }).first();
-  await link.evaluate((el) => scrollBy(0, el.getBoundingClientRect().bottom - innerHeight - 10));
-  const at = await page.evaluate(() => scrollY), box = (await link.boundingBox())!;
+  await link.evaluate(el => scrollBy(0, el.getBoundingClientRect().bottom - innerHeight - 10));
+  const at = await page.evaluate(() => scrollY),
+    box = (await link.boundingBox())!;
   await page.mouse.click(box.x + 20, box.y + 10);
   expect(await page.evaluate(() => scrollY)).toBe(at);
 });
@@ -63,7 +75,8 @@ for (const size of [PHONE, [667, 330], TABLET] as const)
     await expect(menu(page).getByRole("link", { name: "Home" })).toBeFocused();
     await expect(page.locator(".page")).toHaveJSProperty("inert", true);
     expect(await layoutProblems(page)).toEqual([]);
-    const row = (await page.locator("header.top").boundingBox())!, list = (await menu(page).boundingBox())!;
+    const row = (await page.locator("header.top").boundingBox())!,
+      list = (await menu(page).boundingBox())!;
     expect([list.x, Math.round(list.y - row.y - row.height), list.width]).toEqual([0, 0, size[0]]);
     await page.keyboard.press("Escape");
     await expect(menu(page)).toBeHidden();
@@ -91,9 +104,12 @@ test("turning a tablet on its side leaves the menu beside the page, and the page
   await expect(page.locator(".page")).toHaveJSProperty("inert", false);
 });
 
-test("More opens beside the menu on a computer, and closes by keys, by a press outside, and when it would cover the focus", async ({ page }) => {
+test("More opens beside the menu on a computer, and closes by keys, by a press outside, and when it would cover the focus", async ({
+  page,
+}) => {
   await open(page, "signed-out", COMPUTER);
-  const summary = more(page).locator("summary"), news = menu(page).getByRole("link", { name: "News" });
+  const summary = more(page).locator("summary"),
+    news = menu(page).getByRole("link", { name: "News" });
   await summary.press("Enter");
   await expect(news).toBeVisible();
   expect((await news.boundingBox())!.x).toBeGreaterThan(256);
@@ -110,7 +126,11 @@ test("More opens beside the menu on a computer, and closes by keys, by a press o
   await expect(news).toBeHidden();
 });
 
-for (const size of [[1000, 600], [1024, 520], [1133, 590]] as const)
+for (const size of [
+  [1000, 600],
+  [1024, 520],
+  [1133, 590],
+] as const)
   test(`More and the whole menu fit a short computer screen at ${size.join("x")}`, async ({ page }) => {
     await open(page, "more-open", size);
     const box = (await more(page).locator(".parts").boundingBox())!;
@@ -165,5 +185,5 @@ for (const name of ["signed-out", "menu-open-inside-more"])
     await page.addStyleTag({ content: "html { font-size: 200% !important }" });
     await expect(page.locator("html")).toHaveCSS("font-size", "32px");
     expect(await layoutProblems(page)).toEqual([]);
-    if (name !== "signed-out") expect(await menu(page).evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+    if (name !== "signed-out") expect(await menu(page).evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0);
   });

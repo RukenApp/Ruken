@@ -5,8 +5,18 @@ import type { FileStore } from "../../lib/files/store.ts";
 import { deleteOrNote, lookGoesOn } from "../record/record.ts";
 import type { AccountDatabase, AccountTx } from "./repository.ts";
 import {
-  beginDeletion, cancelDeletion, dueDeletions, accountFiles, finishDeletion, leaveGames, clearVersions, leftVersions, stalePreviewUsers, claimPreview,
-  startPurge, unlessLocked,
+  beginDeletion,
+  cancelDeletion,
+  dueDeletions,
+  accountFiles,
+  finishDeletion,
+  leaveGames,
+  clearVersions,
+  leftVersions,
+  stalePreviewUsers,
+  claimPreview,
+  startPurge,
+  unlessLocked,
 } from "./repository.ts";
 
 // "Delete my account".
@@ -100,7 +110,9 @@ export async function purgeDueAccounts(deps: PurgeDeps): Promise<number> {
       const done = await purgeOne(deps, id, userId, now);
       if (done === true) finished += 1;
       if (done === "waits" && +now - +requestedAt > (DELETION_WAIT_DAYS + 1) * DAY_MS)
-        captureException(new Error("An account can't be deleted: something that could harm a child has had no case for over a day"));
+        captureException(
+          new Error("An account can't be deleted: something that could harm a child has had no case for over a day"),
+        );
     } catch {
       console.error("An account purge failed. The next run will retry it.");
       failures++;
@@ -108,13 +120,14 @@ export async function purgeDueAccounts(deps: PurgeDeps): Promise<number> {
   }
   // A version that someone still played when its maker's account went.
   let left = 0;
-  for (const folder of await leftVersions(prisma, now)) await deps.files.deleteAll(folder).catch(() => { left += 1; });
+  for (const folder of await leftVersions(prisma, now))
+    await deps.files.deleteAll(folder).catch(() => {
+      left += 1;
+    });
   // The run still fails loudly, so the daily job's address answers an error and Cloudflare shows the run as failed.
-  if (failures > 0)
-    throw new Error(
-      `${String(failures)} account(s) could not be deleted; ${String(finished)} were.`,
-    );
-  if (left > 0) throw new Error(`${String(left)} old version(s) of games could not be deleted. The next run will retry them.`);
+  if (failures > 0) throw new Error(`${String(failures)} account(s) could not be deleted; ${String(finished)} were.`);
+  if (left > 0)
+    throw new Error(`${String(left)} old version(s) of games could not be deleted. The next run will retry them.`);
   return finished;
 }
 
@@ -124,29 +137,45 @@ export async function purgeDueAccounts(deps: PurgeDeps): Promise<number> {
  */
 async function purgeOne(deps: PurgeDeps, id: string, userId: string, now: Date): Promise<boolean | "waits"> {
   const { prisma, files, money } = deps;
-  if (!await money.mayGo(userId)) return false;
+  if (!(await money.mayGo(userId))) return false;
   // Nothing is deleted before this ends, and nobody can undo the request after it.
   // A picture can be locked as a danger to a child, and then its file must stay. So each is first refused,
   // up or not, under the lock that press takes: one locked before this isn't among the keys below, and none is after.
-  const games = await prisma.$transaction(async tx => {
-    if (!await startPurge(tx, id, now)) return null;
-    let folders: string[] = [];
-    if (deps.closeCreator) {
-      await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR NO KEY UPDATE`;
-      const result = await deps.closeCreator(tx, userId, now);
-      if (result === "waits") return result;
-      folders = result;
-    }
-    await tx.$queryRaw`SELECT id FROM "MakerPage" WHERE "userId" = ${userId} FOR UPDATE`;
-    // What our AI still looks at, or found possible harm to a child in, keeps its file until the Owner has it.
-    if (await lookGoesOn(tx, userId, now)) return "waits" as const;
-    const page = await tx.makerPage.findUnique({ where: { userId }, select: { photoKey: true, extra: { select: { bannerKey: true } } } });
-    const up = [{ kind: "photo" as const, key: page?.photoKey }, { kind: "banner" as const, key: page?.extra?.bannerKey }];
-    await tx.mediaCheck.createMany({ skipDuplicates: true,
-      data: up.flatMap(({ kind, key }) => key ? { ownerId: userId, kind, key, state: "refused" as const, at: now } : []) });
-    await tx.mediaCheck.updateMany({ where: { ownerId: userId, kind: { in: ["photo", "banner"] } }, data: { state: "refused" } });
-    return { ...await leaveGames(tx, userId, now), folders };
-  }, { timeout: 60_000 });
+  const games = await prisma.$transaction(
+    async tx => {
+      if (!(await startPurge(tx, id, now))) return null;
+      let folders: string[] = [];
+      if (deps.closeCreator) {
+        await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR NO KEY UPDATE`;
+        const result = await deps.closeCreator(tx, userId, now);
+        if (result === "waits") return result;
+        folders = result;
+      }
+      await tx.$queryRaw`SELECT id FROM "MakerPage" WHERE "userId" = ${userId} FOR UPDATE`;
+      // What our AI still looks at, or found possible harm to a child in, keeps its file until the Owner has it.
+      if (await lookGoesOn(tx, userId, now)) return "waits" as const;
+      const page = await tx.makerPage.findUnique({
+        where: { userId },
+        select: { photoKey: true, extra: { select: { bannerKey: true } } },
+      });
+      const up = [
+        { kind: "photo" as const, key: page?.photoKey },
+        { kind: "banner" as const, key: page?.extra?.bannerKey },
+      ];
+      await tx.mediaCheck.createMany({
+        skipDuplicates: true,
+        data: up.flatMap(({ kind, key }) =>
+          key ? { ownerId: userId, kind, key, state: "refused" as const, at: now } : [],
+        ),
+      });
+      await tx.mediaCheck.updateMany({
+        where: { ownerId: userId, kind: { in: ["photo", "banner"] } },
+        data: { state: "refused" },
+      });
+      return { ...(await leaveGames(tx, userId, now)), folders };
+    },
+    { timeout: 60_000 },
+  );
   if (!games) return false;
   if (games === "waits") return games;
   const { removed, live, folders, copies } = games;
@@ -158,18 +187,21 @@ async function purgeOne(deps: PurgeDeps, id: string, userId: string, now: Date):
   if (photoKey) await files.delete(photoKey);
   if (bannerKey) await files.delete(bannerKey);
   // Their live games stay, so any of these can still be locked. Then its file stays until that has moved.
-  for (const one of held) await unlessLocked(prisma, one, async () => {
-    await files.delete(one.key);
-    // Its smaller sizes, and the pieces an older clip was once cut into.
-    if (one.key.startsWith("clips/"))
-      for (const made of ["mp4", "hls"]) await files.deleteAll(one.key.replace(/\/([^/]+)\.\w+$/, `/${made}/$1/`));
-  });
+  for (const one of held)
+    await unlessLocked(prisma, one, async () => {
+      await files.delete(one.key);
+      // Its smaller sizes, and the pieces an older clip was once cut into.
+      if (one.key.startsWith("clips/"))
+        for (const made of ["mp4", "hls"]) await files.deleteAll(one.key.replace(/\/([^/]+)\.\w+$/, `/${made}/$1/`));
+    });
   // Every other version of a live game: older ones, one that waits, one never sent, and what is left of a copy that stopped halfway, which
   // no row names. So the bucket is asked what is there.
   for (const game of live) {
     const folder = `files/${game.publicId}/`;
     await clearVersions(prisma, game, now, async keep => {
-      const versions = new Set((await files.list(folder)).map(key => key.slice(0, key.indexOf("/", folder.length) + 1)));
+      const versions = new Set(
+        (await files.list(folder)).map(key => key.slice(0, key.indexOf("/", folder.length) + 1)),
+      );
       for (const version of versions) if (!keep.has(version)) await files.deleteAll(version);
     });
     await files.deleteAll(`uploads/${game.publicId}/`);

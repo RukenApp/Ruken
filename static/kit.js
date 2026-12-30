@@ -19,7 +19,8 @@
     const same = waiting.findIndex(kept => isStat && kept.type === message.type && kept.code === message.code);
     if (same >= 0) waiting[same] = message;
     // Ruken takes 20 stats a second and 20 of the rest, and up to two of the rest are ours.
-    else if (waiting.filter(kept => (kept.type === "ruken:stat") === isStat).length < (isStat ? 20 : 18)) waiting.push(message);
+    else if (waiting.filter(kept => (kept.type === "ruken:stat") === isStat).length < (isStat ? 20 : 18))
+      waiting.push(message);
   }
 
   function ready() {
@@ -63,13 +64,26 @@
     waiting = null;
     kept.forEach(post);
     switch (data.type) {
-      case "ruken:owned": change("owned", data.codes); break;
-      case "ruken:buy-card": change("buycard", data.open); break;
+      case "ruken:owned":
+        change("owned", data.codes);
+        break;
+      case "ruken:buy-card":
+        change("buycard", data.open);
+        break;
       // The card over a paused game needs the mouse.
-      case "ruken:pause": document.exitPointerLock?.(); change("pause", true); break;
-      case "ruken:resume": change("pause", false); break;
-      case "ruken:mute": change("mute", data.muted); break;
-      case "ruken:restart": calls.restart?.(); break;
+      case "ruken:pause":
+        document.exitPointerLock?.();
+        change("pause", true);
+        break;
+      case "ruken:resume":
+        change("pause", false);
+        break;
+      case "ruken:mute":
+        change("mute", data.muted);
+        break;
+      case "ruken:restart":
+        calls.restart?.();
+        break;
     }
   });
   if (document.readyState === "loading") window.addEventListener("DOMContentLoaded", ready);

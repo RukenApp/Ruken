@@ -40,7 +40,11 @@ describe("release times in Central Time", () => {
   it("is today when it falls on today's date in Chicago, whatever the reader's zone", () => {
     const noon = new Date("2026-12-12T18:00:00Z");
     const release = us.release(noon);
-    expect({ ...release, time: plain(release.time) }).toEqual({ today: true, day: "December 12", time: "12 PM Central Time" });
+    expect({ ...release, time: plain(release.time) }).toEqual({
+      today: true,
+      day: "December 12",
+      time: "12 PM Central Time",
+    });
     expect(de.release(noon).today).toBe(true);
   });
 

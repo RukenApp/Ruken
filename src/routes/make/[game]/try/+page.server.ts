@@ -2,11 +2,12 @@ import { error, redirect } from "@sveltejs/kit";
 import { tries, tryPath } from "../../../../features/playtest/playtest.ts";
 import { owned } from "../../studio.server.ts";
 import type { Actions, PageServerLoad } from "./$types";
+import { needsFromHere } from "../../../../lib/server/from-here.ts";
 
 export const actions: Actions = {
   /** A new link once the old one has stopped. `POST /api/v1/games/[game]/try` is its twin. */
   new: async event => {
-    if (event.request.headers.get("origin") !== event.url.origin) error(403);
+    needsFromHere(event);
     const { game } = await owned(event, event.params.game);
     const links = tries(event.locals.root);
     if (!links.has(game)) error(404);
@@ -20,5 +21,13 @@ export const load: PageServerLoad = async event => {
   const links = tries(event.locals.root);
   if (!links.has(game)) redirect(303, "/make/" + game.slug);
   const { token, until } = await links.linkOf(game);
-  return { menu: false, slug: game.slug, name: game.name, link: event.url.origin + tryPath(token), stopped: !until, playtesters: links.toPlaytesters(game), studio: !!event.locals.studio };
+  return {
+    menu: false,
+    slug: game.slug,
+    name: game.name,
+    link: event.url.origin + tryPath(token),
+    stopped: !until,
+    playtesters: links.toPlaytesters(game),
+    studio: !!event.locals.studio,
+  };
 };

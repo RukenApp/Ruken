@@ -14,7 +14,12 @@ beforeEach(() => {
   Object.defineProperties(globalThis, {
     document: { configurable: true, value: { cookie: "" } },
     location: { configurable: true, value: { hostname: "localhost" } },
-    localStorage: { configurable: true, get() { throw new DOMException("Blocked", "SecurityError"); } },
+    localStorage: {
+      configurable: true,
+      get() {
+        throw new DOMException("Blocked", "SecurityError");
+      },
+    },
     sessionStorage: { configurable: true, value: { ph_key: "test", removeItem: mock(() => {}) } },
   });
 });
@@ -42,7 +47,7 @@ it("ignores both imports after revocation and keeps the frame off", async () => 
   startTelemetry(on, config, tell, async () => ({ init }) as never);
   startTelemetry(off, config, tell);
   await analytics;
-  await new Promise<void>((done) => queueMicrotask(done));
+  await new Promise<void>(done => queueMicrotask(done));
   expect(init).not.toHaveBeenCalled();
   expect(states).toEqual(["starting", "off"]);
 });
@@ -66,9 +71,16 @@ it("revokes consent before the analytics module loads and drops queued events", 
 it("closes a running Sentry client on the same page and drops further reports", async () => {
   const close = mock(async () => true);
   const captureException = mock(() => "");
-  await new Promise<void>((done) => startTelemetry(on, config, (_, state) => {
-    if (state === "on") done();
-  }, async () => ({ init: () => undefined, close, captureException })));
+  await new Promise<void>(done =>
+    startTelemetry(
+      on,
+      config,
+      (_, state) => {
+        if (state === "on") done();
+      },
+      async () => ({ init: () => undefined, close, captureException }),
+    ),
+  );
   startTelemetry(off, config);
   reportError(new Error("after opt-out"));
   await Promise.resolve();
@@ -84,11 +96,17 @@ it("sends one view per game and each Play tap only with Shows what people like e
   events.play("unanswered");
   events.followed();
   const ready = new Promise<void>((done, fail) => {
-    startTelemetry({ ...off, analytics: true }, { ...config, analyticsKey: "test" }, (service, state) => {
-      if (service !== "analytics") return;
-      if (state === "on") done();
-      if (state === "failed") fail(new Error("Analytics failed to start"));
-    }, undefined, async () => ({ default: client }) as never);
+    startTelemetry(
+      { ...off, analytics: true },
+      { ...config, analyticsKey: "test" },
+      (service, state) => {
+        if (service !== "analytics") return;
+        if (state === "on") done();
+        if (state === "failed") fail(new Error("Analytics failed to start"));
+      },
+      undefined,
+      async () => ({ default: client }) as never,
+    );
   });
   events.playing("orbit");
   events.playing("tide");

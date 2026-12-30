@@ -9,4 +9,6 @@
 </script>
 
 <RoomTop href="/make" label={w.studio.games} />
-<section class="studio rk-solid" data-room={missing ? "missing" : "failed"} data-state="failed"><h1 data-state="failed">{missing ? w.questions.missing : w.studio.failed}</h1></section>
+<section class="studio rk-solid" data-room={missing ? "missing" : "failed"} data-state="failed">
+  <h1 data-state="failed">{missing ? w.questions.missing : w.studio.failed}</h1>
+</section>

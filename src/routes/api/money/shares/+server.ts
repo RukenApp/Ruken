@@ -1,17 +1,18 @@
 import type { RequestHandler } from "./$types";
 import { empty, fieldsOf } from "../../../../features/actions/actions.ts";
 import { askForShares, sharesOpen, takeShareChange, type WantedShare } from "../../../../features/money/money.ts";
-
-const noStore = { "cache-control": "private, no-store" };
+import { fromHerePrivately, privately } from "../../../../lib/server/from-here.ts";
 
 /** The lines of the form, when they are nothing but addresses and percents. What is wrong with those is for the ask itself to say. */
 function wantedOf(people: unknown): WantedShare[] | null {
   if (!Array.isArray(people)) return null;
   const lines = people.map((line: unknown) => {
     const { handle, percent, ...more } = (line ?? {}) as Record<string, unknown>;
-    return (handle === null || typeof handle === "string") && typeof percent === "number" && !Object.keys(more).length ? { handle, percent } : null;
+    return (handle === null || typeof handle === "string") && typeof percent === "number" && !Object.keys(more).length
+      ? { handle, percent }
+      : null;
   });
-  return lines.includes(null) ? null : lines as WantedShare[];
+  return lines.includes(null) ? null : (lines as WantedShare[]);
 }
 
 /**
@@ -19,10 +20,9 @@ function wantedOf(people: unknown): WantedShare[] | null {
  * newest agreed shares came from, both as their page knew them. Until the owner's date there is
  * no such address in production, whoever asks. `open` names the ask that they have to look at first.
  */
-export const POST: RequestHandler = async ({ request, url, locals }) => {
-  if (request.headers.get("origin") !== url.origin) return new Response(null, { status: 403, headers: noStore });
+export const POST: RequestHandler = fromHerePrivately(async ({ request, locals }) => {
   const response = await answer();
-  response.headers.set("cache-control", noStore["cache-control"]);
+  response.headers.set("cache-control", privately["cache-control"]);
   return response;
 
   async function answer() {
@@ -30,8 +30,15 @@ export const POST: RequestHandler = async ({ request, url, locals }) => {
     if (!locals.viewer) return empty(locals.held ? 403 : 401);
     const fields = await fieldsOf(request);
     if (fields instanceof Response) return fields;
-    const { people, instead, agreed, ...more } = fields, wanted = wantedOf(people);
-    if (!wanted || instead !== null && typeof instead !== "string" || agreed !== null && typeof agreed !== "string" || Object.keys(more).length) return empty(400);
+    const { people, instead, agreed, ...more } = fields,
+      wanted = wantedOf(people);
+    if (
+      !wanted ||
+      (instead !== null && typeof instead !== "string") ||
+      (agreed !== null && typeof agreed !== "string") ||
+      Object.keys(more).length
+    )
+      return empty(400);
     const { userId } = locals.viewer;
     if (!(await takeShareChange(userId)).allowed) return Response.json({ outcome: "many" });
     const said = await askForShares(userId, wanted, undefined, instead, agreed);
@@ -40,4 +47,4 @@ export const POST: RequestHandler = async ({ request, url, locals }) => {
     const { problem, ...about } = said;
     return Response.json({ outcome: problem, ...about });
   }
-};
+});

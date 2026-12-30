@@ -1,11 +1,12 @@
-const many = (n: number, one: string, more: string) => n === 1 ? `1 ${one}` : `${n} ${more}`;
+const many = (n: number, one: string, more: string) => (n === 1 ? `1 ${one}` : `${n} ${more}`);
 
 export const words = {
   locale: "en",
   title: "What we tell you about",
   tile: "Pick what we email you",
   back: "Studio",
-  line: (email: string) => `It all stays in your Studio. Pick what we also email to ${email}. This is just for you, not your team.`,
+  line: (email: string) =>
+    `It all stays in your Studio. Pick what we also email to ${email}. This is just for you, not your team.`,
   change: "Change my email",
   none: "Add your email first. Then you can pick what we send you.",
   add: "Add my email",
@@ -27,8 +28,10 @@ export const words = {
     subject: "News from your Ruken Studio",
     hello: "Here's what's new.",
     lines: {
-      help: (n: number, game: string) => n === 1 ? `A player needs help with ${game}.` : `${n} players need help with ${game}.`,
-      reports: (n: number) => n === 1 ? "There's an answer from Ruken about a report." : `There are ${n} answers from Ruken about reports.`,
+      help: (n: number, game: string) =>
+        n === 1 ? `A player needs help with ${game}.` : `${n} players need help with ${game}.`,
+      reports: (n: number) =>
+        n === 1 ? "There's an answer from Ruken about a report." : `There are ${n} answers from Ruken about reports.`,
       checks: (_n: number, name: string) => `There's news from Ruken about ${name}.`,
       oks: (_n: number, game: string) => `Someone changed ${game}, and it needs your yes.`,
       reviews: (n: number, game: string) => `${game} has ${many(n, "new review", "new reviews")}.`,

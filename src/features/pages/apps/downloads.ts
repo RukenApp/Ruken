@@ -14,16 +14,37 @@ export interface Download {
 }
 
 export const downloads: Partial<Record<Exclude<System, "iphone">, Download>> = {
-  mac: { file: "Ruken-mac.dmg", version: "0.1.1", bytes: 5_293_971, sha256: "080729a007c9e581290c77209447d568c1dd83135444ad50536b79721f5d06ff" },
-  windows: { file: "Ruken-windows.exe", version: "0.1.1", bytes: 2_189_891, sha256: "dcae98d566b07fcee5aa32f2b5ab76f40654de8e70d5a83abdcfcfa8e04569db" },
-  linux: { file: "Ruken-linux.deb", version: "0.1.1", bytes: 3_966_948, sha256: "65a10c5b6c70397a2efd822331e44a8ce66425d1dd5410b72e4adc79e1eadb2d" },
-  android: { file: "Ruken-android.apk", version: "0.1.1", bytes: 1_027_575, sha256: "7b772b71a98d86ce43a7e06ffa5c83e98e733c807dd881f1624fe89ef89cf917" },
+  mac: {
+    file: "Ruken-mac.dmg",
+    version: "0.1.1",
+    bytes: 5_293_971,
+    sha256: "080729a007c9e581290c77209447d568c1dd83135444ad50536b79721f5d06ff",
+  },
+  windows: {
+    file: "Ruken-windows.exe",
+    version: "0.1.1",
+    bytes: 2_189_891,
+    sha256: "dcae98d566b07fcee5aa32f2b5ab76f40654de8e70d5a83abdcfcfa8e04569db",
+  },
+  linux: {
+    file: "Ruken-linux.deb",
+    version: "0.1.1",
+    bytes: 3_966_948,
+    sha256: "65a10c5b6c70397a2efd822331e44a8ce66425d1dd5410b72e4adc79e1eadb2d",
+  },
+  android: {
+    file: "Ruken-android.apk",
+    version: "0.1.1",
+    bytes: 1_027_575,
+    sha256: "7b772b71a98d86ce43a7e06ffa5c83e98e733c807dd881f1624fe89ef89cf917",
+  },
 };
 
 /** Where the file is kept. A new version is a new key, so a file that is out never changes. */
 export const keyOf = ({ version, file }: Download) => `apps/${version}/${file}`;
 
-export const downloadNamed = (file: string, offered = downloads) => Object.values(offered).find(one => one.file === file);
+export const downloadNamed = (file: string, offered = downloads) =>
+  Object.values(offered).find(one => one.file === file);
 
 export const isSystem = (word: string | null): word is System => (SYSTEMS as readonly (string | null)[]).includes(word);
 

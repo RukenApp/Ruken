@@ -24,7 +24,13 @@ export function showOnTop(element: HTMLElement, inside?: Element): void {
   layers.set(element, layer);
   layer.showModal();
   // A card that closes stops drawing the layer in it, but the layer would go on shutting the page away.
-  layer.parentElement?.closest("dialog")?.addEventListener("close", () => { if (layers.get(element) === layer) hideOnTop(element); }, { once: true });
+  layer.parentElement?.closest("dialog")?.addEventListener(
+    "close",
+    () => {
+      if (layers.get(element) === layer) hideOnTop(element);
+    },
+    { once: true },
+  );
 }
 
 /** Puts it away again. One that isn't up stays as it is. */

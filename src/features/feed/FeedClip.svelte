@@ -37,7 +37,7 @@
     if (active) failure(broken);
   });
   let saveData = $state(false);
-  const sizes = $derived(source?.files.map((file) => file.size) ?? []);
+  const sizes = $derived(source?.files.map(file => file.size) ?? []);
   onMount(() => {
     source = (matchMedia("(orientation: portrait)").matches ? item.upright : item.wide) ?? item.wide ?? item.upright!;
     const { connection } = navigator as Navigator & { connection?: { downlink?: number } };
@@ -47,7 +47,8 @@
       sizes,
       boxShortPx: Math.min(innerWidth, innerHeight),
       pixelRatio: devicePixelRatio,
-      kbps: clipRate.read() ??
+      kbps:
+        clipRate.read() ??
         (typeof connection?.downlink === "number" && connection.downlink > 0 ? connection.downlink * 1000 : null),
       ...quality,
     });
@@ -64,7 +65,7 @@
     <ClipPlayer
       {onclip}
       {now}
-      wide={source.files.find((file) => file.size === size)?.url}
+      wide={source.files.find(file => file.size === size)?.url}
       poster={source.poster}
       contained={source.contained}
       label={item.name}
@@ -75,11 +76,11 @@
       preload={active || (ahead && !saveData) ? "auto" : "none"}
       bind:muted={
         () => !active || $sound.muted,
-        (muted) => {
+        muted => {
           if (active) sound.keepSound(!muted);
         }
       }
-      onstate={(state) => {
+      onstate={state => {
         if (active && state === "playing") playing();
         broken = state === "failed";
       }}
@@ -97,42 +98,92 @@
     </ClipPlayer>
   {/key}
 {/if}
+
 <style>
   /* Center within the space above the maker, title and Play. Keep the card above the clip shade. */
   .failure {
-    position: absolute; z-index: 1; inset: calc(var(--feed-top) + var(--top-row-height)) 0 calc(var(--feed-bottom) + 3 * var(--target-big));
-    margin: auto; width: min(var(--feed-fail-width), calc(100% - var(--space-7))); height: fit-content;
-    display: grid; align-items: stretch; text-align: left; gap: var(--space-3);
-    padding: var(--space-6); background: var(--felt); border-radius: var(--radius-card);
+    position: absolute;
+    z-index: 1;
+    inset: calc(var(--feed-top) + var(--top-row-height)) 0 calc(var(--feed-bottom) + 3 * var(--target-big));
+    margin: auto;
+    width: min(var(--feed-fail-width), calc(100% - var(--space-7)));
+    height: fit-content;
+    display: grid;
+    align-items: stretch;
+    text-align: left;
+    gap: var(--space-3);
+    padding: var(--space-6);
+    background: var(--felt);
+    border-radius: var(--radius-card);
   }
-  h2 { margin: 0; font: var(--weight-text) var(--title-md)/1.1 var(--font-display); }
-  p { margin: 0; color: var(--sage); font: var(--weight-text) var(--text-md)/var(--line-text) var(--font-text); }
+  h2 {
+    margin: 0;
+    font: var(--weight-text) var(--title-md)/1.1 var(--font-display);
+  }
+  p {
+    margin: 0;
+    color: var(--sage);
+    font: var(--weight-text) var(--text-md)/var(--line-text) var(--font-text);
+  }
   @media (max-width: 37.5rem), (max-height: 45rem) {
-    .failure { top: calc(var(--feed-top) + var(--window-top) + var(--menu-item)); bottom: calc(var(--feed-bottom) + 3 * var(--target)); padding: var(--space-4) var(--space-5); gap: var(--space-2); }
-    h2 { font-size: var(--text-xl); }
-    p { font-size: var(--text-sm); }
+    .failure {
+      top: calc(var(--feed-top) + var(--window-top) + var(--menu-item));
+      bottom: calc(var(--feed-bottom) + 3 * var(--target));
+      padding: var(--space-4) var(--space-5);
+      gap: var(--space-2);
+    }
+    h2 {
+      font-size: var(--text-xl);
+    }
+    p {
+      font-size: var(--text-sm);
+    }
   }
   @media (max-width: 37.5rem) and (orientation: portrait) {
-    .failure { margin-block: 0; }
+    .failure {
+      margin-block: 0;
+    }
   }
   @media (max-height: 38rem) {
-    .failure { padding: var(--space-2) var(--space-5); gap: var(--space-1); }
-    h2 { font-size: var(--title-sm); }
-    p { font: var(--weight-text) var(--text-xs)/var(--line-tight) var(--font-text); }
-    .failure :global(.button) { min-height: var(--target-small); }
+    .failure {
+      padding: var(--space-2) var(--space-5);
+      gap: var(--space-1);
+    }
+    h2 {
+      font-size: var(--title-sm);
+    }
+    p {
+      font: var(--weight-text) var(--text-xs)/var(--line-tight) var(--font-text);
+    }
+    .failure :global(.button) {
+      min-height: var(--target-small);
+    }
   }
   @media (max-height: 31.25rem) and (orientation: landscape) {
     .failure {
-      --caption-end: min(50%, calc(var(--feed-side) + var(--feed-edge) + var(--space-2)), calc(100% - var(--feed-side) - var(--feed-edge) + var(--space-2)));
-      inset: calc(var(--feed-top) + var(--window-top) + var(--menu-item)) var(--feed-edge) auto max(var(--caption-end), calc(50% + var(--space-5) - var(--feed-fail-width) / 2));
-      margin-inline: 0; width: auto; max-width: var(--feed-fail-width);
-      padding: var(--space-3) var(--space-5); gap: var(--space-2);
+      --caption-end: min(
+        50%,
+        calc(var(--feed-side) + var(--feed-edge) + var(--space-2)),
+        calc(100% - var(--feed-side) - var(--feed-edge) + var(--space-2))
+      );
+      inset: calc(var(--feed-top) + var(--window-top) + var(--menu-item)) var(--feed-edge) auto
+        max(var(--caption-end), calc(50% + var(--space-5) - var(--feed-fail-width) / 2));
+      margin-inline: 0;
+      width: auto;
+      max-width: var(--feed-fail-width);
+      padding: var(--space-3) var(--space-5);
+      gap: var(--space-2);
     }
   }
   @media (orientation: landscape) and (height < 22rem) {
-    p { display: none; }
+    p {
+      display: none;
+    }
   }
   @media (min-width: 68.75rem) and (min-height: 37.5rem) {
-    .failure { top: calc(var(--feed-top) + var(--top-row-height)); bottom: calc(var(--feed-bottom) + 3 * var(--target-big)); }
+    .failure {
+      top: calc(var(--feed-top) + var(--top-row-height));
+      bottom: calc(var(--feed-bottom) + 3 * var(--target-big));
+    }
   }
 </style>

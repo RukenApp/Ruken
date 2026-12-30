@@ -6,7 +6,12 @@ export const GET = reads(async ({ url, locals: { viewer } }) => {
   const { games, makers, members } = await searchFeed(query, viewer.ageBand, viewer.userId);
   return {
     games: games.map(({ slug, name, oneLine, maker }) => ({ slug, name, oneLine, maker })),
-    makers: makers.map(({ handle, name, games: count, following }) => ({ handle, name, games: count, following: !!following })),
+    makers: makers.map(({ handle, name, games: count, following }) => ({
+      handle,
+      name,
+      games: count,
+      following: !!following,
+    })),
     people: members.map(({ handle, name, following }) => ({ handle, name, following: !!following })),
   };
 });

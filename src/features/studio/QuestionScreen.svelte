@@ -25,12 +25,31 @@
   import { together } from "../../lib/words/together.ts";
 
   let {
-    visit = (path: string) => location.assign(path), question, initial = {}, projects = [], editions, today = "",
-    agreed = false, onechange = false, returnTo = "", confirm = false, as = "me", edits = false,
+    visit = (path: string) => location.assign(path),
+    question,
+    initial = {},
+    projects = [],
+    editions,
+    today = "",
+    agreed = false,
+    onechange = false,
+    returnTo = "",
+    confirm = false,
+    as = "me",
+    edits = false,
   }: {
     visit?: (path: string) => void;
-    question: QuestionId; initial?: Initial; projects?: Project[]; /** For the files question: the versions players pick beside this one. */ editions?: MyEdition[] | null; today?: string;
-    agreed?: boolean; onechange?: boolean; returnTo?: string; confirm?: boolean; /** Whose a new game is: a studio, or `me`. */ as?: string; /** They can edit a studio's game: its files and the agreement are an Owner's. */ edits?: boolean;
+    question: QuestionId;
+    initial?: Initial;
+    projects?: Project[];
+    /** For the files question: the versions players pick beside this one. */ editions?: MyEdition[] | null;
+    today?: string;
+    agreed?: boolean;
+    onechange?: boolean;
+    returnTo?: string;
+    confirm?: boolean;
+    /** Whose a new game is: a studio, or `me`. */ as?: string;
+    /** They can edit a studio's game: its files and the agreement are an Owner's. */ edits?: boolean;
   } = $props();
   const { questions: q, studio: w, gameFiles } = pickMakerWords(getWords().locale);
   const original = untrack(() => answers(initial));
@@ -53,7 +72,9 @@
   const needsZip = $derived(zipped && !form.zip);
   const needsCopy = $derived(question === "files" && !zipped && copied !== JSON.stringify(fileAnswer(form)));
   const changed = $derived(JSON.stringify(form) !== JSON.stringify(original));
-  const status = $derived(saving ? "saving" : saved ? "saved" : problem ? "failed" : checking || (changed || slug ? "typing" : "blank"));
+  const status = $derived(
+    saving ? "saving" : saved ? "saved" : problem ? "failed" : checking || (changed || slug ? "typing" : "blank"),
+  );
   const later = "/make?saved";
   let heading = $state<HTMLElement>();
 
@@ -63,14 +84,22 @@
   });
 
   function back() {
-    const before = questionBefore(question), previous = edits && before === "files" ? questionBefore(before) : before;
+    const before = questionBefore(question),
+      previous = edits && before === "files" ? questionBefore(before) : before;
     visit(onechange ? "/make/" + slug + returnTo : previous ? "/make/" + slug + "/" + previous : "/make");
+  }
+
+  /** What comes after this question. Files are for an Owner, so someone who can edit goes past them. */
+  function after() {
+    const next = edits && QUESTIONS[step.n] === "files" ? QUESTIONS[step.n + 1] : QUESTIONS[step.n];
+    return next ?? (agreed ? "check" : "agreement");
   }
 
   async function save(finish = false) {
     if (saving || saved || uploading) return;
     const untouched = !changed;
-    if (finish && (untouched || question === "clips" || refused || zipped && (!form.zip || !form.madeWith))) return visit(slug ? later : "/make");
+    if (finish && (untouched || question === "clips" || refused || (zipped && (!form.zip || !form.madeWith))))
+      return visit(slug ? later : "/make");
     if (refused || needsZip) return;
     problem = "";
     copyProblem = "";
@@ -79,15 +108,16 @@
     try {
       const copy = needsCopy;
       const input = answerFor(question, form);
-      const result = question === "files" && !copy && !zipped ? { slug }
-        : await post<{ slug: string }>(slug ? path + "/answers" : "/api/make/new?as=" + as, input, w.failed);
+      const result =
+        question === "files" && !copy && !zipped
+          ? { slug }
+          : await post<{ slug: string }>(slug ? path + "/answers" : "/api/make/new?as=" + as, input, w.failed);
       if (copy) {
         copied = JSON.stringify(input);
         if (!finish) return;
       }
       saved = true;
-      const next = (edits && QUESTIONS[step.n] === "files" ? QUESTIONS[step.n + 1] : QUESTIONS[step.n]) ?? (agreed ? "check" : "agreement");
-      visit(finish ? later : "/make/" + result.slug + (onechange ? returnTo : "/" + next));
+      visit(finish ? later : "/make/" + result.slug + (onechange ? returnTo : "/" + after()));
     } catch (e) {
       const message = e instanceof Error ? e.message : w.failed;
       if (question === "files" && !zipped) {
@@ -98,7 +128,7 @@
       saving = false;
     }
     // What had the focus was shut away while it saved.
-    if (problem || copyProblem) await giveLostFocus(() => at?.isConnected && at !== document.body ? at : heading);
+    if (problem || copyProblem) await giveLostFocus(() => (at?.isConnected && at !== document.body ? at : heading));
   }
 
   async function discard() {
@@ -117,10 +147,22 @@
 {#if onechange}
   <RoomTop onback={back} say={w.back} inert={asking || saving || uploading} />
 {:else}
-  <RoomTop inert={asking || saving || uploading}>{#snippet buttons()}<Button variant="plain" onclick={() => save(true)}>{w.later}</Button>{/snippet}</RoomTop>
+  <RoomTop inert={asking || saving || uploading}>
+    {#snippet buttons()}<Button variant="plain" onclick={() => save(true)}>{w.later}</Button>{/snippet}
+  </RoomTop>
 {/if}
-<form inert={asking} class="studio question rk-solid" class:onechange id={"q-" + question} data-question={question} data-state={status}
-  onsubmit={event => { event.preventDefault(); void save(); }}>
+<form
+  inert={asking}
+  class="studio question rk-solid"
+  class:onechange
+  id={"q-" + question}
+  data-question={question}
+  data-state={status}
+  onsubmit={event => {
+    event.preventDefault();
+    void save();
+  }}
+>
   {#if !onechange}
     <ProgressBar value={step.n / step.of} label={w.counter(step.n, step.of)} />
     <strong class="hint">{w.counter(step.n, step.of)}</strong>
@@ -130,13 +172,29 @@
     {#if question === "name"}
       <NameQuestion bind:form {slug} {as} bind:checking />
     {:else if question === "line"}
-      <TextField label={w.line} bind:value={form.oneLine} hint={together(w.under, w.letters([...form.oneLine].length, 60))} />
+      <TextField
+        label={w.line}
+        bind:value={form.oneLine}
+        hint={together(w.under, w.letters([...form.oneLine].length, 60))}
+      />
     {:else if question === "files"}
-      <FilesQuestion bind:form {projects} {editions} {saving} copied={!needsCopy} problem={copyProblem} bind:sending={uploading} />
+      <FilesQuestion
+        bind:form
+        {projects}
+        {editions}
+        {saving}
+        copied={!needsCopy}
+        problem={copyProblem}
+        bind:sending={uploading}
+      />
     {:else if question === "clips"}
       <ClipsQuestion {slug} bind:busy={uploading} />
     {:else if question === "about"}
-      <TextArea label={w.about} bind:value={form.about} hint={together(w.onPage, w.letters([...form.about].length, 280))} />
+      <TextArea
+        label={w.about}
+        bind:value={form.about}
+        hint={together(w.onPage, w.letters([...form.about].length, 280))}
+      />
     {:else if question === "kind"}
       <p>{w.kinds}</p>
       <Chips many label={q.kind} chips={chips(q.kinds)} bind:value={form.kind} />
@@ -150,14 +208,30 @@
   </div>
   {#if problem}<FieldError text={problem} />{/if}
   <div class="split">
-    <Button variant="plain" state={saving || uploading ? "disabled" : "rest"} onclick={back}>{onechange ? w.cancel : w.back}</Button>
-    <Button type="submit" state={saving ? "busy" : refused || uploading || needsZip ? "disabled" : "rest"} busyWord={w.saving}>
-      {needsCopy ? copyProblem ? gameFiles.retry : w.copy : onechange ? w.save : w.next}
+    <Button variant="plain" state={saving || uploading ? "disabled" : "rest"} onclick={back}>
+      {onechange ? w.cancel : w.back}
+    </Button>
+    <Button
+      type="submit"
+      state={saving ? "busy" : refused || uploading || needsZip ? "disabled" : "rest"}
+      busyWord={w.saving}
+    >
+      {needsCopy ? (copyProblem ? gameFiles.retry : w.copy) : onechange ? w.save : w.next}
     </Button>
   </div>
   {#if form.draft && !onechange && slug && !edits}
-    <Button variant="remove" state={saving || uploading ? "disabled" : "rest"} onclick={() => asking = true}>{w.discard}</Button>
+    <Button variant="remove" state={saving || uploading ? "disabled" : "rest"} onclick={() => (asking = true)}>
+      {w.discard}
+    </Button>
   {/if}
 </form>
-<ConfirmCard bind:open={asking} question={w.confirm} line={w.lost} yes={w.throw} keep={w.keep}
-  danger state={saving ? "busy" : "rest"} onyes={discard} />
+<ConfirmCard
+  bind:open={asking}
+  question={w.confirm}
+  line={w.lost}
+  yes={w.throw}
+  keep={w.keep}
+  danger
+  state={saving ? "busy" : "rest"}
+  onyes={discard}
+/>

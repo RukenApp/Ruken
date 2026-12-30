@@ -1,7 +1,11 @@
 import type { Fine } from "../fine-lines.ts";
 
-const months = Object.fromEntries(Array.from({ length: 12 }, (_, at) =>
-  [`:field.months.${at}`, { "has a number English doesn't": "Japanese months have no names but their numbers: January is 1月" }]));
+const months = Object.fromEntries(
+  Array.from({ length: 12 }, (_, at) => [
+    `:field.months.${at}`,
+    { "has a number English doesn't": "Japanese months have no names but their numbers: January is 1月" },
+  ]),
+);
 
 export const fine: Fine = {
   ...months,
@@ -22,14 +26,19 @@ export const fine: Fine = {
   "messages:already.body": { "has English in it": "it is the end of the link, /sign-in" },
   "messages:passwordChanged.body": { "has English in it": "it is the end of the link, /forgot-password" },
   "messages:signInPaused.body": { "has English in it": "it is the end of the link, /forgot-password" },
-  "maker:numbers.time": { "has a number English doesn't": "1人あたり is \"per player\", literally per one person", "player": "the tile stands under Players, and has no room to say プレイヤー again" },
+  "maker:numbers.time": {
+    "has a number English doesn't": '1人あたり is "per player", literally per one person',
+    player: "the tile stands under Players, and has no room to say プレイヤー again",
+  },
   "notices:soon": { "has a number English doesn't": "within the hour is 1時間以内" },
   "numbers:sheet.name": { "left in English": "a file's name, in plain letters so that every computer can save it" },
   "numbers:sheet.reviews": { "word list's word": "it is the unit in a column, 件, and its row already says レビュー" },
-  "maker:checks.noReview": { "word list's word": "the review here is Ruken's check of a game, 審査, not a player's review" },
+  "maker:checks.noReview": {
+    "word list's word": "the review here is Ruken's check of a game, 審査, not a player's review",
+  },
   "maker:checks.action": { "has English in it": "the quoted words are the values a staff tool must send" },
-  "maker:checks.game": { "has English in it": "\"game\" is the field a staff tool must send" },
-  "maker:checks.wrong": { "has English in it": "\"parts\" and what is in it are fields a staff tool must send" },
+  "maker:checks.game": { "has English in it": '"game" is the field a staff tool must send' },
+  "maker:checks.wrong": { "has English in it": '"parts" and what is in it are fields a staff tool must send' },
   "maker:checks.seen": { "has English in it": "the quoted words are the fields a staff tool must send" },
   "maker:look.fonts.young": { "left in English": "Young Serif is the font's name" },
   "maker:gameFiles.lfs": { "English in it: Hub": "it is GitHub, cut in two by the name Git" },
@@ -37,7 +46,9 @@ export const fine: Fine = {
   "maker:questions.hints.godot": { "English in it: Export, Web": "Export and Web are what Godot's menus say" },
   "maker:questions.hints.unreal": { "English in it: Shipping": "Shipping is the name of the build in Unreal's menu" },
   "maker:questions.hints.unity": { "English in it: Web": "Web is what Unity's Build Settings says" },
-  "maker:questions.times.0": { "has a number English doesn't": "midnight is 午前0時, so that nobody takes it for the next night" },
+  "maker:questions.times.0": {
+    "has a number English doesn't": "midnight is 午前0時, so that nobody takes it for the next night",
+  },
   "maker:questions.hosts": { "has English in it": "api.example.com is an example address, to type as it is" },
   "maker:questions.folder": { "has English in it": "web/build is an example folder, to type as it is" },
   "profiles:makerPage.https": { "has English in it": "https:// is what they type" },
@@ -56,8 +67,12 @@ export const fine: Fine = {
   "selling:kit.lines.owns": { "has English in it": "true and false are values in their code" },
   "selling:kit.lines.onpause": { "has English in it": "paused and true are words in their code" },
   "selling:kit.lines.onmute": { "has English in it": "muted and true are words in their code" },
-  "money:statement.file.name": { "left in English": "a file's name, in plain letters so that every computer can save it" },
-  "moneypages:statement.file.name": { "left in English": "a file's name, in plain letters so that every computer can save it" },
+  "money:statement.file.name": {
+    "left in English": "a file's name, in plain letters so that every computer can save it",
+  },
+  "moneypages:statement.file.name": {
+    "left in English": "a file's name, in plain letters so that every computer can save it",
+  },
   "help:answers.mblack.lines.2": { "has English in it": "/game.js is an example of a file's name" },
   "help:answers.web-game.lines.0": { "has English in it": "npm run build is typed as it is" },
   "help:answers.web-game.lines.1": { "has English in it": "dist is the folder's name" },
@@ -68,7 +83,9 @@ export const fine: Fine = {
   "help:answers.gamemaker.lines.1": { "has English in it": "zip is the kind of file, as in .zip" },
   "help:answers.gamemaker.lines.2": { "has English in it": "zip is the kind of file, as in .zip" },
   "help:answers.bevy.lines.2": { "has English in it": "target/bevy_web is a folder's name" },
-  "help:answers.unreal.lines.1": { "has English in it": "Blueprints, Tools and New C++ Class are what Unreal's menus say" },
+  "help:answers.unreal.lines.1": {
+    "has English in it": "Blueprints, Tools and New C++ Class are what Unreal's menus say",
+  },
   "help:answers.unreal.lines.2": { "has English in it": "Shipping is the name of the build in Unreal's menu" },
   "help:answers.unreal.lines.4": { "has English in it": "Wasm-Debug is a folder's name" },
   "help:engines.ship.0": { "has English in it": "it is GitHub Desktop, cut in two by the name GitHub" },
@@ -85,5 +102,7 @@ export const fine: Fine = {
   "help:github.3": { "has English in it": "Commit changes is what GitHub's button says" },
   "help:setup.2": { "has English in it": "Web is what the game-making tools' menus say" },
   "help:setup.3": { "has English in it": "web/build is an example of a folder's name" },
-  "help:recording.1.devices.1.lines.1": { "has English in it": "Shift and Command are what a Mac's keys say, in Japan too" },
+  "help:recording.1.devices.1.lines.1": {
+    "has English in it": "Shift and Command are what a Mac's keys say, in Japan too",
+  },
 };

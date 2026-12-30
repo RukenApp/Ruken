@@ -12,15 +12,30 @@ import { address as databaseAddress } from "../../support/worker.ts";
 import { startTestDatabase, type TestDatabase } from "./database.ts";
 
 // While Ruken is invite only: a good link lets someone straight in, and everyone else who joins waits for the Owner.
-const clock = new TestClock(new Date().toISOString()), secret = "ruken-synthetic-preview-accounts-only", origin = "http://localhost:4173";
-let texter = createFakeTexter(), mailer = createFakeMailer(), inviteOnly = true, made = 0;
+const clock = new TestClock(new Date().toISOString()),
+  secret = "ruken-synthetic-preview-accounts-only",
+  origin = "http://localhost:4173";
+let texter = createFakeTexter(),
+  mailer = createFakeMailer(),
+  inviteOnly = true,
+  made = 0;
 const tasks: Promise<void>[] = [];
 const root = {
-  parentAsks: {}, auth: { baseURL: origin, secret, production: false },
-  get inviteOnly() { return inviteOnly; }, get mailer() { return mailer; }, get texter() { return texter; },
+  parentAsks: {},
+  auth: { baseURL: origin, secret, production: false },
+  get inviteOnly() {
+    return inviteOnly;
+  },
+  get mailer() {
+    return mailer;
+  },
+  get texter() {
+    return texter;
+  },
   runInBackground: (task: () => Promise<void>) => tasks.push(task()),
 } as unknown as App.Locals["root"];
-const siteClient = "../../../src/lib/server/generated/prisma/client.ts", built = { ...await import(siteClient) };
+const siteClient = "../../../src/lib/server/generated/prisma/client.ts",
+  built = { ...(await import(siteClient)) };
 let database: TestDatabase, db: TestDatabase["prisma"], service: ReturnType<typeof accountsOf>;
 /** Kit keeps the request in a store of its own while its hooks run. This is how it fills it, and it has no types. */
 let withRequest: <T>(store: object, work: () => T) => T;
@@ -30,7 +45,7 @@ beforeAll(async () => {
   mock.module("$app/env", () => ({ version: "test" }));
   const { PrismaClient } = await import("../../support/generated/prisma/client.ts");
   mock.module(siteClient, () => ({ ...built, PrismaClient }));
-  worker = await import("cloudflare:workers") as never;
+  worker = (await import("cloudflare:workers")) as never;
   ({ handle } = await import("../../../src/hooks.server.ts"));
   ({ with_request_store: withRequest } = await import("@sveltejs/kit/internal/server" as string));
   database = await startTestDatabase();
@@ -57,13 +72,29 @@ const used = async (token: string) => (await db.invite.findUniqueOrThrow({ where
 const since = async (id: string) => (await db.user.findUniqueOrThrow({ where: { id } })).waitingSince;
 async function begin(way: "email" | "phone") {
   await db.rateLimit.deleteMany();
-  const n = ++made, email = way === "email" ? `player${n}@example.com` : "", phone = email ? "" : `+1312555${String(100 + n).padStart(4, "0")}`, browser = newBrowserValue(), name = email || phone;
-  expect(await service.beginSignUp({ country: "US", region: null, phone, email, birthDate: { year: 2000, month: 3, day: 4 }, password: "abcdefgh", browser, address: from })).toBe("sent");
+  const n = ++made,
+    email = way === "email" ? `player${n}@example.com` : "",
+    phone = email ? "" : `+1312555${String(100 + n).padStart(4, "0")}`,
+    browser = newBrowserValue(),
+    name = email || phone;
+  expect(
+    await service.beginSignUp({
+      country: "US",
+      region: null,
+      phone,
+      email,
+      birthDate: { year: 2000, month: 3, day: 4 },
+      password: "abcdefgh",
+      browser,
+      address: from,
+    }),
+  ).toBe("sent");
   while (tasks.length) await Promise.all(tasks.splice(0));
   return { name, browser, code: (email ? mailer : texter).last(name)!.code! };
 }
 async function join(way: "email" | "phone", invite?: string) {
-  const { name, browser, code } = await begin(way), answer = await service.checkSignUp(name, browser, code, from, "US", invite);
+  const { name, browser, code } = await begin(way),
+    answer = await service.checkSignUp(name, browser, code, from, "US", invite);
   const row = await db.user.findFirstOrThrow({ where: way === "email" ? { email: name } : { phoneNumber: name } });
   return { name, answer, id: row.id };
 }
@@ -80,7 +111,8 @@ for (const way of ["email", "phone"] as const) {
   });
 
   it(`lets someone who joins by ${way} with an invite straight in, and counts them`, async () => {
-    const token = await link(5), { name, answer, id } = await join(way, token);
+    const token = await link(5),
+      { name, answer, id } = await join(way, token);
     expect(answer).toMatchObject({ waits: false });
     expect([await since(id), await used(token), await service.waits(name)]).toEqual([null, 1, false]);
   });
@@ -88,13 +120,15 @@ for (const way of ["email", "phone"] as const) {
 
 it("lets everyone in and counts nobody while Ruken is open", async () => {
   inviteOnly = false;
-  const token = await link(), { answer, id } = await join("email", token);
+  const token = await link(),
+    { answer, id } = await join("email", token);
   expect(answer).toMatchObject({ waits: false });
   expect([await since(id), await used(token)]).toEqual([null, 0]);
 });
 
 it("puts someone on the wait list whose link is made up, turned off or used up", async () => {
-  const off = await link(), full = await link();
+  const off = await link(),
+    full = await link();
   await db.invite.update({ where: { token: off }, data: { offAt: new Date() } });
   await db.invite.update({ where: { token: full }, data: { used: 1 } });
   for (const token of ["", "short", "x".repeat(22), "' OR 1=1 --", off, full]) {
@@ -105,8 +139,11 @@ it("puts someone on the wait list whose link is made up, turned off or used up",
 });
 
 it("keeps the place when the code was wrong, and when nobody had begun", async () => {
-  const token = await link(), { name, browser, code } = await begin("email");
-  expect(await service.checkSignUp(name, browser, code === "000000" ? "000001" : "000000", from, "US", token)).toBe("wrong");
+  const token = await link(),
+    { name, browser, code } = await begin("email");
+  expect(await service.checkSignUp(name, browser, code === "000000" ? "000001" : "000000", from, "US", token)).toBe(
+    "wrong",
+  );
   expect(await used(token)).toBe(0);
   expect(await service.checkSignUp("nobody@example.com", newBrowserValue(), "123456", from, "US", token)).toBeString();
   expect(await used(token)).toBe(0);
@@ -116,7 +153,9 @@ it("keeps the place when the code was wrong, and when nobody had begun", async (
 
 it("never lets a wrong code hold the last place while a right one joins", async () => {
   for (let round = 0; round < 5; round++) {
-    const token = await link(), wrong = await begin("email"), right = await begin("email");
+    const token = await link(),
+      wrong = await begin("email"),
+      right = await begin("email");
     const [, answer] = await Promise.all([
       service.checkSignUp(wrong.name, wrong.browser, wrong.code === "000000" ? "000001" : "000000", from, "US", token),
       service.checkSignUp(right.name, right.browser, right.code, from, "US", token),
@@ -128,8 +167,11 @@ it("never lets a wrong code hold the last place while a right one joins", async 
 
 it("keeps the page of someone who waits to themselves until they are let in", async () => {
   const listed = async (userId: string) => (await db.makerPage.findUniqueOrThrow({ where: { userId } })).listed;
-  const waits = await join("email"), token = await link(2), invited = await join("email", token);
-  for (const [i, { id }] of [waits, invited].entries()) expect(await service.saveName(id, "Mia", "waiter" + i + made)).toEqual({ status: "saved" });
+  const waits = await join("email"),
+    token = await link(2),
+    invited = await join("email", token);
+  for (const [i, { id }] of [waits, invited].entries())
+    expect(await service.saveName(id, "Mia", "waiter" + i + made)).toEqual({ status: "saved" });
   expect([await listed(waits.id), await listed(invited.id)]).toEqual([false, true]);
   // Another name while they wait changes nothing about that.
   await service.saveName(waits.id, "Mia B", "waiterb" + made);
@@ -141,14 +183,19 @@ it("keeps the page of someone who waits to themselves until they are let in", as
 });
 
 it("gives the last place to one of two people who join at once, and the other waits", async () => {
-  const token = await link(), two = [await begin("email"), await begin("phone")];
-  const answers = await Promise.all(two.map(({ name, browser, code }) => service.checkSignUp(name, browser, code, from, "US", token)));
+  const token = await link(),
+    two = [await begin("email"), await begin("phone")];
+  const answers = await Promise.all(
+    two.map(({ name, browser, code }) => service.checkSignUp(name, browser, code, from, "US", token)),
+  );
   expect(answers.map(answer => typeof answer === "object" && answer.waits).sort()).toEqual([false, true]);
   expect(await used(token)).toBe(1);
 });
 
 it("lets someone who waits in with a link they open later, once", async () => {
-  const { id } = await join("email"), other = await join("email"), token = await link();
+  const { id } = await join("email"),
+    other = await join("email"),
+    token = await link();
   expect(await service.joinWithInvite(id, "x".repeat(22))).toBe(false);
   expect(await since(id)).not.toBeNull();
   expect(await Promise.all([service.joinWithInvite(id, token), service.joinWithInvite(id, token)])).toContain(true);
@@ -159,9 +206,13 @@ it("lets someone who waits in with a link they open later, once", async () => {
 });
 
 it("tells whoever is let in, by email first, and says when that failed", async () => {
-  const byEmail = await join("email"), byPhone = await join("phone");
+  const byEmail = await join("email"),
+    byPhone = await join("phone");
   expect(await tellLetIn(root, byEmail.id, db)).toBe(true);
-  expect(mailer.last(byEmail.name)).toMatchObject({ subject: "You're in", body: expect.stringContaining(origin + "/sign-in") });
+  expect(mailer.last(byEmail.name)).toMatchObject({
+    subject: "You're in",
+    body: expect.stringContaining(origin + "/sign-in"),
+  });
   expect(await tellLetIn(root, byPhone.id, db)).toBe(true);
   expect(texter.last(byPhone.name)?.body).toBe(`Ruken: you're in. Sign in and start playing: ${origin}/sign-in`);
   expect(await tellLetIn(root, "nobody", db)).toBe(false);
@@ -170,7 +221,8 @@ it("tells whoever is let in, by email first, and says when that failed", async (
 });
 
 it("forgets that someone waited once their account is gone", async () => {
-  const { id } = await join("email"), later = new TestClock(new Date(clock.epochMs()).toISOString());
+  const { id } = await join("email"),
+    later = new TestClock(new Date(clock.epochMs()).toISOString());
   const deps = { prisma: db, clock: later, files: new MemoryFileStore(), secret, money: leavers(false, later, db) };
   await requestDeletion(deps, id);
   later.advance(15 * 864e5);
@@ -181,33 +233,78 @@ it("forgets that someone waited once their account is gone", async () => {
 /** Opens an address through the site's own hook, and through the invite link's own code. */
 async function open(who: string | null, path: string, id = path.split("?")[0]!, params = {}) {
   worker.env.INVITE_ONLY = inviteOnly ? "yes" : undefined;
-  const url = new URL(origin + path), jar = new Map<string, string>();
-  if (who) jar.set("rk_session", who + "-s." + createHmac("sha256", secret).update(who + "-s").digest("base64"));
-  const cookie = [...jar].map(([name, value]) => name + "=" + encodeURIComponent(value)).join("; "), headers = new Map<string, string>();
+  const url = new URL(origin + path),
+    jar = new Map<string, string>();
+  if (who)
+    jar.set(
+      "rk_session",
+      who +
+        "-s." +
+        createHmac("sha256", secret)
+          .update(who + "-s")
+          .digest("base64"),
+    );
+  const cookie = [...jar].map(([name, value]) => name + "=" + encodeURIComponent(value)).join("; "),
+    headers = new Map<string, string>();
   const event = {
-    url, params, route: { id }, isDataRequest: false, locals: {} as App.Locals, request: new Request(url, { headers: { cookie } }),
-    setHeaders: (more: Record<string, string>) => { for (const [name, value] of Object.entries(more)) headers.set(name, value); },
-    cookies: { get: (name: string) => jar.get(name), set: (name: string, value: string) => { jar.set(name, value); }, delete: (name: string) => { jar.delete(name); }, parse: (line: string) => ({ name: line.split("=")[0] }) },
+    url,
+    params,
+    route: { id },
+    isDataRequest: false,
+    locals: {} as App.Locals,
+    request: new Request(url, { headers: { cookie } }),
+    setHeaders: (more: Record<string, string>) => {
+      for (const [name, value] of Object.entries(more)) headers.set(name, value);
+    },
+    cookies: {
+      get: (name: string) => jar.get(name),
+      set: (name: string, value: string) => {
+        jar.set(name, value);
+      },
+      delete: (name: string) => {
+        jar.delete(name);
+      },
+      parse: (line: string) => ({ name: line.split("=")[0] }),
+    },
   };
   const resolve = async () => {
     if (id !== "/i/[token]") return new Response(asked());
     const { GET } = await import("../../../src/routes/i/[token]/+server.ts");
-    return Promise.resolve(GET(event as never)).catch((sent: { status: number; location: string }) => new Response(null, { status: sent.status, headers: { location: sent.location } }));
+    return Promise.resolve(GET(event as never)).catch(
+      (sent: { status: number; location: string }) =>
+        new Response(null, { status: sent.status, headers: { location: sent.location } }),
+    );
   };
   const tracing = { record_span: ({ fn }: { fn: (span: unknown) => unknown }) => fn({}) };
-  const response = await databaseAddress.run(database.url, () => withRequest({ event, state: { tracing } }, () => handle({ event, resolve } as never)));
-  return { to: response.headers.get("location"), viewer: event.locals.viewer?.userId ?? null, waiting: event.locals.waiting?.userId ?? null, headers };
+  const response = await databaseAddress.run(database.url, () =>
+    withRequest({ event, state: { tracing } }, () => handle({ event, resolve } as never)),
+  );
+  return {
+    to: response.headers.get("location"),
+    viewer: event.locals.viewer?.userId ?? null,
+    waiting: event.locals.waiting?.userId ?? null,
+    headers,
+  };
 }
 async function person(waitingSince: Date | null) {
   const id = "guest-" + ++made;
-  await db.user.create({ data: { id, name: "Mia", email: id + "@example.test", waitingSince, sessions: { create: { id: id + "-s", token: id + "-s", expiresAt: new Date(Date.now() + 864e5) } } } });
+  await db.user.create({
+    data: {
+      id,
+      name: "Mia",
+      email: id + "@example.test",
+      waitingSince,
+      sessions: { create: { id: id + "-s", token: id + "-s", expiresAt: new Date(Date.now() + 864e5) } },
+    },
+  });
   return id;
 }
 
 it("takes someone who waits for a visitor on every page, and leads the ways in to their own page", async () => {
   const id = await person(new Date());
   expect(await open(id, "/feed")).toMatchObject({ viewer: null, waiting: id, to: null });
-  for (const path of ["/sign-in", "/sign-up", "/forgot-password"]) expect((await open(id, path)).to, path).toBe("/waiting");
+  for (const path of ["/sign-in", "/sign-up", "/forgot-password"])
+    expect((await open(id, path)).to, path).toBe("/waiting");
   // They can finish the last steps of making their account.
   expect((await open(id, "/sign-up?step=name")).to).toBeNull();
   // With the switch off they are in like anyone, and so is someone the Owner let in.
@@ -220,14 +317,19 @@ it("takes someone who waits for a visitor on every page, and leads the ways in t
 });
 
 it("opens an invite link: to the card for a visitor, and straight in for someone who waits", async () => {
-  const token = await link(2), at = (value: string) => ["/i/" + value, "/i/[token]", { token: value }] as const;
+  const token = await link(2),
+    at = (value: string) => ["/i/" + value, "/i/[token]", { token: value }] as const;
   const visitor = await open(null, ...at(token));
   expect(visitor.to).toBe("/sign-up?invite=" + token);
-  expect(Object.fromEntries(visitor.headers)).toEqual({ "cache-control": "private, no-store", "referrer-policy": "no-referrer" });
+  expect(Object.fromEntries(visitor.headers)).toEqual({
+    "cache-control": "private, no-store",
+    "referrer-policy": "no-referrer",
+  });
   // Opening it takes no place.
   expect(await used(token)).toBe(0);
   expect((await open(null, ...at("made-up"))).to).toBe("/sign-up?invite=old");
-  const waits = await person(new Date()), member = await person(null);
+  const waits = await person(new Date()),
+    member = await person(null);
   expect((await open(waits, ...at("made-up"))).to).toBe("/waiting");
   expect((await open(waits, ...at(token))).to).toBe("/feed");
   expect([await since(waits), await used(token)]).toEqual([null, 1]);

@@ -8,12 +8,48 @@ import { encoderOf } from "../games/games.ts";
 import { lockCreatorPost, lockReported, reportCreatorCase, restorePost, type Rest } from "./fan-clips.ts";
 import { keepTaken } from "./move.ts";
 import type { AiLock, Taken } from "./ports.ts";
-import { clearCase, isCopy, mendReturn, openTaken, reportFromGame, returnToGame, safetyRows, settleCase, startReturn } from "./repository.ts";
+import {
+  clearCase,
+  isCopy,
+  mendReturn,
+  openTaken,
+  reportFromGame,
+  returnToGame,
+  safetyRows,
+  settleCase,
+  startReturn,
+} from "./repository.ts";
 
 export type * from "./ports.ts";
 export { fanDestination, lockFanClip } from "./fan-clips.ts";
 export { keepWords, TAKEN } from "./move.ts";
-export { closeCase, closeWords, copiesOf, everLocked, holdPage, isAi, isGameFile, isLocked, lastLock, lockedAmong, lockedPost, lockedWriter, lockEnds, lockGameFile, lockWords, MOVING, newId, openCase, postsNotHeld, reportCase, reportedToo, safetyRows, uploaderOf, wasTaken, wordsLocked } from "./repository.ts";
+export {
+  closeCase,
+  closeWords,
+  copiesOf,
+  everLocked,
+  holdPage,
+  isAi,
+  isGameFile,
+  isLocked,
+  lastLock,
+  lockedAmong,
+  lockedPost,
+  lockedWriter,
+  lockEnds,
+  lockGameFile,
+  lockWords,
+  MOVING,
+  newId,
+  openCase,
+  postsNotHeld,
+  reportCase,
+  reportedToo,
+  safetyRows,
+  uploaderOf,
+  wasTaken,
+  wordsLocked,
+} from "./repository.ts";
 
 /** A failed move stays on the hourly list. Until the hold reached the store an old signed address may still work. */
 async function settleOne(files: FileStore, id: string) {
@@ -40,10 +76,17 @@ export const lockReportedPost: LockPost = async (tx, postId, at) => {
  * Opens a case about what its owner took away before our AI could lock it, so nothing they do in time keeps it from the Owner. `sent` is
  * what our AI was sent of it. `known` is one that has a case, and `back` one that is in its game again, to be locked as any other.
  */
-export async function lockTaken(taken: Taken, by: AiLock, sent: readonly Uint8Array[], files: FileStore, clock: Pick<Clock, "epochMs"> = systemClock): Promise<"done" | "known" | "back"> {
-  const copy = await keepTaken(files, taken, sent), { result, caseId } = await openTaken(taken, by, copy, clock);
+export async function lockTaken(
+  taken: Taken,
+  by: AiLock,
+  sent: readonly Uint8Array[],
+  files: FileStore,
+  clock: Pick<Clock, "epochMs"> = systemClock,
+): Promise<"done" | "known" | "back"> {
+  const copy = await keepTaken(files, taken, sent),
+    { result, caseId } = await openTaken(taken, by, copy, clock);
   if (caseId) await settleCases(files, caseId);
-  else if (copy && !await isCopy(copy)) await files.delete(copy);
+  else if (copy && !(await isCopy(copy))) await files.delete(copy);
   return result;
 }
 
@@ -51,7 +94,11 @@ export async function lockTaken(taken: Taken, by: AiLock, sent: readonly Uint8Ar
  * Answers that a file isn't harm. That it is on the move is written down first, in a commit of its own (`startReturn`), and once more
  * each time the answer comes to `again`.
  */
-export async function returning<Result extends string>(caseId: string, by: Decider, answer: () => Promise<Result | "again">) {
+export async function returning<Result extends string>(
+  caseId: string,
+  by: Decider,
+  answer: () => Promise<Result | "again">,
+) {
   for (;;) {
     const start = await startReturn(caseId, by);
     if (start !== "done") return start;
@@ -63,27 +110,50 @@ export async function returning<Result extends string>(caseId: string, by: Decid
 export const returnGameFile = (caseId: string, gone: boolean, by: Decider, files: FileStore, clock = systemClock) =>
   returning(caseId, by, () => returnToGame(caseId, gone, by, files, clock));
 /** Keeps the number of a report the Owner made about a game's file. After a wrong call it is locked again. */
-export async function reportGameFile(caseId: string, number: string, by: Decider, files: FileStore, clock = systemClock) {
+export async function reportGameFile(
+  caseId: string,
+  number: string,
+  by: Decider,
+  files: FileStore,
+  clock = systemClock,
+) {
   const result = await reportFromGame(caseId, number, by, clock);
   if (result === "done") await settleCases(files, caseId);
   return result;
 }
 
 /** A press waits for the move. A failed move stays on the hourly list. */
-export async function lockFanPost(id: string, round: number | null, by: Decider, root: Pick<AppRoot, "auth" | "looks" | "files">, clock = systemClock, requireReport = false) {
+export async function lockFanPost(
+  id: string,
+  round: number | null,
+  by: Decider,
+  root: Pick<AppRoot, "auth" | "looks" | "files">,
+  clock = systemClock,
+  requireReport = false,
+) {
   const locked = await lockCreatorPost(id, round, by, root.looks.postLockSince, clock, requireReport);
   if (locked.result === "done") return settleOne(root.files, locked.caseId);
   return locked.result;
 }
 
-export async function returnFanClip(id: string, gone: boolean, by: Decider, root: Parameters<typeof encoderOf>[0], rest: Rest, clock = systemClock) {
+export async function returnFanClip(
+  id: string,
+  gone: boolean,
+  by: Decider,
+  root: Parameters<typeof encoderOf>[0],
+  rest: Rest,
+  clock = systemClock,
+) {
   return returning(id, by, async () => {
     const result = await restorePost(id, gone, by, root.files, rest, new Date(clock.epochMs()));
     if (typeof result === "string") return result;
     if (!gate(root, "uploads", undefined, undefined, clock)) return "back" as const;
     root.runInBackground(async () => {
-      try { await encoderOf(root).line(result.encode); }
-      catch { captureException(new Error("A returned clip is waiting for the hourly encoder")); }
+      try {
+        await encoderOf(root).line(result.encode);
+      } catch {
+        captureException(new Error("A returned clip is waiting for the hourly encoder"));
+      }
     });
     return "back" as const;
   });
@@ -99,8 +169,11 @@ export async function reportFanPost(id: string, number: string, by: Decider, fil
 export async function mendReturns(files: FileStore) {
   for (const { id, key } of await safetyRows().returned()) {
     try {
-      if (!await files.head(key) || key.startsWith("fan/") && await files.head(fanHoldOf(key))) await mendReturn(id, files);
-    } catch { captureException(new Error("A picture that went back may be missing")); }
+      if (!(await files.head(key)) || (key.startsWith("fan/") && (await files.head(fanHoldOf(key)))))
+        await mendReturn(id, files);
+    } catch {
+      captureException(new Error("A picture that went back may be missing"));
+    }
   }
 }
 
@@ -109,18 +182,23 @@ export async function mendReturns(files: FileStore) {
  * does it, never a press or an opened case. When it can't tell which are due, it leaves them for the next run.
  */
 export async function clearCases(files: FileStore) {
-  const rows = safetyRows(), clear = async (ids: string[]) => {
-    for (const id of ids) {
-      try {
-        await clearCase(id, files);
-      } catch { captureException(new Error("A wrong call isn't cleared")); }
-    }
-  };
+  const rows = safetyRows(),
+    clear = async (ids: string[]) => {
+      for (const id of ids) {
+        try {
+          await clearCase(id, files);
+        } catch {
+          captureException(new Error("A wrong call isn't cleared"));
+        }
+      }
+    };
   await clear(await rows.halfCleared());
   let due: string[] = [];
   try {
     due = await rows.due();
-  } catch { captureException(new Error("The wrong calls that are due aren't known")); }
+  } catch {
+    captureException(new Error("The wrong calls that are due aren't known"));
+  }
   await clear(due);
 }
 

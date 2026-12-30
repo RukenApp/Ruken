@@ -11,11 +11,18 @@ import type { PageServerLoad } from "./$types";
 export const load: PageServerLoad = async ({ locals, params, parent, setHeaders, cookies }) => {
   if (!gate(locals.root, "/c/[post=id]")) error(404);
   setHeaders({ "cache-control": "private, no-store" });
-  const found = await feedOf(locals.root, fileReader(locals, cookies)).pageForPost(params.post, ...await feedViewer(locals));
+  const found = await feedOf(locals.root, fileReader(locals, cookies)).pageForPost(
+    params.post,
+    ...(await feedViewer(locals)),
+  );
   if (!found) error(404);
-  const { page, lead, picture } = found, { languages } = await parent();
+  const { page, lead, picture } = found,
+    { languages } = await parent();
   return {
-    first: await withBadges(page, locals), unseenLabel: page.unseen ? pickSendWords(languages).yourTurn.unseenLabel : undefined, fullBleed: true, counts: deeperOpen(locals.root),
+    first: await withBadges(page, locals),
+    unseenLabel: page.unseen ? pickSendWords(languages).yourTurn.unseenLabel : undefined,
+    fullBleed: true,
+    counts: deeperOpen(locals.root),
     // What a shared link shows is about the game, and never says whose the post is.
     preview: { name: lead.name, line: pickCreatorsWords(languages).feed.preview[lead.post.kind], picture },
   };

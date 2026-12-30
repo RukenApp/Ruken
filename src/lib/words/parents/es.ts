@@ -19,10 +19,13 @@ export const words = {
   change: "Cambiar a no",
   thanksYes: "Gracias, dijiste que sí",
   thanksNo: "Gracias, dijiste que no",
-  yesDone: (name: string) => `Ahora Ruken puede aprender qué juegos le gustan a ${name}. Puedes cerrar esta página. Para cambiar tu respuesta, abre el mismo enlace otra vez.`,
+  yesDone: (name: string) =>
+    `Ahora Ruken puede aprender qué juegos le gustan a ${name}. Puedes cerrar esta página. Para cambiar tu respuesta, abre el mismo enlace otra vez.`,
   held: "Guardamos tu respuesta: sí. Puedes cerrar esta página. Para cambiar tu respuesta, abre el mismo enlace otra vez.",
-  noDone: (name: string) => `${name} puede seguir viendo clips y jugando, y ve los mismos juegos que todo el mundo. Puedes cerrar esta página.`,
+  noDone: (name: string) =>
+    `${name} puede seguir viendo clips y jugando, y ve los mismos juegos que todo el mundo. Puedes cerrar esta página.`,
   gone: "Este enlace ya no funciona",
-  ended: "Puede que tu hijo o hija te haya enviado un enlace más nuevo, haya eliminado su cuenta o haya cumplido 18 años. Puedes cerrar esta página.",
+  ended:
+    "Puede que tu hijo o hija te haya enviado un enlace más nuevo, haya eliminado su cuenta o haya cumplido 18 años. Puedes cerrar esta página.",
   failed: "No se pudo enviar. Revisa tu Wi-Fi o tus datos e inténtalo de nuevo.",
 } satisfies ParentsWords;

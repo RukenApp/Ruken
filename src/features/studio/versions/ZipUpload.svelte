@@ -15,26 +15,44 @@
 
   type Going = { name: string; size: number; sent: number };
   type State = "none" | "going" | "opening" | "failed" | "refused";
-  let { slug, version, done = $bindable(null), busy = $bindable(false), sample }: {
-    slug: string; /** The version players pick that it is for, and not the one for everyone. */ version?: string; done?: Zip | null; /** A .zip is on its way. */ busy?: boolean;
-    /** For the catalogue: how it stands with nothing sent. */ sample?: { state: State; going?: Going; title?: string; line?: string };
+  let {
+    slug,
+    version,
+    done = $bindable(null),
+    busy = $bindable(false),
+    sample,
+  }: {
+    slug: string;
+    /** The version players pick that it is for, and not the one for everyone. */ version?: string;
+    done?: Zip | null;
+    /** A .zip is on its way. */ busy?: boolean;
+    /** For the catalogue: how it stands with nothing sent. */ sample?: {
+      state: State;
+      going?: Going;
+      title?: string;
+      line?: string;
+    };
   } = $props();
-  const { zip: w } = pickVersionWords(getWords().locale), { studio } = pickMakerWords(getWords().locale);
+  const { zip: w } = pickVersionWords(getWords().locale),
+    { studio } = pickMakerWords(getWords().locale);
   const LIMIT = 500_000_000;
   const first = untrack(() => sample);
   let now = $state<State>(first?.state ?? "none");
   let going = $state<Going>(first?.going ?? { name: "", size: 0, sent: 0 });
   let refusal = $state({ title: first?.title ?? "", line: first?.line ?? "" });
-  let file: File | undefined, upload: { id: string; part: number } | undefined, next = 0;
+  let file: File | undefined,
+    upload: { id: string; part: number } | undefined,
+    next = 0;
   let stopping: AbortController | undefined;
   const path = $derived("/api/make/" + slug + "/zip");
   const shown = $derived(done && now === "none" ? "done" : now);
 
   // Every step has other buttons, so what had the focus is gone after each. Opening has none, and the one after it takes over.
-  let box = $state<HTMLElement>(), focused = false;
+  let box = $state<HTMLElement>(),
+    focused = false;
   $effect.pre(() => {
     void shown;
-    focused = !!box && (box.contains(document.activeElement) || focused && document.activeElement === document.body);
+    focused = !!box && (box.contains(document.activeElement) || (focused && document.activeElement === document.body));
   });
   $effect(() => {
     void shown;
@@ -45,7 +63,9 @@
   function put(to: string, body: Blob, from: number, signal: AbortSignal) {
     return new Promise<number>(resolve => {
       const request = new XMLHttpRequest();
-      request.upload.onprogress = event => { going.sent = from + event.loaded; };
+      request.upload.onprogress = event => {
+        going.sent = from + event.loaded;
+      };
       request.onloadend = () => resolve(request.status);
       signal.addEventListener("abort", () => request.abort(), { once: true });
       request.open("PUT", to);
@@ -72,12 +92,13 @@
     if (!file || busy) return;
     busy = true;
     now = "going";
-    const { signal } = stopping = new AbortController();
+    const { signal } = (stopping = new AbortController());
     try {
       upload ??= await post<{ id: string; part: number }>(path, { name: file.name, size: file.size }, w.failed, signal);
       const { id, part } = upload;
       for (; next * part < file.size; next++) {
-        const from = next * part, status = await put(path + "/" + id + "/" + next, file.slice(from, from + part), from, signal);
+        const from = next * part,
+          status = await put(path + "/" + id + "/" + next, file.slice(from, from + part), from, signal);
         // Nothing to go on with: the parts were deleted, or another .zip took their place.
         if (status === 409) {
           upload = undefined;
@@ -96,7 +117,9 @@
       // Words from Ruken say what is wrong with the .zip. Without any, sending it again goes on from the same part.
       if (said === w.failed) now = "failed";
       else refuse(w.refused, said);
-    } finally { busy = false; }
+    } finally {
+      busy = false;
+    }
   }
 
   function stop() {
@@ -123,7 +146,9 @@
       <div class="group said" role="status">
         {#if shown === "going" || shown === "opening"}
           <b>{w.sending(going.name)}</b>
-          <span class="hint">{shown === "opening" ? w.opening : w.progress(megabytes(going.sent), megabytes(going.size))}</span>
+          <span class="hint">
+            {shown === "opening" ? w.opening : w.progress(megabytes(going.sent), megabytes(going.size))}
+          </span>
           <ProgressBar value={going.size ? going.sent / going.size : 0} label={w.sending(going.name)} />
         {:else if shown === "done"}
           <b><Icon name="check" size="small" />{w.done}</b>
@@ -136,14 +161,25 @@
       </div>
       {#if shown === "going"}<Button variant="quiet" onclick={stop}>{w.stop}</Button>
       {:else if shown === "failed"}<Button onclick={send}><Icon name="restart" size="small" />{w.retry}</Button>
-      {:else if shown === "done"}<Button variant="quiet" aria-label={studio.change + " " + done!.name} onclick={change}>{w.change}</Button>
+      {:else if shown === "done"}<Button variant="quiet" aria-label={studio.change + " " + done!.name} onclick={change}>
+          {w.change}
+        </Button>
       {:else if shown === "refused"}<Button variant="quiet" onclick={clear}>{w.another}</Button>{/if}
     </div>
   {/if}
 </div>
 
 <style>
-  .said { flex: 1 1 14rem; }
-  .said b { display: flex; align-items: center; gap: var(--space-2); overflow-wrap: anywhere; }
-  .panel :global(.button.quiet) { background: var(--felt); }
+  .said {
+    flex: 1 1 14rem;
+  }
+  .said b {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    overflow-wrap: anywhere;
+  }
+  .panel :global(.button.quiet) {
+    background: var(--felt);
+  }
 </style>

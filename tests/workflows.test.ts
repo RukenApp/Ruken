@@ -10,7 +10,16 @@ import { spawnSync } from "node:child_process";
 const ROOT = resolve(import.meta.dir, "..");
 const WORKFLOWS = join(ROOT, ".github/workflows");
 
-type Step = { with?: Record<string, unknown>; "continue-on-error"?: boolean; name?: string; id?: string; run?: string; uses?: string; if?: string; env?: Record<string, string> };
+type Step = {
+  with?: Record<string, unknown>;
+  "continue-on-error"?: boolean;
+  name?: string;
+  id?: string;
+  run?: string;
+  uses?: string;
+  if?: string;
+  env?: Record<string, string>;
+};
 type Job = {
   "timeout-minutes"?: number;
   name?: string;
@@ -51,7 +60,7 @@ const jobOf = (wf: Workflow, name: string): Job => {
 };
 
 const step = (job: Job, name: string): Step => {
-  const found = job.steps.find((s) => s.name === name || s.id === name);
+  const found = job.steps.find(s => s.name === name || s.id === name);
   if (!found) throw new Error(`no step "${name}" in ${job.name}`);
   return found;
 };
@@ -68,8 +77,8 @@ function runStep(script: string, cwd: string, env: Record<string, string> = {}, 
   const outputs = Object.fromEntries(
     readFileSync(out, "utf8")
       .split("\n")
-      .filter((l) => l.includes("="))
-      .map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1)]),
+      .filter(l => l.includes("="))
+      .map(l => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1)]),
   );
   return { code: result.status, stdout: result.stdout + result.stderr, outputs };
 }
@@ -91,11 +100,17 @@ const prTypes = ["opened", "synchronize", "reopened"];
 describe("ci.yml: fast PR checks and full main builds", () => {
   test("only code events run CI and only main pushes and runs by hand run the heavy jobs", () => {
     expect(ci.name).toBe("CI");
-    expect(ci.on).toEqual({ pull_request: { types: prTypes }, push: { branches: ["main"] }, workflow_dispatch: null } as never);
+    expect(ci.on).toEqual({
+      pull_request: { types: prTypes },
+      push: { branches: ["main"] },
+      workflow_dispatch: null,
+    } as never);
     expect(ci.permissions).toEqual({ contents: "read" });
     expect(Object.keys(ci.jobs).sort()).toEqual(["actionlint", "fast", ...heavy, "gate"].sort());
     for (const name of heavy) {
-      expect(jobOf(ci, name).if).toBe("github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')");
+      expect(jobOf(ci, name).if).toBe(
+        "github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')",
+      );
     }
   });
 
@@ -103,8 +118,12 @@ describe("ci.yml: fast PR checks and full main builds", () => {
     expect(jobOf(ci, "actionlint").if).toBeUndefined();
     const fast = jobOf(ci, "fast");
     expect(fast.if).toBeUndefined();
-    expect(fast.steps.filter((s) => s.run).map((s) => s.run)).toEqual([
-      "pnpm install --frozen-lockfile", "pnpm lint", "pnpm check", "bun test", "pnpm build",
+    expect(fast.steps.filter(s => s.run).map(s => s.run)).toEqual([
+      "pnpm install --frozen-lockfile",
+      "pnpm lint",
+      "pnpm check",
+      "bun test",
+      "pnpm build",
     ]);
     for (const s of fast.steps) {
       expect(s.if).toBeUndefined();
@@ -114,25 +133,36 @@ describe("ci.yml: fast PR checks and full main builds", () => {
 
   test("the stories and the journeys each run both browsers in pieces on Linux, every piece once", () => {
     const pieces = (of: number) => Array.from({ length: of }, (_, at) => `${at + 1}/${of}`);
-    const { engine, piece, exclude } = (jobOf(ci, "stories").strategy as unknown as { matrix: { engine: string[]; piece: string[]; exclude: { engine: string; piece: string }[] } }).matrix;
+    const { engine, piece, exclude } = (
+      jobOf(ci, "stories").strategy as unknown as {
+        matrix: { engine: string[]; piece: string[]; exclude: { engine: string; piece: string }[] };
+      }
+    ).matrix;
     const runs = (one: string) => piece.filter(at => !exclude.some(out => out.engine === one && out.piece === at));
     expect(engine).toEqual(["chromium", "webkit"]);
     expect(runs("chromium")).toEqual(pieces(8));
     expect(runs("webkit")).toEqual(pieces(12));
     expect(jobOf(ci, "journeys").strategy).toEqual({
-      "fail-fast": false, matrix: { engine: ["chromium", "webkit"], piece: [1, 2, 3, 4, 5, 6] },
+      "fail-fast": false,
+      matrix: { engine: ["chromium", "webkit"], piece: [1, 2, 3, 4, 5, 6] },
     });
     expect((jobOf(ci, "stories").strategy as { "fail-fast": boolean })["fail-fast"]).toBe(false);
     for (const name of ["stories", "journeys"]) expect(jobOf(ci, name)["runs-on"]).toBe("ubuntu-latest");
     expect(jobOf(ci, "stories").name).toBe("stories (${{ matrix.engine }} ${{ matrix.piece }})");
     expect(jobOf(ci, "journeys").name).toBe("journeys (${{ matrix.engine }} ${{ matrix.piece }}/6)");
     // A file's name may hold no slash.
-    expect(step(jobOf(ci, "stories"), "Keep the failure pictures").with?.name).toBe("stories-${{ matrix.engine }}-${{ strategy.job-index }}");
-    expect(step(jobOf(ci, "journeys"), "Keep the failure pictures").with?.name).toBe("journeys-${{ matrix.engine }}-${{ matrix.piece }}");
-    expect(step(jobOf(ci, "stories"), "Build the catalogue and test this piece").run)
-      .toContain('--project="$ENGINE" --shard="$PIECE"');
-    expect(step(jobOf(ci, "journeys"), "Run the journeys").run)
-      .toContain('pnpm journeys --project="$ENGINE*" --shard="$PIECE/6"');
+    expect(step(jobOf(ci, "stories"), "Keep the failure pictures").with?.name).toBe(
+      "stories-${{ matrix.engine }}-${{ strategy.job-index }}",
+    );
+    expect(step(jobOf(ci, "journeys"), "Keep the failure pictures").with?.name).toBe(
+      "journeys-${{ matrix.engine }}-${{ matrix.piece }}",
+    );
+    expect(step(jobOf(ci, "stories"), "Build the catalogue and test this piece").run).toContain(
+      '--project="$ENGINE" --shard="$PIECE"',
+    );
+    expect(step(jobOf(ci, "journeys"), "Run the journeys").run).toContain(
+      'pnpm journeys --project="$ENGINE*" --shard="$PIECE/6"',
+    );
   });
 });
 
@@ -153,13 +183,14 @@ describe("ci.yml: the app's jobs", () => {
     expect(database.env?.PIECE).toBe("${{ matrix.piece }}");
     expect(database.run).toContain('pnpm test:pg --shard="$PIECE/2"');
   });
-
 });
 
 describe("ci.yml: the phone app", () => {
   const phone = jobOf(ci, "phone");
   test("builds what people get, then runs every test it has, with no secret", () => {
-    expect(step(phone, "Build the app and run its quick tests").run).toContain("./gradlew assembleRelease assembleDebug testDebugUnitTest lintDebug");
+    expect(step(phone, "Build the app and run its quick tests").run).toContain(
+      "./gradlew assembleRelease assembleDebug testDebugUnitTest lintDebug",
+    );
     expect(step(phone, "Run the app's tests on it").run).toContain("apps/phone/scripts/android-tests.sh");
     expect(JSON.stringify(phone)).not.toContain("secrets.");
     for (const one of phone.steps) expect(one["continue-on-error"]).toBeUndefined();
@@ -170,9 +201,17 @@ describe("ci.yml: the computer app", () => {
   const job = jobOf(ci, "desktop");
 
   test("it is tested, driven and built, and handed no secret", () => {
-    expect(job.steps.filter(s => s.run).map(s => s.run).slice(2)).toEqual([
-      "pnpm install --frozen-lockfile", "pnpm test", "pnpm build:test",
-      'xvfb-run -a -s "-screen 0 1280x800x24" dbus-run-session pnpm test:app', "pnpm build --bundles deb",
+    expect(
+      job.steps
+        .filter(s => s.run)
+        .map(s => s.run)
+        .slice(2),
+    ).toEqual([
+      "pnpm install --frozen-lockfile",
+      "pnpm test",
+      "pnpm build:test",
+      'xvfb-run -a -s "-screen 0 1280x800x24" dbus-run-session pnpm test:app',
+      "pnpm build --bundles deb",
     ]);
     expect(JSON.stringify(job)).not.toMatch(/secrets\.|github\.token|"environment"|"permissions"/);
     for (const s of job.steps) expect(s["continue-on-error"]).toBeUndefined();
@@ -192,19 +231,23 @@ describe("ci.yml: gate", () => {
   const main = "refs/heads/main";
   const pr = "refs/pull/1/merge";
   function run(event: string, ref: string, overrides: Record<string, string> = {}) {
-    const results = Object.fromEntries(["actionlint", "fast", ...heavy].map((name) => {
-      const expected = event === "pull_request" && heavy.includes(name) ? "skipped" : "success";
-      return [name, { result: overrides[name] ?? expected }];
-    }));
+    const results = Object.fromEntries(
+      ["actionlint", "fast", ...heavy].map(name => {
+        const expected = event === "pull_request" && heavy.includes(name) ? "skipped" : "success";
+        return [name, { result: overrides[name] ?? expected }];
+      }),
+    );
     return runStep(check.run!, scratch(), {
-      GITHUB_EVENT_NAME: event, GITHUB_REF: ref, RESULTS: JSON.stringify(results),
+      GITHUB_EVENT_NAME: event,
+      GITHUB_REF: ref,
+      RESULTS: JSON.stringify(results),
     }).code;
   }
 
   test("always checks all other jobs", () => {
     expect(gate.if).toBe("always()");
     expect(gate.permissions).toEqual({});
-    expect(gate.needs).toEqual(Object.keys(ci.jobs).filter((name) => name !== "gate"));
+    expect(gate.needs).toEqual(Object.keys(ci.jobs).filter(name => name !== "gate"));
     expect(check.env?.RESULTS).toBe("${{ toJSON(needs) }}");
   });
 
@@ -313,7 +356,11 @@ describe("deploy.yml", () => {
   });
   test("only a green push on main of this repository deploys", () => {
     const cond = jobOf(deploy, "target").if!;
-    for (const part of ["workflow_run.event == 'push'", "conclusion == 'success'", "head_repository.full_name == github.repository"]) {
+    for (const part of [
+      "workflow_run.event == 'push'",
+      "conclusion == 'success'",
+      "head_repository.full_name == github.repository",
+    ]) {
       expect(cond).toContain(part);
     }
   });
@@ -325,9 +372,11 @@ describe("deploy.yml", () => {
     }
   });
   test("migrations are checked, then applied, then the Worker deploys, then /health is called", () => {
-    const names = jobOf(deploy, "deploy").steps.map((s) => s.name);
-    const order = ["Check the migrations", "Apply the migrations", "Deploy the Worker", "Check /health"].map((n) => names.indexOf(n));
-    expect(order.every((i) => i >= 0)).toBe(true);
+    const names = jobOf(deploy, "deploy").steps.map(s => s.name);
+    const order = ["Check the migrations", "Apply the migrations", "Deploy the Worker", "Check /health"].map(n =>
+      names.indexOf(n),
+    );
+    expect(order.every(i => i >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     expect(step(jobOf(deploy, "deploy"), "Check the migrations").run).toContain("prisma migrate status");
     expect(step(jobOf(deploy, "deploy"), "Apply the migrations").run).toContain("prisma migrate deploy");
@@ -381,7 +430,10 @@ describe("deploy.yml", () => {
 
   // V1's live check waited for the new version to be at 100% before looking at the site, so an ok from the version
   // before it never passes the check (review of PR 85, finding 1).
-  for (const [jobName, label] of [["deploy", "deploy"], ["rollback", "rollback"]] as const) {
+  for (const [jobName, label] of [
+    ["deploy", "deploy"],
+    ["rollback", "rollback"],
+  ] as const) {
     describe(`${label}: /health waits for the version to be live`, () => {
       const healthStep = step(jobOf(deploy, jobName), "Check /health");
       const endpoints = ["https://ruken.example.workers.dev/health", "https://ruken.io/health"];
@@ -394,7 +446,12 @@ describe("deploy.yml", () => {
             else echo '{"ok":true,"db":"ok"}'; fi`,
           sleep: "true",
         });
-        const env = { URL: "https://ruken.example.workers.dev", VERSION: "0f2c6a1e-1111-4222-8333-944445555666", WAIT_SECONDS: "0", WRANGLER: "wrangler" };
+        const env = {
+          URL: "https://ruken.example.workers.dev",
+          VERSION: "0f2c6a1e-1111-4222-8333-944445555666",
+          WAIT_SECONDS: "0",
+          WRANGLER: "wrangler",
+        };
         writeFileSync(join(dir, "calls"), "");
         const result = runStep(healthStep.run!, dir, { ...env, FAILING: failing }, bin);
         return { ...result, calls: readFileSync(join(dir, "calls"), "utf8").trim() };
@@ -464,7 +521,12 @@ describe("deploy.yml", () => {
     test("the database cannot be read: stops", () => {
       const dir = scratch();
       mkdirSync(join(dir, "prisma/migrations/20261101_a"), { recursive: true });
-      const r = runStep(script, dir, { DIRECT_DATABASE_URL: "postgres://x" }, fakeBin(dir, { psql: "exit 2", pnpm: "true" }));
+      const r = runStep(
+        script,
+        dir,
+        { DIRECT_DATABASE_URL: "postgres://x" },
+        fakeBin(dir, { psql: "exit 2", pnpm: "true" }),
+      );
       expect(r.code).not.toBe(0);
     });
   });
@@ -481,14 +543,24 @@ describe("uptime.yml", () => {
   const health = healthStep.run!;
   const run = (opts: { up: boolean; open: string }) => {
     const dir = scratch();
-    const gh = [
-      'echo "gh $*" >> "$CALLS"',
-      'if [[ "$*" == *"state=open"* ]]; then echo "$OPEN"; fi',
-    ].join("\n");
+    const gh = ['echo "gh $*" >> "$CALLS"', 'if [[ "$*" == *"state=open"* ]]; then echo "$OPEN"; fi'].join("\n");
     const curl = opts.up ? `echo '{"ok":true,"db":"ok"}'` : `echo '{"ok":false,"db":"failed"}'`;
-    const env = { OWNER: healthStep.env!.OWNER ?? "", CALLS: join(dir, "calls"), OPEN: opts.open, HEALTH_URL: healthStep.env!.HEALTH_URL ?? "", GITHUB_REPOSITORY: "o/r", TRIES: "1", PAUSE: "0" };
+    const env = {
+      OWNER: healthStep.env!.OWNER ?? "",
+      CALLS: join(dir, "calls"),
+      OPEN: opts.open,
+      HEALTH_URL: healthStep.env!.HEALTH_URL ?? "",
+      GITHUB_REPOSITORY: "o/r",
+      TRIES: "1",
+      PAUSE: "0",
+    };
     writeFileSync(env.CALLS, "");
-    const r = runStep(health, dir, env, fakeBin(dir, { gh, curl: `echo "\${!#}" >> "$CALLS"\n${curl}`, sleep: "true" }));
+    const r = runStep(
+      health,
+      dir,
+      env,
+      fakeBin(dir, { gh, curl: `echo "\${!#}" >> "$CALLS"\n${curl}`, sleep: "true" }),
+    );
     expect(r.code).toBe(0);
     expect(readFileSync(env.CALLS, "utf8").split("\n")).toContain("https://ruken.io/health");
     return { ...r, calls: readFileSync(env.CALLS, "utf8") };
@@ -525,7 +597,12 @@ describe("uptime.yml", () => {
   });
   test("a successful deploy enables the public health check", () => {
     const dir = scratch();
-    const r = runStep(first, dir, { GITHUB_REPOSITORY: "o/r" }, fakeBin(dir, { gh: "echo 'https://ruken.example.workers.dev'" }));
+    const r = runStep(
+      first,
+      dir,
+      { GITHUB_REPOSITORY: "o/r" },
+      fakeBin(dir, { gh: "echo 'https://ruken.example.workers.dev'" }),
+    );
     expect(r.outputs.url).toBe("https://ruken.example.workers.dev");
   });
 });
@@ -539,15 +616,15 @@ describe("windows-app.yml", () => {
     expect(text).not.toMatch(/secrets\.|github\.token|environment:|gh release/);
   });
   test("keeps an installer only after it was installed and driven", () => {
-    const steps = jobOf(app, "windows").steps.map((s) => s.run ?? s.name ?? "");
+    const steps = jobOf(app, "windows").steps.map(s => s.run ?? s.name ?? "");
     expect(steps.indexOf("node tests/windows.ts")).toBeGreaterThan(steps.indexOf("pnpm build --bundles nsis"));
     expect(steps.indexOf("Keep the installer")).toBeGreaterThan(steps.indexOf("node tests/windows.ts"));
-    expect(jobOf(app, "windows").steps.find((s) => s.name === "Keep the installer")?.if).toBeUndefined();
+    expect(jobOf(app, "windows").steps.find(s => s.name === "Keep the installer")?.if).toBeUndefined();
   });
 });
 
 describe("every workflow", () => {
-  const files = readdirSync(WORKFLOWS).filter((f) => f.endsWith(".yml"));
+  const files = readdirSync(WORKFLOWS).filter(f => f.endsWith(".yml"));
   test("only deploy and uptime may name the public health endpoint", () => {
     const health = "https://ruken.io/health";
     for (const f of files) {
@@ -558,7 +635,8 @@ describe("every workflow", () => {
       } else expect(text).not.toContain("ruken.io");
     }
     for (const f of readdirSync(join(ROOT, "cloudflare/preview"))) {
-      if (f.endsWith(".jsonc") || f.endsWith(".js")) expect(readFileSync(join(ROOT, "cloudflare/preview", f), "utf8")).not.toContain("ruken.io");
+      if (f.endsWith(".jsonc") || f.endsWith(".js"))
+        expect(readFileSync(join(ROOT, "cloudflare/preview", f), "utf8")).not.toContain("ruken.io");
     }
   });
   test("pins every action by its full commit", () => {

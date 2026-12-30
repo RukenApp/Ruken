@@ -10,7 +10,7 @@ const words = pickMakerWords("en").questions;
 
 export const POST = onGame(async ({ service, game, userId, event }) => {
   // From someone who can edit it goes to an Owner first.
-  if (game.hand?.edits) return void await service.askOwner(game.slug, userId, event.locals.root.files);
+  if (game.hand?.edits) return void (await service.askOwner(game.slug, userId, event.locals.root.files));
   await newGamesOpen();
   // In a studio others change it too, so this sends the version that has nobody else's work in it.
   const seen = game.hand && game.changedAt;
@@ -19,12 +19,15 @@ export const POST = onGame(async ({ service, game, userId, event }) => {
   try {
     if (game.state === "live") {
       const action = liveSend(await readGame(game.slug, userId));
-      if (action !== "again") return gameProblem(new GameError("That game can't be sent again right now."),
-        action === "new_version" ? { next: "update" } : {});
+      if (action !== "again")
+        return gameProblem(
+          new GameError("That game can't be sent again right now."),
+          action === "new_version" ? { next: "update" } : {},
+        );
       if (await settled()) return;
       await service.sendLiveChanges(game.slug, userId, event.locals.root.files, seen);
     } else if (game.state === "draft" || game.state === "sent_back") {
-      if (game.state === "draft" && !await service.hasAgreed(userId)) throw new GameError(words.agreement);
+      if (game.state === "draft" && !(await service.hasAgreed(userId))) throw new GameError(words.agreement);
       if (await settled()) return;
       await service.sendForReview(game.slug, userId, event.locals.root.files, seen);
     } else return problem(400, "That game can't be sent right now.");
@@ -32,7 +35,7 @@ export const POST = onGame(async ({ service, game, userId, event }) => {
     if (!(error instanceof GameError)) throw error;
     return gameProblem(error, {
       ...(error.message === words.agreement && { agreement: true }),
-      ...(error.message === words.unfinished && await unanswered(game.slug, userId, error.question)),
+      ...(error.message === words.unfinished && (await unanswered(game.slug, userId, error.question))),
     });
   }
 });

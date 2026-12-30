@@ -16,50 +16,99 @@
   import { giveFocus } from "../../lib/ui/give-focus.ts";
   import { isShown } from "../../lib/is-shown.ts";
 
-  let { view, waiting = {}, current, children, sample }: {
-    view: Shell; /** How many things wait in each room. */ waiting?: RoomCounts; current?: string; children: Snippet; sample?: { open?: true; you?: "rest" | "busy" | "failed" };
+  let {
+    view,
+    waiting = {},
+    current,
+    children,
+    sample,
+  }: {
+    view: Shell;
+    /** How many things wait in each room. */ waiting?: RoomCounts;
+    current?: string;
+    children: Snippet;
+    sample?: { open?: true; you?: "rest" | "busy" | "failed" };
   } = $props();
   const w = pickStaffWords(getWords().locale);
   const SOON_MS = 150;
   const icons: Record<Room, IconName> = {
-    desk: "home", find: "search", owner: "star", child_safety: "lock", games: "check", help: "chat", money: "coin", money_held: "lock", reports: "flag", held: "image", safety: "lock", set_up: "taste",
-    ai: "bars", people: "you", first_week: "star", practice: "play", how: "info", record: "clock",
+    desk: "home",
+    find: "search",
+    owner: "star",
+    child_safety: "lock",
+    games: "check",
+    help: "chat",
+    money: "coin",
+    money_held: "lock",
+    reports: "flag",
+    held: "image",
+    safety: "lock",
+    set_up: "taste",
+    ai: "bars",
+    people: "you",
+    first_week: "star",
+    practice: "play",
+    how: "info",
+    record: "clock",
   };
   /** Read once the page is there and after a press. Until then only child safety is known, which comes with the page. */
   let counts = $derived(waiting);
   const unreported = $derived(counts.child_safety ?? view.unreported?.count ?? 0);
-  const rooms = $derived(view.rooms.map(({ id, href }) => ({ id, href, label: w.rooms[id], icon: icons[id],
-    ...id === "child_safety" && unreported ? { count: unreported, line: w.childSafety.waits(unreported) } : { count: id === "child_safety" ? 0 : counts[id] ?? 0 } })));
+  const rooms = $derived(
+    view.rooms.map(({ id, href }) => ({
+      id,
+      href,
+      label: w.rooms[id],
+      icon: icons[id],
+      ...(id === "child_safety" && unreported
+        ? { count: unreported, line: w.childSafety.waits(unreported) }
+        : { count: id === "child_safety" ? 0 : (counts[id] ?? 0) }),
+    })),
+  );
   const job = $derived(view.firstWeek ? w.jobs.firstWeek(w.jobs[view.job].name) : w.jobs[view.job].name);
   const start = untrack(() => sample);
-  let open = $state(!!start?.open), you = $state(!!start?.you);
-  let opener = $state<HTMLElement | null>(null), me = $state<HTMLElement>();
+  let open = $state(!!start?.open),
+    you = $state(!!start?.you);
+  let opener = $state<HTMLElement | null>(null),
+    me = $state<HTMLElement>();
 
   setContext<RoomsShell>(ROOMS, {
-    get open() { return open; },
-    show(button) { opener = button; open = true; },
+    get open() {
+      return open;
+    },
+    show(button) {
+      opener = button;
+      open = true;
+    },
   });
 
   // Several presses at once are counted once, after the last of them.
   $effect(() => {
-    let leaving = new AbortController(), soon: ReturnType<typeof setTimeout> | undefined;
+    let leaving = new AbortController(),
+      soon: ReturnType<typeof setTimeout> | undefined;
     const again = () => {
       clearTimeout(soon);
       leaving.abort();
-      const now = leaving = new AbortController();
+      const now = (leaving = new AbortController());
       soon = setTimeout(async () => {
         const read = await readCounts(now.signal);
         if (read && !now.signal.aborted) counts = read;
       }, SOON_MS);
     };
     window.addEventListener(PRESSED, again);
-    return () => { window.removeEventListener(PRESSED, again); clearTimeout(soon); leaving.abort(); };
+    return () => {
+      window.removeEventListener(PRESSED, again);
+      clearTimeout(soon);
+      leaving.abort();
+    };
   });
 
   // The list stays put on a wide screen, so nothing behind it may stay shut away when a tablet is turned.
   $effect(() => {
     const wide = matchMedia("(min-width: 62.5rem)");
-    const settle = () => { if (wide.matches) open = false; };
+    const settle = () => {
+      if (wide.matches) open = false;
+    };
     wide.addEventListener("change", settle);
     return () => wide.removeEventListener("change", settle);
   });
@@ -90,11 +139,46 @@
 {#if you}<MeCard name={view.name} {job} initial={start?.you} onclose={hideMe} />{/if}
 
 <style>
-  .shell { min-height: 100dvh; background: var(--felt); }
-  .page { min-width: 0; }
-  .me { display: flex; align-items: center; gap: var(--space-3); width: 100%; min-height: var(--target); padding: var(--space-2) var(--space-3); border: 0; border-radius: var(--radius-field); background: none; color: var(--chalk); font: var(--weight-text) var(--text-md) / var(--line-tight) var(--font-text); text-align: left; cursor: pointer; }
-  .who { display: grid; flex: 1; gap: var(--space-1); min-width: 0; overflow-wrap: anywhere; }
-  .who b { font-weight: var(--weight-strong); }
-  .who small { color: var(--sage); font-size: var(--text-sm); }
-  @media (min-width: 62.5rem) { .shell { display: grid; grid-template-columns: var(--rooms-width) minmax(0, 1fr); } }
+  .shell {
+    min-height: 100dvh;
+    background: var(--felt);
+  }
+  .page {
+    min-width: 0;
+  }
+  .me {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    width: 100%;
+    min-height: var(--target);
+    padding: var(--space-2) var(--space-3);
+    border: 0;
+    border-radius: var(--radius-field);
+    background: none;
+    color: var(--chalk);
+    font: var(--weight-text) var(--text-md) / var(--line-tight) var(--font-text);
+    text-align: left;
+    cursor: pointer;
+  }
+  .who {
+    display: grid;
+    flex: 1;
+    gap: var(--space-1);
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .who b {
+    font-weight: var(--weight-strong);
+  }
+  .who small {
+    color: var(--sage);
+    font-size: var(--text-sm);
+  }
+  @media (min-width: 62.5rem) {
+    .shell {
+      display: grid;
+      grid-template-columns: var(--rooms-width) minmax(0, 1fr);
+    }
+  }
 </style>

@@ -14,20 +14,36 @@
   import { post } from "./answers.ts";
   import "./studio.css";
 
-  let { slug, name, away, pulse, fans, fanQuestion }: {
-    slug: string; name: string; away: boolean; pulse?: Pulse; fans?: FanSetting; fanQuestion?: boolean;
+  let {
+    slug,
+    name,
+    away,
+    pulse,
+    fans,
+    fanQuestion,
+  }: {
+    slug: string;
+    name: string;
+    away: boolean;
+    pulse?: Pulse;
+    fans?: FanSetting;
+    fanQuestion?: boolean;
   } = $props();
   const { locale } = getWords();
   const { inFeed: w, studio } = pickMakerWords(locale);
-  let now = $state<Pulse>(untrack(() => pulse === undefined ? "off" : pulse));
+  let now = $state<Pulse>(untrack(() => (pulse === undefined ? "off" : pulse)));
   let checked = $state(untrack(() => pulse !== "off"));
   let status = $state<"rest" | "saving" | "failed">("rest");
-  const line = $derived(now === "off" ? w.off : now === "few" ? w.few : now === null ? w.unknown : w.on(now.toLocaleString(locale), now));
+  const line = $derived(
+    now === "off" ? w.off : now === "few" ? w.few : now === null ? w.unknown : w.on(now.toLocaleString(locale), now),
+  );
   const mark = $derived(typeof now === "number" ? "shown" : now === "few" ? "few" : "hidden");
   async function toggle(on: boolean) {
     status = "saving";
     try {
-      now = (await post<{ pulse: Pulse }>("/api/make/" + slug + "/playing-now", { on }, studio.failed, undefined, "PUT")).pulse;
+      now = (
+        await post<{ pulse: Pulse }>("/api/make/" + slug + "/playing-now", { on }, studio.failed, undefined, "PUT")
+      ).pulse;
       status = "rest";
     } catch {
       status = "failed";

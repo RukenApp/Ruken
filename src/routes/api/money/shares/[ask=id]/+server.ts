@@ -1,17 +1,23 @@
 import type { RequestHandler } from "./$types";
 import { empty, fieldsOf } from "../../../../../features/actions/actions.ts";
-import { answerShares, isSeen, isShareAsk, isShareReply, shareAskFor, sharesOpen, takeShareChange } from "../../../../../features/money/money.ts";
-
-const noStore = { "cache-control": "private, no-store" };
+import {
+  answerShares,
+  isSeen,
+  isShareAsk,
+  isShareReply,
+  shareAskFor,
+  sharesOpen,
+  takeShareChange,
+} from "../../../../../features/money/money.ts";
+import { fromHerePrivately, privately } from "../../../../../lib/server/from-here.ts";
 
 /**
  * What someone in an ask presses, and the ask as it is after that. Someone whose account is closed or on hold is nobody here, so they
  * can't answer, and `403` tells who is on hold. While shares are shut, one that is there can still be answered. `404` is an ask that isn't there for them: they were never in it, or it was taken back.
  */
-export const PUT: RequestHandler = async ({ request, url, locals, params }) => {
-  if (request.headers.get("origin") !== url.origin) return new Response(null, { status: 403, headers: noStore });
+export const PUT: RequestHandler = fromHerePrivately(async ({ request, locals, params }) => {
   const response = await answer();
-  response.headers.set("cache-control", noStore["cache-control"]);
+  response.headers.set("cache-control", privately["cache-control"]);
   return response;
 
   async function answer() {
@@ -24,11 +30,11 @@ export const PUT: RequestHandler = async ({ request, url, locals, params }) => {
     if (reply === "again" ? !isSeen(seen) : seen !== undefined) return empty(400);
     const { userId } = locals.viewer;
     // Where nobody can ask, a press for no ask writes nothing.
-    if (!sharesOpen(locals.root) && !await isShareAsk(params.ask)) return empty(404);
+    if (!sharesOpen(locals.root) && !(await isShareAsk(params.ask))) return empty(404);
     if (!(await takeShareChange(userId)).allowed) return Response.json({ outcome: "many" });
     const outcome = await answerShares(params.ask, userId, reply, undefined, isSeen(seen) ? seen : undefined);
     // An answer that waited for a take-back comes too late, and one can be taken back right after it. By then the ask isn't theirs to see.
     const ask = outcome === "missing" ? null : await shareAskFor(params.ask, userId);
     return ask ? Response.json({ outcome, ask }) : empty(404);
   }
-};
+});

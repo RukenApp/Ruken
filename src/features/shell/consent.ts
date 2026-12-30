@@ -53,7 +53,11 @@ function fromHeader(header: string): string | undefined {
  * Reads the record: give the cookie's value, or a whole Cookie header (`document.cookie` in the browser). No record,
  * V1's value and anything unreadable all read as both off.
  */
-export function readConsent(value: string | null | undefined, header?: string, since: string | null = COVERED_SINCE): Consent {
+export function readConsent(
+  value: string | null | undefined,
+  header?: string,
+  since: string | null = COVERED_SINCE,
+): Consent {
   const raw = value ?? (header === undefined ? undefined : fromHeader(header));
   const found = RECORD.exec(raw ?? "");
   if (found === null) return NONE;
@@ -66,7 +70,12 @@ export function readConsent(value: string | null | undefined, header?: string, s
  * The record's value for these choices, saved on the given day. `before` is the record a change to "Finds what breaks" alone is made to:
  * a yes in it that still has to be asked about stays as it was, with its own day.
  */
-export function consentValue(choices: Choices, at: Date, before?: Consent, since: string | null = COVERED_SINCE): string {
+export function consentValue(
+  choices: Choices,
+  at: Date,
+  before?: Consent,
+  since: string | null = COVERED_SINCE,
+): string {
   const unasked = choices.analytics && before && !before.answered ? before.day : null;
   const version = since === null || unasked ? "v2" : "v3";
   return `${version}.${unasked ?? at.toISOString().slice(0, 10)}.${choices.errors ? 1 : 0}${choices.analytics ? 1 : 0}`;

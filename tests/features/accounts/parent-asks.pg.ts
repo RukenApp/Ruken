@@ -25,9 +25,7 @@ let textsGo = true;
 const texter: Texter = {
   send(message) {
     texts.push(message);
-    return Promise.resolve(
-      textsGo ? { sent: true, providerId: "SM-test" } : { sent: false, why: "allowlist" },
-    );
+    return Promise.resolve(textsGo ? { sent: true, providerId: "SM-test" } : { sent: false, why: "allowlist" });
   },
   sendCode: () => Promise.reject(new Error("not used")),
   codeUsed: () => Promise.resolve(),
@@ -38,7 +36,6 @@ let teenPersonal = true;
 /** Most tests text the same number from many teens in one test day, so the per-number limit is high unless a test lowers it. */
 let perNumberADay = 1000;
 let parents: ParentAsks;
-
 
 function db(): PrismaClient {
   if (database === undefined) throw new Error("the database did not start");
@@ -54,7 +51,6 @@ beforeAll(async () => {
     teenPersonal: () => teenPersonal,
     limits: () => ({ perNumberADay }),
   });
-
 });
 
 afterAll(async () => {
@@ -88,7 +84,7 @@ async function askAndToken(teenId: string): Promise<string> {
 }
 
 const asking = (userId: string) =>
-  askingOf({ learned: true, teenPersonal, windowDays: 7 }, { userId, consented: true }, (id) =>
+  askingOf({ learned: true, teenPersonal, windowDays: 7 }, { userId, consented: true }, id =>
     repository(db(), clock).learnerOf(id),
   );
 
@@ -141,7 +137,12 @@ describe("a teen's ask", () => {
     expect(await parents.ask(id, { ...PARENT, phone: "12" }, ORIGIN)).toBe("bad-number");
     expect(await parents.ask(id, { ...PARENT, country: "GB" }, ORIGIN)).toBe("bad-number");
     // We send no texts there.
-    for (const [country, phone] of [["AU", "0412 345 678"], ["NZ", "021 234 5678"], ["JP", "090 1234 5678"]] as const) expect(await parents.ask(id, { ...PARENT, country, phone }, ORIGIN)).toBe("bad-number");
+    for (const [country, phone] of [
+      ["AU", "0412 345 678"],
+      ["NZ", "021 234 5678"],
+      ["JP", "090 1234 5678"],
+    ] as const)
+      expect(await parents.ask(id, { ...PARENT, country, phone }, ORIGIN)).toBe("bad-number");
     expect(await db().parentAsk.count({ where: { teenUserId: id } })).toBe(0);
     expect(nameOf("  Mary   Jo ")).toBe("Mary Jo");
     expect(nameOf("Zoë-Ann O'Neil")).toBe("Zoë-Ann O'Neil");
@@ -251,7 +252,9 @@ describe("the parent's answer", () => {
     expect(await parents.answer(token, "yes")).toEqual({ kind: "yes", held: true });
     expect(await parents.ask(id, PARENT, ORIGIN)).toBe("has-yes");
 
-    await db().feedTaste.create({ data: { userId: id, direction: "more", kind: "genre", value: "puzzle", createdAt: new Date(clock.epochMs()) } });
+    await db().feedTaste.create({
+      data: { userId: id, direction: "more", kind: "genre", value: "puzzle", createdAt: new Date(clock.epochMs()) },
+    });
     expect(await parents.answer(token, "off")).toEqual({ kind: "off" });
     expect((await repository(db(), clock).learnerOf(id)).learning).toBe("locked");
     expect(await asking(id)).toEqual({ kind: "crowd" });

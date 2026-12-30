@@ -7,5 +7,10 @@
 <p class="line" {id} role="alert" data-state="wrong">{text}</p>
 
 <style>
-  .line { margin: 0; font: var(--weight-strong) var(--text-sm) / var(--line-tight) var(--font-text); color: var(--wrong); }
+  .line {
+    margin: 0;
+    font: var(--weight-strong) var(--text-sm) / var(--line-tight) var(--font-text);
+    color: var(--wrong);
+    animation: rk-arrive var(--move-toast) var(--move-ease);
+  }
 </style>

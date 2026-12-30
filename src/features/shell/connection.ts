@@ -53,7 +53,7 @@ export function startConnection(check: (signal: AbortSignal) => Promise<boolean>
         controller.abort();
       };
       check(controller.signal).then(
-        (answered) => settle(answered ? "back" : "failed"),
+        answered => settle(answered ? "back" : "failed"),
         () => settle("failed"),
       );
     },

@@ -9,7 +9,7 @@ describe("the gamepad keyboard", () => {
     expect(LETTERS[0]).toHaveLength(10);
     expect(LETTERS[1]).toHaveLength(10);
     for (const rows of [LETTERS, NUMBERS]) {
-      const jobs = rows.flat().flatMap((key) => ("job" in key ? [key.job] : []));
+      const jobs = rows.flat().flatMap(key => ("job" in key ? [key.job] : []));
       expect(jobs).toContain("delete");
       expect(jobs).toContain("done");
     }

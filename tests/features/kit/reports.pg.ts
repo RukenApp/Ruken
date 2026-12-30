@@ -12,23 +12,34 @@ import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 import { beginPlay, token } from "./begin-play.ts";
 
 let database: TestDatabase;
-const handle = databasePerRequest(() => database.prisma, () => {});
-const request = (work: () => Promise<void>) => handle({
-  event: {} as never,
-  resolve: async () => { await work(); return new Response(); },
-});
+const handle = databasePerRequest(
+  () => database.prisma,
+  () => {},
+);
+const request = (work: () => Promise<void>) =>
+  handle({
+    event: {} as never,
+    resolve: async () => {
+      await work();
+      return new Response();
+    },
+  });
 beforeAll(async () => {
   database = await startTestDatabase();
   await seed(database.prisma as unknown as PrismaClient);
 }, 60_000);
-afterAll(async () => { await database?.stop(); });
+afterAll(async () => {
+  await database?.stop();
+});
 
-const { id: gameId, slug, pullId } = GAMES[0], other = GAMES[1];
+const { id: gameId, slug, pullId } = GAMES[0],
+  other = GAMES[1];
 const [one, two] = [MEMBERS[0].id, MEMBERS[1].id];
 const FIRST = "First light";
 const START = "2030-01-01T00:00:00Z";
 let clock: TestClock;
-const award = (code: string) => database.prisma.gameAchievement.findUniqueOrThrow({ where: { gameId_code: { gameId, code } } });
+const award = (code: string) =>
+  database.prisma.gameAchievement.findUniqueOrThrow({ where: { gameId_code: { gameId, code } } });
 const kept = () => database.prisma.playerAchievement.findMany({ select: { userId: true, achievementId: true } });
 
 beforeEach(async () => {
@@ -36,21 +47,26 @@ beforeEach(async () => {
   await database.prisma.playerAchievement.deleteMany();
 });
 
-const play = (userId: string, basis: PlayBasis = "member") => beginPlay(database.prisma, { userId, gameId, pullId }, basis, new Date(START));
+const play = (userId: string, basis: PlayBasis = "member") =>
+  beginPlay(database.prisma, { userId, gameId, pullId }, basis, new Date(START));
 const report = (userId: string, session: string, code = "first", said = token) =>
   takeReport({ userId, events: false }, { kind: "achievement", session, token: said, code }, clock);
 
 it("keeps an achievement once for the person playing, in the game they play", async () => {
   await request(async () => {
-    const session = await play(one), { id } = await award("first");
+    const session = await play(one),
+      { id } = await award("first");
     expect(await report(one, session)).toEqual({ title: FIRST, percent: null });
     expect(await report(one, session)).toBe(204);
     // The next play of the same person, and two reports at once.
     expect(await report(one, await play(one))).toBe(204);
     const twice = await play(two);
-    expect((await Promise.all([report(two, twice), report(two, twice)])).filter(answer => answer === 204)).toHaveLength(1);
-    expect((await kept()).sort((a, b) => a.userId.localeCompare(b.userId)))
-      .toEqual([one, two].sort((a, b) => a.localeCompare(b)).map(userId => ({ userId, achievementId: id })));
+    expect((await Promise.all([report(two, twice), report(two, twice)])).filter(answer => answer === 204)).toHaveLength(
+      1,
+    );
+    expect((await kept()).sort((a, b) => a.userId.localeCompare(b.userId))).toEqual(
+      [one, two].sort((a, b) => a.localeCompare(b)).map(userId => ({ userId, achievementId: id })),
+    );
   });
 });
 
@@ -68,11 +84,15 @@ it("writes nothing for another person's play, a wrong token or a play that ended
 
 it("answers a code the maker never listed, another game's and a retired one like one that is kept", async () => {
   await request(async () => {
-    const db = database.prisma, session = await play(one);
-    const elsewhere = await db.gameAchievement.create({ data: { gameId: other.id, code: "only-there", title: "Elsewhere", description: "x", position: 9 } });
+    const db = database.prisma,
+      session = await play(one);
+    const elsewhere = await db.gameAchievement.create({
+      data: { gameId: other.id, code: "only-there", title: "Elsewhere", description: "x", position: 9 },
+    });
     await db.gameAchievement.update({ where: { id: (await award("five")).id }, data: { retired: true } });
     try {
-      for (const code of ["never-listed", elsewhere.code, "five"]) expect(await report(one, session, code), code).toBe(204);
+      for (const code of ["never-listed", elsewhere.code, "five"])
+        expect(await report(one, session, code), code).toBe(204);
       expect(await kept()).toEqual([]);
     } finally {
       await db.gameAchievement.delete({ where: { id: elsewhere.id } });
@@ -109,9 +129,15 @@ it("says how rare it is from the 50th player on, once ten have it, with no test 
   await request(async () => {
     const db = database.prisma;
     // The seed's own players of this game count too.
-    const before = await db.playSession.findMany({ where: { gameId, basis: { in: ["member", "free_game"] } }, distinct: ["userId"], select: { userId: true } });
+    const before = await db.playSession.findMany({
+      where: { gameId, basis: { in: ["member", "free_game"] } },
+      distinct: ["userId"],
+      select: { userId: true },
+    });
     const people = Array.from({ length: 53 - before.length }, (_, i) => "rare-" + i);
-    await db.user.createMany({ data: people.map(id => ({ id, name: id, email: id + "@test.ruken.invalid", adultOn: new Date("2000-01-01") })) });
+    await db.user.createMany({
+      data: people.map(id => ({ id, name: id, email: id + "@test.ruken.invalid", adultOn: new Date("2000-01-01") })),
+    });
     const [maker, staff, tester, fiftieth, ...players] = people as [string, string, string, string, ...string[]];
     for (const id of players) await play(id);
     await play(maker, "own_game");
@@ -127,8 +153,11 @@ it("says how rare it is from the 50th player on, once ten have it, with no test 
       return page.achievements.find(row => row.title === FIRST)?.percent;
     };
     expect(await shown()).toBe("few");
-    const { id: achievementId } = await award("first"), earnedAt = new Date(clock.epochMs());
-    await db.playerAchievement.createMany({ data: players.slice(1, 8).map(userId => ({ achievementId, userId, earnedAt })) });
+    const { id: achievementId } = await award("first"),
+      earnedAt = new Date(clock.epochMs());
+    await db.playerAchievement.createMany({
+      data: players.slice(1, 8).map(userId => ({ achievementId, userId, earnedAt })),
+    });
     expect(await shown()).toBe("few");
     expect(await report(players[8]!, await play(players[8]!))).toEqual({ title: FIRST, percent: 20 });
     // What a test play is told is the players' number, and it moves nothing.
@@ -141,8 +170,13 @@ it("shows no achievement on a game's page in production until Privacy covers the
   await request(async () => {
     expect(await report(one, await play(one))).toMatchObject({ title: FIRST });
     const shown = async (production: boolean) => {
-      const { game } = await pageOfGame({ locals: { viewer: { userId: one, ageBand: "adult" }, root: { auth: { production } } }, params: { slug }, setHeaders() {}, parent: async () => ({ languages: ["en"] }),
-        url: new URL("https://app.test/g/" + slug) } as never) as { game: Awaited<ReturnType<typeof gamePage>> };
+      const { game } = (await pageOfGame({
+        locals: { viewer: { userId: one, ageBand: "adult" }, root: { auth: { production } } },
+        params: { slug },
+        setHeaders() {},
+        parent: async () => ({ languages: ["en"] }),
+        url: new URL("https://app.test/g/" + slug),
+      } as never)) as { game: Awaited<ReturnType<typeof gamePage>> };
       if (game.state !== "ready") throw new Error("Missing game");
       return game.achievements.map(({ title, earned }) => ({ title, earned }));
     };
@@ -153,11 +187,18 @@ it("shows no achievement on a game's page in production until Privacy covers the
 
 it("tells the page the name and the number and nothing else", async () => {
   await request(async () => {
-    const session = await play(two), url = new URL("https://app.test/api/play/report");
-    const post = (userId: string) => POST({ url, locals: { viewer: { userId }, consent: { analytics: false, day: null }, root: { auth: { production: false } } }, request: new Request(url, {
-      method: "POST", headers: { origin: url.origin, "content-type": "application/json" },
-      body: JSON.stringify({ session, token, kind: "achievement", code: "first" }),
-    }) } as never);
+    const session = await play(two),
+      url = new URL("https://app.test/api/play/report");
+    const post = (userId: string) =>
+      POST({
+        url,
+        locals: { viewer: { userId }, consent: { analytics: false, day: null }, root: { auth: { production: false } } },
+        request: new Request(url, {
+          method: "POST",
+          headers: { origin: url.origin, "content-type": "application/json" },
+          body: JSON.stringify({ session, token, kind: "achievement", code: "first" }),
+        }),
+      } as never);
     expect((await post(one)).status).toBe(404);
     const first = await post(two);
     expect(first.status).toBe(200);

@@ -3,7 +3,8 @@
 <script lang="ts">
   let { video, time = false }: { video?: HTMLVideoElement; time?: boolean } = $props();
 
-  let at = $state(0), length = $state(0);
+  let at = $state(0),
+    length = $state(0);
   $effect(() => {
     const clip = video;
     if (!clip) return;
@@ -27,8 +28,30 @@
 </div>
 
 <style>
-  .line { display: flex; align-items: center; gap: var(--space-3); color: var(--chalk); pointer-events: none; }
-  .track { flex: 1; height: var(--clip-line); overflow: hidden; border-radius: var(--radius-box); background: var(--quiet-line); }
-  .done { display: block; height: 100%; background: currentColor; transform-origin: left; }
-  small { white-space: nowrap; font: var(--weight-strong) var(--text-sm) / 1 var(--font-text); font-variant-numeric: tabular-nums; text-shadow: var(--glass-ink); }
+  .line {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    color: var(--chalk);
+    pointer-events: none;
+  }
+  .track {
+    flex: 1;
+    height: var(--clip-line);
+    overflow: hidden;
+    border-radius: var(--radius-box);
+    background: var(--quiet-line);
+  }
+  .done {
+    display: block;
+    height: 100%;
+    background: currentColor;
+    transform-origin: left;
+  }
+  small {
+    white-space: nowrap;
+    font: var(--weight-strong) var(--text-sm) / 1 var(--font-text);
+    font-variant-numeric: tabular-nums;
+    text-shadow: var(--glass-ink);
+  }
 </style>

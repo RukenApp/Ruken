@@ -16,5 +16,13 @@ export const load: PageServerLoad = async ({ locals, parent, setHeaders }) => {
     return "failed" as const;
   });
   if (chat && chat !== "failed") redirect(303, "/inbox/ruken/" + chat.id);
-  return { chat: null, failed: chat === "failed", now: systemClock.epochMs(), title: pickHelpChatWords((await parent()).languages).title, menu: true, topRow: false, backTo: "/inbox" };
+  return {
+    chat: null,
+    failed: chat === "failed",
+    now: systemClock.epochMs(),
+    title: pickHelpChatWords((await parent()).languages).title,
+    menu: true,
+    topRow: false,
+    backTo: "/inbox",
+  };
 };

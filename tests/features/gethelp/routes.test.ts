@@ -1,7 +1,10 @@
 import { expect, it, mock } from "bun:test";
 import { databasePerRequest, type PrismaClient } from "../../../src/lib/server/db.ts";
 
-mock.module("../../../src/lib/server/generated/prisma/client.ts", () => import("../../support/generated/prisma/client.ts"));
+mock.module(
+  "../../../src/lib/server/generated/prisma/client.ts",
+  () => import("../../support/generated/prisma/client.ts"),
+);
 const { POST: report } = await import("../../../src/routes/api/help/messages/[message=id]/report/+server.ts");
 const { POST: decide } = await import("../../../src/routes/api/staff/help/[message=id]/+server.ts");
 const { POST: ask } = await import("../../../src/routes/api/games/[slug]/help/+server.ts");
@@ -13,8 +16,10 @@ const browser = [
   (await import("../../../src/routes/api/make/[game]/help/[thread=id]/+server.ts")).GET,
   (await import("../../../src/routes/api/make/[game]/help/[thread=id]/messages/+server.ts")).POST,
 ] as const;
-const { POST: makerReport } = await import("../../../src/routes/api/make/[game]/help/[thread=id]/messages/[message=id]/report/+server.ts");
-const { POST: tokenReport } = await import("../../../src/routes/api/v1/games/[game]/help/[thread]/messages/[message]/report/+server.ts");
+const { POST: makerReport } =
+  await import("../../../src/routes/api/make/[game]/help/[thread=id]/messages/[message=id]/report/+server.ts");
+const { POST: tokenReport } =
+  await import("../../../src/routes/api/v1/games/[game]/help/[thread]/messages/[message]/report/+server.ts");
 const token = [
   (await import("../../../src/routes/api/v1/games/[game]/help/+server.ts")).GET,
   (await import("../../../src/routes/api/v1/games/[game]/help/[thread]/+server.ts")).GET,
@@ -29,25 +34,50 @@ const fix = { state: "fixed" };
 const root = { auth: {}, looker: { name: "off" }, runInBackground() {} };
 
 function fixture() {
-  const options = { staff: false, hidden: false, fromMaker: true, asker: "one", visible: true, own: false, existing: false, fixed: false, streak: 0, limited: "" };
+  const options = {
+    staff: false,
+    hidden: false,
+    fromMaker: true,
+    asker: "one",
+    visible: true,
+    own: false,
+    existing: false,
+    fixed: false,
+    streak: 0,
+    limited: "",
+  };
   const receipts = new Map<string, { kind: string; fingerprint: string; result?: unknown }>();
   let pending = "";
-  const row = { id: thread, user: { name: "Ava" }, topic: "save", messages: [{ fromMaker: false, words: "Lost" }],
-    game: { slug: "pond", name: "Pond", maker: { name: "Person", makerPage: { name: "Studio" } } } };
+  const row = {
+    id: thread,
+    user: { name: "Ava" },
+    topic: "save",
+    messages: [{ fromMaker: false, words: "Lost" }],
+    game: { slug: "pond", name: "Pond", maker: { name: "Person", makerPage: { name: "Studio" } } },
+  };
   const db = {
-    staffAssignment: { findMany: () => options.staff ? [{ role: "moderator" }] : [] },
+    staffAssignment: { findMany: () => (options.staff ? [{ role: "moderator" }] : []) },
     helpReport: { upsert() {}, findMany: () => [{ userId: "player", user: { status: "active" } }], deleteMany() {} },
     reportOutcome: { createMany() {} },
     staffRecord: { create() {} },
     moderationNotice: { create() {} },
-    staffSession: { findFirst: () => options.staff ? { memberSessionId: "member", user: { staffTicks: [] } } : null },
+    staffSession: { findFirst: () => (options.staff ? { memberSessionId: "member", user: { staffTicks: [] } } : null) },
     user: { count: () => 0, findMany: () => [{ id: "player" }], findUniqueOrThrow: () => row.game.maker },
     studioMember: { findMany: () => [] },
-    computerKey: { findUnique: () => ({ userId: "one", user: { status: "active", holds: [] }, lastUsedAt: new Date() }) },
-    game: { findFirst: () => options.visible ? { id: "game", helpThreads: [{ ...row, state: "open" }], makerUserId: options.own ? "one" : "maker" } : null },
+    computerKey: {
+      findUnique: () => ({ userId: "one", user: { status: "active", holds: [] }, lastUsedAt: new Date() }),
+    },
+    game: {
+      findFirst: () =>
+        options.visible
+          ? { id: "game", helpThreads: [{ ...row, state: "open" }], makerUserId: options.own ? "one" : "maker" }
+          : null,
+    },
     commandReceipt: {
       findUnique: ({ where }: { where: { userId_id: { id: string } } }) => receipts.get(where.userId_id.id),
-      update({ data }: { data: { result: unknown } }) { receipts.get(pending)!.result = data.result; },
+      update({ data }: { data: { result: unknown } }) {
+        receipts.get(pending)!.result = data.result;
+      },
     },
     $executeRaw(_: unknown, user: string, id: string, kind: string, fingerprint: string) {
       pending = id;
@@ -55,39 +85,82 @@ function fixture() {
       return 1;
     },
     $queryRaw(query: TemplateStringsArray, uuid: string, key: string, by: number, lastRequest: bigint) {
-      if (Array.isArray(query) && query[0]?.includes("RateLimit")) return [{ count: options.limited === key ? 500 : 1, lastRequest }];
+      if (Array.isArray(query) && query[0]?.includes("RateLimit"))
+        return [{ count: options.limited === key ? 500 : 1, lastRequest }];
       if (Array.isArray(query) && query[0]?.includes('"Session"')) return [{ id: "member" }];
       if (Array.isArray(query) && query[0]?.includes("INSERT")) return options.existing ? [] : [{ id: thread }];
       return [];
     },
     async $transaction(run: (tx: unknown) => Promise<unknown>) {
-      try { return await run(db); } catch (error) { receipts.delete(pending); throw error; }
+      try {
+        return await run(db);
+      } catch (error) {
+        receipts.delete(pending);
+        throw error;
+      }
     },
     helpThread: {
       findFirstOrThrow: () => ({ id: thread }),
-      findFirst: ({ where }: { where: { state?: string } }) => where.state ? options.existing ? { id: thread } : null :
-        options.visible ? { ...row, state: options.fixed ? "fixed" : "open", gameId: "game" } : null,
+      findFirst: ({ where }: { where: { state?: string } }) =>
+        where.state
+          ? options.existing
+            ? { id: thread }
+            : null
+          : options.visible
+            ? { ...row, state: options.fixed ? "fixed" : "open", gameId: "game" }
+            : null,
       update() {},
     },
     helpMessage: {
       update() {},
       findUnique: () => ({ userId: "maker", reports: [] }),
-      findFirst: ({ where }: { where: { fromMaker?: boolean; hiddenAt: null; thread?: { userId?: string; game: { makerUserId?: string } } } }) =>
-        (where.fromMaker ?? options.fromMaker) === options.fromMaker && where.hiddenAt === null && !options.hidden &&
-          (!where.thread || (options.visible && (where.thread.userId ?? where.thread.game.makerUserId) === options.asker)) ? { id: thread, userId: "maker", user: { status: "active" }, fromMaker: options.fromMaker, reports: [] } : null,
+      findFirst: ({
+        where,
+      }: {
+        where: { fromMaker?: boolean; hiddenAt: null; thread?: { userId?: string; game: { makerUserId?: string } } };
+      }) =>
+        (where.fromMaker ?? options.fromMaker) === options.fromMaker &&
+        where.hiddenAt === null &&
+        !options.hidden &&
+        (!where.thread || (options.visible && (where.thread.userId ?? where.thread.game.makerUserId) === options.asker))
+          ? { id: thread, userId: "maker", user: { status: "active" }, fromMaker: options.fromMaker, reports: [] }
+          : null,
       create: () => ({ id: "message" }),
       findMany: () => Array.from({ length: options.streak }, () => ({ fromMaker: false })),
     },
   };
-  const handle = databasePerRequest(() => db as unknown as PrismaClient, () => {});
-  async function call(handler: typeof report | typeof decide | typeof ask | typeof write | typeof change, status: number, input: object | string,
-    { key = String(crypto.randomUUID()), signedIn = true, from = origin, type = "application/json", slug = "test-orbit-hop" } = {}) {
+  const handle = databasePerRequest(
+    () => db as unknown as PrismaClient,
+    () => {},
+  );
+  async function call(
+    handler: typeof report | typeof decide | typeof ask | typeof write | typeof change,
+    status: number,
+    input: object | string,
+    {
+      key = String(crypto.randomUUID()),
+      signedIn = true,
+      from = origin,
+      type = "application/json",
+      slug = "test-orbit-hop",
+    } = {},
+  ) {
     const url = new URL("/", origin);
-    const request = new Request(url, { method: handler === change ? "PUT" : "POST",
+    const request = new Request(url, {
+      method: handler === change ? "PUT" : "POST",
       body: typeof input === "string" ? input : JSON.stringify(input),
-      headers: { "content-type": type, origin: from, "Idempotency-Key": key } });
-    const event = { url, request, params: { slug, thread, message: thread }, locals: { root, viewer: signedIn ? { userId: "one", ageBand: "adult" } : null,
-      staff: signedIn && options.staff ? { userId: "one", job: "checker", ticks: [] } : null } } as never;
+      headers: { "content-type": type, origin: from, "Idempotency-Key": key },
+    });
+    const event = {
+      url,
+      request,
+      params: { slug, thread, message: thread },
+      locals: {
+        root,
+        viewer: signedIn ? { userId: "one", ageBand: "adult" } : null,
+        staff: signedIn && options.staff ? { userId: "one", job: "checker", ticks: [] } : null,
+      },
+    } as never;
     const response = await handle({ event, resolve: async () => handler(event) });
     expect(response.status).toBe(status);
     expect(response.headers.get("cache-control")).toBe("private, no-store");
@@ -101,7 +174,11 @@ function fixture() {
 
 it("guards all three commands and rejects malformed or inaccessible targets", async () => {
   const { call, options } = fixture();
-  for (const [handler, body] of [[ask, question], [write, message], [change, fix]] as const) {
+  for (const [handler, body] of [
+    [ask, question],
+    [write, message],
+    [change, fix],
+  ] as const) {
     await call(handler, 403, body, { from: "https://other.test", signedIn: false });
     await call(handler, 401, body, { signedIn: false });
     await call(handler, 415, body, { type: "text/plain" });
@@ -173,15 +250,28 @@ it("lists, reads and answers alike through the maker and token endpoints", async
   for (const handlers of [browser, token]) {
     const { handle, options, receipts } = fixture();
     const key = crypto.randomUUID();
-    async function run(index: 0 | 1 | 2, status: number, {
-      from = index === 2 ? origin : "", target = thread, id = key, signedIn = true, input = message,
-    } = {}) {
+    async function run(
+      index: 0 | 1 | 2,
+      status: number,
+      { from = index === 2 ? origin : "", target = thread, id = key, signedIn = true, input = message } = {},
+    ) {
       const url = new URL("/", origin);
-      const request = new Request(url, { method: index === 2 ? "POST" : "GET",
-        body: index === 2 ? JSON.stringify(input) : undefined, headers: { ...(from && { origin: from }), "content-type": "application/json",
-          authorization: "Bearer rk_" + "a".repeat(52), "Idempotency-Key": id } });
-      const event = { request, url, params: { game: "pond", thread: index ? target : undefined },
-        locals: { viewer: signedIn ? { userId: "one" } : null, root } } as never;
+      const request = new Request(url, {
+        method: index === 2 ? "POST" : "GET",
+        body: index === 2 ? JSON.stringify(input) : undefined,
+        headers: {
+          ...(from && { origin: from }),
+          "content-type": "application/json",
+          authorization: "Bearer rk_" + "a".repeat(52),
+          "Idempotency-Key": id,
+        },
+      });
+      const event = {
+        request,
+        url,
+        params: { game: "pond", thread: index ? target : undefined },
+        locals: { viewer: signedIn ? { userId: "one" } : null, root },
+      } as never;
       const response = await handle({ event, resolve: async () => handlers[index](event) });
       expect(response.status).toBe(status);
       if (handlers === browser || status < 300) expect(response.headers.get("cache-control")).toBe("private, no-store");
@@ -241,7 +331,8 @@ it("guards Studio inbox reads, validates filters and returns the retry delay", a
 
 it("keeps help reports and staff decisions private, strict and replayable", async () => {
   const { call, options, receipts } = fixture();
-  const down = { decision: "take_down", reason: "spam" }, leave = { decision: "leave" };
+  const down = { decision: "take_down", reason: "spam" },
+    leave = { decision: "leave" };
   const input = { reason: "scam", note: "  Hello  " };
   await call(decide, 404, "{}");
   options.staff = true;
@@ -275,7 +366,12 @@ it("keeps help reports and staff decisions private, strict and replayable", asyn
   }
   for (const note of [false, {}, "\0", "😀".repeat(501)]) await call(report, 400, { ...input, note });
   await call(report, 200, { ...input, note: "😀".repeat(500) });
-  for (const invalid of [{ decision: "take_down" }, { decision: "remove" }, { ...leave, reason: null }, { ...leave, reason: "spam" }])
+  for (const invalid of [
+    { decision: "take_down" },
+    { decision: "remove" },
+    { ...leave, reason: null },
+    { ...leave, reason: "spam" },
+  ])
     await call(decide, 400, invalid);
   expect(await call(decide, 200, leave)).toEqual({ hidden: false });
   options.asker = "other";
@@ -290,25 +386,44 @@ it("takes a maker's report alike through the maker and token endpoints", async (
   for (const handler of [makerReport, tokenReport]) {
     const { handle, options, receipts } = fixture();
     options.fromMaker = false;
-    async function run(status: number, { body = input as object, from = origin, signedIn = true, id = String(crypto.randomUUID()), params = {} } = {}) {
-      const url = new URL("/", origin), request = new Request(url, { method: "POST", body: JSON.stringify(body), headers: {
-        ...from && { origin: from }, "content-type": "application/json", authorization: "Bearer rk_" + "a".repeat(52), "Idempotency-Key": id } });
-      const event = { request, url, params: { game: "pond", thread, message: thread, ...params },
-        locals: { viewer: signedIn ? { userId: "one" } : null, root } } as never;
-      const response = await handle({ event, resolve: async () => handler(event as never) }), said = await response.text();
+    async function run(
+      status: number,
+      { body = input as object, from = origin, signedIn = true, id = String(crypto.randomUUID()), params = {} } = {},
+    ) {
+      const url = new URL("/", origin),
+        request = new Request(url, {
+          method: "POST",
+          body: JSON.stringify(body),
+          headers: {
+            ...(from && { origin: from }),
+            "content-type": "application/json",
+            authorization: "Bearer rk_" + "a".repeat(52),
+            "Idempotency-Key": id,
+          },
+        });
+      const event = {
+        request,
+        url,
+        params: { game: "pond", thread, message: thread, ...params },
+        locals: { viewer: signedIn ? { userId: "one" } : null, root },
+      } as never;
+      const response = await handle({ event, resolve: async () => handler(event as never) }),
+        said = await response.text();
       expect(response.status).toBe(status);
       if (status === 429) expect(Number(response.headers.get("retry-after"))).toBeGreaterThan(0);
       if (status < 300) expect(JSON.parse(said)).toEqual({ reported: true });
       else if (handler === tokenReport) expect(JSON.parse(said)).toEqual({ problem: expect.stringMatching(/\S/) });
       else expect(said).toBe("");
-      if (handler === makerReport || status < 300) expect(response.headers.get("cache-control")).toBe("private, no-store");
+      if (handler === makerReport || status < 300)
+        expect(response.headers.get("cache-control")).toBe("private, no-store");
     }
     if (handler === makerReport) {
       for (const from of ["", "https://elsewhere.test"]) await run(403, { from, signedIn: false });
       await run(401, { signedIn: false });
     } else for (const params of [{ message: "!" }, { thread: "!" }]) await run(404, { params });
     await run(404, { params: { game: "!" } });
-    for (const body of [{}, { reason: "bad" }, { ...input, words: "Hello" }, { ...input, note: "😀".repeat(501) }]) await run(400, { body });
+    for (const body of [{}, { reason: "bad" }, { ...input, words: "Hello" }, { ...input, note: "😀".repeat(501) }])
+      await run(400, { body });
     const id = crypto.randomUUID();
     await run(200, { id });
     expect(receipts.get(id)).toMatchObject({ kind: "help-report", result: { reported: true } });

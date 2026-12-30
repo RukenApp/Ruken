@@ -5,9 +5,16 @@ import { openApp } from "../support/phone.ts";
 import { waitForState } from "../support/wait.ts";
 import { words } from "../../src/lib/words/en.ts";
 
-test("Settings updates name, handle, phone with old-number notice, password, language, and cookies", async ({ page }, info) => {
-  const { db, id, sessionId, phone, numberHash, text, password, button, another, finish } = await settingsFixture(page, info, "415");
-  const w = words.settings, a = words.gettingIn;
+test("Settings updates name, handle, phone with old-number notice, password, language, and cookies", async ({
+  page,
+}, info) => {
+  const { db, id, sessionId, phone, numberHash, text, password, button, another, finish } = await settingsFixture(
+    page,
+    info,
+    "415",
+  );
+  const w = words.settings,
+    a = words.gettingIn;
   const next = phone.replace("+1415", "+1416");
   const handle = "river" + phone.slice(-2);
   const field = (name: string) => page.getByLabel(name).and(page.locator("input"));
@@ -46,13 +53,17 @@ test("Settings updates name, handle, phone with old-number notice, password, lan
     await field(w.newPhone).fill(next);
     await button(a.text).click();
     await waitForState(page.locator('[data-settings="confirm"]'), "code");
-    const code = async () => (await (await page.request.get("/api/test-sink/texts", { params: { number: next } })).json())?.code;
+    const code = async () =>
+      (await (await page.request.get("/api/test-sink/texts", { params: { number: next } })).json())?.code;
     await expect.poll(code).toMatch(/^\d{6}$/);
     await field(words.code.label).fill(await code());
     await button(words.code.check).click();
     await saved();
     await expect.poll(async () => (await text())?.body).toContain("phone number changed");
-    expect(await db.user.findUnique({ where: { id } })).toMatchObject({ phoneNumber: next, phoneConfirmedAt: expect.any(Date) });
+    expect(await db.user.findUnique({ where: { id } })).toMatchObject({
+      phoneNumber: next,
+      phoneConfirmedAt: expect.any(Date),
+    });
 
     await another("iPad");
     await db.computerKey.create({ data: { userId: id, name: "Other", keyHash: numberHash } });
@@ -68,7 +79,9 @@ test("Settings updates name, handle, phone with old-number notice, password, lan
 
     await row(words.languageCard.title).click();
     await button(words.language.name).click();
-    await expect.poll(async () => (await db.user.findUniqueOrThrow({ where: { id }, select: { language: true } })).language).toBe("en");
+    await expect
+      .poll(async () => (await db.user.findUniqueOrThrow({ where: { id }, select: { language: true } })).language)
+      .toBe("en");
     await row(words.cookies.title).click();
     await page.getByRole("switch").first().click();
     await button(words.cookies.save).click();
@@ -79,10 +92,15 @@ test("Settings updates name, handle, phone with old-number notice, password, lan
     await button(w.signOut).click();
     await expect(page).toHaveURL("/feed");
     expect(await db.session.count({ where: { userId: id } })).toBe(0);
-  } finally { await finish(); }
+  } finally {
+    await finish();
+  }
 });
 
-test("signed-out You in the shared frame restores focus for keys and clears it for taps", async ({ page, hasTouch }) => {
+test("signed-out You in the shared frame restores focus for keys and clears it for taps", async ({
+  page,
+  hasTouch,
+}) => {
   // A staff address that isn't there keeps the app's own menu for a visitor.
   await openApp(page, "/staff/missing");
   const you = page.getByRole("button", { name: words.menu.you, exact: true });

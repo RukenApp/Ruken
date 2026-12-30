@@ -12,31 +12,68 @@
   import { pageCommands } from "./page-actions.svelte.ts";
   import type { PageData } from "./[handle=at]/$types";
 
-  let { data, view }: { view?: "member"; data: Pick<PageData, "profile" | "following" | "initialList" | "viewerHandle" | "languages" | "own"> & Partial<Pick<PageData, "team">> } = $props();
-  const { locale } = getWords(), words = pickActionWords(locale), you = pickYouWords(locale);
+  let {
+    data,
+    view,
+  }: {
+    view?: "member";
+    data: Pick<PageData, "profile" | "following" | "initialList" | "viewerHandle" | "languages" | "own"> &
+      Partial<Pick<PageData, "team">>;
+  } = $props();
+  const { locale } = getWords(),
+    words = pickActionWords(locale),
+    you = pickYouWords(locale);
   const actions = $derived.by(() => {
     const { handle, signedIn, name } = data.profile;
     const commands = pageCommands("/@" + handle, signedIn, words.failed);
-    const follow = commands.toggle("follow", data.following, (id, on) => followMaker(handle, id, on), words.unfollowed(name));
+    const follow = commands.toggle(
+      "follow",
+      data.following,
+      (id, on) => followMaker(handle, id, on),
+      words.unfollowed(name),
+    );
     return { commands, follow };
   });
 </script>
 
 {#snippet library()}{#if data.own}<OwnLibrary {...data.own.home} />{/if}{/snippet}
-{#snippet saved()}{#if data.own}<div class="list"><PrivateLine /><MarkGrid tall tab="saved" {...data.own.saved} /></div>{/if}{/snippet}
-{#snippet liked()}{#if data.own}<div class="list"><PrivateLine /><MarkGrid tall tab="liked" {...data.own.liked} /></div>{/if}{/snippet}
+{#snippet saved()}{#if data.own}<div class="list">
+      <PrivateLine /><MarkGrid tall tab="saved" {...data.own.saved} />
+    </div>{/if}{/snippet}
+{#snippet liked()}{#if data.own}<div class="list">
+      <PrivateLine /><MarkGrid tall tab="liked" {...data.own.liked} />
+    </div>{/if}{/snippet}
 
 <svelte:head><title>{data.profile.name} @{data.profile.handle}</title></svelte:head>
 {#key data.profile.handle + data.initialList}
   <PageColours look={data.profile.look}>
-    <MakerPageScreen initialList={data.initialList} viewerHandle={data.viewerHandle} profile={data.profile} team={data.team} languages={data.languages} following={actions.follow.on}
-      followState={actions.follow.phase} onfollow={actions.follow.tap} {view} inboxNew={page.data.inboxNew}
-      mine={data.own ? { library: { label: you.tabName, list: library }, saved: { label: you.lists.saved, list: saved }, liked: { label: you.lists.liked, list: liked } } : undefined}>
+    <MakerPageScreen
+      initialList={data.initialList}
+      viewerHandle={data.viewerHandle}
+      profile={data.profile}
+      team={data.team}
+      languages={data.languages}
+      following={actions.follow.on}
+      followState={actions.follow.phase}
+      onfollow={actions.follow.tap}
+      {view}
+      inboxNew={page.data.inboxNew}
+      mine={data.own
+        ? {
+            library: { label: you.tabName, list: library },
+            saved: { label: you.lists.saved, list: saved },
+            liked: { label: you.lists.liked, list: liked },
+          }
+        : undefined}
+    >
       {#snippet feedback()}<PageFeedback commands={actions.commands} />{/snippet}
     </MakerPageScreen>
   </PageColours>
 {/key}
 
 <style>
-  .list { display: grid; gap: var(--space-3); }
+  .list {
+    display: grid;
+    gap: var(--space-3);
+  }
 </style>

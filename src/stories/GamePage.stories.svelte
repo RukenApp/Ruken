@@ -1,7 +1,16 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
   import { loadFanTile, type GameFans } from "../features/creators/creators.browser.ts";
-  import { previewLook, type EditorState, loadThemeEditor, GamePageScreen, loadGrownUpGate, loadVersionPick, type Gate, type GamePage } from "../features/games/games.browser.ts";
+  import {
+    previewLook,
+    type EditorState,
+    loadThemeEditor,
+    GamePageScreen,
+    loadGrownUpGate,
+    loadVersionPick,
+    type Gate,
+    type GamePage,
+  } from "../features/games/games.browser.ts";
   import { PlaytestNotes } from "../features/playtest/playtest.browser.ts";
   import { loadPostReport } from "../features/actions/actions.browser.ts";
   import Button from "../lib/ui/Button.svelte";
@@ -16,14 +25,40 @@
 
   const { Story } = defineMeta({ title: "Games/Game page" });
   const game: GamePage = {
-    state: "ready", name: "Orbit Hop", slug: "orbit-hop", maker: "Pixel Fern", signedIn: true, needsCheck: false, line: "Fall, catch, fall again.",
+    state: "ready",
+    name: "Orbit Hop",
+    slug: "orbit-hop",
+    maker: "Pixel Fern",
+    signedIn: true,
+    needsCheck: false,
+    line: "Fall, catch, fall again.",
     about: "Guide your flying saucer through the falling stars. Can you catch ten in a row?",
-    age: "age_7", marks: [], tags: ["Arcade", "Relaxing"], controls: ["gamepad", "touch", "keyboard_mouse"],
-    players: ["Single player"], languages: ["English"], released: new Date("2026-12-01T18:00Z"), bytes: 6250000, week: 528,
-    media: [{ kind: "video", label: "Orbit Hop", src: wide, poster, length: "0:12" },
-      ...["First light", "A handful", "Constellation"].map(label => ({ kind: "picture" as const, label, src: shot, poster: shot }))],
-    updates: [{ title: "A faster fall", body: "Every star you catch makes the next one fall faster.",
-      picture: shot, date: new Date("2026-12-08T12:00Z") }],
+    age: "age_7",
+    marks: [],
+    tags: ["Arcade", "Relaxing"],
+    controls: ["gamepad", "touch", "keyboard_mouse"],
+    players: ["Single player"],
+    languages: ["English"],
+    released: new Date("2026-12-01T18:00Z"),
+    bytes: 6250000,
+    week: 528,
+    media: [
+      { kind: "video", label: "Orbit Hop", src: wide, poster, length: "0:12" },
+      ...["First light", "A handful", "Constellation"].map(label => ({
+        kind: "picture" as const,
+        label,
+        src: shot,
+        poster: shot,
+      })),
+    ],
+    updates: [
+      {
+        title: "A faster fall",
+        body: "Every star you catch makes the next one fall faster.",
+        picture: shot,
+        date: new Date("2026-12-08T12:00Z"),
+      },
+    ],
     achievements: [
       { earned: true, retired: false, title: "First light", description: "Catch a star.", percent: 86 },
       { earned: false, retired: false, title: "A handful", description: "Catch five stars.", percent: 31 },
@@ -32,23 +67,47 @@
       { earned: true, retired: false, title: "Early bird", description: "Play in the first week.", percent: null },
       { earned: false, retired: false, title: "Night owl", description: "Play at midnight.", percent: null },
     ],
-    versions: [], more: [{ name: "Moss Runner", slug: "moss-runner", poster }],
+    versions: [],
+    more: [{ name: "Moss Runner", slug: "moss-runner", poster }],
   };
   import sets from "./game-sets.json";
   const look = { set: 263, order: [0, 1, 2, 3], font: "young" as const };
   const custom = { ...game, media: game.media.slice(1), look: previewLook(look, sets), banner };
   /** Its maker added Arabic, which runs from the right, and hasn't written the second achievement in it. */
-  const arabic: GamePage = { ...game, about: "وجّه صحنك الطائر بين النجوم المتساقطة. هل تلتقط عشرًا متتالية؟", aboutIn: "ar",
+  const arabic: GamePage = {
+    ...game,
+    about: "وجّه صحنك الطائر بين النجوم المتساقطة. هل تلتقط عشرًا متتالية؟",
+    aboutIn: "ar",
     updates: [{ ...game.updates[0]!, title: "سقوط أسرع", body: "كل نجمة تلتقطها تجعل التالية تسقط أسرع.", in: "ar" }],
-    achievements: game.achievements.map((award, at) => at ? award : { ...award, title: "أول ضوء", description: "التقط نجمة.", in: "ar" } as typeof award) };
+    achievements: game.achievements.map((award, at) =>
+      at ? award : ({ ...award, title: "أول ضوء", description: "التقط نجمة.", in: "ar" } as typeof award),
+    ),
+  };
   const release = new Date(2027, 0, 30, 12);
   const soonGame = { ...game, signedIn: true, released: new Date("2027-03-12T18:00Z") };
   const live = [{ name: "Rosa", post: "live".padEnd(24, "x"), watching: 1200, place: "twitch" as const }];
-  const fans: GameFans = { slug: game.slug, kind: "both", mine: false, on: true,
-    clips: ["Rosa", "Kai", "Ana", "Someone with a very long name"].map((name, i) => ({ name, post: "c" + String(i).padStart(23, "0"), poster })) };
-  const FanTile = await loadFanTile(), VersionPick = await loadVersionPick();
-  const picks = { ...game, versions: [{ code: "classic", name: "Classic version", line: "The first ten levels, as they were in 2024." }, { code: "uncensored", name: "Uncensored version", line: "More blood and scarier bosses." }] };
+  const fans: GameFans = {
+    slug: game.slug,
+    kind: "both",
+    mine: false,
+    on: true,
+    clips: ["Rosa", "Kai", "Ana", "Someone with a very long name"].map((name, i) => ({
+      name,
+      post: "c" + String(i).padStart(23, "0"),
+      poster,
+    })),
+  };
+  const FanTile = await loadFanTile(),
+    VersionPick = await loadVersionPick();
+  const picks = {
+    ...game,
+    versions: [
+      { code: "classic", name: "Classic version", line: "The first ten levels, as they were in 2024." },
+      { code: "uncensored", name: "Uncensored version", line: "More blood and scarier bosses." },
+    ],
+  };
 </script>
+
 {#snippet fanPage(tile: GameFans)}
   <GamePageScreen game={tile.mine ? custom : game} own={tile.mine}>
     {#snippet fansSlot()}<div class="fans"><FanTile {poster} fans={tile} visit={() => {}} /></div>{/snippet}
@@ -73,19 +132,31 @@
 <Story asChild name="GamePageScreen out soon can-ask">{@render playtest("ask")}</Story>
 <Story asChild name="GamePageScreen asked">{@render playtest("asked")}</Story>
 <Story asChild name="GamePageScreen picked">{@render playtest("play")}</Story>
-<Story asChild name="GamePageScreen ready"><GamePageScreen {game} now={new Date("2026-12-11T12:00Z")} handle="pixelfern" onback={() => {}} /></Story>
-<Story asChild name="GamePageScreen signed out"><GamePageScreen game={{ ...game, signedIn: false }} handle="pixelfern" onback={() => {}} /></Story>
+<Story asChild name="GamePageScreen ready">
+  <GamePageScreen {game} now={new Date("2026-12-11T12:00Z")} handle="pixelfern" onback={() => {}} />
+</Story>
+<Story asChild name="GamePageScreen signed out">
+  <GamePageScreen game={{ ...game, signedIn: false }} handle="pixelfern" onback={() => {}} />
+</Story>
 <Story asChild name="GamePageScreen own"><GamePageScreen {game} own handle="pixelfern" onback={() => {}} /></Story>
-<Story asChild name="GamePageScreen own Wada"><GamePageScreen game={custom} own handle="pixelfern" onback={() => {}} /></Story>
-<Story asChild name="GamePageScreen hidden players"><GamePageScreen game={{ ...game, week: null }} handle="pixelfern" onback={() => {}} /></Story>
+<Story asChild name="GamePageScreen own Wada">
+  <GamePageScreen game={custom} own handle="pixelfern" onback={() => {}} />
+</Story>
+<Story asChild name="GamePageScreen hidden players">
+  <GamePageScreen game={{ ...game, week: null }} handle="pixelfern" onback={() => {}} />
+</Story>
 <Story asChild name="GamePageScreen get help">
   <GamePageScreen game={{ ...game, signedIn: true }} onback={() => {}}>
     {#snippet help()}<Button variant="quiet">{pickGamePageWords("en").help(game.maker)}</Button>{/snippet}
   </GamePageScreen>
 </Story>
 <Story asChild name="GamePageScreen updates"><GamePageScreen {game} inner="updates" onback={() => {}} /></Story>
-<Story asChild name="GamePageScreen achievements"><GamePageScreen {game} inner="achievements" onback={() => {}} /></Story>
-<Story asChild name="GamePageScreen gone"><GamePageScreen onback={() => {}} game={{ state: "gone", name: game.name, maker: game.maker, removed: false }} /></Story>
+<Story asChild name="GamePageScreen achievements">
+  <GamePageScreen {game} inner="achievements" onback={() => {}} />
+</Story>
+<Story asChild name="GamePageScreen gone">
+  <GamePageScreen onback={() => {}} game={{ state: "gone", name: game.name, maker: game.maker, removed: false }} />
+</Story>
 <Story asChild name="GamePageScreen missing"><GamePageScreen onback={() => {}} game={{ state: "missing" }} /></Story>
 <Story asChild name="GamePageScreen offline"><GamePageScreen onback={() => {}} game={{ state: "offline" }} /></Story>
 {#snippet gate(initial: Gate)}
@@ -102,7 +173,12 @@
 <Story asChild name="GamePageScreen custom"><GamePageScreen game={custom} onback={() => {}} /></Story>
 {#snippet edit(initial: EditorState, rejected = false)}
   {#await loadThemeEditor() then ThemeEditor}
-    <ThemeEditor {initial} game={custom} editor={{ sets, look, held: initial === "held", rejected }} onclose={() => {}} />
+    <ThemeEditor
+      {initial}
+      game={custom}
+      editor={{ sets, look, held: initial === "held", rejected }}
+      onclose={() => {}}
+    />
   {/await}
 {/snippet}
 <Story asChild name="ThemeEditor rest">{@render edit("rest")}</Story>
@@ -118,21 +194,56 @@
 <Story asChild name="ThemeEditor leave">{@render edit("leave")}</Story>
 <Story asChild name="ThemeEditor rejected">{@render edit("banner", true)}</Story>
 
-<Story asChild name="GamePageScreen report"><GamePageScreen game={{ ...game, signedIn: true }} initialReport={{ phase: "rest" }} /></Story>
-<Story asChild name="GamePageScreen custom report"><GamePageScreen game={{ ...custom, signedIn: true }}
-  initialReport={{ phase: "rest", saved: { reason: "ads", note: "An ad after every level." } }} /></Story>
-<Story asChild name="GamePageScreen report signed out"><GamePageScreen game={{ ...game, signedIn: false }} initialReport={{ phase: "signedOut" }} /></Story>
+<Story asChild name="GamePageScreen report">
+  <GamePageScreen game={{ ...game, signedIn: true }} initialReport={{ phase: "rest" }} />
+</Story>
+<Story asChild name="GamePageScreen custom report">
+  <GamePageScreen
+    game={{ ...custom, signedIn: true }}
+    initialReport={{ phase: "rest", saved: { reason: "ads", note: "An ad after every level." } }}
+  />
+</Story>
+<Story asChild name="GamePageScreen report signed out">
+  <GamePageScreen game={{ ...game, signedIn: false }} initialReport={{ phase: "signedOut" }} />
+</Story>
 <Story asChild name="GamePageScreen report own game"><GamePageScreen {game} initialReport={{ phase: "own" }} /></Story>
-<Story asChild name="GamePageScreen report limited"><GamePageScreen {game} initialReport={{ phase: "limited" }} /></Story>
+<Story asChild name="GamePageScreen report limited">
+  <GamePageScreen {game} initialReport={{ phase: "limited" }} />
+</Story>
 <Story asChild name="GamePageScreen report failed"><GamePageScreen {game} initialReport={{ phase: "failed" }} /></Story>
 <Story asChild name="GamePageScreen report thanks"><GamePageScreen {game} initialReport={{ phase: "thanks" }} /></Story>
 
-{#snippet actions(state: "head" | "followfail" | "own" | "staff" | "soon" | "wished" | "unwished" | "wishfail" | "today" | "outnow" | "news" | "newsoff", themed = false)}
+{#snippet actions(
+  state:
+    | "head"
+    | "followfail"
+    | "own"
+    | "staff"
+    | "soon"
+    | "wished"
+    | "unwished"
+    | "wishfail"
+    | "today"
+    | "outnow"
+    | "news"
+    | "newsoff",
+  themed = false,
+)}
   {@const soon = ["own", "staff", "soon", "wished", "unwished", "wishfail", "today"].includes(state)}
   {@const now = state === "today" ? new Date(2027, 0, 30, 9, 46) : new Date(2027, 0, soon ? 28 : 31)}
-  <GamePageScreen onback={() => {}} game={{ ...game, look: themed ? custom.look : null, released: release, signedIn: true }}
-    {soon} {now} handle="pixelfern" following={state === "news"} updates={state === "news"} reposted={state === "news"}
-    wishlisted={state === "own" || state === "wished" || state === "outnow"} own={state === "own"} staff={state === "staff"}>
+  <GamePageScreen
+    onback={() => {}}
+    game={{ ...game, look: themed ? custom.look : null, released: release, signedIn: true }}
+    {soon}
+    {now}
+    handle="pixelfern"
+    following={state === "news"}
+    updates={state === "news"}
+    reposted={state === "news"}
+    wishlisted={state === "own" || state === "wished" || state === "outnow"}
+    own={state === "own"}
+    staff={state === "staff"}
+  >
     {#snippet feedback()}
       {#if state === "unwished"}<Toast stays kind="undo" message={copy.removed} />
       {:else if state === "wished"}<Toast stays message={copy.wishlist(game.name)} />
@@ -168,8 +279,14 @@
   <PageColours look={themed ? custom.look : null}>
     <div data-themed={themed} style="min-height:100dvh; background:var(--pg-bg)">
       {#await loadPostReport() then PostReport}
-        <PostReport kind={saved ? "answer" : "review"} id="sample" {initial} onclose={() => {}} onlanguage={() => {}}
-          existing={saved ? { reason: "scam", note: null } : undefined}>
+        <PostReport
+          kind={saved ? "answer" : "review"}
+          id="sample"
+          {initial}
+          onclose={() => {}}
+          onlanguage={() => {}}
+          existing={saved ? { reason: "scam", note: null } : undefined}
+        >
           {#snippet what()}<b>Orbit Hop</b>{/snippet}
         </PostReport>
       {/await}
@@ -183,5 +300,20 @@
 <Story asChild name="PostReport thanks Wada">{@render report(true, "thanks")}</Story>
 <Story asChild name="PostReport saved answer Wada">{@render report(true, "rest", true)}</Story>
 <Story asChild name="VersionPick"><VersionPick game={picks} onclose={() => {}} onpick={() => {}} /></Story>
-<Story asChild name="VersionPick picked"><VersionPick game={{ ...picks, age: "age_18" }} picked="uncensored" onclose={() => {}} onpick={() => {}} /></Story>
-<Story asChild name="VersionPick many"><VersionPick game={{ ...picks, versions: Array.from({ length: 20 }, (_, at) => ({ code: "v" + String(at), name: "Version from the year " + String(2000 + at), line: "Thunderstorm".repeat(5) })) }} onclose={() => {}} onpick={() => {}} /></Story>
+<Story asChild name="VersionPick picked">
+  <VersionPick game={{ ...picks, age: "age_18" }} picked="uncensored" onclose={() => {}} onpick={() => {}} />
+</Story>
+<Story asChild name="VersionPick many">
+  <VersionPick
+    game={{
+      ...picks,
+      versions: Array.from({ length: 20 }, (_, at) => ({
+        code: "v" + String(at),
+        name: "Version from the year " + String(2000 + at),
+        line: "Thunderstorm".repeat(5),
+      })),
+    }}
+    onclose={() => {}}
+    onpick={() => {}}
+  />
+</Story>

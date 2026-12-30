@@ -14,7 +14,8 @@ import { dropRemoved, mediaRepository } from "./repository.ts";
 
 type Root = Pick<AppRoot, "files" | "runInBackground">;
 type Store = ReturnType<ReturnType<typeof mediaRepository>["forGame"]>;
-type Item = Awaited<ReturnType<Store["pictures"]>>["public"][number] | Awaited<ReturnType<Store["clips"]>>["public"][number];
+type Item =
+  Awaited<ReturnType<Store["pictures"]>>["public"][number] | Awaited<ReturnType<Store["clips"]>>["public"][number];
 type Receipt = { item: Item; state: string; held: boolean; expires: number };
 const words = inAsked(pickMakerWords);
 const expired = () => new GameError(words.rooms.expired, 409);
@@ -24,7 +25,11 @@ const path = (game: MakerGame, token: string) => "undo/" + game.publicId + "/" +
  * Deletes files and whole folders that a game has no more, and the sizes of each clip with it, as those are served to anyone. What must
  * stay for now is written down first, and the hourly job deletes it (`finishRemovals`).
  */
-export async function deleteRemoved(files: FileStore, names: readonly string[], clock: Pick<Clock, "epochMs"> = systemClock): Promise<void> {
+export async function deleteRemoved(
+  files: FileStore,
+  names: readonly string[],
+  clock: Pick<Clock, "epochMs"> = systemClock,
+): Promise<void> {
   await deleteOrNote(files, names, new Date(clock.epochMs()));
   for (const name of names) if (isClipKey(name)) await deleteLadderOf(files, name);
 }
@@ -34,9 +39,12 @@ export async function finishRemovals(files: FileStore, clock: Pick<Clock, "epoch
   for (const note of await files.list(LATER)) {
     try {
       let stays = false;
-      for (const key of await namedIn(files, note)) if (await dropRemoved(key, files, new Date(clock.epochMs()))) stays = true;
+      for (const key of await namedIn(files, note))
+        if (await dropRemoved(key, files, new Date(clock.epochMs()))) stays = true;
       if (!stays) await files.delete(note);
-    } catch { captureException(new Error("What was taken out of a game isn't deleted yet")); }
+    } catch {
+      captureException(new Error("What was taken out of a game isn't deleted yet"));
+    }
   }
 }
 
@@ -52,7 +60,7 @@ export async function keepForUndo(root: Root, game: MakerGame, item: Item, held:
       await new Promise(resolve => setTimeout(resolve, receipt.expires - clock.epochMs()));
     }
     // Wait for a concurrent restore to commit before deciding which bytes are unused.
-    if (!await mediaRepository().inUse(game.id, item.key)) await deleteRemoved(root.files, [item.key], clock);
+    if (!(await mediaRepository().inUse(game.id, item.key))) await deleteRemoved(root.files, [item.key], clock);
     await root.files.delete(key);
   });
   return { token };
@@ -64,10 +72,16 @@ export async function undoRemoval(root: Root, game: MakerGame, token: string, cl
   const file = await root.files.get(key);
   if (!file) throw expired();
   const { item, state, held, expires }: Receipt = await new Response(file.body).json();
-  const part = "shape" in item ? item.shape === "wide" ? "wide_video" : "upright_video" : "pictures";
+  const part = "shape" in item ? (item.shape === "wide" ? "wide_video" : "upright_video") : "pictures";
   await mediaRepository().edit(game, part, clock, async (store, current) => {
     // Our AI can have found possible harm to a child in it since. Then the Owner has it.
-    if (current.id !== item.gameId || current.state !== state || clock.epochMs() >= expires || await store.wasLocked(item.key)) throw expired();
+    if (
+      current.id !== item.gameId ||
+      current.state !== state ||
+      clock.epochMs() >= expires ||
+      (await store.wasLocked(item.key))
+    )
+      throw expired();
     const rows = "shape" in item ? await store.clips(item.shape) : await store.pictures();
     const items = [...rows.public, ...rows.held];
     if (items.some(row => row.key === item.key)) throw expired();

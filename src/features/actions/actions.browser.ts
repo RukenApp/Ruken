@@ -1,14 +1,8 @@
+import { send } from "../../lib/send.ts";
 import type { Mark, Taste } from "./ports.ts";
 export type { Hidden, Mark, Own, Taste, TasteKind, Direction, Waiting } from "./ports.ts";
 
-type RequestOptions = { method: "PUT" | "POST" | "PATCH" | "DELETE"; id?: string; body?: object };
-
-export function send(path: string, { method, id, body }: RequestOptions, request = fetch) {
-  const headers = new Headers();
-  if (id !== undefined) headers.set("Idempotency-Key", id);
-  if (body !== undefined) headers.set("content-type", "application/json");
-  return request(path, { method, headers, body: JSON.stringify(body) });
-}
+export { send };
 
 const toggle = (path: string, id: string, on: boolean) => send(path, { method: "PUT", id, body: { on } });
 export const mark = (slug: string, kind: Mark, id: string, on: boolean) =>

@@ -9,7 +9,8 @@ import { pickSellingWords } from "../../../lib/words/selling/index.ts";
 
 const JSON_MAX_BYTES = 20_000;
 // Both tables use CUID2. The preview seed supplies stable link and post IDs.
-const itemId = /^(?:[a-z][a-z0-9]{23}|seed-link-(?:link|social|game_elsewhere)|seed-update-(?:waiting|[a-z2-7]{10}-[0-9]+))$/;
+const itemId =
+  /^(?:[a-z][a-z0-9]{23}|seed-link-(?:link|social|game_elsewhere)|seed-update-(?:waiting|[a-z2-7]{10}-[0-9]+))$/;
 
 /** An answer that ends the request from deep inside a helper: `maker` throws a 401 or a 429 as one. */
 export class Answered extends Error {
@@ -21,6 +22,23 @@ export class Answered extends Error {
   }
 }
 
+/** What each part of an address has to look like. A part that isn't here can be anything, and its own endpoint looks at it. */
+const SHAPES: Record<string, (value: string, all: Partial<Record<string, string>>) => boolean> = {
+  game: value => !slugProblem(value),
+  slug: value => !slugProblem(value),
+  shape: value => value === "upright" || value === "wide",
+  part: value => ["age", "upright", "wide"].includes(value),
+  n: (value, { shape }) => (shape ? /^[0-4]$/ : /^[0-9]$/).test(value),
+  handle: validHandle,
+  review: value => !!match(value),
+  thread: value => !!match(value),
+  message: value => !!match(value),
+  talk: value => !!match(value),
+  id: value => itemId.test(value),
+};
+const fits = (name: string, value: string, all: Partial<Record<string, string>>) =>
+  !Object.hasOwn(SHAPES, name) || SHAPES[name]!(value, all);
+
 /**
  * Wraps an endpoint so an `Answered` thrown from inside it (a 401 from `maker`, a 429) is the answer, and anything else that
  * goes wrong is a plain-words 500 that carries no detail: never a request header, never the key.
@@ -30,18 +48,10 @@ export function api<Event extends RequestEvent>(handler: (event: Event) => Promi
     let response: Response;
     try {
       // Reject malformed path parameters before even looking up a computer key.
-      const { game, slug, shape, n, part, handle, id, review, talk, thread, message, code } = event.params;
-      if ((game !== undefined && slugProblem(game)) ||
-          (slug !== undefined && slugProblem(slug)) ||
-          (shape !== undefined && shape !== "upright" && shape !== "wide") ||
-          (part !== undefined && !["age", "upright", "wide"].includes(part)) ||
-          (n !== undefined && !(shape ? /^[0-4]$/ : /^[0-9]$/).test(n)) ||
-          (handle !== undefined && !validHandle(handle)) ||
-          (review !== undefined && !match(review)) ||
-          (thread !== undefined && !match(thread)) ||
-          (message !== undefined && !match(message)) ||
-          (talk !== undefined && !match(talk)) ||
-          (id !== undefined && !itemId.test(id)))
+      const { code } = event.params;
+      if (
+        !Object.entries(event.params).every(([name, value]) => value === undefined || fits(name, value, event.params))
+      )
         throw new GameError("We can't find that game.", 404);
       if (code !== undefined && !isCode(code)) throw new GameError(pickSellingWords("en").wrong.code, 404);
       response = await handler(event);
@@ -71,35 +81,55 @@ export function gameProblem(error: GameError, detail: object = {}) {
 }
 
 export async function countUpload({ service, userId }: Awaited<ReturnType<typeof maker>>) {
-  if (!await service.uploadAllowed(userId)) throw new Answered(problem(429, "Wait a minute and try again."));
+  if (!(await service.uploadAllowed(userId))) throw new Answered(problem(429, "Wait a minute and try again."));
 }
 
 export async function maker(event: RequestEvent) {
   const service = accountsOf(event.locals.root);
   const caller = await service.readKey(event.request.headers.get("authorization"));
   if (!caller) throw new Answered(problem(401, COMPUTER_WORDS.signInAgain));
-  if (!await service.allowed(caller.userId)) {
+  if (!(await service.allowed(caller.userId))) {
     const response = problem(429, "Wait a minute and try again.");
     response.headers.set("retry-after", "60");
     throw new Answered(response);
   }
   // Commands with no input still send an empty JSON object. Bound those bodies too.
   const { request, url } = event;
-  if (request.body && (request.method === "DELETE" || url.pathname === "/api/v1/agreement" ||
-      url.pathname === "/api/v1/page" && request.method === "PUT" ||
-      /^\/api\/v1\/games\/[^/]+\/(send|picks\/[^/]+\/send|new-version|take-off|put-back|zip\/[^/]+)$/.test(url.pathname)))
+  if (
+    request.body &&
+    (request.method === "DELETE" ||
+      url.pathname === "/api/v1/agreement" ||
+      (url.pathname === "/api/v1/page" && request.method === "PUT") ||
+      /^\/api\/v1\/games\/[^/]+\/(send|picks\/[^/]+\/send|new-version|take-off|put-back|zip\/[^/]+)$/.test(
+        url.pathname,
+      ))
+  )
     checkedLength(request, JSON_MAX_BYTES, () => "That answer is too long.");
   // At the addresses for games and pages they act for a studio, as on the site: the one that made the game, or the one they work in now.
-  const all = await teamsOf(caller.userId, service.clock), { cli } = pickStudiosWords("en"), { scope } = caller, own = scope?.makerId === caller.userId;
+  const all = await teamsOf(caller.userId, service.clock),
+    { cli } = pickStudiosWords("en"),
+    { scope } = caller,
+    own = scope?.makerId === caller.userId;
   // A key with a role acts for one maker alone, and never does more there than its person may now.
-  const teams = scope ? historyOpen(event.locals.root) ? scopedTeams(all, { id: caller.userId, name: "", handle: null }, scope) : [] : all;
+  const teams = scope
+    ? historyOpen(event.locals.root)
+      ? scopedTeams(all, { id: caller.userId, name: "", handle: null }, scope)
+      : []
+    : all;
   const at = { route: event.route?.id ?? "", method: request.method, slug: event.params.game };
   const team = await actingAt(teams, at);
-  if (team === "refused") throw new Answered(problem(403, teams.some(one => one.role === "edit") ? cli.ownerOnly : cli.numbersOnly));
+  if (team === "refused")
+    throw new Answered(problem(403, teams.some(one => one.role === "edit") ? cli.ownerOnly : cli.numbersOnly));
   // What a role doesn't reach isn't done as its person instead, which is how it goes without one.
   if (scope && !team && !keyMay(at, teams[0], own)) throw new Answered(problem(403, pickHelperWords("en").cli.no));
-  return { service, ...caller, userId: team?.id ?? caller.userId, personId: caller.userId, hand: handOf(caller.userId, team, scope?.name),
-    /** The studios they may act for with this key. */ teams: teams.filter(one => one.id !== caller.userId) };
+  return {
+    service,
+    ...caller,
+    userId: team?.id ?? caller.userId,
+    personId: caller.userId,
+    hand: handOf(caller.userId, team, scope?.name),
+    /** The studios they may act for with this key. */ teams: teams.filter(one => one.id !== caller.userId),
+  };
 }
 
 export async function upload(event: RequestEvent, caller: Awaited<ReturnType<typeof maker>>, limit: number) {
@@ -112,9 +142,7 @@ export async function readJson(request: Request): Promise<Record<string, unknown
   const bytes = await uploadBytes(request, JSON_MAX_BYTES, () => "That answer is too long.");
   try {
     const body: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
-    return typeof body === "object" && body !== null && !Array.isArray(body)
-      ? (body as Record<string, unknown>)
-      : null;
+    return typeof body === "object" && body !== null && !Array.isArray(body) ? (body as Record<string, unknown>) : null;
   } catch {
     return null;
   }

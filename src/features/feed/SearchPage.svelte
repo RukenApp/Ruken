@@ -11,7 +11,18 @@
   import { getWords } from "../../lib/ui/words.ts";
   import type { Found } from "./ports.ts";
 
-  let { query, found, longest, looking = false, signIn, madeGames, follows, onperson, onback, onsearch }: {
+  let {
+    query,
+    found,
+    longest,
+    looking = false,
+    signIn,
+    madeGames,
+    follows,
+    onperson,
+    onback,
+    onsearch,
+  }: {
     query: string;
     found: Found | null;
     longest: number;
@@ -38,8 +49,17 @@
   let revision = 0;
   let inflight = 0;
   const wanted = $derived(typed.trim());
-  const now = $derived(!wanted ? "blank" : pending || looking ? "looking" :
-    failed || query !== wanted || !found ? "failed" : found.games.length || found.makers.length || found.members.length ? "results" : "nothing");
+  const now = $derived(
+    !wanted
+      ? "blank"
+      : pending || looking
+        ? "looking"
+        : failed || query !== wanted || !found
+          ? "failed"
+          : found.games.length || found.makers.length || found.members.length
+            ? "results"
+            : "nothing",
+  );
 
   $effect(() => {
     const incoming = query;
@@ -76,16 +96,33 @@
     else timer = setTimeout(() => void run(), 250);
   }
 
-  onMount(() => { if (onsearch) form.querySelector("input")?.focus(); });
+  onMount(() => {
+    if (onsearch) form.querySelector("input")?.focus();
+  });
   onDestroy(() => clearTimeout(timer));
 </script>
 
 <section aria-label={words.common.search} data-state={now}>
   <div class="bar">
     {#if onback}<IconButton icon="back" data-pad-back="" label={words.common.back} onclick={onback} />{/if}
-    <form bind:this={form} role="search" method="get" action="/search"
-      onsubmit={(event) => { event.preventDefault(); request(typed, true); }}>
-      <SearchField name="q" maxlength={longest} label={copy.label} placeholder={copy.placeholder} value={typed} oninput={request} />
+    <form
+      bind:this={form}
+      role="search"
+      method="get"
+      action="/search"
+      onsubmit={event => {
+        event.preventDefault();
+        request(typed, true);
+      }}
+    >
+      <SearchField
+        name="q"
+        maxlength={longest}
+        label={copy.label}
+        placeholder={copy.placeholder}
+        value={typed}
+        oninput={request}
+      />
     </form>
     <GamepadHelpButton />
   </div>
@@ -96,7 +133,14 @@
       <div class="looking"><Spinner />{words.field.looking}</div>
     {:else if now === "failed"}
       <div role="alert">
-        <EmptyState page icon="close" title={copy.failed} line={copy.failedLine} action={words.common.tryAgain} onaction={() => request(typed, true)} />
+        <EmptyState
+          page
+          icon="close"
+          title={copy.failed}
+          line={copy.failedLine}
+          action={words.common.tryAgain}
+          onaction={() => request(typed, true)}
+        />
       </div>
     {:else if now === "nothing"}
       <div data-members={found?.memberState}>
@@ -123,9 +167,15 @@
               <h2>{copy.makers}</h2>
               {#each found.makers as maker (maker.handle)}
                 {@const follow = follows?.get(maker.handle)}
-                <PersonRow name={maker.name} address={madeGames?.(maker.games) ?? "@" + maker.handle} face={maker.photo ?? undefined}
-                  onclick={() => onperson?.(maker.handle)} following={follow?.on ?? maker.following}
-                  state={follow?.phase} onfollow={follow?.tap} />
+                <PersonRow
+                  name={maker.name}
+                  address={madeGames?.(maker.games) ?? "@" + maker.handle}
+                  face={maker.photo ?? undefined}
+                  onclick={() => onperson?.(maker.handle)}
+                  following={follow?.on ?? maker.following}
+                  state={follow?.phase}
+                  onfollow={follow?.tap}
+                />
               {/each}
             </div>
           {/if}
@@ -136,9 +186,16 @@
               <h2>{copy.members}</h2>
               {#each found.members as member (member.handle)}
                 {@const follow = follows?.get(member.handle)}
-                <PersonRow name={member.name} address={"@" + member.handle} face={member.photo ?? undefined}
-                  initial onclick={() => onperson?.(member.handle)} following={follow?.on ?? member.following}
-                  state={follow?.phase} onfollow={follow?.tap} />
+                <PersonRow
+                  name={member.name}
+                  address={"@" + member.handle}
+                  face={member.photo ?? undefined}
+                  initial
+                  onclick={() => onperson?.(member.handle)}
+                  following={follow?.on ?? member.following}
+                  state={follow?.phase}
+                  onfollow={follow?.tap}
+                />
               {/each}
             {/if}
           </div>
@@ -149,45 +206,162 @@
 </section>
 
 <style>
-  section { display: flex; flex-direction: column; width: min(var(--search-width), 100%); margin: 0 auto; height: 100dvh; padding: calc(var(--feed-top) + var(--window-top)) var(--feed-edge) 0; }
-  .bar :global(.clear) { background: var(--wash); border-radius: var(--radius-box); }
-  .bar { position: sticky; top: var(--window-top); display: flex; align-items: center; gap: var(--space-3); background: var(--felt); }
-  form { flex: 1; min-width: 0; }
+  section {
+    display: flex;
+    flex-direction: column;
+    width: min(var(--search-width), 100%);
+    margin: 0 auto;
+    height: 100dvh;
+    padding: calc(var(--feed-top) + var(--window-top)) var(--feed-edge) 0;
+  }
+  .bar :global(.clear) {
+    background: var(--wash);
+    border-radius: var(--radius-box);
+  }
+  .bar {
+    position: sticky;
+    top: var(--window-top);
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    background: var(--felt);
+  }
+  form {
+    flex: 1;
+    min-width: 0;
+  }
   /* The room at its sides is for a focus ring; what is in it lines up with the box above. */
-  .body { overflow-y: auto; margin: 0 calc(-1 * var(--space-3)); padding: var(--space-3); flex: 1; }
-  .body:not(:has(.groups)), .looking { display: grid; place-items: start center; align-content: start; gap: var(--space-3); }
-  .body:not(:has(.groups)) { padding-top: 10vh; }
-  .body :global(.empty) { gap: var(--space-4); padding-block: 0; }
-  .body :global(.mark) { background: var(--felt-raised); corner-shape: var(--corner-round); color: var(--pay-light); }
-  .body :global(.empty h1) { font-size: var(--search-title); text-wrap: balance; }
-  .body :global(.empty p) { color: var(--chalk); }
-  .body :global(.empty .button) { min-width: var(--search-again); min-height: var(--play-action); font-size: var(--play-action-text); }
-  .people { display: grid; gap: var(--space-4); grid-template-columns: minmax(0, 1fr); }
+  .body {
+    overflow-y: auto;
+    margin: 0 calc(-1 * var(--space-3));
+    padding: var(--space-3);
+    flex: 1;
+  }
+  .body:not(:has(.groups)),
+  .looking {
+    display: grid;
+    place-items: start center;
+    align-content: start;
+    gap: var(--space-3);
+  }
+  .body:not(:has(.groups)) {
+    padding-top: 10vh;
+  }
+  .body :global(.empty) {
+    gap: var(--space-4);
+    padding-block: 0;
+  }
+  .body :global(.mark) {
+    background: var(--felt-raised);
+    corner-shape: var(--corner-round);
+    color: var(--pay-light);
+  }
+  .body :global(.empty h1) {
+    font-size: var(--search-title);
+    text-wrap: balance;
+  }
+  .body :global(.empty p) {
+    color: var(--chalk);
+  }
+  .body :global(.empty .button) {
+    min-width: var(--search-again);
+    min-height: var(--play-action);
+    font-size: var(--play-action-text);
+  }
+  .people {
+    display: grid;
+    gap: var(--space-4);
+    grid-template-columns: minmax(0, 1fr);
+  }
   /* Each person on a card of their own, with Follow beside the name unless a word of it would have to break. */
-  .people :global(.person) { padding: var(--space-2) var(--space-3); border: 0; border-radius: var(--radius-tile); background: var(--felt-raised); }
-  .people :global(.person + .person) { margin-top: var(--space-2); }
-  .people :global(.who) { flex: 1 1 min-content; }
-  .people :global(.words) { display: flex; flex: 1; flex-direction: column; }
-  .people :global(.words b), .people :global(.words span) { overflow-wrap: break-word; }
-  .people :global(.follow) { flex: none; padding-inline: var(--space-3); background: var(--pay); box-shadow: none; }
-  .people :global(.follow.on) { background: var(--felt); }
-  .people:not(:has(h2, p)), .people > div:empty { display: none; }
-  p { color: var(--sage); text-align: center; }
-  .groups, .games { display: grid; gap: var(--space-4); align-items: start; }
-  .groups { grid-template-columns: minmax(0, 1fr); }
-  .groups > div { min-width: 0; }
-  .games { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); }
+  .people :global(.person) {
+    padding: var(--space-2) var(--space-3);
+    border: 0;
+    border-radius: var(--radius-tile);
+    background: var(--felt-raised);
+  }
+  .people :global(.person + .person) {
+    margin-top: var(--space-2);
+  }
+  .people :global(.who) {
+    flex: 1 1 min-content;
+  }
+  .people :global(.words) {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+  }
+  .people :global(.words b),
+  .people :global(.words span) {
+    overflow-wrap: break-word;
+  }
+  .people :global(.follow) {
+    flex: none;
+    padding-inline: var(--space-3);
+    background: var(--pay);
+    box-shadow: none;
+  }
+  .people :global(.follow.on) {
+    background: var(--felt);
+  }
+  .people:not(:has(h2, p)),
+  .people > div:empty {
+    display: none;
+  }
+  p {
+    color: var(--sage);
+    text-align: center;
+  }
+  .groups,
+  .games {
+    display: grid;
+    gap: var(--space-4);
+    align-items: start;
+  }
+  .groups {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .groups > div {
+    min-width: 0;
+  }
+  .games {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-3);
+  }
   @media (max-width: 37.5rem) and (orientation: portrait) {
-    .people :global(.follow .icon) { display: none; }
-    .games { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .people :global(.follow .icon) {
+      display: none;
+    }
+    .games {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
   }
   @media (max-height: 31.25rem) and (orientation: landscape) {
-    .body:not(:has(.groups)) { padding-top: var(--space-3); }
-    .body :global(.empty) { gap: var(--space-2); }
-    .body :global(.mark) { width: var(--target); height: var(--target); }
-    .body :global(.mark .icon) { width: var(--icon); height: var(--icon); }
-    .people :global(.person) { min-height: var(--target); padding-block: var(--space-1); }
-    .groups:has(> div + .people h2, > div + .people p) { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
+    .body:not(:has(.groups)) {
+      padding-top: var(--space-3);
+    }
+    .body :global(.empty) {
+      gap: var(--space-2);
+    }
+    .body :global(.mark) {
+      width: var(--target);
+      height: var(--target);
+    }
+    .body :global(.mark .icon) {
+      width: var(--icon);
+      height: var(--icon);
+    }
+    .people :global(.person) {
+      min-height: var(--target);
+      padding-block: var(--space-1);
+    }
+    .groups:has(> div + .people h2, > div + .people p) {
+      grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+    }
   }
-  h2 { color: var(--sage); margin: 0 0 var(--space-3); font: var(--weight-strong) var(--text-md) / var(--line-tight) var(--font-text); }
+  h2 {
+    color: var(--sage);
+    margin: 0 0 var(--space-3);
+    font: var(--weight-strong) var(--text-md) / var(--line-tight) var(--font-text);
+  }
 </style>

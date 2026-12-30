@@ -27,15 +27,19 @@ async function release({ db, id, cleanup }: Awaited<ReturnType<typeof settingsFi
 
 test("a member cancels and joins again", async ({ page, baseURL }, info) => {
   const person = await settingsFixture(page, info, "347");
-  const { db, id } = person, where = { userId: id };
+  const { db, id } = person,
+    where = { userId: id };
   async function pressWithKeys(name: string) {
     const control = button(page, name);
-    for (let i = 0; i < 12 && !await control.evaluate(el => el === document.activeElement); i++) await page.keyboard.press(tabKey(page));
+    for (let i = 0; i < 12 && !(await control.evaluate(el => el === document.activeElement)); i++)
+      await page.keyboard.press(tabKey(page));
     await expect(control).toBeFocused();
     await page.keyboard.press("Enter");
   }
   try {
-    expect((await page.request.post("/api/membership/checkout", { headers: { origin: baseURL! }, data: {} })).status()).toBe(200);
+    expect(
+      (await page.request.post("/api/membership/checkout", { headers: { origin: baseURL! }, data: {} })).status(),
+    ).toBe(200);
     await page.route("**/api/membership/cancel", route => route.fulfill({ status: 503 }), { times: 1 });
     await openApp(page, "/settings");
     await page.getByRole("dialog").getByRole("button", { name: w.title }).filter({ hasText: w.now }).click();
@@ -72,19 +76,39 @@ test("a member cancels and joins again", async ({ page, baseURL }, info) => {
 
 test("a paid member keeps their membership", async ({ page }, info) => {
   const person = await settingsFixture(page, info, "348");
-  const { db, id } = person, where = { userId: id };
-  const now = new Date(), until = new Date(+now + 20 * 86400000);
+  const { db, id } = person,
+    where = { userId: id };
+  const now = new Date(),
+    until = new Date(+now + 20 * 86400000);
   try {
-    await db.premiumMembership.create({ data: {
-      userId: id, provider: "fake", providerSubscriptionId: id, plan: "monthly", state: "active", currentPeriodEnd: until,
-    } });
-    await db.membershipCharge.create({ data: {
-      userId: id, provider: "fake", providerPaymentId: id, cents: 999, periodStart: now, periodEnd: until, paidAt: now,
-    } });
+    await db.premiumMembership.create({
+      data: {
+        userId: id,
+        provider: "fake",
+        providerSubscriptionId: id,
+        plan: "monthly",
+        state: "active",
+        currentPeriodEnd: until,
+      },
+    });
+    await db.membershipCharge.create({
+      data: {
+        userId: id,
+        provider: "fake",
+        providerPaymentId: id,
+        cents: 999,
+        periodStart: now,
+        periodEnd: until,
+        paidAt: now,
+      },
+    });
     await plugInPad(page);
     await openApp(page, "/settings/membership");
     await shows(page, "paid");
-    const day = await page.evaluate(at => new Intl.DateTimeFormat("en", { dateStyle: "long" }).format(new Date(at)), until.toISOString());
+    const day = await page.evaluate(
+      at => new Intl.DateTimeFormat("en", { dateStyle: "long" }).format(new Date(at)),
+      until.toISOString(),
+    );
     await expect(screen(page)).toContainText(w.paid("$9.99"));
     await expect(screen(page)).toContainText(w.next(day));
 
@@ -102,12 +126,20 @@ test("a paid member keeps their membership", async ({ page }, info) => {
     await shows(page, "canceling");
     await expect(page.getByRole("status")).toBeFocused();
     await expect(screen(page)).toContainText(w.until(day));
-    expect(await db.premiumMembership.findUnique({ where })).toMatchObject({ state: "canceling", currentPeriodEnd: until, cancelAt: until });
+    expect(await db.premiumMembership.findUnique({ where })).toMatchObject({
+      state: "canceling",
+      currentPeriodEnd: until,
+      cancelAt: until,
+    });
 
     await walkTo(page, button(page, w.cancel.keep));
     await pressPad(page, PAD.a);
     await shows(page, "paid");
-    expect(await db.premiumMembership.findUnique({ where })).toMatchObject({ state: "active", currentPeriodEnd: until, cancelAt: null });
+    expect(await db.premiumMembership.findUnique({ where })).toMatchObject({
+      state: "active",
+      currentPeriodEnd: until,
+      cancelAt: null,
+    });
     expect(await db.membershipCharge.count({ where })).toBe(1);
   } finally {
     await release(person);
@@ -116,19 +148,51 @@ test("a paid member keeps their membership", async ({ page }, info) => {
 
 test("a membership payment is refunded and extras stay", async ({ page }, info) => {
   const person = await settingsFixture(page, info, "349");
-  const { db, id } = person, where = { userId: id };
-  const now = new Date(), until = new Date(+now + 20 * 86400000), price = "$9.99";
+  const { db, id } = person,
+    where = { userId: id };
+  const now = new Date(),
+    until = new Date(+now + 20 * 86400000),
+    price = "$9.99";
   try {
-    await db.premiumMembership.create({ data: {
-      userId: id, provider: "fake", providerSubscriptionId: id, plan: "monthly", state: "active", currentPeriodEnd: until,
-    } });
-    await db.membershipCharge.create({ data: {
-      userId: id, provider: "fake", providerPaymentId: id, cents: 999, periodStart: now, periodEnd: until, paidAt: now,
-    } });
-    const extra = await db.gameExtra.findFirstOrThrow({ where: { code: "frog-island" }, include: { game: { select: { makerUserId: true } } } });
+    await db.premiumMembership.create({
+      data: {
+        userId: id,
+        provider: "fake",
+        providerSubscriptionId: id,
+        plan: "monthly",
+        state: "active",
+        currentPeriodEnd: until,
+      },
+    });
+    await db.membershipCharge.create({
+      data: {
+        userId: id,
+        provider: "fake",
+        providerPaymentId: id,
+        cents: 999,
+        periodStart: now,
+        periodEnd: until,
+        paidAt: now,
+      },
+    });
+    const extra = await db.gameExtra.findFirstOrThrow({
+      where: { code: "frog-island" },
+      include: { game: { select: { makerUserId: true } } },
+    });
     const sold = { userId: id, extraId: extra.id, provider: "fake", priceCents: extra.priceCents };
-    const { id: checkoutId } = await db.extraCheckout.create({ data: { ...sold, extraVersion: extra.version, providerSessionId: id, state: "paid", openedAt: now, paidAt: now } });
-    await db.extraPurchase.create({ data: { ...sold, checkoutId, gameId: extra.gameId, makerUserId: extra.game.makerUserId, providerPaymentId: id, boughtAt: now } });
+    const { id: checkoutId } = await db.extraCheckout.create({
+      data: { ...sold, extraVersion: extra.version, providerSessionId: id, state: "paid", openedAt: now, paidAt: now },
+    });
+    await db.extraPurchase.create({
+      data: {
+        ...sold,
+        checkoutId,
+        gameId: extra.gameId,
+        makerUserId: extra.game.makerUserId,
+        providerPaymentId: id,
+        boughtAt: now,
+      },
+    });
 
     await plugInPad(page);
     await openApp(page, "/settings/membership");
@@ -145,7 +209,14 @@ test("a membership payment is refunded and extras stay", async ({ page }, info) 
     expect(await db.membershipRefundIntent.count({ where: { charge: where } })).toBe(0);
 
     // The money goes back and the answer is lost: trying again says so, and it is still one refund.
-    await page.route("**/api/membership/refund", async route => { await route.fetch(); await route.abort(); }, { times: 1 });
+    await page.route(
+      "**/api/membership/refund",
+      async route => {
+        await route.fetch();
+        await route.abort();
+      },
+      { times: 1 },
+    );
     await pressPad(page, PAD.a);
     await waitForState(screen(page), "asking-refund");
     await walkTo(page, button(page, w.refund.yes(price)));

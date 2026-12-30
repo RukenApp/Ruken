@@ -6,7 +6,8 @@ import { pickMakerWords } from "../../../src/lib/words/maker/index.ts";
 
 it("reserves every fixed address beside a game", () => {
   for (const folder of readdirSync("src/routes/make", { withFileTypes: true })) {
-    if (folder.isDirectory() && !folder.name.startsWith("[")) expect(RESERVED_GAME_SLUGS.has(folder.name), folder.name).toBe(true);
+    if (folder.isDirectory() && !folder.name.startsWith("["))
+      expect(RESERVED_GAME_SLUGS.has(folder.name), folder.name).toBe(true);
   }
   for (const question of QUESTIONS) expect(match(question)).toBe(true);
   expect(match("agreement")).toBe(false);

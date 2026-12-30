@@ -8,21 +8,51 @@ import type { IconName } from "../../lib/ui/icons.ts";
 import { together } from "../../lib/words/together.ts";
 
 export type InboxFilter = "everything" | "answers" | "games";
-const kinds = ["help_answer", "ruken_answer", "talk_shared", "talk_reply", "review_answer", "review_liked", "talk_liked", "follower",
-  "playtest", "wishlist_out", "game_update", "parent_answer", "report_outcome", "moderation", "refund", "care", "creator", "studio_invite", "studio_owner"] as const;
-export type NoticeKind = typeof kinds[number];
+const kinds = [
+  "help_answer",
+  "ruken_answer",
+  "talk_shared",
+  "talk_reply",
+  "review_answer",
+  "review_liked",
+  "talk_liked",
+  "follower",
+  "playtest",
+  "wishlist_out",
+  "game_update",
+  "parent_answer",
+  "report_outcome",
+  "moderation",
+  "refund",
+  "care",
+  "creator",
+  "studio_invite",
+  "studio_owner",
+] as const;
+export type NoticeKind = (typeof kinds)[number];
 /** What Ruken decided about them, by the database's own names. The Studio inbox shows the rest. */
 type Told = keyof InboxWordsShape["told"];
 
 // Good news or not, and where each leads: the person's page, where they can see why and change it, or nowhere.
-const page = "/make/page", links = "/make/page/links";
+const page = "/make/page",
+  links = "/make/page/links";
 const told: Record<Told, [icon: IconName, href: string | null]> = {
-  page_report_left_up: ["flag", null], page_report_taken_down: ["flag", null],
-  page_taken_down: ["info", page], page_back: ["check", page],
-  picture_refused: ["info", page], picture_back: ["check", page], link_refused: ["info", links], link_back: ["check", links],
-  post_hidden: ["info", null], post_back: ["check", null], message_taken_down: ["info", null],
-  strike: ["info", null], hold: ["info", null], hold_lifted: ["check", null],
-  appeal_changed: ["check", null], appeal_kept: ["info", null],
+  page_report_left_up: ["flag", null],
+  page_report_taken_down: ["flag", null],
+  page_taken_down: ["info", page],
+  page_back: ["check", page],
+  picture_refused: ["info", page],
+  picture_back: ["check", page],
+  link_refused: ["info", links],
+  link_back: ["check", links],
+  post_hidden: ["info", null],
+  post_back: ["check", null],
+  message_taken_down: ["info", null],
+  strike: ["info", null],
+  hold: ["info", null],
+  hold_lifted: ["check", null],
+  appeal_changed: ["check", null],
+  appeal_kept: ["info", null],
 };
 
 export interface InboxRow {
@@ -67,12 +97,20 @@ export interface InboxRow {
 export type Cursor = Pick<InboxRow, "at" | "key">;
 
 export function isoDate(value: unknown): value is string {
-  return typeof value === "string" && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(value)
-    && !value.startsWith("0000") && Number.isFinite(Date.parse(value)) && new Date(value).toISOString() === value;
+  return (
+    typeof value === "string" &&
+    /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(value) &&
+    !value.startsWith("0000") &&
+    Number.isFinite(Date.parse(value)) &&
+    new Date(value).toISOString() === value
+  );
 }
 
 export function encodeCursor({ at, key }: Cursor) {
-  return btoa(at + "|" + key).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
+  return btoa(at + "|" + key)
+    .replaceAll("+", "-")
+    .replaceAll("/", "_")
+    .replace(/=+$/, "");
 }
 
 export function decodeCursor(value: string): Cursor | null {
@@ -99,69 +137,238 @@ const said = (reasons: { other: string }, reason: string) =>
 
 /** Why, in the very words the person's own page says it in, where it says it. */
 function whyOf(about: Told, reason: string, w: InboxWordsShape, { takenDown, checks }: ProfileWords) {
-  return w.why(said(about === "page_taken_down" ? takenDown.reasons : about === "picture_refused" ? checks.pictureReasons
-    : about === "link_refused" ? checks.linkReasons : w.whys, reason));
+  return w.why(
+    said(
+      about === "page_taken_down"
+        ? takenDown.reasons
+        : about === "picture_refused"
+          ? checks.pictureReasons
+          : about === "link_refused"
+            ? checks.linkReasons
+            : w.whys,
+      reason,
+    ),
+  );
 }
 
-export function notice(row: InboxRow, asOf: string, w: InboxWordsShape, own: ProfileWords, ago: (ms: number) => string) {
-  const { extra, n, href } = row;
-  const game = row.game ?? "", name = row.name ?? "";
-  const base = "/g/" + row.slug;
-  const talk = base + "/talks/" + row.targetId;
-  const time = ago(Date.parse(asOf) - Date.parse(row.at));
-  function item(title: string, line: string | undefined, link: string | null, icon?: IconName, quote?: string, strike?: string, care?: string[], help?: ReturnType<typeof helpIn>) {
-    return { title, line, href: link, icon, quote, time, name, strike, care, help,
-      photo: row.photoKey ? "/media/" + row.photoKey : undefined };
-  }
-  switch (row.kind) {
-    case "help_answer": return item(w.helpAnswer(name), game, "/inbox/help/" + row.targetId, undefined, extra.quote);
-    case "ruken_answer": {
-      const chat = pickHelpChatWords(w.locale);
-      return item(chat.answered(extra.by ?? null), chat.title, "/inbox/ruken/" + row.targetId, "chat", extra.quote);
-    }
-    case "talk_shared": return item(w.shared(name), w.talk(game, extra.title!), talk);
-    case "talk_reply": return item(w.talkReply(name), w.talk(game, extra.title!), talk, undefined, extra.quote);
-    case "review_answer": return item(w.reviewAnswer(name), w.review(game, extra.stars!), base + "/reviews", undefined, extra.quote);
-    case "review_liked": return item(w.likedReview(name, n), game, base + "/reviews", "heart");
-    case "talk_liked": return item((extra.reply ? w.likedAnswer : w.likedTalk)(name, n), w.talk(game, extra.title!), talk, "heart");
-    case "follower": return item(w.follower(name), href ? w.page(href.slice(2)) : undefined, href);
-    case "playtest": return item(w.playtest(game), extra.via === "ask" ? w.accepted(name) : w.invited(name), base, "pad");
-    case "wishlist_out": return item(w.out(game), w.wished, base, "games");
-    case "game_update": return item(w.update(game), extra.title, base + "/updates", "games");
-    case "report_outcome": return item(w.report, w.outcomes[extra.kind!][extra.outcome!], null, "flag");
-    case "refund": return item(w.refund(new Intl.NumberFormat(w.locale, { style: "currency", currency: "USD" }).format(extra.cents! / 100)),
-      w.refundLine, "/settings/membership", "coin");
-    case "moderation": {
-      const about = extra.told!;
-      // One this page has no words for yet says so plainly, and leaves the rest of the inbox alone.
-      if (!Object.hasOwn(told, about)) return item(w.toldOther, undefined, null, "info");
-      const [icon, link] = told[about], { studio } = extra, { notice: of } = pickStudiosWords(w.locale);
-      const team = studio && { hold: of.held(studio), hold_lifted: of.back(studio), strike: of.warned(studio) }[about as string], more = w.toldMore[about as keyof typeof w.toldMore];
-      return item((team || (extra.banner ? w.toldBanner[about as keyof typeof w.toldBanner] : undefined)) ?? w.told[about],
-        together(!team && studio && pickWords(w.locale).common.sentence(studio), about === "appeal_changed" ? extra.reason && w.pickAgain : extra.reason && whyOf(about, extra.reason, w, own), more) || undefined, !studio ? link : link ? link + "?as=" + row.targetId! : about === "hold" || about === "hold_lifted" || about.startsWith("appeal") ? "/studio/team/" + row.targetId! : null, icon, undefined, extra.strike);
-    }
-    case "creator": {
-      const { notice, broke, why } = pickCreatorsWords(w.locale);
-      const event = extra.event, reason = extra.reason;
-      if (!event || !Object.hasOwn(notice, event)) return item(w.toldOther, undefined, null, "info");
-      if (typeof notice[event] !== "string") return item(w.toldOther, undefined, null, "info");
-      if (event === "streams_on" || event === "streams_stopped")
-        return item(notice[event], undefined, "/studio/creator/streams", event === "streams_on" ? "check" : "info");
-      let line: string | undefined;
-      if (event === "failed" && reason && Object.hasOwn(broke, reason)) line = broke[reason as keyof typeof broke];
-      if (event === "sent_back" || event === "taken_down")
-        line = reason && Object.hasOwn(why, reason) ? why[reason as keyof typeof why].what : why.other.what;
-      return item(notice[event], game ? notice.of(game) : undefined, row.targetId ? "/studio/creator/clip/" + row.targetId : null,
-        event === "shown" ? "check" : "info", line);
-    }
-    case "care": return item(w.care.title, undefined, null, "heart", undefined, undefined, careLines(w, extra.country ?? null), helpIn(w, extra.country ?? null));
-    case "studio_invite": case "studio_owner": {
-      const { notice: said } = pickStudiosWords(w.locale), studio = extra.studio ?? "";
-      return row.kind === "studio_invite" ? item(said.asked(name, studio), said.askedLine, "/studio/join/" + row.targetId)
-        : item(said.handed(studio), said.handedLine, "/studio/team/" + row.targetId, "check");
-    }
-    case "parent_answer": return extra.answer === "yes"
-      ? item(w.parentAgreed, w.learns, "/me/feed", "check")
-      : item(w.parentDeclined, w.same, "/me/feed", "bell");
-  }
+/** A notice as its row in the inbox says it. */
+interface Item {
+  title: string;
+  line?: string;
+  href: string | null;
+  icon?: IconName;
+  quote?: string;
+  /** The strike it is about, to ask us to look again. */
+  strike?: string;
+  care?: string[];
+  help?: ReturnType<typeof helpIn>;
+}
+/** What the words of a notice are made with. `base` is the game's page and `talk` the talk on it. */
+interface About {
+  row: InboxRow;
+  extra: InboxRow["extra"];
+  w: InboxWordsShape;
+  own: ProfileWords;
+  game: string;
+  name: string;
+  base: string;
+  talk: string;
+}
+
+/** What each kind of notice says, and where it goes. */
+const SAYS: Record<NoticeKind, (about: About) => Item> = {
+  help_answer: ({ w, name, game, row, extra }) => ({
+    title: w.helpAnswer(name),
+    line: game,
+    href: "/inbox/help/" + row.targetId,
+    quote: extra.quote,
+  }),
+  ruken_answer({ w, row, extra }) {
+    const chat = pickHelpChatWords(w.locale);
+    return {
+      title: chat.answered(extra.by ?? null),
+      line: chat.title,
+      href: "/inbox/ruken/" + row.targetId,
+      icon: "chat",
+      quote: extra.quote,
+    };
+  },
+  talk_shared: ({ w, name, game, extra, talk }) => ({
+    title: w.shared(name),
+    line: w.talk(game, extra.title!),
+    href: talk,
+  }),
+  talk_reply: ({ w, name, game, extra, talk }) => ({
+    title: w.talkReply(name),
+    line: w.talk(game, extra.title!),
+    href: talk,
+    quote: extra.quote,
+  }),
+  review_answer: ({ w, name, game, extra, base }) => ({
+    title: w.reviewAnswer(name),
+    line: w.review(game, extra.stars!),
+    href: base + "/reviews",
+    quote: extra.quote,
+  }),
+  review_liked: ({ w, name, row, game, base }) => ({
+    title: w.likedReview(name, row.n),
+    line: game,
+    href: base + "/reviews",
+    icon: "heart",
+  }),
+  talk_liked: ({ w, name, row, extra, game, talk }) => ({
+    title: (extra.reply ? w.likedAnswer : w.likedTalk)(name, row.n),
+    line: w.talk(game, extra.title!),
+    href: talk,
+    icon: "heart",
+  }),
+  follower: ({ w, name, row: { href } }) => ({
+    title: w.follower(name),
+    line: href ? w.page(href.slice(2)) : undefined,
+    href,
+  }),
+  playtest: ({ w, name, game, extra, base }) => ({
+    title: w.playtest(game),
+    line: extra.via === "ask" ? w.accepted(name) : w.invited(name),
+    href: base,
+    icon: "pad",
+  }),
+  wishlist_out: ({ w, game, base }) => ({ title: w.out(game), line: w.wished, href: base, icon: "games" }),
+  game_update: ({ w, game, extra, base }) => ({
+    title: w.update(game),
+    line: extra.title,
+    href: base + "/updates",
+    icon: "games",
+  }),
+  report_outcome: ({ w, extra }) => ({
+    title: w.report,
+    line: w.outcomes[extra.kind!][extra.outcome!],
+    href: null,
+    icon: "flag",
+  }),
+  refund: ({ w, extra }) => ({
+    title: w.refund(new Intl.NumberFormat(w.locale, { style: "currency", currency: "USD" }).format(extra.cents! / 100)),
+    line: w.refundLine,
+    href: "/settings/membership",
+    icon: "coin",
+  }),
+  moderation: toldItem,
+  creator: creatorItem,
+  care: ({ w, extra }) => ({
+    title: w.care.title,
+    href: null,
+    icon: "heart",
+    care: careLines(w, extra.country ?? null),
+    help: helpIn(w, extra.country ?? null),
+  }),
+  studio_invite({ w, name, row, extra }) {
+    const { notice: said } = pickStudiosWords(w.locale);
+    return { title: said.asked(name, extra.studio ?? ""), line: said.askedLine, href: "/studio/join/" + row.targetId };
+  },
+  studio_owner({ w, row, extra }) {
+    const { notice: said } = pickStudiosWords(w.locale);
+    return {
+      title: said.handed(extra.studio ?? ""),
+      line: said.handedLine,
+      href: "/studio/team/" + row.targetId,
+      icon: "check",
+    };
+  },
+  parent_answer: ({ w, extra }) =>
+    extra.answer === "yes"
+      ? { title: w.parentAgreed, line: w.learns, href: "/me/feed", icon: "check" }
+      : { title: w.parentDeclined, line: w.same, href: "/me/feed", icon: "bell" },
+};
+
+/** One this page has no words for yet says so plainly, and leaves the rest of the inbox alone. */
+const unknown = (w: InboxWordsShape): Item => ({ title: w.toldOther, href: null, icon: "info" });
+
+/** Where a notice about a studio goes: its own page as the studio, its team when the account is on hold, or nowhere. */
+function studioLink(about: Told, link: string | null, studioId: string) {
+  if (link) return link + "?as=" + studioId;
+  return about === "hold" || about === "hold_lifted" || about.startsWith("appeal") ? "/studio/team/" + studioId : null;
+}
+
+/** Something staff decided about this person, or about a studio of theirs. */
+function toldItem({ row, extra, w, own }: About): Item {
+  const about = extra.told!;
+  if (!Object.hasOwn(told, about)) return unknown(w);
+  const [icon, link] = told[about],
+    { studio, reason } = extra,
+    { notice: of } = pickStudiosWords(w.locale);
+  const team =
+      studio && { hold: of.held(studio), hold_lifted: of.back(studio), strike: of.warned(studio) }[about as string],
+    more = w.toldMore[about as keyof typeof w.toldMore],
+    banner = extra.banner ? w.toldBanner[about as keyof typeof w.toldBanner] : undefined;
+  return {
+    title: (team || banner) ?? w.told[about],
+    line:
+      together(
+        !team && studio && pickWords(w.locale).common.sentence(studio),
+        about === "appeal_changed" ? reason && w.pickAgain : reason && whyOf(about, reason, w, own),
+        more,
+      ) || undefined,
+    href: studio ? studioLink(about, link, row.targetId!) : link,
+    icon,
+    strike: extra.strike,
+  };
+}
+
+/** Why a creator's clip didn't get to be seen, in the words its page says it in. */
+function clipWhy(event: string, reason: string | undefined, { broke, why }: CreatorsWords) {
+  if (event === "failed")
+    return reason && Object.hasOwn(broke, reason) ? broke[reason as keyof typeof broke] : undefined;
+  if (event !== "sent_back" && event !== "taken_down") return undefined;
+  return reason && Object.hasOwn(why, reason) ? why[reason as keyof typeof why].what : why.other.what;
+}
+
+/** What became of a creator's clip or stream. */
+function creatorItem({ row, extra: { event, reason }, w, game }: About): Item {
+  const words = pickCreatorsWords(w.locale),
+    { notice } = words;
+  if (!event || !Object.hasOwn(notice, event) || typeof notice[event] !== "string") return unknown(w);
+  if (event === "streams_on" || event === "streams_stopped")
+    return { title: notice[event], href: "/studio/creator/streams", icon: event === "streams_on" ? "check" : "info" };
+  return {
+    title: notice[event],
+    line: game ? notice.of(game) : undefined,
+    href: row.targetId ? "/studio/creator/clip/" + row.targetId : null,
+    icon: event === "shown" ? "check" : "info",
+    quote: clipWhy(event, reason, words),
+  };
+}
+
+export function notice(
+  row: InboxRow,
+  asOf: string,
+  w: InboxWordsShape,
+  own: ProfileWords,
+  ago: (ms: number) => string,
+) {
+  const game = row.game ?? "",
+    name = row.name ?? "",
+    base = "/g/" + row.slug;
+  const { title, line, href, icon, quote, strike, care, help } = SAYS[row.kind]({
+    row,
+    extra: row.extra,
+    w,
+    own,
+    game,
+    name,
+    base,
+    talk: base + "/talks/" + row.targetId,
+  });
+  return {
+    title,
+    line,
+    href,
+    icon,
+    quote,
+    time: ago(Date.parse(asOf) - Date.parse(row.at)),
+    name,
+    strike,
+    care,
+    help,
+    photo: row.photoKey ? "/media/" + row.photoKey : undefined,
+  };
 }

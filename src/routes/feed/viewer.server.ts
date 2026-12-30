@@ -7,25 +7,27 @@ import { type FeedPage, earlyButtons, askingOf, readFeedPublic } from "../../fea
 export async function feedViewer({ root, viewer, consent }: App.Locals) {
   const userId = viewer?.userId ?? null;
   const asking = await askingOf(
-    readFeedPublic(root.feedPublic, (line) => console.warn(line)),
+    readFeedPublic(root.feedPublic, line => console.warn(line)),
     { userId, consented: consent.analytics },
-    (id) => accountsOf(root).learnerOf(id),
+    id => accountsOf(root).learnerOf(id),
   );
   return [asking, userId, viewer?.ageBand ?? null] as const;
 }
 
 /** Whose browser a page's files are for. The cookie is read only when a file's address is made. */
 export const fileReader = ({ root }: App.Locals, cookies: Cookies) => ({
-  auth: root.auth, cookie: () => cookies.get(cookiePolicy(root.auth.baseURL).sessionCookieName) || null,
+  auth: root.auth,
+  cookie: () => cookies.get(cookiePolicy(root.auth.baseURL).sessionCookieName) || null,
 });
 
 export async function withBadges(page: FeedPage | null, { root, viewer }: App.Locals) {
   if (!page) return null;
-  const clips = [...page.clips, ...page.posts ?? []];
-  const ids = clips.flatMap(clip => clip.gameId ? [clip.gameId] : []);
-  const soon = clips.flatMap(clip => clip.soon && clip.gameId ? [clip.gameId] : []);
+  const clips = [...page.clips, ...(page.posts ?? [])];
+  const ids = clips.flatMap(clip => (clip.gameId ? [clip.gameId] : []));
+  const soon = clips.flatMap(clip => (clip.soon && clip.gameId ? [clip.gameId] : []));
   const [badges, buttons] = await Promise.all([
-    playtests(root).playtestBadgesForViewer(ids, viewer), viewer && soon.length ? earlyButtons(soon, viewer) : null,
+    playtests(root).playtestBadgesForViewer(ids, viewer),
+    viewer && soon.length ? earlyButtons(soon, viewer) : null,
   ]);
   for (const clip of clips) {
     clip.playtestBadge = !!clip.gameId && badges.has(clip.gameId);

@@ -71,7 +71,10 @@ test("someone in Japan isn't offered a question to the maker", async ({ page }, 
   const { db, userId, finish } = await member(page, info, "601");
   const get = page.getByRole("button", { name: "Get help from Test Maker Pixel", exact: true });
   try {
-    for (const [countryCode, offers] of [["US", 1], ["JP", 0]] as const) {
+    for (const [countryCode, offers] of [
+      ["US", 1],
+      ["JP", 0],
+    ] as const) {
       await db.user.update({ where: { id: userId }, data: { countryCode } });
       await openApp(page, "/g/test-orbit-hop");
       await waitForState(page.locator("[data-game-page]"), "ready");
@@ -82,8 +85,17 @@ test("someone in Japan isn't offered a question to the maker", async ({ page }, 
     // One asked before stays to read, and has nowhere to write.
     const { id: gameId } = await db.game.findUniqueOrThrow({ where: { slug: "test-orbit-hop" } });
     const madeAt = new Date();
-    const { id } = await db.helpThread.create({ data: { gameId, userId, topic: "save", state: "open", madeAt, lastAt: madeAt,
-      messages: { create: { userId, fromMaker: false, words: "My last level is missing.", madeAt } } } });
+    const { id } = await db.helpThread.create({
+      data: {
+        gameId,
+        userId,
+        topic: "save",
+        state: "open",
+        madeAt,
+        lastAt: madeAt,
+        messages: { create: { userId, fromMaker: false, words: "My last level is missing.", madeAt } },
+      },
+    });
     await openApp(page, "/inbox/help/" + id);
     const thread = page.locator("[data-help-thread]");
     await expect(thread).toContainText("My last level is missing.");
@@ -125,5 +137,8 @@ test("the maker answers and the player is told", async ({ page, browser }, info)
     await player!.screen.getByText("Moon Studio answered your question").click();
     await waitForState(reader.locator("[data-help-thread]"), "answered");
     await expect(reader.getByText("Restart the game.")).toHaveCount(1);
-  } finally { await reader.close(); await finish(); }
+  } finally {
+    await reader.close();
+    await finish();
+  }
 });

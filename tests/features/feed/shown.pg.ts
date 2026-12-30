@@ -8,24 +8,42 @@ import type { PrismaClient } from "../../support/generated/prisma/client.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 
 let database: TestDatabase;
-const handle = databasePerRequest(() => database.prisma, () => {});
+const handle = databasePerRequest(
+  () => database.prisma,
+  () => {},
+);
 async function request<T>(work: () => Promise<T>): Promise<T> {
   let answer!: T;
-  await handle({ event: {} as never, resolve: async () => { answer = await work(); return new Response(); } });
+  await handle({
+    event: {} as never,
+    resolve: async () => {
+      answer = await work();
+      return new Response();
+    },
+  });
   return answer;
 }
 beforeAll(async () => {
   database = await startTestDatabase();
   await seed(database.prisma as unknown as PrismaClient);
 }, 60_000);
-afterAll(async () => { await database?.stop(); });
+afterAll(async () => {
+  await database?.stop();
+});
 
 const [orbit, moss] = GAMES;
 const DAY = 86_400_000;
 let ranked = 0;
-const root = { auth: { production: false }, feedPublic: "", privateFeed: () => { ranked++; return null; } };
+const root = {
+  auth: { production: false },
+  feedPublic: "",
+  privateFeed: () => {
+    ranked++;
+    return null;
+  },
+};
 const shown = (...slugs: string[]) => request(() => feedOf(root as never).shown(slugs));
-const names = async (...slugs: string[]) => (await shown(...slugs)).map((game) => game.slug);
+const names = async (...slugs: string[]) => (await shown(...slugs)).map(game => game.slug);
 const both = () => names(orbit.slug, moss.slug);
 
 it("answers live games in the order asked for, and never asks the private ranker", async () => {
@@ -41,7 +59,8 @@ it("leaves out a game rated 18+", async () => {
 });
 
 it("leaves out a game that isn't out yet, was taken down, or has no clip ready", async () => {
-  const db = database.prisma, where = { id: orbit.id };
+  const db = database.prisma,
+    where = { id: orbit.id };
   const { releasedAt } = await db.game.findUniqueOrThrow({ where });
   await db.game.update({ where, data: { releasedAt: new Date(Date.now() + DAY) } });
   expect(await both()).toEqual([moss.slug]);
@@ -53,13 +72,20 @@ it("leaves out a game that isn't out yet, was taken down, or has no clip ready",
   const clips = await db.gameClip.findMany({ where: { gameId: orbit.id } });
   await db.gameClip.updateMany({ where: { gameId: orbit.id }, data: { ladder: [], encodedAt: null } });
   expect(await both()).toEqual([moss.slug]);
-  for (const { id, ladder, encodedAt } of clips) await db.gameClip.update({ where: { id }, data: { ladder, encodedAt } });
+  for (const { id, ladder, encodedAt } of clips)
+    await db.gameClip.update({ where: { id }, data: { ladder, encodedAt } });
   expect(await both()).toEqual([orbit.slug, moss.slug]);
 });
 
 it("leaves out a paused or banned maker's game until the pause ends or is lifted", async () => {
-  const db = database.prisma, now = Date.now();
-  const hold = { userId: orbit.makerUserId, reason: "scam", fromAt: new Date(now - 2 * DAY), madeById: "seed-staff-one" } as const;
+  const db = database.prisma,
+    now = Date.now();
+  const hold = {
+    userId: orbit.makerUserId,
+    reason: "scam",
+    fromAt: new Date(now - 2 * DAY),
+    madeById: "seed-staff-one",
+  } as const;
   for (const [running, over] of [
     [{ kind: "days", until: new Date(now + DAY) }, { until: new Date(now - DAY) }],
     [{ kind: "for_good", until: null }, { liftedAt: new Date(now) }],
@@ -74,14 +100,16 @@ it("leaves out a paused or banned maker's game until the pause ends or is lifted
 });
 
 it("leaves out a maker who is deleting their account", async () => {
-  const db = database.prisma, where = { id: moss.makerUserId };
+  const db = database.prisma,
+    where = { id: moss.makerUserId };
   await db.user.update({ where, data: { status: "pending_deletion" } });
   expect(await both()).toEqual([orbit.slug]);
   await db.user.update({ where, data: { status: "active" } });
 });
 
 it("gives a maker's photo only while they are grown up and it is still on their page", async () => {
-  const db = database.prisma, userId = orbit.makerUserId;
+  const db = database.prisma,
+    userId = orbit.makerUserId;
   const photo = async () => (await shown(orbit.slug))[0]!.maker!.photo;
   const { adultOn } = await db.user.findUniqueOrThrow({ where: { id: userId } });
   const { photoKey } = await db.makerPage.findUniqueOrThrow({ where: { userId } });
@@ -98,7 +126,9 @@ it("gives a maker's photo only while they are grown up and it is still on their 
 it("says what a live game plays with and gives its first three pictures in order", async () => {
   const glance = (await request(() => glanceOf(orbit.slug)))!;
   expect(glance.controls).toContain("gamepad");
-  expect(glance.pictures.map(({ src }) => src)).toEqual([0, 1, 2].map((at) => `/media/pictures/${orbit.publicId}/5eed00000000000${at}.jpg`));
+  expect(glance.pictures.map(({ src }) => src)).toEqual(
+    [0, 1, 2].map(at => `/media/pictures/${orbit.publicId}/5eed00000000000${at}.jpg`),
+  );
   expect(glance.pictures[0]!.alt).toBe("A flying saucer catches a star on the right of the screen.");
   expect(await request(() => glanceOf("no-such-game"))).toBeNull();
   await database.prisma.game.update({ where: { id: orbit.id }, data: { state: "taken_off", livePullId: null } });

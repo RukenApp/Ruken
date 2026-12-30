@@ -6,18 +6,38 @@
   import { getWords } from "../../lib/ui/words.ts";
   import { pickTalkWords, type TalkWords } from "../../lib/words/talks/index.ts";
   import type { LoaderState } from "../../lib/machines/loader.ts";
-  import { readPage, type List } from "./talks.browser.ts";
+  import { readPage, type List } from "./calls.browser.ts";
   import Icon from "../../lib/ui/Icon.svelte";
   import Chips from "../../lib/ui/Chips.svelte";
   import Spinner from "../../lib/ui/Spinner.svelte";
   import TalkRow from "../../lib/ui/TalkRow.svelte";
 
   type Sort = keyof TalkWords["sorts"];
-  let { name, list, sort, slug, now, onstart, onopen, onsort, phase, deleted }: {
-    name: string; list: List; sort: Sort; slug: string; now: number; phase?: LoaderState; deleted?: boolean;
-    onstart: () => void; onopen: (id: string) => void; onsort: (sort: Sort) => void;
+  let {
+    name,
+    list,
+    sort,
+    slug,
+    now,
+    onstart,
+    onopen,
+    onsort,
+    phase,
+    deleted,
+  }: {
+    name: string;
+    list: List;
+    sort: Sort;
+    slug: string;
+    now: number;
+    phase?: LoaderState;
+    deleted?: boolean;
+    onstart: () => void;
+    onopen: (id: string) => void;
+    onsort: (sort: Sort) => void;
   } = $props();
-  const words = getWords(), w = pickTalkWords(words.locale);
+  const words = getWords(),
+    w = pickTalkWords(words.locale);
   const sorts = Object.keys(w.sorts) as Sort[];
   let rows = $derived(list);
   let state = $derived<LoaderState>(phase ?? (rows.total ? "ready" : "empty"));
@@ -30,24 +50,44 @@
       const ids = new Set(rows.talks.map(t => t.id));
       rows = { ...page, talks: [...rows.talks, ...page.talks.filter(t => !ids.has(t.id))] };
       state = page.next ? "ready" : "end";
-    } catch { state = "moreFailed"; }
+    } catch {
+      state = "moreFailed";
+    }
   }
 </script>
 
 <main data-talk-list data-state={state} data-sort={sort}>
-  <header class="hd"><small>{name}</small><h1>{w.count(rows.total)}</h1></header>
+  <header class="hd">
+    <small>{name}</small>
+    <h1>{w.count(rows.total)}</h1>
+  </header>
   <Button wide onclick={onstart}><Icon name="plus" size="small" />{w.start}</Button>
-  <Chips label={w.sortLabel} chips={sorts.map(value => ({ value, label: w.sorts[value] }))}
-    value={[sort]} onpick={id => onsort(id as Sort)} />
+  <Chips
+    label={w.sortLabel}
+    chips={sorts.map(value => ({ value, label: w.sorts[value] }))}
+    value={[sort]}
+    onpick={id => onsort(id as Sort)}
+  />
   <section>
     {#if state === "loading"}<Spinner />
     {:else if state === "failed"}<Button onclick={() => onsort(sort)}>{words.common.tryAgain}</Button>
     {:else if !rows.total}<strong>{w.empty}</strong><span>{w.tip}</span>
     {:else}
       {#each rows.talks as item (item.id)}
-        {@const when = (item.lastReplyAt ? w.last : w.started)(w.ago(now - new Date(item.lastReplyAt ?? item.madeAt).getTime()))}
-        <TalkRow title={item.hidden === "checking" ? words.common.checking : item.title} who={item.writer.name} maker={item.writer.maker} replies={item.replyCount}
-          pinned={!!item.pinnedAt} closed={item.hidden === "down" || !!item.closedAt} closedLabel={item.hidden === "down" ? w.hidden : w.closed} {when} onclick={() => onopen(item.id)} />
+        {@const when = (item.lastReplyAt ? w.last : w.started)(
+          w.ago(now - new Date(item.lastReplyAt ?? item.madeAt).getTime()),
+        )}
+        <TalkRow
+          title={item.hidden === "checking" ? words.common.checking : item.title}
+          who={item.writer.name}
+          maker={item.writer.maker}
+          replies={item.replyCount}
+          pinned={!!item.pinnedAt}
+          closed={item.hidden === "down" || !!item.closedAt}
+          closedLabel={item.hidden === "down" ? w.hidden : w.closed}
+          {when}
+          onclick={() => onopen(item.id)}
+        />
       {/each}
     {/if}
   </section>
@@ -56,10 +96,32 @@
 </main>
 
 <style>
-  main { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); max-width: var(--talk-width); margin: auto; padding: var(--edge); color: var(--pg-text); }
-  .hd { overflow-wrap: anywhere; }
-  small { color: var(--pg-soft); }
-  h1 { margin: 0; font: var(--weight-strong) var(--title-sm)/var(--line-tight) var(--font-text); }
-  main :global(.rk-chip) { white-space: nowrap; }
-  section { display: grid; background: var(--pg-card); border-radius: var(--radius-tile); padding: var(--space-4); }
+  main {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+    max-width: var(--talk-width);
+    margin: auto;
+    padding: var(--edge);
+    color: var(--pg-text);
+  }
+  .hd {
+    overflow-wrap: anywhere;
+  }
+  small {
+    color: var(--pg-soft);
+  }
+  h1 {
+    margin: 0;
+    font: var(--weight-strong) var(--title-sm)/var(--line-tight) var(--font-text);
+  }
+  main :global(.rk-chip) {
+    white-space: nowrap;
+  }
+  section {
+    display: grid;
+    background: var(--pg-card);
+    border-radius: var(--radius-tile);
+    padding: var(--space-4);
+  }
 </style>

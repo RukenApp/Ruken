@@ -33,4 +33,7 @@ type Told =
  */
 export type MoneyNews = { id: string; at: Date | null; fresh: boolean } & Told;
 /** What there is to tell, and why some of it couldn't be read, for whoever keeps the errors. The rest is told all the same. */
-export interface MoneyTold { news: MoneyNews[]; missed: unknown[] }
+export interface MoneyTold {
+  news: MoneyNews[];
+  missed: unknown[];
+}

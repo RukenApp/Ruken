@@ -6,20 +6,34 @@
   import { getWords } from "../../lib/ui/words.ts";
   import type { LastPay } from "./last-pay.ts";
 
-  let { lastPay, day, asked = false, onfirst, onready }: {
-    lastPay: LastPay; day: string; asked?: boolean; onfirst?: (path: string) => void; onready?: (ready: boolean) => void;
+  let {
+    lastPay,
+    day,
+    asked = false,
+    onfirst,
+    onready,
+  }: {
+    lastPay: LastPay;
+    day: string;
+    asked?: boolean;
+    onfirst?: (path: string) => void;
+    onready?: (ready: boolean) => void;
   } = $props();
   const words = getWords();
   const load = () => import("./LastPayLines.svelte").then(m => m.default);
   let tries = $state(0);
   let box = $state<HTMLDivElement>();
   let lines = $state<object>();
-  $effect(() => { onready?.(!box && !!lines); });
+  $effect(() => {
+    onready?.(!box && !!lines);
+  });
 
   function retry() {
     const dialog = box?.closest("dialog");
     tries++;
-    void giveLostFocus(() => (dialog?.open ? dialog : null) ?? document.querySelector<HTMLDialogElement>("dialog[open]"));
+    void giveLostFocus(
+      () => (dialog?.open ? dialog : null) ?? document.querySelector<HTMLDialogElement>("dialog[open]"),
+    );
   }
 </script>
 
@@ -37,5 +51,8 @@
 {/key}
 
 <style>
-  .failed { display: grid; gap: var(--space-2); }
+  .failed {
+    display: grid;
+    gap: var(--space-2);
+  }
 </style>

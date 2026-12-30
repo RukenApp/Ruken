@@ -1,9 +1,7 @@
 import type { RequestHandler } from "./$types";
-import { empty, noStore, actionRepository, keyed } from "../../../../../features/actions/actions.ts";
+import { actionRepository, keyed } from "../../../../../features/actions/actions.ts";
+import { signedIn } from "../../../../../lib/server/from-here.ts";
 
-export const POST: RequestHandler = async ({ request, url, locals }) => {
-  if (request.headers.get("origin") !== url.origin) return new Response(null, { status: 403, headers: noStore });
-  const viewer = locals.viewer;
-  if (!viewer) return empty(401);
+export const POST: RequestHandler = signedIn(async ({ request }, viewer) => {
   return keyed(request, id => actionRepository().save(viewer, id, { kind: "fresh" }));
-};
+});

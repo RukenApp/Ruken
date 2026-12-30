@@ -1,9 +1,9 @@
 import type { RequestHandler } from "./$types";
-import { noStore, recordMore, saveRecord, staffLoad, staffPress } from "../../../../features/staff/staff.ts";
+import { recordMore, saveRecord, staffLoad, staffPress } from "../../../../features/staff/staff.ts";
+import { fromHerePrivately } from "../../../../lib/server/from-here.ts";
 
 export const GET: RequestHandler = event => staffLoad(event, "every_job", access => recordMore(access, event));
 
-export const POST: RequestHandler = ({ request, url, locals, params }) => {
-  if (request.headers.get("origin") !== url.origin) return new Response(null, { status: 403, headers: noStore });
+export const POST: RequestHandler = fromHerePrivately(({ request, locals, params }) => {
   return staffPress({ request, locals, params }, "every_job", saveRecord);
-};
+});

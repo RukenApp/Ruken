@@ -45,9 +45,23 @@ export type Power = keyof typeof POWERS;
 
 /** Each room and the power that opens it, in the room list's order. `/staff/<room>` is its address, with dashes. */
 export const ROOMS = {
-  desk: "every_job", find: "look_up", owner: "owner", child_safety: "owner", games: "to_check", help: "chats",
-  money: "money_see", money_held: "money_hold", reports: "reports", held: "reports", safety: "reports",
-  set_up: "set_up", ai: "spot_checks", people: "staff_room", first_week: "every_job", practice: "every_job", how: "every_job",
+  desk: "every_job",
+  find: "look_up",
+  owner: "owner",
+  child_safety: "owner",
+  games: "to_check",
+  help: "chats",
+  money: "money_see",
+  money_held: "money_hold",
+  reports: "reports",
+  held: "reports",
+  safety: "reports",
+  set_up: "set_up",
+  ai: "spot_checks",
+  people: "staff_room",
+  first_week: "every_job",
+  practice: "every_job",
+  how: "every_job",
   record: "every_job",
 } as const satisfies Record<string, Power>;
 export type Room = keyof typeof ROOMS;
@@ -83,7 +97,7 @@ export function may(job: StaffJob, ticks: readonly Tick[], power: Power, on?: Su
   if (!jobs.includes(job) && !ticks.some(tick => (TICKS[tick] as readonly Power[]).includes(power))) return false;
   if (on?.own) return ON_ONESELF.includes(power);
   // Nobody touches the Owner, and a Lead is the Owner's: `on` is also the job someone is about to be given.
-  return power !== "staff_room" || on?.job !== "owner" && (on?.job !== "lead" || job === "owner");
+  return power !== "staff_room" || (on?.job !== "owner" && (on?.job !== "lead" || job === "owner"));
 }
 
 /** The powers of whoever may look at held money. */
@@ -98,9 +112,15 @@ export const forOthers = (can: (power: Power) => string[], userId: string, peopl
 /** The roles the features below staff read, as rows of `StaffAssignment`. A tick adds the one its room needs there. */
 export function rolesOf(job: StaffJob, ticks: readonly Tick[] = []) {
   const roles = {
-    owner: ["owner"], lead: ["head_curator", "moderator"], checker: ["curator"],
-    help: ["support"], money: ["finance"], read_only: ["support"],
+    owner: ["owner"],
+    lead: ["head_curator", "moderator"],
+    checker: ["curator"],
+    help: ["support"],
+    money: ["finance"],
+    read_only: ["support"],
   } as const satisfies Record<StaffJob, readonly string[]>;
   const added = { to_check: "curator", safety: "moderator", help: "support", money: "finance" } as const;
-  return [...new Set([...roles[job], ...ticks.flatMap(tick => tick in added ? [added[tick as keyof typeof added]] : [])])];
+  return [
+    ...new Set([...roles[job], ...ticks.flatMap(tick => (tick in added ? [added[tick as keyof typeof added]] : []))]),
+  ];
 }

@@ -9,7 +9,13 @@ const onPage = {
   hidden: () => document.hidden,
   /** Calls when the page is hidden, until the signal ends it. */
   leaving(go: () => void, signal: AbortSignal) {
-    document.addEventListener("visibilitychange", () => { if (document.hidden) go(); }, { signal });
+    document.addEventListener(
+      "visibilitychange",
+      () => {
+        if (document.hidden) go();
+      },
+      { signal },
+    );
   },
 };
 
@@ -18,9 +24,20 @@ const onPage = {
  * highest value, because only the server knows which is better, so sending those again changes nothing. An event counts each time
  * it arrives: it is sent again only after a 429, which counted nothing. The answer is what starts it when there is something new.
  */
-export function createSender(play: { session: string; token: string }, kept: Kept,
-  { send, wait, saysYes }: { send: (body: object) => Promise<Response | null>; wait: (ms: number) => Promise<void>; saysYes: () => boolean }, page = onPage) {
-  let running = false, over = false, failures = 0, again = 0;
+export function createSender(
+  play: { session: string; token: string },
+  kept: Kept,
+  {
+    send,
+    wait,
+    saysYes,
+  }: { send: (body: object) => Promise<Response | null>; wait: (ms: number) => Promise<void>; saysYes: () => boolean },
+  page = onPage,
+) {
+  let running = false,
+    over = false,
+    failures = 0,
+    again = 0;
   const waiting = () => !over && kept.any();
 
   async function flush() {
@@ -29,7 +46,12 @@ export function createSender(play: { session: string; token: string }, kept: Kep
     const { stats, events } = kept.take();
     if (!saysYes()) events.clear();
     if (!stats.size && !events.size) return;
-    const answer = await send({ ...play, kind: "signals", stats: Object.fromEntries(stats), events: Object.fromEntries(events) });
+    const answer = await send({
+      ...play,
+      kind: "signals",
+      stats: Object.fromEntries(stats),
+      events: Object.fromEntries(events),
+    });
     again = retryIn(answer, failures);
     if (!again) {
       failures = 0;
@@ -41,7 +63,8 @@ export function createSender(play: { session: string; token: string }, kept: Kep
     // What waited longest keeps its place.
     const newer = kept.take();
     for (const [code, [low, high]] of [...stats, ...newer.stats]) kept.value(code, low, high);
-    for (const [code, times] of [...answer?.status === 429 ? events : [], ...newer.events]) kept.happened(code, times);
+    for (const [code, times] of [...(answer?.status === 429 ? events : []), ...newer.events])
+      kept.happened(code, times);
     void run();
   }
   async function run() {
@@ -53,7 +76,13 @@ export function createSender(play: { session: string; token: string }, kept: Kep
     page.leaving(() => wake(), gone.signal);
     while (waiting()) {
       let left = false;
-      const leaves = new Promise<void>(resolve => { wake = () => { left = true; void flush(); resolve(); }; });
+      const leaves = new Promise<void>(resolve => {
+        wake = () => {
+          left = true;
+          void flush();
+          resolve();
+        };
+      });
       await Promise.race([wait(again || (page.hidden() ? HIDDEN_MS : GATHER_MS)), leaves]);
       // What leaving sent is not sent again without a wait of its own.
       if (!left) await flush();

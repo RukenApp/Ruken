@@ -1,7 +1,10 @@
 import type { IconName } from "../../../lib/ui/icons.ts";
 import type { PublicWordsShape } from "../../../lib/words/public/index.ts";
 
-export interface MenuLink { label: string; href: `/${string}` }
+export interface MenuLink {
+  label: string;
+  href: `/${string}`;
+}
 export interface PublicMenu {
   lines: (MenuLink & { icon: IconName })[];
   more: { label: string; links: MenuLink[] }[];
@@ -17,22 +20,31 @@ export function publicMenu({ menu: w }: PublicWordsShape): PublicMenu {
       { icon: "code", label: w.makers, href: "/for-makers" },
     ],
     more: [
-      { label: w.help, links: [
-        { label: w.help, href: "/help" },
-        { label: w.makerHelp, href: "/help/get-your-game-on-ruken" },
-      ] },
-      { label: w.ruken, links: [
-        { label: w.about, href: "/about" },
-        { label: w.news, href: "/news" },
-        { label: w.press, href: "/press" },
-        { label: w.apps, href: "/apps" },
-      ] },
-      { label: w.smallPrint, links: [
-        { label: w.terms, href: "/terms" },
-        { label: w.privacy, href: "/privacy" },
-        { label: w.cookies, href: "/cookies" },
-        { label: w.agreement, href: "/legal/maker-agreement" },
-      ] },
+      {
+        label: w.help,
+        links: [
+          { label: w.help, href: "/help" },
+          { label: w.makerHelp, href: "/help/get-your-game-on-ruken" },
+        ],
+      },
+      {
+        label: w.ruken,
+        links: [
+          { label: w.about, href: "/about" },
+          { label: w.news, href: "/news" },
+          { label: w.press, href: "/press" },
+          { label: w.apps, href: "/apps" },
+        ],
+      },
+      {
+        label: w.smallPrint,
+        links: [
+          { label: w.terms, href: "/terms" },
+          { label: w.privacy, href: "/privacy" },
+          { label: w.cookies, href: "/cookies" },
+          { label: w.agreement, href: "/legal/maker-agreement" },
+        ],
+      },
     ],
   };
 }

@@ -5,21 +5,35 @@ export const words = {
   unreposted: "Repost taken off",
   comesOut: (date: string, time: string) => `Comes out ${date}, ${time}`,
   today: (time: string, hours: number, minutes: number) =>
-    `Out today at ${time} · in ` + [
+    `Out today at ${time} · in ` +
+    [
       hours && `${hours} hour${hours === 1 ? "" : "s"}`,
       (minutes || !hours) && `${minutes} minute${minutes === 1 ? "" : "s"}`,
-    ].filter(Boolean).join(" "),
+    ]
+      .filter(Boolean)
+      .join(" "),
   under: (size: string) => `Under ${size}`,
-  updated: (when: string) => `Updated ${when}`, ago: agoIn("en", "just now"), comes: "Comes out", played: "people played", noDownload: "No download",
+  updated: (when: string) => `Updated ${when}`,
+  ago: agoIn("en", "just now"),
+  comes: "Comes out",
+  played: "people played",
+  noDownload: "No download",
   own: { title: "This is your game", line: "You see what players see.", edit: "Edit in studio" },
-  retired: "Retired", few: "Fewer than 10 have it",
+  retired: "Retired",
+  few: "Fewer than 10 have it",
   outNow: "Out now! It was on your wishlist.",
   report: {
-    review: "Report this review", answer: "Report this answer", talk: "Report this talk", reply: "Report this reply",
-    change: "Save changes", withdraw: "Take back my report",
+    review: "Report this review",
+    answer: "Report this answer",
+    talk: "Report this talk",
+    reply: "Report this reply",
+    change: "Save changes",
+    withdraw: "Take back my report",
     reasons: {
-      not_for_kids: "It's not OK for kids", hateful: "It's mean or hateful",
-      scam: "It's a scam or asks for passwords", private_info: "It shares someone's private info",
+      not_for_kids: "It's not OK for kids",
+      hateful: "It's mean or hateful",
+      scam: "It's a scam or asks for passwords",
+      private_info: "It shares someone's private info",
     },
   },
 };

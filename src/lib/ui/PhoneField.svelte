@@ -38,14 +38,18 @@
   const line = $derived(notOpen ? words.field.countryNotOpen : error);
   // A number with fewer than 10 digits is too short, whether the page has said so yet or not; a long one it turned
   // down (taken, unknown) is wrong.
-  const now = $derived(notOpen ? "not-open" : value === "" ? "blank" : digits < 10 ? "too-short" : error ? "wrong" : "filled");
+  const now = $derived(
+    notOpen ? "not-open" : value === "" ? "blank" : digits < 10 ? "too-short" : error ? "wrong" : "filled",
+  );
   watchInputWay();
 </script>
 
 <div class="field" data-state={now}>
   <label class="label" class:aloud={labelAloud} for={id}>{label}</label>
   <span class="box rk-field" class:wrong={line}>
-    <button class="cc" type="button" aria-label={words.field.countryCode(country)} onclick={oncountry}>{country}<Icon name="down" size="small" /></button>
+    <button class="cc" type="button" aria-label={words.field.countryCode(country)} onclick={oncountry}>
+      {country}<Icon name="down" size="small" />
+    </button>
     <input
       {id}
       type="tel"
@@ -61,12 +65,64 @@
 </div>
 
 <style>
-  .field { display: grid; gap: var(--space-2); width: 100%; }
-  .label { font: var(--weight-strong) var(--text-md) / 1 var(--font-text); }
-  .aloud { position: absolute; width: var(--thin-line); height: var(--thin-line); overflow: hidden; clip-path: inset(50%); }
-  .box { display: flex; align-items: center; gap: var(--space-2); min-height: var(--field-height); padding: 0 var(--space-4) 0 var(--space-2); border-radius: var(--radius-field); }
-  .wrong { box-shadow: 0 0 0 var(--ring-width) var(--wrong); }
-  .cc { display: inline-flex; align-items: center; gap: var(--space-1); flex: none; min-height: var(--target-small); padding: 0 var(--space-3); border: 0; border-radius: var(--radius-chip); background: none; box-shadow: inset calc(var(--thin-line) * -1) 0 0 var(--field-divide, var(--field-edge)); color: inherit; font: var(--weight-strong) var(--text-lg) / 1 var(--font-text); cursor: pointer; }
-  input { flex: 1; width: 0; min-width: 0; min-height: var(--target-small); border: 0; background: none; color: inherit; font: var(--weight-text) var(--text-lg) / 1 var(--font-text); }
-  @media (max-width: 37.5rem) and (orientation: portrait) { .box { min-height: var(--field-height-phone); } input, .cc { font-size: var(--text-md); } }
+  .field {
+    display: grid;
+    gap: var(--space-2);
+    width: 100%;
+  }
+  .label {
+    font: var(--weight-strong) var(--text-md) / 1 var(--font-text);
+  }
+  .aloud {
+    position: absolute;
+    width: var(--thin-line);
+    height: var(--thin-line);
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .box {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: var(--field-height);
+    padding: 0 var(--space-4) 0 var(--space-2);
+    border-radius: var(--radius-field);
+  }
+  .wrong {
+    box-shadow: 0 0 0 var(--ring-width) var(--wrong);
+  }
+  .cc {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    flex: none;
+    min-height: var(--target-small);
+    padding: 0 var(--space-3);
+    border: 0;
+    border-radius: var(--radius-chip);
+    background: none;
+    box-shadow: inset calc(var(--thin-line) * -1) 0 0 var(--field-divide, var(--field-edge));
+    color: inherit;
+    font: var(--weight-strong) var(--text-lg) / 1 var(--font-text);
+    cursor: pointer;
+  }
+  input {
+    flex: 1;
+    width: 0;
+    min-width: 0;
+    min-height: var(--target-small);
+    border: 0;
+    background: none;
+    color: inherit;
+    font: var(--weight-text) var(--text-lg) / 1 var(--font-text);
+  }
+  @media (max-width: 37.5rem) and (orientation: portrait) {
+    .box {
+      min-height: var(--field-height-phone);
+    }
+    input,
+    .cc {
+      font-size: var(--text-md);
+    }
+  }
 </style>

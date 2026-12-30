@@ -14,10 +14,7 @@ export const PLAY_SESSION_LIFE_MS = 24 * 60 * 60 * 1000;
  * "before" of the next, so time starts being counted again from it. A flood of beats can never count more than the
  * clock saw, because each adds only the gap to the one before.
  */
-export function countedMs(
-  startedAtMs: number,
-  beats: readonly { atMs: number; attentive: boolean }[],
-): number {
+export function countedMs(startedAtMs: number, beats: readonly { atMs: number; attentive: boolean }[]): number {
   let before = startedAtMs;
   let counted = 0;
   for (const beat of [...beats].sort((a, b) => a.atMs - b.atMs)) {

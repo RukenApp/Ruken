@@ -92,7 +92,11 @@ export function createAuth(options: AuthOptions) {
     ((message: string): void => {
       console.warn(message);
     });
-  const runInBackground: RunInBackground = options.runInBackground ?? ((task) => { void task(); });
+  const runInBackground: RunInBackground =
+    options.runInBackground ??
+    (task => {
+      void task();
+    });
   const cookiePrefix = cookies.secure ? "__Host-" : "";
   // The sign-in pause and the per-number limits key their rows by a hash of the number made with
   // this secret, so a copy of the database does not show which numbers were tried (phone.ts, hashNumber).
@@ -149,15 +153,20 @@ export function createAuth(options: AuthOptions) {
   async function sendResetCode(number: string, code: string): Promise<CodeWent> {
     const account = await accountBy(prisma, number);
     if (account === null) return "failed";
-    if (isEmail(number)) return await mailer.send(await codeMail(number, code, account.language)) ? "email" : "failed";
+    if (isEmail(number))
+      return (await mailer.send(await codeMail(number, code, account.language))) ? "email" : "failed";
     if (account.phoneNumber === null) return "failed";
     const inbox = signsInWith(account).email ?? account.paperEmail;
     const channel = await resetChannel(
-      { db: prisma, texter, hasMoney: options.hasMoney ?? ((id) => hasMoney(prisma, id)) },
+      { db: prisma, texter, hasMoney: options.hasMoney ?? (id => hasMoney(prisma, id)) },
       { id: account.id, phoneNumber: account.phoneNumber, paperEmail: inbox },
     );
-    if (channel === "text") return (await texter.sendCode(number, code, (await messagesIn(account.language, options.language)).locale)).sent ? "text" : "failed";
-    if (channel === "email" && inbox !== null) return await mailer.send(await codeMail(inbox, code, account.language)) ? "email" : "failed";
+    if (channel === "text")
+      return (await texter.sendCode(number, code, (await messagesIn(account.language, options.language)).locale)).sent
+        ? "text"
+        : "failed";
+    if (channel === "email" && inbox !== null)
+      return (await mailer.send(await codeMail(inbox, code, account.language))) ? "email" : "failed";
     // The number may have changed hands and there is no email to send to. No number in the line.
     log("reset held for help");
     return "help";
@@ -199,7 +208,9 @@ export function createAuth(options: AuthOptions) {
           log("computer keys not removed after a reset");
         }
         // Someone with a number and an address hears it at both, so a thief who has one of them can't hide it from the other.
-        for (const name of namesOf(signsInWith({ ...user, phoneNumber: (user as { phoneNumber?: string | null }).phoneNumber ?? null }))) {
+        for (const name of namesOf(
+          signsInWith({ ...user, phoneNumber: (user as { phoneNumber?: string | null }).phoneNumber ?? null }),
+        )) {
           try {
             // A finished reset lifts the sign-in pause: the person has just proved the account is theirs.
             await clearSignInFailures(guards, name);
@@ -288,15 +299,26 @@ export function createAuth(options: AuthOptions) {
         signedInHeader: SIGNED_IN_HEADER,
       }),
       // Ten wrong passwords for one number pause password sign-in for that number for an hour.
-      signInPausePlugin({ guards, prisma, texter, mailer, siteUrl: options.baseURL, log, runInBackground, language: options.language }),
+      signInPausePlugin({
+        guards,
+        prisma,
+        texter,
+        mailer,
+        siteUrl: options.baseURL,
+        log,
+        runInBackground,
+        language: options.language,
+      }),
       // better-auth makes and checks every code (six digits, ten minutes, three tries); Twilio Verify only carries it.
       // `sendOTP` and `sendPasswordResetOTP` hand the send on and return at once.
       phoneNumber({
         otpLength: 6,
         expiresIn: TEN_MINUTES_SECONDS,
         allowedAttempts: 3,
-        phoneNumberValidator: (number) => isEmail(number) ? typedEmail(number, options.production) === number :
-          /^\+[0-9]{8,15}$/.test(number) && (options.production || isMadeUpNumber(number)),
+        phoneNumberValidator: number =>
+          isEmail(number)
+            ? typedEmail(number, options.production) === number
+            : /^\+[0-9]{8,15}$/.test(number) && (options.production || isMadeUpNumber(number)),
         sendOTP: ({ phoneNumber: number, code }) => {
           sendLater("sign-up code", () => sendSignUpCode(number, code));
           return Promise.resolve();
@@ -304,17 +326,14 @@ export function createAuth(options: AuthOptions) {
         sendPasswordResetOTP: ({ phoneNumber: number, code }) => {
           const { promise, resolve } = Promise.withResolvers<CodeWent>();
           options.resetGoes?.(promise);
-          sendLater(
-            "reset code",
-            async () => {
-              try {
-                resolve(await sendResetCode(number, code));
-              } catch (error) {
-                resolve("failed");
-                throw error;
-              }
-            },
-          );
+          sendLater("reset code", async () => {
+            try {
+              resolve(await sendResetCode(number, code));
+            } catch (error) {
+              resolve("failed");
+              throw error;
+            }
+          });
           return Promise.resolve();
         },
         signUpOnVerification: {
@@ -328,7 +347,7 @@ export function createAuth(options: AuthOptions) {
 
     hooks: {
       // Everything else is for our own forms, which call better-auth on the server without the public-route header.
-      before: createAuthMiddleware((ctx) => {
+      before: createAuthMiddleware(ctx => {
         if (ctx.headers?.get(PUBLIC_ROUTE_HEADER) == null) return Promise.resolve();
         if (!PUBLIC_AUTH_PATHS.includes(ctx.path)) throw new APIError("NOT_FOUND");
         return Promise.resolve();
@@ -339,10 +358,12 @@ export function createAuth(options: AuthOptions) {
       user: {
         create: {
           // Someone who joined with an address: the code they typed proved it, and they have no number.
-          before: (user) => {
+          before: user => {
             const { phoneNumber: name } = user as { phoneNumber?: string | null };
             if (name == null || !isEmail(name)) return Promise.resolve();
-            return Promise.resolve({ data: { ...user, email: name, emailVerified: true, phoneNumber: null, phoneNumberVerified: false } });
+            return Promise.resolve({
+              data: { ...user, email: name, emailVerified: true, phoneNumber: null, phoneNumberVerified: false },
+            });
           },
         },
       },

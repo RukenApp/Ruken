@@ -42,14 +42,19 @@ export function credentials({ db, clock, root, auth, limiter, send, codeFailure,
   const guards = { db, clock, secret };
   const limits = { limiter, secret };
   /** Tells every number and address given, so somebody who has one of them can't hide the change from the other. */
-  function notice({ names, language }: { names: SignsInWith; language: string | null }, what: "phoneChanged" | "emailChanged" | "passwordChanged") {
-    for (const to of namesOf(names)) root.runInBackground(async () => {
-      try {
-        const w = await messagesIn(language, root.language);
-        await sendNotice(root, to, said(w[what], baseURL, w.locale));
-      }
-      catch { console.warn("Account change notice failed"); }
-    });
+  function notice(
+    { names, language }: { names: SignsInWith; language: string | null },
+    what: "phoneChanged" | "emailChanged" | "passwordChanged",
+  ) {
+    for (const to of namesOf(names))
+      root.runInBackground(async () => {
+        try {
+          const w = await messagesIn(language, root.language);
+          await sendNotice(root, to, said(w[what], baseURL, w.locale));
+        } catch {
+          console.warn("Account change notice failed");
+        }
+      });
   }
 
   async function consume(number: string, code: string, reset: boolean) {
@@ -71,24 +76,35 @@ export function credentials({ db, clock, root, auth, limiter, send, codeFailure,
   async function proofsOf({ userId, sessionId }: Who) {
     const user = await rows.credentials(userId);
     if (!user) return "gone" as const;
-    const names = signsInWith(user), [number] = namesOf(names);
+    const names = signsInWith(user),
+      [number] = namesOf(names);
     const hash = user.accounts[0]?.password;
     if (!secret || !number || !hash) return null;
 
     // A step can only continue in this session, with the same phone, email and password, until the proof runs out.
-    const sign = (purpose: Purpose, until: string) => createHmac("sha256", secret)
-      .update(JSON.stringify([purpose, until, userId, sessionId, names.phoneNumber, names.email, hash])).digest("hex");
+    const sign = (purpose: Purpose, until: string) =>
+      createHmac("sha256", secret)
+        .update(JSON.stringify([purpose, until, userId, sessionId, names.phoneNumber, names.email, hash]))
+        .digest("hex");
     return {
       /** Where their codes go and what their tries count against: the phone, or the email of someone who has none. */
-      number, names, hash, language: user.language,
+      number,
+      names,
+      hash,
+      language: user.language,
       grant(purpose: Purpose, forMs = TEN_MINUTES) {
         const until = String(clock.epochMs() + forMs);
         return { outcome: "ok", proof: until + "." + sign(purpose, until) };
       },
       proved(purpose: Purpose, proof: string) {
         const [until, signature] = proof.split(".");
-        return !!until && Number(until) > clock.epochMs() && !!signature && /^[a-f0-9]{64}$/.test(signature) &&
-          timingSafeEqual(Buffer.from(signature), Buffer.from(sign(purpose, until)));
+        return (
+          !!until &&
+          Number(until) > clock.epochMs() &&
+          !!signature &&
+          /^[a-f0-9]{64}$/.test(signature) &&
+          timingSafeEqual(Buffer.from(signature), Buffer.from(sign(purpose, until)))
+        );
       },
     };
   }
@@ -96,9 +112,9 @@ export function credentials({ db, clock, root, auth, limiter, send, codeFailure,
   /** Checks a password, with every limit a sign-in has. Null when it is right. */
   async function wrongPassword({ number, hash }: { number: string; hash: string }, password: string, address: string) {
     if (!password || password.length > 128) return "wrongpw";
-    if (!await hitPasswordChangeLimit(limits, number, address)) return "many";
+    if (!(await hitPasswordChangeLimit(limits, number, address))) return "many";
     if (!(await reserveSignInAttempt(guards, number)).allowed) return "locked";
-    if (!await (await auth().$context).password.verify({ hash, password })) {
+    if (!(await (await auth().$context).password.verify({ hash, password }))) {
       await recordWrongPassword(guards, number);
       return "wrongpw";
     }
@@ -117,16 +133,25 @@ export function credentials({ db, clock, root, auth, limiter, send, codeFailure,
    */
   const pay = {
     /** A code answers which way it went: `sent` to the phone with this `end`, `emailed`, or `unsent` when it waits for help. Forgot-password says none of it, to anyone. */
-    async sure(who: Who, address: string, said: { password: string } | { text: true } | { code: string }): Promise<Answer> {
+    async sure(
+      who: Who,
+      address: string,
+      said: { password: string } | { text: true } | { code: string },
+    ): Promise<Answer> {
       const proofs = await proofsOf(who);
       if (!proofs || proofs === "gone") return { outcome: proofs ?? "failed" };
       if ("text" in said) {
         const asked = await textCode(proofs.number, address);
         if (asked.outcome !== "sent") return asked;
         const went = await codeWent();
-        return went === "text" && !isEmail(proofs.number) ? { outcome: "sent", end: proofs.number.slice(-4) } : { outcome: went === "email" ? "emailed" : went === "help" ? "unsent" : "failed" };
+        return went === "text" && !isEmail(proofs.number)
+          ? { outcome: "sent", end: proofs.number.slice(-4) }
+          : { outcome: went === "email" ? "emailed" : went === "help" ? "unsent" : "failed" };
       }
-      const wrong = "code" in said ? await consume(proofs.number, said.code, true) : await wrongPassword(proofs, said.password, address);
+      const wrong =
+        "code" in said
+          ? await consume(proofs.number, said.code, true)
+          : await wrongPassword(proofs, said.password, address);
       return wrong && wrong !== "ok" ? { outcome: wrong } : proofs.grant("pay");
     },
     /** Whether a proof still stands. `expired` is one to ask for again, and `gone` an account that has started to leave. */
@@ -150,7 +175,48 @@ export function credentials({ db, clock, root, auth, limiter, send, codeFailure,
     return next && (production || isMadeUpNumber(next)) ? next : "shortph";
   }
 
-  async function change(viewer: Viewer, address: string, step: string, field: (key: string) => string): Promise<Answer> {
+  /** Sends a code to a new number or address, or with that code makes it theirs. */
+  async function changeName(
+    viewer: Viewer,
+    proofs: Exclude<Awaited<ReturnType<typeof proofsOf>>, "gone" | null | undefined>,
+    address: string,
+    step: "phone" | "confirm",
+    field: (key: string) => string,
+  ): Promise<Answer> {
+    const next = nameIn(field);
+    if (next === "shutph" || next === "shortph") return { outcome: next };
+    if (step === "phone") {
+      // Keep signed-in changes separate from the sign-up address budget. The plugin still
+      // applies the same per-number and per-address/number limits to both paths. Counted before we say
+      // whether it is taken, and by the account too, so nobody can check a list of them.
+      for (const from of [address, viewer.userId])
+        if (!(await limiter.hit("api:change-phone:" + from, { max: 5, windowMs: 3600000 })).allowed)
+          return { outcome: "many" };
+      if (await rows.isTaken(next, bannedPhoneKey(secret))) return { outcome: "usedph" };
+      const response = await auth().api.sendPhoneNumberOTP({
+        body: { phoneNumber: next },
+        headers: { [CLIENT_IP_HEADER]: address },
+        asResponse: true,
+      });
+      return { outcome: response.ok ? "sent" : response.status === 429 ? "many" : "failed" };
+    }
+    const outcome = await consume(next, field("code"), false);
+    if (outcome !== "ok") return { outcome };
+    if (
+      (await rows.isTaken(next, bannedPhoneKey(secret))) ||
+      !(await rows.replaceName(viewer, proofs.names, proofs.hash, next))
+    )
+      return { outcome: "usedph" };
+    notice(proofs, isEmail(next) ? "emailChanged" : "phoneChanged");
+    return { outcome: "saved" };
+  }
+
+  async function change(
+    viewer: Viewer,
+    address: string,
+    step: string,
+    field: (key: string) => string,
+  ): Promise<Answer> {
     const proofs = await proofsOf(viewer);
     if (!proofs || proofs === "gone") return { outcome: "failed" };
     const { number, names, hash, grant } = proofs;
@@ -160,28 +226,8 @@ export function credentials({ db, clock, root, auth, limiter, send, codeFailure,
       if (wrong) return { outcome: wrong };
       if (step === "current") return grant("phone");
     }
-    if (step === "phone" || step === "confirm") {
-      if (!proved("phone")) return { outcome: "expired" };
-      const next = nameIn(field);
-      if (next === "shutph" || next === "shortph") return { outcome: next };
-      if (step === "phone") {
-        // Keep signed-in changes separate from the sign-up address budget. The plugin still
-        // applies the same per-number and per-address/number limits to both paths. Counted before we say
-        // whether it is taken, and by the account too, so nobody can check a list of them.
-        for (const from of [address, viewer.userId])
-          if (!(await limiter.hit("api:change-phone:" + from, { max: 5, windowMs: 3600000 })).allowed) return { outcome: "many" };
-        if (await rows.isTaken(next, bannedPhoneKey(secret))) return { outcome: "usedph" };
-        const response = await auth().api.sendPhoneNumberOTP({
-          body: { phoneNumber: next }, headers: { [CLIENT_IP_HEADER]: address }, asResponse: true,
-        });
-        return { outcome: response.ok ? "sent" : response.status === 429 ? "many" : "failed" };
-      }
-      const outcome = await consume(next, field("code"), false);
-      if (outcome !== "ok") return { outcome };
-      if (await rows.isTaken(next, bannedPhoneKey(secret)) || !await rows.replaceName(viewer, names, hash, next)) return { outcome: "usedph" };
-      notice(proofs, isEmail(next) ? "emailChanged" : "phoneChanged");
-      return { outcome: "saved" };
-    }
+    if (step === "phone" || step === "confirm")
+      return proved("phone") ? changeName(viewer, proofs, address, step, field) : { outcome: "expired" };
     if (step === "forgot") return textCode(number, address);
     if (step === "check") {
       const outcome = await consume(number, field("code"), true);
@@ -191,7 +237,7 @@ export function credentials({ db, clock, root, auth, limiter, send, codeFailure,
     const next = field("fresh");
     if (next.length < 8 || next.length > 128) return { outcome: "short" };
     const password = await (await auth().$context).password.hash(next);
-    if (!await rows.replacePassword(viewer, names, hash, password)) return { outcome: "failed" };
+    if (!(await rows.replacePassword(viewer, names, hash, password))) return { outcome: "failed" };
     for (const name of namesOf(names)) {
       await clearSignInFailures(guards, name);
       await rows.clearPasswordAttempts(hashNumber(name, secret), address);

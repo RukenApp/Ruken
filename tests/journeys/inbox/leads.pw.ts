@@ -8,13 +8,25 @@ test("each notice leads to what it is about, and Back returns to the inbox", asy
   const { madeAt } = posted;
   try {
     const talkId = await talk();
-    const { id: reviewId } = await db.playerReview.create({ data: { gameId, userId, stars: 4, playedSeconds: 900, ...posted } });
+    const { id: reviewId } = await db.playerReview.create({
+      data: { gameId, userId, stars: 4, playedSeconds: 900, ...posted },
+    });
     await db.reviewAnswer.create({ data: { reviewId, userId: "seed-maker-pixel", words: "Thanks!", ...posted } });
     await db.makerFollow.create({ data: { followerId: actor, makerId: userId, followedAt: madeAt } });
-    await db.playtester.create({ data: { gameId: "seed-game-soon", userId, state: "in", via: "invite", decidedAt: madeAt } });
+    await db.playtester.create({
+      data: { gameId: "seed-game-soon", userId, state: "in", via: "invite", decidedAt: madeAt },
+    });
     await db.gameFollow.create({ data: { userId, gameId, followedAt: beforeRelease } });
-    await db.parentAsk.create({ data: { teenUserId: userId, askedAt: beforeRelease, answeredAt: madeAt, answer: "yes",
-      phoneHash: "e".repeat(64), tokenHash: userId.replaceAll("-", "").repeat(2) } });
+    await db.parentAsk.create({
+      data: {
+        teenUserId: userId,
+        askedAt: beforeRelease,
+        answeredAt: madeAt,
+        answer: "yes",
+        phoneHash: "e".repeat(64),
+        tokenHash: userId.replaceAll("-", "").repeat(2),
+      },
+    });
     await open();
     for (const [title, to] of [
       [words.talkReply("Test Player Two"), "/g/test-orbit-hop/talks/" + talkId],

@@ -10,5 +10,14 @@
   };
 </script>
 
-<PageHead title={data.preview.name} description={data.preview.line} path="/c/{params.post}" image={data.preview.picture ?? undefined} />
-{#key params.post}<FeedScreen bind:this={feed} data={{ first: data.first, unseenLabel: data.unseenLabel }} tab="fresh" />{/key}
+<PageHead
+  title={data.preview.name}
+  description={data.preview.line}
+  path="/c/{params.post}"
+  image={data.preview.picture ?? undefined}
+/>
+{#key params.post}<FeedScreen
+    bind:this={feed}
+    data={{ first: data.first, unseenLabel: data.unseenLabel }}
+    tab="fresh"
+  />{/key}

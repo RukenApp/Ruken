@@ -9,7 +9,9 @@ import { pageHasSettled, waitForState } from "../support/wait.ts";
 
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const game = (page: Page) => page.locator("[data-game-page]");
-test("tapping a clip opens the bento game page with about, facts, updates, achievements, and media marks", async ({ page }) => {
+test("tapping a clip opens the bento game page with about, facts, updates, achievements, and media marks", async ({
+  page,
+}) => {
   await plugInPad(page);
   await openApp(page, "/feed");
   const current = page.locator("[data-current=true]");
@@ -65,7 +67,9 @@ test("tapping a clip opens the bento game page with about, facts, updates, achie
   await expect(current).not.toHaveAttribute("data-slug", slug!);
 });
 
-test("media thumbnails mark screenshots and videos and the viewer navigates with keyboard and gamepad", async ({ page }) => {
+test("media thumbnails mark screenshots and videos and the viewer navigates with keyboard and gamepad", async ({
+  page,
+}) => {
   await plugInPad(page);
   await openApp(page, "/g/test-orbit-hop");
   const pictures = page.getByRole("button", { name: /^Picture / });
@@ -159,7 +163,9 @@ async function leaveDirectGame(page: Page, destination: "Sign in" | "All reviews
     release();
   }
   // Join the pending route import before checking where its continuations left us.
-  await page.evaluate(async url => { await import(url); }, lookup);
+  await page.evaluate(async url => {
+    await import(url);
+  }, lookup);
   await pageHasSettled(page, "[data-page]");
   await expect(page).toHaveURL(target);
 }
@@ -174,9 +180,10 @@ test("All reviews survives a late game route lookup", async ({ page }) => {
   // A cached dynamic import still resolves asynchronously. Exporting then lets
   // match finish but holds the shallow goto until the next page is loading.
   const path = "/g/test-orbit-hop";
-  await page.route(path + "/__route.js", route => route.fulfill({
-    contentType: "text/javascript",
-    body: `
+  await page.route(path + "/__route.js", route =>
+    route.fulfill({
+      contentType: "text/javascript",
+      body: `
       import * as game from "./__route.js?original";
       let imports = 0;
       export function then(resolve) {
@@ -185,7 +192,8 @@ test("All reviews survives a late game route lookup", async ({ page }) => {
         window.addEventListener("release-game", () => resolve(game), { once: true });
       }
     `,
-  }));
+    }),
+  );
   await openApp(page, path);
   await expect(page.locator("html")).toHaveAttribute("data-pending-game", "yes");
   const target = path + "/talks/new";
@@ -207,9 +215,10 @@ async function pressWhileWriting(page: Page, name: RegExp, next: string) {
       if (JSON.stringify(entry[0]).includes("revealed")) window.dispatchEvent(new Event("release-next"));
     };
   });
-  await page.route(next + "/__route.js", route => route.fulfill({
-    contentType: "text/javascript",
-    body: `
+  await page.route(next + "/__route.js", route =>
+    route.fulfill({
+      contentType: "text/javascript",
+      body: `
       import * as game from "./__route.js?original";
       let released = false;
       const release = new Promise(done => window.addEventListener("release-next", () => { released = true; done(); }, { once: true }));
@@ -218,7 +227,8 @@ async function pressWhileWriting(page: Page, name: RegExp, next: string) {
         if (released) resolve(game); else void release.then(() => resolve(game));
       }
     `,
-  }));
+    }),
+  );
   const { release } = await holdGameLookup(page);
   await fanClipsAreIn(page);
   await page.getByRole("button", { name }).click();
@@ -244,9 +254,59 @@ test("a press while a direct game link puts its clip under the page still opens 
   await onFirstGame(page);
 });
 
-test("All reviews pressed while a direct game link puts its clip under the page still leads back to the game", async ({ page }) => {
+test("All reviews pressed while a direct game link puts its clip under the page still leads back to the game", async ({
+  page,
+}) => {
   await pressWhileWriting(page, /^All (?:\d+ )?reviews$/, "/g/test-orbit-hop/reviews");
   await page.goBack();
+  await onFirstGame(page);
+});
+
+test("a press just before a direct game link puts its clip under the page still leads back to the game", async ({
+  page,
+}) => {
+  // The next page's address is known, and only opening it is held. The game must not write its clip in that moment.
+  const next = "/g/test-orbit-hop/reviews";
+  await page.route(next + "/__route.js", route =>
+    route.fulfill({
+      contentType: "text/javascript",
+      body: `
+      import * as game from "./__route.js?original";
+      let imports = 0;
+      export function then(resolve) {
+        // The page also looks it up ahead of a press.
+        if (!window.pressing || ++imports !== 2) return resolve(game);
+        document.documentElement.dataset.pendingNext = "yes";
+        window.addEventListener("release-next", () => resolve(game), { once: true });
+      }
+    `,
+    }),
+  );
+  await page.addInitScript(() => {
+    const replace = history.replaceState;
+    history.replaceState = function (...entry) {
+      replace.apply(this, entry);
+      if (JSON.stringify(entry[0]).includes("revealed")) window.dispatchEvent(new Event("release-next"));
+    };
+  });
+  const { lookup, release } = await holdGameLookup(page);
+  await page.evaluate(() => {
+    Object.assign(window, { pressing: true });
+  });
+  await page.getByRole("button", { name: /^All (?:\d+ )?reviews$/ }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-pending-next", "yes");
+  release();
+  // The game looks its address up twice before it writes. A few more turns of the same, and it has written or left it.
+  await page.evaluate(async url => {
+    for (let turn = 0; turn < 5; turn++) {
+      await import(url);
+      await new Promise(requestAnimationFrame);
+    }
+    window.dispatchEvent(new Event("release-next"));
+  }, lookup);
+  await expect(page).toHaveURL(next);
+  await page.goBack();
+  await pageHasSettled(page, "[data-page]");
   await onFirstGame(page);
 });
 
@@ -295,5 +355,7 @@ test("a player reports a game, changes the reason and takes back the report", as
     await button(page, "Take back my report").click();
     await expect(report).toHaveCount(0);
     expect(await member.reports()).toEqual([]);
-  } finally { await member.cleanup(); }
+  } finally {
+    await member.cleanup();
+  }
 });

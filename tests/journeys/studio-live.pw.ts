@@ -4,14 +4,23 @@ import { openApp } from "../support/phone.ts";
 import { completeGame, studio } from "../support/studio.ts";
 import { waitForState } from "../support/wait.ts";
 
-test("a live game's new about text, clip, and update wait for a check and show after a staff yes", async ({ page }, info) => {
+test("a live game's new about text, clip, and update wait for a check and show after a staff yes", async ({
+  page,
+}, info) => {
   const fixture = await studio(page, info, "743");
   const { db, slug, button, video, slot } = fixture;
   try {
     const { base, link, pull } = await completeGame(page, fixture);
     // Its original release predates the rolling acceptance sample, even on repeated local runs.
-    await db.gameReview.create({ data: { gameId: pull.gameId, pullId: pull.id, staffUserId: "seed-staff-one",
-      decision: "accepted", decidedAt: new Date("2000-01-07") } });
+    await db.gameReview.create({
+      data: {
+        gameId: pull.gameId,
+        pullId: pull.id,
+        staffUserId: "seed-staff-one",
+        decision: "accepted",
+        decidedAt: new Date("2000-01-07"),
+      },
+    });
     await openApp(page, base);
     await page.getByRole("link", { name: /^Game page/ }).click();
     await waitForState(page.locator("#r-page"), "ready");
@@ -19,7 +28,9 @@ test("a live game's new about text, clip, and update wait for a check and show a
       await link("Change About").click();
       await page.locator("textarea").fill("Catch ten stars.");
       await button("Save").click();
-      await expect(page.getByText("Your new About text is waiting for a check. Players still see the old one until then.")).toBeVisible();
+      await expect(
+        page.getByText("Your new About text is waiting for a check. Players still see the old one until then."),
+      ).toBeVisible();
     };
     await edit();
     await button("Take it back").click();
@@ -54,7 +65,8 @@ test("a live game's new about text, clip, and update wait for a check and show a
     await expect(page.getByText("A new level")).toHaveCount(0);
     const current = await db.game.findUniqueOrThrow({ where: { slug } });
     const result = await page.request.post("/jobs/review", {
-      headers: { authorization: "Bearer local-journeys-only" }, data: { do: "accept", game: slug, seen: current.changedAt!.toISOString() },
+      headers: { authorization: "Bearer local-journeys-only" },
+      data: { do: "accept", game: slug, seen: current.changedAt!.toISOString() },
     });
     expect(result.status(), await result.text()).toBe(200);
     await openApp(page, "/g/" + slug);
@@ -67,7 +79,9 @@ test("a live game's new about text, clip, and update wait for a check and show a
     await page.getByRole("dialog").getByText("Delete this update", { exact: true }).click();
     await expect(page.getByText("No updates yet.", { exact: false })).toBeVisible();
     expect(await db.gameUpdate.count({ where: { gameId: pull.gameId } })).toBe(0);
-  } finally { await fixture.finish(); }
+  } finally {
+    await fixture.finish();
+  }
 });
 
 test("a maker takes a game off Ruken, players see it is off, and Put it back returns it", async ({ page }, info) => {
@@ -94,7 +108,9 @@ test("a maker takes a game off Ruken, players see it is off, and Put it back ret
     await confirm("Throw it away", "Throw it away");
     await waitForState(page.locator("#gamesempty"), "empty");
     expect((await page.request.get(base)).status()).toBe(404);
-  } finally { await fixture.finish(); }
+  } finally {
+    await fixture.finish();
+  }
 });
 
 test("a game let in with a future day shows Comes out and is playable once the day arrives", async ({ page }, info) => {
@@ -102,8 +118,17 @@ test("a game let in with a future day shows Comes out and is playable once the d
   const { db, slug, button } = fixture;
   try {
     const { base, pull } = await completeGame(page, fixture);
-    await db.gameReview.create({ data: { gameId: pull.gameId, pullId: pull.id, staffUserId: "seed-staff-one",
-      decision: "accepted", decidedAt: new Date("2000-01-07"), goesOutOn: new Date("2000-01-07"), outcome: { create: { result: "applied" } } } });
+    await db.gameReview.create({
+      data: {
+        gameId: pull.gameId,
+        pullId: pull.id,
+        staffUserId: "seed-staff-one",
+        decision: "accepted",
+        decidedAt: new Date("2000-01-07"),
+        goesOutOn: new Date("2000-01-07"),
+        outcome: { create: { result: "applied" } },
+      },
+    });
     await openApp(page, base);
     await waitForState(page.locator("#golive"), "accepted");
     await button("Go to your game's home").click();
@@ -121,5 +146,7 @@ test("a game let in with a future day shows Comes out and is playable once the d
     await waitForState(page.locator("#live"), "down");
     await expect(page.getByText("The game is broken.")).toBeVisible();
     await expect(button("Put it back on Ruken")).toHaveCount(0);
-  } finally { await fixture.finish(); }
+  } finally {
+    await fixture.finish();
+  }
 });

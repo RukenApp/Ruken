@@ -11,7 +11,8 @@ export * from "./month-text.ts";
 const date = (day: Day) => Temporal.PlainDate.from(day);
 
 export const addDays = (day: Day, days: number): Day => date(day).add({ days }).toString();
-export const addMonths = (month: Month, months: number) => toMonth(Temporal.PlainYearMonth.from(month).add({ months }).toString());
+export const addMonths = (month: Month, months: number) =>
+  toMonth(Temporal.PlainYearMonth.from(month).add({ months }).toString());
 
 /** The last day to ask about a statement. */
 export const asksUntil = (finalOn: Day): Day => addDays(finalOn, QUESTION_DAYS);
@@ -31,20 +32,26 @@ export function startOf(day: Day): Date {
  * their own, and only for a payment less than `months` months after their first one, by Chicago days. `months` is the
  * `Rules.fanMonths` the payment keeps.
  */
-export function bringerOf(member: { userId: string; starts: readonly { startedAt: Date; broughtBy: string | null }[]; firstPaidAt: Date },
-  paidAt: Date, months: number): string | null {
+export function bringerOf(
+  member: { userId: string; starts: readonly { startedAt: Date; broughtBy: string | null }[]; firstPaidAt: Date },
+  paidAt: Date,
+  months: number,
+): string | null {
   const [first] = member.starts.toSorted((a, b) => a.startedAt.getTime() - b.startedAt.getTime());
   if (!first?.broughtBy || first.broughtBy === member.userId) return null;
   const ends = Temporal.PlainDate.from(chicagoDayOf(member.firstPaidAt.getTime())).add({ months }).toString();
   return chicagoDayOf(paidAt.getTime()) < ends ? first.broughtBy : null;
 }
 
-const MONDAY = 1, THURSDAY = 4, SATURDAY = 6, SUNDAY = 7;
+const MONDAY = 1,
+  THURSDAY = 4,
+  SATURDAY = 6,
+  SUNDAY = 7;
 
 /** The nth of a weekday in a month. The 0th is the last one of the month before. */
 function nth(n: number, weekday: number, year: number, month: number) {
   const first = Temporal.PlainDate.from({ year, month, day: 1 });
-  return first.add({ days: (weekday - first.dayOfWeek + 7) % 7 + 7 * (n - 1) });
+  return first.add({ days: ((weekday - first.dayOfWeek + 7) % 7) + 7 * (n - 1) });
 }
 
 /** A holiday on a Saturday is kept on the Friday before, and one on a Sunday on the Monday after. */
@@ -97,7 +104,8 @@ export function lastPaydayBy(day: Day): Day {
 
 /** The month whose payday comes next, today's too: the last one until it was paid, and then this one. */
 export function paidNext(epochMs: number): Month {
-  const month = monthOf(epochMs), before = addMonths(month, -1);
+  const month = monthOf(epochMs),
+    before = addMonths(month, -1);
   return chicagoDayOf(epochMs) <= paydayOf(before) ? before : month;
 }
 

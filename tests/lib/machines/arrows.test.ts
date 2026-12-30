@@ -226,7 +226,7 @@ const drawn: Record<string, { table: Table<string, string>; start: string; arrow
 };
 
 describe.each(Object.entries(drawn))("%s", (_, { table, start, arrows }) => {
-  it.each(arrows.map((a) => [...a]))("%s --%s--> %s", (from, event, to) => {
+  it.each(arrows.map(a => [...a]))("%s --%s--> %s", (from, event, to) => {
     const one = createMachine(table, from);
     expect(one.send(event)).toBe(to);
     expect(one.state).toBe(to);
@@ -236,7 +236,7 @@ describe.each(Object.entries(drawn))("%s", (_, { table, start, arrows }) => {
     const inTable = Object.entries(table).flatMap(([from, out]) =>
       Object.entries(out ?? {}).map(([event, to]) => `${from} ${event} ${String(to)}`),
     );
-    expect(inTable.sort()).toEqual(arrows.map((a) => a.join(" ")).sort());
+    expect(inTable.sort()).toEqual(arrows.map(a => a.join(" ")).sort());
   });
 
   it("refuses an arrow that is not drawn, and stays where it was", () => {

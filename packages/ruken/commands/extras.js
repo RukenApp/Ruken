@@ -16,12 +16,13 @@ const flags = {
   "--says": says => ({ says }),
   // Ruken knows the prices and answers with them, so an old version of this never refuses a new one.
   "--price": price => ({ priceCents: /^\$?\d+\.\d\d$/.test(price) ? Number(price.replace(/[$.]/g, "")) : null }),
-  "--until": day => day === "none" ? { kind: "keep" } : { kind: "pass", lastDay: day },
+  "--until": day => (day === "none" ? { kind: "keep" } : { kind: "pass", lastDay: day }),
 };
 
 /** @param {string[]} args @param {import("../lib/types.js").Ctx} ctx */
 async function run(args, ctx) {
-  const [action = "", game, target, ...rest] = args, { usage } = words;
+  const [action = "", game, target, ...rest] = args,
+    { usage } = words;
   const path = `/api/v1/games/${segment(args.length === 1 ? action : game, usage)}/extras`;
   if (args.length === 1) {
     const { closed, extras } = await askOrTell(ctx, "GET", path);
@@ -31,12 +32,18 @@ async function run(args, ctx) {
     return;
   }
   if (!target?.trim()) throw new Told(usage);
-  const one = path + "/" + segment(target, usage), [first = ""] = rest;
+  const one = path + "/" + segment(target, usage),
+    [first = ""] = rest;
   let saved;
-  if (action === "add") saved = await askOrTell(ctx, "POST", path, { json: { ...answers(rest, flags, usage), name: target } });
-  else if (action === "change" && rest.length) saved = await askOrTell(ctx, "PATCH", one, { json: answers(rest, flags, usage) });
-  else if (action === "picture" && rest.length === 1) saved = first === "remove"
-    ? await askOrTell(ctx, "PATCH", one, { json: { picture: null } }) : await upload(ctx, "PUT", one + "/picture", first);
+  if (action === "add")
+    saved = await askOrTell(ctx, "POST", path, { json: { ...answers(rest, flags, usage), name: target } });
+  else if (action === "change" && rest.length)
+    saved = await askOrTell(ctx, "PATCH", one, { json: answers(rest, flags, usage) });
+  else if (action === "picture" && rest.length === 1)
+    saved =
+      first === "remove"
+        ? await askOrTell(ctx, "PATCH", one, { json: { picture: null } })
+        : await upload(ctx, "PUT", one + "/picture", first);
   else if (["send", "take-off", "put-back"].includes(action) && !rest.length)
     saved = await askOrTell(ctx, "POST", one + "/state", { json: { action } });
   else if (action === "remove" && !rest.length) {

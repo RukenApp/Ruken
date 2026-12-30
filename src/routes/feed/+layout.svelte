@@ -10,7 +10,8 @@
   };
 </script>
 
-<FeedScreen bind:this={feed}
+<FeedScreen
+  bind:this={feed}
   data={page.data as FirstPage}
   tab={page.route.id === "/feed/followed" ? "followed" : page.route.id === "/feed/your-turn" ? "your-turn" : "fresh"}
 />

@@ -18,18 +18,42 @@
   const colours = colourCodes(tokens);
 </script>
 
-<Story asChild name="About, today"><main><PublicFrame path="/about" signedIn={false}><About signedIn={false} aiFirst={false} /></PublicFrame></main></Story>
-<Story asChild name="About, later"><main><PublicFrame path="/about" signedIn={false}><About signedIn={false} aiFirst /></PublicFrame></main></Story>
-<Story asChild name="About, signed in"><main><PublicFrame path="/about" signedIn><About signedIn /></PublicFrame></main></Story>
+<Story asChild name="About, today">
+  <main><PublicFrame path="/about" signedIn={false}><About signedIn={false} aiFirst={false} /></PublicFrame></main>
+</Story>
+<Story asChild name="About, later">
+  <main><PublicFrame path="/about" signedIn={false}><About signedIn={false} aiFirst /></PublicFrame></main>
+</Story>
+<Story asChild name="About, signed in">
+  <main><PublicFrame path="/about" signedIn><About signedIn /></PublicFrame></main>
+</Story>
 <Story asChild name="News"><main><PublicFrame path="/news" signedIn={false}><News /></PublicFrame></main></Story>
-<Story asChild name="NewsPost, friends"><main><PublicFrame path="/news/friends" signedIn={false}><NewsPost id="friends" /></PublicFrame></main></Story>
-<Story asChild name="NewsPost, with a picture"><main><PublicFrame path="/news/open" signedIn={false}><NewsPost id="open" /></PublicFrame></main></Story>
-<Story asChild name="NewsPost, signed in"><main><PublicFrame path="/news/studio" signedIn><NewsPost id="studio" /></PublicFrame></main></Story>
-<Story asChild name="Press, today"><main><PublicFrame path="/press" signedIn={false}><Press {colours} aiFirst={false} /></PublicFrame></main></Story>
-<Story asChild name="Press, later"><main><PublicFrame path="/press" signedIn={false}><Press {colours} aiFirst /></PublicFrame></main></Story>
+<Story asChild name="NewsPost, friends">
+  <main><PublicFrame path="/news/friends" signedIn={false}><NewsPost id="friends" /></PublicFrame></main>
+</Story>
+<Story asChild name="NewsPost, with a picture">
+  <main><PublicFrame path="/news/open" signedIn={false}><NewsPost id="open" /></PublicFrame></main>
+</Story>
+<Story asChild name="NewsPost, signed in">
+  <main><PublicFrame path="/news/studio" signedIn><NewsPost id="studio" /></PublicFrame></main>
+</Story>
+<Story asChild name="Press, today">
+  <main><PublicFrame path="/press" signedIn={false}><Press {colours} aiFirst={false} /></PublicFrame></main>
+</Story>
+<Story asChild name="Press, later">
+  <main><PublicFrame path="/press" signedIn={false}><Press {colours} aiFirst /></PublicFrame></main>
+</Story>
 
-<Story asChild name="PageTop, with a day" tags={["display"]}><Stage><PageTop title="Ruken is open" day={{ on: "2026-12-20", text: "December 20, 2026" }} /></Stage></Story>
-<Story asChild name="Ticks, another drawing" tags={["display"]}><Stage><Ticks icon="block" lines={["Ruken has no ads."]} /></Stage></Story>
-<Story asChild name="Idea, with a button under its heading"><Stage>
-  <Idea title="Ruken in one paragraph" text="Ruken is a website for quick, fun games.">{#snippet below()}<CopyButton main text="Ruken is a website for quick, fun games." />{/snippet}</Idea>
-</Stage></Story>
+<Story asChild name="PageTop, with a day" tags={["display"]}>
+  <Stage><PageTop title="Ruken is open" day={{ on: "2026-12-20", text: "December 20, 2026" }} /></Stage>
+</Story>
+<Story asChild name="Ticks, another drawing" tags={["display"]}>
+  <Stage><Ticks icon="block" lines={["Ruken has no ads."]} /></Stage>
+</Story>
+<Story asChild name="Idea, with a button under its heading">
+  <Stage>
+    <Idea title="Ruken in one paragraph" text="Ruken is a website for quick, fun games.">
+      {#snippet below()}<CopyButton main text="Ruken is a website for quick, fun games." />{/snippet}
+    </Idea>
+  </Stage>
+</Story>

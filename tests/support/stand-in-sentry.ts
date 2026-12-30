@@ -12,11 +12,15 @@ type Seen = Record<string, unknown>;
 const seen: Seen[] = [];
 
 // The browser sends its reports from the app's own address, so the answers allow any origin.
-const ANYONE = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" };
+const ANYONE = {
+  "access-control-allow-origin": "*",
+  "access-control-allow-headers": "*",
+  "access-control-allow-methods": "*",
+};
 
 /** The events in one envelope: lines of JSON, a header, then each item's header and its payload. */
 function eventsIn(body: string): Seen[] {
-  const lines = body.split("\n").filter((line) => line.trim() !== "");
+  const lines = body.split("\n").filter(line => line.trim() !== "");
   const events: Seen[] = [];
   for (let at = 1; at + 1 < lines.length; at += 2) {
     const item = JSON.parse(lines[at] ?? "{}") as { type?: string };
@@ -35,7 +39,8 @@ createServer((request, response) => {
   request.on("data", (chunk: Buffer) => chunks.push(chunk));
   request.on("end", () => {
     const raw = Buffer.concat(chunks);
-    const body = request.headers["content-encoding"] === "gzip" ? gunzipSync(raw).toString("utf8") : raw.toString("utf8");
+    const body =
+      request.headers["content-encoding"] === "gzip" ? gunzipSync(raw).toString("utf8") : raw.toString("utf8");
     try {
       seen.push(...eventsIn(body));
     } catch {

@@ -15,9 +15,11 @@ export async function setLimit(tx: Prisma.TransactionClient, input: Write) {
   // Removing an existing limit must not disclose a later block or depend on the page still being up.
   if (!on) {
     const held = await tx.personLimit.findFirst({
-      where: { userId, kind, ...("handle" in input
-        ? { other: { makerPage: { handle: input.handle } } }
-        : { otherId: input.otherId }) },
+      where: {
+        userId,
+        kind,
+        ...("handle" in input ? { other: { makerPage: { handle: input.handle } } } : { otherId: input.otherId }),
+      },
       select: { otherId: true },
     });
     if (held) {
@@ -31,8 +33,11 @@ export async function setLimit(tx: Prisma.TransactionClient, input: Write) {
       ...("handle" in input ? { handle: input.handle } : { userId: input.otherId }),
       // Asked by its address, a page that is down answers as one that was never there.
       listed: on || "handle" in input ? true : undefined,
-      user: { status: "active", id: { notIn: [userId, "ruken-custodian"] },
-        limitsGiven: { none: { otherId: userId, kind: "block" } } },
+      user: {
+        status: "active",
+        id: { notIn: [userId, "ruken-custodian"] },
+        limitsGiven: { none: { otherId: userId, kind: "block" } },
+      },
     },
     select: { userId: true },
   });
@@ -42,15 +47,25 @@ export async function setLimit(tx: Prisma.TransactionClient, input: Write) {
   const where = { userId, otherId, kind };
   const held = await tx.personLimit.findUnique({ where: { userId_otherId_kind: where } });
   if (!held) {
-    if (await tx.personLimit.count({ where: { userId, kind } }) >= LIMIT_PER_KIND) return 409;
+    if ((await tx.personLimit.count({ where: { userId, kind } })) >= LIMIT_PER_KIND) return 409;
     await tx.personLimit.create({ data: { ...where, madeAt: now } });
   }
   if (kind === "block") {
     await tx.personLimit.deleteMany({ where: { userId, otherId, kind: { in: ["mute", "restrict"] } } });
-    await tx.makerFollow.deleteMany({ where: { OR: [
-      { followerId: userId, makerId: otherId }, { followerId: otherId, makerId: userId },
-    ] } });
-    const pair = { OR: [{ fromId: userId, toId: otherId }, { fromId: otherId, toId: userId }] };
+    await tx.makerFollow.deleteMany({
+      where: {
+        OR: [
+          { followerId: userId, makerId: otherId },
+          { followerId: otherId, makerId: userId },
+        ],
+      },
+    });
+    const pair = {
+      OR: [
+        { fromId: userId, toId: otherId },
+        { fromId: otherId, toId: userId },
+      ],
+    };
     await tx.gameSend.deleteMany({ where: pair });
     await tx.talkSend.deleteMany({ where: pair });
   }
@@ -58,10 +73,12 @@ export async function setLimit(tx: Prisma.TransactionClient, input: Write) {
 }
 
 export function notApart(viewerId: string | null): Prisma.UserWhereInput {
-  return viewerId === null ? {} : {
-    limitsGiven: { none: { otherId: viewerId, kind: "block" } },
-    limitsReceived: { none: { userId: viewerId, kind: "block" } },
-  };
+  return viewerId === null
+    ? {}
+    : {
+        limitsGiven: { none: { otherId: viewerId, kind: "block" } },
+        limitsReceived: { none: { userId: viewerId, kind: "block" } },
+      };
 }
 
 export function restrictedSql(ownerColumn: Prisma.Sql, writerColumn: Prisma.Sql) {
@@ -73,7 +90,9 @@ export function restrictedSql(ownerColumn: Prisma.Sql, writerColumn: Prisma.Sql)
 
 /** That neither of the two blocked the other. The first is a person's id, or a column too. */
 export function apartSql(viewerId: string | Prisma.Sql | null, column: Prisma.Sql, hideMuted = false) {
-  return viewerId === null ? Prisma.sql`TRUE` : Prisma.sql`NOT EXISTS (
+  return viewerId === null
+    ? Prisma.sql`TRUE`
+    : Prisma.sql`NOT EXISTS (
     SELECT 1 FROM "PersonLimit" pl WHERE ${hideMuted ? Prisma.sql`(pl.kind = 'mute' AND pl."userId" = ${viewerId} AND pl."otherId" = ${column}) OR` : Prisma.empty}
       (pl.kind = 'block' AND
       ((pl."userId" = ${viewerId} AND pl."otherId" = ${column})
@@ -82,13 +101,25 @@ export function apartSql(viewerId: string | Prisma.Sql | null, column: Prisma.Sq
 }
 
 export async function relationTo(viewerId: string | null, otherId: string): Promise<Relation> {
-  const rows = viewerId === null ? [] : await prisma().personLimit.findMany({
-    where: { OR: [{ userId: viewerId, otherId }, { userId: otherId, otherId: viewerId, kind: "block" }] },
-    select: { userId: true, kind: true },
-  });
+  const rows =
+    viewerId === null
+      ? []
+      : await prisma().personLimit.findMany({
+          where: {
+            OR: [
+              { userId: viewerId, otherId },
+              { userId: otherId, otherId: viewerId, kind: "block" },
+            ],
+          },
+          select: { userId: true, kind: true },
+        });
   const mine = (kind: LimitKind) => rows.some(row => row.userId === viewerId && row.kind === kind);
-  return { blocked: mine("block"), blockedMe: rows.some(row => row.userId !== viewerId),
-    muted: mine("mute"), restricted: mine("restrict") };
+  return {
+    blocked: mine("block"),
+    blockedMe: rows.some(row => row.userId !== viewerId),
+    muted: mine("mute"),
+    restricted: mine("restrict"),
+  };
 }
 
 export async function apartOf(viewerId: string | null): Promise<Apart> {
@@ -123,7 +154,10 @@ export function listLimit(userId: string, clock = systemClock) {
 }
 
 function encode(row: { madeAt: Date; otherId: string }) {
-  return btoa(row.madeAt.toISOString() + "/" + row.otherId).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
+  return btoa(row.madeAt.toISOString() + "/" + row.otherId)
+    .replaceAll("+", "-")
+    .replaceAll("/", "_")
+    .replace(/=+$/, "");
 }
 
 function decode(cursor: string) {
@@ -143,17 +177,32 @@ export async function limitsOf(userId: string, kind: LimitKind, cursor: string |
   const after = cursor === null ? null : decode(cursor);
   if (cursor !== null && !after) return null;
   const rows = await prisma().personLimit.findMany({
-    where: { userId, kind, other: { makerPage: { isNot: null } }, OR: after ? [
-      { madeAt: { lt: after.madeAt } }, { madeAt: after.madeAt, otherId: { lt: after.otherId } },
-    ] : undefined },
-    orderBy: [{ madeAt: "desc" }, { otherId: "desc" }], take: 21,
-    select: { madeAt: true, otherId: true, other: { select: { status: true, adultOn: true,
-      makerPage: { select: { handle: true, name: true, listed: true, photoKey: true } } } } },
+    where: {
+      userId,
+      kind,
+      other: { makerPage: { isNot: null } },
+      OR: after
+        ? [{ madeAt: { lt: after.madeAt } }, { madeAt: after.madeAt, otherId: { lt: after.otherId } }]
+        : undefined,
+    },
+    orderBy: [{ madeAt: "desc" }, { otherId: "desc" }],
+    take: 21,
+    select: {
+      madeAt: true,
+      otherId: true,
+      other: {
+        select: {
+          status: true,
+          adultOn: true,
+          makerPage: { select: { handle: true, name: true, listed: true, photoKey: true } },
+        },
+      },
+    },
   });
   const people = rows.slice(0, 20).map(({ other }) => {
     const { handle, name, listed, photoKey } = other.makerPage!;
-    const photo = listed && other.status === "active" && isAdultOn(other.adultOn, clock) && photoKey
-      ? "/media/" + photoKey : null;
+    const photo =
+      listed && other.status === "active" && isAdultOn(other.adultOn, clock) && photoKey ? "/media/" + photoKey : null;
     return { handle, name, photo };
   });
   return { people, next: rows.length > 20 ? encode(rows[19]!) : null };
@@ -166,7 +215,13 @@ export async function friendsSee(userId: string) {
 
 const columns = { playing: "showPlaying", played: "showPlayed", earned: "showEarned" } as const;
 
-export async function setFriendsSee(tx: Prisma.TransactionClient, userId: string, key: keyof typeof columns, on: boolean, now: Date) {
+export async function setFriendsSee(
+  tx: Prisma.TransactionClient,
+  userId: string,
+  key: keyof typeof columns,
+  on: boolean,
+  now: Date,
+) {
   const update = { [columns[key]]: on, changedAt: now };
   await tx.friendSettings.upsert({ where: { userId }, create: { userId, ...update }, update });
   return { result: { on } };

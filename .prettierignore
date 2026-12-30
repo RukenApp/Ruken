@@ -1,0 +1,43 @@
+# Prettier lays out the code: TypeScript, JavaScript, Svelte and CSS. Everything else keeps the layout its author gave it.
+*.html
+*.json
+*.jsonc
+*.md
+*.webmanifest
+*.yaml
+*.yml
+docs/
+
+# Made by a tool
+.svelte-kit/
+.wrangler/
+**/generated/
+storybook-static/
+test-results/
+playwright-report/
+apps/desktop/src-tauri/target/
+apps/desktop/src-tauri/gen/
+apps/desktop/ui/letters.css
+apps/desktop/ui/words.js
+apps/phone/www/
+apps/phone/android/
+apps/phone/ios/
+src/lib/ui/art/gamepad.ts
+
+# Byte for byte from V1 (tests/v1-copies.test.ts), and the contract the private Worker is checked against
+packages/ruken/bin.js
+packages/ruken/commands/account.js
+packages/ruken/commands/github.js
+packages/ruken/lib/say.js
+packages/ruken/lib/settings.js
+packages/ruken/lib/told.js
+packages/ruken/lib/types.js
+packages/ruken/words/account.js
+packages/ruken/words/agreement.js
+packages/ruken/words/general.js
+packages/ruken/words/github.js
+prisma.config.ts
+src/lib/clock.ts
+src/lib/random.ts
+src/features/feed/ranker.ts
+src/features/feed/public-ranker.ts

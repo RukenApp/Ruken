@@ -9,7 +9,8 @@ import { words } from "../../src/lib/words/en.ts";
 import { words as parents } from "../../src/lib/words/parents/en.ts";
 
 // Getting in when something goes wrong on the way, and with one hand alone.
-const w = words.gettingIn, password = "eight123";
+const w = words.gettingIn,
+  password = "eight123";
 type Account = ReturnType<typeof accountFixture>;
 /** A box by its label, which can also hold a Show button, a count or what is wrong. */
 const field = (page: Page, name: string) => page.getByLabel(name).and(page.locator("input"));
@@ -21,8 +22,17 @@ const waitOver = (page: Page) => page.clock.runFor(31_000);
 /** Somebody who joined before, with the phone number of this journey. */
 const joined = async ({ db, phone }: Account, their = password) => {
   const id = crypto.randomUUID();
-  await db.user.create({ data: { id, name: "Dana", email: id + "@test.ruken.invalid", phoneNumber: phone, phoneNumberVerified: true, adultOn: new Date("2008-03-14"),
-    accounts: { create: { providerId: "credential", accountId: id, password: await hashPassword(their) } } } });
+  await db.user.create({
+    data: {
+      id,
+      name: "Dana",
+      email: id + "@test.ruken.invalid",
+      phoneNumber: phone,
+      phoneNumberVerified: true,
+      adultOn: new Date("2008-03-14"),
+      accounts: { create: { providerId: "credential", accountId: id, password: await hashPassword(their) } },
+    },
+  });
   return id;
 };
 /** The code that came after this one. */
@@ -45,7 +55,8 @@ async function fillSignUp(page: Page, phone: string) {
 }
 
 test("a mistyped number is changed, a wrong code says so, and only the newest code joins", async ({ page }, info) => {
-  const account = accountFixture(page, info, "821"), mistyped = accountFixture(page, info, "822");
+  const account = accountFixture(page, info, "821"),
+    mistyped = accountFixture(page, info, "822");
   const { phone, readCode, button, state, mayAskAgain, cleanup } = account;
   try {
     await somewhereElse(page);
@@ -86,7 +97,8 @@ test("a mistyped number is changed, a wrong code says so, and only the newest co
 });
 
 test("someone who already has an account is led from joining to signing in", async ({ page }, info) => {
-  const account = accountFixture(page, info, "823"), { db, phone, button, state, text, cleanup } = account;
+  const account = accountFixture(page, info, "823"),
+    { db, phone, button, state, text, cleanup } = account;
   try {
     const id = await joined(account);
     await somewhereElse(page);
@@ -104,11 +116,14 @@ test("someone who already has an account is led from joining to signing in", asy
     await button(w.signIn).click();
     await expect(page).toHaveURL("/search?q=orbit");
     expect(await db.session.count({ where: { userId: id } })).toBe(1);
-  } finally { await cleanup(); }
+  } finally {
+    await cleanup();
+  }
 });
 
 test("three wrong codes stop a new password until another code is sent", async ({ page }, info) => {
-  const account = accountFixture(page, info, "824"), { phone, button, state, readCode, mayAskAgain, cleanup } = account;
+  const account = accountFixture(page, info, "824"),
+    { phone, button, state, readCode, mayAskAgain, cleanup } = account;
   try {
     await joined(account);
     await somewhereElse(page);
@@ -141,11 +156,14 @@ test("three wrong codes stop a new password until another code is sent", async (
     await codeBox(page).fill(await nextCode(account, first));
     await button(w.save).click();
     await expect(page).toHaveURL("/search?q=orbit");
-  } finally { await cleanup(); }
+  } finally {
+    await cleanup();
+  }
 });
 
 test("keys alone can join", async ({ page }, info) => {
-  const { db, phone, readCode, state, button, cleanup } = accountFixture(page, info, "825"), hands = handOn(page, "keys");
+  const { db, phone, readCode, state, button, cleanup } = accountFixture(page, info, "825"),
+    hands = handOn(page, "keys");
   const choose = async (label: string | RegExp, choice: string) => {
     await hands.press(page.getByRole("dialog").getByRole("button", { name: label, exact: true }));
     await hands.type(page.getByRole("searchbox"), choice);
@@ -173,14 +191,22 @@ test("keys alone can join", async ({ page }, info) => {
     await choose(/^State/, "Texas");
     await hands.press(button(w.done));
     await expect(page).toHaveURL("/search?q=orbit");
-    expect(await db.user.findUniqueOrThrow({ where: { phoneNumber: phone } })).toMatchObject({ name: "River", countryCode: "US", regionCode: "TX" });
-  } finally { await cleanup(); }
+    expect(await db.user.findUniqueOrThrow({ where: { phoneNumber: phone } })).toMatchObject({
+      name: "River",
+      countryCode: "US",
+      regionCode: "TX",
+    });
+  } finally {
+    await cleanup();
+  }
 });
 
 async function signInWith(hand: Hand, page: Page, info: TestInfo) {
-  const account = accountFixture(page, info, hand === "keys" ? "826" : "827"), hands = handOn(page, hand);
+  const account = accountFixture(page, info, hand === "keys" ? "826" : "827"),
+    hands = handOn(page, hand);
   // One letter's key for the most part, as each step on the gamepad's keyboard waits for the page to draw.
-  const right = "rrrrrrr1", wrong = "notright";
+  const right = "rrrrrrr1",
+    wrong = "notright";
   try {
     const id = await joined(account, right);
     await somewhereElse(page);
@@ -205,17 +231,29 @@ async function signInWith(hand: Hand, page: Page, info: TestInfo) {
     await hands.press(account.button(w.signIn));
     await expect(page).toHaveURL("/search?q=orbit");
     expect(await account.db.session.count({ where: { userId: id } })).toBe(1);
-  } finally { await account.cleanup(); }
+  } finally {
+    await account.cleanup();
+  }
 }
 test("keys alone can sign in after a wrong password", ({ page }, info) => signInWith("keys", page, info));
 test("a gamepad alone can put a saved password right and sign in", ({ page }, info) => signInWith("pad", page, info));
 
-test("a parent says no, the teen hears it, and only another parent can be asked", async ({ page, browser, baseURL }, info) => {
-  const account = accountFixture(page, info, "828"), { db, phone, text, button, cleanup } = account, parent = phoneOf(info, "829");
-  const theirs = await browser.newPage({ baseURL, viewport: page.viewportSize() }), card = theirs.locator("[data-parent]");
+test("a parent says no, the teen hears it, and only another parent can be asked", async ({
+  page,
+  browser,
+  baseURL,
+}, info) => {
+  const account = accountFixture(page, info, "828"),
+    { db, phone, text, button, cleanup } = account,
+    parent = phoneOf(info, "829");
+  const theirs = await browser.newPage({ baseURL, viewport: page.viewportSize() }),
+    card = theirs.locator("[data-parent]");
   try {
     const id = await joined(account);
-    await db.user.update({ where: { id }, data: { adultOn: new Date(Date.now() + 500 * 86400_000), countryCode: "US", regionCode: "IL" } });
+    await db.user.update({
+      where: { id },
+      data: { adultOn: new Date(Date.now() + 500 * 86400_000), countryCode: "US", regionCode: "IL" },
+    });
     await somewhereElse(page);
     await openApp(page, "/sign-in?next=%2Fsettings%2Ffeed");
     await phoneBox(page).fill(phone);
@@ -230,7 +268,11 @@ test("a parent says no, the teen hears it, and only another parent can be asked"
     const link = (await text(parent)).body.match(/\/parent\/[\w-]+$/)[0];
     await openApp(theirs, link);
     await waitForState(card, "ask");
-    await theirs.route("**/parent/*", route => route.request().method() === "POST" ? route.abort() : route.continue(), { times: 1 });
+    await theirs.route(
+      "**/parent/*",
+      route => (route.request().method() === "POST" ? route.abort() : route.continue()),
+      { times: 1 },
+    );
     await theirs.getByRole("button", { name: parents.no }).click();
     await waitForState(card, "failed");
     await expect(theirs.getByRole("alert")).toHaveText(parents.failed);

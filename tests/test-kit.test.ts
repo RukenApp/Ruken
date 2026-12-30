@@ -10,10 +10,15 @@ import journeys from "./journeys/playwright.config.ts";
 import { phoneOf } from "./support/accounts.ts";
 
 const OWN_TIMEOUT = /waitForTimeout|\bsetTimeout\s*\(|\btimeout\s*:/;
-const ALLOWED = new Set(["tests/support/when-up.ts", "tests/support/clock.ts", "tests/support/wait.ts", "tests/journeys/playwright.config.ts"]);
+const ALLOWED = new Set([
+  "tests/support/when-up.ts",
+  "tests/support/clock.ts",
+  "tests/support/wait.ts",
+  "tests/journeys/playwright.config.ts",
+]);
 
 function files(dir: string): string[] {
-  return readdirSync(dir).flatMap((name) => {
+  return readdirSync(dir).flatMap(name => {
     const path = join(dir, name);
     if (name === "generated") return [];
     return statSync(path).isDirectory() ? files(path) : /\.ts$/.test(name) ? [path] : [];
@@ -22,17 +27,21 @@ function files(dir: string): string[] {
 
 describe("the test kit", () => {
   it("gives two journeys that run at once different numbers, even with the same area code", () => {
-    const { projects } = journeys, numbers = [0, 1, 2, 3].flatMap(parallelIndex => projects!.map(({ name }) =>
-      phoneOf({ parallelIndex, config: journeys, project: { name } } as never, "868")));
+    const { projects } = journeys,
+      numbers = [0, 1, 2, 3].flatMap(parallelIndex =>
+        projects!.map(({ name }) => phoneOf({ parallelIndex, config: journeys, project: { name } } as never, "868")),
+      );
     expect(new Set(numbers).size).toBe(4 * projects!.length);
     expect(numbers.filter(number => !isMadeUpNumber(number))).toEqual([]);
-    expect(() => phoneOf({ parallelIndex: 99, config: journeys, project: { name: "webkit phone" } } as never, "868")).toThrow("workers at most");
+    expect(() =>
+      phoneOf({ parallelIndex: 99, config: journeys, project: { name: "webkit phone" } } as never, "868"),
+    ).toThrow("workers at most");
   });
 
   it("no journey, story or helper sleeps or sets its own timeout", () => {
     const wrong = [...files("tests/journeys"), ...files("tests/stories"), ...files("tests/support")]
-      .filter((path) => !ALLOWED.has(path))
-      .flatMap((path) =>
+      .filter(path => !ALLOWED.has(path))
+      .flatMap(path =>
         readFileSync(path, "utf8")
           .split("\n")
           .map((line, at) => ({ line, at }))
@@ -48,11 +57,17 @@ describe("the test kit", () => {
 });
 
 it("the journeys' game address reaches wrangler without quotes, through this system's own shell", () => {
-  const commands = [journeys.webServer].flat().map((server) => server?.command ?? "").filter((command) => command.includes("wrangler dev"));
+  const commands = [journeys.webServer]
+    .flat()
+    .map(server => server?.command ?? "")
+    .filter(command => command.includes("wrangler dev"));
   expect(commands.length).toBe(4);
   for (const command of commands) {
     const args = command.slice(command.indexOf("wrangler dev"));
-    const { stdout } = spawnSync(`node -p "JSON.stringify(process.argv.slice(1))" -- ${args}`, { shell: true, encoding: "utf8" });
+    const { stdout } = spawnSync(`node -p "JSON.stringify(process.argv.slice(1))" -- ${args}`, {
+      shell: true,
+      encoding: "utf8",
+    });
     expect(JSON.parse(stdout)).toContain("GAME_ADDRESS_PATTERN:http://localhost:4178/{name}");
   }
 });

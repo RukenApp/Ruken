@@ -8,8 +8,8 @@ test("Fresh keeps stable entries across rounds and ignores replayed keys", () =>
   const first = append(emptyList<ReturnType<typeof clip>>(), round(0));
   const second = append(first, { clips: [...round(0).clips, ...round(1).clips], next: "2" });
   const third = append(second, round(2));
-  expect(third.items.map((item) => item.entryKey)).toEqual(["a", "b", "a#2", "b#2", "a#3", "b#3"]);
-  expect(third.items.map((item) => item.id)).toEqual(["a", "b", "a", "b", "a", "b"]);
+  expect(third.items.map(item => item.entryKey)).toEqual(["a", "b", "a#2", "b#2", "a#3", "b#3"]);
+  expect(third.items.map(item => item.id)).toEqual(["a", "b", "a", "b", "a", "b"]);
   expect(third.end).toBe(false);
   expect(third.items[0]).toBe(first.items[0]);
   expect(first.items).toHaveLength(2);
@@ -19,11 +19,11 @@ test("Fresh keeps stable entries across rounds and ignores replayed keys", () =>
 
 test("adjacent games are skipped across pages unless only one is available", () => {
   const first = append(emptyList(), { clips: [clip(0, "a"), clip(1, "a")], next: "2" });
-  expect(first.items.map((item) => item.entryKey)).toEqual(["a", "a#2"]);
+  expect(first.items.map(item => item.entryKey)).toEqual(["a", "a#2"]);
   const next = append(first, { clips: [clip(2, "a"), clip(2, "b"), clip(3, "b")], next: "3" });
-  expect(next.items.slice(2).map((item) => item.id)).toEqual(["b"]);
+  expect(next.items.slice(2).map(item => item.id)).toEqual(["b"]);
   const last = append(next, { clips: [clip(2, "a"), { id: "a" }, clip(3, "a")], next: null });
-  expect(last.items.slice(3).map((item) => item.entryKey)).toEqual(["a#3"]);
+  expect(last.items.slice(3).map(item => item.entryKey)).toEqual(["a#3"]);
   expect(last.end).toBe(true);
 });
 
@@ -53,7 +53,7 @@ test("Fresh keeps the marked clip and later games across rounds", () => {
   const first = append(emptyList(), { clips: [clip(0, "a")], next: "x" });
   const page = { clips: [clip(0, "b"), clip(1, "a"), clip(1, "b")], caughtUp: "1~a" };
   const more = append(first, { ...page, next: "y" });
-  expect(more.items.map((item) => item.entryKey)).toEqual(["a", "b", "a#2", "b#2"]);
+  expect(more.items.map(item => item.entryKey)).toEqual(["a", "b", "a#2", "b#2"]);
   expect(more.end).toBe(false);
   const last = append(first, { ...page, next: null });
   expect(last.items).toEqual(more.items);
@@ -67,7 +67,7 @@ test("Fresh loops a single game past the caught-up marker", () => {
     caughtUp: "1~a",
     next: "3",
   });
-  expect(list.items.map((item) => item.entryKey)).toEqual(["a", "a#2", "a#3"]);
+  expect(list.items.map(item => item.entryKey)).toEqual(["a", "a#2", "a#3"]);
   expect(list.end).toBe(false);
 });
 
@@ -93,7 +93,10 @@ test("a signed-out Play carries its clip once, and a Save returns to that post",
 });
 
 test("a signed-out Play says that the feed brought them, where that is counted", () => {
-  for (const [post, address] of [[undefined, "/play/orbit?by=feed"], ["clip", "/play/orbit?from=clip&by=feed"]] as const) {
+  for (const [post, address] of [
+    [undefined, "/play/orbit?by=feed"],
+    ["clip", "/play/orbit?from=clip&by=feed"],
+  ] as const) {
     rememberPress("orbit", "play", "/feed", post);
     expect(destination("/feed", true)).toBe(address);
   }

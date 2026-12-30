@@ -59,9 +59,26 @@ export async function studio(page: Page, info: TestInfo, area: string) {
       await db.game.updateMany({ where: { makerUserId: id, state: "live" }, data: { state: "taken_down" } });
       await db.session.deleteMany({ where: { userId: id } });
       await db.user.update({ where: { id }, data: { phoneNumber: null, phoneNumberVerified: false } });
-    } finally { await db.$disconnect(); }
+    } finally {
+      await db.$disconnect();
+    }
   }
-  return { db, id, sessionId: fixture.sessionId, slug, handle, button, next, start, connect, pick, slot, video, pictures, finish };
+  return {
+    db,
+    id,
+    sessionId: fixture.sessionId,
+    slug,
+    handle,
+    button,
+    next,
+    start,
+    connect,
+    pick,
+    slot,
+    video,
+    pictures,
+    finish,
+  };
 }
 
 // Start with a real copied pull, an encoded clip and three uploaded pictures. Only the text answers are prefilled.
@@ -86,13 +103,32 @@ export async function completeGame(page: Page, fixture: Awaited<ReturnType<typeo
     await db.gameVersion.create({ data: { pullId: pull.id, gameId: pull.gameId, number: 0, sentAt: now } });
     await db.gameVersionLive.create({ data: { pullId: pull.id, gameId: pull.gameId, at: now, ageRating: "age_3" } });
   }
-  await db.game.update({ where: { slug }, data: {
-    oneLine: "Collect every coin.", about: "Jump over the pond.", genres: ["jumping"], languages: ["en"],
-    playsOn: "computer_only", playerModes: ["alone"], controls: ["gamepad"], playsOffline: true,
-    contentAnswers: { fighting: "none", scary: "none", language: "none", drugs: "none", nudity: "none",
-      gambling: "none", jokes: "none", lootBoxes: "none", ...(!live && { rightAway: true }) },
-    ageRating: "age_3", showsPlayerCount: false,
-    ...(live && { state: "live", livePullId: pull.id, releasedAt: new Date("2099-01-01"), changedAt: null }),
-  } });
+  await db.game.update({
+    where: { slug },
+    data: {
+      oneLine: "Collect every coin.",
+      about: "Jump over the pond.",
+      genres: ["jumping"],
+      languages: ["en"],
+      playsOn: "computer_only",
+      playerModes: ["alone"],
+      controls: ["gamepad"],
+      playsOffline: true,
+      contentAnswers: {
+        fighting: "none",
+        scary: "none",
+        language: "none",
+        drugs: "none",
+        nudity: "none",
+        gambling: "none",
+        jokes: "none",
+        lootBoxes: "none",
+        ...(!live && { rightAway: true }),
+      },
+      ageRating: "age_3",
+      showsPlayerCount: false,
+      ...(live && { state: "live", livePullId: pull.id, releasedAt: new Date("2099-01-01"), changedAt: null }),
+    },
+  });
   return { base, pull, link: (name: string) => page.getByRole("link", { name, exact: true }) };
 }

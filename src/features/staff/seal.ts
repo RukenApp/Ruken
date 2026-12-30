@@ -26,7 +26,7 @@ export async function seal(
   key: Uint8Array<ArrayBuffer>,
   userId: string,
   secret: Uint8Array<ArrayBuffer>,
-  randomBytes: (count: number) => Uint8Array<ArrayBuffer> = (count) => crypto.getRandomValues(new Uint8Array(count)),
+  randomBytes: (count: number) => Uint8Array<ArrayBuffer> = count => crypto.getRandomValues(new Uint8Array(count)),
 ): Promise<Sealed> {
   const iv = randomBytes(IV_BYTES);
   const sealed = await crypto.subtle.encrypt(cipher(iv, userId), await importKey(key, "encrypt"), secret);

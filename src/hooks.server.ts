@@ -25,7 +25,7 @@ import { answering } from "./lib/server/answering.ts";
 import { databasePerRequest } from "./lib/server/db.ts";
 import { rootOf } from "./lib/server/root.ts";
 
-const startSentry = cacheHandles((errors) => initCloudflareSentryHandle(sentryOptions(errors)));
+const startSentry = cacheHandles(errors => initCloudflareSentryHandle(sentryOptions(errors)));
 const watchRequest = sentryHandle();
 
 /** What a suspended person can still open: why they are out, Help, the legal pages and the way out. A route's id
@@ -41,19 +41,8 @@ const identify: Handle = async ({ event, resolve }) => {
   const studio = /^\/(api\/)?make(?:\/|$)/.test(url.pathname);
   if (studio && !["GET", "HEAD", "OPTIONS"].includes(request.method) && request.headers.get("origin") !== url.origin)
     return new Response(null, { status: 403, headers: { "cache-control": "no-store" } });
-  const rawConsent = cookies.get(CONSENT_COOKIE);
-  locals.consent = readConsent(rawConsent);
-  // V1 set rk_consent with HttpOnly, so browser document.cookie writes are silently rejected
-  // until the server expires the stale cookie on a page response.
   const page = !url.pathname.startsWith("/api/") && !machineRoute(event.route.id ?? "");
-  if (rawConsent !== undefined && locals.consent.day === null && page) {
-    cookies.delete(CONSENT_COOKIE, {
-      path: "/",
-      httpOnly: false,
-      sameSite: "lax",
-      secure: url.protocol === "https:",
-    });
-  }
+  takeConsent(event, page);
   locals.viewer = null;
   locals.person = null;
   locals.studio = null;
@@ -66,81 +55,124 @@ const identify: Handle = async ({ event, resolve }) => {
   // A fan clip plays in many pieces. At an address that is still good for this reader, none of them asks the database anything, not even who they are.
   if (event.route.id === "/media/fan/[post=id]/[round]/[file]") {
     if (!gate(locals.root, "/media/fan/[post=id]/[round]/[file]")) return resolve(event);
-    locals.fanAddressUntil = isGoodAddress(locals.root, url, cookie || null) ? Number(url.searchParams.get("until")) : null;
+    locals.fanAddressUntil = isGoodAddress(locals.root, url, cookie || null)
+      ? Number(url.searchParams.get("until"))
+      : null;
     if (locals.fanAddressUntil !== null) return resolve(event);
   }
-  let refreshed: string[] = [];
-  if (!url.pathname.startsWith("/api/v1/") && cookie) {
-    const session = await accountsOf(locals.root).session(request.headers);
-    if (session?.identity) {
-      locals.choiceOf = session.identity.userId;
-      const { language, ...identity } = session.identity;
-      await followLanguage(event, identity.userId, language);
-      if (identity.purgeAfter) locals.pendingDeletion = identity;
-      else if (identity.held) locals.held = identity;
-      else {
-        const { membership, waiting, ...viewer } = identity;
-        const person = { ...viewer, isMember: premiumAccess(membership, systemClock.epochMs()) };
-        if (waiting && locals.root.inviteOnly) locals.waiting = person;
-        else {
-          locals.viewer = person;
-          // One that fails is tried again with their next page.
-          if (waiting) await accountsOf(locals.root).comeIn(person.userId).catch((error: unknown) => console.warn("come in", error instanceof Error ? error.name : typeof error));
-        }
-      }
-      if (!["/api/auth/sign-out", "/sign-out", "/api/accounts/getting-in"].includes(url.pathname)) {
-        refreshed = session.setCookies;
-        copyAuthCookies(cookies, refreshed);
-      }
-    }
-  }
-  // Signing in or up again would only bring someone who waits back here. A step says they are still filling in their account.
-  const sent = locals.held && !HELD_PAGES.test(event.route.id ?? "") ? "/held" : locals.waiting && SIGN_INS.test(event.route.id ?? "") && !url.searchParams.has("step") ? "/waiting" : null;
-  if (sent && page) {
-    const headers = { "cache-control": "private, no-store" };
-    // A form the page sends by itself reads its answer as JSON. It would follow a plain redirect and fail on the page.
-    const response = request.headers.get("x-sveltekit-action") === "true"
-      ? Response.json({ type: "redirect", status: 303, location: sent }, { headers })
-      : new Response(null, { status: 303, headers: { ...headers, location: sent } });
-    for (const line of refreshed) response.headers.append("set-cookie", line);
-    return response;
-  }
+  const refreshed = !url.pathname.startsWith("/api/v1/") && cookie ? await whoAsks(event) : [];
+  const sent = page && sentTo(event);
+  if (sent) return leadTo(sent, request, refreshed);
   const staffAddress = staffRoute(event.route.id);
   locals.staff = await staffOf(locals.viewer, cookies, staffAddress !== null);
   locals.person = locals.viewer;
-  const as = url.searchParams.get("as");
-  // Someone just let go from their only team can still have a page of its open, so that is asked about too.
-  if (locals.viewer?.teams?.length || locals.viewer && as) {
-    const { params } = event, slug = params.game ?? (event.route.id === "/make/github" ? url.searchParams.get("game") : null);
-    const team = await actingAt(locals.viewer.teams, { route: event.route.id ?? "", method: request.method, slug, as });
-    // A page they may not open leads back to the ones they may.
-    if (team === "refused") {
-      if (page) redirect(303, params.game ? "/make/" + params.game : "/make");
-      return new Response(null, { status: 403, headers: { "cache-control": "no-store" } });
-    }
-    if (team) {
-      locals.studio = team;
-      locals.viewer = asStudio(locals.viewer, team);
-    }
-  }
+  const refused = await actAsTeam(event, page);
+  if (refused) return refused;
   if (staffAddress) return behindTheDoor(event, resolve, staffAddress, refreshed);
   const response = await resolve(event);
   if (studio) response.headers.set("cache-control", "no-store");
   // A shut gate answers before the page can set headers. Its 404 must stay private too.
-  if (/^\/(?:api|studio)\/money\/creators(?:\/|$)/.test(url.pathname)) response.headers.set("cache-control", "private, no-store");
+  if (/^\/(?:api|studio)\/money\/creators(?:\/|$)/.test(url.pathname))
+    response.headers.set("cache-control", "private, no-store");
   return response;
 };
+
+function takeConsent({ cookies, locals, url }: RequestEvent, page: boolean) {
+  const raw = cookies.get(CONSENT_COOKIE);
+  locals.consent = readConsent(raw);
+  // V1 set rk_consent with HttpOnly, so browser document.cookie writes are silently rejected
+  // until the server expires the stale cookie on a page response.
+  if (raw !== undefined && locals.consent.day === null && page)
+    cookies.delete(CONSENT_COOKIE, {
+      path: "/",
+      httpOnly: false,
+      sameSite: "lax",
+      secure: url.protocol === "https:",
+    });
+}
+
+/** Puts whoever is signed in where they belong: in, or as someone who leaves, is held, or waits. Answers the cookies that keep them signed in. */
+async function whoAsks(event: RequestEvent): Promise<string[]> {
+  const { locals, cookies, url, request } = event,
+    session = await accountsOf(locals.root).session(request.headers);
+  if (!session?.identity) return [];
+  locals.choiceOf = session.identity.userId;
+  const { language, ...identity } = session.identity;
+  await followLanguage(event, identity.userId, language);
+  if (identity.purgeAfter) locals.pendingDeletion = identity;
+  else if (identity.held) locals.held = identity;
+  else {
+    const { membership, waiting, ...viewer } = identity;
+    const person = { ...viewer, isMember: premiumAccess(membership, systemClock.epochMs()) };
+    if (waiting && locals.root.inviteOnly) locals.waiting = person;
+    else {
+      locals.viewer = person;
+      // One that fails is tried again with their next page.
+      if (waiting)
+        await accountsOf(locals.root)
+          .comeIn(person.userId)
+          .catch((error: unknown) => console.warn("come in", error instanceof Error ? error.name : typeof error));
+    }
+  }
+  if (["/api/auth/sign-out", "/sign-out", "/api/accounts/getting-in"].includes(url.pathname)) return [];
+  copyAuthCookies(cookies, session.setCookies);
+  return session.setCookies;
+}
+
+/** The one page that someone held or waiting is sent to, or null. */
+function sentTo({ locals, route, url }: RequestEvent) {
+  if (locals.held && !HELD_PAGES.test(route.id ?? "")) return "/held";
+  // Signing in or up again would only bring someone who waits back here. A step says they are still filling in their account.
+  return locals.waiting && SIGN_INS.test(route.id ?? "") && !url.searchParams.has("step") ? "/waiting" : null;
+}
+
+function leadTo(location: string, request: Request, refreshed: string[]) {
+  const headers = { "cache-control": "private, no-store" };
+  // A form the page sends by itself reads its answer as JSON. It would follow a plain redirect and fail on the page.
+  const response =
+    request.headers.get("x-sveltekit-action") === "true"
+      ? Response.json({ type: "redirect", status: 303, location }, { headers })
+      : new Response(null, { status: 303, headers: { ...headers, location } });
+  for (const line of refreshed) response.headers.append("set-cookie", line);
+  return response;
+}
+
+/** Has someone on a team act as their studio where the address is about it. Answers only when they may not. */
+async function actAsTeam({ locals, params, request, route, url }: RequestEvent, page: boolean) {
+  const as = url.searchParams.get("as");
+  // Someone just let go from their only team can still have a page of its open, so that is asked about too.
+  if (!locals.viewer || !(locals.viewer.teams?.length || as)) return undefined;
+  const slug = params.game ?? (route.id === "/make/github" ? url.searchParams.get("game") : null);
+  const team = await actingAt(locals.viewer.teams, { route: route.id ?? "", method: request.method, slug, as });
+  // A page they may not open leads back to the ones they may.
+  if (team === "refused") {
+    if (page) redirect(303, params.game ? "/make/" + params.game : "/make");
+    return new Response(null, { status: 403, headers: { "cache-control": "no-store" } });
+  }
+  if (team) {
+    locals.studio = team;
+    locals.viewer = asStudio(locals.viewer, team);
+  }
+  return undefined;
+}
 
 /**
  * Someone signed in gets the language they picked, on every device. One they picked here before they signed in becomes their account's,
  * if it has none. One copied here from another account never does: whoever comes after them gets what their browser asks for.
  */
 async function followLanguage({ cookies, locals, request, url }: RequestEvent, userId: string, picked: string | null) {
-  const { language: here, copied } = languageHere(cookies), secure = url.protocol === "https:";
+  const { language: here, copied } = languageHere(cookies),
+    secure = url.protocol === "https:";
   if (picked !== null && spoken.includes(picked)) {
     if (here !== picked || !copied) copyLanguage(cookies, picked, secure);
   } else if (copied) cookies.delete(LANGUAGE_COOKIE, { path: "/" });
-  else if (picked === null && spoken.includes(here) && await accountsOf(locals.root).saveLanguage(userId, here, true).catch(() => console.error("language not kept")))
+  else if (
+    picked === null &&
+    spoken.includes(here) &&
+    (await accountsOf(locals.root)
+      .saveLanguage(userId, here, true)
+      .catch(() => console.error("language not kept")))
+  )
     copyLanguage(cookies, here, secure);
   locals.root.language = languageOfRequest(request, cookies);
   await speak(locals.root.language);
@@ -151,13 +183,16 @@ async function followLanguage({ cookies, locals, request, url }: RequestEvent, u
  * gets the site's own 404. The answer is checked too, so an address that forgets to ask still shows a stranger nothing.
  */
 async function behindTheDoor(
-  event: RequestEvent, resolve: (event: RequestEvent) => Response | Promise<Response>,
-  address: "door" | "api" | "page", refreshed: readonly string[],
+  event: RequestEvent,
+  resolve: (event: RequestEvent) => Response | Promise<Response>,
+  address: "door" | "api" | "page",
+  refreshed: readonly string[],
 ) {
   const { locals, request } = event;
-  const bare = (status: number, headers = {}) => new Response(null, { status, headers: { ...headers, ...STAFF_HEADERS } });
+  const bare = (status: number, headers = {}) =>
+    new Response(null, { status, headers: { ...headers, ...STAFF_HEADERS } });
   if (address !== "door" && !locals.staff) {
-    if (locals.viewer && await isStaffAccount(locals.viewer.userId)) {
+    if (locals.viewer && (await isStaffAccount(locals.viewer.userId))) {
       if (address === "api") return bare(401);
       const response = bare(303, { location: STAFF_SIGN_IN });
       for (const line of refreshed) response.headers.append("set-cookie", line);
@@ -175,21 +210,30 @@ async function behindTheDoor(
 }
 
 export const handle: Handle = async ({ event, resolve }) => {
-  const id = event.route?.id ?? null, trip = signInPath(id, event.url.pathname);
+  const id = event.route?.id ?? null,
+    trip = signInPath(id, event.url.pathname);
   if (trip) hideSignIn(event);
   const location = httpsAddress(event.url) ?? oldAddress(event.url, event.request.method);
-  const response = location ? moved(location) : await serve({ event, resolve: (at, options) => resolve(at, {
-    ...options,
-    // The page says its own language: a screen reader speaks it, and the browser fetches that language's words (hooks.client.ts).
-    transformPageChunk: async (input) => {
-      const html = await options?.transformPageChunk?.(input) ?? input.html;
-      return html.replace("%ruken.language%", () => languageOfRequest(event.request, event.cookies));
-    },
-  }) });
-  if (unlisted(event.url) || event.url.pathname.startsWith("/media/fan/")) response.headers.set("x-robots-tag", "noindex");
+  const response = location
+    ? moved(location)
+    : await serve({
+        event,
+        resolve: (at, options) =>
+          resolve(at, {
+            ...options,
+            // The page says its own language: a screen reader speaks it, and the browser fetches that language's words (hooks.client.ts).
+            transformPageChunk: async input => {
+              const html = (await options?.transformPageChunk?.(input)) ?? input.html;
+              return html.replace("%ruken.language%", () => languageOfRequest(event.request, event.cookies));
+            },
+          }),
+      });
+  if (unlisted(event.url) || event.url.pathname.startsWith("/media/fan/"))
+    response.headers.set("x-robots-tag", "noindex");
   if ((trip || /^\/studio\/creator(?:\/|$)/.test(id ?? event.url.pathname)) && !response.headers.has("cache-control"))
     response.headers.set("cache-control", "private, no-store");
-  if (isPublicHost(event.url.hostname) && event.url.protocol === "https:") response.headers.set("strict-transport-security", "max-age=31536000");
+  if (isPublicHost(event.url.hostname) && event.url.protocol === "https:")
+    response.headers.set("strict-transport-security", "max-age=31536000");
   return response;
 };
 
@@ -209,26 +253,38 @@ const serve: Handle = async ({ event, resolve }) => {
   // A reset can check money history after the response has closed its database connection.
   // Give deferred auth work its own connection, opened only if it queries the database.
   const schedule = root.runInBackground;
-  root.runInBackground = (task) => schedule(async () => {
-    await scope({ event, resolve: async () => {
-      await task();
-      return new Response(null, { status: 204 });
-    } });
-  });
+  root.runInBackground = task =>
+    schedule(async () => {
+      await scope({
+        event,
+        resolve: async () => {
+          await task();
+          return new Response(null, { status: 204 });
+        },
+      });
+    });
   const app = sequence(scope, identify);
   // Staff rooms, jobs, the command line and what other programs ask are in English.
   const english = staffRoute(event.route.id) !== null || /^\/(?:api\/v1|jobs)\//.test(event.url.pathname);
-  return answering({ get language() { return english ? "en" : root.language; } }, () => {
-    // Don't instrument a provider call, its arguments or the return, even when a provider throws.
-    if (privateTrip(event)) return app({ event, resolve });
-    const { errors } = telemetryOf(root.services, event.url.hostname, version);
-    if (errors.dsn === "") return app({ event, resolve });
-    return sequence(startSentry(errors), watchRequest, app)({ event, resolve });
-  });
+  return answering(
+    {
+      get language() {
+        return english ? "en" : root.language;
+      },
+    },
+    () => {
+      // Don't instrument a provider call, its arguments or the return, even when a provider throws.
+      if (privateTrip(event)) return app({ event, resolve });
+      const { errors } = telemetryOf(root.services, event.url.hostname, version);
+      if (errors.dsn === "") return app({ event, resolve });
+      return sequence(startSentry(errors), watchRequest, app)({ event, resolve });
+    },
+  );
 };
 
 const report = handleErrorWithSentry<HandleServerError>();
-const privateTrip = (event: RequestEvent) => event.route?.id === "/api/creators/streams" || signInPath(event.route?.id ?? null, event.url.pathname);
+const privateTrip = (event: RequestEvent) =>
+  event.route?.id === "/api/creators/streams" || signInPath(event.route?.id ?? null, event.url.pathname);
 export const handleError: typeof report = async input => {
   if (privateTrip(input.event)) return;
   return report(input);

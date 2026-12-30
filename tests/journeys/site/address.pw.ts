@@ -5,7 +5,11 @@ import { openApp } from "../../support/phone.ts";
 import { waitForState } from "../../support/wait.ts";
 
 test("an old address from V1 lands on its new page", async ({ page }) => {
-  for (const [path, target] of [["/me/computers", "/settings/devices"], ["/healthz", "/health"], ["/goodbye", "/"]] as const) {
+  for (const [path, target] of [
+    ["/me/computers", "/settings/devices"],
+    ["/healthz", "/health"],
+    ["/goodbye", "/"],
+  ] as const) {
     const response = await page.request.get(path + "?a=%2F", { maxRedirects: 0 });
     expect(response.status()).toBe(308);
     expect(response.headers().location).toBe(target + "?a=%2F");
@@ -39,11 +43,27 @@ test("robots and the sitemap answer, and a preview is kept out of search", async
     expect(response.headers()["x-robots-tag"]).toBe("noindex");
   }
   expect(await robots.text()).toBe("User-agent: *\nDisallow: /\n");
-  const paths = ["/", "/how-we-choose", "/for-makers", "/how-makers-are-paid", "/about", "/press", "/apps",
-    "/news", ...newestFirst.map(id => "/news/" + id), "/terms", "/privacy", "/cookies", "/help", ...topics.map(t => "/help/topic/" + t),
-    ...articles.map(a => "/help/" + a), "/legal/maker-agreement"];
-  expect(Array.from((await sitemap.text()).matchAll(/<loc>([^<]+)<\/loc>/g), match => match[1]))
-    .toEqual(paths.map(path => "https://ruken.io" + path));
+  const paths = [
+    "/",
+    "/how-we-choose",
+    "/for-makers",
+    "/how-makers-are-paid",
+    "/about",
+    "/press",
+    "/apps",
+    "/news",
+    ...newestFirst.map(id => "/news/" + id),
+    "/terms",
+    "/privacy",
+    "/cookies",
+    "/help",
+    ...topics.map(t => "/help/topic/" + t),
+    ...articles.map(a => "/help/" + a),
+    "/legal/maker-agreement",
+  ];
+  expect(Array.from((await sitemap.text()).matchAll(/<loc>([^<]+)<\/loc>/g), match => match[1])).toEqual(
+    paths.map(path => "https://ruken.io" + path),
+  );
   await openApp(page, "/about");
   expect((await page.request.get("/about")).headers()["x-robots-tag"]).toBe("noindex");
 
@@ -53,7 +73,9 @@ test("robots and the sitemap answer, and a preview is kept out of search", async
     ["apple-touch-icon", "/apple-touch-icon.png", "180x180"],
     ["manifest", "/site.webmanifest", null],
   ] as const;
-  await expect(page.locator('link[rel="icon"], link[rel="apple-touch-icon"], link[rel="manifest"]')).toHaveCount(assets.length);
+  await expect(page.locator('link[rel="icon"], link[rel="apple-touch-icon"], link[rel="manifest"]')).toHaveCount(
+    assets.length,
+  );
   for (const [rel, href, sizes] of assets) {
     const link = page.locator(sizes ? `link[rel="${rel}"][sizes="${sizes}"]` : `link[rel="${rel}"]`);
     await expect(link).toHaveJSProperty("href", new URL(href, page.url()).href);
@@ -73,8 +95,24 @@ test("robots and the sitemap answer, and a preview is kept out of search", async
 });
 
 test("each page to read has its own name, and a link to it shows a card with its picture", async ({ page }) => {
-  const paths = ["/", "/how-we-choose", "/for-makers", "/how-makers-are-paid", "/about", "/news", "/news/open", "/news/friends", "/press",
-    "/help", "/help/topic/making", "/help/github", "/terms", "/privacy", "/cookies", "/legal/maker-agreement"];
+  const paths = [
+    "/",
+    "/how-we-choose",
+    "/for-makers",
+    "/how-makers-are-paid",
+    "/about",
+    "/news",
+    "/news/open",
+    "/news/friends",
+    "/press",
+    "/help",
+    "/help/topic/making",
+    "/help/github",
+    "/terms",
+    "/privacy",
+    "/cookies",
+    "/legal/maker-agreement",
+  ];
   const said = (name: string) => page.locator(`meta[name="${name}"], meta[property="${name}"]`);
   const names = new Set<string>();
   const pictures: Record<string, string> = {};
@@ -95,7 +133,10 @@ test("each page to read has its own name, and a link to it shows a card with its
     pictures[path] = file;
     await expect(said("twitter:image"), path).toHaveAttribute("content", picture);
     expect(new URL(picture).origin, path).toBe("https://ruken.io");
-    await expect(said("twitter:card"), path).toHaveAttribute("content", file !== "/icon.png" ? "summary_large_image" : "summary");
+    await expect(said("twitter:card"), path).toHaveAttribute(
+      "content",
+      file !== "/icon.png" ? "summary_large_image" : "summary",
+    );
     const answer = await page.request.get(file);
     expect(answer.status(), path).toBe(200);
     expect(answer.headers()["content-type"], path).toMatch(/^image\/(jpeg|png)$/);

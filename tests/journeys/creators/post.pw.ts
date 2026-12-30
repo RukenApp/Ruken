@@ -4,7 +4,8 @@ import { PAD, plugInPad, pressPad, walkTo } from "../../support/pad.ts";
 import { studio } from "../../support/studio.ts";
 import { inTurn, waitForState } from "../../support/wait.ts";
 
-const sample = "tests/support/maker-clip.mp4", post = "/studio/creator/post";
+const sample = "tests/support/maker-clip.mp4",
+  post = "/studio/creator/post";
 const step = (page: Page, which: string) => page.locator(`[data-posting="${which}"]`);
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const input = (page: Page) => step(page, "file").locator("input[type=file]");
@@ -12,30 +13,51 @@ type Studio = Awaited<ReturnType<typeof studio>>;
 
 /** Only the local fake needs to be on. All layouts share its switch, so put it back before the next layout starts. */
 async function withStudio(page: Page, info: TestInfo, on: boolean, run: (fixture: Studio) => Promise<void>) {
-  const fixture = await studio(page, info, "864"), { db, id } = fixture, name = "ai_looks";
+  const fixture = await studio(page, info, "864"),
+    { db, id } = fixture,
+    name = "ai_looks";
   try {
     await inTurn(db, "fan-clip-look", async () => {
       const old = await db.staffSwitch.findUnique({ where: { name } });
-      await db.staffSwitch.upsert({ where: { name }, update: { off: !on }, create: { name, off: !on, why: "", byId: "seed-staff-owner", at: new Date() } });
-      try { await run(fixture); }
-      finally {
+      await db.staffSwitch.upsert({
+        where: { name },
+        update: { off: !on },
+        create: { name, off: !on, why: "", byId: "seed-staff-owner", at: new Date() },
+      });
+      try {
+        await run(fixture);
+      } finally {
         if (old) await db.staffSwitch.update({ where: { name }, data: { off: old.off } });
         else await db.staffSwitch.delete({ where: { name } });
-        await db.creatorPost.updateMany({ where: { creatorUserId: id, state: { in: ["shown", "sent_back", "making", "waiting", "draft"] } }, data: { state: "deleted" } });
+        await db.creatorPost.updateMany({
+          where: { creatorUserId: id, state: { in: ["shown", "sent_back", "making", "waiting", "draft"] } },
+          data: { state: "deleted" },
+        });
       }
     });
-  } finally { await fixture.finish(); }
+  } finally {
+    await fixture.finish();
+  }
 }
 
 // B6 ends at making. Stand in for the encoder's completion and A6's answer, only for the round this person actually sent.
 async function answer({ db, id }: Studio, round: number, result: "shown" | "sent_back") {
-  const row = await db.creatorPost.findFirstOrThrow({ where: { creatorUserId: id, kind: "clip", state: "making" }, include: { clip: true, game: true } });
+  const row = await db.creatorPost.findFirstOrThrow({
+    where: { creatorUserId: id, kind: "clip", state: "making" },
+    include: { clip: true, game: true },
+  });
   expect(row.game.slug).toBe("test-orbit-hop");
   expect(row.clip?.round).toBe(round);
   expect(await db.fanClipSent.count({ where: { postId: row.id, round } })).toBe(1);
-  await db.fanClip.update({ where: { postId: row.id }, data: { encodedAt: new Date(), width: 720, height: 1280, sizes: [240], durationMs: 16000, tries: 1 } });
+  await db.fanClip.update({
+    where: { postId: row.id },
+    data: { encodedAt: new Date(), width: 720, height: 1280, sizes: [240], durationMs: 16000, tries: 1 },
+  });
   await db.creatorPost.update({ where: { id: row.id }, data: { state: "waiting" } });
-  await db.creatorPost.update({ where: { id: row.id }, data: result === "shown" ? { state: result, shownAt: new Date() } : { state: result, why: "music" } });
+  await db.creatorPost.update({
+    where: { id: row.id },
+    data: result === "shown" ? { state: result, shownAt: new Date() } : { state: result, why: "music" },
+  });
   return row;
 }
 
@@ -49,8 +71,13 @@ test("keys only: pick a game, write during upload and see the checked clip", asy
     await enter(page.getByRole("button", { name: /Test Orbit Hop/ }));
     await enter(button(page, "Next"));
     let finish!: () => void;
-    const held = new Promise<void>(resolve => { finish = resolve; });
-    await page.route("**/api/creators/posts/*/file", async route => { await held; await route.continue(); });
+    const held = new Promise<void>(resolve => {
+      finish = resolve;
+    });
+    await page.route("**/api/creators/posts/*/file", async route => {
+      await held;
+      await route.continue();
+    });
     try {
       const chooser = page.waitForEvent("filechooser");
       await enter(button(page, "Pick a video"));
@@ -60,7 +87,9 @@ test("keys only: pick a game, write during upload and see the checked clip", asy
       await waitForState(step(page, "say"), "going");
       await page.locator("textarea").pressSequentially("No hits");
       await expect(button(page, "Send for a check")).toBeDisabled();
-    } finally { finish(); }
+    } finally {
+      finish();
+    }
     await waitForState(step(page, "say"), "ready");
     await enter(button(page, "Send for a check"));
     await waitForState(step(page, "sent"), "sent");
@@ -115,10 +144,16 @@ test("pad only: replace a sent-back clip on the same post and keep its words", a
     await expect(page.getByRole("heading", { name: "Pick a new clip of Test Orbit Hop" })).toBeVisible();
     await expect(step(page, "file")).toContainText("Your words stay.");
     // Observe the pad opening the system chooser, then supply the file outside the browser.
-    await input(page).evaluate(el => el.addEventListener("click", event => {
-      event.preventDefault();
-      el.setAttribute("data-chosen", "yes");
-    }, { once: true }));
+    await input(page).evaluate(el =>
+      el.addEventListener(
+        "click",
+        event => {
+          event.preventDefault();
+          el.setAttribute("data-chosen", "yes");
+        },
+        { once: true },
+      ),
+    );
     await push("Pick a video");
     await expect(input(page)).toHaveAttribute("data-chosen", "yes");
     await input(page).setInputFiles("src/stories/clips/tall.mp4");
@@ -155,20 +190,37 @@ test("reject size and length before upload, stop, then retry after losing the co
       Reflect.deleteProperty(el, "files");
     });
     await expect(file).toContainText("This video is too big");
-    await page.evaluate(() => { Object.defineProperty(HTMLVideoElement.prototype, "duration", { configurable: true, get: () => 100 }); });
+    await page.evaluate(() => {
+      Object.defineProperty(HTMLVideoElement.prototype, "duration", { configurable: true, get: () => 100 });
+    });
     await input(page).setInputFiles(sample);
     await expect(file).toContainText("Cut it shorter");
-    await page.evaluate(() => { Reflect.deleteProperty(HTMLVideoElement.prototype, "duration"); });
+    await page.evaluate(() => {
+      Reflect.deleteProperty(HTMLVideoElement.prototype, "duration");
+    });
     expect(await db.creatorPost.count({ where: { creatorUserId: id } })).toBe(0);
 
     let resume!: () => void;
-    const paused = new Promise<void>(resolve => { resume = resolve; });
+    const paused = new Promise<void>(resolve => {
+      resume = resolve;
+    });
     const path = "**/api/creators/posts/*/file";
-    await page.route(path, async route => { await paused; await route.abort(); }, { times: 1 });
+    await page.route(
+      path,
+      async route => {
+        await paused;
+        await route.abort();
+      },
+      { times: 1 },
+    );
     const request = page.waitForRequest(path);
     await input(page).setInputFiles(sample);
     await request;
-    try { await button(page, "Stop").click(); } finally { resume(); }
+    try {
+      await button(page, "Stop").click();
+    } finally {
+      resume();
+    }
     await waitForState(file, "stopped");
     await page.route(path, route => route.abort("internetdisconnected"), { times: 1 });
     await input(page).setInputFiles(sample);

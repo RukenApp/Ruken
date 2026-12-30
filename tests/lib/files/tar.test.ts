@@ -37,7 +37,7 @@ describe("tarEntries", () => {
       { path: "top/empty.txt", content: "" },
     ]);
     const seen = await readAll(streamOf(tar));
-    expect(seen.map((entry) => [entry.path, entry.kind, entry.size])).toEqual([
+    expect(seen.map(entry => [entry.path, entry.kind, entry.size])).toEqual([
       ["top/index.html", "file", 6],
       ["top/img/dot.png", "file", 5],
       ["top/empty.txt", "file", 0],
@@ -51,13 +51,11 @@ describe("tarEntries", () => {
     const path = `top/${"folder/".repeat(20)}file.txt`;
     expect(path.length).toBeGreaterThan(140);
     const seen = await readAll(streamOf(await tarGz([{ path, content: "x" }])));
-    expect(seen.map((entry) => entry.path)).toEqual([path]);
+    expect(seen.map(entry => entry.path)).toEqual([path]);
   });
 
   it("calls a link a link, and has no content to read for it", async () => {
-    const seen = await readAll(
-      streamOf(await tarGz([{ path: "top/shortcut", content: "index.html", link: true }])),
-    );
+    const seen = await readAll(streamOf(await tarGz([{ path: "top/shortcut", content: "index.html", link: true }])));
     expect(seen).toEqual([{ path: "top/shortcut", kind: "link", size: 0, bytes: null }]);
   });
 
@@ -107,7 +105,7 @@ describe("tarEntries", () => {
     ]);
     // Pieces of 100 bytes put a 512-byte header across at least five of them.
     const seen = await readAll(streamOf(tar, 100));
-    expect(seen.map((entry) => [entry.path, text(entry.bytes ?? new Uint8Array())])).toEqual([
+    expect(seen.map(entry => [entry.path, text(entry.bytes ?? new Uint8Array())])).toEqual([
       ["top/a.txt", "first"],
       ["top/b.txt", "second"],
     ]);
@@ -132,5 +130,8 @@ it("streams a large file in bounded chunks and skips padding before the next hea
     expect(length).toBe(entry.size);
     seen.push([entry.path, length]);
   }
-  expect(seen).toEqual([["240.mp4", 200001], ["poster.jpg", 4]]);
+  expect(seen).toEqual([
+    ["240.mp4", 200001],
+    ["poster.jpg", 4],
+  ]);
 });

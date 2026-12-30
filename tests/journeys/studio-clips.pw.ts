@@ -3,13 +3,17 @@ import { openApp } from "../support/phone.ts";
 import { studio } from "../support/studio.ts";
 import { waitForState } from "../support/wait.ts";
 
-test("clips of 15 to 60 seconds and three pictures go up, a long clip is refused, and the fifth is the most", async ({ page }, info) => {
+test("clips of 15 to 60 seconds and three pictures go up, a long clip is refused, and the fifth is the most", async ({
+  page,
+}, info) => {
   const { start, slug, slot, video, pictures, next, finish } = await studio(page, info, "733");
   try {
     await start();
     await openApp(page, "/make/" + slug + "/clips");
     const upright = slot("upright");
-    await upright.locator("input").setInputFiles({ name: "bad.mp4", mimeType: "video/mp4", buffer: Buffer.from("no movie") });
+    await upright
+      .locator("input")
+      .setInputFiles({ name: "bad.mp4", mimeType: "video/mp4", buffer: Buffer.from("no movie") });
     await waitForState(upright, "cant-open");
     await expect(upright).toContainText("That file doesn't look like a video.");
     await video("upright", 14999);
@@ -29,5 +33,7 @@ test("clips of 15 to 60 seconds and three pictures go up, a long clip is refused
     await expect(slot("pictures")).toContainText("Choose a picture at least 640 pixels wide and tall.");
     await pictures();
     await next("about");
-  } finally { await finish(); }
+  } finally {
+    await finish();
+  }
 });

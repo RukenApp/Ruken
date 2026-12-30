@@ -8,7 +8,7 @@ import { headerFor } from "../../support/tar.ts";
 // Generate a real, highly compressible archive without constructing a 500 MB test buffer.
 function largeArchive(count: number, size: number, mismatch = "", first = "0.js") {
   const block = new Uint8Array(1_000_000);
-  const padding = new Uint8Array((512 - size % 512) % 512);
+  const padding = new Uint8Array((512 - (size % 512)) % 512);
   function* parts() {
     for (let i = 0; i < count; i++) {
       yield headerFor("top/" + (i ? i + ".js" : first), size, "0").slice();
@@ -32,20 +32,36 @@ function largeArchive(count: number, size: number, mismatch = "", first = "0.js"
   }).pipeThrough(new CompressionStream("gzip"));
 }
 
-const game = { id: "g", publicId: "testorbit2", repoFullName: sampleRepo, repoBranch: "main",
-  repoFolder: "", makerUserId: "owner", connectHosts: [], playsOffline: true, changedAt: null, ...clearedHeld };
+const game = {
+  id: "g",
+  publicId: "testorbit2",
+  repoFullName: sampleRepo,
+  repoBranch: "main",
+  repoFolder: "",
+  makerUserId: "owner",
+  connectHosts: [],
+  playsOffline: true,
+  changedAt: null,
+  ...clearedHeld,
+};
 
 function fixture(count: number, size: number, first?: string) {
   const events: string[] = [];
   let flags: string[] = [];
   let refused = "";
   const repository: Pick<GameFilesRepository, "installation" | "withPull"> = {
-    async installation() { return 1n; },
+    async installation() {
+      return 1n;
+    },
     withPull(_, __, work) {
       events.push("transaction");
       return work({
-        async refuse(problem) { refused = problem; },
-        async land(_, __, scan) { flags = scan.flags; },
+        async refuse(problem) {
+          refused = problem;
+        },
+        async land(_, __, scan) {
+          flags = scan.flags;
+        },
       });
     },
   };
@@ -56,7 +72,9 @@ function fixture(count: number, size: number, first?: string) {
     return largeArchive(count, size, "", first);
   });
   const files = new MemoryFileStore();
-  const puts = spyOn(files, "put").mockImplementation(async () => { events.push("put"); });
+  const puts = spyOn(files, "put").mockImplementation(async () => {
+    events.push("put");
+  });
   const streams = spyOn(files, "putStream").mockImplementation(async (_, body, bytes) => {
     const reader = body.getReader();
     let received = 0;
@@ -71,8 +89,17 @@ function fixture(count: number, size: number, first?: string) {
     expect(largest).toBeLessThanOrEqual(64 * 1024);
     events.push("stream");
   });
-  return { run: () => pullGame({ repository, github, files }, game), events, commits, tarballs, puts, streams,
-    files, flags: () => flags, refused: () => refused };
+  return {
+    run: () => pullGame({ repository, github, files }, game),
+    events,
+    commits,
+    tarballs,
+    puts,
+    streams,
+    files,
+    flags: () => flags,
+    refused: () => refused,
+  };
 }
 
 it("buffers exactly 8 MB and downloads once", async () => {
@@ -110,7 +137,8 @@ it("discards the entire buffer when the last byte takes the archive over 8 MB", 
 it.each(["path", "size", "short", "extra"])("cleans partial uploads on a second-pass %s mismatch", async mismatch => {
   const test = fixture(1, 8_000_000);
   const cleanup = spyOn(test.files, "deleteAll");
-  test.tarballs.mockImplementationOnce(async () => largeArchive(1, 8_000_000))
+  test.tarballs
+    .mockImplementationOnce(async () => largeArchive(1, 8_000_000))
     .mockImplementationOnce(async () => largeArchive(1, 8_000_000, mismatch));
   await expect(test.run()).rejects.toMatchObject({ status: 503 });
   expect(test.events).not.toContain("transaction");
@@ -135,7 +163,8 @@ it("refuses a file over 200 MB whatever game it is in", async () => {
 }, 60_000);
 
 it("takes an Unreal engine of 140 MB, and every file after it", async () => {
-  const engine = "Moss/Binaries/Wasm/Moss.wasm", test = fixture(1, 140_000_000, engine);
+  const engine = "Moss/Binaries/Wasm/Moss.wasm",
+    test = fixture(1, 140_000_000, engine);
   expect(await test.run()).toMatchObject({ totalBytes: 140_000_001, fileCount: 2 });
   expect(test.streams.mock.calls.map(([key]) => key.split("/").slice(3).join("/"))).toEqual([engine, "index.html"]);
 }, 60_000);

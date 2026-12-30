@@ -2,14 +2,25 @@ import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { contrast } from "../../src/features/profiles/themes.ts";
 import { layoutProblems } from "../support/layout.ts";
-import { waitForState } from "../support/wait.ts";
+import { movesHaveEnded, waitForState } from "../support/wait.ts";
 import { storyHasSettled, storyPath, type StoryEntry } from "./support/story.ts";
 
-const { entries } = JSON.parse(readFileSync("storybook-static/index.json", "utf8")) as { entries: Record<string, StoryEntry> };
+const { entries } = JSON.parse(readFileSync("storybook-static/index.json", "utf8")) as {
+  entries: Record<string, StoryEntry>;
+};
 const stories = Object.values(entries).filter(entry => /^(Game actions |PostReport|Maker follow)/.test(entry.name));
-const sizes = [[360, 640], [820, 1180], [844, 390], [1440, 900], [360, 540], [844, 320]] as const;
+const sizes = [
+  [360, 640],
+  [820, 1180],
+  [844, 390],
+  [1440, 900],
+  [360, 540],
+  [844, 320],
+] as const;
 
 async function checkColours(page: Page) {
+  // A button that has just come on fades to its colours.
+  await movesHaveEnded(page);
   const screen = page.locator('[data-themed="true"]');
   const { leaks, pairs } = await screen.evaluate(root => {
     const probe = document.body.appendChild(document.createElement("span"));
@@ -18,21 +29,38 @@ async function checkColours(page: Page) {
       return getComputedStyle(probe).backgroundColor;
     });
     probe.remove();
-    const hex = (colour: string) => "#" + colour.match(/\d+/g)!.slice(0, 3).map(n => Number(n).toString(16).padStart(2, "0")).join("");
+    const hex = (colour: string) =>
+      "#" +
+      colour
+        .match(/\d+/g)!
+        .slice(0, 3)
+        .map(n => Number(n).toString(16).padStart(2, "0"))
+        .join("");
     const nodes = [...root.querySelectorAll("*")].filter(el => el.checkVisibility());
-    const leaks = nodes.filter(el => defaults.includes(getComputedStyle(el).backgroundColor))
+    const leaks = nodes
+      .filter(el => defaults.includes(getComputedStyle(el).backgroundColor))
       .map(el => el.outerHTML.slice(0, 100));
-    const pairs = nodes.filter(el => el.matches(".heading button, .follow, .release, .toast, .toast button, dialog :is(button, textarea, h2, p, b, .label, .count), .heading svg, .toast svg, dialog svg"))
+    const pairs = nodes
+      .filter(el =>
+        el.matches(
+          ".heading button, .follow, .release, .toast, .toast button, dialog :is(button, textarea, h2, p, b, .label, .count), .heading svg, .toast svg, dialog svg",
+        ),
+      )
       .map(el => {
         let bg = el;
         while (getComputedStyle(bg).backgroundColor === "rgba(0, 0, 0, 0)" && bg.parentElement) bg = bg.parentElement;
-        return { ink: hex(getComputedStyle(el).color), bg: hex(getComputedStyle(bg).backgroundColor), icon: el.matches("svg") };
+        return {
+          ink: hex(getComputedStyle(el).color),
+          bg: hex(getComputedStyle(bg).backgroundColor),
+          icon: el.matches("svg"),
+        };
       });
     return { leaks, pairs };
   });
   expect(leaks).toEqual([]);
   expect(pairs.length).toBeGreaterThan(0);
-  for (const { ink, bg, icon } of pairs) expect(contrast(ink, bg), ink + " on " + bg).toBeGreaterThanOrEqual(icon ? 3 : 4.5);
+  for (const { ink, bg, icon } of pairs)
+    expect(contrast(ink, bg), ink + " on " + bg).toBeGreaterThanOrEqual(icon ? 3 : 4.5);
 }
 
 for (const { name, id } of stories) {
@@ -43,7 +71,8 @@ for (const { name, id } of stories) {
       await storyHasSettled(page);
       expect(await layoutProblems(page), width + "x" + height).toEqual([]);
       if (name.endsWith("Wada")) await checkColours(page);
-      if (name.includes("soon.today")) await expect(page.locator(".release")).toHaveText(/Out today at .+ · in 2 hours 14 minutes/);
+      if (name.includes("soon.today"))
+        await expect(page.locator(".release")).toHaveText(/Out today at .+ · in 2 hours 14 minutes/);
       if (name.endsWith("follow failed")) {
         const follow = page.getByRole("button", { name: "Follow", exact: true });
         await waitForState(follow, "rest");
@@ -67,14 +96,18 @@ for (const { name, id } of stories) {
         await expect(icon).toHaveText("");
         await expect(icon.locator("svg")).toBeVisible();
         if (width === 844) {
-          for (const action of ["Repost", "Share"]) await expect(row.getByRole("button", { name: action })).toBeInViewport({ ratio: 1 });
+          for (const action of ["Repost", "Share"])
+            await expect(row.getByRole("button", { name: action })).toBeInViewport({ ratio: 1 });
         }
       }
       if (name.endsWith("soon.own")) {
         await expect(page.getByRole("button", { name: /^Follow/ })).toHaveCount(0);
         await expect(page.getByRole("button", { name: "Get updates about Orbit Hop" })).toHaveCount(0);
       } else if (name.startsWith("Game actions")) {
-        await expect(page.getByRole("button", { name: "Get updates about Orbit Hop" })).toHaveAttribute("aria-pressed", String(name.includes("ruken.news") && !name.includes("newsoff")));
+        await expect(page.getByRole("button", { name: "Get updates about Orbit Hop" })).toHaveAttribute(
+          "aria-pressed",
+          String(name.includes("ruken.news") && !name.includes("newsoff")),
+        );
       }
     }
   });

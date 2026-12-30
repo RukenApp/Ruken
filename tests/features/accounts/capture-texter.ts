@@ -23,7 +23,7 @@ export function createCaptureTexter(): Texter & {
       return Promise.resolve({ sent: true, providerId: `SM-test-${String(sent.length)}` });
     },
     sendCode(number, code, language = "en") {
-      codes.push({ to: number, code, ...language !== "en" && { language } });
+      codes.push({ to: number, code, ...(language !== "en" && { language }) });
       return Promise.resolve({ sent: true, providerId: `VE-test-${String(codes.length)}` });
     },
     codeUsed(number) {

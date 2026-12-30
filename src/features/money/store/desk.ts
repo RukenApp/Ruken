@@ -17,7 +17,11 @@ const LOST = Prisma.sql`b."turn" % 2 = 1`;
 const PAYOUT = Prisma.sql`(e."kind" = 'transfer' AND e."idempotencyKey" LIKE 'payout:%')`;
 
 /** What some months hold. `disputed` has every dispute that nobody has decided, by the month it began, also those before the first of them. */
-export interface Books { parts: Map<Month, BookParts>; owedCents: number; disputed: { month: string; cents: number }[] }
+export interface Books {
+  parts: Map<Month, BookParts>;
+  owedCents: number;
+  disputed: { month: string; cents: number }[];
+}
 
 /**
  * The parts of each of these months, and what makers are owed now over all of them. One statement reads it all, so a payment that is
@@ -61,31 +65,83 @@ export async function booksOf(months: readonly Month[]): Promise<Books> {
           WHERE l."account" = 'bank:disputed' GROUP BY split_part(e."idempotencyKey", ':', 2) HAVING sum(l."amount") <> 0) open
       UNION ALL SELECT '', 'owed', -l."amount" FROM "JournalLine" l WHERE ${OWED}
     ) read GROUP BY 1, 2`);
-  const parts = new Map(months.map(month => [month, Object.fromEntries(rows.filter(({ period }) => period === month).map(({ part, cents }) => [part, cents])) as BookParts]));
-  return { parts, owedCents: Number(rows.find(({ part }) => part === "owed")?.cents ?? 0n),
-    disputed: rows.filter(({ part }) => part === "disputed").map(({ period, cents }) => ({ month: period, cents: Number(cents) })) };
+  const parts = new Map(
+    months.map(month => [
+      month,
+      Object.fromEntries(
+        rows.filter(({ period }) => period === month).map(({ part, cents }) => [part, cents]),
+      ) as BookParts,
+    ]),
+  );
+  return {
+    parts,
+    owedCents: Number(rows.find(({ part }) => part === "owed")?.cents ?? 0n),
+    disputed: rows
+      .filter(({ part }) => part === "disputed")
+      .map(({ period, cents }) => ({ month: period, cents: Number(cents) })),
+  };
 }
 
 /** How a month stands, and the day its payday was set for once two people agreed to it. */
-export interface MonthStands { month: string; state: LedgerPeriodState; finalAt: Date | null; paidOn: Day | null }
+export interface MonthStands {
+  month: string;
+  state: LedgerPeriodState;
+  finalAt: Date | null;
+  paidOn: Day | null;
+}
 
 /** How each of these months stands. One that nothing was ever posted into isn't there. */
 export async function monthsAt(months: readonly Month[]): Promise<MonthStands[]> {
   const [rows, runs] = await Promise.all([
-    prisma().ledgerPeriod.findMany({ where: { period: { in: [...months] } }, orderBy: { period: "asc" }, select: { period: true, state: true, finalAt: true } }),
-    prisma().payRun.findMany({ where: { kind: "makers", period: { in: [...months] }, state: { in: ["approved", "done"] } }, select: { period: true, startsOn: true } }),
+    prisma().ledgerPeriod.findMany({
+      where: { period: { in: [...months] } },
+      orderBy: { period: "asc" },
+      select: { period: true, state: true, finalAt: true },
+    }),
+    prisma().payRun.findMany({
+      where: { kind: "makers", period: { in: [...months] }, state: { in: ["approved", "done"] } },
+      select: { period: true, startsOn: true },
+    }),
   ]);
-  return rows.map(({ period, state, finalAt }) =>
-    ({ month: period, state, finalAt, paidOn: runs.find(run => run.period === period)?.startsOn.toISOString().slice(0, 10) ?? null }));
+  return rows.map(({ period, state, finalAt }) => ({
+    month: period,
+    state,
+    finalAt,
+    paidOn:
+      runs
+        .find(run => run.period === period)
+        ?.startsOn.toISOString()
+        .slice(0, 10) ?? null,
+  }));
 }
 
 /** Every month that has closed, the newest first. `statements` is how many it has, which is 0 until it is final. */
-export async function closedMonths(): Promise<{ month: Month; state: "closed" | "final"; finalAt: Date | null; statements: number }[]> {
-  const rows = await prisma().ledgerPeriod.findMany({ where: { state: { not: "open" } }, orderBy: { period: "desc" }, select: { period: true, state: true, finalAt: true, _count: { select: { statements: true } } } });
-  return rows.map(({ period, state, finalAt, _count }) => ({ month: toMonth(period), state: state === "final" ? "final" : "closed", finalAt, statements: _count.statements }));
+export async function closedMonths(): Promise<
+  { month: Month; state: "closed" | "final"; finalAt: Date | null; statements: number }[]
+> {
+  const rows = await prisma().ledgerPeriod.findMany({
+    where: { state: { not: "open" } },
+    orderBy: { period: "desc" },
+    select: { period: true, state: true, finalAt: true, _count: { select: { statements: true } } },
+  });
+  return rows.map(({ period, state, finalAt, _count }) => ({
+    month: toMonth(period),
+    state: state === "final" ? "final" : "closed",
+    finalAt,
+    statements: _count.statements,
+  }));
 }
 /** One row of a month's books. A payment or money given back has `paid`, and a line of an entry has `account` and `moved`. In cents. */
-export interface BookLine { at: Date; what: string; id: string; payment: string | null; paid: number | null; fee: number | null; account: string | null; moved: bigint | null }
+export interface BookLine {
+  at: Date;
+  what: string;
+  id: string;
+  payment: string | null;
+  paid: number | null;
+  fee: number | null;
+  account: string | null;
+  moved: bigint | null;
+}
 /**
  * All of a month's books: what people paid and were given back, with what the card fee was, and then every line of the journal. The
  * payments are there by themselves because no entry has a fee, and a payment that was all fee has no entry. It has ids and no names.
@@ -99,14 +155,19 @@ const linesOf = (month: Month) => Prisma.sql`(
   UNION ALL SELECT 1, l."id", e."createdAt", e."kind"::text, e."idempotencyKey", NULL, NULL, NULL, l."account", l."amount"
     FROM "JournalEntry" e JOIN "JournalLine" l ON l."entryId" = e."id" WHERE e."period" = ${month}
 ) line`;
-export const countBooks = async (month: Month) => Number((await prisma().$queryRaw<[{ count: bigint }]>(Prisma.sql`SELECT count(*) FROM ${linesOf(month)}`))[0].count);
+export const countBooks = async (month: Month) =>
+  Number((await prisma().$queryRaw<[{ count: bigint }]>(Prisma.sql`SELECT count(*) FROM ${linesOf(month)}`))[0].count);
 /** The same lines, some at a time, so a long month is never all in memory. It is for a final month, because nothing in that changes between two pages. */
 export async function* bookPages(month: Month, size = 2_000): AsyncGenerator<BookLine[]> {
   // The moment is kept as the database writes it: a Date has no millionths of a second, and would skip or repeat a line.
   let last: { part: number; moment: string; id: string; account: string | null; row: string } | undefined;
   do {
-    const after = last ? Prisma.sql`WHERE ("part", "at", "id", coalesce("account", ''), "row") > (${last.part}::int, ${last.moment}::timestamptz, ${last.id}, ${last.account ?? ""}, ${last.row})` : Prisma.empty;
-    const lines: (BookLine & NonNullable<typeof last>)[] = await prisma().$queryRaw<(BookLine & NonNullable<typeof last>)[]>(Prisma.sql`
+    const after = last
+      ? Prisma.sql`WHERE ("part", "at", "id", coalesce("account", ''), "row") > (${last.part}::int, ${last.moment}::timestamptz, ${last.id}, ${last.account ?? ""}, ${last.row})`
+      : Prisma.empty;
+    const lines: (BookLine & NonNullable<typeof last>)[] = await prisma().$queryRaw<
+      (BookLine & NonNullable<typeof last>)[]
+    >(Prisma.sql`
       SELECT *, "at"::text AS "moment" FROM ${linesOf(month)} ${after} ORDER BY "part", "at", "id", coalesce("account", ''), "row" LIMIT ${size}`);
     if (lines.length) yield lines;
     last = lines.length < size ? undefined : lines.at(-1);
@@ -117,15 +178,33 @@ export const monthDue = (now: Date) => nextToClose(prisma(), now);
 
 /** What the newest check of a month wrote down, in cents. It has no payout's id: only the ask keeps those. */
 export interface KeptCheck {
-  id: string; at: Date; agrees: boolean; differences: Difference[];
-  oursCents: number; theirsCents: number; waitingCents: number; waitingBackCents: number; goneCents: number; backCents: number;
+  id: string;
+  at: Date;
+  agrees: boolean;
+  differences: Difference[];
+  oursCents: number;
+  theirsCents: number;
+  waitingCents: number;
+  waitingBackCents: number;
+  goneCents: number;
+  backCents: number;
 }
 export async function lastCheck(month: Month): Promise<KeptCheck | null> {
   const row = await prisma().monthCheck.findFirst({ where: { period: month }, orderBy: { at: "desc" } });
-  return row && {
-    id: row.id, at: row.at, agrees: row.agrees, differences: row.differences as unknown as Difference[], oursCents: Number(row.oursCents), theirsCents: Number(row.theirsCents),
-    waitingCents: Number(row.waitingCents), waitingBackCents: Number(row.waitingBackCents), goneCents: Number(row.goneCents), backCents: Number(row.backCents),
-  };
+  return (
+    row && {
+      id: row.id,
+      at: row.at,
+      agrees: row.agrees,
+      differences: row.differences as unknown as Difference[],
+      oursCents: Number(row.oursCents),
+      theirsCents: Number(row.theirsCents),
+      waitingCents: Number(row.waitingCents),
+      waitingBackCents: Number(row.waitingBackCents),
+      goneCents: Number(row.goneCents),
+      backCents: Number(row.backCents),
+    }
+  );
 }
 
 /** Why a month can't go final as it looks now, read without the ledger's turn. It is for a page: the press asks again. */
@@ -134,15 +213,31 @@ export const finalLooks = (month: Month, now: Date) => finalProblem(prisma(), mo
  * Why nobody may ask for a month to go final on this check, or say yes to that, or null. `changed`: it is final already, or somebody
  * checked it again, so what both people saw isn't the newest any more. Only under the ledger's lock.
  */
-export async function finalStops(tx: LedgerTx, month: Month, check: string, now: Date): Promise<FinalProblem | "changed" | null> {
-  const newest = await tx.monthCheck.findFirst({ where: { period: month }, orderBy: { at: "desc" }, select: { id: true } });
-  if (newest?.id !== check || await tx.ledgerPeriod.count({ where: { period: month, state: "final" } })) return "changed";
+export async function finalStops(
+  tx: LedgerTx,
+  month: Month,
+  check: string,
+  now: Date,
+): Promise<FinalProblem | "changed" | null> {
+  const newest = await tx.monthCheck.findFirst({
+    where: { period: month },
+    orderBy: { at: "desc" },
+    select: { id: true },
+  });
+  if (newest?.id !== check || (await tx.ledgerPeriod.count({ where: { period: month, state: "final" } })))
+    return "changed";
   return finalProblem(tx, month, now);
 }
 
 /** Who each of these payouts is for and what it is of, in cents. One of Ruken's own is for nobody. */
-export const payoutsWith = async (ids: readonly string[]) => (await prisma().payout.findMany({ where: { id: { in: [...ids] } }, orderBy: { id: "asc" }, select: { id: true, userId: true, sentCents: true } }))
-  .map(({ id, userId, sentCents }) => ({ id, userId, cents: sentCents ?? 0 }));
+export const payoutsWith = async (ids: readonly string[]) =>
+  (
+    await prisma().payout.findMany({
+      where: { id: { in: [...ids] } },
+      orderBy: { id: "asc" },
+      select: { id: true, userId: true, sentCents: true },
+    })
+  ).map(({ id, userId, sentCents }) => ({ id, userId, cents: sentCents ?? 0 }));
 
 /** Whether anyone ever paid. */
-export const anyPaid = async () => !!await prisma().moneyIn.findFirst({ select: { id: true } });
+export const anyPaid = async () => !!(await prisma().moneyIn.findFirst({ select: { id: true } }));

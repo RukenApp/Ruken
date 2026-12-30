@@ -6,10 +6,16 @@ import { LAYOUTS } from "../support/phone.ts";
 import { checkAxe } from "../journeys/inbox/check-page.ts";
 import { storyHasSettled, storyPath, type StoryEntry } from "./support/story.ts";
 
-const { entries } = JSON.parse(readFileSync("storybook-static/index.json", "utf8")) as { entries: Record<string, StoryEntry & { importPath: string }> };
-const stories = Object.values(entries).filter(({ type, importPath }) => type === "story" && /\/Staff(?:Money|CashOut)\.stories\.svelte$/.test(importPath));
+const { entries } = JSON.parse(readFileSync("storybook-static/index.json", "utf8")) as {
+  entries: Record<string, StoryEntry & { importPath: string }>;
+};
+const stories = Object.values(entries).filter(
+  ({ type, importPath }) => type === "story" && /\/Staff(?:Money|CashOut)\.stories\.svelte$/.test(importPath),
+);
 
-test("there are staff money stories to look at", () => { expect(stories.length).toBeGreaterThan(100); });
+test("there are staff money stories to look at", () => {
+  expect(stories.length).toBeGreaterThan(100);
+});
 
 for (const story of stories)
   test(`${story.name} has nothing axe finds`, async ({ page }) => {

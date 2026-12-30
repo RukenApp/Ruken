@@ -10,5 +10,7 @@
 <div class="ring" class:rk-solid={solid} data-state={solid ? "solid" : "glow"}>{@render children()}</div>
 
 <style>
-  .ring { display: contents; }
+  .ring {
+    display: contents;
+  }
 </style>

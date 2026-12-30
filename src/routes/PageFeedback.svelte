@@ -18,7 +18,12 @@
 </script>
 
 {#if commands.asking}
-  <SignInAskCard open onclose={commands.cancel} onsignin={() => account("/sign-in")} onmake={() => account("/sign-up")} />
+  <SignInAskCard
+    open
+    onclose={commands.cancel}
+    onsignin={() => account("/sign-in")}
+    onmake={() => account("/sign-up")}
+  />
 {/if}
 {#key commands.notice}
   {#if commands.notice}<Toast {...commands.notice} />{/if}

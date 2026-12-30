@@ -5,13 +5,17 @@ import { heldAt } from "../../accounts/accounts.ts";
 import { receipted } from "../../actions/actions.ts";
 import { appendRecord, blot, recordLines, type Detail, type Press, type StaffJob } from "../../record/record.ts";
 import { inJob, rolesOf, TICK_ROOMS, type Tick } from "../jobs.ts";
-import { accessRows, endStaffSessions, resetCodeApp, stillOnStaff, type Presser } from "../repository.ts";
+import { accessRows, endStaffSessions, resetCodeApp, stillOnStaff, type Presser } from "./access.ts";
 
 // Who is on staff, and every change to it. A person's job and the roles the features below staff read are written together.
 
 type Tx = Prisma.TransactionClient;
 const person = {
-  id: true, name: true, staffMember: true, staffCodeApp: { select: { confirmedAt: true, lostAskedAt: true } }, staffTicks: { select: { room: true } },
+  id: true,
+  name: true,
+  staffMember: true,
+  staffCodeApp: { select: { confirmedAt: true, lostAskedAt: true } },
+  staffTicks: { select: { room: true } },
 } satisfies Prisma.UserSelect;
 type Row = Prisma.UserGetPayload<{ select: typeof person }>;
 
@@ -22,12 +26,32 @@ type Row = Prisma.UserGetPayload<{ select: typeof person }>;
 async function standingOf(db: Tx, { id, name, staffMember, staffCodeApp, staffTicks }: Row) {
   const job = staffMember?.job ?? (await accessRows(systemClock, db as PrismaClient).standing(id, ""))?.job;
   if (!job) return null;
-  const ticks = TICK_ROOMS.filter(tick => staffTicks.some(({ room }) => room === tick)), setUp = !!staffCodeApp?.confirmedAt;
+  const ticks = TICK_ROOMS.filter(tick => staffTicks.some(({ room }) => room === tick)),
+    setUp = !!staffCodeApp?.confirmedAt;
   const { addedAt = null, aloneAt = null, pausedAt = null, endedAt = null, endedWhy = null } = staffMember ?? {};
   return {
-    id, name, job, ticks, setUp, asked: setUp && !!staffCodeApp?.lostAskedAt, firstWeek: !!staffMember && !aloneAt, addedAt, pausedAt, endedAt, endedWhy,
+    id,
+    name,
+    job,
+    ticks,
+    setUp,
+    asked: setUp && !!staffCodeApp?.lostAskedAt,
+    firstWeek: !!staffMember && !aloneAt,
+    addedAt,
+    pausedAt,
+    endedAt,
+    endedWhy,
     /** What the screen showed. A press about anything else is refused, so the same one never counts twice. */
-    version: [job, ...ticks, setUp && staffCodeApp!.confirmedAt!.getTime(), pausedAt?.getTime(), endedAt?.getTime(), aloneAt?.getTime()].map(part => part || "-").join("."),
+    version: [
+      job,
+      ...ticks,
+      setUp && staffCodeApp!.confirmedAt!.getTime(),
+      pausedAt?.getTime(),
+      endedAt?.getTime(),
+      aloneAt?.getTime(),
+    ]
+      .map(part => part || "-")
+      .join("."),
   };
 }
 export type Standing = NonNullable<Awaited<ReturnType<typeof standingOf>>>;
@@ -35,8 +59,11 @@ export type Standing = NonNullable<Awaited<ReturnType<typeof standingOf>>>;
 /** Everyone on staff now or before, by name. */
 export async function team(): Promise<Standing[]> {
   const db = prisma();
-  const rows = await db.user.findMany({ select: person, orderBy: [{ name: "asc" }, { id: "asc" }],
-    where: { status: { not: "deleted" }, OR: [{ staffMember: { isNot: null } }, { staffAssignments: { some: {} } }] } });
+  const rows = await db.user.findMany({
+    select: person,
+    orderBy: [{ name: "asc" }, { id: "asc" }],
+    where: { status: { not: "deleted" }, OR: [{ staffMember: { isNot: null } }, { staffAssignments: { some: {} } }] },
+  });
   return (await Promise.all(rows.map(row => standingOf(db, row)))).filter(one => one !== null);
 }
 
@@ -49,13 +76,28 @@ export const teamMember = (id: string) => readPerson(prisma(), id);
 /** What only one person's page shows: who ticked what, who took them off, and when they were last in the staff pages. */
 export async function teamDetails(id: string) {
   const db = prisma();
-  const ticks = await db.staffTick.findMany({ where: { userId: id }, select: { room: true, givenById: true, givenAt: true } });
-  const people = await db.user.findMany({ where: { id: { in: ticks.map(({ givenById }) => givenById) }, status: { not: "deleted" } }, select: { id: true, name: true } });
-  const last = await db.staffSession.findFirst({ where: { userId: id }, orderBy: { seenAt: "desc" }, select: { seenAt: true } });
+  const ticks = await db.staffTick.findMany({
+    where: { userId: id },
+    select: { room: true, givenById: true, givenAt: true },
+  });
+  const people = await db.user.findMany({
+    where: { id: { in: ticks.map(({ givenById }) => givenById) }, status: { not: "deleted" } },
+    select: { id: true, name: true },
+  });
+  const last = await db.staffSession.findFirst({
+    where: { userId: id },
+    orderBy: { seenAt: "desc" },
+    select: { seenAt: true },
+  });
   const off = await recordLines({ see: "every", about: { kind: "account", id }, any: { actions: ["staff.end"] } });
   return {
-    ticks: ticks.map(({ room, givenById, givenAt }) => ({ room, by: people.find(({ id }) => id === givenById)?.name ?? null, at: givenAt })),
-    lastHere: last?.seenAt ?? null, offBy: off?.lines[0]?.actorName ?? null,
+    ticks: ticks.map(({ room, givenById, givenAt }) => ({
+      room,
+      by: people.find(({ id }) => id === givenById)?.name ?? null,
+      at: givenAt,
+    })),
+    lastHere: last?.seenAt ?? null,
+    offBy: off?.lines[0]?.actorName ?? null,
   };
 }
 
@@ -66,12 +108,18 @@ export type TeamRefusal = "missing" | "held" | "leaving" | "already" | "was" | "
  * Runs one press in a transaction, once for each key. `about` is the account it changes, if it changes one. `refuse` answers or throws what a refusal says, and nothing is
  * kept. Someone who lost their place while the press came in gets the 404 of a missing address.
  */
-export const pressOnce = <No extends string>(receipt: Parameters<typeof receipted>[0], by: Presser, about: string | undefined, refuse: (no: No) => 404,
-  run: (tx: Tx, at: Date) => Promise<No | null>) => receipted(receipt, async (tx, at) => {
-  if (!await stillOnStaff(tx, by, about)) return 404;
-  const no = await run(tx, at);
-  return no ? refuse(no) : { result: { on: true } };
-});
+export const pressOnce = <No extends string>(
+  receipt: Parameters<typeof receipted>[0],
+  by: Presser,
+  about: string | undefined,
+  refuse: (no: No) => 404,
+  run: (tx: Tx, at: Date) => Promise<No | null>,
+) =>
+  receipted(receipt, async (tx, at) => {
+    if (!(await stillOnStaff(tx, by, about))) return 404;
+    const no = await run(tx, at);
+    return no ? refuse(no) : { result: { on: true } };
+  });
 
 /** Asked again before an answer that shows the team. A press whose key was used before runs no transaction. */
 export const stillHere = (by: Presser) => stillOnStaff(prisma(), by);
@@ -87,8 +135,10 @@ export async function lockStanding(tx: Tx, id: string) {
 }
 /** Why an account can't come onto staff. Call it with the account locked. */
 async function barred(tx: Tx, id: string, at: Date): Promise<TeamRefusal | null> {
-  const user = await tx.user.findUnique({ where: { id }, select: { status: true,
-    holds: { where: heldAt(at), select: { id: true }, take: 1 } } });
+  const user = await tx.user.findUnique({
+    where: { id },
+    select: { status: true, holds: { where: heldAt(at), select: { id: true }, take: 1 } },
+  });
   // Ruken's own account keeps the games of makers who left. It is nobody's.
   if (!user || user.status === "deleted" || id === "ruken-custodian") return "missing";
   return user.status !== "active" ? "leaving" : user.holds.length ? "held" : null;
@@ -104,8 +154,15 @@ const line = (tx: Tx, by: Press, at: Date, subjectId: string, action: string, de
   appendRecord(tx, { actor: "person", ...by, at, action, room: "people", subjectKind: "account", subjectId, detail });
 
 /** Puts a member on staff. They start in a first week, and set up a code app before anything opens. */
-export async function addPerson(tx: Tx, at: Date, by: Press, userId: string, job: StaffJob): Promise<TeamRefusal | null> {
-  const before = await lockStanding(tx, userId), no = await barred(tx, userId, at);
+export async function addPerson(
+  tx: Tx,
+  at: Date,
+  by: Press,
+  userId: string,
+  job: StaffJob,
+): Promise<TeamRefusal | null> {
+  const before = await lockStanding(tx, userId),
+    no = await barred(tx, userId, at);
   if (no) return no;
   if (before) return before.endedAt ? "was" : "already";
   await tx.staffMember.create({ data: { userId, job, addedAt: at, addedById: by.actorId } });
@@ -124,7 +181,14 @@ export type TeamChange = { version: string } & (
 );
 
 /** Makes one change to someone on staff, with its line. `touch` says whether the presser may touch someone with a job. */
-export async function changePerson(tx: Tx, at: Date, by: Press, userId: string, change: TeamChange, touch: (job: StaffJob) => boolean): Promise<TeamRefusal | null> {
+export async function changePerson(
+  tx: Tx,
+  at: Date,
+  by: Press,
+  userId: string,
+  change: TeamChange,
+  touch: (job: StaffJob) => boolean,
+): Promise<TeamRefusal | null> {
   const now = await lockStanding(tx, userId);
   // A Lead the Owner made since the page was read is out of another Lead's reach too.
   if (!now || !touch(now.job)) return "missing";
@@ -133,8 +197,12 @@ export async function changePerson(tx: Tx, at: Date, by: Press, userId: string, 
   if (!!endedAt !== (change.do === "put-back")) return "changed";
   const wrote = (action: string, detail?: Detail, why?: string) => line(tx, { ...by, why }, at, userId, action, detail);
   // Someone with a role from before the staff pages gets their row with the first change. They have been working alone.
-  const set = (data: Prisma.StaffMemberUncheckedUpdateInput) => tx.staffMember.upsert({ where: { userId }, update: data,
-    create: { userId, job, addedAt: at, addedById: by.actorId, aloneAt: at, ...data as object } });
+  const set = (data: Prisma.StaffMemberUncheckedUpdateInput) =>
+    tx.staffMember.upsert({
+      where: { userId },
+      update: data,
+      create: { userId, job, addedAt: at, addedById: by.actorId, aloneAt: at, ...(data as object) },
+    });
 
   // Someone paused has no roles, so no page anywhere takes them for staff. Their job and ticks stay for when they are let back.
   const give = (job: StaffJob, ticks: Tick[] = []) => setRoles(tx, userId, pausedAt ? [] : rolesOf(job, ticks));

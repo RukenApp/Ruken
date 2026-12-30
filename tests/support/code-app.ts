@@ -10,7 +10,10 @@ const app = new TextEncoder().encode("a secret of 20 bytes");
 /** Gives each of these people a code app that was just set up, all with one secret. Numbers used before count again. */
 export async function codeApps(db: TestDatabase["prisma"], ...people: string[]) {
   await db.staffCodeApp.deleteMany({ where: { userId: { in: people } } });
-  for (const userId of people) await db.staffCodeApp.create({ data: { userId, ...await seal(sealKey, userId, app), confirmedAt: new Date(), madeAt: new Date() } });
+  for (const userId of people)
+    await db.staffCodeApp.create({
+      data: { userId, ...(await seal(sealKey, userId, app)), confirmedAt: new Date(), madeAt: new Date() },
+    });
 }
 /** What their app shows now, or this many steps of 30 seconds from now. */
 export const numbersNow = (steps = 0) => codeAt(app, Date.now() + steps * 30_000);

@@ -32,7 +32,8 @@ export function seenAs(said: Said): Seen {
  * the post went up. One it is sure about decides, and `Leave it up` never stands out over a no it was sure of. With no answer neither does.
  */
 export function leadOf(ai: AiView | null, went: AiView | null = null): "down" | "leave" | null {
-  const last = ai && "verdict" in ai ? ai : went, no = (view: AiView | null) => !!view && "verdict" in view && view.state === "sure" && view.verdict === "no";
+  const last = ai && "verdict" in ai ? ai : went,
+    no = (view: AiView | null) => !!view && "verdict" in view && view.state === "sure" && view.verdict === "no";
   if (!last || !("verdict" in last)) return null;
   return no(last) ? "down" : last.state !== "sure" || no(went) ? null : "leave";
 }
@@ -41,12 +42,16 @@ export function leadOf(ai: AiView | null, went: AiView | null = null): "down" | 
 export const ALONE_AT = 95;
 export const REPORT_REASONS = ["not_for_kids", "hateful", "scam", "private_info", "other"] as const;
 /** The reason the AI hides a reported post for, or null when it may not. It gives the code it saw, or `other`. */
-export const hidesFor = (purpose: string, { verdict, sure, saw }: Said) => purpose !== "post" || verdict !== "no" || sure < ALONE_AT ? null
-  : REPORT_REASONS.find(reason => reason === saw) ?? "other";
+export const hidesFor = (purpose: string, { verdict, sure, saw }: Said) =>
+  purpose !== "post" || verdict !== "no" || sure < ALONE_AT
+    ? null
+    : (REPORT_REASONS.find(reason => reason === saw) ?? "other");
 
 /** The reason the AI sends a game back for by itself, or null when a person has to say (staff spec, section 6.3.1). */
-export const turnsDownFor = (purpose: string, { verdict, sure, saw }: Said) => purpose !== "game" || verdict !== "no" || sure < ALONE_AT ? null
-  : OBVIOUS_NOES.find(reason => reason === saw) ?? null;
+export const turnsDownFor = (purpose: string, { verdict, sure, saw }: Said) =>
+  purpose !== "game" || verdict !== "no" || sure < ALONE_AT
+    ? null
+    : (OBVIOUS_NOES.find(reason => reason === saw) ?? null);
 
 // One nobody and nothing has looked at could be anything, so it goes before one that looks fine.
 const ORDER = ["serious", "look", "lookOver", undefined, "fine"] as const;
@@ -55,4 +60,5 @@ export const sortedBy = (rows: { seen?: Seen }[]) =>
   !rows.some(({ seen }) => seen) ? "plain" : rows.every(({ seen }) => seen) ? "sorted" : "some";
 
 /** The most serious first. Two alike keep the order they came in. */
-export const bySeen = <T extends { seen?: Seen }>(rows: T[]) => rows.toSorted((a, b) => ORDER.indexOf(a.seen) - ORDER.indexOf(b.seen));
+export const bySeen = <T extends { seen?: Seen }>(rows: T[]) =>
+  rows.toSorted((a, b) => ORDER.indexOf(a.seen) - ORDER.indexOf(b.seen));

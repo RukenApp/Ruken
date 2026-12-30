@@ -28,11 +28,14 @@ export const load: LayoutServerLoad = async ({ depends, request, locals, cookies
   }
   return {
     inboxNew: count,
-    country, regionCode, welcome,
+    country,
+    regionCode,
+    welcome,
     signedIn: !!locals.viewer,
     inviteOnly: locals.root.inviteOnly,
     // Asked again with the page, as a link can stop working after it was opened.
-    invite: locals.root.inviteOnly && invite ? await accountsOf(locals.root).inviteWorks(invite) ? invite : "old" : null,
+    invite:
+      locals.root.inviteOnly && invite ? ((await accountsOf(locals.root).inviteWorks(invite)) ? invite : "old") : null,
     // Said here, so that no page waits for a file with these words before it opens.
     beta: locals.root.inviteOnly ? betaWords(locals.root.language, !!locals.waiting) : null,
     // Their account keeps the language they pick, also while they are suspended or leaving.

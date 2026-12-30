@@ -17,7 +17,7 @@ export function readDecision({ action, version, reason, ...extra }: Record<strin
   if (Object.keys(extra).length || typeof version !== "string") return null;
   if (action === "leave-up" && reason == null) return { action, version, reason: null } as const;
   const found = reasons.find(value => value === reason);
-  return action === "take-down" && found ? { action, version, reason: found } as const : null;
+  return action === "take-down" && found ? ({ action, version, reason: found } as const) : null;
 }
 
 export async function reportLimit(limiter: RateLimiter, userId: string) {
@@ -28,7 +28,14 @@ export async function reportLimit(limiter: RateLimiter, userId: string) {
   return { allowed: true } as const;
 }
 
-export function moderateReview(repo: ReviewRepository, viewer: Player, id: string, post: PostKind, reviewId: string,
-  decision: NonNullable<ReturnType<typeof readDecision>>, by: Decider) {
+export function moderateReview(
+  repo: ReviewRepository,
+  viewer: Player,
+  id: string,
+  post: PostKind,
+  reviewId: string,
+  decision: NonNullable<ReturnType<typeof readDecision>>,
+  by: Decider,
+) {
   return repo.save(viewer, id, { kind: "moderate-review", post, reviewId, decision, by });
 }

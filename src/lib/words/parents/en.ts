@@ -15,9 +15,11 @@ export const words = {
   change: "Change to no",
   thanksYes: "Thanks, you said yes",
   thanksNo: "Thanks, you said no",
-  yesDone: (name: string) => `Ruken can now learn which games ${name} likes. You can close this page. To change your answer, open the same link again.`,
+  yesDone: (name: string) =>
+    `Ruken can now learn which games ${name} likes. You can close this page. To change your answer, open the same link again.`,
   held: "We saved your yes. You can close this page. To change your answer, open the same link again.",
-  noDone: (name: string) => `${name} can still watch and play, and see the same games as everyone. You can close this page.`,
+  noDone: (name: string) =>
+    `${name} can still watch and play, and see the same games as everyone. You can close this page.`,
   gone: "This link doesn't work anymore",
   ended: "Your teen may have sent you a newer link, deleted their account or turned 18. You can close this page.",
   failed: "That didn't go through. Check your Wi-Fi or data, then try again.",

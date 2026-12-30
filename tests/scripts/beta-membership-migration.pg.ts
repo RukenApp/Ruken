@@ -13,7 +13,9 @@ const migrations = "prisma/migrations";
 const sql = (folder: string) => readFileSync(`${migrations}/${folder}/migration.sql`, "utf8");
 
 const beta = "20261221090300_beta_membership_provider";
-const folders = readdirSync(migrations).filter(folder => /^\d/.test(folder)).sort();
+const folders = readdirSync(migrations)
+  .filter(folder => /^\d/.test(folder))
+  .sort();
 const forward = sql(beta);
 const back = readFileSync("tests/scripts/rollback/beta_membership_provider.sql", "utf8");
 const inserts = {
@@ -39,7 +41,9 @@ async function fingerprint() {
        WHERE i.schemaname='public' AND i.tablename=t.tablename) AS indexes
     FROM pg_tables t WHERE schemaname='public' ORDER BY tablename`);
   for (const row of result.rows)
-    row.data = (await db.query(`SELECT md5(row_to_json(t)::text) AS hash FROM "${row.tablename}" t ORDER BY hash`)).rows;
+    row.data = (
+      await db.query(`SELECT md5(row_to_json(t)::text) AS hash FROM "${row.tablename}" t ORDER BY hash`)
+    ).rows;
   return result.rows;
 }
 
@@ -47,10 +51,11 @@ beforeAll(async () => {
   await admin.connect();
   await admin.query(`CREATE DATABASE "${name}"`);
   await db.connect();
-  for (const folder of folders)
-    if (folder < beta) await db.query(sql(folder));
+  for (const folder of folders) if (folder < beta) await db.query(sql(folder));
   for (const provider of ["stripe", "coinflow", "fake", "beta", "other"]) {
-    await db.query(`INSERT INTO "User" (id,name,email,"updatedAt") VALUES ($1,$1,$1 || '@test.ruken.invalid',now())`, [provider]);
+    await db.query(`INSERT INTO "User" (id,name,email,"updatedAt") VALUES ($1,$1,$1 || '@test.ruken.invalid',now())`, [
+      provider,
+    ]);
     if (provider !== "beta" && provider !== "other")
       for (const insert of Object.values(inserts)) await db.query(insert, [provider]);
   }
@@ -72,9 +77,18 @@ it("preserves every original row and constraint through forward, back and forwar
   await db.query(forward);
   expect(await fingerprint()).toEqual(migrated);
   for (const folder of folders) if (folder > beta) await db.query(sql(folder));
-  execFileSync("pnpm", ["exec", "prisma", "migrate", "diff", "--from-config-datasource", "--to-schema", "prisma/schema", "--exit-code"], {
-    env: { PATH: process.env.PATH, HOME: process.env.HOME, DATABASE_URL: connectionString, DIRECT_DATABASE_URL: connectionString },
-  });
+  execFileSync(
+    "pnpm",
+    ["exec", "prisma", "migrate", "diff", "--from-config-datasource", "--to-schema", "prisma/schema", "--exit-code"],
+    {
+      env: {
+        PATH: process.env.PATH,
+        HOME: process.env.HOME,
+        DATABASE_URL: connectionString,
+        DIRECT_DATABASE_URL: connectionString,
+      },
+    },
+  );
 }, 60_000);
 
 it("limits beta to the three join records and refuses rollback with any one present", async () => {

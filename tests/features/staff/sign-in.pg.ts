@@ -10,9 +10,15 @@ import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 type Person = Awaited<ReturnType<Door["person"]>>;
 setDefaultTimeout(30_000);
 let database: TestDatabase, t: Door;
-beforeAll(async () => { database = await startTestDatabase(); }, 60_000);
-beforeEach(async () => { t = await openDoor(database); });
-afterAll(async () => { await database?.stop(); });
+beforeAll(async () => {
+  database = await startTestDatabase();
+}, 60_000);
+beforeEach(async () => {
+  t = await openDoor(database);
+});
+afterAll(async () => {
+  await database?.stop();
+});
 
 const rolesOf = async (userId: string) =>
   (await t.db.staffAssignment.findMany({ where: { userId }, select: { role: true } })).map(({ role }) => role).sort();
@@ -22,10 +28,15 @@ describe("set up", () => {
   const open = (who: Person) => t.inside(() => door().open(who));
 
   it.each([
-    ["owner", "owner", ["owner"]], ["head_curator", "lead", ["head_curator", "moderator"]], ["curator", "checker", ["curator"]],
-    ["moderator", "checker", ["curator", "moderator"]], ["support", "help", ["support"]], ["finance", "money", ["finance"]],
+    ["owner", "owner", ["owner"]],
+    ["head_curator", "lead", ["head_curator", "moderator"]],
+    ["curator", "checker", ["curator"]],
+    ["moderator", "checker", ["curator", "moderator"]],
+    ["support", "help", ["support"]],
+    ["finance", "money", ["finance"]],
   ] as const)(
-    "puts someone with the %s role on staff as %s when their first six numbers are right", async (role, job, roles) => {
+    "puts someone with the %s role on staff as %s when their first six numbers are right",
+    async (role, job, roles) => {
       const who = await t.person("new", { role });
       const shown = await open(who);
       if (shown.state !== "set-up") throw new Error(shown.state);
@@ -34,13 +45,20 @@ describe("set up", () => {
       const made = fromBase32(shown.key)!;
       expect(made).toHaveLength(20);
       const right = await codeAt(made, t.clock.epochMs());
-      expect(await t.inside(() => door().setUp(who, String((Number(right) + 1) % 1e6).padStart(6, "0")))).toEqual({ outcome: "wrong" });
+      expect(await t.inside(() => door().setUp(who, String((Number(right) + 1) % 1e6).padStart(6, "0")))).toEqual({
+        outcome: "wrong",
+      });
       expect([await t.db.staffMember.count(), await t.db.staffSession.count(), await t.lines()]).toEqual([0, 0, []]);
 
       const result = await t.inside(() => door().setUp(who, right));
       if (result.outcome !== "in") throw new Error(result.outcome);
       expect(await t.rows.session(result.token, who, true)).toEqual({
-        userId: "new", sessionId: expect.any(String), job, ticks: [], firstWeek: false, solo: true,
+        userId: "new",
+        sessionId: expect.any(String),
+        job,
+        ticks: [],
+        firstWeek: false,
+        solo: true,
       });
       expect(await t.lines()).toEqual(["sign_in.set_up new"]);
       expect(await rolesOf("new")).toEqual([...roles]);
@@ -50,14 +68,22 @@ describe("set up", () => {
       expect(Buffer.from(app.sealed).includes(Buffer.from(made))).toBe(false);
       // The first six numbers are used up.
       expect(await t.rows.signIn("new", who.sessionId, right, key)).toEqual({ outcome: "wrong" });
-    });
+    },
+  );
 
   it("takes no role away from someone who held more than their job does", async () => {
     const who = await t.person("new", { role: "moderator" });
-    await t.db.staffAssignment.createMany({ data: [{ userId: "new", role: "finance" }, { userId: "new", role: "support" }] });
+    await t.db.staffAssignment.createMany({
+      data: [
+        { userId: "new", role: "finance" },
+        { userId: "new", role: "support" },
+      ],
+    });
     const shown = await open(who);
     if (shown.state !== "set-up") throw new Error(shown.state);
-    const result = await t.inside(async () => door().setUp(who, await codeAt(fromBase32(shown.key)!, t.clock.epochMs())));
+    const result = await t.inside(async () =>
+      door().setUp(who, await codeAt(fromBase32(shown.key)!, t.clock.epochMs())),
+    );
     if (result.outcome !== "in") throw new Error(result.outcome);
     expect(await t.rows.session(result.token, who, true)).toMatchObject({ job: "checker" });
     expect(await rolesOf("new")).toEqual(["curator", "finance", "moderator", "support"]);
@@ -67,10 +93,15 @@ describe("set up", () => {
     const who = await t.person("new", { job: "money" });
     const shown = await open(who);
     if (shown.state !== "set-up") throw new Error(shown.state);
-    const result = await t.inside(async () => door().setUp(who, await codeAt(fromBase32(shown.key)!, t.clock.epochMs())));
+    const result = await t.inside(async () =>
+      door().setUp(who, await codeAt(fromBase32(shown.key)!, t.clock.epochMs())),
+    );
     if (result.outcome !== "in") throw new Error(result.outcome);
     expect(await t.rows.session(result.token, who, true)).toMatchObject({ job: "money", firstWeek: true });
-    expect(await t.db.staffMember.findUniqueOrThrow({ where: { userId: "new" } })).toMatchObject({ addedById: "owner", aloneAt: null });
+    expect(await t.db.staffMember.findUniqueOrThrow({ where: { userId: "new" } })).toMatchObject({
+      addedById: "owner",
+      aloneAt: null,
+    });
   });
 
   it("asks for the password again when the member signed in more than 10 minutes ago", async () => {
@@ -79,7 +110,9 @@ describe("set up", () => {
     if (shown.state !== "set-up") throw new Error(shown.state);
     t.clock.advance(10 * MINUTE + 1);
     expect(await open(who)).toEqual({ state: "password", name: "Name of new" });
-    expect(await t.inside(async () => door().setUp(who, await codeAt(fromBase32(shown.key)!, t.clock.epochMs())))).toEqual({ outcome: "refused" });
+    expect(
+      await t.inside(async () => door().setUp(who, await codeAt(fromBase32(shown.key)!, t.clock.epochMs()))),
+    ).toEqual({ outcome: "refused" });
     expect(await t.db.staffMember.count()).toBe(0);
   });
 
@@ -94,7 +127,8 @@ describe("set up", () => {
   });
 
   it("confirms only a secret no other member session has seen", async () => {
-    const real = await t.person("new", { role: "curator" }), thief = await t.memberSession(real, "thief");
+    const real = await t.person("new", { role: "curator" }),
+      thief = await t.memberSession(real, "thief");
     const keyFor = async (who: Person) => {
       const shown = await open(who);
       if (shown.state !== "set-up") throw new Error(shown.state);
@@ -104,7 +138,8 @@ describe("set up", () => {
       t.inside(async () => door().setUp(who, await codeAt(secret, t.clock.epochMs())));
 
     // Both ways round: whoever opened set-up last has the only secret that works.
-    const seen = await keyFor(thief), first = await keyFor(real);
+    const seen = await keyFor(thief),
+      first = await keyFor(real);
     expect(first).not.toEqual(seen);
     expect(await finish(thief, seen)).toEqual({ outcome: "changed" });
     await keyFor(thief);
@@ -117,7 +152,9 @@ describe("set up", () => {
 
     t.clock.advance(MINUTE);
     expect(await open(thief)).toMatchObject({ state: "code" });
-    expect(await t.inside(async () => door().code(thief, await codeAt(seen, t.clock.epochMs())))).toEqual({ outcome: "wrong" });
+    expect(await t.inside(async () => door().code(thief, await codeAt(seen, t.clock.epochMs())))).toEqual({
+      outcome: "wrong",
+    });
     expect((await t.inside(async () => door().code(real, await codeAt(second, t.clock.epochMs())))).outcome).toBe("in");
   });
 
@@ -187,7 +224,9 @@ describe("the six numbers", () => {
   });
 
   it.each(["", "12345", "1234567", "abcdef", "12 456"])("refuse %p", async typed => {
-    expect(await t.signIn(await t.person("checker", { job: "checker", app: true }), typed)).toEqual({ outcome: "wrong" });
+    expect(await t.signIn(await t.person("checker", { job: "checker", app: true }), typed)).toEqual({
+      outcome: "wrong",
+    });
   });
 
   it("keep only the hash of the session's token, and write a line with ids alone", async () => {
@@ -198,15 +237,26 @@ describe("the six numbers", () => {
     expect(row.tokenHash).toBe(createHash("sha256").update(token).digest("hex"));
     expect(JSON.stringify([row, await t.db.staffRecord.findMany()])).not.toContain(token);
     expect(await t.db.staffRecord.findFirst({ omit: { id: true } })).toEqual({
-      at: row.madeAt, actor: "person", actorId: "checker", job: "checker", action: "sign_in", room: "sign_in",
-      subjectKind: null, subjectId: null, why: null, doneAlone: false, aiCallId: null, detail: null,
+      at: row.madeAt,
+      actor: "person",
+      actorId: "checker",
+      job: "checker",
+      action: "sign_in",
+      room: "sign_in",
+      subjectKind: null,
+      subjectId: null,
+      why: null,
+      doneAlone: false,
+      aiCallId: null,
+      detail: null,
     });
   });
 });
 
 describe("the staff session", () => {
   it("goes idle after 30 minutes, and only a request to a staff address keeps it", async () => {
-    const who = await t.person("checker", { job: "checker", app: true }), token = await t.signedIn(who);
+    const who = await t.person("checker", { job: "checker", app: true }),
+      token = await t.signedIn(who);
     t.clock.advance(29 * MINUTE);
     expect(await t.rows.session(token, who, true)).not.toBeNull();
     t.clock.advance(29 * MINUTE);
@@ -216,7 +266,8 @@ describe("the staff session", () => {
   });
 
   it("ends after 12 hours however busy it is", async () => {
-    const who = await t.person("checker", { job: "checker", app: true }), token = await t.signedIn(who);
+    const who = await t.person("checker", { job: "checker", app: true }),
+      token = await t.signedIn(who);
     for (let i = 0; i < 28; i++) {
       t.clock.advance(25 * MINUTE);
       expect(await t.rows.session(token, who, true)).not.toBeNull();
@@ -226,7 +277,8 @@ describe("the staff session", () => {
   });
 
   it("opens for nobody else, and for no other member session", async () => {
-    const who = await t.person("checker", { job: "checker", app: true }), other = await t.person("lead", { job: "lead", app: true });
+    const who = await t.person("checker", { job: "checker", app: true }),
+      other = await t.person("lead", { job: "lead", app: true });
     const token = await t.signedIn(who);
     expect(await t.rows.session(token, { ...who, sessionId: "another" }, true)).toBeNull();
     expect(await t.rows.session(token, other, true)).toBeNull();
@@ -237,11 +289,16 @@ describe("the staff session", () => {
   const at = () => new Date(t.clock.epochMs());
   it.each([
     ["a pause", () => t.db.staffMember.update({ where: { userId: "checker" }, data: { pausedAt: at() } }), "refused"],
-    ["leaving staff", () => t.db.staffMember.update({ where: { userId: "checker" }, data: { endedAt: at() } }), "refused"],
+    [
+      "leaving staff",
+      () => t.db.staffMember.update({ where: { userId: "checker" }, data: { endedAt: at() } }),
+      "refused",
+    ],
     ["a reset", () => t.db.$transaction(tx => resetCodeApp(tx, "checker", t.clock)), "refused"],
     ["ending every session", () => t.db.$transaction(tx => endStaffSessions(tx, "checker", t.clock)), "in"],
   ] as const)("is refused at once after %s", async (_, end, next) => {
-    const who = await t.person("checker", { job: "checker", app: true }), token = await t.signedIn(who);
+    const who = await t.person("checker", { job: "checker", app: true }),
+      token = await t.signedIn(who);
     await end();
     expect(await t.rows.session(token, who, true)).toBeNull();
     t.clock.advance(MINUTE);
@@ -249,7 +306,8 @@ describe("the staff session", () => {
   });
 
   it("knows its ticks, and whether anyone else could give a second yes", async () => {
-    const who = await t.person("owner", { job: "owner", app: true }), token = await t.signedIn(who);
+    const who = await t.person("owner", { job: "owner", app: true }),
+      token = await t.signedIn(who);
     await t.db.staffTick.create({ data: { userId: "owner", room: "money", givenById: "owner", givenAt: at() } });
     await t.person("checker", { job: "checker" });
     expect(await t.rows.session(token, who, true)).toMatchObject({ job: "owner", ticks: ["money"], solo: true });
@@ -260,7 +318,8 @@ describe("the staff session", () => {
   });
 
   it("ends when the person signs out of the staff pages, with one line", async () => {
-    const who = await t.person("checker", { job: "checker", app: true }), token = await t.signedIn(who);
+    const who = await t.person("checker", { job: "checker", app: true }),
+      token = await t.signedIn(who);
     const staff = (await t.rows.session(token, who, true))!;
     await t.rows.signOut(staff);
     await t.rows.signOut(staff);
@@ -271,7 +330,8 @@ describe("the staff session", () => {
 
 describe("a lost phone", () => {
   it("asks once, a Lead when there is one and the Owner when there is not", async () => {
-    const who = await t.person("checker", { job: "checker", app: true }), lead = await t.person("lead", { job: "lead", app: true });
+    const who = await t.person("checker", { job: "checker", app: true }),
+      lead = await t.person("lead", { job: "lead", app: true });
     const opened = () => t.inside(() => staffDoor(t.root, t.clock).open(who));
     expect(await opened()).toMatchObject({ state: "code", ask: "lead", asked: false });
     expect([await t.rows.askLostPhone("checker"), await t.rows.askLostPhone("checker")]).toEqual(["lead", "lead"]);
@@ -294,9 +354,13 @@ describe("a lost phone", () => {
     expect(await t.lines()).toEqual([]);
   });
 
-  const job = (authorization?: string) => t.inside(async () => resetJob({
-    request: new Request(origin, { method: "POST", ...(authorization && { headers: { authorization } }) }), locals: { root: t.root },
-  } as never));
+  const job = (authorization?: string) =>
+    t.inside(async () =>
+      resetJob({
+        request: new Request(origin, { method: "POST", ...(authorization && { headers: { authorization } }) }),
+        locals: { root: t.root },
+      } as never),
+    );
 
   it("is reset for the Owner alone by the job, behind the jobs secret", async () => {
     const owner = await t.person("owner", { job: "owner", app: true });
@@ -312,8 +376,12 @@ describe("a lost phone", () => {
     expect(await t.db.staffCodeApp.findMany({ select: { userId: true } })).toEqual([{ userId: "lead" }]);
     expect(await t.rows.session(token, owner, true)).toBeNull();
     expect((await t.inside(() => staffDoor(t.root, t.clock).open(owner))).state).toBe("set-up");
-    expect(await t.db.staffRecord.findFirstOrThrow({ where: { actor: "system" } }))
-      .toMatchObject({ action: "sign_in.reset", subjectKind: "account", subjectId: "owner", actorId: null });
+    expect(await t.db.staffRecord.findFirstOrThrow({ where: { actor: "system" } })).toMatchObject({
+      action: "sign_in.reset",
+      subjectKind: "account",
+      subjectId: "owner",
+      actorId: null,
+    });
   });
 
   it("answers the job 409 when the Owner has no code app", async () => {
@@ -325,7 +393,10 @@ describe("a lost phone", () => {
 });
 
 describe("someone whose job has ended or is paused", () => {
-  it.each([["endedAt", "out"], ["pausedAt", "paused"]] as const)("with %s set, sees %s and gets in no way", async (field, state) => {
+  it.each([
+    ["endedAt", "out"],
+    ["pausedAt", "paused"],
+  ] as const)("with %s set, sees %s and gets in no way", async (field, state) => {
     const who = await t.person("left", { role: "curator", job: "checker", app: true });
     await t.db.staffMember.update({ where: { userId: "left" }, data: { [field]: new Date() } });
     expect(await t.inside(() => staffDoor(t.root, t.clock).open(who))).toEqual({ state });
@@ -338,21 +409,34 @@ describe("someone whose job has ended or is paused", () => {
 });
 
 it("does nothing at all when the record cannot be written", async () => {
-  const who = await t.person("checker", { job: "checker", app: true }), fresh = await t.person("new", { role: "moderator" });
+  const who = await t.person("checker", { job: "checker", app: true }),
+    fresh = await t.person("new", { role: "moderator" });
   await t.person("lead", { job: "lead" });
-  const token = await t.signedIn(who), staff = (await t.rows.session(token, who, true))!;
+  const token = await t.signedIn(who),
+    staff = (await t.rows.session(token, who, true))!;
   const owner = await t.person("owner", { job: "owner", app: true });
   const newSecret = (await t.rows.setUpSecret("new", fresh.sessionId, key))!;
   t.clock.advance(MINUTE);
   await t.db.$executeRaw`ALTER TABLE "StaffRecord" ADD CONSTRAINT "refuse_all" CHECK (false) NOT VALID`;
-  const kept = async () => JSON.stringify([
-    await t.db.staffMember.findMany({ orderBy: { userId: "asc" } }), await t.db.staffSession.findMany(), await t.db.rateLimit.findMany(),
-    await t.db.staffCodeApp.findMany({ orderBy: { userId: "asc" } }), await t.db.staffAssignment.findMany(),
-  ], (_, value) => typeof value === "bigint" ? String(value) : value);
+  const kept = async () =>
+    JSON.stringify(
+      [
+        await t.db.staffMember.findMany({ orderBy: { userId: "asc" } }),
+        await t.db.staffSession.findMany(),
+        await t.db.rateLimit.findMany(),
+        await t.db.staffCodeApp.findMany({ orderBy: { userId: "asc" } }),
+        await t.db.staffAssignment.findMany(),
+      ],
+      (_, value) => (typeof value === "bigint" ? String(value) : value),
+    );
   const before = await kept();
   const wrong = await t.wrongCode();
   for (const work of [
-    () => t.signIn(who), () => t.signIn(who, wrong), () => t.rows.askLostPhone("checker"), () => t.rows.signOut(staff), () => t.rows.resetOwner(),
+    () => t.signIn(who),
+    () => t.signIn(who, wrong),
+    () => t.rows.askLostPhone("checker"),
+    () => t.rows.signOut(staff),
+    () => t.rows.resetOwner(),
     async () => t.rows.finishSetUp("new", fresh.sessionId, await codeAt(newSecret, t.clock.epochMs()), key),
   ]) {
     await expect(work()).rejects.toThrow();

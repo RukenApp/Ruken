@@ -1,7 +1,7 @@
 import type { Answer } from "./ports.ts";
+import { empty, noStore } from "../../lib/server/from-here.ts";
 
-export const noStore = { "cache-control": "no-store" };
-export const empty = (status: number) => new Response(null, { status, headers: noStore });
+export { empty, noStore };
 export const commandId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const MOST_BYTES = 8192;
 
@@ -51,8 +51,11 @@ export async function keyed(request: Request, run: (id: string) => Promise<Answe
   return id && commandId.test(id) ? respond(await run(id)) : empty(400);
 }
 
-export async function command<T>(request: Request, parse: (fields: Record<string, unknown>) => T | null,
-  run: (id: string, fields: T) => Promise<Answer>) {
+export async function command<T>(
+  request: Request,
+  parse: (fields: Record<string, unknown>) => T | null,
+  run: (id: string, fields: T) => Promise<Answer>,
+) {
   const fields = await fieldsOf(request);
   if (fields instanceof Response) return fields;
   const input = parse(fields);

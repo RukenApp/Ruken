@@ -15,14 +15,21 @@ import { startTestDatabase, type TestDatabase } from "./database.ts";
 const origin = "http://localhost:5173";
 const root = {
   auth: { baseURL: origin, secret: "test-secret-long-enough-for-better-auth", production: false },
-  files: new MemoryFileStore(), looker: createOffLooker(), runInBackground: () => {},
+  files: new MemoryFileStore(),
+  looker: createOffLooker(),
+  runInBackground: () => {},
 } as unknown as App.Locals["root"];
 let database: TestDatabase;
-beforeAll(async () => { database = await startTestDatabase(); });
-afterAll(async () => { await database?.stop(); });
+beforeAll(async () => {
+  database = await startTestDatabase();
+});
+afterAll(async () => {
+  await database?.stop();
+});
 
 const db = () => database.prisma;
-const pageOf = (userId: string) => db().makerPage.findUnique({ where: { userId }, select: { handle: true, name: true } });
+const pageOf = (userId: string) =>
+  db().makerPage.findUnique({ where: { userId }, select: { handle: true, name: true } });
 const nameOf = async (id: string) => (await db().user.findUniqueOrThrow({ where: { id } })).name;
 const triesFor = (handle: string) => [1, 2, 3].map(n => handle + n);
 
@@ -36,15 +43,28 @@ async function person(handle?: string) {
 async function event(userId: string, path: string, body: string | URLSearchParams, params = {}) {
   const url = new URL(path, origin);
   const viewer = { userId, handle: (await pageOf(userId))?.handle ?? null, ageBand: "adult" };
-  return { url, params, locals: { root, viewer, choiceOf: viewer && "someone" }, cookies: { get: () => undefined }, getClientAddress: () => "192.0.2.1",
-    request: new Request(url, { method: "POST", headers: { origin }, body }) } as never;
+  return {
+    url,
+    params,
+    locals: { root, viewer, choiceOf: viewer && "someone" },
+    cookies: { get: () => undefined },
+    getClientAddress: () => "192.0.2.1",
+    request: new Request(url, { method: "POST", headers: { origin }, body }),
+  } as never;
 }
-const inRequest = <T>(run: () => Promise<T>) => new Promise<T>((done, fail) => {
-  void databasePerRequest(() => db(), () => {})({ event: {} as never, resolve: async () => {
-    await run().then(done, fail);
-    return new Response();
-  } });
-});
+const inRequest = <T>(run: () => Promise<T>) =>
+  new Promise<T>((done, fail) => {
+    void databasePerRequest(
+      () => db(),
+      () => {},
+    )({
+      event: {} as never,
+      resolve: async () => {
+        await run().then(done, fail);
+        return new Response();
+      },
+    });
+  });
 async function send(handler: typeof signUp | typeof settings, userId: string, values: object) {
   const call = await event(userId, "/api/accounts/any", JSON.stringify(values));
   return inRequest(async () => (await handler(call)).json());
@@ -63,12 +83,16 @@ const editAddress = async (userId: string, value: string) => {
 it("answers taken for a reserved address at sign-up, and saves nothing", async () => {
   const id = await person();
   for (const handle of ["held", "staff", "people"]) {
-    expect(await send(signUp, id, { step: "name", name: "Fern", handle }), handle)
-      .toEqual({ outcome: "taken", suggestions: triesFor(handle) });
+    expect(await send(signUp, id, { step: "name", name: "Fern", handle }), handle).toEqual({
+      outcome: "taken",
+      suggestions: triesFor(handle),
+    });
     expect(await pageOf(id)).toBeNull();
     expect(await nameOf(id)).toBe("Person");
   }
-  expect(await send(signUp, id, { step: "name", name: "Fern", handle: "fern.two" })).toMatchObject({ outcome: "saved" });
+  expect(await send(signUp, id, { step: "name", name: "Fern", handle: "fern.two" })).toMatchObject({
+    outcome: "saved",
+  });
   expect(await pageOf(id)).toEqual({ handle: "fern.two", name: "Fern" });
 });
 
@@ -86,13 +110,21 @@ it("answers taken for a reserved address in Settings, when checking and when sav
 it("answers a reserved address exactly as one somebody else has", async () => {
   await person("oak");
   const id = await person("elm");
-  for (const [handler, step] of [[signUp, "name"], [settings, "name"], [settings, "available"]] as const) {
-    const [reserved, owned] = await Promise.all(["staff", "oak"].map(handle => send(handler, id, { step, name: "Elm", handle })));
+  for (const [handler, step] of [
+    [signUp, "name"],
+    [settings, "name"],
+    [settings, "available"],
+  ] as const) {
+    const [reserved, owned] = await Promise.all(
+      ["staff", "oak"].map(handle => send(handler, id, { step, name: "Elm", handle })),
+    );
     expect(reserved).toEqual({ ...owned, suggestions: triesFor("staff") });
     expect(owned).toEqual({ outcome: "taken", suggestions: triesFor("oak") });
   }
-  expect(await editAddress(id, "staff")).toMatchObject({ status: 400,
-    data: { problem: "That one is taken. Pick another.", suggestions: triesFor("staff") } });
+  expect(await editAddress(id, "staff")).toMatchObject({
+    status: 400,
+    data: { problem: "That one is taken. Pick another.", suggestions: triesFor("staff") },
+  });
   expect(await pageOf(id)).toEqual({ handle: "elm", name: "Person" });
 });
 
@@ -103,7 +135,10 @@ it("saves no reserved address in any letter case", async () => {
     expect(await send(signUp, id, { step: "name", name: "Birch", handle })).toMatchObject({ outcome: "badaddr" });
     for (const step of ["available", "name"])
       expect(await send(settings, id, { step, name: "Birch", handle })).toMatchObject({ outcome: "badaddr" });
-    expect(await editAddress(id, ` ${handle} `)).toMatchObject({ status: 400, data: { suggestions: triesFor("staff") } });
+    expect(await editAddress(id, ` ${handle} `)).toMatchObject({
+      status: 400,
+      data: { suggestions: triesFor("staff") },
+    });
   }
   expect(await pageOf(id)).toEqual({ handle: "birch", name: "Person" });
 });
@@ -121,7 +156,10 @@ it("refuses every reserved address that has the shape of one", async () => {
 
 it("lets someone who already has a reserved address keep it, save it again and change their name", async () => {
   const id = await person("staff");
-  expect(await send(settings, id, { step: "available", handle: "staff" })).toEqual({ outcome: "free", suggestions: [] });
+  expect(await send(settings, id, { step: "available", handle: "staff" })).toEqual({
+    outcome: "free",
+    suggestions: [],
+  });
   expect(await send(settings, id, { step: "name", name: "Rowan", handle: "staff" })).toEqual({ outcome: "saved" });
   expect(await pageOf(id)).toEqual({ handle: "staff", name: "Rowan" });
   expect(await nameOf(id)).toBe("Rowan");
@@ -134,7 +172,9 @@ it("lets someone who already has a reserved address keep it, save it again and c
   expect(await send(settings, id, { step: "name", name: "Rowan", handle: "held" })).toMatchObject({ outcome: "taken" });
   expect(await editAddress(id, "held")).toMatchObject({ status: 400 });
   const other = await person("maple");
-  expect(await send(settings, other, { step: "name", name: "Maple", handle: "staff" })).toMatchObject({ outcome: "taken" });
+  expect(await send(settings, other, { step: "name", name: "Maple", handle: "staff" })).toMatchObject({
+    outcome: "taken",
+  });
   expect(await editAddress(other, "staff")).toMatchObject({ status: 400 });
   expect(await pageOf(id)).toEqual({ handle: "staff", name: "Ash" });
 
@@ -146,7 +186,10 @@ it("lets someone who already has a reserved address keep it, save it again and c
 
 it("keeps a reserved address that has a dash in it", async () => {
   const id = await person("your-turn");
-  expect(await send(settings, id, { step: "available", handle: "your-turn" })).toEqual({ outcome: "free", suggestions: [] });
+  expect(await send(settings, id, { step: "available", handle: "your-turn" })).toEqual({
+    outcome: "free",
+    suggestions: [],
+  });
   expect(await send(settings, id, { step: "name", name: "Hazel", handle: "your-turn" })).toEqual({ outcome: "saved" });
   expect(await pageOf(id)).toEqual({ handle: "your-turn", name: "Hazel" });
 });

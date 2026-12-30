@@ -13,8 +13,22 @@
   import type { EditorProblem } from "./ports.ts";
   import { kept } from "./keep.ts";
 
-  let { title, back, children, action, disabled, issue = $bindable(), prepare, upload, shown }: {
-    title: string; back?: "/make/page" | "/make/page/links" | { link: string }; children: Snippet<[boolean]>; action?: string; disabled?: boolean;
+  let {
+    title,
+    back,
+    children,
+    action,
+    disabled,
+    issue = $bindable(),
+    prepare,
+    upload,
+    shown,
+  }: {
+    title: string;
+    back?: "/make/page" | "/make/page/links" | { link: string };
+    children: Snippet<[boolean]>;
+    action?: string;
+    disabled?: boolean;
     issue?: EditorProblem;
     shown?: "busy" | "saved";
     upload?: (button: HTMLElement | null, signal: AbortSignal) => Promise<EditorProblem | null>;
@@ -23,7 +37,20 @@
   const words = pickProfileWords(getWords().locale).pageEditor;
   let pending = $state<AbortController>();
   let saved = $state(false);
-  const phase = $derived(shown ?? (pending ? upload ? "busy" : "saving" : issue?.suggestions ? "taken" : issue ? "failed" : saved ? "saved" : "rest"));
+  const phase = $derived(
+    shown ??
+      (pending
+        ? upload
+          ? "busy"
+          : "saving"
+        : issue?.suggestions
+          ? "taken"
+          : issue
+            ? "failed"
+            : saved
+              ? "saved"
+              : "rest"),
+  );
   onDestroy(() => pending?.abort());
   $effect(() => {
     const current = pending;
@@ -36,7 +63,12 @@
     return () => clearTimeout(timeout);
   });
 
-  const submit: SubmitFunction<Record<string, unknown>, EditorProblem> = async ({ controller, cancel, formData, submitter }) => {
+  const submit: SubmitFunction<Record<string, unknown>, EditorProblem> = async ({
+    controller,
+    cancel,
+    formData,
+    submitter,
+  }) => {
     if (pending) return cancel();
     pending = controller;
     saved = false;
@@ -51,7 +83,7 @@
         }
         return cancel();
       }
-      if (await prepare?.(formData, submitter) === "stop" || controller.signal.aborted) {
+      if ((await prepare?.(formData, submitter)) === "stop" || controller.signal.aborted) {
         pending = undefined;
         return cancel();
       }
@@ -77,30 +109,70 @@
 
 <section class="editor rk-solid rk-light-fields" data-editor data-state={phase}>
   {#if back}
-    <a href={resolve(kept(typeof back === "string" ? back : `/make/page/links/${back.link}`))} class="back"><Icon name="back" size="small" />{words.back}</a>
+    <a href={resolve(kept(typeof back === "string" ? back : `/make/page/links/${back.link}`))} class="back">
+      <Icon name="back" size="small" />{words.back}
+    </a>
   {/if}
   <h1>{title}</h1>
-  <form method="post" action={"?as=" + String(page.data.as ?? "me")} enctype="multipart/form-data" use:enhance={submit} data-state={phase}>
+  <form
+    method="post"
+    action={"?as=" + String(page.data.as ?? "me")}
+    enctype="multipart/form-data"
+    use:enhance={submit}
+    data-state={phase}
+  >
     {@render children(!!pending || shown === "busy")}
     {#if issue}<FieldError text={issue.problem} />{/if}
     {#if upload && phase === "saved"}<strong role="status">{words.saved}</strong>{/if}
     {#if action}
-      <Button type="submit" wide state={pending || shown === "busy" ? "busy" : disabled ? "disabled" : "rest"} busyWord={words.saving}>{action}</Button>
+      <Button
+        type="submit"
+        wide
+        state={pending || shown === "busy" ? "busy" : disabled ? "disabled" : "rest"}
+        busyWord={words.saving}
+      >
+        {action}
+      </Button>
     {/if}
   </form>
 </section>
 
 <style>
-  .editor, form { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+  .editor,
+  form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+  }
   .editor {
-    width: min(100%, var(--help-width)); margin: auto; padding: var(--space-4) var(--space-2) var(--space-7);
-    background: var(--felt); color: var(--chalk); font: var(--weight-text) var(--text-md) / var(--line-text) var(--font-text);
+    width: min(100%, var(--help-width));
+    margin: auto;
+    padding: var(--space-4) var(--space-2) var(--space-7);
+    background: var(--felt);
+    color: var(--chalk);
+    font: var(--weight-text) var(--text-md) / var(--line-text) var(--font-text);
     overflow-wrap: anywhere;
   }
-  h1 { margin: 0; font: var(--pg-title-weight) var(--title-lg) / var(--line-tight) var(--font-display); }
-  .back { display: inline-flex; align-items: center; gap: var(--space-2); justify-self: start; min-height: var(--target-small); color: var(--chalk); text-decoration: none; }
+  h1 {
+    margin: 0;
+    font: var(--pg-title-weight) var(--title-lg) / var(--line-tight) var(--font-display);
+  }
+  .back {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    justify-self: start;
+    min-height: var(--target-small);
+    color: var(--chalk);
+    text-decoration: none;
+  }
   @media (max-width: 37.5rem), (max-height: 30rem) {
-    h1 { font-size: var(--title-md); }
-    .editor { gap: var(--space-3); padding-top: var(--space-2); }
+    h1 {
+      font-size: var(--title-md);
+    }
+    .editor {
+      gap: var(--space-3);
+      padding-top: var(--space-2);
+    }
   }
 </style>

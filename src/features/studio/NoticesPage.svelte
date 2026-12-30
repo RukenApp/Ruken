@@ -13,11 +13,23 @@
   import "./studio.css";
 
   type States = Partial<Record<NoticeKind, "saving" | "failed">>;
-  let { choices, initial = {}, visit = (path: string) => location.assign(path) }: { choices: NoticeChoices; initial?: States; visit?: (path: string) => void } = $props();
+  let {
+    choices,
+    initial = {},
+    visit = (path: string) => location.assign(path),
+  }: { choices: NoticeChoices; initial?: States; visit?: (path: string) => void } = $props();
   const w = pickNoticesWords(getWords().locale);
   let on = $state(untrack(() => ({ ...choices.on })));
   let states = $state<States>(untrack(() => ({ ...initial })));
-  const phase = $derived(!choices.email ? "none" : Object.values(states).includes("saving") ? "saving" : Object.values(states).includes("failed") ? "failed" : "ready");
+  const phase = $derived(
+    !choices.email
+      ? "none"
+      : Object.values(states).includes("saving")
+        ? "saving"
+        : Object.values(states).includes("failed")
+          ? "failed"
+          : "ready",
+  );
 
   // The switch keeps the focus while it saves, and more presses of it wait for the answer.
   async function change(kind: NoticeKind, to: boolean) {
@@ -47,7 +59,11 @@
     <div class="panel">
       {#each choices.offered as kind (kind)}
         <div class="one" data-notice={kind} data-state={states[kind] ?? "ready"} aria-busy={states[kind] === "saving"}>
-          <Switch title={w.kinds[kind]} line={!on[kind] ? w.off : isSoon(kind) ? w.soon : w.daily} bind:checked={() => on[kind], to => change(kind, to)} />
+          <Switch
+            title={w.kinds[kind]}
+            line={!on[kind] ? w.off : isSoon(kind) ? w.soon : w.daily}
+            bind:checked={() => on[kind], to => change(kind, to)}
+          />
           {#if states[kind] === "saving"}<div class="busy"><Spinner /></div>{/if}
           {#if states[kind] === "failed"}<FieldError text={w.failed} />{/if}
         </div>
@@ -59,11 +75,31 @@
 </section>
 
 <style>
-  .panel { padding-block: var(--space-2); }
-  .one { position: relative; }
-  .one + .one { border-top: var(--thin-line) solid var(--quiet-line); }
-  .one :global(button) { padding-block: var(--space-4); border-radius: var(--radius-small); }
-  .one[data-state=failed] { padding-bottom: var(--space-4); }
-  .busy { display: flex; position: absolute; inset-inline-end: calc(var(--target) + var(--space-2)); top: 50%; transform: translateY(-50%); pointer-events: none; }
-  .one[data-state=saving] :global(.track) { margin-left: calc(var(--icon-small) + var(--space-2)); }
+  .panel {
+    padding-block: var(--space-2);
+  }
+  .one {
+    position: relative;
+  }
+  .one + .one {
+    border-top: var(--thin-line) solid var(--quiet-line);
+  }
+  .one :global(button) {
+    padding-block: var(--space-4);
+    border-radius: var(--radius-small);
+  }
+  .one[data-state="failed"] {
+    padding-bottom: var(--space-4);
+  }
+  .busy {
+    display: flex;
+    position: absolute;
+    inset-inline-end: calc(var(--target) + var(--space-2));
+    top: 50%;
+    transform: translateY(-50%);
+    pointer-events: none;
+  }
+  .one[data-state="saving"] :global(.track) {
+    margin-left: calc(var(--icon-small) + var(--space-2));
+  }
 </style>

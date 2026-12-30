@@ -10,5 +10,8 @@ export const load: PageServerLoad = async event => {
   if (!gate(event.locals.root, "/studio/creator/earned/[month=month]")) error(404);
   const { userId } = maker(event, "private, no-store");
   event.depends("studio:earned");
-  return { menu: false, page: await shown(earnedMonth(userId, toMonth(event.params.month), moneyOn(event.locals.root))) };
+  return {
+    menu: false,
+    page: await shown(earnedMonth(userId, toMonth(event.params.month), moneyOn(event.locals.root))),
+  };
 };

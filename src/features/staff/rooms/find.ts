@@ -7,8 +7,26 @@ import type { Refunds } from "../../membership/membership.ts";
 import { recordLines } from "../../record/record.ts";
 import { ownedExtras } from "../../store/store.ts";
 import { may, roomAddress } from "../jobs.ts";
-import { findByPhone, findByWords, keepNote, openAccount, takeLook, takePhone, takeWhy, underWhy } from "../repository.ts";
-import { NOTE_LONGEST, PHONE_SIGNS, WHYS, type AccountView, type Details, type FindView, type Found, type Note } from "./find.browser.ts";
+import {
+  findByPhone,
+  findByWords,
+  keepNote,
+  openAccount,
+  takeLook,
+  takePhone,
+  takeWhy,
+  underWhy,
+} from "../repository.ts";
+import {
+  NOTE_LONGEST,
+  PHONE_SIGNS,
+  WHYS,
+  type AccountView,
+  type Details,
+  type FindView,
+  type Found,
+  type Note,
+} from "./find.browser.ts";
 import { putUp } from "./child-safety.ts";
 import { seeing } from "./record.ts";
 import { refundRoom } from "./refunds.ts";
@@ -35,15 +53,21 @@ function numberIn(typed: string): string | null {
 
 /** A name, or the last part of a ruken.io address, without its @. */
 const termIn = (typed: string) =>
-  typed.replace(/^(?:https?:\/\/)?(?:www\.)?ruken\.io\/(?:g\/)?([^/?#]*).*$/i, "$1").replace(/^@/, "")
-    .normalize("NFC").replace(/\s+/g, " ").trim().toLowerCase();
+  typed
+    .replace(/^(?:https?:\/\/)?(?:www\.)?ruken\.io\/(?:g\/)?([^/?#]*).*$/i, "$1")
+    .replace(/^@/, "")
+    .normalize("NFC")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
 
 /** Who this person looked at lately, newest first and each once. */
 export async function findRoom({ userId }: Access): Promise<FindView> {
   const looks = await recordLines({ see: { own: userId }, show: "look_ups", any: { actions: ["account.open"] } });
   const lately = new Map<string, FindView["lately"][number]>();
   for (const { subjectId, subjectName, at } of looks?.lines ?? [])
-    if (subjectId && subjectName && !lately.has(subjectId)) lately.set(subjectId, { id: subjectId, name: subjectName, at });
+    if (subjectId && subjectName && !lately.has(subjectId))
+      lately.set(subjectId, { id: subjectId, name: subjectName, at });
   return { now: systemClock.epochMs(), lately: [...lately.values()].slice(0, LATELY) };
 }
 
@@ -51,14 +75,20 @@ export async function findRoom({ userId }: Access): Promise<FindView> {
 export const lookFor: PressRun = async (access, { q }) => {
   // Postgres takes no NUL in text.
   if (typeof q !== "string" || q.includes("\0")) return empty(400);
-  const typed = q.slice(0, LONGEST).trim(), number = numberIn(typed), term = termIn(typed);
+  const typed = q.slice(0, LONGEST).trim(),
+    number = numberIn(typed),
+    term = termIn(typed);
   if (!number && !term) return empty(400);
   await look(access);
   if (number && !(await takePhone(access.userId)).allowed) throw new GameError(words.limited, 429);
   const found = number ? await findByPhone(number, access.staff) : await findByWords(term, access.staff);
   if (!found) return empty(404);
-  const strikes = may(access.staff.job, access.staff.ticks, "staff_room") ? await standing().counting(found.people.map(({ id }) => id)) : null;
-  const people = strikes ? found.people.map(person => ({ ...person, strikeCount: strikes.get(person.id) ?? 0 })) : found.people;
+  const strikes = may(access.staff.job, access.staff.ticks, "staff_room")
+    ? await standing().counting(found.people.map(({ id }) => id))
+    : null;
+  const people = strikes
+    ? found.people.map(person => ({ ...person, strikeCount: strikes.get(person.id) ?? 0 }))
+    : found.people;
   return Response.json({ by: number ? "phone" : "words", people, games: found.games } satisfies Found);
 };
 
@@ -68,18 +98,40 @@ export const lawful = ({ staff }: Access) => staff.job === "owner" || staff.job 
 /** Opens an account, which is a look and is written down. */
 export async function accountRoom(access: Access, id: string, refunds: Refunds, sells: boolean): Promise<AccountView> {
   await look(access);
-  const { staff, userId } = access, can = (power: Parameters<typeof may>[2]) => may(staff.job, staff.ticks, power);
+  const { staff, userId } = access,
+    can = (power: Parameters<typeof may>[2]) => may(staff.job, staff.ticks, power);
   const account = await openAccount(id, staff);
   if (!account) throw new GameError("", 404);
-  const everyones = can("record_all"), checks = can("to_check"), bought = (await ownedExtras(id)).length;
+  const everyones = can("record_all"),
+    checks = can("to_check"),
+    bought = (await ownedExtras(id)).length;
   return {
-    ...account, now: systemClock.epochMs(), own: (await selvesOf(userId)).includes(id), solo: staff.solo, law: lawful(access), everyones,
-    games: account.games.map(({ id, name, slug, state }) => ({ id, name, state,
+    ...account,
+    now: systemClock.epochMs(),
+    own: (await selvesOf(userId)).includes(id),
+    solo: staff.solo,
+    law: lawful(access),
+    everyones,
+    games: account.games.map(({ id, name, slug, state }) => ({
+      id,
+      name,
+      state,
       // The case screen has no page for a game nobody has sent, or one that was taken down.
-      href: checks && state !== "draft" && state !== "taken_down" ? `${roomAddress("games")}/${slug}` : state === "live" ? "/g/" + slug : null })),
-    standing: await standingOf(access, id), strikes: can("reports"), lifts: can("lift"),
-    refund: await refundRoom(access, id, refunds), extras: bought || sells ? bought : null,
-    decide: can("reports") ? roomAddress("reports") : null, pictures: await putUp(access, id), owner: staff.job === "owner",
+      href:
+        checks && state !== "draft" && state !== "taken_down"
+          ? `${roomAddress("games")}/${slug}`
+          : state === "live"
+            ? "/g/" + slug
+            : null,
+    })),
+    standing: await standingOf(access, id),
+    strikes: can("reports"),
+    lifts: can("lift"),
+    refund: await refundRoom(access, id, refunds),
+    extras: bought || sells ? bought : null,
+    decide: can("reports") ? roomAddress("reports") : null,
+    pictures: await putUp(access, id),
+    owner: staff.job === "owner",
     happened: await happenedTo(access, id),
   };
 }
@@ -92,21 +144,36 @@ export async function happenedTo(access: Access, id: string): Promise<AccountVie
 
 /** Shows a member's phone number, where they sign in and which extras they bought, once it is written down why. */
 export const showDetails: PressRun = async (access, fields, { locals, params }) => {
-  const why = WHYS.find(one => one === fields.why), id = params.id ?? "";
+  const why = WHYS.find(one => one === fields.why),
+    id = params.id ?? "";
   if (!why || Object.keys(fields).length !== 1) return empty(400);
   if (why === "law" && !lawful(access)) return empty(404);
   if (!(await takeWhy(access.userId)).allowed) throw new GameError(words.limited, 429);
-  const shown = await underWhy(id, access.staff, { why: details.why[why], detail: { why } }, async (tx, phone, email): Promise<Details> => {
-    // Nobody is "here" on someone else's list, so it is asked with no session.
-    const sessions = await accountsOf(locals.root, tx as Parameters<typeof accountsOf>[1]).sessions({ userId: id, sessionId: "" } as Viewer);
-    return { phone: phone && shownAs(phone), ...email && { email }, extras: (await ownedExtras(id, tx)).map(({ name }) => name), places: sessions.map(({ id, device, place, when }) => ({ id, device, place, at: when.toISOString() })) };
-  });
+  const shown = await underWhy(
+    id,
+    access.staff,
+    { why: details.why[why], detail: { why } },
+    async (tx, phone, email): Promise<Details> => {
+      // Nobody is "here" on someone else's list, so it is asked with no session.
+      const sessions = await accountsOf(locals.root, tx as Parameters<typeof accountsOf>[1]).sessions({
+        userId: id,
+        sessionId: "",
+      } as Viewer);
+      return {
+        phone: phone && shownAs(phone),
+        ...(email && { email }),
+        extras: (await ownedExtras(id, tx)).map(({ name }) => name),
+        places: sessions.map(({ id, device, place, when }) => ({ id, device, place, at: when.toISOString() })),
+      };
+    },
+  );
   return shown ? Response.json(shown) : empty(404);
 };
 
 /** Keeps a note about an account. Only staff see it, and nothing changes or deletes one. */
 export const addNote: PressRun = async (access, { account, words: typed, ...rest }, { request }) => {
-  if (typeof account !== "string" || typeof typed !== "string" || typed.includes("\0") || Object.keys(rest).length) return empty(400);
+  if (typeof account !== "string" || typeof typed !== "string" || typed.includes("\0") || Object.keys(rest).length)
+    return empty(400);
   const said = typed.trim();
   if (!said) return empty(400);
   if (said.length > NOTE_LONGEST) throw new GameError(words.tooLong(NOTE_LONGEST), 400);

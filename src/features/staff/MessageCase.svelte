@@ -15,24 +15,61 @@
   import { harmOfPost, postAddress } from "./views.ts";
 
   type Case = ComponentProps<typeof HelpCase>;
-  let { view, initial, onback }: {
-    view: Case["view"] & { ai: AiView | null; /** The person looking is the Owner. */ owner: boolean; /** Staff can lock a message. */ locks: boolean }; initial?: Case["initial"]; onback?: () => void;
+  let {
+    view,
+    initial,
+    onback,
+  }: {
+    view: Case["view"] & {
+      ai: AiView | null;
+      /** The person looking is the Owner. */ owner: boolean;
+      /** Staff can lock a message. */ locks: boolean;
+    };
+    initial?: Case["initial"];
+    onback?: () => void;
   } = $props();
-  const { held: w } = pickStaffWords(getWords().locale), harm = $props.id();
-  const press = () => lockPost({ kind: "message", id: view.id, version: new Date(view.message.madeAt).toISOString() }, "reports");
-  const done = $derived(view.owner ? { locked: w.lockedOwner, waits: w.lockWaitsOwner } : { locked: w.locked, waits: w.lockWaits });
+  const { held: w } = pickStaffWords(getWords().locale),
+    harm = $props.id();
+  const press = () =>
+    lockPost({ kind: "message", id: view.id, version: new Date(view.message.madeAt).toISOString() }, "reports");
+  const done = $derived(
+    view.owner ? { locked: w.lockedOwner, waits: w.lockWaitsOwner } : { locked: w.locked, waits: w.lockWaits },
+  );
 </script>
 
 {#snippet button(state: "rest" | "busy" | "disabled", onclick: (event: MouseEvent) => void)}
   {#if view.locks}<LockButton {state} {onclick} />
-  {:else}<HarmLine id={harm} owner={view.owner} beside="label" address={postAddress({ kind: "message", id: view.id })} />{/if}
+  {:else}<HarmLine
+      id={harm}
+      owner={view.owner}
+      beside="label"
+      address={postAddress({ kind: "message", id: view.id })}
+    />{/if}
 {/snippet}
 {#snippet card(yes: () => void, no: () => void)}
-  <ReasonCard title={w.locking} lines={[w.post(view.by), w.lockPost, view.owner ? w.lockNextOwner : w.lockNext]} go={w.lockYes} onpick={yes} onclose={no} />
+  <ReasonCard
+    title={w.locking}
+    lines={[w.post(view.by), w.lockPost, view.owner ? w.lockNextOwner : w.lockNext]}
+    go={w.lockYes}
+    onpick={yes}
+    onclose={no}
+  />
 {/snippet}
 
 <!-- Nothing of ours shows a message once it is down, so it is left as it is until the Owner has seen it, as with a name. -->
-<HelpCase {view} {initial} {onback} lock={{ press, button, card, done, warned: view.locks ? undefined : harm, stop: view.locks ? w.harm.post : harmOfPost(w.harm, view, "label") }}>
+<HelpCase
+  {view}
+  {initial}
+  {onback}
+  lock={{
+    press,
+    button,
+    card,
+    done,
+    warned: view.locks ? undefined : harm,
+    stop: view.locks ? w.harm.post : harmOfPost(w.harm, view, "label"),
+  }}
+>
   {#snippet buttons()}<RoomsButton />{/snippet}
   {#snippet finding()}{#if view.ai}<AIFinding view={view.ai} would="does" />{/if}{/snippet}
 </HelpCase>

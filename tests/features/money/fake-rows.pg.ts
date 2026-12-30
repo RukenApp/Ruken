@@ -6,13 +6,26 @@ import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 
 let database: TestDatabase, sql: pg.Client, handle: ReturnType<typeof databasePerRequest>;
-const inside = async (work: () => Promise<void>) => { await handle({ event: {} as never, resolve: async () => { await work(); return new Response(); } }); };
+const inside = async (work: () => Promise<void>) => {
+  await handle({
+    event: {} as never,
+    resolve: async () => {
+      await work();
+      return new Response();
+    },
+  });
+};
 const root = { auth: { production: false, secret: "synthetic", baseURL: "https://example.test" } };
-const takings = takingsOf(root), payouts = payoutsOf(root), taxForms = taxFormsOf(root);
+const takings = takingsOf(root),
+  payouts = payoutsOf(root),
+  taxForms = taxFormsOf(root);
 
 beforeAll(async () => {
   database = await startTestDatabase();
-  handle = databasePerRequest(() => database.prisma, () => {});
+  handle = databasePerRequest(
+    () => database.prisma,
+    () => {},
+  );
   sql = new pg.Client({ connectionString: database.url });
   await sql.connect();
   // One of each on each side of midnight in Chicago as March 2027 ends: 05:00 on 1 April in UTC.
@@ -44,47 +57,69 @@ beforeAll(async () => {
     INSERT INTO "Payout" (id,"runId","userId","wayId",cents,"sentCents",state,"createdAt") VALUES ('shy','may','new','shy',100,100,'sending',now());
   `);
 }, 60_000);
-afterAll(async () => { await sql?.end(); await database?.stop(); });
+afterAll(async () => {
+  await sql?.end();
+  await database?.stop();
+});
 
-it("reports each thing in the Chicago month it happened, and a refund by the payment it gave back", () => inside(async () => {
-  const report = await takings.report(toMonth("2027-03"));
-  expect(Array.isArray(report) && report.toSorted((a, b) => a.id < b.id ? -1 : 1)).toEqual([
-    { id: "charge-february", kind: "refund", cents: 999 }, { id: "charge-march", kind: "payment", cents: 999 },
-    { id: "dispute-1", kind: "dispute", cents: 499 }, { id: "sale-march", kind: "payment", cents: 499 },
-  ]);
-  expect(await takings.report(toMonth("2027-04"))).toEqual([{ id: "sale-april", kind: "payment", cents: 499 }]);
-  expect(await takings.report(toMonth("2027-05"))).toEqual([]);
-}));
+it("reports each thing in the Chicago month it happened, and a refund by the payment it gave back", () =>
+  inside(async () => {
+    const report = await takings.report(toMonth("2027-03"));
+    expect(Array.isArray(report) && report.toSorted((a, b) => (a.id < b.id ? -1 : 1))).toEqual([
+      { id: "charge-february", kind: "refund", cents: 999 },
+      { id: "charge-march", kind: "payment", cents: 999 },
+      { id: "dispute-1", kind: "dispute", cents: 499 },
+      { id: "sale-march", kind: "payment", cents: 499 },
+    ]);
+    expect(await takings.report(toMonth("2027-04"))).toEqual([{ id: "sale-april", kind: "payment", cents: 499 }]);
+    expect(await takings.report(toMonth("2027-05"))).toEqual([]);
+  }));
 
-it("holds what the ledger says it holds, and nothing before the first entry", () => inside(async () => {
-  expect(await payouts.held()).toEqual({ readyCents: 0, comingCents: 0, owedCents: 0 });
-  await sql.query(`
+it("holds what the ledger says it holds, and nothing before the first entry", () =>
+  inside(async () => {
+    expect(await payouts.held()).toEqual({ readyCents: 0, comingCents: 0, owedCents: 0 });
+    await sql.query(`
     INSERT INTO "LedgerPeriod" (period) VALUES ('2027-03');
     INSERT INTO "JournalEntry" (id,"idempotencyKey",period,kind,"linesHash") VALUES ('e','extra:p-march','2027-03','payment','h');
     INSERT INTO "JournalLine" (id,"entryId",account,amount) VALUES ('1','e','coinflow:held',455),('2','e','studios:2027-03',-319),('3','e','platform:revenue:extras',-136)`);
-  expect(await payouts.held()).toEqual({ readyCents: 455, comingCents: 0, owedCents: 0 });
-}));
+    expect(await payouts.held()).toEqual({ readyCents: 455, comingCents: 0, owedCents: 0 });
+  }));
 
-it("knows a person by the newest bank they gave, and nobody else", () => inside(async () => {
-  expect(await payouts.person("maker")).toEqual({ check: "passed", bank: { token: "fake-bank:back-early", last4: "4417", country: "US" } });
-  expect(await payouts.person("player")).toEqual({ check: "none", bank: null });
-  expect([await taxForms.state("maker"), await taxForms.state("player")]).toEqual([{ state: "fix" }, { state: "none" }]);
-}));
+it("knows a person by the newest bank they gave, and nobody else", () =>
+  inside(async () => {
+    expect(await payouts.person("maker")).toEqual({
+      check: "passed",
+      bank: { token: "fake-bank:back-early", last4: "4417", country: "US" },
+    });
+    expect(await payouts.person("player")).toEqual({ check: "none", bank: null });
+    expect([await taxForms.state("maker"), await taxForms.state("player")]).toEqual([
+      { state: "fix" },
+      { state: "none" },
+    ]);
+  }));
 
-it("finds a payout by the way it was listed with: a person's, Ruken's own, or one that is gone", () => inside(async () => {
-  expect(await payouts.find("o")).toMatchObject({ status: "returned", reason: "bank" });
-  expect(await payouts.find("own")).toMatchObject({ status: "stuck" });
-  expect(await payouts.find("gone")).toMatchObject({ status: "paid" });
-  expect(await payouts.find("nobody's")).toEqual({ none: true });
-}));
+it("finds a payout by the way it was listed with: a person's, Ruken's own, or one that is gone", () =>
+  inside(async () => {
+    expect(await payouts.find("o")).toMatchObject({ status: "returned", reason: "bank" });
+    expect(await payouts.find("own")).toMatchObject({ status: "stuck" });
+    expect(await payouts.find("gone")).toMatchObject({ status: "paid" });
+    expect(await payouts.find("nobody's")).toEqual({ none: true });
+  }));
 
-it("is unsure on the first try and sure on the second, by the calls that were written down", () => inside(async () => {
-  const wrote = (id: string, answer: string) => sql.query(`INSERT INTO "PayoutCall" (id,"payoutId",what,answer,at) VALUES ($1,'shy','send',$2,now())`, [id, answer]);
-  const send = () => payouts.send({ key: "shy", person: "new", to: { bank: "fake-bank:unsure" }, cents: 100 });
-  await wrote("1", "asking");
-  expect(await send()).toEqual({ unsure: true });
-  await wrote("2", "unsure");
-  await sql.query(`INSERT INTO "PayoutCall" (id,"payoutId",what,answer,at) VALUES ('look','shy','find','none',now())`);
-  await wrote("3", "asking");
-  expect(await send()).toEqual({ sent: "fake:payout:shy" });
-}));
+it("is unsure on the first try and sure on the second, by the calls that were written down", () =>
+  inside(async () => {
+    const wrote = (id: string, answer: string) =>
+      sql.query(`INSERT INTO "PayoutCall" (id,"payoutId",what,answer,at) VALUES ($1,'shy','send',$2,now())`, [
+        id,
+        answer,
+      ]);
+    const send = () => payouts.send({ key: "shy", person: "new", to: { bank: "fake-bank:unsure" }, cents: 100 });
+    await wrote("1", "asking");
+    expect(await send()).toEqual({ unsure: true });
+    await wrote("2", "unsure");
+    await sql.query(
+      `INSERT INTO "PayoutCall" (id,"payoutId",what,answer,at) VALUES ('look','shy','find','none',now())`,
+    );
+    await wrote("3", "asking");
+    expect(await send()).toEqual({ sent: "fake:payout:shy" });
+  }));

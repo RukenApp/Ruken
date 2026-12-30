@@ -7,12 +7,18 @@ type Fields = Record<string, unknown>;
 
 /** The text of these names, when the press sent those and nothing else. */
 export function texts<K extends string>(fields: Fields, ...names: K[]) {
-  return Object.keys(fields).length === names.length && names.every(name => typeof fields[name] === "string") ? fields as Record<K, string> : null;
+  return Object.keys(fields).length === names.length && names.every(name => typeof fields[name] === "string")
+    ? (fields as Record<K, string>)
+    : null;
 }
 
 /** While nobody can be paid, this is like any address that doesn't exist, whoever asks. */
-export async function press<T>(request: Request, { root, viewer, held }: App.Locals, read: (fields: Fields) => T | null,
-  work: (ways: ReturnType<typeof payWays>, who: Payer, said: T) => Promise<{ outcome: string }>) {
+export async function press<T>(
+  request: Request,
+  { root, viewer, held }: App.Locals,
+  read: (fields: Fields) => T | null,
+  work: (ways: ReturnType<typeof payWays>, who: Payer, said: T) => Promise<{ outcome: string }>,
+) {
   const response = await answer();
   response.headers.set("cache-control", "private, no-store");
   return response;

@@ -1,5 +1,5 @@
 Privacy
-Changed on December 29, 2026
+Changed on December 30, 2026
 This is a draft. A lawyer has not checked it yet. It says what Ruken does today, and it will change before Ruken's public launch.
 The short version
 You can watch the feed without an account.
@@ -102,6 +102,8 @@ rk_lang
 Remembers the language you picked. One year.
 rk_video_quality
 Video quality. We keep your choice on this device so clips play the way you picked. Until you clear it.
+rk_motion
+Animations. We keep your choice on this device so screens move, or hold still, the way you picked. Until you clear it.
 rk_session
 Keeps you signed in. Up to 30 days after you last used Ruken, or until you sign out.
 rk_signup_browser

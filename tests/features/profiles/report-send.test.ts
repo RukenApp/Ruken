@@ -3,7 +3,10 @@ import { afterReport } from "../../../src/features/profiles/report-send.ts";
 
 it("keeps an accepted report when mute fails and never mutes after a failed report", async () => {
   let calls = 0;
-  const mute = async () => { calls++; throw new Error(); };
+  const mute = async () => {
+    calls++;
+    throw new Error();
+  };
   for (const status of [200, 403, 500]) {
     await expect(afterReport(new Response(null, { status }), true, mute)).rejects.toThrow();
   }

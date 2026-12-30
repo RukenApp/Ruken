@@ -27,18 +27,56 @@
   import { playAddress } from "../../lib/play-address.ts";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
 
-  let { game, initialReport, editing = false, notes, badge, soon, picked, inner, onback, visit, by, result, ondismiss,
-    sendCard, help, reviews, store, talks, fansSlot, feedback, onshare, asking, ...controls }: GameControls & {
+  let {
+    game,
+    initialReport,
+    editing = false,
+    notes,
+    badge,
+    soon,
+    picked,
+    inner,
+    onback,
+    visit,
+    by,
+    result,
+    ondismiss,
+    sendCard,
+    help,
+    reviews,
+    store,
+    talks,
+    fansSlot,
+    feedback,
+    onshare,
+    asking,
+    ...controls
+  }: GameControls & {
     fansSlot?: Snippet;
-    help?: Snippet; sendCard?: Snippet<[() => void, () => void]>; reviews?: Snippet; store?: Snippet; talks?: Snippet; feedback?: Snippet; asking?: boolean;
-    initialReport?: ReportPreview; editing?: boolean; notes?: Snippet<[() => void]>; badge?: boolean; soon?: boolean; picked?: boolean;
-    game: GameScreen; inner?: "updates" | "achievements" | "store"; onback?: () => void;
+    help?: Snippet;
+    sendCard?: Snippet<[() => void, () => void]>;
+    reviews?: Snippet;
+    store?: Snippet;
+    talks?: Snippet;
+    feedback?: Snippet;
+    asking?: boolean;
+    initialReport?: ReportPreview;
+    editing?: boolean;
+    notes?: Snippet<[() => void]>;
+    badge?: boolean;
+    soon?: boolean;
+    picked?: boolean;
+    game: GameScreen;
+    inner?: "updates" | "achievements" | "store";
+    onback?: () => void;
     visit?: (path: string) => void;
     /** What brought them to this page, which goes on to Play. */
     by?: string | null;
-    result?: Gate; ondismiss?: () => void;
+    result?: Gate;
+    ondismiss?: () => void;
   } = $props();
-  const words = getWords(), w = words.gamePage;
+  const words = getWords(),
+    w = words.gamePage;
   const frame = getContext<FrameContext | undefined>(FRAME);
   let gate = $state<Gate>();
   $effect(() => {
@@ -50,13 +88,17 @@
   let reporting = $state(!!initialReport);
   // The report's code comes with its press. The page stays live until then, so the card still finds the button to give the focus back to.
   let reportHere = $state(false);
-  const loadReport = () => import("./GameReport.svelte").then(file => {
-    reportHere = true;
-    return file;
-  });
+  const loadReport = () =>
+    import("./GameReport.svelte").then(file => {
+      reportHere = true;
+      return file;
+    });
   let language = $state(false);
-  let picking = $state(false), version = $state<string | null>(null);
-  let share = $state(false), ask = $state(""), moving = $state(false);
+  let picking = $state(false),
+    version = $state<string | null>(null);
+  let share = $state(false),
+    ask = $state(""),
+    moving = $state(false);
   const offline = $derived(game.state === "offline" || (frame && frame.now !== "on"));
   const path = $derived(game.state === "ready" ? "/g/" + game.slug : "");
   const shown = $derived(offline ? "offline" : gate ? "adult-gate" : game.state);
@@ -102,14 +144,18 @@
           giveFocus(viewerOpener, { preventScroll: true });
           return;
         }
-        giveFocus(document.querySelector<HTMLElement>("[data-game-page] .actions " + (restoreShare ? "[data-share]" : ".play")));
+        giveFocus(
+          document.querySelector<HTMLElement>("[data-game-page] .actions " + (restoreShare ? "[data-share]" : ".play")),
+        );
       });
   }
   let restoreShare = false;
   let viewerOpener: HTMLElement | undefined;
   function openShare() {
-    viewerOpener = document.activeElement instanceof HTMLElement && document.activeElement.closest("dialog[open]")
-      ? document.activeElement : undefined;
+    viewerOpener =
+      document.activeElement instanceof HTMLElement && document.activeElement.closest("dialog[open]")
+        ? document.activeElement
+        : undefined;
     onshare?.();
     restoreShare = share = true;
   }
@@ -117,147 +163,309 @@
     if (!editing && event.key === "Escape" && !document.querySelector("dialog[open]")) onback?.();
   }
 </script>
+
 <svelte:window onkeydown={back} />
 <PageColours look={game.state === "ready" ? game.look : null}>
-<div class="screen rk-solid" data-themed={game.state === "ready" && !!game.look && game.look.main === game.look.text} data-game-page={shown} data-state={shown}>
-  {#if !editing}
-    <div class="top-wrap" inert={reporting && reportHere}>
-    <TopRow title={inner && game.state === "ready" ? game.name : ""} {onback} signedOut={game.state === "ready" && !game.signedIn}
-      onsignin={() => visit?.("/sign-in?next=" + encodeURIComponent(path + (inner ? "/" + inner : "")))} onlanguage={() => (language = true)}>
-      {#snippet buttons()}
-        <IconButton icon="search" label={words.common.search} onclick={() => visit?.("/search")} />
-      {/snippet}
-    </TopRow>
-    </div>
-  {/if}
-  {#if language}<LanguagePicker bind:open={language} />{/if}
-  {#if offline}
-    <div class="center"><NoConnectionCard now={frame?.now === "on" ? "off" : frame?.now} onretry={() => frame?.retry()} /></div>
-  {:else if game.state === "missing"}
-    <MessagePage icon="search" title={w.missing} line={w.missingLine} action={w.find} onaction={() => visit?.("/search")} />
-  {:else if game.state === "gone"}
-    <MessagePage icon="flag" title={w.gone(game.name, game.removed)} line={w.taken(game.maker, game.removed)}
-      action={words.feed.back} onaction={() => visit?.("/feed")} />
-  {:else if game.state === "ready"}
-    {#if inner}
-      <main class="inner">
-        {#if inner === "store"}{@render store?.()}
-        {:else}
-          <Tile title={w[inner]} more={w.back} onmore={onback}>
-            {#if inner === "updates"}<UpdatesList {game} />{:else}<AchievementsList {game} />{/if}
-          </Tile>
-        {/if}
-      </main>
-    {:else}
-      <main class="bento" inert={reporting && reportHere}>
-        {#if game.banner}<img class="banner" src={game.banner} alt="" />{/if}
-        <GameTop {...controls} bind:this={top} {notes} {badge} {soon} {picked} {game} {moving} paused={!!asking || reporting || editing || !!gate || share || picking || !!ask || language} onplay={() => { restoreShare = false; press(); }}
-          onshare={openShare} onedit={() => visit?.("/make/" + game.slug)}
-          ontag={tag => visit?.("/search?q=" + encodeURIComponent(tag))} />
-        <div class="column">
-          <Tile title={w.about}><p lang={game.aboutIn} dir={game.aboutIn ? "auto" : undefined}>{game.about}</p></Tile>
-          {@render reviews?.()}
-          {#if !store}{@render news()}{/if}
-        </div>
-        <div class="column">
-          <Tile title={w.facts} more={reportWords.title} onmore={() => reporting = true} actions={help}><GoodToKnow {game} /></Tile>
-          {#if !store}{@render talks?.()}{/if}
-          <Tile title={w.achievements} more={w.allAchievements} onmore={() => visit?.(path + "/achievements")}>
-            <AchievementsList {game} preview />
-          </Tile>
-        </div>
-        <!-- The store goes right across, so what stands under it starts a new row. Without one the page is two whole columns. -->
-        {#if store}
-          <div class="across">{@render store()}</div>
-          <div class="column">{@render news()}</div>
-          <div class="column">{@render talks?.()}</div>
-        {/if}
-        {#snippet news()}
-          <Tile title={w.updates} more={game.updates.length ? w.allUpdates : undefined} onmore={() => visit?.(path + "/updates")}>
-            <UpdatesList {game} preview />
-          </Tile>
-        {/snippet}
-        {@render fansSlot?.()}
-        {#if game.more.length}
-          <div class="across"><Tile title={w.more(game.maker)}>
-            <div class="games">
-              {#each game.more as tile (tile.slug)}
-                <GameTile name={tile.name} onclick={() => visit?.("/g/" + tile.slug)}>
-                  {#snippet picture()}{#if tile.poster}<img src={tile.poster} loading="lazy" alt="" />{/if}{/snippet}
-                </GameTile>
-              {/each}
-            </div>
-          </Tile></div>
-        {/if}
-      </main>
-      {#if reporting}
-        <Later open load={loadReport} {game} preview={initialReport} onclose={() => reporting = false} onlanguage={() => language = true}
-          onsignin={() => visit?.("/sign-in?next=" + encodeURIComponent(path))} />
-      {/if}
-      {@render feedback?.()}
-      {#if share}{@render sendCard?.(close, () => { share = false; ask = path; })}{/if}
-      {#if picking}
-        <LazyCard load={loadVersionPick} title={words.play.play} onclose={close}>
-          {#snippet children(VersionPick)}<VersionPick {game} onclose={close} onpick={choose} />{/snippet}
-        </LazyCard>
-      {/if}
-      {#if ask}
-        <SignInAskCard open onclose={close}
-          onsignin={() => visit?.("/sign-in?next=" + encodeURIComponent(ask))}
-          onmake={() => visit?.("/sign-up?next=" + encodeURIComponent(ask))} />
-      {/if}
-      {#if gate}<LazyGrownUpGate marks={game.marks} initial={gate} onclose={close} onplay={() => play(true)} />{/if}
+  <div
+    class="screen rk-solid"
+    data-themed={game.state === "ready" && !!game.look && game.look.main === game.look.text}
+    data-game-page={shown}
+    data-state={shown}
+  >
+    {#if !editing}
+      <div class="top-wrap" inert={reporting && reportHere}>
+        <TopRow
+          title={inner && game.state === "ready" ? game.name : ""}
+          {onback}
+          signedOut={game.state === "ready" && !game.signedIn}
+          onsignin={() => visit?.("/sign-in?next=" + encodeURIComponent(path + (inner ? "/" + inner : "")))}
+          onlanguage={() => (language = true)}
+        >
+          {#snippet buttons()}
+            <IconButton icon="search" label={words.common.search} onclick={() => visit?.("/search")} />
+          {/snippet}
+        </TopRow>
+      </div>
     {/if}
-  {:else}<div class="center"><Spinner /></div>{/if}
-</div>
+    {#if language}<LanguagePicker bind:open={language} />{/if}
+    {#if offline}
+      <div class="center">
+        <NoConnectionCard now={frame?.now === "on" ? "off" : frame?.now} onretry={() => frame?.retry()} />
+      </div>
+    {:else if game.state === "missing"}
+      <MessagePage
+        icon="search"
+        title={w.missing}
+        line={w.missingLine}
+        action={w.find}
+        onaction={() => visit?.("/search")}
+      />
+    {:else if game.state === "gone"}
+      <MessagePage
+        icon="flag"
+        title={w.gone(game.name, game.removed)}
+        line={w.taken(game.maker, game.removed)}
+        action={words.feed.back}
+        onaction={() => visit?.("/feed")}
+      />
+    {:else if game.state === "ready"}
+      {#if inner}
+        <main class="inner">
+          {#if inner === "store"}{@render store?.()}
+          {:else}
+            <Tile title={w[inner]} more={w.back} onmore={onback}>
+              {#if inner === "updates"}<UpdatesList {game} />{:else}<AchievementsList {game} />{/if}
+            </Tile>
+          {/if}
+        </main>
+      {:else}
+        <main class="bento" inert={reporting && reportHere}>
+          {#if game.banner}<img class="banner" src={game.banner} alt="" />{/if}
+          <GameTop
+            {...controls}
+            bind:this={top}
+            {notes}
+            {badge}
+            {soon}
+            {picked}
+            {game}
+            {moving}
+            paused={!!asking || reporting || editing || !!gate || share || picking || !!ask || language}
+            onplay={() => {
+              restoreShare = false;
+              press();
+            }}
+            onshare={openShare}
+            onedit={() => visit?.("/make/" + game.slug)}
+            ontag={tag => visit?.("/search?q=" + encodeURIComponent(tag))}
+          />
+          <div class="column">
+            <Tile title={w.about}><p lang={game.aboutIn} dir={game.aboutIn ? "auto" : undefined}>{game.about}</p></Tile>
+            {@render reviews?.()}
+            {#if !store}{@render news()}{/if}
+          </div>
+          <div class="column">
+            <Tile title={w.facts} more={reportWords.title} onmore={() => (reporting = true)} actions={help}>
+              <GoodToKnow {game} />
+            </Tile>
+            {#if !store}{@render talks?.()}{/if}
+            <Tile title={w.achievements} more={w.allAchievements} onmore={() => visit?.(path + "/achievements")}>
+              <AchievementsList {game} preview />
+            </Tile>
+          </div>
+          <!-- The store goes right across, so what stands under it starts a new row. Without one the page is two whole columns. -->
+          {#if store}
+            <div class="across">{@render store()}</div>
+            <div class="column">{@render news()}</div>
+            <div class="column">{@render talks?.()}</div>
+          {/if}
+          {#snippet news()}
+            <Tile
+              title={w.updates}
+              more={game.updates.length ? w.allUpdates : undefined}
+              onmore={() => visit?.(path + "/updates")}
+            >
+              <UpdatesList {game} preview />
+            </Tile>
+          {/snippet}
+          {@render fansSlot?.()}
+          {#if game.more.length}
+            <div class="across">
+              <Tile title={w.more(game.maker)}>
+                <div class="games">
+                  {#each game.more as tile (tile.slug)}
+                    <GameTile name={tile.name} onclick={() => visit?.("/g/" + tile.slug)}>
+                      {#snippet picture()}{#if tile.poster}<img
+                            src={tile.poster}
+                            loading="lazy"
+                            alt=""
+                          />{/if}{/snippet}
+                    </GameTile>
+                  {/each}
+                </div>
+              </Tile>
+            </div>
+          {/if}
+        </main>
+        {#if reporting}
+          <Later
+            open
+            load={loadReport}
+            {game}
+            preview={initialReport}
+            onclose={() => (reporting = false)}
+            onlanguage={() => (language = true)}
+            onsignin={() => visit?.("/sign-in?next=" + encodeURIComponent(path))}
+          />
+        {/if}
+        {@render feedback?.()}
+        {#if share}{@render sendCard?.(close, () => {
+            share = false;
+            ask = path;
+          })}{/if}
+        {#if picking}
+          <LazyCard load={loadVersionPick} title={words.play.play} onclose={close}>
+            {#snippet children(VersionPick)}<VersionPick {game} onclose={close} onpick={choose} />{/snippet}
+          </LazyCard>
+        {/if}
+        {#if ask}
+          <SignInAskCard
+            open
+            onclose={close}
+            onsignin={() => visit?.("/sign-in?next=" + encodeURIComponent(ask))}
+            onmake={() => visit?.("/sign-up?next=" + encodeURIComponent(ask))}
+          />
+        {/if}
+        {#if gate}<LazyGrownUpGate marks={game.marks} initial={gate} onclose={close} onplay={() => play(true)} />{/if}
+      {/if}
+    {:else}<div class="center"><Spinner /></div>{/if}
+  </div>
 </PageColours>
+
 <style>
-  .top-wrap { display: contents; }
-  .screen { background: var(--pg-bg); color: var(--pg-text); min-height: 100dvh; overflow-wrap: anywhere; }
-  .screen :global(.toast) { top: var(--toast-top); bottom: auto; }
+  .top-wrap {
+    display: contents;
+  }
+  .screen {
+    background: var(--pg-bg);
+    color: var(--pg-text);
+    min-height: 100dvh;
+    overflow-wrap: anywhere;
+  }
+  .screen :global(.toast) {
+    top: var(--toast-top);
+    bottom: auto;
+  }
   @media (orientation: landscape) and (min-width: 43rem) {
-    .screen :global(.toast) { left: var(--edge); transform: none; max-width: 50%; }
+    .screen :global(.toast) {
+      left: var(--edge);
+      transform: none;
+      max-width: 50%;
+    }
     /* Keep Undo and Try again directly below Back for directional focus, regardless of message length. */
-    :global(html[data-pad="on"]) .screen :global(.toast button) { order: -1; }
+    :global(html[data-pad="on"]) .screen :global(.toast button) {
+      order: -1;
+    }
   }
-  .banner { grid-column: 1 / -1; display: block; width: 100%; aspect-ratio: 3 / 1; max-height: 8.75rem; object-fit: cover; border-radius: var(--radius-tile); }
+  .banner {
+    grid-column: 1 / -1;
+    display: block;
+    width: 100%;
+    aspect-ratio: 3 / 1;
+    max-height: 8.75rem;
+    object-fit: cover;
+    border-radius: var(--radius-tile);
+  }
   [data-themed="true"] {
-    --felt: var(--pg-bg); --felt-raised: var(--pg-card); --felt-deep: var(--pg-card);
-    --chalk: var(--pg-text); --pay: var(--pg-text); --pay-light: var(--pg-text); --sage: var(--pg-text);
-    --toast-edge: var(--pg-text); --coral: var(--pg-text); --done: var(--pg-card);
+    --felt: var(--pg-bg);
+    --felt-raised: var(--pg-card);
+    --felt-deep: var(--pg-card);
+    --chalk: var(--pg-text);
+    --pay: var(--pg-text);
+    --pay-light: var(--pg-text);
+    --sage: var(--pg-text);
+    --toast-edge: var(--pg-text);
+    --coral: var(--pg-text);
+    --done: var(--pg-card);
   }
-  [data-themed="true"] :global(.button.main), [data-themed="true"] :global(.out .copy[data-state="rest"]),
-  [data-themed="true"] :global(.pic .badge) { color: var(--pg-card); }
-  [data-themed="true"] :global(:focus-visible) { outline-color: var(--pg-text); }
+  [data-themed="true"] :global(.button.main),
+  [data-themed="true"] :global(.out .copy[data-state="rest"]),
+  [data-themed="true"] :global(.pic .badge) {
+    color: var(--pg-card);
+  }
+  [data-themed="true"] :global(:focus-visible) {
+    outline-color: var(--pg-text);
+  }
   [data-themed="true"] main :global(.gallery .row > button),
   [data-themed="true"] main :global(.gallery .strip .more button),
-  [data-themed="true"] > .top-wrap :global(.top button:not(.rk-glass)) { background: var(--pg-card); color: var(--pg-text); }
-  .screen main :global(.tile h2) { font-weight: var(--pg-title-weight); }
+  [data-themed="true"] > .top-wrap :global(.top button:not(.rk-glass)) {
+    background: var(--pg-card);
+    color: var(--pg-text);
+  }
+  .screen main :global(.tile h2) {
+    font-weight: var(--pg-title-weight);
+  }
   [data-themed="true"] main :global(.tile .more),
   [data-themed="true"] main :global(.heading .button.plain:not([aria-pressed="true"])),
-  [data-themed="true"] main :global(.heading .asked .button) { color: var(--pg-text); background: var(--pg-bg); }
+  [data-themed="true"] main :global(.heading .asked .button) {
+    color: var(--pg-text);
+    background: var(--pg-bg);
+  }
   [data-themed="true"] main :global(.heading .play:not(.rk-glass-pay)),
-  [data-themed="true"] main :global(.earned b) { background: var(--pg-main); color: var(--pg-card); }
-  [data-themed="true"] main :global(.heading .wished .play:not(.rk-glass-pay)) { background: var(--pg-bg); color: var(--pg-text); }
-  [data-themed="true"] main :global(.earned > strong) { color: var(--pg-text); }
-  .center, .screen :global(.page) { min-height: calc(100dvh - var(--top-row-height)); }
-  .center { display: grid; place-items: center; padding: var(--edge); }
-  main { margin-inline: auto; padding: 0 var(--edge) var(--space-7); font: var(--weight-text) var(--text-md)/var(--line-text) var(--font-text); }
-  .inner { max-width: var(--reading-width); }
-  .bento, .column, .games { display: grid; gap: var(--space-3); align-content: start; min-width: 0; }
-  .bento { max-width: var(--game-width); grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); align-items: start; }
-  .across, .bento > :global(.fans) { grid-column: 1 / -1; min-width: 0; }
-  .games { grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--game-tile)), 1fr)); }
-  p { margin: 0; white-space: pre-line; }
+  [data-themed="true"] main :global(.earned b) {
+    background: var(--pg-main);
+    color: var(--pg-card);
+  }
+  [data-themed="true"] main :global(.heading .wished .play:not(.rk-glass-pay)) {
+    background: var(--pg-bg);
+    color: var(--pg-text);
+  }
+  [data-themed="true"] main :global(.earned > strong) {
+    color: var(--pg-text);
+  }
+  .center,
+  .screen :global(.page) {
+    min-height: calc(100dvh - var(--top-row-height));
+  }
+  .center {
+    display: grid;
+    place-items: center;
+    padding: var(--edge);
+  }
+  main {
+    margin-inline: auto;
+    padding: 0 var(--edge) var(--space-7);
+    font: var(--weight-text) var(--text-md)/var(--line-text) var(--font-text);
+  }
+  .inner {
+    max-width: var(--reading-width);
+  }
+  .bento,
+  .column,
+  .games {
+    display: grid;
+    gap: var(--space-3);
+    align-content: start;
+    min-width: 0;
+  }
+  .bento {
+    max-width: var(--game-width);
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    align-items: start;
+  }
+  .across,
+  .bento > :global(.fans) {
+    grid-column: 1 / -1;
+    min-width: 0;
+  }
+  .games {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--game-tile)), 1fr));
+  }
+  p {
+    margin: 0;
+    white-space: pre-line;
+  }
   @media (orientation: portrait), (max-width: 43rem) {
-    .bento { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .bento > :global(section) { grid-column: 1 / -1; }
+    .bento {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .bento > :global(section) {
+      grid-column: 1 / -1;
+    }
   }
   @media (max-width: 37.5rem), (max-height: 31.25rem) {
-    .banner { max-height: 5.25rem; }
+    .banner {
+      max-height: 5.25rem;
+    }
   }
   @media (max-width: 37.5rem) {
-    .bento { grid-template-columns: minmax(0, 1fr); padding-inline: var(--space-3); }
-    .screen :global(.top) { gap: var(--space-1); padding-inline: var(--space-2); }
+    .bento {
+      grid-template-columns: minmax(0, 1fr);
+      padding-inline: var(--space-3);
+    }
+    .screen :global(.top) {
+      gap: var(--space-1);
+      padding-inline: var(--space-2);
+    }
   }
 </style>

@@ -7,8 +7,17 @@ import { fileReader, withBadges } from "../../../feed/viewer.server.ts";
 /** The posts for the first page that is on a screen: `seed` is that page's, and `games` its games in the order they show. */
 export const GET: RequestHandler = async ({ url, locals, cookies }) => {
   if (!gate(locals.root, "/api/feed/posts")) return empty(404);
-  const { viewer } = locals, games = (url.searchParams.get("games") ?? "").split(",");
-  const page = await feedOf(locals.root, fileReader(locals, cookies)).postsPage(url.searchParams.get("seed") ?? "", games, viewer?.userId ?? null, viewer?.ageBand ?? null);
+  const { viewer } = locals,
+    games = (url.searchParams.get("games") ?? "").split(",");
+  const page = await feedOf(locals.root, fileReader(locals, cookies)).postsPage(
+    url.searchParams.get("seed") ?? "",
+    games,
+    viewer?.userId ?? null,
+    viewer?.ageBand ?? null,
+  );
   if (!page) error(400, "That is not a page of the feed.");
-  return json({ posts: (await withBadges(page, locals))?.posts ?? [] }, { headers: { "cache-control": "private, no-store" } });
+  return json(
+    { posts: (await withBadges(page, locals))?.posts ?? [] },
+    { headers: { "cache-control": "private, no-store" } },
+  );
 };

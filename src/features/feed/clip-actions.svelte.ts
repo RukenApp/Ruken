@@ -12,7 +12,10 @@ const flags = { like: "liked", save: "saved", repost: "reposted" } as const;
 
 function messages(locale: string) {
   return Promise.race([
-    import("../../lib/words/actions/index.ts").then(m => m.pickActionWords(locale), () => null),
+    import("../../lib/words/actions/index.ts").then(
+      m => m.pickActionWords(locale),
+      () => null,
+    ),
     new Promise<null>(resolve => setTimeout(() => resolve(null), WAIT_BUDGET_MS)),
   ]);
 }
@@ -25,7 +28,8 @@ export function clipActions(locale: string, failure: string, followed: () => voi
   const commands = new SvelteMap<string, ReturnType<typeof startCommand>>();
   let notice = $state.raw<Notice>();
   let latest = 0;
-  const key = (clip: FeedClip, kind: Action) => kind + "/" + (kind === "follow" ? clip.maker?.handle : clip.post ? clip.id : clip.slug);
+  const key = (clip: FeedClip, kind: Action) =>
+    kind + "/" + (kind === "follow" ? clip.maker?.handle : clip.post ? clip.id : clip.slug);
 
   function view(clip: FeedClip) {
     const marks = { ...clip.marks };
@@ -63,8 +67,11 @@ export function clipActions(locale: string, failure: string, followed: () => voi
       if (kind === "wishlist" || (kind === "follow" && !on)) words = messages(locale);
       // A signed-out feed never writes. Load the transport inside the command so a failed import can be retried.
       const { followMaker, wishlist, mark } = await import("../actions/actions.browser.ts");
-      const response = await (kind === "follow" ? followMaker(maker!.handle, token, on)
-        : kind === "wishlist" ? wishlist(slug, token, on) : (write ?? mark)(clip.post?.id ?? slug, kind, token, on));
+      const response = await (kind === "follow"
+        ? followMaker(maker!.handle, token, on)
+        : kind === "wishlist"
+          ? wishlist(slug, token, on)
+          : (write ?? mark)(clip.post?.id ?? slug, kind, token, on));
       if (!response.ok) return false;
       saved = await response.json();
       return saved.on === on;
@@ -86,10 +93,13 @@ export function clipActions(locale: string, failure: string, followed: () => voi
       const version = ++latest;
       void words.then(w => {
         if (!w || version !== latest) return;
-        notice = on ? { kind: "plain", message: w.wishlist(name) } : {
-          kind: "undo", message: kind === "follow" ? w.unfollowed(maker!.name) : w.removed,
-          onundo: () => tap(clip, kind, true),
-        };
+        notice = on
+          ? { kind: "plain", message: w.wishlist(name) }
+          : {
+              kind: "undo",
+              message: kind === "follow" ? w.unfollowed(maker!.name) : w.removed,
+              onundo: () => tap(clip, kind, true),
+            };
       });
     });
     latest++;
@@ -98,9 +108,14 @@ export function clipActions(locale: string, failure: string, followed: () => voi
   }
 
   return {
-    view, tap,
-    get notice() { return notice; },
-    dismiss() { notice = undefined; },
+    view,
+    tap,
+    get notice() {
+      return notice;
+    },
+    dismiss() {
+      notice = undefined;
+    },
     leave() {
       latest++;
       for (const command of commands.values()) command.leave();

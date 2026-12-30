@@ -3,7 +3,12 @@
 import { describe, expect, it } from "bun:test";
 import ts from "typescript";
 import { parse } from "../../support/source.ts";
-import { ANALYTICS_EVENTS, POSTHOG_HOST, posthogOptions, withoutAddresses } from "../../../src/features/shell/analytics.ts";
+import {
+  ANALYTICS_EVENTS,
+  POSTHOG_HOST,
+  posthogOptions,
+  withoutAddresses,
+} from "../../../src/features/shell/analytics.ts";
 
 describe("the analytics events", () => {
   it("are the owner's six, in the funnel's order", () => {
@@ -29,11 +34,28 @@ describe("the analytics events", () => {
   });
 
   it("send no address: not the page's, the visit's first one, the one before, or where someone came from", () => {
-    const at = "https://ruken.io/join/@pixelfern?next=%2Fplay%2Fmoss", path = "/join/@pixelfern", stays = { token: "phc", distinct_id: "d", id: "moss", $session_id: "s", $browser: "Chrome" };
+    const at = "https://ruken.io/join/@pixelfern?next=%2Fplay%2Fmoss",
+      path = "/join/@pixelfern",
+      stays = { token: "phc", distinct_id: "d", id: "moss", $session_id: "s", $browser: "Chrome" };
     // The names posthog-js 1.458.9 has for them, and one it doesn't have yet.
-    const addresses = Object.fromEntries(["", "session_entry_", "initial_"].flatMap(when => [
-      [`$${when || "current_"}url`, at], [`$${when}host`, "ruken.io"], [`$${when}pathname`, path], [`$${when}referrer`, at], [`$${when}referring_domain`, "ruken.io"], [`$${when}utm_source`, path]]));
-    const event = { uuid: "u", event: "clip viewed", timestamp: new Date(0), properties: { ...stays, ...addresses, title: path, $prev_pageview_pathname: path, $next_name: at }, $set: { $current_url: at }, $set_once: { $initial_current_url: at } };
+    const addresses = Object.fromEntries(
+      ["", "session_entry_", "initial_"].flatMap(when => [
+        [`$${when || "current_"}url`, at],
+        [`$${when}host`, "ruken.io"],
+        [`$${when}pathname`, path],
+        [`$${when}referrer`, at],
+        [`$${when}referring_domain`, "ruken.io"],
+        [`$${when}utm_source`, path],
+      ]),
+    );
+    const event = {
+      uuid: "u",
+      event: "clip viewed",
+      timestamp: new Date(0),
+      properties: { ...stays, ...addresses, title: path, $prev_pageview_pathname: path, $next_name: at },
+      $set: { $current_url: at },
+      $set_once: { $initial_current_url: at },
+    };
     const sent = withoutAddresses(event);
     expect(sent).toEqual({ uuid: "u", event: "clip viewed", timestamp: new Date(0), properties: stays });
     expect(JSON.stringify(sent)).not.toMatch(/ruken\.io|join|pixelfern/);

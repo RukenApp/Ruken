@@ -25,21 +25,34 @@ it("says what Ruken never does in Help's words", () => {
 
 it("says how old someone must be, and every place that asks for more", () => {
   // Terms, Privacy and About name one group of places for everyone under 18, so an open country is in it or asks for 18.
-  const young = OPEN_COUNTRIES.filter(({ code }) => minAgeIn(code, null) < ADULT_AGE).map(({ code, name }) => code === "US" ? "the " + name : name);
+  const young = OPEN_COUNTRIES.filter(({ code }) => minAgeIn(code, null) < ADULT_AGE).map(({ code, name }) =>
+    code === "US" ? "the " + name : name,
+  );
   expect(young.join(" and ")).toBe(YOUNGER_PLACES);
-  expect(OPEN_COUNTRIES.every(({ code }) => [minAgeIn(null, null), ADULT_AGE].includes(minAgeIn(code, null)))).toBe(true);
+  expect(OPEN_COUNTRIES.every(({ code }) => [minAgeIn(null, null), ADULT_AGE].includes(minAgeIn(code, null)))).toBe(
+    true,
+  );
   const older = OPEN_COUNTRIES.flatMap(({ code, subdivisions = [] }) =>
-    subdivisions.filter(place => minAgeIn(code, place.code) !== minAgeIn(code, null))
-      .map(place => `, or ${minAgeIn(code, place.code)} and up in ${place.name}`));
-  expect<string>(words.about.ages).toBe(`Ruken is for people ${minAgeIn(null, null)} and up${older.join("")}. Outside ${YOUNGER_PLACES}, it's for people ${ADULT_AGE} and up.`);
+    subdivisions
+      .filter(place => minAgeIn(code, place.code) !== minAgeIn(code, null))
+      .map(place => `, or ${minAgeIn(code, place.code)} and up in ${place.name}`),
+  );
+  expect<string>(words.about.ages).toBe(
+    `Ruken is for people ${minAgeIn(null, null)} and up${older.join("")}. Outside ${YOUNGER_PLACES}, it's for people ${ADULT_AGE} and up.`,
+  );
 });
 
 it("names every open country in the Terms and Privacy, and has a help line for each", () => {
-  const names = OPEN_COUNTRIES.map(({ code, name }) => code === "US" ? "the " + name : name);
+  const names = OPEN_COUNTRIES.map(({ code, name }) => (code === "US" ? "the " + name : name));
   const START = "Sign-up is open in ";
   for (const bullets of [legal.terms.who.bullets, legal.privacy.texts.bullets] as readonly (readonly string[])[]) {
     const said = bullets.find(line => line.startsWith(START))!;
-    expect(said.slice(START.length, -1).split(/, | and /).toSorted()).toEqual(names.toSorted());
+    expect(
+      said
+        .slice(START.length, -1)
+        .split(/, | and /)
+        .toSorted(),
+    ).toEqual(names.toSorted());
   }
   // Canada shares the United States' number.
   for (const { code } of OPEN_COUNTRIES) if (code !== "CA") expect(inbox.care.help).toHaveProperty(code);
@@ -48,13 +61,26 @@ it("names every open country in the Terms and Privacy, and has a help line for e
 // Section 7 of the public pages spec: each of these isn't true today, or nothing backs it.
 it("leaves out what isn't true today", () => {
   const said = JSON.stringify(words);
-  for (const untrue of [/plays every game sent/i, /is a copy/i, /look again/i, /big stores/i, /every device/i, /mcthaydt/i, /two years/i, /Ready in/, /child safety|staff/i])
+  for (const untrue of [
+    /plays every game sent/i,
+    /is a copy/i,
+    /look again/i,
+    /big stores/i,
+    /every device/i,
+    /mcthaydt/i,
+    /two years/i,
+    /Ready in/,
+    /child safety|staff/i,
+  ])
     expect(said).not.toMatch(untrue);
   expect(said.match(/\$[\d.]+/g)!.every(price => price === "$9.99")).toBe(true);
   // Nobody is paid yet, and none of Ruken's own games is out.
-  for (const text of [words.about.makers, words.press.paragraph]) expect(text).toContain("When they're out, they're free forever, with no sign-in");
+  for (const text of [words.about.makers, words.press.paragraph])
+    expect(text).toContain("When they're out, they're free forever, with no sign-in");
   expect(words.about.makers).toContain("From launch, they get paid when people play.");
-  expect(words.press.paragraph).toContain("Ruken is free until launch, and then costs $9.99 a month. From then on, half of every membership goes to the people who make the games");
+  expect(words.press.paragraph).toContain(
+    "Ruken is free until launch, and then costs $9.99 a month. From then on, half of every membership goes to the people who make the games",
+  );
 });
 
 it("lists the news with the newest first, and each post has an address, a day and its words", () => {
@@ -84,12 +110,18 @@ it("shows the colours the app itself is drawn in", () => {
 });
 
 it("gives out the icon the site itself uses", () => {
-  expect(readFileSync("src/features/pages/company/art/ruken-icon.png").equals(readFileSync("static/icon.png"))).toBe(true);
+  expect(readFileSync("src/features/pages/company/art/ruken-icon.png").equals(readFileSync("static/icon.png"))).toBe(
+    true,
+  );
 });
 
 it("puts the three pages, and Get the apps, in the menu's own part of More", () => {
   const w = pickPublicWords();
-  expect(publicMenu(w).more.find(({ label }) => label === w.menu.ruken)?.links.map(({ href }) => href)).toEqual(["/about", "/news", "/press", "/apps"]);
+  expect(
+    publicMenu(w)
+      .more.find(({ label }) => label === w.menu.ruken)
+      ?.links.map(({ href }) => href),
+  ).toEqual(["/about", "/news", "/press", "/apps"]);
 });
 
 it("keeps a name that looks like code as text in the facts for search engines", () => {

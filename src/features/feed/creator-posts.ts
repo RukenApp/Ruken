@@ -12,14 +12,18 @@ export { count } from "./post-count.ts";
 export async function ask(page: FeedPage) {
   const query = new URLSearchParams({ seed: page.postsSeed!, games: page.clips.map(c => c.gameId).join(",") });
   const answer = await fetch("/api/feed/posts?" + query.toString());
-  return answer.ok ? (await answer.json() as FeedPage).posts : undefined;
+  return answer.ok ? ((await answer.json()) as FeedPage).posts : undefined;
 }
 
 // The rail follows the person who made this clip. Keep the game's maker for the byline.
 function card(clip: FeedPost) {
-  const { creator } = clip.post, by = clip.maker;
-  return { ...clip, post: { ...clip.post, by: by ? { name: by.name, handle: by.listed ? by.handle : null } : undefined },
-    maker: { ...creator, listed: !!creator.handle, handle: creator.handle ?? "" } };
+  const { creator } = clip.post,
+    by = clip.maker;
+  return {
+    ...clip,
+    post: { ...clip.post, by: by ? { name: by.name, handle: by.listed ? by.handle : null } : undefined },
+    maker: { ...creator, listed: !!creator.handle, handle: creator.handle ?? "" },
+  };
 }
 
 export function together(page: FeedPage) {
@@ -30,7 +34,8 @@ export function together(page: FeedPage) {
 type Item = ListedItem<FeedClip>;
 /** Only the first question uses game ids. A late answer skips every slot up to and including the current clip. */
 export function insert(items: Item[], posts: FeedPost[] = [], current: Item | undefined, first = false) {
-  const next = [...items], floor = current ? items.indexOf(current) : items.length;
+  const next = [...items],
+    floor = current ? items.indexOf(current) : items.length;
   for (const p of posts) {
     if (next.some(c => c.post?.id === p.post.id)) continue;
     const after = next.findIndex(c => !c.post && (first ? c.gameId : c.key) === p.after);

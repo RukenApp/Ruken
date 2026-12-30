@@ -3,7 +3,14 @@ import * as sentry from "@sentry/sveltekit";
 import { readFileSync } from "node:fs";
 import { purgeDueAccounts, requestDeletion } from "../../../src/features/accounts/deletion.ts";
 import { leavers } from "../../../src/features/money/store/leaving.ts";
-import { makerPage, mediaAccess, outgoing, pageEditor, refuseHeld, showHeld } from "../../../src/features/profiles/profiles.ts";
+import {
+  makerPage,
+  mediaAccess,
+  outgoing,
+  pageEditor,
+  refuseHeld,
+  showHeld,
+} from "../../../src/features/profiles/profiles.ts";
 import { editorRepository, profileRepository } from "../../../src/features/profiles/repository.ts";
 import type { Decider } from "../../../src/features/actions/actions.ts";
 import { r2FileStore, type R2Bucket } from "../../../src/lib/files/r2-store.ts";
@@ -11,7 +18,12 @@ import type { FileStore } from "../../../src/lib/files/store.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import { createFakeLinkChecker, UNSAFE_TEST_HOST, type LinkChecker } from "../../../src/lib/server/link-check.ts";
 import { createOffLooker } from "../../../src/lib/server/looker.ts";
-import { createFakePictureChecker, createOffPictureChecker, type Finding, type PictureChecker } from "../../../src/lib/server/picture-check.ts";
+import {
+  createFakePictureChecker,
+  createOffPictureChecker,
+  type Finding,
+  type PictureChecker,
+} from "../../../src/lib/server/picture-check.ts";
 import { load as studio } from "../../../src/routes/make/+page.server.ts";
 import { PUT as sendBanner } from "../../../src/routes/api/make/page/banner/+server.ts";
 import { actions } from "../../../src/routes/make/page/[room]/+page.server.ts";
@@ -32,32 +44,55 @@ const now = new Date(clock.epochMs());
 const press: Decider = { ...pressBy("checker"), why: "Looked" };
 const me = { userId: "member", ageBand: "adult" } as const;
 const jpeg = { bytes: jpegFile(), contentType: "image/jpeg" };
-const seeded = (name: string) => ({ bytes: new Uint8Array(readFileSync(`tests/support/pictures/${name}.png`)), contentType: "image/png" });
+const seeded = (name: string) => ({
+  bytes: new Uint8Array(readFileSync(`tests/support/pictures/${name}.png`)),
+  contentType: "image/png",
+});
 const fine: Finding = { verdict: "fine", sure: 97, saw: "" };
 const kinds = ["photo", "banner"] as const;
 /** How a browser keeps one that is up. */
 const KEPT = "public, max-age=31536000, immutable";
-type Kind = typeof kinds[number];
+type Kind = (typeof kinds)[number];
 
 function it(title: string, body: () => Promise<void>) {
-  test(title, async () => {
-    const run = databasePerRequest(() => db, () => {});
-    await run({ event: {} as never, resolve: async () => { await body(); return new Response(); } });
-  }, 60_000);
+  test(
+    title,
+    async () => {
+      const run = databasePerRequest(
+        () => db,
+        () => {},
+      );
+      await run({
+        event: {} as never,
+        resolve: async () => {
+          await body();
+          return new Response();
+        },
+      });
+    },
+    60_000,
+  );
 }
 const edit = (pictures: PictureChecker = createFakePictureChecker(), store: FileStore = files) =>
   pageEditor("member", store, { pictures, links: createFakeLinkChecker() }, editorRepository("member", db, clock));
 const checker = (check: PictureChecker["check"]): PictureChecker => ({ name: "fake", check });
 const holds = holdingPictures;
 const page = (viewer: typeof me | null) => makerPage("member", viewer, clock, profileRepository(clock, db));
-const check = (kind: Kind) => db.mediaCheck.findFirstOrThrow({ where: { kind, state: { not: "shown" } }, orderBy: { at: "desc" } });
+const check = (kind: Kind) =>
+  db.mediaCheck.findFirstOrThrow({ where: { kind, state: { not: "shown" } }, orderBy: { at: "desc" } });
 async function up(kind: Kind) {
   const row = await db.makerPage.findUniqueOrThrow({ where: { userId: "member" }, include: { extra: true } });
-  return kind === "photo" ? row.photoKey : row.extra?.bannerKey ?? null;
+  return kind === "photo" ? row.photoKey : (row.extra?.bannerKey ?? null);
 }
 async function serve(key: string, userId: string | null, method = GET, headers: Record<string, string> = {}) {
-  const answer = await method({ request: new Request("https://example.test/media/" + key, { headers, method: method === HEAD ? "HEAD" : "GET" }),
-    params: { key }, locals: { viewer: userId ? { userId, isStaff: userId === "checker" } : null, root: { files, looks: { postLockSince: null } } } } as never);
+  const answer = await method({
+    request: new Request("https://example.test/media/" + key, { headers, method: method === HEAD ? "HEAD" : "GET" }),
+    params: { key },
+    locals: {
+      viewer: userId ? { userId, isStaff: userId === "checker" } : null,
+      root: { files, looks: { postLockSince: null } },
+    },
+  } as never);
   return [answer.status, answer.headers.get("cache-control"), answer.headers.get("vary")];
 }
 
@@ -65,11 +100,19 @@ beforeEach(async () => {
   database = await startTestDatabase();
   db = database.prisma;
   files = new MemoryFileStore();
-  await db.user.createMany({ data: ["checker", "member", "other"].map(id => ({
-    id, name: "Name of " + id, email: id + "@example.test", adultOn: new Date("2000-01-01") })) });
+  await db.user.createMany({
+    data: ["checker", "member", "other"].map(id => ({
+      id,
+      name: "Name of " + id,
+      email: id + "@example.test",
+      adultOn: new Date("2000-01-01"),
+    })),
+  });
   await db.makerPage.create({ data: { userId: "member", handle: "member", name: "Member", listed: true } });
 }, 60_000);
-afterEach(async () => { await database?.stop(); });
+afterEach(async () => {
+  await database?.stop();
+});
 
 it("puts a fine picture up in the upload, keeps a line of the check and deletes the old file", async () => {
   for (const kind of kinds) {
@@ -80,9 +123,30 @@ it("puts a fine picture up in the upload, keeps a line of the check and deletes 
     expect(second).not.toBe(first);
     expect(files.keys().filter(key => key === first || key === second)).toEqual([second!]);
     const { id, aiCallId, ...row } = await db.mediaCheck.findFirstOrThrow({ where: { kind } });
-    expect(row).toEqual({ ownerId: "member", kind, key: second!, state: "shown", why: null, at: now, decidedAt: now, decidedById: null });
-    expect(await db.aiCall.findUniqueOrThrow({ where: { id: aiCallId! }, omit: { id: true } })).toEqual({ at: now, port: "pictures", adapter: "fake",
-      purpose: kind, subjectKind: kind, subjectId: id, verdict: "fine", sure: 97, costMicros: 0n, askedById: null, question: null, answer: null });
+    expect(row).toEqual({
+      ownerId: "member",
+      kind,
+      key: second!,
+      state: "shown",
+      why: null,
+      at: now,
+      decidedAt: now,
+      decidedById: null,
+    });
+    expect(await db.aiCall.findUniqueOrThrow({ where: { id: aiCallId! }, omit: { id: true } })).toEqual({
+      at: now,
+      port: "pictures",
+      adapter: "fake",
+      purpose: kind,
+      subjectKind: kind,
+      subjectId: id,
+      verdict: "fine",
+      sure: 97,
+      costMicros: 0n,
+      askedById: null,
+      question: null,
+      answer: null,
+    });
     expect(await serve(second!, null)).toEqual([200, KEPT, null]);
   }
   expect(await db.mediaCheck.count()).toBe(2);
@@ -98,37 +162,61 @@ it("cleans a photo and a banner sent through the page's own editor, and checks t
     seen.push(picture.bytes);
     return fine;
   });
-  const url = new URL("https://example.test/make/page/photo"), headers = { origin: url.origin };
+  const url = new URL("https://example.test/make/page/photo"),
+    headers = { origin: url.origin };
   const send = (body: Uint8Array<ArrayBuffer>) => {
     const form = new FormData();
     form.set("photo", new File([body], "photo.jpg", { type: "image/jpeg" }));
-    const common = { url, params: { room: "photo" }, cookies: { get: () => "en" },
-      locals: { viewer: { userId: "member", handle: "member" }, root: { files, pictures, links: createFakeLinkChecker(), looker: createOffLooker(), runInBackground: () => {} } } };
+    const common = {
+      url,
+      params: { room: "photo" },
+      cookies: { get: () => "en" },
+      locals: {
+        viewer: { userId: "member", handle: "member" },
+        root: { files, pictures, links: createFakeLinkChecker(), looker: createOffLooker(), runInBackground: () => {} },
+      },
+    };
     return {
-      photo: async () => actions.default!({ ...common, request: new Request(url, { method: "POST", headers, body: form }) } as never),
-      banner: async () => sendBanner({ ...common, request: new Request(url, { method: "PUT", body,
-        headers: { ...headers, "content-type": "image/jpeg", "content-length": String(body.length) } }) } as never),
+      photo: async () =>
+        actions.default!({ ...common, request: new Request(url, { method: "POST", headers, body: form }) } as never),
+      banner: async () =>
+        sendBanner({
+          ...common,
+          request: new Request(url, {
+            method: "PUT",
+            body,
+            headers: { ...headers, "content-type": "image/jpeg", "content-length": String(body.length) },
+          }),
+        } as never),
     };
   };
   // Cut before its pixels.
   const cut = bytes.slice(0, 60);
-  expect(await send(cut).photo()).toMatchObject({ status: 400, data: { problem: expect.stringContaining("doesn't look like a picture") } });
+  expect(await send(cut).photo()).toMatchObject({
+    status: 400,
+    data: { problem: expect.stringContaining("doesn't look like a picture") },
+  });
   expect((await send(cut).banner()).status).toBe(400);
   expect([files.keys(), await db.mediaCheck.count(), seen]).toEqual([[], 0, []]);
   await expect(send(bytes).photo()).rejects.toMatchObject({ status: 303 });
   expect((await send(bytes).banner()).status).toBe(204);
   expect(seen).toEqual([jpegFile(), jpegFile()]);
   for (const kind of kinds)
-    expect(new Uint8Array(await new Response((await files.get((await up(kind))!))!.body).arrayBuffer())).toEqual(jpegFile());
+    expect(new Uint8Array(await new Response((await files.get((await up(kind))!))!.body).arrayBuffer())).toEqual(
+      jpegFile(),
+    );
 });
 
 it("puts every picture up at once while there is no picture service", async () => {
-  for (const kind of kinds) for (const upload of [jpeg, seeded("refused")]) {
-    expect(await edit(createOffPictureChecker())[kind](upload)).toBeNull();
-    const key = (await up(kind))!;
-    expect(await db.mediaCheck.findMany({ where: { kind } })).toMatchObject([{ key, state: "shown", decidedById: null }]);
-    expect(await serve(key, null)).toEqual([200, KEPT, null]);
-  }
+  for (const kind of kinds)
+    for (const upload of [jpeg, seeded("refused")]) {
+      expect(await edit(createOffPictureChecker())[kind](upload)).toBeNull();
+      const key = (await up(kind))!;
+      expect(await db.mediaCheck.findMany({ where: { kind } })).toMatchObject([
+        { key, state: "shown", decidedById: null },
+      ]);
+      expect(await serve(key, null)).toEqual([200, KEPT, null]);
+    }
 });
 
 it("holds anything but fine, and the upload still succeeds with the old picture up", async () => {
@@ -136,8 +224,17 @@ it("holds anything but fine, and the upload still succeeds with the old picture 
     await edit()[kind](jpeg);
     const old = await up(kind);
     for (const [pictures, upload, why] of [
-      [holds, jpeg, null], [createFakePictureChecker(), seeded("refused"), "seeded_refused"], [createFakePictureChecker(), seeded("unsure"), "seeded_unsure"],
-      [checker(async () => { throw new Error("down"); }), jpeg, "slow"], [checker(async () => ({}) as Finding), jpeg, "slow"],
+      [holds, jpeg, null],
+      [createFakePictureChecker(), seeded("refused"), "seeded_refused"],
+      [createFakePictureChecker(), seeded("unsure"), "seeded_unsure"],
+      [
+        checker(async () => {
+          throw new Error("down");
+        }),
+        jpeg,
+        "slow",
+      ],
+      [checker(async () => ({}) as Finding), jpeg, "slow"],
     ] as const) {
       expect(await edit(pictures)[kind](upload)).toBeNull();
       expect(await up(kind)).toBe(old);
@@ -168,15 +265,26 @@ it("hides a held picture from everyone but its owner, at every way in", async ()
   for (const state of ["held", "checking"] as const) {
     await db.mediaCheck.update({ where: { id }, data: { state } });
     for (const [method, headers, status] of [
-      [GET, {}, 200], [HEAD, {}, 200], [GET, { range: "bytes=0-1" }, 206], [GET, { "if-none-match": (await files.head(key))!.etag }, 304],
+      [GET, {}, 200],
+      [HEAD, {}, 200],
+      [GET, { range: "bytes=0-1" }, 206],
+      [GET, { "if-none-match": (await files.head(key))!.etag }, 304],
     ] as const) {
       expect(await serve(key, "member", method, headers)).toEqual([status, "private, no-store", "Cookie"]);
       // A member's own `isStaff` is not a staff session.
-      for (const viewer of [null, "other", "checker"]) expect(await serve(key, viewer, method, headers)).toEqual([404, "no-store", null]);
+      for (const viewer of [null, "other", "checker"])
+        expect(await serve(key, viewer, method, headers)).toEqual([404, "no-store", null]);
     }
-    expect([await mediaAccess(key, null, true), await mediaAccess(key, "other", false), await mediaAccess(old!, null, false)]).toEqual(["private", null, "public"]);
+    expect([
+      await mediaAccess(key, null, true),
+      await mediaAccess(key, "other", false),
+      await mediaAccess(old!, null, false),
+    ]).toEqual(["private", null, "public"]);
     const mine = await page(me);
-    expect(mine?.details).toMatchObject({ photo: "/media/" + key, checks: { photo: { state: "held" }, banner: { state: "held" } } });
+    expect(mine?.details).toMatchObject({
+      photo: "/media/" + key,
+      checks: { photo: { state: "held" }, banner: { state: "held" } },
+    });
     for (const viewer of [null, { userId: "other", ageBand: "adult" } as const]) {
       const theirs = await makerPage("member", viewer, clock, profileRepository(clock, db));
       expect(theirs?.details).toMatchObject({ photo: "/media/" + old, banner: null });
@@ -196,22 +304,40 @@ it("shows a held picture when a person lets it in, with a line, a notice and the
     const { id, key, aiCallId } = await check(kind);
     const seen: (string | null)[] = [];
     const remove = files.delete.bind(files);
-    files.delete = async gone => { seen.push(gone, await up(kind)); await remove(gone); };
+    files.delete = async gone => {
+      seen.push(gone, await up(kind));
+      await remove(gone);
+    };
     expect(await showHeld(id, press, files, clock)).toBe("done");
     files.delete = remove;
     // The page had the new picture before the old file went.
     expect(seen).toEqual([old, key]);
-    expect(await db.mediaCheck.findMany({ where: { kind } })).toMatchObject([{ id, state: "shown", decidedAt: now, decidedById: "checker", why: null }]);
-    expect(await db.staffRecord.findFirstOrThrow({ where: { subjectId: id }, omit: { id: true } })).toEqual({ at: now, actor: "person", actorId: "checker",
-      job: "checker", action: "held.show", room: "held", subjectKind: kind, subjectId: id, why: "Looked", doneAlone: false, aiCallId, detail: null });
+    expect(await db.mediaCheck.findMany({ where: { kind } })).toMatchObject([
+      { id, state: "shown", decidedAt: now, decidedById: "checker", why: null },
+    ]);
+    expect(await db.staffRecord.findFirstOrThrow({ where: { subjectId: id }, omit: { id: true } })).toEqual({
+      at: now,
+      actor: "person",
+      actorId: "checker",
+      job: "checker",
+      action: "held.show",
+      room: "held",
+      subjectKind: kind,
+      subjectId: id,
+      why: "Looked",
+      doneAlone: false,
+      aiCallId,
+      detail: null,
+    });
     expect(await serve(key, null)).toEqual([200, KEPT, null]);
     // Too late to decide again.
     expect(await showHeld(id, press, files, clock)).toBe("gone");
     expect(await refuseHeld(id, "other", press, files, clock)).toBe("gone");
   }
   expect(await showHeld("nothing", press, files, clock)).toBe("gone");
-  expect(await db.moderationNotice.findMany({ select: { userId: true, kind: true, reason: true } }))
-    .toEqual(kinds.map(() => ({ userId: "member", kind: "picture_back", reason: null })));
+  expect(await db.moderationNotice.findMany({ select: { userId: true, kind: true, reason: true } })).toEqual(
+    kinds.map(() => ({ userId: "member", kind: "picture_back", reason: null })),
+  );
   expect(await db.staffRecord.count()).toBe(2);
 });
 
@@ -225,16 +351,27 @@ it("keeps a refused picture out, tells its owner why and deletes its file, and t
     expect(await up(kind)).toBe(old);
     expect(files.keys()).toContain(old!);
     expect(files.keys()).not.toContain(key);
-    expect(await db.mediaCheck.findUniqueOrThrow({ where: { id } })).toMatchObject({ state: "refused", why: "copied", decidedById: "checker" });
-    expect(await db.staffRecord.findFirstOrThrow({ where: { subjectId: id } })).toMatchObject({ action: "held.keep_out", detail: { reason: "copied" } });
-    expect((await page(me))?.details).toMatchObject({ [kind]: "/media/" + old, checks: { [kind]: { state: "refused", reason: "copied" } } });
+    expect(await db.mediaCheck.findUniqueOrThrow({ where: { id } })).toMatchObject({
+      state: "refused",
+      why: "copied",
+      decidedById: "checker",
+    });
+    expect(await db.staffRecord.findFirstOrThrow({ where: { subjectId: id } })).toMatchObject({
+      action: "held.keep_out",
+      detail: { reason: "copied" },
+    });
+    expect((await page(me))?.details).toMatchObject({
+      [kind]: "/media/" + old,
+      checks: { [kind]: { state: "refused", reason: "copied" } },
+    });
     expect(await serve(key, null)).toEqual([404, "no-store", null]);
     // Another picture takes the refusal away.
     await edit()[kind](jpeg);
     expect((await page(me))?.details?.checks?.[kind]).toBeNull();
   }
-  expect(await db.moderationNotice.findMany({ select: { kind: true, reason: true } }))
-    .toEqual(kinds.map(() => ({ kind: "picture_refused", reason: "copied" })));
+  expect(await db.moderationNotice.findMany({ select: { kind: true, reason: true } })).toEqual(
+    kinds.map(() => ({ kind: "picture_refused", reason: "copied" })),
+  );
 });
 
 it("changes nothing when the decision's line is refused", async () => {
@@ -249,13 +386,24 @@ it("changes nothing when the decision's line is refused", async () => {
 
 it("leaves one waiting and no spare file when two are sent at once", async () => {
   for (const kind of kinds) {
-    for (let round = 0; round < 3; round++) await Promise.all([edit(holds)[kind](jpeg), edit(holds)[kind](jpeg), edit(holds)[kind](jpeg)]);
+    for (let round = 0; round < 3; round++)
+      await Promise.all([edit(holds)[kind](jpeg), edit(holds)[kind](jpeg), edit(holds)[kind](jpeg)]);
     const waiting = await db.mediaCheck.findMany({ where: { kind } });
     expect(waiting).toMatchObject([{ state: "held" }]);
-    expect(files.keys().filter(key => key.startsWith(kind === "photo" ? "photos/" : "pages/"))).toEqual([waiting[0]!.key]);
+    expect(files.keys().filter(key => key.startsWith(kind === "photo" ? "photos/" : "pages/"))).toEqual([
+      waiting[0]!.key,
+    ]);
     await Promise.all([edit()[kind](jpeg), edit()[kind](jpeg), edit(holds)[kind](jpeg)]);
-    const keys = [await up(kind), ...(await db.mediaCheck.findMany({ where: { kind, state: "held" } })).map(row => row.key)].filter(Boolean);
-    expect(files.keys().filter(key => key.startsWith(kind === "photo" ? "photos/" : "pages/")).toSorted()).toEqual(keys.toSorted() as string[]);
+    const keys = [
+      await up(kind),
+      ...(await db.mediaCheck.findMany({ where: { kind, state: "held" } })).map(row => row.key),
+    ].filter(Boolean);
+    expect(
+      files
+        .keys()
+        .filter(key => key.startsWith(kind === "photo" ? "photos/" : "pages/"))
+        .toSorted(),
+    ).toEqual(keys.toSorted() as string[]);
     expect(await db.mediaCheck.count({ where: { kind, state: { in: ["checking", "refused"] } } })).toBe(0);
   }
 });
@@ -263,8 +411,17 @@ it("leaves one waiting and no spare file when two are sent at once", async () =>
 it("lets the newer upload win over a check that answers late", async () => {
   let answer: (found: Finding) => void = () => {};
   let asked = () => {};
-  const asking = new Promise<void>(resolve => { asked = resolve; });
-  const slow = edit(checker(() => { asked(); return new Promise(resolve => { answer = resolve; }); })).photo(jpeg);
+  const asking = new Promise<void>(resolve => {
+    asked = resolve;
+  });
+  const slow = edit(
+    checker(() => {
+      asked();
+      return new Promise(resolve => {
+        answer = resolve;
+      });
+    }),
+  ).photo(jpeg);
   await asking;
   await edit(holds).photo(jpeg);
   const { key } = await check("photo");
@@ -274,17 +431,26 @@ it("lets the newer upload win over a check that answers late", async () => {
 });
 
 it("keeps one picture and no spare file when a person decides while another is sent", async () => {
-  for (const kind of kinds) for (let round = 0; round < 4; round++) {
-    await edit(holds)[kind](jpeg);
-    const { id } = await check(kind);
-    const [decided] = await Promise.all([round % 2 ? showHeld(id, press, files, clock) : refuseHeld(id, "other", press, files, clock), edit(holds)[kind](jpeg)]);
-    const waiting = await check(kind);
-    expect(waiting).toMatchObject({ state: "held" });
-    expect(waiting.id).not.toBe(id);
-    const kept = [await up(kind), waiting.key].filter(key => key !== null);
-    expect(files.keys().filter(key => key.startsWith(kind === "photo" ? "photos/" : "pages/")).toSorted()).toEqual(kept.toSorted());
-    expect(await db.staffRecord.count({ where: { subjectId: id } })).toBe(Number(decided === "done"));
-  }
+  for (const kind of kinds)
+    for (let round = 0; round < 4; round++) {
+      await edit(holds)[kind](jpeg);
+      const { id } = await check(kind);
+      const [decided] = await Promise.all([
+        round % 2 ? showHeld(id, press, files, clock) : refuseHeld(id, "other", press, files, clock),
+        edit(holds)[kind](jpeg),
+      ]);
+      const waiting = await check(kind);
+      expect(waiting).toMatchObject({ state: "held" });
+      expect(waiting.id).not.toBe(id);
+      const kept = [await up(kind), waiting.key].filter(key => key !== null);
+      expect(
+        files
+          .keys()
+          .filter(key => key.startsWith(kind === "photo" ? "photos/" : "pages/"))
+          .toSorted(),
+      ).toEqual(kept.toSorted());
+      expect(await db.staffRecord.count({ where: { subjectId: id } })).toBe(Number(decided === "done"));
+    }
 });
 
 it("takes off the picture that is up and the one that waits", async () => {
@@ -300,7 +466,9 @@ it("never serves a replaced picture while its file is being deleted, and tries a
   await edit(holds).photo(jpeg);
   const { key } = await check("photo");
   const stuck = files.delete.bind(files);
-  files.delete = async () => { throw new Error("storage is down"); };
+  files.delete = async () => {
+    throw new Error("storage is down");
+  };
   await expect(edit(holds).photo(jpeg)).rejects.toThrow("storage is down");
   files.delete = stuck;
   expect(files.keys()).toContain(key);
@@ -311,23 +479,37 @@ it("never serves a replaced picture while its file is being deleted, and tries a
 });
 
 it("leaves no file when the row can't be written", async () => {
-  const rows = { ...editorRepository("member", db, clock), addPicture: async () => { throw new Error("database is down"); } };
-  await expect(pageEditor("member", files, { pictures: holds, links: createFakeLinkChecker() }, rows).photo(jpeg)).rejects.toThrow("database is down");
+  const rows = {
+    ...editorRepository("member", db, clock),
+    addPicture: async () => {
+      throw new Error("database is down");
+    },
+  };
+  await expect(
+    pageEditor("member", files, { pictures: holds, links: createFakeLinkChecker() }, rows).photo(jpeg),
+  ).rejects.toThrow("database is down");
   expect(files.keys()).toEqual([]);
 });
 
 it("shows a picture that was up before there were checks exactly as before", async () => {
-  const photoKey = "photos/0123456789abcdef.jpg", bannerKey = "pages/banners/0123456789abcdef.jpg";
+  const photoKey = "photos/0123456789abcdef.jpg",
+    bannerKey = "pages/banners/0123456789abcdef.jpg";
   for (const key of [photoKey, bannerKey]) await files.put(key, jpeg.bytes);
-  await db.makerPage.update({ where: { userId: "member" }, data: { photoKey, extra: { create: { bannerKey, changedAt: now } } } });
-  for (const viewer of [me, null]) expect((await page(viewer))?.details).toMatchObject({ photo: "/media/" + photoKey, banner: "/media/" + bannerKey });
+  await db.makerPage.update({
+    where: { userId: "member" },
+    data: { photoKey, extra: { create: { bannerKey, changedAt: now } } },
+  });
+  for (const viewer of [me, null])
+    expect((await page(viewer))?.details).toMatchObject({ photo: "/media/" + photoKey, banner: "/media/" + bannerKey });
   for (const key of [photoKey, bannerKey]) expect(await serve(key, null)).toEqual([200, KEPT, null]);
   expect(await db.mediaCheck.count()).toBe(0);
 });
 
-const good = "https://example.org/", short = "https://bit.ly/fern";
+const good = "https://example.org/",
+  short = "https://bit.ly/fern";
 const fake = createFakeLinkChecker();
-const linkEditor = (links: LinkChecker = fake) => pageEditor("member", files, { pictures: holds, links }, editorRepository("member", db, clock));
+const linkEditor = (links: LinkChecker = fake) =>
+  pageEditor("member", files, { pictures: holds, links }, editorRepository("member", db, clock));
 const input = (url: string, title = "My site") => ({ title, url, kind: "link" as const });
 const linkCheck = () => db.mediaCheck.findFirstOrThrow({ where: { kind: "link" } });
 const onPage = async (viewer: typeof me | null) => (await page(viewer))!.details!.links;
@@ -341,9 +523,24 @@ async function addLink(url: string, links = fake) {
 it("shows a fine link at once, and keeps a line of the check", async () => {
   const id = await addLink(good);
   const { id: checkId, aiCallId, ...row } = await linkCheck();
-  expect(row).toEqual({ ownerId: "member", kind: "link", key: id, state: "shown", why: null, at: now, decidedAt: now, decidedById: null });
-  expect(await db.aiCall.findUniqueOrThrow({ where: { id: aiCallId! } })).toMatchObject({ port: "links", adapter: "fake", purpose: "link",
-    subjectKind: "link", subjectId: checkId, verdict: "fine" });
+  expect(row).toEqual({
+    ownerId: "member",
+    kind: "link",
+    key: id,
+    state: "shown",
+    why: null,
+    at: now,
+    decidedAt: now,
+    decidedById: null,
+  });
+  expect(await db.aiCall.findUniqueOrThrow({ where: { id: aiCallId! } })).toMatchObject({
+    port: "links",
+    adapter: "fake",
+    purpose: "link",
+    subjectKind: "link",
+    subjectId: checkId,
+    verdict: "fine",
+  });
   for (const viewer of [me, null]) {
     expect(await onPage(viewer)).toEqual([{ id, title: "My site", gameOn: null }]);
     expect(await opens(id, viewer)).toBe(good);
@@ -351,8 +548,17 @@ it("shows a fine link at once, and keeps a line of the check", async () => {
 });
 
 it("leaves a link that isn't fine off the page for everyone but its owner, and opens it for nobody", async () => {
-  const broken: LinkChecker = { name: "fake", check: async () => { throw new Error("down"); } };
-  for (const [url, links] of [[short, fake], [`https://${UNSAFE_TEST_HOST}/`, fake], [good, broken]] as const) {
+  const broken: LinkChecker = {
+    name: "fake",
+    check: async () => {
+      throw new Error("down");
+    },
+  };
+  for (const [url, links] of [
+    [short, fake],
+    [`https://${UNSAFE_TEST_HOST}/`, fake],
+    [good, broken],
+  ] as const) {
     const id = await addLink(url, links);
     for (const state of ["held", "checking"] as const) {
       await db.mediaCheck.updateMany({ data: { state } });
@@ -369,7 +575,7 @@ it("leaves a link that isn't fine off the page for everyone but its owner, and o
     expect(await linkEditor().remove(id)).toBeNull();
     expect(await db.mediaCheck.count()).toBe(0);
   }
-  expect((await db.pageLink.count())).toBe(0);
+  expect(await db.pageLink.count()).toBe(0);
 });
 
 it("lets a held link in, or keeps it out and says why, with no file touched", async () => {
@@ -384,10 +590,23 @@ it("lets a held link in, or keeps it out and says why, with no file touched", as
   expect(await opens(id, null)).toBeNull();
   expect(await onPage(null)).toEqual([]);
   expect(await onPage(me)).toMatchObject([{ id, check: { state: "refused", reason: "scam" } }]);
-  expect(await db.moderationNotice.findMany({ select: { kind: true, reason: true }, orderBy: { kind: "asc" } }))
-    .toEqual(expect.arrayContaining([{ kind: "link_back", reason: null }, { kind: "link_refused", reason: "scam" }]));
-  expect(await db.staffRecord.findMany({ select: { action: true, subjectKind: true, subjectId: true }, orderBy: { action: "asc" } })).toEqual([
-    { action: "held.keep_out", subjectKind: "link", subjectId: next.id }, { action: "held.show", subjectKind: "link", subjectId: checkId }]);
+  expect(
+    await db.moderationNotice.findMany({ select: { kind: true, reason: true }, orderBy: { kind: "asc" } }),
+  ).toEqual(
+    expect.arrayContaining([
+      { kind: "link_back", reason: null },
+      { kind: "link_refused", reason: "scam" },
+    ]),
+  );
+  expect(
+    await db.staffRecord.findMany({
+      select: { action: true, subjectKind: true, subjectId: true },
+      orderBy: { action: "asc" },
+    }),
+  ).toEqual([
+    { action: "held.keep_out", subjectKind: "link", subjectId: next.id },
+    { action: "held.show", subjectKind: "link", subjectId: checkId },
+  ]);
   expect(files.keys()).toEqual(["photos/0123456789abcdef.jpg"]);
 });
 
@@ -416,8 +635,18 @@ it("never lets a late answer about one address show another", async () => {
   const id = await addLink(good);
   let answer: (found: Finding) => void = () => {};
   let asked = () => {};
-  const asking = new Promise<void>(resolve => { asked = resolve; });
-  const late = linkEditor({ name: "fake", check: () => { asked(); return new Promise(resolve => { answer = resolve; }); } }).link(input("https://example.com/"), id);
+  const asking = new Promise<void>(resolve => {
+    asked = resolve;
+  });
+  const late = linkEditor({
+    name: "fake",
+    check: () => {
+      asked();
+      return new Promise(resolve => {
+        answer = resolve;
+      });
+    },
+  }).link(input("https://example.com/"), id);
   await asking;
   expect(await opens(id, null)).toBeNull();
   await linkEditor().link(input(short), id);
@@ -449,7 +678,12 @@ it("changes, removes and checks only your own links", async () => {
   const id = await addLink(short);
   await db.makerPage.create({ data: { userId: "other", handle: "other", name: "Other" } });
   const other = pageEditor("other", files, { pictures: holds, links: fake }, editorRepository("other", db, clock));
-  for (const refused of [await other.link(input(good), id), await other.remove(id), await other.hidden(id, true), await other.move(id, "up")])
+  for (const refused of [
+    await other.link(input(good), id),
+    await other.remove(id),
+    await other.hidden(id, true),
+    await other.move(id, "up"),
+  ])
     expect(refused).toBeTruthy();
   expect(await linkCheck()).toMatchObject({ ownerId: "member", state: "held", key: id });
   expect(await asks()).toBe(1);
@@ -462,13 +696,20 @@ async function storing(kind: Kind, pictures = holds) {
   const upload = await new Promise<{ done: Promise<unknown> }>(started => {
     files.put = async (key, bytes) => {
       files.put = put;
-      const failed = await new Promise<Error | undefined>(resolve => { finish = resolve; started({ done }); });
+      const failed = await new Promise<Error | undefined>(resolve => {
+        finish = resolve;
+        started({ done });
+      });
       if (failed) throw failed;
       await put(key, bytes);
     };
     const done = edit(pictures)[kind](jpeg);
   });
-  return { ...upload, finish, row: await db.mediaCheck.findFirstOrThrow({ where: { kind, state: "checking" }, orderBy: { at: "desc" } }) };
+  return {
+    ...upload,
+    finish,
+    row: await db.mediaCheck.findFirstOrThrow({ where: { kind, state: "checking" }, orderBy: { at: "desc" } }),
+  };
 }
 const rowsOf = (kind: Kind) => db.mediaCheck.findMany({ where: { kind }, orderBy: { at: "asc" } });
 
@@ -480,17 +721,26 @@ it("lets nobody decide on their own picture or link, unless they are the only on
   expect(waiting).toHaveLength(3);
   const own = { ...press, actorId: "member" };
   // Says yes only inside the decision's transaction: outside one, each statement is one of its own, so both times are the same.
-  const alone: Decider = { ...own, alone: async (_, tx) =>
-    (await tx.$queryRaw<{ joined: boolean }[]>`SELECT transaction_timestamp() < statement_timestamp() AS joined`)[0]!.joined };
+  const alone: Decider = {
+    ...own,
+    alone: async (_, tx) =>
+      (await tx.$queryRaw<{ joined: boolean }[]>`SELECT transaction_timestamp() < statement_timestamp() AS joined`)[0]!
+        .joined,
+  };
   for (const { id } of waiting) {
-    expect([await showHeld(id, own, files, clock), await refuseHeld(id, "other", own, files, clock)]).toEqual(["own", "own"]);
+    expect([await showHeld(id, own, files, clock), await refuseHeld(id, "other", own, files, clock)]).toEqual([
+      "own",
+      "own",
+    ]);
   }
   expect(await db.mediaCheck.findMany({ where: { state: "held" } })).toEqual(waiting);
   expect([await db.staffRecord.count(), await db.moderationNotice.count(), files.keys().length]).toEqual([0, 0, 2]);
   const [first, ...rest] = waiting;
   expect(await refuseHeld(first!.id, "other", alone, files, clock)).toBe("done");
   for (const { id } of rest) expect(await showHeld(id, alone, files, clock)).toBe("done");
-  expect(await db.staffRecord.findMany({ select: { actorId: true, doneAlone: true } })).toEqual(waiting.map(() => ({ actorId: "member", doneAlone: true })));
+  expect(await db.staffRecord.findMany({ select: { actorId: true, doneAlone: true } })).toEqual(
+    waiting.map(() => ({ actorId: "member", doneAlone: true })),
+  );
   // Someone else's needs no such mark.
   await edit(holds).photo(jpeg);
   expect(await showHeld((await check("photo")).id, { ...press, doneAlone: false }, files, clock)).toBe("done");
@@ -500,7 +750,10 @@ it("says someone's own upload that never finished is their own, before it says i
   for (const kind of kinds) {
     const { row, finish, done } = await storing(kind);
     const own = { ...press, actorId: "member" };
-    expect([await showHeld(row.id, own, files, clock), await refuseHeld(row.id, "other", own, files, clock)]).toEqual(["own", "own"]);
+    expect([await showHeld(row.id, own, files, clock), await refuseHeld(row.id, "other", own, files, clock)]).toEqual([
+      "own",
+      "own",
+    ]);
     expect(await showHeld(row.id, { ...own, alone: async () => true }, files, clock)).toBe("no_file");
     finish();
     await done;
@@ -522,12 +775,21 @@ it("keeps a decision done, and reports it, when a file it leaves unused can't be
       await older.done;
       const { id, key } = await check(kind);
       const broken = new Error("storage is down");
-      files.delete = async at => { if (at === old || at === key) throw broken; await working(at); };
+      files.delete = async at => {
+        if (at === old || at === key) throw broken;
+        await working(at);
+      };
       expect(await showHeld(id, press, files, clock)).toBe("done");
-      expect([await up(kind), files.keys().includes(old), files.keys().includes(older.row.key)]).toEqual([key, true, false]);
+      expect([await up(kind), files.keys().includes(old), files.keys().includes(older.row.key)]).toEqual([
+        key,
+        true,
+        false,
+      ]);
       await edit(holds)[kind](jpeg);
       const next = await check(kind);
-      files.delete = async () => { throw broken; };
+      files.delete = async () => {
+        throw broken;
+      };
       expect(await refuseHeld(next.id, "copied", press, files, clock)).toBe("done");
       // The one that was kept out is still there, and still nobody's to see.
       expect(files.keys()).toContain(next.key);
@@ -535,7 +797,9 @@ it("keeps a decision done, and reports it, when a file it leaves unused can't be
       expect(reported.mock.calls.splice(0)).toEqual([[broken], [broken]]);
       files.delete = working;
     }
-  } finally { reported.mockRestore(); }
+  } finally {
+    reported.mockRestore();
+  }
 });
 
 it("answers gone when the account is deleted while a decision waits for its page", async () => {
@@ -544,25 +808,37 @@ it("answers gone when the account is deleted while a decision waits for its page
   const rows = await db.mediaCheck.findMany({ where: { state: "held" } });
   expect(rows).toHaveLength(2);
   let answers!: Promise<string[]>;
-  await db.$transaction(async tx => {
-    await tx.$queryRaw`SELECT id FROM "MakerPage" WHERE "userId" = 'member' FOR UPDATE`;
-    answers = Promise.all([showHeld(rows[0]!.id, press, files, clock), refuseHeld(rows[1]!.id, "other", press, files, clock)]);
-    for (;;) {
-      const [row] = await db.$queryRaw<{ waiting: number }[]>`SELECT count(*)::int AS waiting FROM pg_stat_activity
+  await db.$transaction(
+    async tx => {
+      await tx.$queryRaw`SELECT id FROM "MakerPage" WHERE "userId" = 'member' FOR UPDATE`;
+      answers = Promise.all([
+        showHeld(rows[0]!.id, press, files, clock),
+        refuseHeld(rows[1]!.id, "other", press, files, clock),
+      ]);
+      for (;;) {
+        const [row] = await db.$queryRaw<{ waiting: number }[]>`SELECT count(*)::int AS waiting FROM pg_stat_activity
         WHERE datname = current_database() AND wait_event_type = 'Lock'`;
-      if (row!.waiting >= 2) break;
-      await Bun.sleep(5);
-    }
-    await tx.mediaCheck.deleteMany({ where: { ownerId: "member" } });
-    await tx.makerPage.delete({ where: { userId: "member" } });
-  }, { timeout: 30_000 });
+        if (row!.waiting >= 2) break;
+        await Bun.sleep(5);
+      }
+      await tx.mediaCheck.deleteMany({ where: { ownerId: "member" } });
+      await tx.makerPage.delete({ where: { userId: "member" } });
+    },
+    { timeout: 30_000 },
+  );
   expect(await answers).toEqual(["gone", "gone"]);
   expect([await db.staffRecord.count(), await db.moderationNotice.count()]).toEqual([0, 0]);
 });
 
 it("never fails an upload over what a check says it saw", async () => {
-  for (const [saw, why, answer] of [["a\0b", "ab", "ab"], ["\0", null, null], ["\ud83d", "\ufffd", "\ufffd"],
-    ["😀".repeat(9_000), "😀".repeat(8_000), "😀".repeat(8_000)], [7, "slow", "slow"], [undefined, "slow", "slow"]] as const) {
+  for (const [saw, why, answer] of [
+    ["a\0b", "ab", "ab"],
+    ["\0", null, null],
+    ["\ud83d", "\ufffd", "\ufffd"],
+    ["😀".repeat(9_000), "😀".repeat(8_000), "😀".repeat(8_000)],
+    [7, "slow", "slow"],
+    [undefined, "slow", "slow"],
+  ] as const) {
     expect(await edit(checker(async () => ({ ...fine, verdict: "no", saw }) as Finding)).photo(jpeg)).toBeNull();
     const row = await check("photo");
     expect(row).toMatchObject({ state: "held", why });
@@ -602,64 +878,94 @@ it("undoes the row when the file can't be stored, and keeps what waited before",
 
 it("never deletes the file of a picture that was let in while its store was losing the answers", async () => {
   // R2 can keep a file and still throw. The real store then tries again, and staff can press in the pause.
-  const lossy = (pause: () => Promise<unknown>) => r2FileStore({
-    head: async (key: string) => {
-      const file = await files.head(key);
-      return file && { size: file.size, httpEtag: file.etag };
-    },
-    put: async (key: string, bytes: Uint8Array) => {
-      await files.put(key, bytes);
-      throw new Error("Network connection lost.");
-    },
-    delete: (key: string) => files.delete(key),
-  } as unknown as R2Bucket, { wait: async () => { await pause(); } });
-  for (const kind of kinds) for (const pressed of ["show", "nothing", "keep out"]) {
-    await edit()[kind](jpeg);
-    const old = (await up(kind))!;
-    const answers: unknown[] = [];
-    const store = lossy(async () => {
-      if (answers.length || pressed === "nothing") return;
-      const { id } = await check(kind);
-      answers.push(pressed === "show" ? await showHeld(id, press, store, clock) : await refuseHeld(id, "other", press, store, clock));
-    });
-    const [told] = await Promise.allSettled([edit(holds, store)[kind](jpeg)]);
-    if (pressed === "show") {
-      const now = (await up(kind))!;
-      expect([answers, now === old, files.keys()], kind).toEqual([["done"], false, [now]]);
-      // The picture is up, so the uploader is told that it went well.
-      expect(told).toEqual({ status: "fulfilled", value: null });
-      expect(await serve(now, null)).toEqual([200, KEPT, null]);
-      expect((await rowsOf(kind)).map(({ key, state }) => [key, state])).toEqual([[now, "shown"]]);
-    } else {
-      expect(told).toMatchObject({ status: "rejected", reason: { message: "Network connection lost." } });
-      expect([answers, await up(kind), files.keys()], pressed).toEqual([pressed === "nothing" ? [] : ["done"], old, [old]]);
-      expect((await rowsOf(kind)).map(({ state }) => state)).toEqual(pressed === "nothing" ? ["shown"] : ["shown", "refused"]);
+  const lossy = (pause: () => Promise<unknown>) =>
+    r2FileStore(
+      {
+        head: async (key: string) => {
+          const file = await files.head(key);
+          return file && { size: file.size, httpEtag: file.etag };
+        },
+        put: async (key: string, bytes: Uint8Array) => {
+          await files.put(key, bytes);
+          throw new Error("Network connection lost.");
+        },
+        delete: (key: string) => files.delete(key),
+      } as unknown as R2Bucket,
+      {
+        wait: async () => {
+          await pause();
+        },
+      },
+    );
+  for (const kind of kinds)
+    for (const pressed of ["show", "nothing", "keep out"]) {
+      await edit()[kind](jpeg);
+      const old = (await up(kind))!;
+      const answers: unknown[] = [];
+      const store = lossy(async () => {
+        if (answers.length || pressed === "nothing") return;
+        const { id } = await check(kind);
+        answers.push(
+          pressed === "show"
+            ? await showHeld(id, press, store, clock)
+            : await refuseHeld(id, "other", press, store, clock),
+        );
+      });
+      const [told] = await Promise.allSettled([edit(holds, store)[kind](jpeg)]);
+      if (pressed === "show") {
+        const now = (await up(kind))!;
+        expect([answers, now === old, files.keys()], kind).toEqual([["done"], false, [now]]);
+        // The picture is up, so the uploader is told that it went well.
+        expect(told).toEqual({ status: "fulfilled", value: null });
+        expect(await serve(now, null)).toEqual([200, KEPT, null]);
+        expect((await rowsOf(kind)).map(({ key, state }) => [key, state])).toEqual([[now, "shown"]]);
+      } else {
+        expect(told).toMatchObject({ status: "rejected", reason: { message: "Network connection lost." } });
+        expect([answers, await up(kind), files.keys()], pressed).toEqual([
+          pressed === "nothing" ? [] : ["done"],
+          old,
+          [old],
+        ]);
+        expect((await rowsOf(kind)).map(({ state }) => state)).toEqual(
+          pressed === "nothing" ? ["shown"] : ["shown", "refused"],
+        );
+      }
+      await edit()[kind](null);
+      expect(files.keys(), pressed).toEqual([]);
     }
-    await edit()[kind](null);
-    expect(files.keys(), pressed).toEqual([]);
-  }
 });
 
 it("leaves no file behind when an upload is overtaken while it is being stored", async () => {
   for (const kind of kinds) {
     const overtaken: [string, (id: string) => Promise<unknown>][] = [
-      ["a newer upload that waits", () => edit(holds)[kind](jpeg)], ["a newer upload that shows", () => edit()[kind](jpeg)],
-      ["a removal", () => edit()[kind](null)], ["a refusal", id => refuseHeld(id, "other", press, files, clock)],
+      ["a newer upload that waits", () => edit(holds)[kind](jpeg)],
+      ["a newer upload that shows", () => edit()[kind](jpeg)],
+      ["a removal", () => edit()[kind](null)],
+      ["a refusal", id => refuseHeld(id, "other", press, files, clock)],
     ];
-    for (const [what, overtake] of overtaken) for (const pictures of [holds, createFakePictureChecker()]) {
-      const { row, finish, done } = await storing(kind, pictures);
-      await overtake(row.id);
-      const shown = await up(kind);
-      finish();
-      expect(await done, what).toBeNull();
-      expect(await up(kind), what).toBe(shown);
-      expect(files.keys(), what).not.toContain(row.key);
-      const left = await rowsOf(kind);
-      expect(left.map(({ id, state }) => [id === row.id, state]), what)
-        .toEqual(what === "a refusal" ? [[true, "refused"]] : what === "a removal" ? [] : [[false, what.endsWith("waits") ? "held" : "shown"]]);
-      await edit()[kind](null);
-      expect([await rowsOf(kind), files.keys()], what).toEqual([[], []]);
-    }
+    for (const [what, overtake] of overtaken)
+      for (const pictures of [holds, createFakePictureChecker()]) {
+        const { row, finish, done } = await storing(kind, pictures);
+        await overtake(row.id);
+        const shown = await up(kind);
+        finish();
+        expect(await done, what).toBeNull();
+        expect(await up(kind), what).toBe(shown);
+        expect(files.keys(), what).not.toContain(row.key);
+        const left = await rowsOf(kind);
+        expect(
+          left.map(({ id, state }) => [id === row.id, state]),
+          what,
+        ).toEqual(
+          what === "a refusal"
+            ? [[true, "refused"]]
+            : what === "a removal"
+              ? []
+              : [[false, what.endsWith("waits") ? "held" : "shown"]],
+        );
+        await edit()[kind](null);
+        expect([await rowsOf(kind), files.keys()], what).toEqual([[], []]);
+      }
   }
 });
 
@@ -676,16 +982,22 @@ it("keeps the row of a picture being stored until its own upload ends, however o
 
 it("lets the newer of two win, whichever is stored first", async () => {
   for (const kind of kinds) {
-    const older = await storing(kind, createFakePictureChecker()), newer = await storing(kind);
+    const older = await storing(kind, createFakePictureChecker()),
+      newer = await storing(kind);
     expect(newer.row.at.getTime()).toBeGreaterThan(older.row.at.getTime());
     newer.finish();
     await newer.done;
     older.finish();
     await older.done;
-    expect([await up(kind), files.keys(), (await rowsOf(kind)).map(row => row.id)]).toEqual([null, [newer.row.key], [newer.row.id]]);
+    expect([await up(kind), files.keys(), (await rowsOf(kind)).map(row => row.id)]).toEqual([
+      null,
+      [newer.row.key],
+      [newer.row.id],
+    ]);
     await edit()[kind](null);
   }
-  const older = await storing("photo"), newer = await storing("photo");
+  const older = await storing("photo"),
+    newer = await storing("photo");
   older.finish();
   await older.done;
   // The newer one isn't there yet, so the older one can still be let in.
@@ -700,21 +1012,37 @@ it("takes an older waiting picture away when a newer one is let in before its ch
   await edit(holds).photo(jpeg);
   let answer: (found: Finding) => void = () => {};
   let asked = () => {};
-  const asking = new Promise<void>(resolve => { asked = resolve; });
-  const slow = edit(checker(() => { asked(); return new Promise(resolve => { answer = resolve; }); })).photo(jpeg);
+  const asking = new Promise<void>(resolve => {
+    asked = resolve;
+  });
+  const slow = edit(
+    checker(() => {
+      asked();
+      return new Promise(resolve => {
+        answer = resolve;
+      });
+    }),
+  ).photo(jpeg);
   await asking;
   const [, newer] = await rowsOf("photo");
   expect(await showHeld(newer!.id, press, files, clock)).toBe("done");
   answer({ ...fine, verdict: "no" });
   expect(await slow).toBeNull();
-  expect([await up("photo"), files.keys(), (await rowsOf("photo")).map(({ id, state }) => [id, state])]).toEqual([newer!.key, [newer!.key], [[newer!.id, "shown"]]]);
+  expect([await up("photo"), files.keys(), (await rowsOf("photo")).map(({ id, state }) => [id, state])]).toEqual([
+    newer!.key,
+    [newer!.key],
+    [[newer!.id, "shown"]],
+  ]);
 });
 
 it("leaves a dead upload's row private, refusable, and gone from the page with the next upload", async () => {
   const at = new Date(clock.epochMs() - 1000);
   const dead = { ownerId: "member", kind: "photo" as const, state: "checking" as const, at };
   const { id } = await db.mediaCheck.create({ data: { ...dead, key: "photos/00000000000000aa.jpg" } });
-  expect([await showHeld(id, press, files, clock), await refuseHeld(id, "other", press, files, clock)]).toEqual(["no_file", "done"]);
+  expect([await showHeld(id, press, files, clock), await refuseHeld(id, "other", press, files, clock)]).toEqual([
+    "no_file",
+    "done",
+  ]);
   const stored = "photos/00000000000000bb.jpg";
   await db.mediaCheck.create({ data: { ...dead, key: stored } });
   await files.put(stored, jpeg.bytes);
@@ -731,7 +1059,15 @@ it("leaves no file and no row when the account is deleted while a picture is bei
   const later = new TestClock("2026-12-22T12:00:00Z");
   await requestDeletion({ prisma: db, clock: later }, "member");
   later.advance({ hours: 24 * 15 });
-  expect(await purgeDueAccounts({ prisma: db, clock: later, files, secret: "test-secret-that-is-long-enough", money: leavers(false, later, db) })).toBe(1);
+  expect(
+    await purgeDueAccounts({
+      prisma: db,
+      clock: later,
+      files,
+      secret: "test-secret-that-is-long-enough",
+      money: leavers(false, later, db),
+    }),
+  ).toBe(1);
   finish();
   expect(await done).toBeNull();
   expect([files.keys(), await db.mediaCheck.count()]).toEqual([[], 0]);
@@ -752,29 +1088,52 @@ it("lets an upload end while its account is being deleted, and neither waits for
     }
   };
   let release = () => {};
-  const released = new Promise<void>(resolve => { release = resolve; });
+  const released = new Promise<void>(resolve => {
+    release = resolve;
+  });
   // The deletion takes this row after the checks and before the page, so holding it stops the deletion between the two.
   const holding = await new Promise<{ ended: Promise<unknown> }>(held => {
-    const ended = db.$transaction(async tx => {
-      await tx.$queryRaw`SELECT "userId" FROM "FriendSettings" WHERE "userId" = 'member' FOR UPDATE`;
-      held({ ended });
-      await released;
-    }, { timeout: 30_000 });
+    const ended = db.$transaction(
+      async tx => {
+        await tx.$queryRaw`SELECT "userId" FROM "FriendSettings" WHERE "userId" = 'member' FOR UPDATE`;
+        held({ ended });
+        await released;
+      },
+      { timeout: 30_000 },
+    );
   });
-  const purge = purgeDueAccounts({ prisma: db, clock: later, files, secret: "test-secret-that-is-long-enough", money: leavers(false, later, db) });
+  const purge = purgeDueAccounts({
+    prisma: db,
+    clock: later,
+    files,
+    secret: "test-secret-that-is-long-enough",
+    money: leavers(false, later, db),
+  });
   await stuck(1);
   finish();
   await stuck(2);
   release();
   await holding.ended;
-  expect(await Promise.allSettled([purge, done])).toEqual([{ status: "fulfilled", value: 1 }, { status: "fulfilled", value: null }]);
+  expect(await Promise.allSettled([purge, done])).toEqual([
+    { status: "fulfilled", value: 1 },
+    { status: "fulfilled", value: null },
+  ]);
   expect([files.keys(), await db.mediaCheck.count(), await db.makerPage.count()]).toEqual([[], 0, 0]);
 });
 
 it("counts the page as done in Studio once a first photo is sent, and not when it was refused", async () => {
-  const done = async () => (await studio({ request: new Request("https://example.test/make"), url: new URL("https://example.test/make"),
-    setHeaders: () => {}, locals: { viewer: { userId: "member", handle: "member", name: "Member" },
-      root: { files, pictures: holds, links: fake, auth: { production: true } } } } as never) as { pageDone: boolean }).pageDone;
+  const done = async () =>
+    (
+      (await studio({
+        request: new Request("https://example.test/make"),
+        url: new URL("https://example.test/make"),
+        setHeaders: () => {},
+        locals: {
+          viewer: { userId: "member", handle: "member", name: "Member" },
+          root: { files, pictures: holds, links: fake, auth: { production: true } },
+        },
+      } as never)) as { pageDone: boolean }
+    ).pageDone;
   expect(await done()).toBe(false);
   await edit(holds).banner(jpeg);
   expect(await done()).toBe(false);

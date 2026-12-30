@@ -3,7 +3,9 @@ import { readFileSync } from "node:fs";
 import { storyHasSettled, storyPath, type StoryEntry } from "./support/story.ts";
 import { waitForState } from "../support/wait.ts";
 
-const { entries } = JSON.parse(readFileSync("storybook-static/index.json", "utf8")) as { entries: Record<string, StoryEntry> };
+const { entries } = JSON.parse(readFileSync("storybook-static/index.json", "utf8")) as {
+  entries: Record<string, StoryEntry>;
+};
 
 async function open(page: Page, name: string) {
   const story = Object.values(entries).find(entry => entry.name === name)!;
@@ -11,9 +13,18 @@ async function open(page: Page, name: string) {
   await storyHasSettled(page);
 }
 
-const sizes = [[360, 640], [820, 1180], [844, 390], [1440, 900], [360, 540], [844, 320]] as const;
+const sizes = [
+  [360, 640],
+  [820, 1180],
+  [844, 390],
+  [1440, 900],
+  [360, 540],
+  [844, 320],
+] as const;
 for (const [width, height] of sizes) {
-  test(`SendCard keeps the picked face and All friends clear of the actions at ${width}x${height}`, async ({ page }) => {
+  test(`SendCard keeps the picked face and All friends clear of the actions at ${width}x${height}`, async ({
+    page,
+  }) => {
     await page.setViewportSize({ width, height });
     for (const state of ["picked beyond five", "sent"]) {
       await open(page, "SendCard, " + state);
@@ -32,7 +43,11 @@ for (const [width, height] of sizes) {
 
 test("SendCard searches all friends, keeps a retry id and undoes only after confirmation", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 640 });
-  const friends = ["Ava", "Leo", "Mia", "Noah", "Zoe", "Sam"].map(name => ({ name, handle: name.toLowerCase(), photoKey: null }));
+  const friends = ["Ava", "Leo", "Mia", "Noah", "Zoe", "Sam"].map(name => ({
+    name,
+    handle: name.toLowerCase(),
+    photoKey: null,
+  }));
   const ids: string[] = [];
   await page.route("**/api/friends", route => route.fulfill({ json: { friends } }));
   await page.route("**/api/sends", route => {
@@ -75,8 +90,11 @@ test("SendCard searches all friends, keeps a retry id and undoes only after conf
 test("SendCard retries loading and queues a send until the connection returns", async ({ page, context }) => {
   let loads = 0;
   let sends = 0;
-  await page.route("**/api/friends", route => ++loads === 1 ? route.fulfill({ status: 503 }) :
-    route.fulfill({ json: { friends: [{ handle: "ava", name: "Ava", photoKey: null }] } }));
+  await page.route("**/api/friends", route =>
+    ++loads === 1
+      ? route.fulfill({ status: 503 })
+      : route.fulfill({ json: { friends: [{ handle: "ava", name: "Ava", photoKey: null }] } }),
+  );
   await page.route("**/api/sends", route => {
     sends++;
     return route.fulfill({ json: { sent: 1 } });

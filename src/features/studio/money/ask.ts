@@ -11,7 +11,9 @@ export interface Said {
   /** The form to open. */
   url?: string;
   /** The bank or the wallet that was saved, or that wasn't, and the first payday that uses it. */
-  kind?: "bank" | "usdc"; last4?: string; way?: string;
+  kind?: "bank" | "usdc";
+  last4?: string;
+  way?: string;
   /** That payday, or the day someone can be asked for shares again. */
   from?: string;
   /** The Studio inbox says it too. */
@@ -25,7 +27,14 @@ export interface Said {
 }
 
 /** What someone asks about: a line of a statement, or money that is held, which counts to its month's statement. */
-export interface About { earnedMonth?: string; statement: string; line: string; /** It in words. */ title: string; /** What the line says it is. */ amount?: string; held?: boolean }
+export interface About {
+  earnedMonth?: string;
+  statement: string;
+  line: string;
+  /** It in words. */ title: string;
+  /** What the line says it is. */ amount?: string;
+  held?: boolean;
+}
 
 /** Money, where these pages go back to for whoever it opens for. */
 export const HOME = "/studio/money";
@@ -35,7 +44,11 @@ export const signInTo = (path: string) => "/sign-in?next=" + encodeURIComponent(
 export async function ask(method: "POST" | "PUT", path: string, body: object): Promise<Said> {
   let response: Response;
   try {
-    response = await fetch("/api/money/" + path, { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    response = await fetch("/api/money/" + path, {
+      method,
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
   } catch {
     return { outcome: "offline" };
   }
@@ -45,7 +58,8 @@ export async function ask(method: "POST" | "PUT", path: string, body: object): P
     return new Promise(() => {});
   }
   if (response.status === 429) return { outcome: "many" };
-  if (!response.ok) return { outcome: response.status === 401 ? "gone" : response.status === 404 ? "missing" : "failed" };
+  if (!response.ok)
+    return { outcome: response.status === 401 ? "gone" : response.status === 404 ? "missing" : "failed" };
   return response.json().catch(() => ({ outcome: "failed" }));
 }
 
@@ -55,19 +69,37 @@ export const reasonOf = ({ outcome }: Said, w: MoneyPageWords) =>
 
 /** A payday is a day already, so no time zone may move it: "January 15". */
 export const payday = (day: string, language: string) =>
-  new Intl.DateTimeFormat(localeOf({ language, country: "US" }), { month: "long", day: "numeric", timeZone: "UTC" }).format(new Date(day));
+  new Intl.DateTimeFormat(localeOf({ language, country: "US" }), {
+    month: "long",
+    day: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(day));
 
 export type Standing = Pick<PayPage, "state" | "check" | "tax">;
 /** What still stands in the way of a pay, once there is a bank or a wallet for it. */
-export function inTheWay({ state, check, tax }: Standing, { pay }: MoneyPageWords, first = false): { title: string; line: string; go?: string } | null {
+export function inTheWay(
+  { state, check, tax }: Standing,
+  { pay }: MoneyPageWords,
+  first = false,
+): { title: string; line: string; go?: string } | null {
   const { confirm, checking, "check-no": no } = pay;
   switch (state) {
-    case "under-18": return pay["under-18"];
-    case "confirm": return { title: confirm.title, line: first ? confirm.firstLine : confirm.line };
-    case "checking": return checking;
+    case "under-18":
+      return pay["under-18"];
+    case "confirm":
+      return { title: confirm.title, line: first ? confirm.firstLine : confirm.line };
+    case "checking":
+      return checking;
     // Nobody said no to someone who was never checked.
-    case "check-no": return check === "none" ? { title: no.first, line: no.firstLine, go: no.firstGo } : { title: no.title, line: no.line, go: no.go };
-    case "tax": return tax === "fix" ? { title: pay.tax.fix, line: pay.tax.fixLine, go: pay.tax.fixGo } : { title: pay.tax.title, line: pay.tax.line, go: pay.tax.go };
-    default: return null;
+    case "check-no":
+      return check === "none"
+        ? { title: no.first, line: no.firstLine, go: no.firstGo }
+        : { title: no.title, line: no.line, go: no.go };
+    case "tax":
+      return tax === "fix"
+        ? { title: pay.tax.fix, line: pay.tax.fixLine, go: pay.tax.fixGo }
+        : { title: pay.tax.title, line: pay.tax.line, go: pay.tax.go };
+    default:
+      return null;
   }
 }

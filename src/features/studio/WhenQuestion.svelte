@@ -21,7 +21,7 @@
   const savedMinute = at.slice(3);
   let minute = $state(savedMinute);
   let half = $state<"am" | "pm">(Number(at.slice(0, 2)) >= 12 ? "pm" : "am");
-  const custom = $derived(String(Number(hour) % 12 + (half === "pm" ? 12 : 0)).padStart(2, "0") + ":" + minute);
+  const custom = $derived(String((Number(hour) % 12) + (half === "pm" ? 12 : 0)).padStart(2, "0") + ":" + minute);
   $effect(() => {
     release = mode === "now" ? null : (day ?? "") + "T" + (time === "custom" ? custom : time);
   });
@@ -29,7 +29,7 @@
 
 <div class="group">
   {#each [{ value: "now", title: q.now, line: w.after }, { value: "day", title: w.day, line: w.wish }] as option (option.value)}
-    <Button variant="quiet" aria-pressed={mode === option.value} onclick={() => mode = option.value}>
+    <Button variant="quiet" aria-pressed={mode === option.value} onclick={() => (mode = option.value)}>
       <span>{option.title}<small>{option.line}</small></span>
     </Button>
   {/each}
@@ -38,13 +38,39 @@
   <Calendar label={w.day} bind:shown bind:from={day} first={today} />
   <div class="group">
     <h2>{w.time} ({q.central})</h2>
-    <Chips label={w.time} chips={times.map((value, i) => ({ value, label: q.times[i]! }))} value={[time]} onpick={id => time = id} />
-    {#if time === "custom"}<TimePicker label={w.time} {savedMinute} bind:hour bind:minute bind:half zone={q.central} />{/if}
+    <Chips
+      label={w.time}
+      chips={times.map((value, i) => ({ value, label: q.times[i]! }))}
+      value={[time]}
+      onpick={id => (time = id)}
+    />
+    {#if time === "custom"}<TimePicker
+        label={w.time}
+        {savedMinute}
+        bind:hour
+        bind:minute
+        bind:half
+        zone={q.central}
+      />{/if}
   </div>
 {/if}
 
 <style>
-  .group :global(button[aria-pressed]) { justify-content: start; padding: var(--space-3) var(--space-4); text-align: left; }
-  .group :global(button[aria-pressed="true"]) { background: var(--felt-deep); color: var(--pay-light); box-shadow: inset 0 0 0 var(--line) var(--pay-light); }
-  small { display: block; margin-top: var(--space-1); color: var(--sage); font-size: var(--text-sm); font-weight: var(--weight-text); }
+  .group :global(button[aria-pressed]) {
+    justify-content: start;
+    padding: var(--space-3) var(--space-4);
+    text-align: left;
+  }
+  .group :global(button[aria-pressed="true"]) {
+    background: var(--felt-deep);
+    color: var(--pay-light);
+    box-shadow: inset 0 0 0 var(--line) var(--pay-light);
+  }
+  small {
+    display: block;
+    margin-top: var(--space-1);
+    color: var(--sage);
+    font-size: var(--text-sm);
+    font-weight: var(--weight-text);
+  }
 </style>

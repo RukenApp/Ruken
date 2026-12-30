@@ -1,6 +1,10 @@
 import { expect, it } from "bun:test";
 import { readFileSync } from "node:fs";
-import { createFakePictureChecker, createOffPictureChecker, type PictureChecker } from "../../../src/lib/server/picture-check.ts";
+import {
+  createFakePictureChecker,
+  createOffPictureChecker,
+  type PictureChecker,
+} from "../../../src/lib/server/picture-check.ts";
 
 const check = (checker: PictureChecker, path: string, kind: "photo" | "banner" = "photo") =>
   checker.check({ bytes: new Uint8Array(readFileSync(path)), contentType: "image/png", kind });
@@ -29,13 +33,20 @@ it("the fake passes everything but the seeded test pictures", async () => {
     expect(await check(fake, unsure, kind)).toMatchObject({ verdict: "unsure" });
     for (const path of ordinary) expect(await check(fake, path, kind)).toMatchObject({ verdict: "fine" });
   }
-  expect(await fake.check({ bytes: new Uint8Array(), contentType: "image/png", kind: "photo" })).toMatchObject({ verdict: "fine" });
+  expect(await fake.check({ bytes: new Uint8Array(), contentType: "image/png", kind: "photo" })).toMatchObject({
+    verdict: "fine",
+  });
 });
 
 it("the fake reads only the picture's own bytes from a larger buffer", async () => {
   const bytes = readFileSync(refused);
   const larger = new Uint8Array(bytes.length + 8);
   larger.set(bytes, 4);
-  expect(await createFakePictureChecker().check({ bytes: larger.subarray(4, 4 + bytes.length), contentType: "image/png", kind: "photo" }))
-    .toMatchObject({ verdict: "no" });
+  expect(
+    await createFakePictureChecker().check({
+      bytes: larger.subarray(4, 4 + bytes.length),
+      contentType: "image/png",
+      kind: "photo",
+    }),
+  ).toMatchObject({ verdict: "no" });
 });

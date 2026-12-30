@@ -12,7 +12,13 @@ import { seenPosts } from "./store/posts.ts";
  * and says who plays what. It counts only when they can see the post as anyone can. The play page doesn't wait for it, so it can't stop or
  * slow a play. Whether they shared the studio's money is asked at the final, by money. Unit C4.
  */
-export async function broughtBy(root: Pick<AppRoot, "auth">, { userId, ageBand, isStaff }: Pick<Viewer, "userId" | "ageBand" | "isStaff">, postId: string, session: string, clock = systemClock): Promise<void> {
+export async function broughtBy(
+  root: Pick<AppRoot, "auth">,
+  { userId, ageBand, isStaff }: Pick<Viewer, "userId" | "ageBand" | "isStaff">,
+  postId: string,
+  session: string,
+  clock = systemClock,
+): Promise<void> {
   if (!gate(root, "brings", undefined, SINCE, clock) || isStaff || !POST_ID.test(postId)) return;
   const seen = (await seenPosts(root, { userId, ageBand, apart: await apartOf(userId) }, [postId], clock)).get(postId);
   // Its creator sees it as its creator.

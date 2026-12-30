@@ -4,9 +4,13 @@ import { openApp } from "../support/phone.ts";
 import { words as computers } from "../../src/lib/words/computers/en.ts";
 import { words } from "../../src/lib/words/en.ts";
 
-test("Where you're signed in manages browser sessions and CLI computers approved through /me/link", async ({ page, request }, info) => {
+test("Where you're signed in manages browser sessions and CLI computers approved through /me/link", async ({
+  page,
+  request,
+}, info) => {
   const { db, id, sessionId, button, another, finish } = await settingsFixture(page, info, "617");
-  const w = words.settings, link = computers;
+  const w = words.settings,
+    link = computers;
   try {
     const other = await another("iPhone");
     await another("iPad");
@@ -57,5 +61,7 @@ test("Where you're signed in manages browser sessions and CLI computers approved
     await button(w.signOut).click();
     await expect(page).toHaveURL("/feed");
     expect(await db.session.count({ where: { userId: id } })).toBe(0);
-  } finally { await finish(); }
+  } finally {
+    await finish();
+  }
 });

@@ -83,7 +83,8 @@
     const row = dialog?.querySelector(":scope .actions");
     if (!dialog || !row || row.contains(control) || control === body || !body?.contains(control)) return;
     const box = control.getBoundingClientRect();
-    const under = row.getBoundingClientRect(), actionsTop = under.top;
+    const under = row.getBoundingClientRect(),
+      actionsTop = under.top;
     if (body.scrollHeight > body.clientHeight && /auto|scroll/.test(getComputedStyle(body).overflowY)) {
       const view = body.getBoundingClientRect();
       // A row standing beside the list hides none of it.
@@ -99,7 +100,7 @@
 
   const machine = card.create();
   let now = $state<CardState>(machine.state);
-  machine.subscribe((next) => (now = next));
+  machine.subscribe(next => (now = next));
   let dialog: HTMLDialogElement | undefined = $state();
   let opener: Element | null, holder: Element | null;
 
@@ -122,11 +123,12 @@
     go("gone");
     open = false;
     onclose?.();
-    if (away) void tick().then(() => {
-      // Where the browser found nothing to give it to, it can still be on what was pressed in here, which is hidden now.
-      const left = document.activeElement;
-      if (left === document.body || dialog?.contains(left)) giveFocus(opener as HTMLElement, { preventScroll: true });
-    });
+    if (away)
+      void tick().then(() => {
+        // Where the browser found nothing to give it to, it can still be on what was pressed in here, which is hidden now.
+        const left = document.activeElement;
+        if (left === document.body || dialog?.contains(left)) giveFocus(opener as HTMLElement, { preventScroll: true });
+      });
   }
 
   /** What had the focus goes with the question, so the card takes it. */
@@ -192,7 +194,9 @@
     if (!scrolls || !box) return;
     // While saving, controls inside an inert group cannot take focus to scroll the card.
     const look = () => {
-      reads = box.scrollHeight > box.clientHeight + 1 && [...box.querySelectorAll(CONTROLS)].every(one => one.matches("textarea, :disabled") || one.closest("[inert]"));
+      reads =
+        box.scrollHeight > box.clientHeight + 1 &&
+        [...box.querySelectorAll(CONTROLS)].every(one => one.matches("textarea, :disabled") || one.closest("[inert]"));
     };
     const sizes = new ResizeObserver(look);
     const watch = () => {
@@ -221,7 +225,7 @@
   // While typing, the card shows only the part that holds the field (and its action row), so both fit above the keys.
   $effect(() => {
     if (!typing || !body) return;
-    const part = [...body.children].find((child) => typedField !== null && child.contains(typedField));
+    const part = [...body.children].find(child => typedField !== null && child.contains(typedField));
     part?.setAttribute("data-typing-field", "");
     return () => part?.removeAttribute("data-typing-field");
   });
@@ -253,7 +257,7 @@
   style:--keyboard-up={typing ? `${keysUp / 16}rem` : undefined}
   onpointerdown={startPress}
   onmousedown={startPress}
-  onfocusin={(event) => {
+  onfocusin={event => {
     // WebKit drops the focus a moment after the card opens when nothing has measured the layout since it moved.
     dialog?.getBoundingClientRect();
     typingInside = (event.target as Element).matches("input, textarea");
@@ -263,18 +267,22 @@
   onfocusout={() => (typingInside = false)}
   aria-label={now === "asking" ? words.card.leaveTitle : title}
   data-state={now}
-  oncancel={(event) => {
+  oncancel={event => {
     event.preventDefault();
     if (now === "asking") stay();
     else askToClose();
   }}
-  onclick={(event) => {
+  onclick={event => {
     // The dim is the dialog's backdrop, so a press on it reaches the dialog itself; so does one on the card's own
     // padding. Only a press outside the card's box closes it.
     // The second click of a double one began on what opened the card, and lands on the dim while the card still rises.
     if (event.target !== dialog || dialog === undefined || event.detail > 1) return;
     const box = dialog.getBoundingClientRect();
-    const inside = event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom;
+    const inside =
+      event.clientX >= box.left &&
+      event.clientX <= box.right &&
+      event.clientY >= box.top &&
+      event.clientY <= box.bottom;
     if (!inside) askToClose();
   }}
 >
@@ -299,92 +307,301 @@
       </div>
       <!-- Only long text that nothing else could scroll takes the focus. While a busy card shuts its controls away, Chromium would stop here too. -->
       <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-      <div class="body" class:scrolls data-card-body bind:this={body} tabindex={reads ? 0 : busy ? -1 : undefined} role={reads ? "region" : undefined} aria-label={reads ? title : undefined} class:middle={look === "done" || look === "confirm"}>
+      <div
+        class="body"
+        class:scrolls
+        data-card-body
+        bind:this={body}
+        tabindex={reads ? 0 : busy ? -1 : undefined}
+        role={reads ? "region" : undefined}
+        aria-label={reads ? title : undefined}
+        class:middle={look === "done" || look === "confirm"}
+      >
         {#if look === "done"}<span class="big"><Icon name="check" size="big" /></span>{/if}
         {#if look === "done" || look === "confirm"}<h2>{title}</h2>{/if}
         {#if children}{@render children()}{/if}
       </div>
       {#if actions}
         <!-- While typing, the keys bring their own hint row; the card's would only take the field's room. -->
-        <div class="actions">{@render actions()}{#if !typing}<HintRow />{/if}</div>
+        <div class="actions">
+          {@render actions()}{#if !typing}<HintRow />{/if}
+        </div>
       {/if}
     {/if}
   </FocusRing>
 </dialog>
 
 <style>
-  .card { position: fixed; inset: auto 0 0 0; z-index: var(--layer-card); display: none; flex-direction: column; gap: var(--space-3); width: 100%; max-width: 100%; max-height: min(94vh, 100vh - var(--window-top)); margin: 0; padding: var(--space-4) var(--space-6) var(--space-6); overflow: auto; border: 0; border-radius: var(--radius-card-phone); border-bottom-left-radius: var(--radius-none); border-bottom-right-radius: var(--radius-none); background: var(--felt); color: var(--chalk); box-shadow: var(--card-shadow); animation: rise var(--move-card) var(--move-ease); }
-  .card[open] { display: flex; }
-  .card:focus, .card:focus-visible { outline: none; }
-  .card::backdrop { background: var(--dim); }
-  .card::before { content: ""; align-self: center; flex: none; width: var(--grab-width); height: var(--grab-height); border-radius: var(--grab-height); background: var(--grab); }
-  .glass { background: var(--glass-heavy); }
-  .top { display: flex; flex: none; align-items: center; gap: var(--space-2); min-height: var(--target); }
-  .title { overflow-wrap: anywhere; flex: 1; min-width: 0; margin: 0; font: var(--weight-text) var(--title-md) / var(--line-tight) var(--font-display); }
-  .body { display: flex; flex-direction: column; gap: var(--space-3); }
-  .scrolls { min-height: 0; overflow: auto; scroll-padding-block: var(--space-2); padding: var(--space-2); margin: calc(-1 * var(--space-2)); }
-  .body :global(p:where(:not([data-state="wrong"]))) { margin: 0; font: var(--weight-text) var(--text-md) / var(--line-text) var(--font-text); color: var(--sage); }
-  .middle { align-items: center; text-align: center; }
-  .middle h2 { max-width: 100%; overflow-wrap: anywhere; margin: 0; font: var(--weight-text) var(--title-md) / var(--line-tight) var(--font-display); }
-  .big { display: grid; place-items: center; width: var(--done-mark); height: var(--done-mark); border-radius: var(--radius-round); background: var(--felt-raised); color: var(--pay-light); }
-  .big :global(.icon) { width: var(--done-icon); height: var(--done-icon); }
-  .actions { position: sticky; bottom: calc(var(--space-6) * -1); display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-2) 0 var(--space-6); margin-bottom: calc(var(--space-6) * -1); }
+  .card {
+    position: fixed;
+    inset: auto 0 0 0;
+    z-index: var(--layer-card);
+    display: none;
+    flex-direction: column;
+    gap: var(--space-3);
+    width: 100%;
+    max-width: 100%;
+    max-height: min(94vh, 100vh - var(--window-top));
+    margin: 0;
+    padding: var(--space-4) var(--space-6) var(--space-6);
+    overflow: auto;
+    border: 0;
+    border-radius: var(--radius-card-phone);
+    border-bottom-left-radius: var(--radius-none);
+    border-bottom-right-radius: var(--radius-none);
+    background: var(--felt);
+    color: var(--chalk);
+    box-shadow: var(--card-shadow);
+    animation: rise var(--move-card) var(--move-ease);
+  }
+  .card[open] {
+    display: flex;
+  }
+  .card:focus,
+  .card:focus-visible {
+    outline: none;
+  }
+  .card::backdrop {
+    background: var(--dim);
+    animation: rk-appear var(--move-card);
+  }
+  .card::before {
+    content: "";
+    align-self: center;
+    flex: none;
+    width: var(--grab-width);
+    height: var(--grab-height);
+    border-radius: var(--grab-height);
+    background: var(--grab);
+  }
+  .glass {
+    background: var(--glass-heavy);
+  }
+  .top {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: var(--target);
+  }
+  .title {
+    overflow-wrap: anywhere;
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    font: var(--weight-text) var(--title-md) / var(--line-tight) var(--font-display);
+  }
+  .body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+  .scrolls {
+    min-height: 0;
+    overflow: auto;
+    scroll-padding-block: var(--space-2);
+    padding: var(--space-2);
+    margin: calc(-1 * var(--space-2));
+  }
+  .body :global(p:where(:not([data-state="wrong"]))) {
+    margin: 0;
+    font: var(--weight-text) var(--text-md) / var(--line-text) var(--font-text);
+    color: var(--sage);
+  }
+  .middle {
+    align-items: center;
+    text-align: center;
+  }
+  .middle h2 {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    margin: 0;
+    font: var(--weight-text) var(--title-md) / var(--line-tight) var(--font-display);
+  }
+  .big {
+    display: grid;
+    place-items: center;
+    width: var(--done-mark);
+    height: var(--done-mark);
+    border-radius: var(--radius-round);
+    background: var(--felt-raised);
+    color: var(--pay-light);
+    animation: rk-pop var(--move-spring) var(--move-spring-ease);
+  }
+  .big :global(.icon) {
+    width: var(--done-icon);
+    height: var(--done-icon);
+  }
+  .actions {
+    position: sticky;
+    bottom: calc(var(--space-6) * -1);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: var(--space-2) 0 var(--space-6);
+    margin-bottom: calc(var(--space-6) * -1);
+  }
   /* A name with no spaces in it can be longer than the button that says it. */
-  .actions :global(button) { overflow-wrap: anywhere; }
+  .actions :global(button) {
+    overflow-wrap: anywhere;
+  }
   /* A solid card's row hides what scrolls under it; a glass card is one glass surface, so its row adds none. */
-  .card:not(.glass) .actions { background: var(--felt); }
-  .glass .actions { box-shadow: none; }
+  .card:not(.glass) .actions {
+    background: var(--felt);
+  }
+  .glass .actions {
+    box-shadow: none;
+  }
   @media not ((max-width: 37.5rem) and (orientation: portrait)) {
-    .card { inset: calc(50% + var(--window-top) / 2) auto auto 50%; transform: translate(-50%, -50%); width: min(var(--card-width-tablet), 100% - var(--space-6)); max-height: calc(100vh - var(--space-6) - var(--window-top)); border-radius: var(--radius-card); padding: var(--space-6) var(--space-7); animation-name: appear; }
-    .card::before { display: none; }
+    .card {
+      inset: calc(50% + var(--window-top) / 2) auto auto 50%;
+      transform: translate(-50%, -50%);
+      width: min(var(--card-width-tablet), 100% - var(--space-6));
+      max-height: calc(100vh - var(--space-6) - var(--window-top));
+      border-radius: var(--radius-card);
+      padding: var(--space-6) var(--space-7);
+      animation-name: appear;
+    }
+    .card::before {
+      display: none;
+    }
   }
   @media (max-width: 37.5rem) and (orientation: portrait) {
     /* One row, as drawn: the globe alone stays on the left (owner, 2026-12-05), and the title takes the rest. */
-    .solid .top { --target: var(--target-small); }
-    .solid .top > :global(.lang) { min-width: var(--target); padding: 0; border-radius: var(--radius-round); }
-    .solid .top > :global(.lang .word) { display: none; }
-    .solid .title { text-wrap: balance; }
-    .card { padding: var(--space-3) var(--space-5) var(--space-5); }
-    .actions { bottom: calc(var(--space-5) * -1); padding-bottom: var(--space-5); margin-bottom: calc(var(--space-5) * -1); }
-    .title, .middle h2 { font-size: var(--text-xl); }
+    .solid .top {
+      --target: var(--target-small);
+    }
+    .solid .top > :global(.lang) {
+      min-width: var(--target);
+      padding: 0;
+      border-radius: var(--radius-round);
+    }
+    .solid .top > :global(.lang .word) {
+      display: none;
+    }
+    .solid .title {
+      text-wrap: balance;
+    }
+    .card {
+      padding: var(--space-3) var(--space-5) var(--space-5);
+    }
+    .actions {
+      bottom: calc(var(--space-5) * -1);
+      padding-bottom: var(--space-5);
+      margin-bottom: calc(var(--space-5) * -1);
+    }
+    .title,
+    .middle h2 {
+      font-size: var(--text-xl);
+    }
   }
   /* The narrowest phones, where the longest word of a title still has to fit between the buttons. */
   @media (max-width: 25rem) and (orientation: portrait) {
-    .solid .top { gap: var(--space-1); }
-    .solid .title { font-size: var(--title-sm); }
+    .solid .top {
+      gap: var(--space-1);
+    }
+    .solid .title {
+      font-size: var(--title-sm);
+    }
   }
   @media (max-height: 31.25rem) and (orientation: landscape) {
-    .card { width: min(var(--card-width-sideways), 100% - var(--space-5)); padding: var(--space-3) var(--space-5) var(--space-4); gap: var(--space-2); }
-    .actions { bottom: calc(var(--space-4) * -1); padding-bottom: var(--space-4); margin-bottom: calc(var(--space-4) * -1); }
-    .title, .middle h2 { font-size: var(--title-sm); }
-    .big { width: var(--target); height: var(--target); }
+    .card {
+      width: min(var(--card-width-sideways), 100% - var(--space-5));
+      padding: var(--space-3) var(--space-5) var(--space-4);
+      gap: var(--space-2);
+    }
+    .actions {
+      bottom: calc(var(--space-4) * -1);
+      padding-bottom: var(--space-4);
+      margin-bottom: calc(var(--space-4) * -1);
+    }
+    .title,
+    .middle h2 {
+      font-size: var(--title-sm);
+    }
+    .big {
+      width: var(--target);
+      height: var(--target);
+    }
   }
   /* A wide picture and its row side by side, so the picture keeps its drawn size on a short screen. */
   @media (max-height: 31.25rem) and (orientation: landscape) {
-    .card.beside:not(.typing) { grid-template-columns: minmax(0, 1fr) var(--card-beside-actions); grid-template-areas: "top top" "body actions"; column-gap: var(--space-4); }
-    .card.beside[open]:not(.typing) { display: grid; }
-    .beside .top { grid-area: top; }
-    .beside .body { grid-area: body; justify-content: center; }
+    .card.beside:not(.typing) {
+      grid-template-columns: minmax(0, 1fr) var(--card-beside-actions);
+      grid-template-areas: "top top" "body actions";
+      column-gap: var(--space-4);
+    }
+    .card.beside[open]:not(.typing) {
+      display: grid;
+    }
+    .beside .top {
+      grid-area: top;
+    }
+    .beside .body {
+      grid-area: body;
+      justify-content: center;
+    }
     /* What scrolls takes the room under the top row, from its first line. */
-    .card.beside:not(.typing):has(.scrolls) { grid-template-rows: auto minmax(0, 1fr); }
-    .beside .scrolls { justify-content: start; }
+    .card.beside:not(.typing):has(.scrolls) {
+      grid-template-rows: auto minmax(0, 1fr);
+    }
+    .beside .scrolls {
+      justify-content: start;
+    }
     /* Taller than its room, as a long name can make it, it starts under Close. */
-    .beside .actions { grid-area: actions; position: static; align-self: safe center; margin: 0; padding: 0; }
-    .beside .actions :global(button) { padding: var(--space-2) var(--space-3); }
+    .beside .actions {
+      grid-area: actions;
+      position: static;
+      align-self: safe center;
+      margin: 0;
+      padding: 0;
+    }
+    .beside .actions :global(button) {
+      padding: var(--space-2) var(--space-3);
+    }
   }
   /* The typing shape comes last, so it wins over each layout's place: at every size the card sits in the part of the
      screen the keyboard leaves, with only its field and button (game.html body.typing .rpanel). Dropping the animation
      itself would play it again as the keys go, and a press would miss the moving button. */
-  .card.typing { top: auto; bottom: var(--keyboard-up); max-height: calc(100dvh - var(--keyboard-up) - var(--window-top)); animation-duration: 0s; }
-  .typing .top { display: none; }
-  .typing .body:has(> :global([data-typing-field])) > :global(:not([data-typing-field])) { display: none; }
-  @media not ((max-width: 37.5rem) and (orientation: portrait)) {
-    .card.typing { bottom: calc(var(--keyboard-up) + var(--space-2)); transform: translateX(-50%); max-height: calc(100dvh - var(--keyboard-up) - var(--space-3) - var(--window-top)); }
+  .card.typing {
+    top: auto;
+    bottom: var(--keyboard-up);
+    max-height: calc(100dvh - var(--keyboard-up) - var(--window-top));
+    animation-duration: 0s;
   }
-  @media (prefers-reduced-motion: reduce) { .card { animation-duration: 0s; } }
-  @keyframes rise { from { translate: 0 100%; } }
-  @keyframes appear { from { opacity: 0; } }
+  .typing .top {
+    display: none;
+  }
+  .typing .body:has(> :global([data-typing-field])) > :global(:not([data-typing-field])) {
+    display: none;
+  }
+  @media not ((max-width: 37.5rem) and (orientation: portrait)) {
+    .card.typing {
+      bottom: calc(var(--keyboard-up) + var(--space-2));
+      transform: translateX(-50%);
+      max-height: calc(100dvh - var(--keyboard-up) - var(--space-3) - var(--window-top));
+    }
+  }
+  @keyframes rise {
+    from {
+      translate: 0 100%;
+    }
+  }
+  @keyframes appear {
+    from {
+      opacity: 0;
+    }
+  }
   @media (orientation: portrait) {
-    :global([data-feed]) .card {inset:auto 0 0;margin:auto;width:min(100%,var(--card-width-tablet));transform:none;animation-name:rise;border-radius:var(--radius-card-phone);border-bottom-left-radius:var(--radius-none);border-bottom-right-radius:var(--radius-none)}
+    :global([data-feed]) .card {
+      inset: auto 0 0;
+      margin: auto;
+      width: min(100%, var(--card-width-tablet));
+      transform: none;
+      animation-name: rise;
+      border-radius: var(--radius-card-phone);
+      border-bottom-left-radius: var(--radius-none);
+      border-bottom-right-radius: var(--radius-none);
+    }
   }
 </style>

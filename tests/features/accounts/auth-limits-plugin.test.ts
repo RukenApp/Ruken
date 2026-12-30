@@ -49,9 +49,7 @@ function fakeLimiter(clock: TestClock): RateLimiter & { hits: Hit[] } {
           ? { count: 1, startedAt: now }
           : { count: current.count + 1, startedAt: current.startedAt };
       windows.set(key, window);
-      return Promise.resolve(
-        window.count <= rule.max ? { allowed: true } : { allowed: false, retryAfterSeconds: 1 },
-      );
+      return Promise.resolve(window.count <= rule.max ? { allowed: true } : { allowed: false, retryAfterSeconds: 1 });
     },
     count(key, rule): Promise<number> {
       const current = windows.get(key);
@@ -65,7 +63,12 @@ function fakeLimiter(clock: TestClock): RateLimiter & { hits: Hit[] } {
 function setup() {
   const clock = new TestClock("2026-11-05T15:00:00Z");
   const limiter = fakeLimiter(clock);
-  const plugin = authLimitsPlugin({ limiter, secret: SECRET, clientIpHeader: IP_HEADER, signedInHeader: SIGNED_IN_HEADER });
+  const plugin = authLimitsPlugin({
+    limiter,
+    secret: SECRET,
+    clientIpHeader: IP_HEADER,
+    signedInHeader: SIGNED_IN_HEADER,
+  });
   const [hook, pausedHook] = plugin.hooks?.before ?? [];
   const afterHook = plugin.hooks?.after?.[0];
   if (hook === undefined || pausedHook === undefined || afterHook === undefined)
@@ -186,8 +189,7 @@ describe("password sign-in: 5 a minute per client address and number", () => {
 
   it("does not stop the same number from another client address", async () => {
     const { hook } = setup();
-    for (let attempt = 1; attempt <= 6; attempt += 1)
-      await send(hook, SIGN_IN, { phoneNumber: NUMBER }, "203.0.113.5");
+    for (let attempt = 1; attempt <= 6; attempt += 1) await send(hook, SIGN_IN, { phoneNumber: NUMBER }, "203.0.113.5");
     expect((await send(hook, SIGN_IN, { phoneNumber: NUMBER }, "203.0.113.5"))?.statusCode).toBe(429);
     expect(await send(hook, SIGN_IN, { phoneNumber: NUMBER }, "198.51.100.7")).toBeUndefined();
   });
@@ -199,7 +201,7 @@ describe("password sign-in: 5 a minute per client address and number", () => {
   });
 });
 
-describe.each([SEND, RESET])("asking for a code at %s", (path) => {
+describe.each([SEND, RESET])("asking for a code at %s", path => {
   const key = (rest: string): string => `api:auth:${path}:${rest}`;
   const numberKey = hashNumber(NUMBER, SECRET);
 
@@ -231,7 +233,8 @@ describe.each([SEND, RESET])("asking for a code at %s", (path) => {
       expect(await send(hook, path, { phoneNumber: NUMBER }, "203.0.113.5", true)).toBeUndefined();
       expect((await send(hook, path, { phoneNumber: NUMBER }, "192.0.2.9", true))?.body?.code).toBe(CODE_TOO_SOON);
       // A stranger hears the same for a number that nobody has.
-      for (const phoneNumber of [NUMBER, OTHER_NUMBER]) expect(await send(hook, path, { phoneNumber }, "198.51.100.7")).toBeUndefined();
+      for (const phoneNumber of [NUMBER, OTHER_NUMBER])
+        expect(await send(hook, path, { phoneNumber }, "198.51.100.7")).toBeUndefined();
       clock.advance(31_000);
     }
     expect((await send(hook, path, { phoneNumber: NUMBER }, "203.0.113.5", true))?.body?.code).toBe(RATE_LIMITED);
@@ -305,8 +308,12 @@ describe("the keys", () => {
   it("depend on the server secret", async () => {
     const clock = new TestClock("2026-11-05T15:00:00Z");
     const limiter = fakeLimiter(clock);
-    const other = authLimitsPlugin({ limiter, secret: `${SECRET}-other`, clientIpHeader: IP_HEADER, signedInHeader: SIGNED_IN_HEADER }).hooks
-      ?.before?.[0];
+    const other = authLimitsPlugin({
+      limiter,
+      secret: `${SECRET}-other`,
+      clientIpHeader: IP_HEADER,
+      signedInHeader: SIGNED_IN_HEADER,
+    }).hooks?.before?.[0];
     const { hook, limiter: first } = setup();
     if (other === undefined) throw new Error("no hook");
     await send(hook, SIGN_IN, { phoneNumber: NUMBER });
@@ -340,8 +347,7 @@ describe("the keys", () => {
 
 describe("wrong codes: ten in an hour pause codes for the number", () => {
   const wrong = () => new APIError("BAD_REQUEST", { message: "Invalid OTP", code: "INVALID_OTP" });
-  const tooMany = () =>
-    new APIError("FORBIDDEN", { message: "Too many attempts", code: "TOO_MANY_ATTEMPTS" });
+  const tooMany = () => new APIError("FORBIDDEN", { message: "Too many attempts", code: "TOO_MANY_ATTEMPTS" });
 
   it("is ten in an hour", () => {
     expect(WRONG_CODES).toEqual({ max: 10, windowMs: HOUR });
@@ -391,13 +397,11 @@ describe("wrong codes: ten in an hour pause codes for the number", () => {
       const refused = await send(pausedHook, path, { phoneNumber: NUMBER });
       expect(refused?.statusCode).toBe(429);
       expect(refused?.body?.code).toBe(CODES_PAUSED);
-      expect(refused?.body?.message).toBe(
-        "Too many wrong codes. Codes are paused for an hour for this number.",
-      );
+      expect(refused?.body?.message).toBe("Too many wrong codes. Codes are paused for an hour for this number.");
     }
     // Another number is not paused, and the pause check counts nothing itself.
     expect(await send(pausedHook, SEND, { phoneNumber: OTHER_NUMBER })).toBeUndefined();
-    expect(limiter.hits.filter((hit) => hit.key.includes("wrong-code"))).toHaveLength(10);
+    expect(limiter.hits.filter(hit => hit.key.includes("wrong-code"))).toHaveLength(10);
     // It also says nothing about who has an account: no hook here looks at one, and a request it refuses never
     // reaches the address limits.
     const hitsBefore = limiter.hits.length;

@@ -36,30 +36,71 @@ async function fromGame(page: Page, slug: string) {
  * shows either, though the game's own address still opens.
  */
 async function played(page: Page, browser: Browser, info: TestInfo, area: string, people: number) {
-  const fixture = await studio(page, info, area), { db, id, slug } = fixture, { baseURL, viewport, isMobile, hasTouch } = info.project.use;
+  const fixture = await studio(page, info, area),
+    { db, id, slug } = fixture,
+    { baseURL, viewport, isMobile, hasTouch } = info.project.use;
   const visitor = await browser.newPage({ baseURL, viewport, isMobile, hasTouch });
   const finish = async () => {
     await visitor.close();
     await fixture.finish();
   };
   try {
-    const { base, pull: { id: pullId, gameId } } = await completeGame(page, fixture, false);
-    await db.game.update({ where: { slug }, data: { state: "live", livePullId: pullId, releasedAt: new Date(0), ageRating: "age_18", contentMarks: ["gore"], changedAt: null } });
+    const {
+      base,
+      pull: { id: pullId, gameId },
+    } = await completeGame(page, fixture, false);
+    await db.game.update({
+      where: { slug },
+      data: {
+        state: "live",
+        livePullId: pullId,
+        releasedAt: new Date(0),
+        ageRating: "age_18",
+        contentMarks: ["gore"],
+        changedAt: null,
+      },
+    });
     // Plays are never deleted, so the same people play in every run.
     const players = Array.from({ length: people }, (_, n) => "pulse-player-" + n);
-    await db.user.createMany({ data: players.map(id => ({ id, name: "Player", email: id + "@test.ruken.invalid" })), skipDuplicates: true });
+    await db.user.createMany({
+      data: players.map(id => ({ id, name: "Player", email: id + "@test.ruken.invalid" })),
+      skipDuplicates: true,
+    });
     const startedAt = new Date(Date.now() - 600_000);
-    const sessions = players.map(userId => ({ userId, id: crypto.randomUUID().replaceAll("-", "").slice(0, 22), gameId, pullId }));
-    await db.playPass.createMany({ data: sessions.map(one => ({ ...one, madeAt: startedAt, expiresAt: new Date(Date.now() + 3_600_000) })) });
-    await db.playSession.createMany({ data: sessions.map(one => ({ ...one, passId: one.id, basis: "free_game" as const, tokenHash: "a".repeat(64), startedAt })) });
+    const sessions = players.map(userId => ({
+      userId,
+      id: crypto.randomUUID().replaceAll("-", "").slice(0, 22),
+      gameId,
+      pullId,
+    }));
+    await db.playPass.createMany({
+      data: sessions.map(one => ({ ...one, madeAt: startedAt, expiresAt: new Date(Date.now() + 3_600_000) })),
+    });
+    await db.playSession.createMany({
+      data: sessions.map(one => ({
+        ...one,
+        passId: one.id,
+        basis: "free_game" as const,
+        tokenHash: "a".repeat(64),
+        startedAt,
+      })),
+    });
     /** Each of them was there a minute before the last five-minute mark. The server has counted for that mark already, so it is told to count again. */
     async function counted() {
-      const now = Date.now(), receivedAt = new Date(now - now % 300_000 - 60_000);
-      await db.playBeat.createMany({ data: sessions.map(({ id }) => ({ sessionId: id, receivedAt, attentive: true })) });
+      const now = Date.now(),
+        receivedAt = new Date(now - (now % 300_000) - 60_000);
+      await db.playBeat.createMany({
+        data: sessions.map(({ id }) => ({ sessionId: id, receivedAt, attentive: true })),
+      });
       const told = await page.request.delete("/api/test-sink/playing-now", { headers: { origin: baseURL! } });
       expect(told.status(), await told.text()).toBe(204);
     }
-    return { base, slug, visitor, counted, finish,
+    return {
+      base,
+      slug,
+      visitor,
+      counted,
+      finish,
       /** Looks once they are counted. A mark can pass between the count and the page, so before each new look they are counted for the new one. */
       async seen(look: () => Promise<void>) {
         // The first count is outside, so what is wrong with it shows at once.
@@ -71,16 +112,18 @@ async function played(page: Page, browser: Browser, info: TestInfo, area: string
           await look();
         });
       },
-      forVisitor: () => db.$transaction([
-        db.user.update({ where: { id }, data: { status: "pending_deletion" } }),
-        db.game.update({ where: { slug }, data: { ageRating: "age_3", contentMarks: [] } }),
-      ]),
+      forVisitor: () =>
+        db.$transaction([
+          db.user.update({ where: { id }, data: { status: "pending_deletion" } }),
+          db.game.update({ where: { slug }, data: { ageRating: "age_3", contentMarks: [] } }),
+        ]),
       async forMaker() {
         await db.game.update({ where: { slug }, data: { ageRating: "age_18", contentMarks: ["gore"] } });
         // A list reads the games first and their makers next. One that has read the old age is done when this page is.
         await openApp(visitor, "/feed");
         await db.user.update({ where: { id }, data: { status: "active" } });
-      } };
+      },
+    };
   } catch (error) {
     await finish();
     throw error;
@@ -88,7 +131,8 @@ async function played(page: Page, browser: Browser, info: TestInfo, area: string
 }
 
 test("a maker turns Playing now on and the feed shows how many", async ({ page, browser }, info) => {
-  const game = await played(page, browser, info, "748", 12), { base, slug, visitor } = game;
+  const game = await played(page, browser, info, "748", 12),
+    { base, slug, visitor } = game;
   try {
     await openApp(page, base);
     await expect(card(page)).toContainText("Off. Turn it on to show how many are playing beside the name.");
@@ -120,11 +164,14 @@ test("a maker turns Playing now on and the feed shows how many", async ({ page, 
     await game.forVisitor();
     await fromGame(visitor, slug);
     await noMark(visitor, slug);
-  } finally { await game.finish(); }
+  } finally {
+    await game.finish();
+  }
 });
 
 test("with fewer than 10 the feed shows nothing and the maker reads Fewer than 10", async ({ page, browser }, info) => {
-  const game = await played(page, browser, info, "749", 9), { base, slug, visitor } = game;
+  const game = await played(page, browser, info, "749", 9),
+    { base, slug, visitor } = game;
   try {
     await openApp(page, base);
     await card(page).getByRole("switch").click();
@@ -136,5 +183,7 @@ test("with fewer than 10 the feed shows nothing and the maker reads Fewer than 1
     await game.forVisitor();
     await fromGame(visitor, slug);
     await noMark(visitor, slug);
-  } finally { await game.finish(); }
+  } finally {
+    await game.finish();
+  }
 });

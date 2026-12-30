@@ -17,18 +17,30 @@ test("the People list undoes each kind", async ({ page }, info) => {
   const rows = panel.locator(".entry");
   const state = (value: string) => waitForState(panel, value);
   try {
-    await db.user.createMany({ data: ids.map((key, i) => ({
-      id: key, name: key, email: key + "@example.test", adultOn: i === 21 ? null : new Date(0),
-      status: i === 20 ? "pending_deletion" as const : "active" as const,
-    })) });
-    await db.makerPage.createMany({ data: ids.map((userId, i) => ({
-      userId, handle: userId, name: i === 21 ? "TheLongestSingleWordPlayerNameInThisList" : userId,
-      listed: i !== 19, photoKey: i >= 19 ? "photos/" + userId : null,
-    })) });
-    await db.personLimit.createMany({ data: [
-      ...ids.slice(1).map(otherId => ({ userId: id, otherId, kind: "block" as const, madeAt: new Date(0) })),
-      ...(["mute", "restrict"] as const).map(kind => ({ userId: id, otherId: ids[0]!, kind, madeAt: new Date(0) })),
-    ] });
+    await db.user.createMany({
+      data: ids.map((key, i) => ({
+        id: key,
+        name: key,
+        email: key + "@example.test",
+        adultOn: i === 21 ? null : new Date(0),
+        status: i === 20 ? ("pending_deletion" as const) : ("active" as const),
+      })),
+    });
+    await db.makerPage.createMany({
+      data: ids.map((userId, i) => ({
+        userId,
+        handle: userId,
+        name: i === 21 ? "TheLongestSingleWordPlayerNameInThisList" : userId,
+        listed: i !== 19,
+        photoKey: i >= 19 ? "photos/" + userId : null,
+      })),
+    });
+    await db.personLimit.createMany({
+      data: [
+        ...ids.slice(1).map(otherId => ({ userId: id, otherId, kind: "block" as const, madeAt: new Date(0) })),
+        ...(["mute", "restrict"] as const).map(kind => ({ userId: id, otherId: ids[0]!, kind, madeAt: new Date(0) })),
+      ],
+    });
     await plugInPad(page);
     await openApp(page, "/settings");
     await page.getByRole("button", { name: /People 22 people/ }).click();
@@ -126,23 +138,31 @@ test("an empty list says so", async ({ page }, info) => {
     await checkAxe(page);
     await button(page, "Back").click();
     await expect(page.getByRole("button", { name: /People Nobody/ })).toBeFocused();
-  } finally { await finish(); }
+  } finally {
+    await finish();
+  }
 });
 
 test("a failed list offers Try again", async ({ page }, info) => {
   const { finish } = await player(page, info, "772");
   try {
     const panel = page.locator("#speople");
-    await page.route("**/api/people/limits?*", async route => {
-      await waitForState(panel, "loading");
-      await pageHasSettled(page, "#speople");
-      await checkAxe(page);
-      await route.fulfill({ status: 503 });
-    }, { times: 1 });
+    await page.route(
+      "**/api/people/limits?*",
+      async route => {
+        await waitForState(panel, "loading");
+        await pageHasSettled(page, "#speople");
+        await checkAxe(page);
+        await route.fulfill({ status: 503 });
+      },
+      { times: 1 },
+    );
     await openApp(page, "/settings/people");
     await waitForState(panel, "failed");
     await checkAxe(page);
     await button(page, "Try again").click();
     await waitForState(panel, "empty");
-  } finally { await finish(); }
+  } finally {
+    await finish();
+  }
 });

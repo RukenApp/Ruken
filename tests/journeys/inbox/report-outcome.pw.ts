@@ -10,17 +10,23 @@ test("a reporter hears what was decided", async ({ page, browser, baseURL }, inf
   const { db, userId, posted, screen, finish } = await member(page, info, "845");
   const moderator = await browser.newPage({ baseURL });
   const staff = await player(moderator, info, "846");
-  const talk = await db.talk.create({ data: { gameId, userId: actor, title: "Secret jump", ...posted },
-    include: { user: true, game: true } });
+  const talk = await db.talk.create({
+    data: { gameId, userId: actor, title: "Secret jump", ...posted },
+    include: { user: true, game: true },
+  });
   const headers = () => ({ origin: baseURL!, "Idempotency-Key": crypto.randomUUID() });
   try {
-    const sent = await page.request.put("/api/talks/" + talk.id + "/report", { headers: headers(), data: { reason: "hateful", note: null } });
+    const sent = await page.request.put("/api/talks/" + talk.id + "/report", {
+      headers: headers(),
+      data: { reason: "hateful", note: null },
+    });
     expect(sent.status()).toBe(200);
     expect(await sent.text()).not.toContain(userId);
     await db.staffAssignment.create({ data: { userId: staff.id, role: "moderator" } });
     await passStaffDoor(db, moderator.context(), staff.id, { id: staff.sessionId });
     const decided = await moderator.request.post("/api/staff/posts/talk/" + talk.id, {
-      headers: headers(), data: { action: "take-down", reason: "hateful", version: talk.changedAt.toISOString() },
+      headers: headers(),
+      data: { action: "take-down", reason: "hateful", version: talk.changedAt.toISOString() },
     });
     expect(decided.status()).toBe(200);
     expect(await decided.text()).not.toContain(userId);
@@ -41,7 +47,9 @@ test("a reporter hears what was decided", async ({ page, browser, baseURL }, inf
     if (process.env.AXE_PATH) {
       await page.addScriptTag({ path: process.env.AXE_PATH });
       const violations = await page.evaluate(async () => {
-        const { axe } = window as unknown as { axe: { run(options: { runOnly: string[] }): Promise<{ violations: unknown[] }> } };
+        const { axe } = window as unknown as {
+          axe: { run(options: { runOnly: string[] }): Promise<{ violations: unknown[] }> };
+        };
         return (await axe.run({ runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] })).violations;
       });
       expect(violations).toEqual([]);

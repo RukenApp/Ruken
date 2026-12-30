@@ -103,9 +103,7 @@ describe("createResendMailer", () => {
       return Promise.resolve(new Response("{}", { status: 200 }));
     });
 
-    await createResendMailer({ apiKey: "k", from: "f", allowlist: undefined, fetch: fakeFetch }).send(
-      message,
-    );
+    await createResendMailer({ apiKey: "k", from: "f", allowlist: undefined, fetch: fakeFetch }).send(message);
 
     expect(receivers).toEqual([undefined]);
   });
@@ -118,23 +116,38 @@ describe("watchedMailer", () => {
   it("tells when mail as a whole has stopped, without the address, and still fails for the sender", async () => {
     for (const status of [400, 401, 403, 422, 429, 500, 503]) {
       const report = vi.fn<(problem: Error) => void>();
-      const failure = await watched(status, report).send(message).catch((error: unknown) => error);
+      const failure = await watched(status, report)
+        .send(message)
+        .catch((error: unknown) => error);
       expect(failure).toBeInstanceOf(MailError);
-      expect(report.mock.calls.map(([problem]) => problem.message)).toEqual([`Emails aren't going out: RESEND ${status}`]);
+      expect(report.mock.calls.map(([problem]) => problem.message)).toEqual([
+        `Emails aren't going out: RESEND ${status}`,
+      ]);
     }
   });
 
   it("says which limit was reached, or that our key or sender was refused, but nothing else of the answer", async () => {
     const report = vi.fn<(problem: Error) => void>();
-    const refusal = (status: number, name: string, said = "a@b.test") => watchedMailer(createResendMailer({
-      apiKey: "k", from: "f", allowlist: undefined, fetch: () => Promise.resolve(new Response(JSON.stringify({ name, message: said }), { status })),
-    }), report).send(message).catch(() => {});
+    const refusal = (status: number, name: string, said = "a@b.test") =>
+      watchedMailer(
+        createResendMailer({
+          apiKey: "k",
+          from: "f",
+          allowlist: undefined,
+          fetch: () => Promise.resolve(new Response(JSON.stringify({ name, message: said }), { status })),
+        }),
+        report,
+      )
+        .send(message)
+        .catch(() => {});
     await refusal(429, "daily_quota_exceeded");
     await refusal(400, "validation_error", "API key is invalid");
     await refusal(422, "validation_error", "Invalid `to` field: a@b.test");
     await refusal(403, "a@b.test");
     expect(report.mock.calls.map(([problem]) => problem.message)).toEqual([
-      "Emails aren't going out: RESEND 429 daily_quota_exceeded", "Emails aren't going out: RESEND 400 validation_error", "Emails aren't going out: RESEND 403",
+      "Emails aren't going out: RESEND 429 daily_quota_exceeded",
+      "Emails aren't going out: RESEND 400 validation_error",
+      "Emails aren't going out: RESEND 403",
     ]);
   });
 
@@ -142,7 +155,12 @@ describe("watchedMailer", () => {
     const report = vi.fn<(problem: Error) => void>();
     expect(await watched(200, report).send(message)).toBe(true);
     const refused = Response.json({ name: "validation_error", message: "Invalid `to` field." }, { status: 422 });
-    const one = createResendMailer({ apiKey: "k", from: "f", allowlist: undefined, fetch: () => Promise.resolve(refused) });
+    const one = createResendMailer({
+      apiKey: "k",
+      from: "f",
+      allowlist: undefined,
+      fetch: () => Promise.resolve(refused),
+    });
     await expect(watchedMailer(one, report).send(message)).rejects.toBeInstanceOf(MailError);
     expect(report).not.toHaveBeenCalled();
   });
@@ -162,9 +180,7 @@ describe("mailFailureCode", () => {
       responseCode: 550,
     });
     expect(mailFailureCode(rejected)).toBe("EENVELOPE 550");
-    expect(mailFailureCode(Object.assign(new Error("connect ECONNREFUSED"), { code: "ESOCKET" }))).toBe(
-      "ESOCKET",
-    );
+    expect(mailFailureCode(Object.assign(new Error("connect ECONNREFUSED"), { code: "ESOCKET" }))).toBe("ESOCKET");
   });
 
   it("says unknown error for anything without a code", () => {

@@ -9,7 +9,7 @@ export const load: PageServerLoad = async ({ locals, parent, url }) => {
   // A member opening ruken.io wants the feed. Pressing Ruken's own name (`/?home`) asks for this page.
   if (locals.viewer && !url.searchParams.has("home")) redirect(307, "/feed");
   const [pick, { languages }] = await Promise.all([
-    homePick({ shown: (slugs) => feedOf(locals.root).shown(slugs), glanceOf, clock: systemClock }),
+    homePick({ shown: slugs => feedOf(locals.root).shown(slugs), glanceOf, clock: systemClock }),
     parent(),
   ]);
   return { pick, games: rukenGameTiles(languages) };

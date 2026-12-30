@@ -5,9 +5,13 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { storyHasSettled, storyPath, type StoryEntry } from "./support/story.ts";
 
-const { entries } = JSON.parse(readFileSync(join(process.cwd(), "storybook-static/index.json"), "utf8")) as { entries: Record<string, StoryEntry> };
+const { entries } = JSON.parse(readFileSync(join(process.cwd(), "storybook-static/index.json"), "utf8")) as {
+  entries: Record<string, StoryEntry>;
+};
 async function open(page: Page, title: string, name: string) {
-  const story = Object.values(entries).find((entry) => entry.type === "story" && entry.title === title && entry.name === name)!;
+  const story = Object.values(entries).find(
+    entry => entry.type === "story" && entry.title === title && entry.name === name,
+  )!;
   await page.setViewportSize({ width: 360, height: 640 });
   await page.goto(storyPath(story.id));
   await storyHasSettled(page);
@@ -15,13 +19,14 @@ async function open(page: Page, title: string, name: string) {
 
 test("an ask whose answer was lost is sent again once, and keeps what was typed", async ({ page }) => {
   const sent: (string | null)[] = [];
-  await page.route("**/api/appeals", (route) => {
+  await page.route("**/api/appeals", route => {
     sent.push(route.request().postData());
     // The first one arrives and its answer doesn't, so the second finds it already asked.
     return sent.length === 1 ? route.abort() : route.fulfill({ status: 409 });
   });
   await open(page, "Cards/Shared cards", "LookAgain, open");
-  const ask = page.getByRole("button", { name: "Ask us to look again" }), card = page.getByRole("dialog", { name: "Ask us to look again" });
+  const ask = page.getByRole("button", { name: "Ask us to look again" }),
+    card = page.getByRole("dialog", { name: "Ask us to look again" });
   // The button says what a second press does once the first one failed.
   const again = card.getByRole("button", { name: "Try again" });
   await ask.click();
@@ -39,7 +44,7 @@ test("an ask whose answer was lost is sent again once, and keeps what was typed"
 });
 
 test("an ask that was answered while the page was open says what the answer was", async ({ page }) => {
-  await page.route("**/api/appeals", (route) => route.fulfill({ status: 409, json: { state: "kept" } }));
+  await page.route("**/api/appeals", route => route.fulfill({ status: 409, json: { state: "kept" } }));
   await open(page, "Cards/Shared cards", "LookAgain, open");
   await page.getByRole("button", { name: "Ask us to look again" }).click();
   const card = page.getByRole("dialog");
@@ -50,9 +55,11 @@ test("an ask that was answered while the page was open says what the answer was"
 });
 
 test("an ask says when it is one too many, and when there is nothing left to ask about", async ({ page }) => {
-  for (const [status, said] of [[429, "You've asked us to look again too many times today. Try again tomorrow."],
-    [404, "This changed while you were writing. Open this page again to see how it is now."]] as const) {
-    await page.route("**/api/appeals", (route) => route.fulfill({ status }));
+  for (const [status, said] of [
+    [429, "You've asked us to look again too many times today. Try again tomorrow."],
+    [404, "This changed while you were writing. Open this page again to see how it is now."],
+  ] as const) {
+    await page.route("**/api/appeals", route => route.fulfill({ status }));
     await open(page, "Cards/Shared cards", "LookAgain, open");
     await page.setViewportSize({ width: 844, height: 390 });
     await page.getByRole("button", { name: "Ask us to look again" }).click();
@@ -74,7 +81,8 @@ test("an ask says when it is one too many, and when there is nothing left to ask
 test("a refusal that says why is shown in its own words, beside the button", async ({ page }) => {
   await open(page, "Cards/Shared cards", "LookAgain, asked before");
   await page.setViewportSize({ width: 844, height: 390 });
-  const card = page.getByRole("dialog"), alert = card.getByRole("alert");
+  const card = page.getByRole("dialog"),
+    alert = card.getByRole("alert");
   const said = "You can ask us to look again once each time we send a game back or take it down.";
   await expect(alert).toHaveText(said);
   await expect(alert).toBeInViewport({ ratio: 1 });
@@ -83,7 +91,8 @@ test("a refusal that says why is shown in its own words, beside the button", asy
 
 test("a refusal about the words can be sent again with other words", async ({ page }) => {
   await open(page, "Cards/Shared cards", "LookAgain, too long");
-  const card = page.getByRole("dialog"), send = card.getByRole("button", { name: "Send" });
+  const card = page.getByRole("dialog"),
+    send = card.getByRole("button", { name: "Send" });
   await card.getByRole("textbox").fill("It has no ads at all.");
   await send.click();
   await expect(card.getByRole("alert")).toBeVisible();
@@ -101,10 +110,18 @@ for (const [title, name, under] of [
   ["Games/Talks", "TalkThread taken down", page => page.getByRole("button", { name: "Delete" })],
   ["Games/Talks", "TalkThread own reply taken down", page => page.getByText("That worked!")],
 ] as [string, string, (page: Page) => Locator][]) {
-  test(`what is under Ask us to look again stays where it is when the button comes: ${title}, ${name}`, async ({ page }) => {
+  test(`what is under Ask us to look again stays where it is when the button comes: ${title}, ${name}`, async ({
+    page,
+  }) => {
     let answer = () => {};
-    const waits = new Promise<void>((resolve) => { answer = resolve; }), button = page.getByRole("button", { name: "Ask us to look again" });
-    await page.route("**/api/appeals?*", async (route) => { await waits; await route.fulfill({ json: { state: "open" } }); });
+    const waits = new Promise<void>(resolve => {
+        answer = resolve;
+      }),
+      button = page.getByRole("button", { name: "Ask us to look again" });
+    await page.route("**/api/appeals?*", async route => {
+      await waits;
+      await route.fulfill({ json: { state: "open" } });
+    });
     await open(page, title, name);
     const before = await under(page).boundingBox();
     expect(before).not.toBeNull();
@@ -118,12 +135,14 @@ for (const [title, name, under] of [
 test("a second look leaves the list once it is answered, and the focus is on what happened", async ({ page }) => {
   const sent: string[] = [];
   let status = 0;
-  await page.route("**/api/staff/appeals/*", (route) => {
+  await page.route("**/api/staff/appeals/*", route => {
     sent.push(route.request().method() + " " + route.request().postData());
     return status ? route.fulfill({ status, json: {} }) : route.abort();
   });
   await open(page, "Staff", "Appeals ready");
-  const asks = page.locator("[data-look]"), card = page.getByRole("dialog"), said = page.getByRole("status");
+  const asks = page.locator("[data-look]"),
+    card = page.getByRole("dialog"),
+    said = page.getByRole("status");
   await expect(asks).toHaveCount(6);
   // The one Ava decided first has nothing to press.
   await expect(asks.last()).toContainText("You made the first call, so someone else has to look.");
@@ -153,12 +172,16 @@ test("a second look leaves the list once it is answered, and the focus is on wha
   await expect(asks).toHaveCount(4);
   await expect(said).toHaveText("Someone changed this while you had it open. Open it again to see the latest.");
   await expect(said).toBeFocused();
-  expect(sent).toEqual([...Array(2).fill('PUT {"do":"change","why":"It was a joke."}'), 'PUT {"do":"keep","why":"Same logo."}']);
+  expect(sent).toEqual([
+    ...Array(2).fill('PUT {"do":"change","why":"It was a joke."}'),
+    'PUT {"do":"keep","why":"Same logo."}',
+  ]);
 });
 
 test("a closed account is named as one, and nobody else is promised where it is just you", async ({ page }) => {
   await open(page, "Staff", "Appeals alone");
-  const one = page.locator("[data-look]"), line = page.getByText("Someone else looks the second time, unless it's just you.");
+  const one = page.locator("[data-look]"),
+    line = page.getByText("Someone else looks the second time, unless it's just you.");
   await expect(one).toContainText("A closed account · Marsh Co.");
   await expect(line).toBeVisible();
   await expect(one).toContainText("You made the first call. It's just you, so look again with fresh eyes.");
@@ -179,7 +202,9 @@ test("closing the card of a second look gives the focus back to the button that 
   await expect(keep).toBeFocused();
 });
 
-test("closing the card gives the focus back to the button that asked, though the page shut that button away", async ({ page }) => {
+test("closing the card gives the focus back to the button that asked, though the page shut that button away", async ({
+  page,
+}) => {
   await open(page, "Cards/Shared cards", "LookAgain, open");
   const ask = page.getByRole("button", { name: "Ask us to look again" });
   await ask.click();
@@ -188,9 +213,15 @@ test("closing the card gives the focus back to the button that asked, though the
   await expect(ask).toBeFocused();
 });
 
-test("a private message that staff took down can be asked about by whoever wrote it, and one still being checked can't", async ({ page }) => {
-  const asked: string[] = [], ask = page.getByRole("button", { name: "Ask us to look again" });
-  await page.route("**/api/appeals?*", (route) => { asked.push(new URL(route.request().url()).search); return route.fulfill({ json: { state: "open" } }); });
+test("a private message that staff took down can be asked about by whoever wrote it, and one still being checked can't", async ({
+  page,
+}) => {
+  const asked: string[] = [],
+    ask = page.getByRole("button", { name: "Ask us to look again" });
+  await page.route("**/api/appeals?*", route => {
+    asked.push(new URL(route.request().url()).search);
+    return route.fulfill({ json: { state: "open" } });
+  });
   await open(page, "GetHelp", "HelpThread own message taken down");
   await expect(ask).toHaveCount(1);
   expect(asked).toEqual(["?kind=message&id=3"]);
@@ -207,14 +238,22 @@ test("a private message that staff took down can be asked about by whoever wrote
   expect(asked).toHaveLength(1);
 });
 
-test("the help chat says who sees it, and what our AI checks messages for only while it does, to whoever asks and to the maker", async ({ page }) => {
-  const line = page.getByText("Our AI checks"), seen = "Ruken staff see it if one of you reports it.", hides = " It can hide one like that, and then Ruken staff see that one.";
+test("the help chat says who sees it, and what our AI checks messages for only while it does, to whoever asks and to the maker", async ({
+  page,
+}) => {
+  const line = page.getByText("Our AI checks"),
+    seen = "Ruken staff see it if one of you reports it.",
+    hides = " It can hide one like that, and then Ruken staff see that one.";
   for (const [without, checks, who] of [
-    ["HelpCard topic", "HelpCard our AI checks", "Their team sees it."], ["HelpThread sent", "HelpThread our AI checks", "You and Pixel Fern's team see this."],
+    ["HelpCard topic", "HelpCard our AI checks", "Their team sees it."],
+    ["HelpThread sent", "HelpThread our AI checks", "You and Pixel Fern's team see this."],
     ["HelpAnswer ready", "HelpAnswer our AI checks", "Ava and your team see this."],
   ] as const) {
     await open(page, "GetHelp", without);
-    await expect(page.getByRole("button", { name: /Pick what it's about|Add more|Send to Ava/ }), without).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: /Pick what it's about|Add more|Send to Ava/ }),
+      without,
+    ).toBeVisible();
     await expect(page.getByText(`${who} ${seen}`), without).toBeVisible();
     await expect(line, without).toHaveCount(0);
     await open(page, "GetHelp", checks);
@@ -227,19 +266,34 @@ test("the help chat says who sees it, and what our AI checks messages for only w
 
 test("each answer says what it does to that one, and the way to look at it is above", async ({ page }) => {
   await open(page, "Staff", "Appeals ready");
-  const asks = page.locator("[data-look]"), said = (one: number) => asks.nth(one).locator("[data-go]").allTextContents();
-  expect(await Promise.all([0, 1, 2, 3, 4, 5].map(said))).toEqual([["Lift the suspension", "Keep the suspension"], ["Put the page back up", "Keep it down"],
-    ["Let them pick it again", "Keep it out"], ["Let the link show", "Keep it out"], ["Put the game back up", "Keep it down"], []]);
-  const link = (await asks.nth(1).getByRole("link").first().boundingBox())!, go = (await asks.nth(1).locator("[data-go=change]").boundingBox())!;
+  const asks = page.locator("[data-look]"),
+    said = (one: number) => asks.nth(one).locator("[data-go]").allTextContents();
+  expect(await Promise.all([0, 1, 2, 3, 4, 5].map(said))).toEqual([
+    ["Lift the suspension", "Keep the suspension"],
+    ["Put the page back up", "Keep it down"],
+    ["Let them pick it again", "Keep it out"],
+    ["Let the link show", "Keep it out"],
+    ["Put the game back up", "Keep it down"],
+    [],
+  ]);
+  const link = (await asks.nth(1).getByRole("link").first().boundingBox())!,
+    go = (await asks.nth(1).locator("[data-go=change]").boundingBox())!;
   expect(link.y + link.height).toBeLessThanOrEqual(go.y);
   await open(page, "Staff", "Appeals about the rest");
-  expect(await Promise.all([0, 1, 2, 3, 4].map(said))).toEqual([["Take the strike away", "Keep the strike"], ["Put it back up", "Keep it down"],
-    ["Let them put it back up", "Keep it down"], ["Let them put it back up", "Keep it down"], ["Put it back up", "Keep it down"]]);
+  expect(await Promise.all([0, 1, 2, 3, 4].map(said))).toEqual([
+    ["Take the strike away", "Keep the strike"],
+    ["Put it back up", "Keep it down"],
+    ["Let them put it back up", "Keep it down"],
+    ["Let them put it back up", "Keep it down"],
+    ["Put it back up", "Keep it down"],
+  ]);
   // A name shows the words it had, and why it came down.
   await expect(asks.nth(4)).toContainText("Free Coins Here");
   await expect(asks.nth(4)).toContainText("A name · Player 4821");
   // The card's own button says the same.
   await asks.nth(2).locator("[data-go=change]").click();
-  await expect(page.getByRole("dialog")).toContainText("It was already off Ruken when we took it down, so it stays off until they put it back.");
+  await expect(page.getByRole("dialog")).toContainText(
+    "It was already off Ruken when we took it down, so it stays off until they put it back.",
+  );
   await expect(page.getByRole("dialog").getByRole("button", { name: "Let them put it back up" })).toBeVisible();
 });

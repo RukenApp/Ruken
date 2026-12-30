@@ -24,15 +24,27 @@ export function gameAddress(deps: Omit<PlaySettings, "rateLimiter">, publicId: s
   const local = url.hostname === "localhost" || url.hostname.endsWith(".localhost");
   const gameHost = url.hostname.startsWith(name + ".") && url.pathname === "/";
   const gamePath = url.pathname === "/" + name;
-  if ((!gameHost && !gamePath) || url.origin === new URL(deps.siteOrigin).origin ||
-      !(url.protocol === "https:" || (local && url.protocol === "http:")) ||
-      url.search || url.hash || url.username || url.password) return null;
+  if (
+    (!gameHost && !gamePath) ||
+    url.origin === new URL(deps.siteOrigin).origin ||
+    !(url.protocol === "https:" || (local && url.protocol === "http:")) ||
+    url.search ||
+    url.hash ||
+    url.username ||
+    url.password
+  )
+    return null;
   return url;
 }
 
 export async function startPlay(
   deps: PlaySettings & { repository: PlayRepository; clock: Clock },
-  input: { slug: string; viewer: PlayViewer | null; clientAddress: string; /** The version they picked, beside the one for everyone. */ version?: string | null },
+  input: {
+    slug: string;
+    viewer: PlayViewer | null;
+    clientAddress: string;
+    /** The version they picked, beside the one for everyone. */ version?: string | null;
+  },
 ) {
   const { repository, clock } = deps;
   const found = await repository.gameBySlug(input.slug, input.version);
@@ -48,17 +60,29 @@ export async function startPlay(
 
   const owner = { userId, gameId: game.id, pullId };
   const now = clock.epochMs();
-  const { id: passId, pass, threads } = await passFor(repository, owner, game.publicId, game.connectHosts, deps.passSecret, now);
+  const {
+    id: passId,
+    pass,
+    threads,
+  } = await passFor(repository, owner, game.publicId, game.connectHosts, deps.passSecret, now);
   const token = randomBytes(32).toString("base64url");
   const id = randomUUID();
   await repository.addSession({
-    ...owner, id, passId, basis, tokenHash: sha256(token).toString("hex"), startedAt: new Date(now),
+    ...owner,
+    id,
+    passId,
+    basis,
+    tokenHash: sha256(token).toString("hex"),
+    startedAt: new Date(now),
   });
   url.pathname = url.pathname.replace(/\/$/, "") + `/${pass}/`;
   return { game: found.preview, frameUrl: url.href, session: { id, token }, basis, threads };
 }
 
-export interface SessionProof { sessionId: string; token: string }
+export interface SessionProof {
+  sessionId: string;
+  token: string;
+}
 
 /**
  * Whose play a page speaks for, once its token is proven. The game, the person and why they may play come from the row kept
@@ -77,11 +101,18 @@ export async function provenSession(repository: PlayRepository, clock: Clock, { 
 export type BeatResult = "recorded" | "follow" | "too_soon" | "over" | "unknown";
 
 export async function recordBeat(
-  repository: PlayRepository, clock: Clock, input: SessionProof & { attentive: boolean },
+  repository: PlayRepository,
+  clock: Clock,
+  input: SessionProof & { attentive: boolean },
 ): Promise<BeatResult> {
   const session = await provenSession(repository, clock, input);
   if (typeof session === "string") return session;
-  return repository.appendBeat({
-    sessionId: input.sessionId, receivedAt: new Date(clock.epochMs()), attentive: input.attentive,
-  }, BEAT_TOO_SOON_MS);
+  return repository.appendBeat(
+    {
+      sessionId: input.sessionId,
+      receivedAt: new Date(clock.epochMs()),
+      attentive: input.attentive,
+    },
+    BEAT_TOO_SOON_MS,
+  );
 }

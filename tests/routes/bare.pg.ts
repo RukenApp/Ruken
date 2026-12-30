@@ -9,18 +9,23 @@ test("a bare address opens only a listed maker page, even for its owner", async 
   const database = await startTestDatabase();
   try {
     await seed(database.prisma as unknown as PrismaClient);
-    const scope = databasePerRequest(() => database.prisma, () => {});
-    const open = (bare: string) => scope({
-      event: {} as never,
-      resolve: async () => {
-        await load({
-          params: { bare }, locals: { viewer: { userId: "seed-maker-pixel" } },
-          parent: async () => ({ languages: ["en"] }),
-          setHeaders: (headers: object) => expect(headers).toEqual({ "cache-control": "no-store" }),
-        } as never);
-        throw new Error("Expected a redirect or a missing page");
-      },
-    });
+    const scope = databasePerRequest(
+      () => database.prisma,
+      () => {},
+    );
+    const open = (bare: string) =>
+      scope({
+        event: {} as never,
+        resolve: async () => {
+          await load({
+            params: { bare },
+            locals: { viewer: { userId: "seed-maker-pixel" } },
+            parent: async () => ({ languages: ["en"] }),
+            setHeaders: (headers: object) => expect(headers).toEqual({ "cache-control": "no-store" }),
+          } as never);
+          throw new Error("Expected a redirect or a missing page");
+        },
+      });
     const handle = "test-pixel";
     await expect(open(handle)).rejects.toMatchObject({ status: 308, location: "/@test-pixel" });
     await expect(open("missing-maker")).rejects.toMatchObject({ status: 404 });

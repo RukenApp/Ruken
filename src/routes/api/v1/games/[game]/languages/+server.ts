@@ -9,4 +9,7 @@ export const GET = onGame(async ({ event, game }) => {
 });
 
 export const POST = onGame(async ({ event, game }) =>
-  Response.json(await makingLanguages(game, event.locals.root).add((await readJson(event.request))?.language), { status: 201 }));
+  Response.json(await makingLanguages(game, event.locals.root).add((await readJson(event.request))?.language), {
+    status: 201,
+  }),
+);

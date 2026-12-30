@@ -8,9 +8,15 @@ import { checkPage } from "../inbox/check-page.ts";
 
 test("the owner gives someone a room, who then finds it, and takes it back", async ({ page, browser }, info) => {
   // Real accounts have ids of this shape.
-  const account = await settingsFixture(page, info, "250", "r" + crypto.randomUUID().replaceAll("-", "").slice(0, 23)), { db, id } = account, session = crypto.randomUUID(), name = "Rosa " + id.slice(0, 8);
-  const room = page.locator('[data-staff-room="owner"]'), card = page.getByRole("dialog"), setUp = room.locator('[data-room="set_up"]');
-  const theirs = await browser.newContext({ ...info.project.use }), desk = await theirs.newPage();
+  const account = await settingsFixture(page, info, "250", "r" + crypto.randomUUID().replaceAll("-", "").slice(0, 23)),
+    { db, id } = account,
+    session = crypto.randomUUID(),
+    name = "Rosa " + id.slice(0, 8);
+  const room = page.locator('[data-staff-room="owner"]'),
+    card = page.getByRole("dialog"),
+    setUp = room.locator('[data-room="set_up"]');
+  const theirs = await browser.newContext({ ...info.project.use }),
+    desk = await theirs.newPage();
   try {
     await db.user.update({ where: { id }, data: { name } });
     await putOnStaff(db, id, "checker");
@@ -46,7 +52,11 @@ test("the owner gives someone a room, who then finds it, and takes it back", asy
     await expect(page.locator(".toast")).toContainText(`${name} doesn't have Set up any more.`);
     await expect(setUp).not.toContainText(name);
     expect(await opens()).toBe(404);
-    expect((await db.staffRecord.findMany({ where: { subjectId: id, actorId: "seed-staff-owner" }, orderBy: { at: "asc" } })).map(({ action }) => action)).toEqual(["staff.tick", "staff.untick"]);
+    expect(
+      (
+        await db.staffRecord.findMany({ where: { subjectId: id, actorId: "seed-staff-owner" }, orderBy: { at: "asc" } })
+      ).map(({ action }) => action),
+    ).toEqual(["staff.tick", "staff.untick"]);
   } finally {
     await theirs.close();
     await endOwner(db, session);
@@ -57,8 +67,13 @@ test("the owner gives someone a room, who then finds it, and takes it back", asy
 });
 
 test("the owner changes what our AI may cost in a month, and a Lead can't", async ({ page }, info) => {
-  const account = await settingsFixture(page, info, "251"), { db, id, sessionId } = account, session = crypto.randomUUID(), headers = { origin: info.project.use.baseURL! };
-  const room = page.locator('[data-staff-room="ai"]'), card = page.getByRole("dialog"), change = room.getByRole("button", { name: "Change the limit" });
+  const account = await settingsFixture(page, info, "251"),
+    { db, id, sessionId } = account,
+    session = crypto.randomUUID(),
+    headers = { origin: info.project.use.baseURL! };
+  const room = page.locator('[data-staff-room="ai"]'),
+    card = page.getByRole("dialog"),
+    change = room.getByRole("button", { name: "Change the limit" });
   try {
     // The whole site has one limit, so two browsers take turns and it goes back to what it was.
     await inTurn(db, "ai-limit", async () => {
@@ -67,9 +82,14 @@ test("the owner changes what our AI may cost in a month, and a Lead can't", asyn
       await waitForState(room, "ready");
       await expect(room).toContainText("Only the owner can change the limit.");
       await expect(change).toHaveCount(0);
-      const [, limit] = (await room.innerText()).match(/of a \$([\d,.]+) limit/)!, was = Math.round(Number(limit!.replaceAll(",", "")) * 100), more = was + 100;
-      const spent = (cents: number) => new RegExp(` of a \\$${(cents / 100).toFixed(2).replace(".", "\\.").replace("\\.00", "(\\.00)?")} limit`);
-      expect((await page.request.put("/api/staff/ai/limit", { headers, data: { cents: more, was } })).status()).toBe(404);
+      const [, limit] = (await room.innerText()).match(/of a \$([\d,.]+) limit/)!,
+        was = Math.round(Number(limit!.replaceAll(",", "")) * 100),
+        more = was + 100;
+      const spent = (cents: number) =>
+        new RegExp(` of a \\$${(cents / 100).toFixed(2).replace(".", "\\.").replace("\\.00", "(\\.00)?")} limit`);
+      expect((await page.request.put("/api/staff/ai/limit", { headers, data: { cents: more, was } })).status()).toBe(
+        404,
+      );
 
       await page.context().clearCookies({ name: "rk_session" });
       await passAsOwner(db, page.context(), session);
@@ -98,8 +118,12 @@ test("the owner changes what our AI may cost in a month, and a Lead can't", asyn
         await openApp(page, "/staff/owner");
         await expect(page.locator('[data-staff-room="owner"]')).toContainText(spent(more));
         await openApp(page, "/staff/ai");
-      } finally { await set(was); }
-      expect(await db.staffRecord.count({ where: { action: "ai.limit", actorId: "seed-staff-owner" } })).toBeGreaterThanOrEqual(2);
+      } finally {
+        await set(was);
+      }
+      expect(
+        await db.staffRecord.count({ where: { action: "ai.limit", actorId: "seed-staff-owner" } }),
+      ).toBeGreaterThanOrEqual(2);
     });
   } finally {
     await endOwner(db, session);

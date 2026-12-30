@@ -13,9 +13,13 @@ export const words = {
     extra: { title: "Novos extras", line: "Em jogos que você tem" },
     wishlist: { title: "Lançamentos da sua lista de desejos", line: "" },
   },
-  stopped: { title: "Você mandou STOP por SMS, então estes estão desligados", line: "Mande START por SMS para o mesmo número e depois ligue o que quiser.",
-    account: "Até lá, também não podemos mandar SMS sobre sua conta, como quando sua senha muda. Os códigos para entrar continuam chegando." },
+  stopped: {
+    title: "Você mandou STOP por SMS, então estes estão desligados",
+    line: "Mande START por SMS para o mesmo número e depois ligue o que quiser.",
+    account:
+      "Até lá, também não podemos mandar SMS sobre sua conta, como quando sua senha muda. Os códigos para entrar continuam chegando.",
+  },
   fine: "No máximo um link em cada SMS, sempre do ruken.io. Responda STOP a qualquer SMS para parar todos. Sua operadora pode cobrar por mensagens e dados.",
   failed: "Não salvou. Confira o Wi‑Fi ou os dados móveis e tente de novo.",
-  count: (on: number) => on === 0 ? "Desligados" : n(on, { one: "# ligado", other: "# ligados" }),
+  count: (on: number) => (on === 0 ? "Desligados" : n(on, { one: "# ligado", other: "# ligados" })),
 } satisfies TextWordsShape;

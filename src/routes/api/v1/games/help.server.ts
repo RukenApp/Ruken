@@ -23,7 +23,12 @@ const reporting: typeof messages = {
 export async function apiHelp(...args: Parameters<typeof makerHelp>) {
   const response = await makerHelp(...args);
   if (response.ok) return response;
-  const answer = problem(response.status, (args[4] && reporting[response.status]) ?? messages[response.status] ?? "We couldn't help with that question. Try again.");
+  const answer = problem(
+    response.status,
+    (args[4] && reporting[response.status]) ??
+      messages[response.status] ??
+      "We couldn't help with that question. Try again.",
+  );
   const retry = response.headers.get("retry-after");
   if (retry) answer.headers.set("retry-after", retry);
   return answer;

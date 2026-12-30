@@ -86,11 +86,17 @@ test("every V1 address still has a page, a matcher or a tested move", () => {
       expect(existsSync("src/routes/(public)/help/[article=article]/+page.svelte")).toBeTrue();
       continue;
     }
-    const target = moved?.replace("/play/test-game", "/play/[slug]").replace("/make/test-game", "/make/[game]")
-      ?? sameAddress.get(address) ?? address;
+    const target =
+      moved?.replace("/play/test-game", "/play/[slug]").replace("/make/test-game", "/make/[game]") ??
+      sameAddress.get(address) ??
+      address;
     const section = sections.find(name => target === "/settings/" + name);
     const dir = section ? "/settings/[section]" : target;
-    expect(["src/routes", "src/routes/(public)"].some(root => ["/+page.svelte", "/+page.server.ts", "/+server.ts"]
-      .some(file => existsSync(root + dir + file))), address).toBeTrue();
+    expect(
+      ["src/routes", "src/routes/(public)"].some(root =>
+        ["/+page.svelte", "/+page.server.ts", "/+server.ts"].some(file => existsSync(root + dir + file)),
+      ),
+      address,
+    ).toBeTrue();
   }
 });

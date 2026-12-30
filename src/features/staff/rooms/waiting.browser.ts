@@ -12,6 +12,8 @@ export const pressed = () => window.dispatchEvent(new Event(PRESSED));
 export async function readCounts(leaving: AbortSignal): Promise<RoomCounts | null> {
   try {
     const response = await fetch("/api/staff/rooms", { signal: waitOrLeave(leaving) });
-    return response.ok ? await response.json() as RoomCounts : null;
-  } catch { return null; }
+    return response.ok ? ((await response.json()) as RoomCounts) : null;
+  } catch {
+    return null;
+  }
 }

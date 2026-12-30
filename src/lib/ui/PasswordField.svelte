@@ -16,7 +16,15 @@
     error,
     locked = false,
     fresh = false,
-  }: { label: string; value?: string; placeholder?: string; hint?: string; error?: string; locked?: boolean; fresh?: boolean } = $props();
+  }: {
+    label: string;
+    value?: string;
+    placeholder?: string;
+    hint?: string;
+    error?: string;
+    locked?: boolean;
+    fresh?: boolean;
+  } = $props();
 
   const id = $props.id();
   let shown = $state(false);
@@ -39,18 +47,71 @@
       aria-invalid={line ? true : undefined}
       aria-describedby={line || hint ? `${id}-line` : undefined}
     />
-    <button class="eye" type="button" aria-label={shown ? words.field.hidePassword : words.field.showPassword} aria-pressed={shown} disabled={locked} onclick={() => (shown = !shown)}>{shown ? words.field.hide : words.field.show}</button>
+    <button
+      class="eye"
+      type="button"
+      aria-label={shown ? words.field.hidePassword : words.field.showPassword}
+      aria-pressed={shown}
+      disabled={locked}
+      onclick={() => (shown = !shown)}
+    >
+      {shown ? words.field.hide : words.field.show}
+    </button>
   </span>
   {#if line}<FieldError id="{id}-line" text={line} />{:else if hint}<Hint id="{id}-line" text={hint} />{/if}
 </label>
 
 <style>
-  .field { display: grid; gap: var(--space-2); width: 100%; }
-  .label { font: var(--weight-strong) var(--text-md) / 1 var(--font-text); }
-  .box { display: flex; align-items: center; gap: var(--space-2); min-height: var(--field-height); padding: 0 var(--space-2) 0 var(--space-4); border-radius: var(--radius-field); }
-  .wrong { box-shadow: 0 0 0 var(--ring-width) var(--wrong); }
-  [data-state="locked"] .box { opacity: 0.6; }
-  input { flex: 1; width: 0; min-width: 0; min-height: var(--target-small); border: 0; background: none; color: inherit; font: var(--weight-text) var(--text-lg) / 1 var(--font-text); }
-  .eye { flex: none; min-width: var(--target-small); min-height: var(--target-small); padding: 0 var(--space-3); border: 0; border-radius: var(--radius-chip); background: none; color: inherit; font: var(--weight-strong) var(--text-sm) / 1 var(--font-text); cursor: pointer; }
-  @media (max-width: 37.5rem) and (orientation: portrait) { .box { min-height: var(--field-height-phone); } input { font-size: var(--text-md); } }
+  .field {
+    display: grid;
+    gap: var(--space-2);
+    width: 100%;
+  }
+  .label {
+    font: var(--weight-strong) var(--text-md) / 1 var(--font-text);
+  }
+  .box {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: var(--field-height);
+    padding: 0 var(--space-2) 0 var(--space-4);
+    border-radius: var(--radius-field);
+  }
+  .wrong {
+    box-shadow: 0 0 0 var(--ring-width) var(--wrong);
+  }
+  [data-state="locked"] .box {
+    opacity: 0.6;
+  }
+  input {
+    flex: 1;
+    width: 0;
+    min-width: 0;
+    min-height: var(--target-small);
+    border: 0;
+    background: none;
+    color: inherit;
+    font: var(--weight-text) var(--text-lg) / 1 var(--font-text);
+  }
+  .eye {
+    flex: none;
+    min-width: var(--target-small);
+    min-height: var(--target-small);
+    padding: 0 var(--space-3);
+    border: 0;
+    border-radius: var(--radius-chip);
+    background: none;
+    color: inherit;
+    font: var(--weight-strong) var(--text-sm) / 1 var(--font-text);
+    cursor: pointer;
+  }
+  @media (max-width: 37.5rem) and (orientation: portrait) {
+    .box {
+      min-height: var(--field-height-phone);
+    }
+    input {
+      font-size: var(--text-md);
+    }
+  }
 </style>

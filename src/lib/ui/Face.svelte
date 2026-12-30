@@ -11,8 +11,24 @@
 {/if}
 
 <style>
-  .face { display: inline-block; flex: none; width: var(--face); height: var(--face); border-radius: var(--radius-box); object-fit: cover; }
-  .small { width: var(--face-small); height: var(--face-small); }
-  .big { width: calc(var(--face) * 2.5); height: calc(var(--face) * 2.5); border-radius: var(--radius-tile); }
-  .none { background: linear-gradient(135deg, var(--lilac), var(--coral)); }
+  .face {
+    display: inline-block;
+    flex: none;
+    width: var(--face);
+    height: var(--face);
+    border-radius: var(--radius-box);
+    object-fit: cover;
+  }
+  .small {
+    width: var(--face-small);
+    height: var(--face-small);
+  }
+  .big {
+    width: calc(var(--face) * 2.5);
+    height: calc(var(--face) * 2.5);
+    border-radius: var(--radius-tile);
+  }
+  .none {
+    background: linear-gradient(135deg, var(--lilac), var(--coral));
+  }
 </style>

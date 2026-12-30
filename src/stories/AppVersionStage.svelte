@@ -7,6 +7,14 @@
 </script>
 
 <PublicStage>
-  <button type="button" data-times={times} onclick={() => { times++; }}>Go somewhere and back</button>
+  <button
+    type="button"
+    data-times={times}
+    onclick={() => {
+      times++;
+    }}
+  >
+    Go somewhere and back
+  </button>
   {#key times}<AppVersion path="/feed" what="newer" />{/key}
 </PublicStage>

@@ -17,7 +17,14 @@ function commit(): string {
 export default defineConfig({
   // `relative` is off because the server's answer to a move names the next page's styles, and the browser reads a relative
   // name from the page it is leaving: from a deeper address it asked for files that aren't there, and drew the page bare.
-  plugins: [sveltekit({ adapter: cloudflareAdapter(), router: { resolution: "server" }, paths: { relative: false }, version: { name: commit() } })],
+  plugins: [
+    sveltekit({
+      adapter: cloudflareAdapter(),
+      router: { resolution: "server" },
+      paths: { relative: false },
+      version: { name: commit() },
+    }),
+  ],
   // A feature's `.browser.ts` only names what its pages may use. Said here, so a page downloads what it takes from one, not
   // all of it: the feed brought the search page along.
   build: { rolldownOptions: { treeshake: { moduleSideEffects: [{ test: /\.browser\.ts$/, sideEffects: false }] } } },
@@ -25,9 +32,20 @@ export default defineConfig({
   // its own names and, for a card that is fetched later, a list of all that card needs. It takes about 3 KB off each first load.
   environments: {
     client: {
-      build: { rolldownOptions: { output: { codeSplitting: { groups: [
-        { name: "frame", test: /\/src\/(?:lib\/ui\/(?:ahead|Later|SignInAskCard|GamepadHelpCard)|features\/shell\/LanguagePicker)\./ },
-      ] } } } },
+      build: {
+        rolldownOptions: {
+          output: {
+            codeSplitting: {
+              groups: [
+                {
+                  name: "frame",
+                  test: /\/src\/(?:lib\/ui\/(?:ahead|Later|SignInAskCard|GamepadHelpCard)|features\/shell\/LanguagePicker)\./,
+                },
+              ],
+            },
+          },
+        },
+      },
     },
   },
   // Sentry reports errors only, never timings (free tier, and nothing more than the owner asked for). Without its own

@@ -7,10 +7,18 @@ import { zipOf, type Zipped } from "../../support/zip.ts";
 import { checkPage } from "../inbox/check-page.ts";
 
 const send = async (page: Page, name: string, files: Zipped[], more?: Buffer) =>
-  page.locator("[data-zip] input").setInputFiles({ name, mimeType: "application/zip", buffer: more ?? Buffer.from(await zipOf(files)) });
-const index = (says: string): Zipped => ({ path: "moss/index.html", content: `<!doctype html><title>Moss</title><h1>${says}</h1><canvas></canvas>`, deflate: true });
+  page
+    .locator("[data-zip] input")
+    .setInputFiles({ name, mimeType: "application/zip", buffer: more ?? Buffer.from(await zipOf(files)) });
+const index = (says: string): Zipped => ({
+  path: "moss/index.html",
+  content: `<!doctype html><title>Moss</title><h1>${says}</h1><canvas></canvas>`,
+  deflate: true,
+});
 
-test("a maker with no GitHub sends a .zip, sees why one can't be used, stops one, tries a lost one again, and plays the game", async ({ page }, info) => {
+test("a maker with no GitHub sends a .zip, sees why one can't be used, stops one, tries a lost one again, and plays the game", async ({
+  page,
+}, info) => {
   const { start, slug, button, next, finish } = await studio(page, info, "746");
   try {
     await start();
@@ -28,8 +36,9 @@ test("a maker with no GitHub sends a .zip, sees why one can't be used, stops one
     await button("Pick another").click();
 
     // The first part never arrives, so it is still on its way.
-    let hold = true, lost = 0;
-    await page.route("**/zip/*/0", route => hold ? undefined : lost++ ? route.continue() : route.abort());
+    let hold = true,
+      lost = 0;
+    await page.route("**/zip/*/0", route => (hold ? undefined : lost++ ? route.continue() : route.abort()));
     const first = page.waitForRequest("**/zip/*/0");
     await send(page, "moss.zip", [index("Hello")]);
     await first;
@@ -67,21 +76,29 @@ test("a maker with no GitHub sends a .zip, sees why one can't be used, stops one
     await expect(page.getByRole("radio", { name: /^On my computer/ })).toBeChecked();
     await openApp(page, "/make/" + slug + "/play");
     await expect((await playing(page)).contentFrame().getByRole("heading")).toHaveText("Hello");
-  } finally { await finish(); }
+  } finally {
+    await finish();
+  }
 });
 
-test("a maker sends new versions with their news, and gives players an older one again and back", async ({ page, browser }, info) => {
+test("a maker sends new versions with their news, and gives players an older one again and back", async ({
+  page,
+  browser,
+}, info) => {
   const fixture = await studio(page, info, "747");
   const { db, slug, button } = fixture;
-  const context = await browser.newContext({ baseURL: info.project.use.baseURL, viewport: page.viewportSize() }), other = await context.newPage();
+  const context = await browser.newContext({ baseURL: info.project.use.baseURL, viewport: page.viewportSize() }),
+    other = await context.newPage();
   const member = await player(other);
   try {
     const { base, link } = await completeGame(page, fixture);
     await db.game.update({ where: { slug }, data: { releasedAt: new Date(0) } });
     const accept = async () => {
       const { changedAt } = await db.game.findUniqueOrThrow({ where: { slug } });
-      const result = await page.request.post("/jobs/review", { headers: { authorization: "Bearer local-journeys-only" },
-        data: { do: "accept", game: slug, seen: changedAt!.toISOString() } });
+      const result = await page.request.post("/jobs/review", {
+        headers: { authorization: "Bearer local-journeys-only" },
+        data: { do: "accept", game: slug, seen: changedAt!.toISOString() },
+      });
       expect(result.status(), await result.text()).toBe(200);
     };
     const row = (label: string) => page.locator(`[data-version="${label}"]`);
@@ -142,7 +159,9 @@ test("a maker sends new versions with their news, and gives players an older one
     await plays("Second");
 
     // One that can't reach Ruken changes nothing, and can be tried again.
-    await page.route("**/versions", route => route.request().method() === "POST" ? route.abort() : route.continue(), { times: 1 });
+    await page.route("**/versions", route => (route.request().method() === "POST" ? route.abort() : route.continue()), {
+      times: 1,
+    });
     await row("1.0").getByRole("button").click();
     await button("Go back to 1.0").click();
     await expect(page.getByText("Didn't go back. Players still have 1.2.")).toBeVisible();

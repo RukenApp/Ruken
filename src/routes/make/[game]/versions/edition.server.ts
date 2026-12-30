@@ -14,7 +14,8 @@ export async function addPage(event: RequestEvent) {
 
 /** What the pages about one version of a maker's own game need, and the game. */
 export async function editionPage(event: RequestEvent) {
-  const game = await editable(event), edition = (await myEditions(game)).find(({ code }) => code === event.params.edition);
+  const game = await editable(event),
+    edition = (await myEditions(game)).find(({ code }) => code === event.params.edition);
   if (!edition) error(404);
   return { menu: false, slug: game.slug, name: game.name, room: roomOf(game), edition };
 }

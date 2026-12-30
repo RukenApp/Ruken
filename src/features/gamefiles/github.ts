@@ -6,7 +6,8 @@ import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { GameError } from "../games/games.ts";
 import type { Connection, GitHub, GitHubConnect } from "./ports.ts";
 
-const w = inAsked(language => pickMakerWords(language).gameFiles), questions = inAsked(language => pickMakerWords(language).questions);
+const w = inAsked(language => pickMakerWords(language).gameFiles),
+  questions = inAsked(language => pickMakerWords(language).questions);
 const MAX_INSTALLATIONS = 100;
 const MAX_REPOSITORIES = 300;
 const web = "https://github.com";
@@ -18,15 +19,23 @@ export const lfsPointer = "version https://git-lfs.github.com/spec/v1";
 type Send = (url: string, init: RequestInit) => Promise<Response>;
 
 export async function githubOf(
-  root: Pick<AppRoot, "auth" | "github">, clock = systemClock, send: Send = fetch,
+  root: Pick<AppRoot, "auth" | "github">,
+  clock = systemClock,
+  send: Send = fetch,
 ): Promise<GitHub & GitHubConnect> {
   if (!root.auth.production) {
     const { fakeGitHub } = await import("./fake-github.ts");
     return fakeGitHub();
   }
   const settings = root.github;
-  if (!settings || !root.auth.secret || ![settings.appId, settings.appSlug, settings.clientId,
-    settings.clientSecret, settings.privateKey].every(value => value?.trim())) throw unavailable();
+  if (
+    !settings ||
+    !root.auth.secret ||
+    ![settings.appId, settings.appSlug, settings.clientId, settings.clientSecret, settings.privateKey].every(value =>
+      value?.trim(),
+    )
+  )
+    throw unavailable();
   return realGitHub(settings, clock, send);
 }
 
@@ -60,16 +69,23 @@ function idOf(value: unknown) {
 }
 async function json(response: Response): Promise<unknown> {
   if (!response.ok) throw unavailable();
-  return response.json().catch(() => { throw unavailable(); });
+  return response.json().catch(() => {
+    throw unavailable();
+  });
 }
 
 function realGitHub(settings: Settings, clock: Clock, send: Send): GitHub & GitHubConnect {
   async function request(url: string, token?: string, body?: object) {
     try {
       return await send(url, {
-        method: body ? "POST" : "GET", redirect: "manual",
-        headers: { accept: "application/json", "user-agent": "ruken", ...(token && { authorization: "Bearer " + token }),
-          ...(body && { "content-type": "application/json" }) },
+        method: body ? "POST" : "GET",
+        redirect: "manual",
+        headers: {
+          accept: "application/json",
+          "user-agent": "ruken",
+          ...(token && { authorization: "Bearer " + token }),
+          ...(body && { "content-type": "application/json" }),
+        },
         ...(body && { body: JSON.stringify(body) }),
       });
     } catch {
@@ -101,23 +117,29 @@ function realGitHub(settings: Settings, clock: Clock, send: Send): GitHub & GitH
   async function tokenFor(repo: string, expected?: bigint) {
     const id = await installationOf(repo);
     if (!id || (expected !== undefined && id !== expected)) throw new GameError(w.notVisible, 403, "files");
-    const response = await request(api + "/app/installations/" + id + "/access_tokens", appToken(settings, clock),
-      { repositories: [repo.split("/")[1]], permissions: { contents: "read" } });
+    const response = await request(api + "/app/installations/" + id + "/access_tokens", appToken(settings, clock), {
+      repositories: [repo.split("/")[1]],
+      permissions: { contents: "read" },
+    });
     return string(object(await json(response)).token);
   }
 
   return {
     installationOf,
     address(state, install) {
-      const url = new URL(install ? "/apps/" + encodeURIComponent(settings.appSlug) + "/installations/new" :
-        "/login/oauth/authorize", web);
+      const url = new URL(
+        install ? "/apps/" + encodeURIComponent(settings.appSlug) + "/installations/new" : "/login/oauth/authorize",
+        web,
+      );
       if (!install) url.searchParams.set("client_id", settings.clientId);
       url.searchParams.set("state", state);
       return url.href;
     },
     async connectionOf(code) {
       const response = await request(web + "/login/oauth/access_token", undefined, {
-        code, client_id: settings.clientId, client_secret: settings.clientSecret,
+        code,
+        client_id: settings.clientId,
+        client_secret: settings.clientSecret,
       });
       const token = string(object(await json(response)).access_token);
       const connections: Connection[] = [];
@@ -125,11 +147,21 @@ function realGitHub(settings: Settings, clock: Clock, send: Send): GitHub & GitH
       for (const row of await list("/user/installations", "installations", token, MAX_INSTALLATIONS)) {
         const installationId = idOf(row.id);
         const accountLogin = string(object(row.account).login);
-        const repos = await list("/user/installations/" + installationId + "/repositories", "repositories", token, remaining);
+        const repos = await list(
+          "/user/installations/" + installationId + "/repositories",
+          "repositories",
+          token,
+          remaining,
+        );
         remaining -= repos.length;
-        connections.push({ installationId, accountLogin, repositories: repos.map(r => ({
-          fullName: string(r.full_name), defaultBranch: string(r.default_branch),
-        })) });
+        connections.push({
+          installationId,
+          accountLogin,
+          repositories: repos.map(r => ({
+            fullName: string(r.full_name),
+            defaultBranch: string(r.default_branch),
+          })),
+        });
       }
       return connections;
     },
@@ -146,14 +178,26 @@ function realGitHub(settings: Settings, clock: Clock, send: Send): GitHub & GitH
         throw new GameError(questions.branch);
       const token = await tokenFor(repo, expected);
       // The list of commits leaves out what changed in each, which can be huge.
-      const response = await request(api + "/repos/" + repo + "/commits?per_page=1" + (branch ? "&sha=" + encodeURIComponent(branch) : ""), token);
+      const response = await request(
+        api + "/repos/" + repo + "/commits?per_page=1" + (branch ? "&sha=" + encodeURIComponent(branch) : ""),
+        token,
+      );
       if (response.status === 409) throw new GameError(w.empty, 400, "files");
       if ([404, 422].includes(response.status)) throw new GameError(branch ? w.noBranch : w.noGame, 400, "files");
       const rows = await json(response);
       if (!Array.isArray(rows) || !rows.length) throw unavailable();
-      const row = object(rows[0]), commit = object(row.commit), sha = string(row.sha), at = string(object(commit.committer).date);
+      const row = object(rows[0]),
+        commit = object(row.commit),
+        sha = string(row.sha),
+        at = string(object(commit.committer).date);
       if (!/^[a-f0-9]{40}$/.test(sha) || Number.isNaN(Date.parse(at))) throw unavailable();
-      const title = typeof commit.message === "string" ? commit.message.trim().split(/[\r\n]/)[0]!.trim() : "";
+      const title =
+        typeof commit.message === "string"
+          ? commit.message
+              .trim()
+              .split(/[\r\n]/)[0]!
+              .trim()
+          : "";
       return { sha, at, title: [...title].slice(0, 100).join("") || null };
     },
     async tarball(repo, sha, expected) {

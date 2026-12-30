@@ -82,11 +82,20 @@ export function createResendMailer(options: ResendMailerOptions): Mailer {
           to: [message.to],
           subject: message.subject,
           text: message.text,
-          html: mailHtml(options.site ?? "https://ruken.io", message.subject, message.look ?? lookOf(message.subject, message.text)),
+          html: mailHtml(
+            options.site ?? "https://ruken.io",
+            message.subject,
+            message.look ?? lookOf(message.subject, message.text),
+          ),
         }),
       });
       if (!answer.ok)
-        throw new MailError(`Resend answered ${String(answer.status)}`, "RESEND", answer.status, await reasonOf(answer));
+        throw new MailError(
+          `Resend answered ${String(answer.status)}`,
+          "RESEND",
+          answer.status,
+          await reasonOf(answer),
+        );
       return true;
     },
   };
@@ -101,7 +110,7 @@ const TO_FIELD = " to";
  */
 async function reasonOf(answer: Response): Promise<string | null> {
   try {
-    const { name, message } = await answer.json() as { name?: unknown; message?: unknown };
+    const { name, message } = (await answer.json()) as { name?: unknown; message?: unknown };
     if (typeof name !== "string" || !/^[a-z_]{1,60}$/.test(name)) return null;
     return typeof message === "string" && message.includes("`to`") ? name + TO_FIELD : name;
   } catch {
@@ -119,7 +128,7 @@ export function mailFailureCode(error: unknown): string {
   if (typeof error !== "object" || error === null) return "unknown error";
   const { code, responseCode, reason } = error as { code?: unknown; responseCode?: unknown; reason?: unknown };
   const parts = [code, responseCode, reason]
-    .filter((part) => typeof part === "string" || typeof part === "number")
+    .filter(part => typeof part === "string" || typeof part === "number")
     .map(String);
   return parts.length === 0 ? "unknown error" : parts.join(" ");
 }
@@ -138,8 +147,7 @@ export function watchedMailer(mailer: Mailer, report: (problem: Error) => void):
       try {
         return await mailer.send(message);
       } catch (error) {
-        if (!onlyThisMail(error))
-          report(new Error(`Emails aren't going out: ${mailFailureCode(error)}`));
+        if (!onlyThisMail(error)) report(new Error(`Emails aren't going out: ${mailFailureCode(error)}`));
         throw error;
       }
     },
@@ -149,8 +157,8 @@ export function watchedMailer(mailer: Mailer, report: (problem: Error) => void):
 function parseAllowlist(value: string | undefined): Set<string> | null {
   const addresses = (value ?? "")
     .split(",")
-    .map((address) => address.trim().toLowerCase())
-    .filter((address) => address !== "");
+    .map(address => address.trim().toLowerCase())
+    .filter(address => address !== "");
   return addresses.length === 0 ? null : new Set(addresses);
 }
 
@@ -172,7 +180,7 @@ export function createFakeMailer(): FakeMailer {
       const mail = mails.get(email);
       if (!mail) return null;
       const code = /\b\d{6}\b/.exec(mail.text)?.[0];
-      return { subject: mail.subject, body: mail.text, ...code && { code } };
+      return { subject: mail.subject, body: mail.text, ...(code && { code }) };
     },
   };
 }

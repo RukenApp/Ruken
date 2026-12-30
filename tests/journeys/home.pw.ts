@@ -16,8 +16,11 @@ import { pageHasSettled, waitForState } from "../support/wait.ts";
 
 const w = site.home;
 /** Every language Home has its words in. */
-const LANGUAGES = readdirSync(new URL("../../src/lib/words/public/", import.meta.url)).map(file => file.replace(".ts", "")).filter(name => !["index", "shape"].includes(name));
-const DATABASE_DOWN = "http://localhost:4174/", DATABASE_SILENT = "http://localhost:4176/";
+const LANGUAGES = readdirSync(new URL("../../src/lib/words/public/", import.meta.url))
+  .map(file => file.replace(".ts", ""))
+  .filter(name => !["index", "shape"].includes(name));
+const DATABASE_DOWN = "http://localhost:4174/",
+  DATABASE_SILENT = "http://localhost:4176/";
 const PLAY = "/play/" + HOME_GAME.slug;
 const home = (page: Page) => page.locator("[data-home]");
 const clip = (page: Page) => home(page).locator("[data-clip]");
@@ -37,7 +40,13 @@ test("a stranger reads what Ruken is, sees the game picked for today and presses
   await open(page, "game");
   await expect(page).toHaveTitle("Ruken - The Everyday Console");
   await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName(w.headline + " " + w.anywhere);
-  await expect(home(page).locator("h2:visible")).toHaveText([new RegExp(`^(${w.today}|${w.pick})$`), w.good, w.soon.title, w.cost.title, w.apps.title]);
+  await expect(home(page).locator("h2:visible")).toHaveText([
+    new RegExp(`^(${w.today}|${w.pick})$`),
+    w.good,
+    w.soon.title,
+    w.cost.title,
+    w.apps.title,
+  ]);
   await expect(home(page).getByRole("heading", { level: 3, name: HOME_GAME.name })).toBeVisible();
   // The card Play opens says what it costs too, and it is in the page while it is shut.
   for (const line of [HOME_GAME.oneLine, w.by(HOME_GAME.maker), w.terms])
@@ -62,8 +71,12 @@ test("the picked game's clip comes from the site's own files and plays without i
   await expect(video).toHaveJSProperty("paused", false);
 });
 
-test("Ruken's own apps never show Home: opening it and pressing Ruken's name both lead to the feed", async ({ page }) => {
-  await page.addInitScript(() => { Object.assign(window, { rukenApp: Object.freeze({ kind: "phone", system: "android", version: "0.1.0" }) }); });
+test("Ruken's own apps never show Home: opening it and pressing Ruken's name both lead to the feed", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    Object.assign(window, { rukenApp: Object.freeze({ kind: "phone", system: "android", version: "0.1.0" }) });
+  });
   await openApp(page, "/about");
   await openApp(page, "/");
   await expect(page).toHaveURL("/feed");
@@ -90,7 +103,9 @@ test("a signed-in person opening ruken.io lands on the feed", async ({ page }) =
   }
 });
 
-test("a signed-in person presses Ruken in the feed's menu, sees Home, and plays from there without being asked to sign in", async ({ page }) => {
+test("a signed-in person presses Ruken in the feed's menu, sees Home, and plays from there without being asked to sign in", async ({
+  page,
+}) => {
   const account = await player(page);
   try {
     await openApp(page, "/feed");
@@ -104,7 +119,10 @@ test("a signed-in person presses Ruken in the feed's menu, sees Home, and plays 
     await expect(home(page).getByText(w.terms, { exact: true })).toHaveCount(0);
     expect(await layoutProblems(page)).toEqual([]);
     await page.goto("/about");
-    await expect(page.getByRole("link", { name: "Ruken", exact: true }).filter({ visible: true })).toHaveAttribute("href", "/?home");
+    await expect(page.getByRole("link", { name: "Ruken", exact: true }).filter({ visible: true })).toHaveAttribute(
+      "href",
+      "/?home",
+    );
     await page.goto("/?home");
     await waitForState(home(page), "game");
     await link(page, w.play).click();
@@ -130,7 +148,10 @@ test("Home stands with no game when the database is down or never answers", asyn
 
 test("Home's blue button is on the first screen at every size, with a game and with none", async ({ page }) => {
   const own = page.viewportSize()!;
-  for (const [address, state, name] of [["/", "game", w.play], [DATABASE_DOWN, "none", w.watch]] as const) {
+  for (const [address, state, name] of [
+    ["/", "game", w.play],
+    [DATABASE_DOWN, "none", w.watch],
+  ] as const) {
     await page.setViewportSize(own);
     await open(page, state, address);
     const main = home(page).locator("[data-pad-first]:visible");
@@ -138,7 +159,12 @@ test("Home's blue button is on the first screen at every size, with a game and w
     await expect(main).toHaveText(name);
     await expect(main).toHaveCSS("background-color", "rgb(0, 110, 184)");
     await expect(main).toBeInViewport({ ratio: 1 });
-    for (const [width, height] of [[1024, 640], [1080, 660], [1133, 590], [1024, 520]] as const) {
+    for (const [width, height] of [
+      [1024, 640],
+      [1080, 660],
+      [1133, 590],
+      [1024, 520],
+    ] as const) {
       await page.setViewportSize({ width, height });
       await expect(main, `${width}x${height}`).toBeInViewport({ ratio: 1 });
     }
@@ -171,8 +197,12 @@ test("keys reach everything on Home, and nothing hides under a bar", async ({ pa
       seen.push(await focused(page));
     }
     expect(seen.filter(({ hidden }) => hidden)).toEqual([]);
-    expect(seen.filter(({ inPage }) => inPage).map(({ name }) => name).slice(0, names.length))
-      .toEqual(back ? [...names].reverse() : names);
+    expect(
+      seen
+        .filter(({ inPage }) => inPage)
+        .map(({ name }) => name)
+        .slice(0, names.length),
+    ).toEqual(back ? [...names].reverse() : names);
   }
 });
 
@@ -189,7 +219,10 @@ test("a gamepad's first press on Home lands on Play, and Choose asks to sign in"
 });
 
 test("a stranger goes from Home to How we choose, and a maker to For makers", async ({ page }) => {
-  for (const [name, path, title] of [[w.choose, "/how-we-choose", makerPages.choose.headline], [w.send, "/for-makers", makerPages.makers.headline]] as const) {
+  for (const [name, path, title] of [
+    [w.choose, "/how-we-choose", makerPages.choose.headline],
+    [w.send, "/for-makers", makerPages.makers.headline],
+  ] as const) {
     await open(page, "game");
     await link(page, name).last().click();
     await expect(page).toHaveURL(path);
@@ -199,14 +232,21 @@ test("a stranger goes from Home to How we choose, and a maker to For makers", as
 
 test("every link on Home, in its menu and in its foot goes somewhere", async ({ page }) => {
   await open(page, "game");
-  const links = await page.locator('[data-public-frame] a:not([href^="#"])').evaluateAll(all => all.map(a => a.getAttribute("href")!));
-  expect(links).toEqual(expect.arrayContaining([PLAY, "/how-we-choose", "/for-makers", "/feed", "/join", "/news", "/terms"]));
+  const links = await page
+    .locator('[data-public-frame] a:not([href^="#"])')
+    .evaluateAll(all => all.map(a => a.getAttribute("href")!));
+  expect(links).toEqual(
+    expect.arrayContaining([PLAY, "/how-we-choose", "/for-makers", "/feed", "/join", "/news", "/terms"]),
+  );
   for (const href of new Set(links)) expect((await page.request.get(href)).ok(), href).toBe(true);
 });
 
 test("Home still fits a phone with words at twice their size", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 640 });
-  for (const [address, state] of [["/", "game"], [DATABASE_DOWN, "none"]] as const) {
+  for (const [address, state] of [
+    ["/", "game"],
+    [DATABASE_DOWN, "none"],
+  ] as const) {
     await open(page, state, address);
     await page.addStyleTag({ content: "html { font-size: 200% !important }" });
     await expect(page.locator("html")).toHaveCSS("font-size", "32px");
@@ -217,7 +257,9 @@ test("Home still fits a phone with words at twice their size", async ({ page }) 
 test("a new visitor is tracked by nothing until they choose", async ({ context }) => {
   const posthog = await catchPostHog(context);
   const reports: string[] = [];
-  context.on("request", request => { if (toSentry(request)) reports.push(request.url()); });
+  context.on("request", request => {
+    if (toSentry(request)) reports.push(request.url());
+  });
   for (const path of ["/", "/about", "/terms", "/help", "/help/github"]) {
     // Each address is a first visit. Navigating an existing tab saves Kit history on pagehide.
     const page = await context.newPage();
@@ -233,7 +275,9 @@ test("a new visitor is tracked by nothing until they choose", async ({ context }
 });
 
 test("Home is there to read and press before its script comes", async ({ page, context }) => {
-  await context.route(/\.js(\?|$)/, () => { /* It never comes. */ });
+  await context.route(/\.js(\?|$)/, () => {
+    /* It never comes. */
+  });
   await page.goto("/", { waitUntil: "commit" });
   await expect(page.locator("[data-opening]")).toHaveCount(0);
   await expect(pageRoot(page)).toHaveAttribute("data-state", "loading");

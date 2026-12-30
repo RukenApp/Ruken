@@ -8,7 +8,8 @@ export const words = {
   title: "De qué te avisamos",
   tile: "Elige qué te enviamos por correo",
   back: "Estudio",
-  line: (email: string) => `Todo queda en tu Estudio. Elige qué enviamos también a ${email}. Esto es solo para ti, no para tu equipo.`,
+  line: (email: string) =>
+    `Todo queda en tu Estudio. Elige qué enviamos también a ${email}. Esto es solo para ti, no para tu equipo.`,
   change: "Cambiar mi correo",
   none: "Primero agrega tu correo. Después podrás elegir qué te enviamos.",
   add: "Agregar mi correo",
@@ -30,14 +31,22 @@ export const words = {
     subject: "Noticias de tu Estudio de Ruken",
     hello: "Esto es lo nuevo.",
     lines: {
-      help: (n: number, game: string) => counts(n, { one: `# jugador necesita ayuda con ${game}.`, other: `# jugadores necesitan ayuda con ${game}.` }),
-      reports: (n: number) => counts(n, { one: "Hay # respuesta de Ruken sobre una denuncia.", other: "Hay # respuestas de Ruken sobre denuncias." }),
+      help: (n: number, game: string) =>
+        counts(n, { one: `# jugador necesita ayuda con ${game}.`, other: `# jugadores necesitan ayuda con ${game}.` }),
+      reports: (n: number) =>
+        counts(n, {
+          one: "Hay # respuesta de Ruken sobre una denuncia.",
+          other: "Hay # respuestas de Ruken sobre denuncias.",
+        }),
       checks: (_n: number, name: string) => `Hay noticias de Ruken sobre ${name}.`,
       oks: (_n: number, game: string) => `Alguien cambió ${game}, y necesita tu visto bueno.`,
-      reviews: (n: number, game: string) => `${game} tiene ${counts(n, { one: "# reseña nueva", other: "# reseñas nuevas" })}.`,
+      reviews: (n: number, game: string) =>
+        `${game} tiene ${counts(n, { one: "# reseña nueva", other: "# reseñas nuevas" })}.`,
       sales: (n: number, game: string) => `Vendiste ${counts(n, { one: "# extra", other: "# extras" })} en ${game}.`,
-      team: (n: number, studio: string) => counts(n, { one: `# persona se unió a ${studio}.`, other: `# personas se unieron a ${studio}.` }),
-      talks: (n: number, game: string) => `${game} tiene ${counts(n, { one: "# conversación nueva", other: "# conversaciones nuevas" })}.`,
+      team: (n: number, studio: string) =>
+        counts(n, { one: `# persona se unió a ${studio}.`, other: `# personas se unieron a ${studio}.` }),
+      talks: (n: number, game: string) =>
+        `${game} tiene ${counts(n, { one: "# conversación nueva", other: "# conversaciones nuevas" })}.`,
     },
     change: "Para elegir qué te enviamos por correo:",
     look: "Ver",

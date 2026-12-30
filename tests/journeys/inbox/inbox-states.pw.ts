@@ -10,7 +10,9 @@ test("an empty inbox says so", async ({ page }, info) => {
     page.on("request", request => {
       if (request.url().endsWith("/api/inbox/seen")) marks.push(request.postDataJSON().asOf);
     });
-    await page.addInitScript(() => Object.defineProperty(document, "visibilityState", { configurable: true, value: "hidden" }));
+    await page.addInitScript(() =>
+      Object.defineProperty(document, "visibilityState", { configurable: true, value: "hidden" }),
+    );
     await openApp(page, "/inbox");
     await waitForState(screen, "empty");
     await pageHasSettled(page);
@@ -26,7 +28,9 @@ test("an empty inbox says so", async ({ page }, info) => {
     expect(marks).toHaveLength(1);
     await expect(screen).toContainText("Nothing here yet");
     await expect(screen.locator("[aria-pressed]")).toHaveCount(0);
-  } finally { await finish(); }
+  } finally {
+    await finish();
+  }
 });
 
 test("a failed inbox offers Try again", async ({ page }, info) => {
@@ -43,12 +47,17 @@ test("a failed inbox offers Try again", async ({ page }, info) => {
     await screen.getByRole("button", { name: "Try again" }).click();
     await waitForState(screen, "empty");
     expect((await mark).status()).toBe(204);
-  } finally { await finish(); }
+  } finally {
+    await finish();
+  }
 });
 
 test("a visitor is asked to sign in", async ({ page }) => {
   expect((await page.request.get("/inbox", { maxRedirects: 0 })).status()).toBe(200);
-  for (const [name, path] of [["Sign in", "sign-in"], ["Make an account", "sign-up"]] as const) {
+  for (const [name, path] of [
+    ["Sign in", "sign-in"],
+    ["Make an account", "sign-up"],
+  ] as const) {
     await openApp(page, "/inbox");
     const screen = page.locator("[data-inbox]");
     await waitForState(screen, "signedout");

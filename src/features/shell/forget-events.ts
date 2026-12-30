@@ -1,4 +1,4 @@
-import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
+import { timedFetch } from "../../lib/machines/budget.ts";
 
 /** How it went. With `sign-in`, whoever this page was opened for isn't signed in any more. */
 export type Forgot = "gone" | "sign-in" | "failed";
@@ -10,7 +10,11 @@ const owed = (whose: string) => "rk_events_owed:" + whose;
 
 /** Asks the browser's own storage. One that keeps nothing asks only once. */
 function stored<T>(ask: (storage: Storage) => T): T | undefined {
-  try { return ask(localStorage); } catch { return undefined; }
+  try {
+    return ask(localStorage);
+  } catch {
+    return undefined;
+  }
 }
 
 /**
@@ -22,14 +26,20 @@ export async function forgetEvents(whose: Whose, said = Date.now()): Promise<For
   stored(storage => storage.setItem(owed(whose), String(said)));
   try {
     // It goes on when the page closes. It says how long ago the no was, because this device's clock can be wrong.
-    const { status } = await fetch("/api/me/events", { method: "DELETE", keepalive: true, signal: AbortSignal.timeout(WAIT_BUDGET_MS),
-      headers: { "content-type": "application/json" }, body: JSON.stringify({ whose, ago: Date.now() - said }) });
+    const { status } = await timedFetch("/api/me/events", {
+      method: "DELETE",
+      keepalive: true,
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ whose, ago: Date.now() - said }),
+    });
     if (status !== 204) return status === 401 ? "sign-in" : "failed";
   } catch {
     return "failed";
   }
   // A newer no, said in another tab meanwhile, is still owed.
-  stored(storage => { if (storage.getItem(owed(whose)) === String(said)) storage.removeItem(owed(whose)); });
+  stored(storage => {
+    if (storage.getItem(owed(whose)) === String(said)) storage.removeItem(owed(whose));
+  });
   return "gone";
 }
 

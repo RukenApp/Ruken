@@ -21,8 +21,7 @@ it("takes one to fifty handles, counting each friend once", () => {
   const fifty = Array.from({ length: 50 }, (_, i) => "test-" + i);
   expect(readSend({ game, to: fifty })).toEqual({ game, to: fifty });
   expect(readSend({ game, to: [...to, ...to] })).toEqual({ game, to });
-  for (const bad of [[], [...fifty, "extra"], [null], [42], "name"])
-    expect(readSend({ game, to: bad })).toBeNull();
+  for (const bad of [[], [...fifty, "extra"], [null], [42], "name"]) expect(readSend({ game, to: bad })).toBeNull();
 });
 
 it("keeps the newest order and only unseen sends after the cutoff contribute to the dot", () => {
@@ -37,16 +36,27 @@ it("keeps the newest order and only unseen sends after the cutoff contribute to 
 
 it("charges the batch to each named counter and propagates the refusal", async () => {
   const hits: [string, number | undefined][] = [];
-  const result = await sendLimit({
-    count: async () => 0,
-    hit: async (key, rule, by) => {
-      hits.push([key, by]);
-      return rule.max < 3 ? { allowed: false, retryAfterSeconds: 10 } : { allowed: true };
+  const result = await sendLimit(
+    {
+      count: async () => 0,
+      hit: async (key, rule, by) => {
+        hits.push([key, by]);
+        return rule.max < 3 ? { allowed: false, retryAfterSeconds: 10 } : { allowed: true };
+      },
     },
-  }, "test", { rules: [
-    { name: "one", rule: { max: 3, windowMs: 1000 } }, { name: "two", rule: { max: 2, windowMs: 10000 } },
-  ] }, 3);
-  expect(hits).toEqual([["api:send:one:test", 3], ["api:send:two:test", 3]]);
+    "test",
+    {
+      rules: [
+        { name: "one", rule: { max: 3, windowMs: 1000 } },
+        { name: "two", rule: { max: 2, windowMs: 10000 } },
+      ],
+    },
+    3,
+  );
+  expect(hits).toEqual([
+    ["api:send:one:test", 3],
+    ["api:send:two:test", 3],
+  ]);
   expect(result).toEqual({ allowed: false, retryAfterSeconds: 10 });
 });
 
@@ -65,7 +75,8 @@ it("refuses invalid requests before opening any database connection", async () =
     await call(action, 413, { body: "x".repeat(8193) });
     await call(action, 415, { body, type: "text/plain" });
   }
-  for (const handle of ["wrong handle", "bad\0name", "A"]) await call("send", 404, { body: { game, to: [...to, handle] } });
+  for (const handle of ["wrong handle", "bad\0name", "A"])
+    await call("send", 404, { body: { game, to: [...to, handle] } });
 });
 
 it("rejects invalid talk send requests before reading the talk", async () => {
@@ -75,7 +86,16 @@ it("rejects invalid talk send requests before reading the talk", async () => {
   await call("talkSend", 415, { type: "text/plain", body });
   await call("talkSend", 413, { body: "é".repeat(4097) });
   for (const id of ["", "bad", "AAAABBBB-CCCC-DDDD-EEEE-000000000000"]) await call("talkSend", 400, { id, body });
-  for (const invalid of ["{", [], {}, { to, game }, { to: [] }, { to: [null] }, { to: ["bad handle"] },
-    { to: [...to, ...to] }, { to: Array.from({ length: 51 }, (_, i) => "pal-" + i) }])
+  for (const invalid of [
+    "{",
+    [],
+    {},
+    { to, game },
+    { to: [] },
+    { to: [null] },
+    { to: ["bad handle"] },
+    { to: [...to, ...to] },
+    { to: Array.from({ length: 51 }, (_, i) => "pal-" + i) },
+  ])
     await call("talkSend", 400, { body: invalid });
 });

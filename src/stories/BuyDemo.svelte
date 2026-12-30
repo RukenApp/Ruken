@@ -9,7 +9,7 @@
   const machine = payment.create();
   let now = $state<PaymentState>(machine.state);
   let how = $state("");
-  machine.subscribe((next) => (now = next));
+  machine.subscribe(next => (now = next));
 </script>
 
 <div class="demo" data-machine={now} data-how={how}>

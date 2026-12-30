@@ -3,7 +3,12 @@ import { expect, test } from "@playwright/test";
 import { words as w } from "../../src/lib/words/apps/en.ts";
 import { storyHasSettled, storyPath } from "./support/story.ts";
 
-for (const [system, file] of [["mac", "Ruken-mac.dmg"], ["windows", "Ruken-windows.exe"], ["linux", "Ruken-linux.deb"], ["android", "Ruken-android.apk"]] as const)
+for (const [system, file] of [
+  ["mac", "Ruken-mac.dmg"],
+  ["windows", "Ruken-windows.exe"],
+  ["linux", "Ruken-linux.deb"],
+  ["android", "Ruken-android.apk"],
+] as const)
   test(`${system} has one blue button, for its own file, and its own steps`, async ({ page }) => {
     await page.addInitScript(() => Object.defineProperty(navigator, "maxTouchPoints", { value: 0 }));
     await page.goto(storyPath(`pages-apps--${system}`));
@@ -32,7 +37,9 @@ test("an iPad, which says it is a Mac, gets the Home Screen's steps", async ({ p
 });
 
 test("inside Ruken's own app there is nothing to download", async ({ page }) => {
-  await page.addInitScript(() => { (window as { rukenApp?: object }).rukenApp = { kind: "phone", system: "android", version: "0.1.0" }; });
+  await page.addInitScript(() => {
+    (window as { rukenApp?: object }).rukenApp = { kind: "phone", system: "android", version: "0.1.0" };
+  });
   await page.goto(storyPath("pages-apps--android"));
   await storyHasSettled(page);
   await expect(page.locator("[data-apps]")).toHaveAttribute("data-apps", "in-app");

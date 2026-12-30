@@ -7,8 +7,20 @@
   import Button from "../lib/ui/Button.svelte";
   import { pickPublicWords } from "../lib/words/public/index.ts";
 
-  let { path = "/", signedIn = false, sample, today = false, pad = false, children }: {
-    path?: string; signedIn?: boolean; sample?: "menu" | "more"; today?: boolean; pad?: boolean; children?: Snippet;
+  let {
+    path = "/",
+    signedIn = false,
+    sample,
+    today = false,
+    pad = false,
+    children,
+  }: {
+    path?: string;
+    signedIn?: boolean;
+    sample?: "menu" | "more";
+    today?: boolean;
+    pad?: boolean;
+    children?: Snippet;
   } = $props();
   const noop = () => {};
   setContext<FrameContext>(FRAME, { now: "on", back: noop, retry: noop, language: noop, capture: noop });
@@ -17,13 +29,15 @@
   const [help, ruken, print] = more;
   const menu = {
     lines,
-    more: [
-      help!,
-      ruken!,
-      { ...print!, links: [...print!.links, { label: "How we decide", href: "/decide" }] },
-    ],
+    more: [help!, ruken!, { ...print!, links: [...print!.links, { label: "How we decide", href: "/decide" }] }],
   } satisfies ReturnType<typeof publicMenu>;
-  const ideas = ["You don’t have to be a gamer.", "Why we’re picky", "Who makes the games", "What we never do", "Built in the open."];
+  const ideas = [
+    "You don’t have to be a gamer.",
+    "Why we’re picky",
+    "Who makes the games",
+    "What we never do",
+    "Built in the open.",
+  ];
 
   $effect(() => {
     if (!pad) return;
@@ -35,22 +49,42 @@
 <main>
   <PublicFrame {path} {signedIn} {sample} menu={today ? undefined : menu}>
     {#if children}{@render children()}{:else}
-    <h1>What is Ruken?</h1>
-    <p>Ruken is a place to find quick, fun games and play them right in your browser. A person plays every game before it goes out.</p>
-    <!-- More stands over the page's middle, where a sample button would only be in its way. -->
-    {#if sample !== "more"}
-      <p><Button data-pad-first="">See the games</Button></p>
-      {#each ideas as idea (idea)}
-        <section><h2>{idea}</h2><p>Short, good games for the bus, the couch or your break. Five minutes or an hour, and stop any time.</p><Button variant="link">Read more</Button></section>
-      {/each}
-    {/if}
+      <h1>What is Ruken?</h1>
+      <p>
+        Ruken is a place to find quick, fun games and play them right in your browser. A person plays every game before
+        it goes out.
+      </p>
+      <!-- More stands over the page's middle, where a sample button would only be in its way. -->
+      {#if sample !== "more"}
+        <p><Button data-pad-first="">See the games</Button></p>
+        {#each ideas as idea (idea)}
+          <section>
+            <h2>{idea}</h2>
+            <p>Short, good games for the bus, the couch or your break. Five minutes or an hour, and stop any time.</p>
+            <Button variant="link">Read more</Button>
+          </section>
+        {/each}
+      {/if}
     {/if}
   </PublicFrame>
 </main>
 
 <style>
-  h1 { margin: 0; font: var(--weight-text) clamp(2.375rem, 6vw, 3.75rem) / var(--line-tight) var(--font-display); }
-  h2 { margin: 0; font: var(--weight-text) clamp(1.625rem, 3vw, 2rem) / var(--line-tight) var(--font-display); }
-  p { max-width: 38em; font: var(--weight-text) var(--text-lg) / var(--line-text) var(--font-text); }
-  section { margin-top: var(--site-gap); padding-top: var(--space-6); border-top: var(--thin-line) solid var(--site-line); }
+  h1 {
+    margin: 0;
+    font: var(--weight-text) clamp(2.375rem, 6vw, 3.75rem) / var(--line-tight) var(--font-display);
+  }
+  h2 {
+    margin: 0;
+    font: var(--weight-text) clamp(1.625rem, 3vw, 2rem) / var(--line-tight) var(--font-display);
+  }
+  p {
+    max-width: 38em;
+    font: var(--weight-text) var(--text-lg) / var(--line-text) var(--font-text);
+  }
+  section {
+    margin-top: var(--site-gap);
+    padding-top: var(--space-6);
+    border-top: var(--thin-line) solid var(--site-line);
+  }
 </style>

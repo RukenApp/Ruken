@@ -4,9 +4,19 @@ import { PUBLIC_ORIGIN } from "../../features/shell/host.ts";
 import type { RequestHandler } from "./$types";
 
 const paths = [
-  "/", "/how-we-choose", "/for-makers", "/how-makers-are-paid", "/about", "/press", "/apps",
-  "/news", ...newestFirst.map(post => "/news/" + post),
-  "/terms", "/privacy", "/cookies", "/help",
+  "/",
+  "/how-we-choose",
+  "/for-makers",
+  "/how-makers-are-paid",
+  "/about",
+  "/press",
+  "/apps",
+  "/news",
+  ...newestFirst.map(post => "/news/" + post),
+  "/terms",
+  "/privacy",
+  "/cookies",
+  "/help",
   ...topics.map(topic => "/help/topic/" + topic),
   ...articles.map(article => answerLink(article)),
   "/legal/maker-agreement",
@@ -18,8 +28,11 @@ const sitemap = [
   "</urlset>",
 ].join("\n");
 
-export const GET: RequestHandler = () => new Response(sitemap, { headers: {
-  "content-type": "application/xml; charset=utf-8",
-  "cache-control": "public, max-age=3600",
-  vary: "host",
-} });
+export const GET: RequestHandler = () =>
+  new Response(sitemap, {
+    headers: {
+      "content-type": "application/xml; charset=utf-8",
+      "cache-control": "public, max-age=3600",
+      vary: "host",
+    },
+  });

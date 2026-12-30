@@ -6,8 +6,27 @@ import type { Answer } from "../actions/actions.ts";
 import { keepPaymentEvent, takePaymentEvent } from "../membership/membership.ts";
 import type { Bought, BuyAsk, PaidEvent, StorePayments } from "./ports.ts";
 import {
-  addSale, buyLimiter, checkoutOf, checkoutOfSession, closeCheckout, dropCheckout, holdBuyer, holdMaker, holdPayer, inOneGo, openCheckout, owns,
-  pressAgain, reopenCheckout, saleBefore, saveSession, shelfWith, startCheckout, startedCheckout, type Paused, type Shelf,
+  addSale,
+  buyLimiter,
+  checkoutOf,
+  checkoutOfSession,
+  closeCheckout,
+  dropCheckout,
+  holdBuyer,
+  holdMaker,
+  holdPayer,
+  inOneGo,
+  openCheckout,
+  owns,
+  pressAgain,
+  reopenCheckout,
+  saleBefore,
+  saveSession,
+  shelfWith,
+  startCheckout,
+  startedCheckout,
+  type Paused,
+  type Shelf,
 } from "./repository.ts";
 import type { Extra } from "./rows.ts";
 import { buyStep, onSale } from "./shop.ts";
@@ -17,8 +36,14 @@ const LIMIT = { max: 10, windowMs: 60_000 };
 
 /** What the card sent, or null for any other shape. One that names a price is another shape. */
 export function readBuy({ method, token, version, ...rest }: Record<string, unknown>): BuyAsk | null {
-  if (Object.keys(rest).length || !METHODS.includes(method) || token !== undefined && typeof token !== "string" ||
-    !Number.isInteger(version) || (version as number) < 1) return null;
+  if (
+    Object.keys(rest).length ||
+    !METHODS.includes(method) ||
+    (token !== undefined && typeof token !== "string") ||
+    !Number.isInteger(version) ||
+    (version as number) < 1
+  )
+    return null;
   return { method, token, version } as BuyAsk;
 }
 
@@ -33,7 +58,11 @@ type Checkout = NonNullable<Awaited<ReturnType<typeof checkoutOf>>>;
 type Step = { go: Checkout } | { say: Bought };
 
 const say = (state: Exclude<Bought["state"], "changed" | "unsure">): Step => ({ say: { state } });
-const unsure = ({ extraVersion, priceCents }: Checkout): Bought => ({ state: "unsure", version: extraVersion, priceCents });
+const unsure = ({ extraVersion, priceCents }: Checkout): Bought => ({
+  state: "unsure",
+  version: extraVersion,
+  priceCents,
+});
 const changed = ({ version, priceCents }: Extra): Step => ({ say: { state: "changed", version, priceCents } });
 
 /** Why this person can't start buying this now, or the extra as it is sold today. */
@@ -49,20 +78,33 @@ function today(shelf: Shelf | null, extraId: string, viewer: Viewer, now: Date) 
  * One press of Pay (spec slice 9, section 3.4). Whatever the provider answers, late, twice or never, a person pays for an extra
  * once and then has it. The provider is asked only between transactions, so nothing is held while it thinks.
  */
-export async function buy(viewer: Viewer, extraId: string, ask: BuyAsk, { payments, paused, clock = systemClock, timers = realClock }: Buying): Promise<Answer> {
+export async function buy(
+  viewer: Viewer,
+  extraId: string,
+  ask: BuyAsk,
+  { payments, paused, clock = systemClock, timers = realClock }: Buying,
+): Promise<Answer> {
   if (payments.name === "off") return 404;
-  const { userId } = viewer, provider = payments.name, now = () => new Date(clock.epochMs());
+  const { userId } = viewer,
+    provider = payments.name,
+    now = () => new Date(clock.epochMs());
   // An earlier press may have been paid since. What is theirs is told, whether or not anyone can buy.
-  if (await paused()) return { result: { state: await inOneGo(tx => owns(tx, userId, extraId)) ? "yours" : "paused" } satisfies Bought };
+  if (await paused())
+    return {
+      result: { state: (await inOneGo(tx => owns(tx, userId, extraId))) ? "yours" : "paused" } satisfies Bought,
+    };
   const limit = await buyLimiter().hit("api:buy:" + userId, LIMIT);
   if (!limit.allowed) return { limited: limit.retryAfterSeconds };
 
   const opened = await inOneGo(async (tx): Promise<Step> => {
-    if (!await holdBuyer(tx, userId)) return say("sign-in");
+    if (!(await holdBuyer(tx, userId))) return say("sign-in");
     if (await owns(tx, userId, extraId)) return say("yours");
     const started = await startedCheckout(tx, userId, extraId);
     // A payment that was started is finished first, whatever has changed since. The card must have shown its price.
-    if (started?.state === "paying") return started.extraVersion === ask.version ? { go: await pressAgain(tx, started.id, now()) } : { say: unsure(started) };
+    if (started?.state === "paying")
+      return started.extraVersion === ask.version
+        ? { go: await pressAgain(tx, started.id, now()) }
+        : { say: unsure(started) };
     const extra = today(await shelfWith(tx, extraId, userId), extraId, viewer, now());
     if (typeof extra === "string") return say(extra);
     if (extra.version !== ask.version) return changed(extra);
@@ -81,11 +123,12 @@ export async function buy(viewer: Viewer, extraId: string, ask: BuyAsk, { paymen
   }
 
   async function finish({ id, priceCents, providerSessionId }: Checkout): Promise<Bought> {
-    if (!providerSessionId) await saveSession(id, (await inTime(payments.open({ id, cents: priceCents }), timers)).sessionId);
+    if (!providerSessionId)
+      await saveSession(id, (await inTime(payments.open({ id, cents: priceCents }), timers)).sessionId);
 
     // Another tab may have closed, started, paid or reopened it since, or the person may have left. Only what is read here is paid.
     const started = await inOneGo(async (tx): Promise<Step> => {
-      if (!await holdBuyer(tx, userId)) return say("sign-in");
+      if (!(await holdBuyer(tx, userId))) return say("sign-in");
       if (await owns(tx, userId, extraId)) return say("yours");
       const checkout = await checkoutOf(tx, id);
       // Buying may have been turned off meanwhile. Then nothing starts, and a payment that did start waits.
@@ -94,13 +137,19 @@ export async function buy(viewer: Viewer, extraId: string, ask: BuyAsk, { paymen
       // Nothing is being taken, so it starts only if this person could still buy it at the price on the card.
       const extra = today(await shelfWith(tx, extraId, userId), extraId, viewer, now());
       if (typeof extra === "string") return say(extra);
-      return checkout?.state === "open" && checkout.extraVersion === extra.version ? { go: await startCheckout(tx, id) } : changed(extra);
+      return checkout?.state === "open" && checkout.extraVersion === extra.version
+        ? { go: await startCheckout(tx, id) }
+        : changed(extra);
     });
     if ("say" in started) return started.say;
 
-    const { attempt } = started.go, session = started.go.providerSessionId!;
-    const answer = await inTime(payments.pay(session, { method: ask.method, token: ask.token }, `${id}:${attempt}`), timers);
-    if ("paid" in answer) return { state: await settle(answer.paid, provider, now()) ? "ask-help" : "yours" };
+    const { attempt } = started.go,
+      session = started.go.providerSessionId!;
+    const answer = await inTime(
+      payments.pay(session, { method: ask.method, token: ask.token }, `${id}:${attempt}`),
+      timers,
+    );
+    if ("paid" in answer) return { state: (await settle(answer.paid, provider, now())) ? "ask-help" : "yours" };
     if ("unsure" in answer) return unsure(started.go);
     return inOneGo(async (tx): Promise<Bought> => {
       const status = await holdPayer(tx, userId);
@@ -118,7 +167,11 @@ async function inTime<T>(answer: Promise<T>, timers: Timers): Promise<T> {
   const late = new Promise<never>((_, fail) => {
     timer = timers.setTimeout(() => fail(new Error("The payment provider gave no answer")), WAIT_BUDGET_MS);
   });
-  try { return await Promise.race([answer, late]); } finally { timers.clearTimeout(timer); }
+  try {
+    return await Promise.race([answer, late]);
+  } finally {
+    timers.clearTimeout(timer);
+  }
 }
 
 /**
@@ -131,15 +184,23 @@ export async function settle(event: PaidEvent, provider: "fake" | "coinflow", at
     const kept = await takePaymentEvent(tx, event.deliveryId);
     if (!kept) throw new Error("A kept payment event is gone");
     if (kept.done) return kept.error;
-    const end = async (why: string | null) => { await kept.finish(at, why); return why; };
+    const end = async (why: string | null) => {
+      await kept.finish(at, why);
+      return why;
+    };
     const named = await checkoutOfSession(tx, event.sessionId);
     if (named) await holdPayer(tx, named.userId);
     // Read again now that nothing else can move it. A purge may have deleted it meanwhile.
-    const checkout = named && await checkoutOfSession(tx, event.sessionId);
+    const checkout = named && (await checkoutOfSession(tx, event.sessionId));
     if (!checkout) return end("No checkout has this session");
     const sale = await saleBefore(tx, checkout, event.paymentId);
     // A provider may tell of one payment in two events.
-    if (sale) return end(sale.checkoutId === checkout.id && sale.providerPaymentId === event.paymentId ? null : "Paid for what was already sold");
+    if (sale)
+      return end(
+        sale.checkoutId === checkout.id && sale.providerPaymentId === event.paymentId
+          ? null
+          : "Paid for what was already sold",
+      );
     if (event.cents !== checkout.priceCents) return end("The amount isn't the checkout's price");
     await addSale(tx, checkout, await holdMaker(tx, checkout.extra.gameId), event.paymentId, at);
     return end(null);

@@ -3,7 +3,7 @@ import type { Friend } from "./ports.ts";
 
 export function readRemoval(fields: Record<string, unknown>) {
   if (Object.keys(fields).length !== 1 || typeof fields.game !== "string") return null;
-  return slugProblem(fields.game) ? 404 as const : fields.game;
+  return slugProblem(fields.game) ? (404 as const) : fields.game;
 }
 
 interface Incoming {

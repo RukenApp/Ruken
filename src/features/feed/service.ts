@@ -1,6 +1,17 @@
 import { canList, type ListAge } from "./list-age.ts";
 import { chicagoDayOf, type Clock } from "../../lib/clock.ts";
-import type { Counts, EncodedClip, FeedPosts, FeedReader, FeedRepository, ListedGame, Maker, PlayDayRow, PostInfo, PostView } from "./ports.ts";
+import type {
+  Counts,
+  EncodedClip,
+  FeedPosts,
+  FeedReader,
+  FeedRepository,
+  ListedGame,
+  Maker,
+  PlayDayRow,
+  PostInfo,
+  PostView,
+} from "./ports.ts";
 import { realClock, type Clock as Timer } from "../../lib/machines/budget.ts";
 import { CROWD, FEED_PUBLIC_DEFAULTS, type Asking } from "./feed-public.ts";
 import { openRanker } from "./public-ranker.ts";
@@ -40,6 +51,31 @@ const OPEN_PREFIX = "o.";
 /** A private address whose page starts where the person is caught up: the page before ended right at that point. */
 const CAUGHT_UP_PREFIX = "pc.";
 
+/** Where a page goes on, and which ranker made its address. */
+interface Cursor {
+  made: "private" | "open";
+  rest: string;
+  caughtUp?: true;
+}
+/**
+ * Where "You're all caught up" goes: the first clip shown at or after the ranker's point, or this page's first when the page
+ * before ended right at it. With nothing shown from there on, it goes on to the next page's first clip.
+ */
+function caughtUpOn(ranked: RankedPage, shown: ReadonlySet<string>, prefix: string, cursor: Cursor | null) {
+  const from = cursor?.caughtUp && prefix === PRIVATE_PREFIX ? 0 : ranked.caughtUpAt,
+    caughtUp = from === null ? undefined : ranked.items.slice(from).find(item => shown.has(item.key))?.key,
+    carryOn = from !== null && caughtUp === undefined && prefix === PRIVATE_PREFIX;
+  return { caughtUp, next: ranked.next === null ? null : (carryOn ? CAUGHT_UP_PREFIX : prefix) + ranked.next };
+}
+
+/** Reads a page's address. Nothing for one the feed did not make. */
+function readCursor(after: string): Cursor | undefined {
+  const rest = (prefix: string) => (after.startsWith(prefix) ? after.slice(prefix.length) : "");
+  if (rest(CAUGHT_UP_PREFIX)) return { made: "private", rest: rest(CAUGHT_UP_PREFIX), caughtUp: true };
+  if (rest(PRIVATE_PREFIX)) return { made: "private", rest: rest(PRIVATE_PREFIX) };
+  return rest(OPEN_PREFIX) ? { made: "open", rest: rest(OPEN_PREFIX) } : undefined;
+}
+
 interface ClipMarks extends Counts {
   liked: boolean;
   saved: boolean;
@@ -50,8 +86,15 @@ interface FriendLikes {
   more: number;
 }
 
-export interface FeedServiceDeps extends Pick<FeedRepository, "liveGames" | "memberBeatsByGame" | "makersOf">,
-  Partial<Pick<FeedRepository, "soonGames" | "playDays" | "liveGameBySlug" | "liveGamesBySlug" | "unpausedAmong" | "markCounts">> {
+export interface FeedServiceDeps
+  extends
+    Pick<FeedRepository, "liveGames" | "memberBeatsByGame" | "makersOf">,
+    Partial<
+      Pick<
+        FeedRepository,
+        "soonGames" | "playDays" | "liveGameBySlug" | "liveGamesBySlug" | "unpausedAmong" | "markCounts"
+      >
+    > {
   discovery?: (viewerId: string | null, ids: string[]) => Promise<{ allowed: Set<string>; muted: ReadonlySet<string> }>;
   clock: Clock;
   hasUnseen?(viewerId: string, gameIds: string[]): Promise<boolean>;
@@ -182,7 +225,7 @@ export function packPlays(
   asOf: number,
 ): FeedPlays {
   const gameAt = new Map(gameIds.map((id, index) => [id, index]));
-  const others = [...new Set(rows.map((row) => row.userId))].filter((id) => id !== viewerId).sort();
+  const others = [...new Set(rows.map(row => row.userId))].filter(id => id !== viewerId).sort();
   const personAt = new Map(others.map((id, index) => [id, index + 1]));
   if (viewerId !== null) personAt.set(viewerId, 0);
   const today = Date.parse(chicagoDayOf(asOf));
@@ -249,13 +292,13 @@ export function createFeedService(deps: FeedServiceDeps) {
   /** What a call to the private ranker answered within PRIVATE_WAIT_MS, or why it did not. */
   async function within(call: () => Promise<unknown>): Promise<{ answer: unknown } | "slow" | "threw"> {
     let timer: unknown;
-    const slow = new Promise<"slow">((resolve) => {
+    const slow = new Promise<"slow">(resolve => {
       timer = timers.setTimeout(() => {
         resolve("slow");
       }, PRIVATE_WAIT_MS);
     });
     try {
-      return await Promise.race([call().then((answer) => ({ answer })), slow]);
+      return await Promise.race([call().then(answer => ({ answer })), slow]);
     } catch (error) {
       if (error instanceof InvalidRankerAnswer) return { answer: undefined };
       return "threw";
@@ -303,7 +346,8 @@ export function createFeedService(deps: FeedServiceDeps) {
   async function candidates(ageBand: ListAge, viewerId?: string | null) {
     const [live, soon] = await Promise.all([deps.liveGames(), deps.soonGames?.() ?? []]);
     const all = [...live, ...soon].flatMap(game => offered(game, ageBand));
-    const scope = viewerId === undefined ? null : await deps.discovery?.(viewerId, [...new Set(all.map(g => g.makerUserId))]);
+    const scope =
+      viewerId === undefined ? null : await deps.discovery?.(viewerId, [...new Set(all.map(g => g.makerUserId))]);
     return {
       games: scope ? all.filter(g => scope.allowed.has(g.makerUserId) && !scope.muted.has(g.makerUserId)) : all,
       all,
@@ -312,16 +356,21 @@ export function createFeedService(deps: FeedServiceDeps) {
   }
 
   /** Puts how many are playing on the clips whose game shows it, and nothing on the others. */
-  function withPlaying(page: FeedPage, games: readonly ListedGame[], now: ReturnType<NonNullable<FeedServiceDeps["playingNow"]>> | undefined): FeedPage {
+  function withPlaying(
+    page: FeedPage,
+    games: readonly ListedGame[],
+    now: ReturnType<NonNullable<FeedServiceDeps["playingNow"]>> | undefined,
+  ): FeedPage {
     const numbers = now?.(games.map(({ id, pulse }) => ({ id, on: !!pulse })));
-    for (const clip of [...page.clips, ...page.posts ?? []]) {
+    for (const clip of [...page.clips, ...(page.posts ?? [])]) {
       const people = clip.gameId && numbers?.get(clip.gameId);
       if (people) clip.playing = people;
     }
     return page;
   }
 
-  const readerOf = (userId: string, ageBand: ListAge) => ({ userId, ageBand: ageBand ?? "under16" }) satisfies FeedReader;
+  const readerOf = (userId: string, ageBand: ListAge) =>
+    ({ userId, ageBand: ageBand ?? "under16" }) satisfies FeedReader;
 
   /** Posts, or none when they can't be read: the feed goes on without them. */
   async function orNone<T>(read: (posts: FeedPosts) => Promise<T[]>): Promise<T[]> {
@@ -335,18 +384,34 @@ export function createFeedService(deps: FeedServiceDeps) {
     }
   }
 
-  function postOf(key: string, after: string | null, { post, marks, file }: PostView, game: ListedGame, maker: Maker | undefined, following: boolean, viewerId: string | null): FeedPost {
-    const clip = clipOf(key, 0, game, maker, following, viewerId, new Map([[game.id, marks]]), new Map()), own = file && { poster: file.poster, files: file.files };
+  function postOf(
+    key: string,
+    after: string | null,
+    { post, marks, file }: PostView,
+    game: ListedGame,
+    maker: Maker | undefined,
+    following: boolean,
+    viewerId: string | null,
+  ): FeedPost {
+    const clip = clipOf(key, 0, game, maker, following, viewerId, new Map([[game.id, marks]]), new Map()),
+      own = file && { poster: file.poster, files: file.files };
     return {
-      ...clip, id: "post." + post.id, after, post,
-      ...own && file && { upright: { ...file.wide && { contained: true }, ...own }, wide: { ...!file.wide && { contained: true }, ...own } },
+      ...clip,
+      id: "post." + post.id,
+      after,
+      post,
+      ...(own &&
+        file && {
+          upright: { ...(file.wide && { contained: true }), ...own },
+          wide: { ...(!file.wide && { contained: true }), ...own },
+        }),
     };
   }
 
   // Both the dot and the tab use the full eligible catalogue, independent of the ranked page.
   async function incoming(viewerId: string, games: ListedGame[]) {
     const byId = new Map(games.map(game => [game.id, game]));
-    const rows = await deps.yourTurn?.(viewerId) ?? [];
+    const rows = (await deps.yourTurn?.(viewerId)) ?? [];
     return rows.flatMap(({ gameId, senders, unseen }) => {
       const game = byId.get(gameId);
       return game ? [{ game, senders, unseen }] : [];
@@ -361,22 +426,41 @@ export function createFeedService(deps: FeedServiceDeps) {
     const shown = rows.map(row => row.game);
     const ids = [...new Set(shown.map(game => game.makerUserId))];
     const [makers, followed, marks, friends] = await Promise.all([
-      deps.makersOf(ids), deps.followedAmong?.(viewerId, ids), marksFor(viewerId, shown), friendLikesOf(viewerId, shown),
+      deps.makersOf(ids),
+      deps.followedAmong?.(viewerId, ids),
+      marksFor(viewerId, shown),
+      friendLikesOf(viewerId, shown),
     ]);
-    return withPlaying({
-      unseen: rows.some(row => row.unseen), next: null,
-      clips: rows.map(({ game, senders }) => ({
-        ...clipOf(`sent-${game.publicId}`, 0, game, makers.get(game.makerUserId),
-          !!followed?.has(game.makerUserId), viewerId, marks, friends, upcoming.has(game.id)),
-        senders: senders.slice(0, 3).map(({ name, photoKey }) => ({ name, photo: photoKey ? deps.media(photoKey) : null })),
-      })),
-    }, shown, playing);
+    return withPlaying(
+      {
+        unseen: rows.some(row => row.unseen),
+        next: null,
+        clips: rows.map(({ game, senders }) => ({
+          ...clipOf(
+            `sent-${game.publicId}`,
+            0,
+            game,
+            makers.get(game.makerUserId),
+            !!followed?.has(game.makerUserId),
+            viewerId,
+            marks,
+            friends,
+            upcoming.has(game.id),
+          ),
+          senders: senders
+            .slice(0, 3)
+            .map(({ name, photoKey }) => ({ name, photo: photoKey ? deps.media(photoKey) : null })),
+        })),
+      },
+      shown,
+      playing,
+    );
   }
 
   async function marksFor(viewer: string | null, games: ListedGame[]) {
     if (games.length === 0) return new Map();
     if (deps.marksOf) return deps.marksOf(viewer, games);
-    const counts = await deps.markCounts?.(games.map((game) => game.id));
+    const counts = await deps.markCounts?.(games.map(game => game.id));
     const marks = new Map<string, ClipMarks>();
     for (const [id, row] of counts ?? []) marks.set(id, { ...NO_MARKS, ...row });
     return marks;
@@ -387,7 +471,7 @@ export function createFeedService(deps: FeedServiceDeps) {
 
   function factsFor(games: ListedGame[], nowMs: number, beats: ReadonlyMap<string, number>): FeedFacts {
     return {
-      games: games.map((game) => ({
+      games: games.map(game => ({
         id: game.id,
         slug: game.slug,
         makerId: game.makerUserId,
@@ -420,7 +504,12 @@ export function createFeedService(deps: FeedServiceDeps) {
    * makers they follow.
    */
   async function page(after: null, asking?: Asking, viewerId?: string | null, ageBand?: ListAge): Promise<FeedPage>;
-  async function page(after: string, asking?: Asking, viewerId?: string | null, ageBand?: ListAge): Promise<FeedPage | null>;
+  async function page(
+    after: string,
+    asking?: Asking,
+    viewerId?: string | null,
+    ageBand?: ListAge,
+  ): Promise<FeedPage | null>;
   async function page(
     after: string | null,
     asking: Asking = CROWD,
@@ -430,148 +519,156 @@ export function createFeedService(deps: FeedServiceDeps) {
     return makePage(after, asking, viewerId, ageBand);
   }
 
+  /** Who played what, for the private ranker alone. A read that fails gives this page the open order. */
+  async function playsFor(facts: FeedFacts, asking: Asking, nowMs: number): Promise<FeedPlays | undefined | "failed"> {
+    if (deps.playDays === undefined) return undefined;
+    const since = nowMs - (deps.windowDays?.() ?? FEED_PUBLIC_DEFAULTS.windowDays) * 24 * 60 * 60 * 1000;
+    const gameIds = facts.games.map(game => game.id);
+    try {
+      const rows = await playRows(deps.playDays, since, nowMs, gameIds);
+      return packPlays(rows, gameIds, asking.kind === "full" ? asking.id : null, since, nowMs);
+    } catch {
+      log("feed: the play read failed; the open order was used.");
+      return "failed";
+    }
+  }
+
+  /** The games in the private ranker's order, or in the open one when it is missing or doesn't answer. */
+  async function rankedBy(request: Omit<RankRequest, "after">, cursor: Cursor | null, asking: Asking) {
+    const bound = privateRanker(),
+      at = (made: Cursor["made"]) => (cursor?.made === made ? cursor.rest : null);
+    // An open address goes on in the open order, so a lasting outage still scrolls. A private one is from before, and starts
+    // the feed again.
+    const inOpenOrder = async () => ({
+      ranked: await open.page({ ...request, after: at("open") }),
+      prefix: OPEN_PREFIX,
+    });
+    if (bound === null) {
+      if (deps.logMissing || cursor?.made !== "private")
+        log("feed: the private ranker is missing; the open order was used.");
+      return inOpenOrder();
+    }
+    const plays = await playsFor(request.facts, asking, request.asOf);
+    if (plays === "failed") return inOpenOrder();
+    const facts = plays ? { ...request.facts, plays } : request.facts;
+    // An open address is from while the private ranker was not answering: it starts the private feed again.
+    const answer = await askPrivate(bound, { ...request, facts, after: at("private") });
+    if (answer !== "slow" && answer !== "threw" && answer !== "bad answer")
+      return { ranked: answer, prefix: PRIVATE_PREFIX };
+    log(`feed: the private ranker did not answer (${answer}); the open order was used.`);
+    return inOpenOrder();
+  }
+
+  /** The clip the ranker wants to ask this person about, when it shows on this page and they may be asked. */
+  async function askOn(
+    { ask, items }: RankedPage,
+    asking: Asking,
+    byId: ReadonlyMap<string, ListedGame>,
+    shown: ReadonlySet<string>,
+  ): Promise<FeedPage["ask"]> {
+    if (ask === null || asking.kind !== "full" || deps.asking === undefined) return undefined;
+    const asked = byId.get(ask.gameId),
+      key = items[ask.index]?.key;
+    if (asked === undefined || key === undefined || !shown.has(key)) return undefined;
+    return (await deps.asking(asking.id, asked.id)) ? { key, slug: asked.slug, name: asked.name } : undefined;
+  }
+
+  /** Whether someone sent this person a game they haven't seen. */
+  const unseenOf = (viewerId: string | null, games: ListedGame[]) =>
+    viewerId
+      ? deps.hasUnseen?.(
+          viewerId,
+          games.map(game => game.id),
+        )
+      : false;
+
+  /** The creators' posts that go between these clips. */
+  const postsOn = (
+    seed: string,
+    shown: { key: string; game: ListedGame }[],
+    viewerId: string | null,
+    ageBand: ListAge,
+  ) =>
+    orNone(posts =>
+      posts.forPage(
+        viewerId === null ? null : readerOf(viewerId, ageBand),
+        seed,
+        shown.map(({ key, game }) => ({ key, gameId: game.id })),
+      ),
+    );
+
   /** `lead` is a live game that goes on top, wherever the ranker put it; a page for one that isn't live is null. */
   async function makePage(
-    after: string | null, asking: Asking, viewerId: string | null, ageBand: ListAge, lead?: string,
+    after: string | null,
+    asking: Asking,
+    viewerId: string | null,
+    ageBand: ListAge,
+    lead?: string,
   ): Promise<FeedPage | null> {
-    let cursor: { made: "private" | "open"; rest: string; caughtUp?: true } | null = null;
-    if (after !== null) {
-      if (after.startsWith(CAUGHT_UP_PREFIX))
-        cursor = { made: "private", rest: after.slice(CAUGHT_UP_PREFIX.length), caughtUp: true };
-      else if (after.startsWith(PRIVATE_PREFIX))
-        cursor = { made: "private", rest: after.slice(PRIVATE_PREFIX.length) };
-      else if (after.startsWith(OPEN_PREFIX))
-        cursor = { made: "open", rest: after.slice(OPEN_PREFIX.length) };
-      else return null;
-      if (!cursor.rest) return null;
-    }
+    const cursor = after === null ? null : readCursor(after);
+    if (cursor === undefined) return null;
 
     const playing = deps.playingNow?.();
     const nowMs = deps.clock.epochMs();
     const [{ games, upcoming, all }, beats, found] = await Promise.all([
-      candidates(ageBand, viewerId), beatsBy(nowMs), lead === undefined ? null : deps.liveGameBySlug?.(lead),
+      candidates(ageBand, viewerId),
+      beatsBy(nowMs),
+      lead === undefined ? null : deps.liveGameBySlug?.(lead),
     ]);
     const top = found ? offered(found, ageBand)[0] : undefined;
     if (lead !== undefined && !top) return null;
 
     const facts = factsFor(games, nowMs, beats);
-    const bound = privateRanker();
     const seed = chicagoDayOf(nowMs);
-    const viewer: Viewer =
-      asking.kind === "crowd" ? { kind: "crowd", seed } : { kind: "full", seed, id: asking.id };
-    // Only the private ranker is sent who played what. A read that fails gives this page the open order.
-    let plays: FeedPlays | undefined;
-    let playsFailed = false;
-    if (bound !== null && deps.playDays !== undefined) {
-      const since = nowMs - (deps.windowDays?.() ?? FEED_PUBLIC_DEFAULTS.windowDays) * 24 * 60 * 60 * 1000;
-      const gameIds = facts.games.map((game) => game.id);
-      try {
-        const rows = await playRows(deps.playDays, since, nowMs, gameIds);
-        plays = packPlays(rows, gameIds, asking.kind === "full" ? asking.id : null, since, nowMs);
-      } catch {
-        playsFailed = true;
-        log("feed: the play read failed; the open order was used.");
-      }
-    }
-    const request = (from: string | null, withPlays = false): RankRequest => ({
-      v: 1,
-      viewer,
-      after: from,
-      asOf: nowMs,
-      facts: withPlays && plays !== undefined ? { ...facts, plays } : facts,
-    });
-
-    let ranked: RankedPage | "bad-cursor";
-    let prefix: string;
-    if (bound === null && (deps.logMissing || cursor?.made !== "private"))
-      log("feed: the private ranker is missing; the open order was used.");
-    if (bound === null || playsFailed) {
-      // No private ranker here (or nothing to hand it): a private address is from before, and starts the feed again.
-      ranked = await open.page(request(cursor?.made === "open" ? cursor.rest : null));
-      prefix = OPEN_PREFIX;
-    } else {
-      // An open address is from while the private ranker was not answering: it starts the private feed again.
-      const answer = await askPrivate(bound, request(cursor?.made === "private" ? cursor.rest : null, true));
-      if (answer === "slow" || answer === "threw" || answer === "bad answer") {
-        log(`feed: the private ranker did not answer (${answer}); the open order was used.`);
-        // An open address goes on in the open order, so a lasting outage still scrolls; a private one starts it fresh.
-        ranked = await open.page(request(cursor?.made === "open" ? cursor.rest : null));
-        prefix = OPEN_PREFIX;
-      } else {
-        ranked = answer;
-        prefix = PRIVATE_PREFIX;
-      }
-    }
+    const viewer: Viewer = asking.kind === "crowd" ? { kind: "crowd", seed } : { kind: "full", seed, id: asking.id };
+    const request = { v: 1, viewer, asOf: nowMs, facts } as const;
+    const { ranked, prefix } = await rankedBy(request, cursor, asking);
     if (ranked === "bad-cursor") return null;
 
     // A ranker may name a game that is no longer live (or one this viewer may not see): it is left out.
-    const byId = new Map(games.map((game) => [game.id, game]));
-    const shown = ranked.items.flatMap((item) => {
+    const byId = new Map(games.map(game => [game.id, game]));
+    const shown = ranked.items.flatMap(item => {
       const game = byId.get(item.gameId);
       // The open ranker's stable key starts with the round. Private pages choose their own slot.
       const round = prefix === OPEN_PREFIX && open === openRanker ? Number(item.key.split("~", 1)[0]) : item.slot;
       return game === undefined ? [] : [{ key: item.key, slot: round, game }];
     });
-    const shownGames = [...new Map([...shown.map(({ game }) => game), ...(top ? [top] : [])].map((game) => [game.id, game])).values()];
-    const makerIds = [...new Set(shownGames.map((game) => game.makerUserId))];
-    const [makers, marks, friends, unseen, followed, placed] = await Promise.all([
-      shownGames.length === 0
-        ? new Map<string, Maker>()
-        : deps.makersOf(makerIds),
+    const shownGames = [
+      ...new Map([...shown.map(({ game }) => game), ...(top ? [top] : [])].map(game => [game.id, game])).values(),
+    ];
+    const makerIds = [...new Set(shownGames.map(game => game.makerUserId))];
+    const [makers, marks, friends, followed, unseen, placed] = await Promise.all([
+      shownGames.length === 0 ? new Map<string, Maker>() : deps.makersOf(makerIds),
       marksFor(viewerId, shownGames),
       friendLikesOf(viewerId, shownGames),
-      viewerId && after === null ? deps.hasUnseen?.(viewerId, all.map(game => game.id)) : false,
       viewerId === null || makerIds.length === 0 ? undefined : deps.followedAmong?.(viewerId, makerIds),
-      after === null ? [] : orNone(posts => posts.forPage(viewerId === null ? null : readerOf(viewerId, ageBand), `${seed}~${after}`,
-        shown.map(({ key, game }) => ({ key, gameId: game.id })))),
+      after === null && unseenOf(viewerId, all),
+      after === null ? [] : postsOn(`${seed}~${after}`, shown, viewerId, ageBand),
     ]);
-    // Where "You're all caught up" goes: the first clip shown at or after the ranker's point, or this page's first when
-    // the page before ended right at it. With nothing shown from there on, it goes on to the next page's first clip.
-    const carried = cursor?.caughtUp === true && prefix === PRIVATE_PREFIX;
-    const from = carried ? 0 : ranked.caughtUpAt;
-    const shownKeys = new Set(shown.map(({ key }) => key));
-    const caughtUp =
-      from === null ? undefined : ranked.items.slice(from).find((item) => shownKeys.has(item.key))?.key;
-    const carryOn = from !== null && caughtUp === undefined && prefix === PRIVATE_PREFIX;
+    const shownKeys = new Set(shown.map(({ key }) => key)),
+      { caughtUp, next } = caughtUpOn(ranked, shownKeys, prefix, cursor);
+    const follows = ({ makerUserId }: ListedGame) => !!followed?.has(makerUserId);
+    const clip = (key: string, slot: number, game: ListedGame, soon?: boolean) =>
+      clipOf(key, slot, game, makers.get(game.makerUserId), follows(game), viewerId, marks, friends, soon);
     const result: FeedPage = {
-      next: ranked.next === null ? null : `${carryOn ? CAUGHT_UP_PREFIX : prefix}${ranked.next}`,
-      clips: shown.map(({ key, slot, game }) =>
-        clipOf(
-          key,
-          slot,
-          game,
-          makers.get(game.makerUserId),
-          !!followed?.has(game.makerUserId),
-          viewerId,
-          marks,
-          friends,
-          upcoming.has(game.id),
-        ),
-      ),
+      next,
+      clips: shown.map(({ key, slot, game }) => clip(key, slot, game, upcoming.has(game.id))),
     };
     if (top) {
       const { id } = selection(top, 0);
-      const head = result.clips.find((clip) => clip.id === id) ??
-        clipOf(`slug~${top.slug}`, 0, top, makers.get(top.makerUserId), !!followed?.has(top.makerUserId), viewerId, marks, friends);
-      result.clips = [head, ...result.clips.filter((clip) => clip.id !== id)];
+      const head = result.clips.find(clip => clip.id === id) ?? clip(`slug~${top.slug}`, 0, top);
+      result.clips = [head, ...result.clips.filter(clip => clip.id !== id)];
     }
     const posts = placed.flatMap(({ key, after, view }) => {
       const game = byId.get(view.gameId);
-      return game ? [postOf(key, after, view, game, makers.get(game.makerUserId), !!followed?.has(game.makerUserId), viewerId)] : [];
+      return game ? [postOf(key, after, view, game, makers.get(game.makerUserId), follows(game), viewerId)] : [];
     });
     if (posts.length) result.posts = posts;
     if (after === null && deps.posts) result.postsSeed = seed;
     if (unseen) result.unseen = true;
     if (caughtUp !== undefined) result.caughtUp = caughtUp;
-    const ask = ranked.ask;
-    if (ask !== null && asking.kind === "full" && deps.asking !== undefined) {
-      const asked = byId.get(ask.gameId);
-      const at = ranked.items[ask.index]?.key;
-      if (asked !== undefined && at !== undefined && shown.some((one) => one.key === at)) {
-        if (await deps.asking(asking.id, asked.id))
-          result.ask = { key: at, slug: asked.slug, name: asked.name };
-      }
-    }
+    const ask = await askOn(ranked, asking, byId, shownKeys);
+    if (ask) result.ask = ask;
     return withPlaying(result, shownGames, playing);
   }
 
@@ -580,19 +677,38 @@ export function createFeedService(deps: FeedServiceDeps) {
    * whose clip each goes after. Null for what no page has. Whoever asks can write any list: each place in it counts, and nothing says which of
    * its games they aren't shown.
    */
-  async function postsPage(seed: string, gameIds: readonly string[], viewerId: string | null = null, ageBand: ListAge = null): Promise<FeedPage | null> {
+  async function postsPage(
+    seed: string,
+    gameIds: readonly string[],
+    viewerId: string | null = null,
+    ageBand: ListAge = null,
+  ): Promise<FeedPage | null> {
     // The game of a shared link can be on top of a full page.
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(seed) || gameIds.length > FEED_MAX + 1 || gameIds.some(id => !id || id.length > 64)) return null;
-    const { posts } = deps, page: FeedPage = { clips: [], next: null };
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(seed) || gameIds.length > FEED_MAX + 1 || gameIds.some(id => !id || id.length > 64))
+      return null;
+    const { posts } = deps,
+      page: FeedPage = { clips: [], next: null };
     if (!posts) return page;
-    const playing = deps.playingNow?.(), byId = new Map((await candidates(ageBand, viewerId)).games.map(game => [game.id, game]));
-    const placed = (await orNone(port => port.forPage(viewerId === null ? null : readerOf(viewerId, ageBand), seed,
-      gameIds.map(id => ({ key: id, gameId: byId.has(id) ? id : null })))))
+    const playing = deps.playingNow?.(),
+      byId = new Map((await candidates(ageBand, viewerId)).games.map(game => [game.id, game]));
+    const placed = (
+      await orNone(port =>
+        port.forPage(
+          viewerId === null ? null : readerOf(viewerId, ageBand),
+          seed,
+          gameIds.map(id => ({ key: id, gameId: byId.has(id) ? id : null })),
+        ),
+      )
+    )
       // A game that is there twice doesn't say after which of its clips.
       .filter(({ after }) => gameIds.indexOf(after) === gameIds.lastIndexOf(after));
     if (!placed.length) return page;
-    const games = [...new Set(placed.map(({ view }) => byId.get(view.gameId)!))], makerIds = [...new Set(games.map(game => game.makerUserId))];
-    const [makers, followed] = await Promise.all([deps.makersOf(makerIds), viewerId === null ? undefined : deps.followedAmong?.(viewerId, makerIds)]);
+    const games = [...new Set(placed.map(({ view }) => byId.get(view.gameId)!))],
+      makerIds = [...new Set(games.map(game => game.makerUserId))];
+    const [makers, followed] = await Promise.all([
+      deps.makersOf(makerIds),
+      viewerId === null ? undefined : deps.followedAmong?.(viewerId, makerIds),
+    ]);
     page.posts = placed.map(({ key, after, view }) => {
       const game = byId.get(view.gameId)!;
       return postOf(key, after, view, game, makers.get(game.makerUserId), !!followed?.has(game.makerUserId), viewerId);
@@ -605,22 +721,30 @@ export function createFeedService(deps: FeedServiceDeps) {
    * maker's newest game first, all on one page (a person follows a few makers, not the whole of Ruken), so it ends.
    * `following` is how many makers they follow (0 says so on the screen), so the screen can say so; no game of theirs live is an empty page.
    */
-  async function followedPage(viewerId: string, ageBand: ListAge = null): Promise<{ following: number; page: FeedPage }> {
+  async function followedPage(
+    viewerId: string,
+    ageBand: ListAge = null,
+  ): Promise<{ following: number; page: FeedPage }> {
     const playing = deps.playingNow?.();
     const [makerIds, { games: offeredGames, upcoming, all }] = await Promise.all([
-      deps.followedMakerIds?.(viewerId) ?? [], candidates(ageBand, viewerId),
+      deps.followedMakerIds?.(viewerId) ?? [],
+      candidates(ageBand, viewerId),
     ]);
     const order = new Map(makerIds.map((id, index) => [id, index]));
     const [unseen, views] = await Promise.all([
-      deps.hasUnseen?.(viewerId, all.map(game => game.id)), makerIds.length ? orNone(posts => posts.ofPeople(readerOf(viewerId, ageBand), makerIds)) : [],
+      deps.hasUnseen?.(
+        viewerId,
+        all.map(game => game.id),
+      ),
+      makerIds.length ? orNone(posts => posts.ofPeople(readerOf(viewerId, ageBand), makerIds)) : [],
     ]);
-    const byId = new Map(offeredGames.map((game) => [game.id, game]));
-    const posted = views.flatMap((view) => {
+    const byId = new Map(offeredGames.map(game => [game.id, game]));
+    const posted = views.flatMap(view => {
       const game = byId.get(view.gameId);
       return game ? [{ view, game }] : [];
     });
     const games = offeredGames
-      .filter((game) => order.has(game.makerUserId))
+      .filter(game => order.has(game.makerUserId))
       .sort(
         (a, b) =>
           (order.get(a.makerUserId) ?? 0) - (order.get(b.makerUserId) ?? 0) ||
@@ -630,40 +754,51 @@ export function createFeedService(deps: FeedServiceDeps) {
     const about = [...new Set([...games, ...posted.map(({ game }) => game)])];
     const [makers, marks, friends] =
       about.length === 0
-        ? [
-            new Map<string, Maker>(),
-            new Map<string, ClipMarks>(),
-            new Map<string, FriendLikes>(),
-          ]
+        ? [new Map<string, Maker>(), new Map<string, ClipMarks>(), new Map<string, FriendLikes>()]
         : await Promise.all([
-            deps.makersOf([...new Set(about.map((game) => game.makerUserId))]),
+            deps.makersOf([...new Set(about.map(game => game.makerUserId))]),
             marksFor(viewerId, games),
             friendLikesOf(viewerId, games),
           ]);
     return {
       following: makerIds.length,
-      page: withPlaying({
-        ...(unseen && { unseen }),
-        next: null,
-        clips: games.map((game) =>
-          clipOf(
-            `followed-${game.publicId}`,
-            0,
-            game,
-            makers.get(game.makerUserId),
-            true,
-            viewerId,
-            marks,
-            friends,
-            upcoming.has(game.id),
+      page: withPlaying(
+        {
+          ...(unseen && { unseen }),
+          next: null,
+          clips: games.map(game =>
+            clipOf(
+              `followed-${game.publicId}`,
+              0,
+              game,
+              makers.get(game.makerUserId),
+              true,
+              viewerId,
+              marks,
+              friends,
+              upcoming.has(game.id),
+            ),
           ),
-        ),
-        // One after each game, the newest first, and the rest after the last.
-        ...(posted.length > 0 && { posts: posted.map(({ view, game }, at) => {
-          const beside = games[Math.min(at, games.length - 1)], after = beside ? `followed-${beside.publicId}` : null;
-          return postOf(`c.${view.post.id}~${after ?? ""}`, after, view, game, makers.get(game.makerUserId), order.has(game.makerUserId), viewerId);
-        }) }),
-      }, about, playing),
+          // One after each game, the newest first, and the rest after the last.
+          ...(posted.length > 0 && {
+            posts: posted.map(({ view, game }, at) => {
+              const beside = games[Math.min(at, games.length - 1)],
+                after = beside ? `followed-${beside.publicId}` : null;
+              return postOf(
+                `c.${view.post.id}~${after ?? ""}`,
+                after,
+                view,
+                game,
+                makers.get(game.makerUserId),
+                order.has(game.makerUserId),
+                viewerId,
+              );
+            }),
+          }),
+        },
+        about,
+        playing,
+      ),
     };
   }
 
@@ -674,14 +809,17 @@ export function createFeedService(deps: FeedServiceDeps) {
     return {
       ...(contained && { contained }),
       poster: deps.media(`${folder}/poster.jpg`),
-      files: [...clip.ladder].sort((a, b) => a - b).map((size) => ({
-        size, url: deps.media(`${folder}/${size}.mp4`),
-      })),
+      files: [...clip.ladder]
+        .sort((a, b) => a - b)
+        .map(size => ({
+          size,
+          url: deps.media(`${folder}/${size}.mp4`),
+        })),
     };
   }
 
   function selection(game: ListedGame, slot: number) {
-    const pick = (clips: EncodedClip[]) => clips.length ? clips[slot % clips.length] : undefined;
+    const pick = (clips: EncodedClip[]) => (clips.length ? clips[slot % clips.length] : undefined);
     const upright = pick(game.clips.upright);
     const wide = pick(game.clips.wide);
     return { upright, wide, id: `${game.id}.${upright?.id ?? "-"}.${wide?.id ?? "-"}` };
@@ -723,7 +861,7 @@ export function createFeedService(deps: FeedServiceDeps) {
             },
       marks: marks.get(game.id) ?? NO_MARKS,
       friends: {
-        faces: liked.faces.map((face) => ({
+        faces: liked.faces.map(face => ({
           name: face.name,
           photo: face.photoKey === null ? null : deps.media(face.photoKey),
         })),
@@ -740,7 +878,7 @@ export function createFeedService(deps: FeedServiceDeps) {
     if (viewerId === null || games.length === 0 || deps.friendLikesOf === undefined) return new Map();
     return deps.friendLikesOf(
       viewerId,
-      games.map((game) => game.id),
+      games.map(game => game.id),
     );
   }
 
@@ -751,17 +889,39 @@ export function createFeedService(deps: FeedServiceDeps) {
    * A first page of Fresh with one post before it, and its game's own picture, which a link's preview shows. Null when this person can't see
    * that post, whatever the reason. Who can is decided with the post, so a grown-up opens one of a game for grown-ups, which no list has.
    */
-  async function pageForPost(postId: string, asking: Asking = CROWD, viewerId: string | null = null, ageBand: ListAge = null): Promise<{ page: FeedPage; lead: FeedPost; picture: string | null } | null> {
-    const playing = deps.playingNow?.(), view = await deps.posts?.one(viewerId === null ? null : readerOf(viewerId, ageBand), postId);
-    const found = view && await deps.liveGameBySlug?.(view.slug);
+  async function pageForPost(
+    postId: string,
+    asking: Asking = CROWD,
+    viewerId: string | null = null,
+    ageBand: ListAge = null,
+  ): Promise<{ page: FeedPage; lead: FeedPost; picture: string | null } | null> {
+    const playing = deps.playingNow?.(),
+      view = await deps.posts?.one(viewerId === null ? null : readerOf(viewerId, ageBand), postId);
+    const found = view && (await deps.liveGameBySlug?.(view.slug));
     if (!view || !found) return null;
-    const game = ready(found), makerIds = [game.makerUserId];
+    const game = ready(found),
+      makerIds = [game.makerUserId];
     const [page, makers, followed] = await Promise.all([
-      makePage(null, asking, viewerId, ageBand), deps.makersOf(makerIds), viewerId === null ? undefined : deps.followedAmong?.(viewerId, makerIds),
+      makePage(null, asking, viewerId, ageBand),
+      deps.makersOf(makerIds),
+      viewerId === null ? undefined : deps.followedAmong?.(viewerId, makerIds),
     ]);
     if (!page) return null;
-    const lead = postOf(`c.${view.post.id}~`, null, view, game, makers.get(game.makerUserId), !!followed?.has(game.makerUserId), viewerId), { upright, wide } = selection(game, 0);
-    return { page: withPlaying({ ...page, posts: [lead] }, [game], playing), lead, picture: source(wide ?? upright, false)?.poster ?? null };
+    const lead = postOf(
+        `c.${view.post.id}~`,
+        null,
+        view,
+        game,
+        makers.get(game.makerUserId),
+        !!followed?.has(game.makerUserId),
+        viewerId,
+      ),
+      { upright, wide } = selection(game, 0);
+    return {
+      page: withPlaying({ ...page, posts: [lead] }, [game], playing),
+      lead,
+      picture: source(wide ?? upright, false)?.poster ?? null,
+    };
   }
 
   /**
@@ -771,14 +931,16 @@ export function createFeedService(deps: FeedServiceDeps) {
    */
   async function shown(slugs: readonly string[]): Promise<ShownGame[]> {
     if (!slugs.length) return [];
-    const games = ((await deps.liveGamesBySlug?.(slugs)) ?? []).flatMap((game) => offered(game, null));
+    const games = ((await deps.liveGamesBySlug?.(slugs)) ?? []).flatMap(game => offered(game, null));
     if (!games.length) return [];
-    const makerIds = [...new Set(games.map((game) => game.makerUserId))];
+    const makerIds = [...new Set(games.map(game => game.makerUserId))];
     const [unpaused, makers] = await Promise.all([deps.unpausedAmong?.(makerIds), deps.makersOf(makerIds)]);
-    return [...new Set(slugs)].flatMap((slug) => {
-      const game = games.find((one) => one.slug === slug);
+    return [...new Set(slugs)].flatMap(slug => {
+      const game = games.find(one => one.slug === slug);
       if (!game || !unpaused?.has(game.makerUserId)) return [];
-      return [clipOf(`shown-${game.publicId}`, 0, game, makers.get(game.makerUserId), false, null, new Map(), new Map())];
+      return [
+        clipOf(`shown-${game.publicId}`, 0, game, makers.get(game.makerUserId), false, null, new Map(), new Map()),
+      ];
     });
   }
 

@@ -12,24 +12,65 @@ it("returns to the game page from either game address, and to the store from an 
 });
 
 it("rejects external addresses, extra segments, traversal and encoded separators", () => {
-  for (const next of [null, "", "/settings", "/g/", "//g/orbit", "https://example.org/play/orbit", "/g/test/play",
-    "/play/..", "/g/abc%2Fdef", "/play/abc\\def", "/g/abc--def"]) {
+  for (const next of [
+    null,
+    "",
+    "/settings",
+    "/g/",
+    "//g/orbit",
+    "https://example.org/play/orbit",
+    "/g/test/play",
+    "/play/..",
+    "/g/abc%2Fdef",
+    "/play/abc\\def",
+    "/g/abc--def",
+  ]) {
     expect(gameSlugOfNext(next)).toBeNull();
     expect(backFromPaywall(next)).toBe("/feed");
   }
 });
 
 it("goes back to the game they came to play with the post in its address and nothing else, and from nowhere else", () => {
-  const post = "c".repeat(24), from = "/play/orbit-hop?from=" + post;
-  for (const next of [from, from + "&checked=1", "/play/orbit-hop?verificationSessionId=abc&status=Approved&from=" + post + "#top"]) expect(playOfNext(next), next).toBe(from);
-  for (const next of ["/play/orbit-hop", "/play/orbit-hop?from=abc", "/play/orbit-hop?checked=1", "/play/orbit-hop?from=/feed"]) expect(playOfNext(next), next).toBe("/play/orbit-hop");
-  for (const next of ["/play/orbit-hop/store", "/play/orbit-hop/store?buy=red-hat", "/play/orbit-hop/", "/g/orbit-hop", "/g/orbit-hop/store", "/feed", "/feed?next=/play/orbit-hop", "/play/", "/play/orbit-hop/more", "//play/orbit-hop", "https://example.org/play/orbit-hop"])
+  const post = "c".repeat(24),
+    from = "/play/orbit-hop?from=" + post;
+  for (const next of [
+    from,
+    from + "&checked=1",
+    "/play/orbit-hop?verificationSessionId=abc&status=Approved&from=" + post + "#top",
+  ])
+    expect(playOfNext(next), next).toBe(from);
+  for (const next of [
+    "/play/orbit-hop",
+    "/play/orbit-hop?from=abc",
+    "/play/orbit-hop?checked=1",
+    "/play/orbit-hop?from=/feed",
+  ])
+    expect(playOfNext(next), next).toBe("/play/orbit-hop");
+  for (const next of [
+    "/play/orbit-hop/store",
+    "/play/orbit-hop/store?buy=red-hat",
+    "/play/orbit-hop/",
+    "/g/orbit-hop",
+    "/g/orbit-hop/store",
+    "/feed",
+    "/feed?next=/play/orbit-hop",
+    "/play/",
+    "/play/orbit-hop/more",
+    "//play/orbit-hop",
+    "https://example.org/play/orbit-hop",
+  ])
     expect(playOfNext(next), next).toBeNull();
 });
 
 it("knows someone who came from an extra they were buying", () => {
   expect(isBuying("/g/orbit-hop/store?buy=red-hat")).toBe(true);
-  for (const next of ["/g/orbit-hop/store", "/g/orbit-hop", "/play/orbit-hop", "/feed?next=/g/orbit-hop/store?buy=red-hat"]) expect(isBuying(next), next).toBe(false);
+  for (const next of [
+    "/g/orbit-hop/store",
+    "/g/orbit-hop",
+    "/play/orbit-hop",
+    "/feed?next=/g/orbit-hop/store?buy=red-hat",
+  ])
+    expect(isBuying(next), next).toBe(false);
 });
 
 it("goes back to the version they picked, whatever else is kept", () => {

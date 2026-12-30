@@ -7,8 +7,14 @@ import { checkPage } from "../inbox/check-page.ts";
 import { question, seen } from "./help.ts";
 
 test("a maker adds a season pass and sends it for a check", async ({ page }, info) => {
-  const { db, base: { gameId }, finish } = await question(page, info, undefined, ["907"]);
-  const button = (name: string) => page.getByRole("button", { name, exact: true }), room = page.locator("[data-store-room]"), one = page.locator("[data-extra-screen]");
+  const {
+    db,
+    base: { gameId },
+    finish,
+  } = await question(page, info, undefined, ["907"]);
+  const button = (name: string) => page.getByRole("button", { name, exact: true }),
+    room = page.locator("[data-store-room]"),
+    one = page.locator("[data-extra-screen]");
   const next = async (step: string) => {
     await button("Next").click();
     await expect(page.locator(`[data-extra-question="${step}"]`)).toBeVisible();
@@ -25,7 +31,8 @@ test("a maker adds a season pass and sends it for a check", async ({ page }, inf
     await waitForState(page.locator('[data-extra-question="kind"]'), "blank");
     await waitForState(pageRoot(page), "ready");
     await page.getByRole("radio", { name: /A season pass/ }).click();
-    const day = page.locator("[data-days] .rk-chip").first(), until = await day.innerText();
+    const day = page.locator("[data-days] .rk-chip").first(),
+      until = await day.innerText();
     await day.click();
     await expect(page.locator("[data-days]")).toContainText(`Everything you add until ${until} is in the pass.`);
     await checkPage(page);
@@ -39,7 +46,9 @@ test("a maker adds a season pass and sends it for a check", async ({ page }, inf
       canvas.getContext("2d")!.fillRect(0, 0, 640, 640);
       return canvas.toDataURL().split(",")[1]!;
     });
-    await page.locator("input[type=file]").setInputFiles({ name: "moon.png", mimeType: "image/png", buffer: Buffer.from(png, "base64") });
+    await page
+      .locator("input[type=file]")
+      .setInputFiles({ name: "moon.png", mimeType: "image/png", buffer: Buffer.from(png, "base64") });
     await expect(page.locator("[data-picture=added]")).toBeVisible();
     await expect(page.getByRole("textbox")).toHaveValue("Every level added this season.");
     await next("price");
@@ -52,12 +61,19 @@ test("a maker adds a season pass and sends it for a check", async ({ page }, inf
     await room.getByRole("link", { name: /Moon Season/ }).click();
     await waitForState(one, "ready");
     await expect(one.getByRole("heading", { name: "Check it, then send" })).toBeVisible();
-    for (const said of ["moon-season", until, "Every level added this season.", "$4.99 · You get about $3.18"]) await expect(one).toContainText(said);
+    for (const said of ["moon-season", until, "Every level added this season.", "$4.99 · You get about $3.18"])
+      await expect(one).toContainText(said);
     await checkPage(page);
     await button("Send for a check").click();
     await expect(one.getByRole("heading", { name: "Moon Season is waiting for a check" })).toBeVisible();
     await checkPage(page);
-    expect(await db.extraDraft.findFirstOrThrow({ where: { gameId } })).toMatchObject({ state: "waiting", version: 1, code: "moon-season", kind: "pass", priceCents: 499 });
+    expect(await db.extraDraft.findFirstOrThrow({ where: { gameId } })).toMatchObject({
+      state: "waiting",
+      version: 1,
+      code: "moon-season",
+      kind: "pass",
+      priceCents: 499,
+    });
     await button("Back to Store").click();
     await waitForState(room, "ready");
     await expect(room.locator("[data-listing]")).toHaveAttribute("data-listing", "waiting");
@@ -68,11 +84,16 @@ test("a maker adds a season pass and sends it for a check", async ({ page }, inf
 });
 
 test("an extra is made and sent with keys alone", async ({ page }, info) => {
-  const { db, base: { gameId }, finish } = await question(page, info, undefined, ["919"]);
+  const {
+    db,
+    base: { gameId },
+    finish,
+  } = await question(page, info, undefined, ["919"]);
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   /** Tab to it, as somebody without a pointer does, then the key. */
   const press = async (to: Locator, key = "Enter") => {
-    for (let i = 0; i < 40 && !await to.evaluate(one => one === document.activeElement); i++) await page.keyboard.press(tabKey(page));
+    for (let i = 0; i < 40 && !(await to.evaluate(one => one === document.activeElement)); i++)
+      await page.keyboard.press(tabKey(page));
     await expect(to).toBeFocused();
     if (key) await page.keyboard.press(key);
   };
@@ -100,7 +121,14 @@ test("an extra is made and sent with keys alone", async ({ page }, info) => {
     await waitForState(pageRoot(page), "ready");
     await press(button("Send for a check"));
     await expect(one.getByRole("heading", { name: "Frog Island is waiting for a check" })).toBeFocused();
-    expect(await db.extraDraft.findFirstOrThrow({ where: { gameId } })).toMatchObject({ state: "waiting", version: 1, code: "frog-island", kind: "keep", says: "Twelve new levels.", priceCents: 299 });
+    expect(await db.extraDraft.findFirstOrThrow({ where: { gameId } })).toMatchObject({
+      state: "waiting",
+      version: 1,
+      code: "frog-island",
+      kind: "keep",
+      says: "Twelve new levels.",
+      priceCents: 299,
+    });
   } finally {
     await db.extraDraft.deleteMany({ where: { gameId } });
     await finish();
@@ -108,19 +136,38 @@ test("an extra is made and sent with keys alone", async ({ page }, info) => {
 });
 
 test("a sent-back extra tells its maker why", async ({ page, browser }, info) => {
-  const { db, base: { gameId }, finish } = await question(page, info, undefined, ["916"]);
-  const desk = await browser.newPage({ baseURL: info.project.use.baseURL! }), checker = await player(desk, info, "917");
-  const button = (name: string) => page.getByRole("button", { name, exact: true }), room = page.locator("[data-store-room]"), one = page.locator("[data-extra-screen]");
+  const {
+    db,
+    base: { gameId },
+    finish,
+  } = await question(page, info, undefined, ["916"]);
+  const desk = await browser.newPage({ baseURL: info.project.use.baseURL! }),
+    checker = await player(desk, info, "917");
+  const button = (name: string) => page.getByRole("button", { name, exact: true }),
+    room = page.locator("[data-store-room]"),
+    one = page.locator("[data-extra-screen]");
   const why = "What players get isn't what you wrote. Change the words or your game. I counted eight levels.";
   try {
     await passStaffDoor(db, desk.context(), checker.id, { id: checker.sessionId });
     const { slug } = await db.game.findUniqueOrThrow({ where: { id: gameId } });
-    const { id } = await db.extraDraft.create({ data: { gameId, code: "moon-island", kind: "keep", name: "Moon Island", says: "Ten levels on the far side.", priceCents: 299,
-      state: "waiting", version: 1, sentAt: new Date(Date.now() - 60_000) } });
+    const { id } = await db.extraDraft.create({
+      data: {
+        gameId,
+        code: "moon-island",
+        kind: "keep",
+        name: "Moon Island",
+        says: "Ten levels on the far side.",
+        priceCents: 299,
+        state: "waiting",
+        version: 1,
+        sentAt: new Date(Date.now() - 60_000),
+      },
+    });
 
     // A checker sends it back.
     await openApp(desk, "/staff/store/" + id);
-    const staff = desk.locator(".staff"), card = desk.getByRole("dialog");
+    const staff = desk.locator(".staff"),
+      card = desk.getByRole("dialog");
     await waitForState(staff, "ready");
     await desk.getByRole("button", { name: "Send it back", exact: true }).click();
     await card.getByRole("switch", { name: "It isn't what the words say." }).click();
@@ -155,7 +202,11 @@ test("a sent-back extra tells its maker why", async ({ page, browser }, info) =>
     await button("Send for a check").click();
     await expect(one.getByRole("heading", { name: "Moon Island is waiting for a check" })).toBeVisible();
     await expect(one.locator("[data-why]")).toHaveCount(0);
-    expect(await db.extraDraft.findUniqueOrThrow({ where: { id } })).toMatchObject({ state: "waiting", version: 2, says: "Eight levels on the far side." });
+    expect(await db.extraDraft.findUniqueOrThrow({ where: { id } })).toMatchObject({
+      state: "waiting",
+      version: 2,
+      says: "Eight levels on the far side.",
+    });
     await button("Back to Store").click();
     await waitForState(room, "ready");
     await expect(room.locator("[data-listing]")).toHaveAttribute("data-listing", "waiting");
@@ -170,11 +221,29 @@ test("a sent-back extra tells its maker why", async ({ page, browser }, info) =>
 });
 
 test("a maker takes an extra out and puts it back", async ({ page }, info) => {
-  const { db, base: { gameId }, finish } = await question(page, info, undefined, ["904"]);
-  const button = (name: string) => page.getByRole("button", { name, exact: true }), one = page.locator("[data-extra-screen]"), at = new Date(Date.now() - 60_000);
+  const {
+    db,
+    base: { gameId },
+    finish,
+  } = await question(page, info, undefined, ["904"]);
+  const button = (name: string) => page.getByRole("button", { name, exact: true }),
+    one = page.locator("[data-extra-screen]"),
+    at = new Date(Date.now() - 60_000);
   try {
     const { slug } = await db.game.findUniqueOrThrow({ where: { id: gameId } });
-    await db.gameExtra.create({ data: { gameId, code: "moon-island", kind: "keep", name: "Moon Island", says: "Ten levels on the far side.", priceCents: 299, version: 1, position: 0, acceptedAt: at } });
+    await db.gameExtra.create({
+      data: {
+        gameId,
+        code: "moon-island",
+        kind: "keep",
+        name: "Moon Island",
+        says: "Ten levels on the far side.",
+        priceCents: 299,
+        version: 1,
+        position: 0,
+        acceptedAt: at,
+      },
+    });
     await openApp(page, `/make/${slug}/store`);
     const room = page.locator("[data-store-room]");
     await waitForState(room, "ready");
@@ -211,13 +280,30 @@ test("a maker takes an extra out and puts it back", async ({ page }, info) => {
   }
 });
 
-test("a maker reads why no player sees their store, and only reads it while their game is off Ruken", async ({ page }, info) => {
-  const { db, base: { gameId }, finish } = await question(page, info, undefined, ["908"]);
-  const room = page.locator("[data-store-room]"), one = page.locator("[data-extra-screen]"), at = new Date(Date.now() - 60_000), where = { id: gameId };
-  const row = { gameId, kind: "keep" as const, name: "Moon Island", says: "Ten levels on the far side.", priceCents: 299 };
+test("a maker reads why no player sees their store, and only reads it while their game is off Ruken", async ({
+  page,
+}, info) => {
+  const {
+    db,
+    base: { gameId },
+    finish,
+  } = await question(page, info, undefined, ["908"]);
+  const room = page.locator("[data-store-room]"),
+    one = page.locator("[data-extra-screen]"),
+    at = new Date(Date.now() - 60_000),
+    where = { id: gameId };
+  const row = {
+    gameId,
+    kind: "keep" as const,
+    name: "Moon Island",
+    says: "Ten levels on the far side.",
+    priceCents: 299,
+  };
   try {
     const { slug } = await db.game.findUniqueOrThrow({ where });
-    const { id } = await db.gameExtra.create({ data: { ...row, code: "moon-island", version: 1, position: 0, acceptedAt: at } });
+    const { id } = await db.gameExtra.create({
+      data: { ...row, code: "moon-island", version: 1, position: 0, acceptedAt: at },
+    });
     const draft = await db.extraDraft.create({ data: { ...row, name: "Moon Hats", code: "moon-hats" } });
     /** From the game's home to the room and one extra, each with the same line. */
     const reads = async (line: string) => {
@@ -242,18 +328,40 @@ test("a maker reads why no player sees their store, and only reads it while thei
     await reads("Your game is off Ruken, so its store is too. Put the game back first.");
     await expect(one.locator(".button")).toHaveCount(0);
     // An address someone kept leads back to what can be read, and one that isn't finished opens to be read, too.
-    for (const [path, screen] of [["new", room], [id + "/price", one], [draft.id, one]] as const) {
+    for (const [path, screen] of [
+      ["new", room],
+      [id + "/price", one],
+      [draft.id, one],
+    ] as const) {
       await openApp(page, `/make/${slug}/store/${path}`);
       await waitForState(screen, "ready");
       await expect(screen.locator("[data-closed]")).toBeVisible();
       await expect(screen.locator(".button")).toHaveCount(0);
     }
     const answer = await page.evaluate(async path => {
-      const reply = await fetch(path, { method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ action: "send", shown: { code: "moon-hats", kind: "keep", name: "Moon Hats", says: "Ten levels on the far side.", priceCents: 299, youGetCents: 182, picture: null, lastDay: null } }) });
-      return { status: reply.status, ...await reply.json() };
+      const reply = await fetch(path, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          action: "send",
+          shown: {
+            code: "moon-hats",
+            kind: "keep",
+            name: "Moon Hats",
+            says: "Ten levels on the far side.",
+            priceCents: 299,
+            youGetCents: 182,
+            picture: null,
+            lastDay: null,
+          },
+        }),
+      });
+      return { status: reply.status, ...(await reply.json()) };
     }, `/api/make/${slug}/extras/${draft.id}/state`);
-    expect(answer).toMatchObject({ status: 409, problem: "Your game is off Ruken, so its store is too. Put the game back first." });
+    expect(answer).toMatchObject({
+      status: 409,
+      problem: "Your game is off Ruken, so its store is too. Put the game back first.",
+    });
   } finally {
     await db.gameStoreOff.deleteMany({ where: { gameId } });
     await db.extraDraft.deleteMany({ where: { gameId } });

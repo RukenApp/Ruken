@@ -7,7 +7,19 @@ import { pickPlayerNewsWords } from "../../lib/words/playernews/index.ts";
 import { NOTICES_SINCE, noticesOpen, PLAYER_EMAILS_SINCE, playerEmailsOpen } from "./gate.ts";
 import { NOTICE_KINDS } from "./kinds.ts";
 import { PLAYER_KINDS } from "./player-kinds.ts";
-import { claimNews, claimPlayerNews, dueNews, duePlayerNews, keepOuts, roomForNews, unclaimNews, unclaimPlayerNews, type Due, type News, type PlayerDue } from "./repository.ts";
+import {
+  claimNews,
+  claimPlayerNews,
+  dueNews,
+  duePlayerNews,
+  keepOuts,
+  roomForNews,
+  unclaimNews,
+  unclaimPlayerNews,
+  type Due,
+  type News,
+  type PlayerDue,
+} from "./repository.ts";
 
 function pickOf<Kind extends string>(kinds: readonly Kind[], fields: Record<string, unknown>) {
   const kind = kinds.find(one => one === fields.kind);
@@ -39,29 +51,53 @@ async function languageFor(language: string | null) {
 }
 
 /** The email. It says how much there is and where, in the language they picked, and never what a player wrote or who they are. */
-export async function newsMail(site: string, { email, news, language }: Pick<Due, "email" | "news" | "language">): Promise<MailMessage> {
-  const to = await languageFor(language), { mail } = pickNoticesWords(to);
+export async function newsMail(
+  site: string,
+  { email, news, language }: Pick<Due, "email" | "news" | "language">,
+): Promise<MailMessage> {
+  const to = await languageFor(language),
+    { mail } = pickNoticesWords(to);
   return {
-    to: email, subject: mail.subject,
-    text: [mail.hello, ...news.map(one => `${mail.lines[one.kind](one.n, one.name)}\n${site}${pathOf(one)}`), `${mail.change}\n${site}/studio/notices`].join("\n\n"),
+    to: email,
+    subject: mail.subject,
+    text: [
+      mail.hello,
+      ...news.map(one => `${mail.lines[one.kind](one.n, one.name)}\n${site}${pathOf(one)}`),
+      `${mail.change}\n${site}/studio/notices`,
+    ].join("\n\n"),
     look: {
-      language: to, change: { label: mail.pick, href: `${site}/studio/notices` },
-      things: news.map(one => ({ line: mail.lines[one.kind](one.n, one.name), button: { label: mail.look, href: site + pathOf(one) } })),
+      language: to,
+      change: { label: mail.pick, href: `${site}/studio/notices` },
+      things: news.map(one => ({
+        line: mail.lines[one.kind](one.n, one.name),
+        button: { label: mail.look, href: site + pathOf(one) },
+      })),
     },
   };
 }
 
 /** A player's email. One thing to tell is the subject itself, so it is read without opening it. */
-export async function playerMail(site: string, { email, news, language }: Pick<PlayerDue, "email" | "news" | "language">): Promise<MailMessage> {
-  const to = await languageFor(language), { mail } = pickPlayerNewsWords(to), said = news.map(({ kind, game }) => mail[kind](game));
+export async function playerMail(
+  site: string,
+  { email, news, language }: Pick<PlayerDue, "email" | "news" | "language">,
+): Promise<MailMessage> {
+  const to = await languageFor(language),
+    { mail } = pickPlayerNewsWords(to),
+    said = news.map(({ kind, game }) => mail[kind](game));
   const lines = news.map(({ slug }, nth) => `${said[nth]}\n${site}/g/${slug}`);
   const buttons = news.map(({ slug, game }) => ({ label: mail.open(game), href: `${site}/g/${slug}` }));
   return {
-    to: email, subject: news.length === 1 ? said[0]! : mail.subject,
-    text: [...news.length === 1 ? [] : [mail.hello], ...lines, `${mail.change}\n${site}/settings/emails`].join("\n\n"),
+    to: email,
+    subject: news.length === 1 ? said[0]! : mail.subject,
+    text: [...(news.length === 1 ? [] : [mail.hello]), ...lines, `${mail.change}\n${site}/settings/emails`].join(
+      "\n\n",
+    ),
     look: {
-      language: to, change: { label: mail.pick, href: `${site}/settings/emails` },
-      ...news.length === 1 ? { button: buttons[0] } : { things: buttons.map((button, nth) => ({ line: said[nth]!, button })) },
+      language: to,
+      change: { label: mail.pick, href: `${site}/settings/emails` },
+      ...(news.length === 1
+        ? { button: buttons[0] }
+        : { things: buttons.map((button, nth) => ({ line: said[nth]!, button })) }),
     },
   };
 }
@@ -73,14 +109,25 @@ const MOST_REFUSED = 5;
 /** Refused before anything went. After any other answer the email may have gone. */
 const SURELY_NOT = [401, 403, 429, 503];
 
-interface Post<One> { claim(due: One, clock: Clock): Promise<boolean>; unclaim(due: One): Promise<void>; mail(due: One): Promise<MailMessage> }
+interface Post<One> {
+  claim(due: One, clock: Clock): Promise<boolean>;
+  unclaim(due: One): Promise<void>;
+  mail(due: One): Promise<MailMessage>;
+}
 
 /** Emails each of them once, as long as there is room today. What surely didn't go waits for the next hour. */
-async function tell<One>(who: string, mailer: Mailer, dues: One[], { claim, unclaim, mail }: Post<One>, clock: Clock): Promise<number> {
-  let sent = 0, refused = 0;
+async function tell<One>(
+  who: string,
+  mailer: Mailer,
+  dues: One[],
+  { claim, unclaim, mail }: Post<One>,
+  clock: Clock,
+): Promise<number> {
+  let sent = 0,
+    refused = 0;
   for (const due of dues) {
-    if (!await roomForNews(clock)) break;
-    if (!await claim(due, clock)) continue;
+    if (!(await roomForNews(clock))) break;
+    if (!(await claim(due, clock))) continue;
     try {
       if (await mailer.send(await mail(due))) sent += 1;
       refused = 0;
@@ -88,7 +135,7 @@ async function tell<One>(who: string, mailer: Mailer, dues: One[], { claim, uncl
       console.error(`${who} notices: one did not go: ${mailFailureCode(error)}`);
       const code = error instanceof MailError ? error.responseCode : 0;
       // A wrong sender of ours is refused in the same way as a bad address, and is no fault of theirs.
-      if (SURELY_NOT.includes(code) || REFUSED.includes(code) && !onlyThisMail(error)) await unclaim(due);
+      if (SURELY_NOT.includes(code) || (REFUSED.includes(code) && !onlyThisMail(error))) await unclaim(due);
       if (REFUSED.includes(code) && ++refused < MOST_REFUSED) continue;
       break;
     }
@@ -98,19 +145,33 @@ async function tell<One>(who: string, mailer: Mailer, dues: One[], { claim, uncl
 
 type Root = Pick<AppRoot, "auth" | "mailer" | "play">;
 /** Previews tell everything, because nobody real is there. */
-const from = (root: Root, since: string | null) => root.auth.production && since ? new Date(since) : null;
+const from = (root: Root, since: string | null) => (root.auth.production && since ? new Date(since) : null);
 
 /** Emails makers what happened to their games since they were last told. The hourly job calls it. */
 export async function sendNews(root: Root, clock: Clock = systemClock, since = NOTICES_SINCE): Promise<number> {
   if (!noticesOpen(root, since, clock)) return 0;
-  return tell("maker", root.mailer, await dueNews(from(root, since), clock),
-    { claim: claimNews, unclaim: unclaimNews, mail: due => newsMail(root.play.siteOrigin, due) }, clock);
+  return tell(
+    "maker",
+    root.mailer,
+    await dueNews(from(root, since), clock),
+    { claim: claimNews, unclaim: unclaimNews, mail: due => newsMail(root.play.siteOrigin, due) },
+    clock,
+  );
 }
 
 /** Emails players about the playtests they got into and the wishlist games that came out. The same job calls it. */
-export async function sendPlayerNews(root: Root & Pick<AppRoot, "opensAt">, clock: Clock = systemClock, since = PLAYER_EMAILS_SINCE): Promise<number> {
+export async function sendPlayerNews(
+  root: Root & Pick<AppRoot, "opensAt">,
+  clock: Clock = systemClock,
+  since = PLAYER_EMAILS_SINCE,
+): Promise<number> {
   if (!playerEmailsOpen(root, since, clock)) return 0;
   await keepOuts(clock);
-  return tell("player", root.mailer, await duePlayerNews(from(root, since), { opensAt: root.opensAt, clock }),
-    { claim: claimPlayerNews, unclaim: unclaimPlayerNews, mail: due => playerMail(root.play.siteOrigin, due) }, clock);
+  return tell(
+    "player",
+    root.mailer,
+    await duePlayerNews(from(root, since), { opensAt: root.opensAt, clock }),
+    { claim: claimPlayerNews, unclaim: unclaimPlayerNews, mail: due => playerMail(root.play.siteOrigin, due) },
+    clock,
+  );
 }

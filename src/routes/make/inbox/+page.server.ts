@@ -18,7 +18,11 @@ import type { PageServerLoad } from "./$types";
 function titleOf({ kind, name }: StudioNotice, languages: string[]) {
   if (kind === "joined") return pickStudiosWords(languages).notice.joined(name ?? "");
   const { told } = pickInboxWords(languages);
-  return Object.hasOwn(pickMakerWords(languages).inbox.told, kind) ? undefined : Object.hasOwn(told, kind) ? told[kind as keyof typeof told] : undefined;
+  return Object.hasOwn(pickMakerWords(languages).inbox.told, kind)
+    ? undefined
+    : Object.hasOwn(told, kind)
+      ? told[kind as keyof typeof told]
+      : undefined;
 }
 
 export const load: PageServerLoad = async event => {
@@ -28,13 +32,45 @@ export const load: PageServerLoad = async event => {
   event.depends("studio:inbox");
   const query = studioQuery(event.url.searchParams);
   if (!query) error(400);
-  const { languages } = await event.parent(), title = pickMakerWords(languages).inbox.title;
-  const { person, studio } = event.locals, hand = handOf(person?.userId, studio), edits = !!hand?.edits;
-  const page = { edits, as: event.locals.studio?.id ?? "me", keep: keepAs(event), title, show: query.show, menu: true, topRow: true, backTo: "/studio" };
+  const { languages } = await event.parent(),
+    title = pickMakerWords(languages).inbox.title;
+  const { person, studio } = event.locals,
+    hand = handOf(person?.userId, studio),
+    edits = !!hand?.edits;
+  const page = {
+    edits,
+    as: event.locals.studio?.id ?? "me",
+    keep: keepAs(event),
+    title,
+    show: query.show,
+    menu: true,
+    topRow: true,
+    backTo: "/studio",
+  };
   try {
     // Money is on the first page, as the news is, and so is what an Owner is asked.
-    const [inbox, money, asks] = await Promise.all([forMaker(userId, { ...query, edits }), query.cursor || edits ? { notices: [], failed: false, canPass: false } : moneyNotices(event.locals, userId, languages, pool), hand && !query.cursor ? asksFor(userId, hand) : []]);
-    const notices = inbox.notices.map(one => one.kind === "listing" ? one : { ...one, title: titleOf(one, languages) });
-    return { ...page, inbox: { ...inbox, notices }, money: shownUnder(query.show, [...asks.map(one => askNotice(one, pickChangesWords(languages))), ...money.notices]), moneyFailed: money.failed, moneyCanPass: money.canPass };
-  } catch (cause) { captureException(cause); return { ...page, inbox: null, money: [], moneyFailed: false, moneyCanPass: false }; }
+    const [inbox, money, asks] = await Promise.all([
+      forMaker(userId, { ...query, edits }),
+      query.cursor || edits
+        ? { notices: [], failed: false, canPass: false }
+        : moneyNotices(event.locals, userId, languages, pool),
+      hand && !query.cursor ? asksFor(userId, hand) : [],
+    ]);
+    const notices = inbox.notices.map(one =>
+      one.kind === "listing" ? one : { ...one, title: titleOf(one, languages) },
+    );
+    return {
+      ...page,
+      inbox: { ...inbox, notices },
+      money: shownUnder(query.show, [
+        ...asks.map(one => askNotice(one, pickChangesWords(languages))),
+        ...money.notices,
+      ]),
+      moneyFailed: money.failed,
+      moneyCanPass: money.canPass,
+    };
+  } catch (cause) {
+    captureException(cause);
+    return { ...page, inbox: null, money: [], moneyFailed: false, moneyCanPass: false };
+  }
 };

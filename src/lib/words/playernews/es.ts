@@ -9,7 +9,7 @@ export const words = {
     wishlist: { title: "Tu lista de deseos", line: "Cuando sale un juego de ella" },
   },
   failed: "No se guardó. Revisa tu Wi‑Fi o tus datos e inténtalo de nuevo.",
-  count: (on: number) => on === 0 ? "Desactivados" : on === 1 ? "1 activado" : `${on} activados`,
+  count: (on: number) => (on === 0 ? "Desactivados" : on === 1 ? "1 activado" : `${on} activados`),
   mail: {
     subject: "Noticias de tus juegos en Ruken",
     playtest: (game: string) => `Ya puedes probar ${game} como tester`,

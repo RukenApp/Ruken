@@ -16,10 +16,16 @@
   let { look, children }: { look?: PageLook | null; children: Snippet } = $props();
 </script>
 
-<div style:display="contents"
-  style:--pg-bg={look?.bg} style:--pg-card={look?.card}
-  style:--pg-text={look?.text} style:--pg-soft={look?.soft}
-  style:--pg-accent={look?.accent} style:--pg-main={look?.main}
-  style:--pg-font={look?.font} style:--pg-title-weight={look?.titleWeight}>
+<div
+  style:display="contents"
+  style:--pg-bg={look?.bg}
+  style:--pg-card={look?.card}
+  style:--pg-text={look?.text}
+  style:--pg-soft={look?.soft}
+  style:--pg-accent={look?.accent}
+  style:--pg-main={look?.main}
+  style:--pg-font={look?.font}
+  style:--pg-title-weight={look?.titleWeight}
+>
   {@render children()}
 </div>

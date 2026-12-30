@@ -15,8 +15,11 @@ import { checkPage } from "../inbox/check-page.ts";
 
 test.use({ baseURL: BOOKS_ORIGIN });
 
-const card = (page: Page) => page.getByRole("dialog"), toast = (page: Page) => page.locator(".toast"), monthName = (month: string) => named(month + "-15", "en");
-const room = (page: Page) => page.locator("[data-staff-room]"), press = (on: Page | Locator, name: string | RegExp) => on.getByRole("button", { name, exact: true }).click();
+const card = (page: Page) => page.getByRole("dialog"),
+  toast = (page: Page) => page.locator(".toast"),
+  monthName = (month: string) => named(month + "-15", "en");
+const room = (page: Page) => page.locator("[data-staff-room]"),
+  press = (on: Page | Locator, name: string | RegExp) => on.getByRole("button", { name, exact: true }).click();
 async function open(page: Page, path: string, state = "ready") {
   await openApp(page, path);
   await waitForState(room(page), state);
@@ -50,7 +53,10 @@ async function saysYes(page: Page, title: string, yes: string, numbers = true) {
 
 test("a month is checked against Coinflow, and two people close it", async ({ page }, info) => {
   await withOwnBooks(page, info, async ({ db, sam }) => {
-    const { month } = await closedMonth(db), name = monthName(month), close = "Close " + name, state = async () => (await db.ledgerPeriod.findUniqueOrThrow({ where: { period: month } })).state;
+    const { month } = await closedMonth(db),
+      name = monthName(month),
+      close = "Close " + name,
+      state = async () => (await db.ledgerPeriod.findUniqueOrThrow({ where: { period: month } })).state;
     await open(page, "/staff/money/close");
     await expect(room(page)).toContainText("Not checked yet");
     await expect(page.getByRole("button", { name: close, exact: true })).toBeDisabled();
@@ -72,13 +78,18 @@ test("a month is checked against Coinflow, and two people close it", async ({ pa
     await open(page, "/staff/money/close?month=" + month);
     await expect(page.locator('[data-when="final"]')).toBeVisible();
     await expect(room(page)).toContainText("Noor asked and Sam said yes");
-    expect((await recordOf(db, "money")).slice(-2)).toEqual([["ask.make", "Noor", "It agrees with Coinflow.", false], ["month.final", "Sam", null, false]]);
+    expect((await recordOf(db, "money")).slice(-2)).toEqual([
+      ["ask.make", "Noor", "It agrees with Coinflow.", false],
+      ["month.final", "Sam", null, false],
+    ]);
   });
 });
 
 test("staff fight a dispute with an answer to the bank", async ({ page }, info) => {
   await withOwnBooks(page, info, async ({ db }) => {
-    const [buyer, maker] = await people(db, "Robin", "Pixel"), { id } = await disputed(db, { buyer, maker }), said = "They bought the hat and played for three hours that day.";
+    const [buyer, maker] = await people(db, "Robin", "Pixel"),
+      { id } = await disputed(db, { buyer, maker }),
+      said = "They bought the hat and played for three hours that day.";
     await open(page, "/staff/money/disputes");
     await page.getByRole("link", { name: /Robin · \$4\.99 · Hat/ }).click();
     const dispute = page.locator("[data-dispute]");
@@ -93,16 +104,23 @@ test("staff fight a dispute with an answer to the bank", async ({ page }, info) 
     await expect(toast(page)).toContainText("Answer sent to Coinflow.");
     await expect(room(page)).toContainText("Sent by Noor");
     // It can't be changed, nor given back, after it was sent.
-    for (const name of ["Send the answer", "Don't fight it, give it back"]) await expect(page.getByRole("button", { name })).toHaveCount(0);
+    for (const name of ["Send the answer", "Don't fight it, give it back"])
+      await expect(page.getByRole("button", { name })).toHaveCount(0);
     await checkPage(page);
-    expect(await db.moneyDispute.findUniqueOrThrow({ where: { id } })).toMatchObject({ state: "answered", answer: "fight" });
+    expect(await db.moneyDispute.findUniqueOrThrow({ where: { id } })).toMatchObject({
+      state: "answered",
+      answer: "fight",
+    });
     expect(await recordOf(db, "money")).toEqual([["dispute.fight", "Noor", said, false]]);
   });
 });
 
 test("two people give a disputed payment back", async ({ page }, info) => {
   await withOwnBooks(page, info, async ({ db, sam }) => {
-    const [buyer, maker] = await people(db, "Robin", "Pixel"), { id } = await disputed(db, { buyer, maker }), path = "/staff/money/disputes/" + id, why = "They were charged twice.";
+    const [buyer, maker] = await people(db, "Robin", "Pixel"),
+      { id } = await disputed(db, { buyer, maker }),
+      path = "/staff/money/disputes/" + id,
+      why = "They were charged twice.";
     await open(page, path);
     await press(page, "Don't fight it, give it back");
     await expect(card(page)).toContainText("Give Robin's $4.99 back?");
@@ -121,15 +139,26 @@ test("two people give a disputed payment back", async ({ page }, info) => {
 
     await open(sam.page, path);
     await saysYes(sam.page, "Noor asks: give Robin's $4.99 back?", "Yes, give it back");
-    await expect(sam.page.locator('[data-dispute="answered"]')).toHaveText("We won't fight this one. Waiting for the bank.");
-    expect(await db.moneyDispute.findUniqueOrThrow({ where: { id } })).toMatchObject({ state: "answered", answer: "give_back" });
-    expect(await recordOf(db, "money")).toEqual([["ask.make", "Noor", why, false], ["dispute.give_back", "Sam", null, false]]);
+    await expect(sam.page.locator('[data-dispute="answered"]')).toHaveText(
+      "We won't fight this one. Waiting for the bank.",
+    );
+    expect(await db.moneyDispute.findUniqueOrThrow({ where: { id } })).toMatchObject({
+      state: "answered",
+      answer: "give_back",
+    });
+    expect(await recordOf(db, "money")).toEqual([
+      ["ask.make", "Noor", why, false],
+      ["dispute.give_back", "Sam", null, false],
+    ]);
   });
 });
 
 test("two people add a fix line to a maker's next statement", async ({ page }, info) => {
   await withOwnBooks(page, info, async ({ db, sam }) => {
-    const [maker] = await people(db, "Pixel"), { books } = await disputed(db, { maker }), about = lastMonth(), why = "We missed one of your sales.";
+    const [maker] = await people(db, "Pixel"),
+      { books } = await disputed(db, { maker }),
+      about = lastMonth(),
+      why = "We missed one of your sales.";
     await db.makerPage.create({ data: { userId: maker!, handle: "pixel-loft", name: "Pixel" } });
     await books.final(about);
     await open(page, "/staff/money/fix");
@@ -149,7 +178,9 @@ test("two people add a fix line to a maker's next statement", async ({ page }, i
     await pageHasSettled(page);
     await checkPage(page);
     await press(page, "See what it does");
-    await expect(card(page).locator('[data-fix="maker"]')).toContainText("$5.00 goes from Ruken's own money to Pixel's");
+    await expect(card(page).locator('[data-fix="maker"]')).toContainText(
+      "$5.00 goes from Ruken's own money to Pixel's",
+    );
     await expect(card(page)).toContainText(why);
     await checkCard(page);
     await asks(page);
@@ -159,15 +190,26 @@ test("two people add a fix line to a maker's next statement", async ({ page }, i
     await open(sam.page, "/staff/money/fix");
     await saysYes(sam.page, "Noor asks: add a fix line of $5.00 for Pixel?", "Yes, add it");
     await expect(toast(sam.page)).toContainText("statement. It's in the record.");
-    expect(await db.studioLine.findMany({ where: { kind: "fix" }, select: { makerUserId: true, aboutPeriod: true, cents: true, says: true } })).toEqual([{ makerUserId: maker, aboutPeriod: about, cents: 500, says: why }]);
-    expect(await recordOf(db, "money")).toEqual([["ask.make", "Noor", why, false], ["money.fix", "Sam", null, false]]);
+    expect(
+      await db.studioLine.findMany({
+        where: { kind: "fix" },
+        select: { makerUserId: true, aboutPeriod: true, cents: true, says: true },
+      }),
+    ).toEqual([{ makerUserId: maker, aboutPeriod: about, cents: 500, says: why }]);
+    expect(await recordOf(db, "money")).toEqual([
+      ["ask.make", "Noor", why, false],
+      ["money.fix", "Sam", null, false],
+    ]);
   });
 });
 
 test("two people start a payday, and one of them stops it", async ({ page }, info) => {
   await withOwnBooks(page, info, async ({ db, sam }) => {
-    const [fern, moss] = await people(db, "Fern", "Moss"), payday = page.locator("[data-payday]"), why = "One of the banks is closed.";
-    const { books } = await owing(db, [fern!, 90_000], [moss!, 40_000]), before = await books.accounts();
+    const [fern, moss] = await people(db, "Fern", "Moss"),
+      payday = page.locator("[data-payday]"),
+      why = "One of the banks is closed.";
+    const { books } = await owing(db, [fern!, 90_000], [moss!, 40_000]),
+      before = await books.accounts();
     await open(page, "/staff/money/payday");
     await expect(payday).toHaveAttribute("data-payday", "ready");
     await press(page, "See all 2");
@@ -200,13 +242,20 @@ test("two people start a payday, and one of them stops it", async ({ page }, inf
     await checkPage(page);
     await payoutsRun(page);
     expect([await db.payout.count({ where: { state: "left_out" } }), await books.accounts()]).toEqual([2, before]);
-    expect((await recordOf(db, "money")).map(([action, who]) => [action, who])).toEqual([["ask.make", "Noor"], ["payday.approve", "Sam"], ["payday.stop", "Noor"]]);
+    expect((await recordOf(db, "money")).map(([action, who]) => [action, who])).toEqual([
+      ["ask.make", "Noor"],
+      ["payday.approve", "Sam"],
+      ["payday.stop", "Noor"],
+    ]);
   });
 });
 
 test("staff hold what fake-looking plays brought, and two people send it back to the pool", async ({ page }, info) => {
   await withOwnBooks(page, info, async ({ db, sam }) => {
-    const [maker, friend] = await people(db, "Pixel", "Leo"), { studio, game, books } = await finalMonth(db, { maker, friend }), note = "One account played all night, every night.", why = "The account is a bot.";
+    const [maker, friend] = await people(db, "Pixel", "Leo"),
+      { studio, game, books } = await finalMonth(db, { maker, friend }),
+      note = "One account played all night, every night.",
+      why = "The account is a bot.";
     await db.makerPage.create({ data: { userId: studio, handle: "pixel-loft", name: "Pixel" } });
     await db.game.update({ where: { id: game }, data: { name: "Kite Run" } });
     await open(page, "/staff/money-held", "empty");
@@ -216,7 +265,8 @@ test("staff hold what fake-looking plays brought, and two people send it back to
     await expect(page).toHaveURL(/at=pixel-loft/);
     await page.getByRole("link", { name: /^Kite Run/ }).click();
     await expect(room(page)).toContainText("Plays behind Kite Run's share");
-    const [biggest] = await page.locator("[data-account]").all(), hold = page.getByRole("button", { name: "Hold $6.71", exact: true });
+    const [biggest] = await page.locator("[data-account]").all(),
+      hold = page.getByRole("button", { name: "Hold $6.71", exact: true });
     await expect(biggest!).toContainText("Brought $6.71");
     await biggest!.getByRole("button", { name: "Pick", exact: true }).click();
     await expect(room(page)).toContainText("1 account ticked · $6.71");
@@ -242,24 +292,37 @@ test("staff hold what fake-looking plays brought, and two people send it back to
     await card(page).getByRole("textbox", { name: "Say why" }).fill(why);
     await asks(page);
     await expect(toast(page)).toContainText("Asked for a second yes to send it back to the pool.");
-    const state = async () => (await db.moneyHold.findMany({ select: { cents: true, state: true } }));
+    const state = async () => await db.moneyHold.findMany({ select: { cents: true, state: true } });
     // What is owed is below nothing in the books, so the pool grows downwards.
-    const pool = async () => Object.entries(await books.accounts()).reduce((sum, [account, cents]) => account.startsWith("pool:premium:") ? sum - cents : sum, 0), before = await pool();
+    const pool = async () =>
+        Object.entries(await books.accounts()).reduce(
+          (sum, [account, cents]) => (account.startsWith("pool:premium:") ? sum - cents : sum),
+          0,
+        ),
+      before = await pool();
     expect(await state()).toEqual([{ cents: 671, state: "held" }]);
 
     await open(sam.page, "/staff/money-held");
     await saysYes(sam.page, "Noor asks: send Kite Run's held $6.71 back to the makers' pool?", "Yes, it was fake play");
     await waitForState(room(sam.page), "empty");
     expect(await state()).toEqual([{ cents: 671, state: "fake" }]);
-    expect(await pool() - before).toBe(671);
-    expect(await recordOf(db, "money_held")).toEqual([["hold.make", "Noor", note, false], ["ask.make", "Noor", why, false], ["hold.fake", "Sam", null, false]]);
+    expect((await pool()) - before).toBe(671);
+    expect(await recordOf(db, "money_held")).toEqual([
+      ["hold.make", "Noor", note, false],
+      ["ask.make", "Noor", why, false],
+      ["hold.fake", "Sam", null, false],
+    ]);
   });
 });
 
 test("held money is let go only when a second person says yes", async ({ page }, info) => {
   await withOwnBooks(page, info, async ({ db, sam }) => {
-    const [maker, friend] = await people(db, "Pixel", "Leo"), final = await finalMonth(db, { maker, friend }), { id } = await heldOf(db, final, {}, idOf("Sam")), before = await final.books.accounts();
-    const held = page.locator(`[data-held="${id}"]`), state = async () => (await db.moneyHold.findUniqueOrThrow({ where: { id } })).state;
+    const [maker, friend] = await people(db, "Pixel", "Leo"),
+      final = await finalMonth(db, { maker, friend }),
+      { id } = await heldOf(db, final, {}, idOf("Sam")),
+      before = await final.books.accounts();
+    const held = page.locator(`[data-held="${id}"]`),
+      state = async () => (await db.moneyHold.findUniqueOrThrow({ where: { id } })).state;
     const asksToPay = async (why: string) => {
       await press(held, "Pay it");
       await checkCard(page);
@@ -288,14 +351,20 @@ test("held money is let go only when a second person says yes", async ({ page },
     await waitForState(room(sam.page), "empty");
     await expect(toast(sam.page)).toContainText("They're owed it again.");
     expect(await state()).toBe("paid");
-    const after = await final.books.accounts(), owed = (books: Record<string, number>) => [maker, friend].map(one => 0 - (books[`maker:${one}:payable`] ?? 0));
-    expect([owed(before), owed(after)]).toEqual([[0, 0], [705, 470]]);
+    const after = await final.books.accounts(),
+      owed = (books: Record<string, number>) => [maker, friend].map(one => 0 - (books[`maker:${one}:payable`] ?? 0));
+    expect([owed(before), owed(after)]).toEqual([
+      [0, 0],
+      [705, 470],
+    ]);
   });
 });
 
 test("staff ask someone to confirm a new wallet, who isn't paid until they do", async ({ page }, info) => {
   await withOwnBooks(page, info, async ({ db }) => {
-    const [fern, moss] = await people(db, "Fern", "Moss"), who = page.locator("[data-who]"), row = page.locator(`[data-person="${fern}"]`);
+    const [fern, moss] = await people(db, "Fern", "Moss"),
+      who = page.locator("[data-who]"),
+      row = page.locator(`[data-person="${fern}"]`);
     await owing(db, [fern!, 90_000], [moss!, 40_000]);
     const way = await walletOf(db, fern!);
     await open(page, "/staff/money/people");
@@ -304,7 +373,9 @@ test("staff ask someone to confirm a new wallet, who isn't paid until they do", 
     await expect(row).toContainText("Ready · owed $900.00");
     await checkPage(page);
     await press(row, "Ask them to confirm");
-    await expect(toast(page)).toContainText("We asked Fern to confirm their new wallet. They aren't paid until they do.");
+    await expect(toast(page)).toContainText(
+      "We asked Fern to confirm their new wallet. They aren't paid until they do.",
+    );
     await expect(who.getByRole("radio", { name: /^Ready · 1/ })).toBeVisible();
     await who.getByRole("radio", { name: /^Can't be paid yet · 1/ }).click();
     await expect(row).toContainText("New wallet not confirmed · owed $900.00");
@@ -322,7 +393,9 @@ test("staff ask someone to confirm a new wallet, who isn't paid until they do", 
 
 test("two people cash out Ruken's share, and the hourly job sends it", async ({ page }, info) => {
   await withOwnBooks(page, info, async ({ db, sam }) => {
-    const [fern] = await people(db, "Fern"), room = page.locator("[data-cash-out]"), amount = page.getByRole("textbox", { name: "How much?" });
+    const [fern] = await people(db, "Fern"),
+      room = page.locator("[data-cash-out]"),
+      amount = page.getByRole("textbox", { name: "How much?" });
     const books = await ownMoney(db, 50_000, [fern!, 30_000]);
     await open(page, "/staff/money/cash-out");
     await expect(room.locator('[data-sum="ready"]')).toContainText("$500.00");
@@ -353,13 +426,18 @@ test("two people cash out Ruken's share, and the hourly job sends it", async ({ 
     await checkPage(page);
     // What the maker is owed didn't move.
     expect((await books.accounts())[`maker:${fern}:payable`]).toBe(-30_000);
-    expect(await recordOf(db, "money")).toEqual([["ask.make", "Noor", "Ruken's own share.", false], ["cash_out.approve", "Sam", null, false]]);
+    expect(await recordOf(db, "money")).toEqual([
+      ["ask.make", "Noor", "Ruken's own share.", false],
+      ["cash_out.approve", "Sam", null, false],
+    ]);
   });
 });
 
 test("payouts turned off send nothing until a second person turns them on again", async ({ page }, info) => {
   await withOwnBooks(page, info, async ({ db, noor, sam }) => {
-    const [fern] = await people(db, "Fern"), row = sam.page.locator('[data-switch="payouts"]'), why = "Coinflow answers again.";
+    const [fern] = await people(db, "Fern"),
+      row = sam.page.locator('[data-switch="payouts"]'),
+      why = "Coinflow answers again.";
     // Set up is for a Lead, and a Money person whom the owner gave it.
     await db.staffTick.create({ data: { userId: noor.id, room: "set_up", givenById: sam.id, givenAt: new Date() } });
     await ownMoney(db, 50_000, [fern!, 30_000]);
@@ -374,7 +452,9 @@ test("payouts turned off send nothing until a second person turns them on again"
     await waitForState(row, "off");
     await expect(toast(sam.page)).toContainText("Off: Payouts.");
     await open(page, "/staff/money/cash-out");
-    await expect(page.locator("[data-off]")).toHaveText("Payouts are turned off in Set up, so nothing goes out until they're on again.");
+    await expect(page.locator("[data-off]")).toHaveText(
+      "Payouts are turned off in Set up, so nothing goes out until they're on again.",
+    );
     await payoutsRun(page);
     const sent = async () => (await db.payout.findFirstOrThrow({ where: { run: { askId } } })).state;
     expect(await sent()).toBe("ready");
@@ -394,6 +474,10 @@ test("payouts turned off send nothing until a second person turns them on again"
     await waitForState(page.locator('[data-switch="payouts"]'), "on");
     await payoutsRun(page);
     expect(await sent()).toBe("sent");
-    expect(await recordOf(db, "set_up")).toEqual([["switch.off", "Sam", "Something is broken", false], ["ask.make", "Sam", why, false], ["switch.on", "Noor", null, false]]);
+    expect(await recordOf(db, "set_up")).toEqual([
+      ["switch.off", "Sam", "Something is broken", false],
+      ["ask.make", "Sam", why, false],
+      ["switch.on", "Noor", null, false],
+    ]);
   });
 });

@@ -3,7 +3,9 @@ import { openApp } from "../support/phone.ts";
 import { studio } from "../support/studio.ts";
 import { waitForState } from "../support/wait.ts";
 
-test("a new maker opens Studio from the plus button, sees the three steps, and starts a first game", async ({ page }, info) => {
+test("a new maker opens Studio from the plus button, sees the three steps, and starts a first game", async ({
+  page,
+}, info) => {
   await openApp(page, "/studio");
   await waitForState(page.locator("#home"), "signed-out");
   await page.getByRole("button", { name: "Add a game" }).click();
@@ -32,7 +34,8 @@ test("a new maker opens Studio from the plus button, sees the three steps, and s
     const steps = page.locator("#gamesempty");
     await waitForState(steps, "empty");
     await expect(steps).toContainText("A person checks every game.");
-    for (const title of ["1. Your address", "2. Your page", "3. Your first game"]) await expect(steps).toContainText(title);
+    for (const title of ["1. Your address", "2. Your page", "3. Your first game"])
+      await expect(steps).toContainText(title);
     await expect(steps.getByText("Change")).toHaveAttribute("href", "/make/page/address");
     await steps.getByText("ruken.io/@" + handle).click();
     await waitForState(page.locator("#q-maker"), "ready");
@@ -58,10 +61,13 @@ test("a new maker opens Studio from the plus button, sees the three steps, and s
     await button("Add a game").click();
     await waitForState(page.locator("#home"), "new");
     // The discarded draft and another maker's game must be indistinguishable.
-    for (const game of [slug, "test-orbit-hop"]) for (const part of ["line", "agreement"]) {
-      const response = await page.goto("/make/" + game + "/" + part);
-      expect(response?.status()).toBe(404);
-      await expect(page.getByText("We can't find that game.")).toBeVisible();
-    }
-  } finally { await finish(); }
+    for (const game of [slug, "test-orbit-hop"])
+      for (const part of ["line", "agreement"]) {
+        const response = await page.goto("/make/" + game + "/" + part);
+        expect(response?.status()).toBe(404);
+        await expect(page.getByText("We can't find that game.")).toBeVisible();
+      }
+  } finally {
+    await finish();
+  }
 });

@@ -19,7 +19,7 @@ export const CONTENT = {
   lootBoxes: { none: 3, yes: 16 },
 } as const;
 type Topic = keyof typeof CONTENT;
-export type ContentAnswers = { [T in Topic]: keyof typeof CONTENT[T] };
+export type ContentAnswers = { [T in Topic]: keyof (typeof CONTENT)[T] };
 const topics = Object.keys(CONTENT) as Topic[];
 
 export function ageFrom(answers: ContentAnswers): Exclude<Age, "age_7"> | "refused" {
@@ -45,16 +45,25 @@ export function contentMarks(age: Age, answers: ContentAnswers): Mark[] {
 }
 
 /** Whether a rating that waits says something else than the answers about what's in the game do. */
-export const isOtherRating = ({ heldAgeRating, heldContentMarks }: Pick<Held, "heldAgeRating" | "heldContentMarks">,
-  content: Pick<ReturnType<typeof contentFrom>, "ageRating" | "contentMarks">) => !!heldAgeRating && (heldAgeRating !== content.ageRating ||
-  heldContentMarks.length !== content.contentMarks.length || heldContentMarks.some(mark => !content.contentMarks.includes(mark)));
+export const isOtherRating = (
+  { heldAgeRating, heldContentMarks }: Pick<Held, "heldAgeRating" | "heldContentMarks">,
+  content: Pick<ReturnType<typeof contentFrom>, "ageRating" | "contentMarks">,
+) =>
+  !!heldAgeRating &&
+  (heldAgeRating !== content.ageRating ||
+    heldContentMarks.length !== content.contentMarks.length ||
+    heldContentMarks.some(mark => !content.contentMarks.includes(mark)));
 
 export function contentFrom(value: unknown, note: unknown = "") {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new GameError(words.questions.invalid);
   const answers = value as ContentAnswers;
   const ageRating = ageFrom(answers);
   if (ageRating === "refused")
-    throw new GameError(answers.nudity === "explicit" ? words.content.explicit : words.content.gambling, 400, "whats-in");
+    throw new GameError(
+      answers.nudity === "explicit" ? words.content.explicit : words.content.gambling,
+      400,
+      "whats-in",
+    );
   const contentNote = text(note);
   if ([...contentNote].length > 100) throw new GameError(words.content.longNote);
   const contentAnswers = Object.fromEntries(topics.map(topic => [topic, answers[topic]])) as ContentAnswers;
@@ -63,6 +72,14 @@ export function contentFrom(value: unknown, note: unknown = "") {
 
 export function contentLine(answers: ContentAnswers, note: string) {
   const { ageRating } = contentFrom(answers, note);
-  return [ages[ageRating], ...topics.map(t => answers[t]).filter(a => a !== "none")
-    .map(answer => words.content.choices[answer]), note].filter(Boolean).join(" · ");
+  return [
+    ages[ageRating],
+    ...topics
+      .map(t => answers[t])
+      .filter(a => a !== "none")
+      .map(answer => words.content.choices[answer]),
+    note,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }

@@ -6,8 +6,7 @@ export type Press = { actorId: string; job: StaffJob; why?: string; doneAlone: b
 
 type Actor =
   // A sign-in line can come before the person has a job.
-  | { actor: "person"; actorId: string; job: StaffJob | null }
-  | { actor: "ai" | "system"; actorId?: never; job?: never };
+  { actor: "person"; actorId: string; job: StaffJob | null } | { actor: "ai" | "system"; actorId?: never; job?: never };
 
 /** `subjectId` is an opaque id: never a name, a number or an address. */
 type Subject = { subjectKind: string; subjectId: string } | { subjectKind?: never; subjectId?: never };
@@ -24,18 +23,25 @@ export type Detail = Record<string, string | number | boolean>;
  * `child_safety.look_change` and `child_safety.look_keep` are for the Owner alone: they say that someone asked. So is a
  * `child_safety.lock` that no person made.
  */
-export type NewLine = Actor & Subject & {
-  at: Date; action: string; room: string; why?: string; doneAlone?: boolean; aiCallId?: string; detail?: Detail;
-};
+export type NewLine = Actor &
+  Subject & {
+    at: Date;
+    action: string;
+    room: string;
+    why?: string;
+    doneAlone?: boolean;
+    aiCallId?: string;
+    detail?: Detail;
+  };
 
 type Finding = { verdict: "fine" | "no" | "unsure"; sure: number };
 /** One call through a port. Only the writer is asked a question: a member's words sent to a checker are never kept. */
 type OneAiCall = Subject & { at: Date; adapter: string; purpose: string; answer?: string } & (
-  | ({ port: "decisions" | "pictures" | "links" } & Finding)
-  // One that gave no answer we could use. It may have cost something all the same.
-  | { port: "decisions"; verdict?: never; sure?: never }
-  | { port: "writer"; askedById?: string; question?: string }
-);
+    | ({ port: "decisions" | "pictures" | "links" } & Finding)
+    // One that gave no answer we could use. It may have cost something all the same.
+    | { port: "decisions"; verdict?: never; sure?: never }
+    | { port: "writer"; askedById?: string; question?: string }
+  );
 /** One that costs nothing. One with a cost doesn't fit here, so it can't be written as free. */
 export type FreeAiCall = OneAiCall & { costMicros?: never };
 /** One that can cost money, in micros (a millionth of a dollar). Only `settle` takes it, so none is made with nothing set aside. */
@@ -43,15 +49,27 @@ export type NewAiCall = OneAiCall & { costMicros: number };
 
 type AppealKind = "appeal_changed" | "appeal_kept";
 export type NoticeKind =
-  | "page_report_left_up" | "page_report_taken_down" | "page_taken_down" | "page_back"
-  | "picture_refused" | "picture_back" | "link_refused" | "link_back" | "post_hidden" | "post_back"
-  | "message_taken_down" | "strike" | "hold" | "hold_lifted"
-  | "message_report_left_up" | "message_report_taken_down" | AppealKind;
+  | "page_report_left_up"
+  | "page_report_taken_down"
+  | "page_taken_down"
+  | "page_back"
+  | "picture_refused"
+  | "picture_back"
+  | "link_refused"
+  | "link_back"
+  | "post_hidden"
+  | "post_back"
+  | "message_taken_down"
+  | "strike"
+  | "hold"
+  | "hold_lifted"
+  | "message_report_left_up"
+  | "message_report_taken_down"
+  | AppealKind;
 
 /** `reason` is a code the inbox has words for. There is no field for a reporter or for what was reported. */
 export type NewNotice = { userId: string; at: Date; reason?: string } & (
-  | { kind: Exclude<NoticeKind, AppealKind> }
-  | { kind: AppealKind; aboutGame: boolean }
+  { kind: Exclude<NoticeKind, AppealKind> } | { kind: AppealKind; aboutGame: boolean }
 );
 
 /**
@@ -67,26 +85,62 @@ type About = { kind: string; id: string };
  */
 export type Sought = { actions?: string[]; kinds?: string[]; actors?: string[]; subjects?: About[] };
 /** `about` is one subject, matched exactly, and `ids` are lines to read again. */
-export type LineAsk = { see: See; cursor?: string | null; show?: RecordShow; about?: About; any?: Sought; ids?: string[] };
+export type LineAsk = {
+  see: See;
+  cursor?: string | null;
+  show?: RecordShow;
+  about?: About;
+  any?: Sought;
+  ids?: string[];
+};
 
 /** A line as a screen reads it. A name is null when the id is no member's, or is someone's who left. */
 export type RecordLine = {
-  id: string; at: string; actor: "person" | "ai" | "system"; actorId: string | null; actorName: string | null;
-  job: StaffJob | null; action: string; room: string;
-  subjectKind: string | null; subjectId: string | null; subjectName: string | null;
-  why: string | null; doneAlone: boolean; aiCallId: string | null; detail: Detail | null;
+  id: string;
+  at: string;
+  actor: "person" | "ai" | "system";
+  actorId: string | null;
+  actorName: string | null;
+  job: StaffJob | null;
+  action: string;
+  room: string;
+  subjectKind: string | null;
+  subjectId: string | null;
+  subjectName: string | null;
+  why: string | null;
+  doneAlone: boolean;
+  aiCallId: string | null;
+  detail: Detail | null;
 };
 
 export type AiCallLine = {
-  id: string; at: string; port: "decisions" | "writer" | "pictures" | "links"; adapter: string; purpose: string;
-  subjectKind: string | null; subjectId: string | null; subjectName: string | null;
-  verdict: string | null; sure: number | null; costMicros: number;
-  askedById: string | null; askedByName: string | null; question: string | null; answer: string | null;
+  id: string;
+  at: string;
+  port: "decisions" | "writer" | "pictures" | "links";
+  adapter: string;
+  purpose: string;
+  subjectKind: string | null;
+  subjectId: string | null;
+  subjectName: string | null;
+  verdict: string | null;
+  sure: number | null;
+  costMicros: number;
+  askedById: string | null;
+  askedByName: string | null;
+  question: string | null;
+  answer: string | null;
 };
 
 /** What one of the AI's quick calls answered. `saw` is a short code, or nothing. */
 export type AiFinding = {
-  callId: string; at: Date; kind: string; id: string; purpose: string; verdict: Finding["verdict"]; sure: number; saw: string;
+  callId: string;
+  at: Date;
+  kind: string;
+  id: string;
+  purpose: string;
+  verdict: Finding["verdict"];
+  sure: number;
+  saw: string;
 };
 /** What a call was about, and what it was asked: a game can be both waiting and reported. */
 export type AiAbout = Pick<AiFinding, "kind" | "id" | "purpose">;
@@ -116,7 +170,15 @@ export type AiHold = { id: string; micros: number; lane: AiLane; month: string }
  */
 export type GamePlace = { up: boolean } & (
   | { as: "clip"; shape: "upright" | "wide"; position: number; contentType: string; bytes: number }
-  | { as: "picture"; position: number; contentType: string; bytes: number; width: number | null; height: number | null; alt: string }
+  | {
+      as: "picture";
+      position: number;
+      contentType: string;
+      bytes: number;
+      width: number | null;
+      height: number | null;
+      alt: string;
+    }
   | { as: "banner" }
   | { as: "update"; id: string }
   | { as: "extra"; id: string }

@@ -10,9 +10,14 @@ import { pickPublicWords } from "../../../src/lib/words/public/index.ts";
 
 const w = pickPublicWords().home;
 const pick: HomePick = {
-  slug: "second", name: "Game second", line: "About second.", maker: "Night Owl", today: true,
+  slug: "second",
+  name: "Game second",
+  line: "About second.",
+  maker: "Night Owl",
+  today: true,
   clip: { poster: "/media/poster.jpg", files: [{ size: 360, url: "/media/360.mp4" }] },
-  controls: ["gamepad", "touch"], stills: [{ src: "/media/a.jpg", alt: "A jump" }],
+  controls: ["gamepad", "touch"],
+  stills: [{ src: "/media/a.jpg", alt: "A jump" }],
 };
 
 it("has a wide and a tall drawing and one line for each of Ruken's own games, and no more", () => {
@@ -40,16 +45,39 @@ it("draws on the server, with one way to play or watch and only the true sentenc
   expect(Bun.spawnSync([join(root, "node_modules/.bin/svelte-kit"), "sync"], { cwd: root }).exitCode).toBe(0);
   const paths = {
     name: "app-paths",
-    resolveId: (id: string) => id === "$app/paths" || id === "$app/state" ? "\0" + id : undefined,
-    load: (id: string) => id === "\0$app/state" ? "export const page = { data: {} };" : id === "\0$app/paths" ? 'export const resolve = (route, given) => route.replace("[slug]", given?.slug);' : undefined,
+    resolveId: (id: string) => (id === "$app/paths" || id === "$app/state" ? "\0" + id : undefined),
+    load: (id: string) =>
+      id === "\0$app/state"
+        ? "export const page = { data: {} };"
+        : id === "\0$app/paths"
+          ? 'export const resolve = (route, given) => route.replace("[slug]", given?.slug);'
+          : undefined,
   };
-  const app = await createServer({ root, configFile: false, logLevel: "silent", plugins: [paths, svelte()], server: { middlewareMode: true, hmr: false }, appType: "custom" });
+  const app = await createServer({
+    root,
+    configFile: false,
+    logLevel: "silent",
+    plugins: [paths, svelte()],
+    server: { middlewareMode: true, hmr: false },
+    appType: "custom",
+  });
   try {
     const { render } = (await app.ssrLoadModule("svelte/server")) as typeof import("svelte/server");
-    const Home = ((await app.ssrLoadModule("/src/features/pages/home/Home.svelte")) as { default: Component<Record<string, unknown>> }).default;
-    const draw = (props: Record<string, unknown>) => render(Home, { props: {
-      pick, games: rukenGameTiles("en"), choose: "/how-we-choose", makers: "/for-makers", ...props,
-    } }).body.replaceAll("&#39;", "'");
+    const Home = (
+      (await app.ssrLoadModule("/src/features/pages/home/Home.svelte")) as {
+        default: Component<Record<string, unknown>>;
+      }
+    ).default;
+    const draw = (props: Record<string, unknown>) =>
+      render(Home, {
+        props: {
+          pick,
+          games: rukenGameTiles("en"),
+          choose: "/how-we-choose",
+          makers: "/for-makers",
+          ...props,
+        },
+      }).body.replaceAll("&#39;", "'");
 
     const page = draw({});
     expect(page).toContain('href="/play/second"');
@@ -73,12 +101,26 @@ it("draws on the server, with one way to play or watch and only the true sentenc
     expect(none).not.toContain("/play/");
 
     // PageHead: what a page says in its tab, in search, and on the card a shared link shows.
-    const PageHead = ((await app.ssrLoadModule("/src/features/pages/PageHead.svelte")) as { default: Component<Record<string, unknown>> }).default;
-    const head = (props: Record<string, unknown>) => render(PageHead, { props: { description: "One line.", path: "/terms?from=a#b", ...props } }).head;
+    const PageHead = (
+      (await app.ssrLoadModule("/src/features/pages/PageHead.svelte")) as {
+        default: Component<Record<string, unknown>>;
+      }
+    ).default;
+    const head = (props: Record<string, unknown>) =>
+      render(PageHead, { props: { description: "One line.", path: "/terms?from=a#b", ...props } }).head;
     const own = head({ title: "Terms", image: "/media/poster.jpg" });
-    for (const tag of ["<title>Terms - Ruken</title>", 'content="summary_large_image"', 'href="https://ruken.io/terms"']) expect(own).toContain(tag);
+    for (const tag of [
+      "<title>Terms - Ruken</title>",
+      'content="summary_large_image"',
+      'href="https://ruken.io/terms"',
+    ])
+      expect(own).toContain(tag);
     for (const name of ['property="og:', 'name="twitter:'])
-      for (const [what, value] of [["title", "Terms - Ruken"], ["description", "One line."], ["image", "https://ruken.io/media/poster.jpg"]])
+      for (const [what, value] of [
+        ["title", "Terms - Ruken"],
+        ["description", "One line."],
+        ["image", "https://ruken.io/media/poster.jpg"],
+      ])
         expect(own).toContain(`${name}${what}" content="${value}"`);
     const plain = head({ title: "News - Ruken" });
     expect(plain).toContain("<title>News - Ruken</title>");

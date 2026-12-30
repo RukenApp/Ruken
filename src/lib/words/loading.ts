@@ -1,10 +1,18 @@
 // The languages a browser can fetch. Each file is asked for on its own, so nobody downloads the words of the others.
 import { addWords, languageOf } from "./languages.ts";
 
-const files = import.meta.glob(["./**/[a-z][a-z].ts", "./**/[a-z][a-z][a-z].ts", "./**/[a-z][a-z]-*.ts", "!./**/en.ts"], { import: "words" });
+const files = import.meta.glob(
+  ["./**/[a-z][a-z].ts", "./**/[a-z][a-z][a-z].ts", "./**/[a-z][a-z]-*.ts", "!./**/en.ts"],
+  { import: "words" },
+);
 
 /** Every language someone can pick: those with this folder's own words. */
-export const installed = ["en", ...Object.keys(files).map(languageOf).flatMap(file => file?.folder === "" ? [file.language] : [])];
+export const installed = [
+  "en",
+  ...Object.keys(files)
+    .map(languageOf)
+    .flatMap(file => (file?.folder === "" ? [file.language] : [])),
+];
 
 /** The page answers no press until these are here, so they get this long. After it, the page goes on in English. */
 const LONGEST_MS = 5000;
@@ -13,9 +21,15 @@ const LONGEST_MS = 5000;
 export async function loadWords(language: string, within = LONGEST_MS) {
   const wanted = Object.entries(files).filter(([path]) => languageOf(path)?.language === language);
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const late = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error("The words took too long.")), within); });
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error("The words took too long.")), within);
+  });
   try {
-    addWords(Object.fromEntries(await Promise.race([late, Promise.all(wanted.map(async ([path, load]) => [path, await load()] as const))])));
+    addWords(
+      Object.fromEntries(
+        await Promise.race([late, Promise.all(wanted.map(async ([path, load]) => [path, await load()] as const))]),
+      ),
+    );
   } finally {
     clearTimeout(timer);
   }

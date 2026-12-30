@@ -19,11 +19,15 @@ function section(number: number): string {
 }
 
 /** Splits a run of names on ", " and " and ", as the spec reads them. */
-const split = (text: string) => text.split(/, | and /).map((name) => name.trim()).filter(Boolean);
+const split = (text: string) =>
+  text
+    .split(/, | and /)
+    .map(name => name.trim())
+    .filter(Boolean);
 
 /** A bold name with a comma and a lower-case word after it is a variant of the name before the comma. */
 function boldNames(text: string): string[] {
-  return [...text.matchAll(/\*\*([^*]+)\*\*/g)].flatMap((m) => {
+  return [...text.matchAll(/\*\*([^*]+)\*\*/g)].flatMap(m => {
     const bold = m[1] ?? "";
     if (/^[A-Z]\w*, [a-z]/.test(bold)) return [bold.split(",")[0] ?? bold];
     return split(bold);
@@ -53,9 +57,9 @@ for (const number of [2, 3, 4, 5, 6, 7, 8])
     if (!NOT_BLOCKS.has(named)) blockNames.add(named);
   }
 
-const machineNames = [...section(9).matchAll(/^### ([^:\n]+)/gm)].map((m) => (m[1] ?? "").trim());
+const machineNames = [...section(9).matchAll(/^### ([^:\n]+)/gm)].map(m => (m[1] ?? "").trim());
 
-for (const file of readdirSync(MAP).filter((name) => name.endsWith(".md"))) {
+for (const file of readdirSync(MAP).filter(name => name.endsWith(".md"))) {
   const line = /^Shared: (.+)$/m.exec(readFileSync(join(MAP, file), "utf8"))?.[1];
   if (line === undefined) continue;
   for (const piece of split(line.replace(/\([^)]*\)/g, "").replace(/\.$/, ""))) {
@@ -69,7 +73,7 @@ for (const file of readdirSync(MAP).filter((name) => name.endsWith(".md"))) {
 const B1 = new Set([
   ...boldNames(section(2)),
   ...boldNames(section(4)),
-  ...boldNames(section(8)).filter((name) => name !== "GamepadKeyboard" && !NOT_BLOCKS.has(name)),
+  ...boldNames(section(8)).filter(name => name !== "GamepadKeyboard" && !NOT_BLOCKS.has(name)),
   "Card",
   "ConfirmCard",
   "GamepadHelpCard",
@@ -79,28 +83,44 @@ const unitOf = (name: string) => (B1.has(name) ? "B1" : B2.has(name) ? "B2" : "B
 const due = (name: string) => unitOf(name) <= UNIT;
 
 const exported = new Set(
-  [...readFileSync("src/lib/ui/index.ts", "utf8").matchAll(/export \{ default as (\w+) \}/g)].map((m) => m[1]),
+  [...readFileSync("src/lib/ui/index.ts", "utf8").matchAll(/export \{ default as (\w+) \}/g)].map(m => m[1]),
 );
 const stories = readdirSync("src/stories")
-  .filter((name) => name.endsWith(".stories.svelte"))
-  .flatMap((name) => [...readFileSync(join("src/stories", name), "utf8").matchAll(/<Story[^>]* name="([^"]+)"/g)].map((m) => m[1] ?? ""));
-const machineFiles = new Set(readdirSync("src/lib/machines").map((name) => name.replace(/\.ts$/, "")));
+  .filter(name => name.endsWith(".stories.svelte"))
+  .flatMap(name =>
+    [...readFileSync(join("src/stories", name), "utf8").matchAll(/<Story[^>]* name="([^"]+)"/g)].map(m => m[1] ?? ""),
+  );
+const machineFiles = new Set(readdirSync("src/lib/machines").map(name => name.replace(/\.ts$/, "")));
 
 describe("every name the map gives", () => {
   test("is read from the map at all", () => {
     expect(blockNames.size).toBeGreaterThan(80);
-    expect(machineNames).toEqual(["Loader", "Command", "Form", "Code", "Upload", "Check", "Payment", "Second yes", "Player"]);
+    expect(machineNames).toEqual([
+      "Loader",
+      "Command",
+      "Form",
+      "Code",
+      "Upload",
+      "Check",
+      "Payment",
+      "Second yes",
+      "Player",
+    ]);
   });
 
   test("is a block in the library, with a story", () => {
     const missing = [...blockNames]
       .filter(due)
-      .filter((name) => !exported.has(name) || !stories.some((story) => story === name || story.startsWith(`${name},`) || story.startsWith(`${name} `)));
+      .filter(
+        name =>
+          !exported.has(name) ||
+          !stories.some(story => story === name || story.startsWith(`${name},`) || story.startsWith(`${name} `)),
+      );
     expect(missing).toEqual([]);
   });
 
   test("is a machine, for every machine section 9 draws, and the Card machine", () => {
-    const missing = [...machineNames, "Card"].filter((name) => !machineFiles.has(name.toLowerCase().replace(/ /g, "-")));
+    const missing = [...machineNames, "Card"].filter(name => !machineFiles.has(name.toLowerCase().replace(/ /g, "-")));
     expect(missing).toEqual([]);
   });
 });

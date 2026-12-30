@@ -23,7 +23,7 @@ describe("the words of each text", () => {
     );
   });
 
-  describe.each(SITES)("on %s", (site) => {
+  describe.each(SITES)("on %s", site => {
     it.each([
       ["already", en.already.body(site)],
       ["passwordChanged", en.passwordChanged.body(site)],
@@ -73,7 +73,7 @@ describe("fitText", () => {
     expect(cut.endsWith("!")).toBe(true);
   });
 
-  it.each(SITES)("fits with the link of %s", (site) => {
+  it.each(SITES)("fits with the link of %s", site => {
     const text = fitText(name => `${before}${name} is out. Play it now: ${site}/g/x`, "W".repeat(200));
     expect(text.length).toBeLessThanOrEqual(160);
     expect(text.endsWith(`${site}/g/x`)).toBe(true);
@@ -90,10 +90,11 @@ it("keeps every note Ruken texts to one text, or two in letters that need the wi
   const files = readdirSync("src/lib/words/messages").filter(file => languageOf(file));
   expect(files).toContain("en.ts");
   for (const file of files) {
-    const { words } = await import(`../../../src/lib/words/messages/${file}`) as { words: typeof en };
+    const { words } = (await import(`../../../src/lib/words/messages/${file}`)) as { words: typeof en };
     const { already, passwordChanged, signInPaused, phoneChanged, emailChanged } = words;
     // Padded, so its length is over a wide text's 70 and only the letters decide.
-    for (const { body } of [already, passwordChanged, signInPaused, phoneChanged, emailChanged]) for (const site of SITES) expect(fitsText(body(site), !fitsText(body("").padEnd(100))), file).toBe(true);
+    for (const { body } of [already, passwordChanged, signInPaused, phoneChanged, emailChanged])
+      for (const site of SITES) expect(fitsText(body(site), !fitsText(body("").padEnd(100))), file).toBe(true);
     expect(fitsText(words.texts.answer("ruken.io/inbox"), true), file).toBe(true);
   }
 });
@@ -101,10 +102,17 @@ it("keeps every note Ruken texts to one text, or two in letters that need the wi
 describe("the language of a message", () => {
   spoken.push("zz", "yy");
   addWords({ "./messages/zz.ts": { ...en, locale: "zz" }, "./messages/yy.ts": { ...en, locale: "yy" } });
-  afterAll(() => { spoken.splice(1); });
+  afterAll(() => {
+    spoken.splice(1);
+  });
 
   it("is the one the person picked, else the page's, else English", async () => {
     const said = async (picked: string | null, page?: string) => (await messagesIn(picked, page)).locale;
-    expect([await said("zz", "yy"), await said(null, "yy"), await said("gone", "yy"), await said(null)]).toEqual(["zz", "yy", "yy", "en"]);
+    expect([await said("zz", "yy"), await said(null, "yy"), await said("gone", "yy"), await said(null)]).toEqual([
+      "zz",
+      "yy",
+      "yy",
+      "en",
+    ]);
   });
 });

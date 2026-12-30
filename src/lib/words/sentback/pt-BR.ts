@@ -17,10 +17,12 @@ export const words = {
       pornography: "O Ruken não aceita pornografia.",
       gambling: "Jogos de azar não são permitidos no Ruken.",
       ads: "Os jogos no Ruken não podem ter anúncios. Tire-os no GitHub e envie de novo.",
-      not_good_enough: (name: string) => `${name} funciona, mas ainda não é bom o bastante para o Ruken. Mude isto primeiro:`,
+      not_good_enough: (name: string) =>
+        `${name} funciona, mas ainda não é bom o bastante para o Ruken. Mude isto primeiro:`,
     },
     plays_on: {
-      needs_keyboard: (name: string) => `${name} precisa de teclado. Adicione controles de toque ou tire o toque da lista de como se joga.`,
+      needs_keyboard: (name: string) =>
+        `${name} precisa de teclado. Adicione controles de toque ou tire o toque da lista de como se joga.`,
     },
     upright_video: {
       sideways: "Está de lado. Vire para a posição certa.",
@@ -43,13 +45,15 @@ export const words = {
       wrong_tags: (name: string) => `Parte do que você escolheu não combina com ${name}. Escolha só o que combina.`,
     },
     facts: {
-      languages: (name: string) => `Não encontramos em ${name} todos os idiomas que você escolheu. Escolha só os que o jogo tem.`,
+      languages: (name: string) =>
+        `Não encontramos em ${name} todos os idiomas que você escolheu. Escolha só os que o jogo tem.`,
       players: (name: string) => `${name} não se joga do jeito que você disse. Escolha como é de verdade.`,
       flashing_lights: (name: string) => `${name} tem luzes piscantes. Diga isso, para os jogadores saberem.`,
       wrong_facts: (name: string) => `Algo que você escolheu não é verdade sobre ${name}. Escolha só o que é.`,
     },
     pictures: {
-      not_this_game: (name: string) => `Suas imagens precisam mostrar alguém jogando ${name}. Adicione imagens do próprio jogo.`,
+      not_this_game: (name: string) =>
+        `Suas imagens precisam mostrar alguém jogando ${name}. Adicione imagens do próprio jogo.`,
       not_allowed: "Algo nas suas imagens não é permitido no Ruken. Tire essa imagem e adicione outra.",
     },
     release: {
@@ -78,12 +82,14 @@ export const words = {
     },
     language: {
       says_other: "Parte do texto não diz o mesmo que seu inglês. Leia cada frase de novo e corrija.",
-      hard_to_read: "Parte do texto é difícil de ler. Peça a alguém que fala o idioma para ler com você e envie de novo.",
+      hard_to_read:
+        "Parte do texto é difícil de ler. Peça a alguém que fala o idioma para ler com você e envie de novo.",
       other_language: "Parte do texto está em outro idioma. Escreva todas as frases no que você adicionou.",
     },
     edition: {
       wont_play: "Não conseguimos jogar esta versão. Corrija os arquivos dela e envie de novo.",
-      other_game: (name: string) => `Isto não é ${name}. Uma versão é o mesmo jogo feito de outro jeito. Adicione outro jogo separadamente.`,
+      other_game: (name: string) =>
+        `Isto não é ${name}. Uma versão é o mesmo jogo feito de outro jeito. Adicione outro jogo separadamente.`,
       wrong_age: "Esta versão tem coisas que você não nos contou. Responda de novo o que tem nela.",
     },
   },

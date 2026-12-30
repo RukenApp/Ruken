@@ -9,12 +9,17 @@ import { checkPage } from "../inbox/check-page.ts";
 
 // Every money room, opened the way a person does, over the seed's money. As in money.pw.ts, these change nothing that another journey reads.
 async function atWork(page: Page, info: TestInfo, area: string, job: "money" | "read_only") {
-  const account = await settingsFixture(page, info, area), { db, id, sessionId } = account;
+  const account = await settingsFixture(page, info, area),
+    { db, id, sessionId } = account;
   await passStaffDoor(db, page.context(), id, { id: sessionId }, job);
-  return { db, id, async finish() {
-    await takeOffStaff(db, id);
-    await account.finish();
-  } };
+  return {
+    db,
+    id,
+    async finish() {
+      await takeOffStaff(db, id);
+      await account.finish();
+    },
+  };
 }
 
 /** Each room's row in Money, its address, what it says with the seed's money in it, and a button there that only whoever may move money has. */
@@ -28,7 +33,7 @@ const ROOMS = [
   [/^Money questions/, "/staff/money/questions", "Open the statement", "Send the answer"],
   [/^Cash out Ruken's share/, "/staff/money/cash-out", "Set aside for Coinflow's fees", "Ask for a second yes"],
 ] as const;
-type RoomRow = typeof ROOMS[number];
+type RoomRow = (typeof ROOMS)[number];
 
 async function openEach(page: Page, rows: readonly RoomRow[], moves: boolean) {
   await openApp(page, "/staff/money");
@@ -50,25 +55,44 @@ async function openEach(page: Page, rows: readonly RoomRow[], moves: boolean) {
 
 test("a Money person opens every money room from Money, and comes back to it", async ({ page }, info) => {
   const { finish } = await atWork(page, info, "238", "money");
-  try { await openEach(page, ROOMS, true); } finally { await finish(); }
+  try {
+    await openEach(page, ROOMS, true);
+  } finally {
+    await finish();
+  }
 });
 
-test("someone who may only look reads the money rooms, and can press nothing that moves money", async ({ page }, info) => {
-  const { finish } = await atWork(page, info, "239", "read_only"), held = "/staff/money-held";
+test("someone who may only look reads the money rooms, and can press nothing that moves money", async ({
+  page,
+}, info) => {
+  const { finish } = await atWork(page, info, "239", "read_only"),
+    held = "/staff/money-held";
   try {
-    await openEach(page, ROOMS.filter(([, path]) => path !== held), false);
+    await openEach(
+      page,
+      ROOMS.filter(([, path]) => path !== held),
+      false,
+    );
     // Held payouts isn't one of their rooms.
     await expect(page.locator(`a[href="${held}"]`)).toHaveCount(0);
     expect((await page.request.get(held)).status()).toBe(404);
-  } finally { await finish(); }
+  } finally {
+    await finish();
+  }
 });
 
 test("who paid waits for a why, and the Record keeps it", async ({ page }, info) => {
-  const { db, id, finish } = await atWork(page, info, "248", "money"), whose = page.locator("[data-whose]"), card = page.getByRole("dialog");
+  const { db, id, finish } = await atWork(page, info, "248", "money"),
+    whose = page.locator("[data-whose]"),
+    card = page.getByRole("dialog");
   // Nobody's bank asks this one back, so its page has no need of a name.
-  const sale = { id: moneyId("ocomettrail4") }, { id: payment } = await db.moneyIn.findFirstOrThrow({ where: { sourceId: sale.id }, select: { id: true } });
-  const { userId: buyer } = await db.extraPurchase.findUniqueOrThrow({ where: sale, select: { userId: true } }), { name } = await db.user.findUniqueOrThrow({ where: { id: buyer! } });
-  const address = "/staff/money/payments/" + payment, lines = () => db.staffRecord.findMany({ where: { actorId: id }, select: { action: true, subjectId: true, why: true } });
+  const sale = { id: moneyId("ocomettrail4") },
+    { id: payment } = await db.moneyIn.findFirstOrThrow({ where: { sourceId: sale.id }, select: { id: true } });
+  const { userId: buyer } = await db.extraPurchase.findUniqueOrThrow({ where: sale, select: { userId: true } }),
+    { name } = await db.user.findUniqueOrThrow({ where: { id: buyer! } });
+  const address = "/staff/money/payments/" + payment,
+    lines = () =>
+      db.staffRecord.findMany({ where: { actorId: id }, select: { action: true, subjectId: true, why: true } });
   try {
     await openApp(page, address);
     await waitForState(whose, "closed");
@@ -89,18 +113,23 @@ test("who paid waits for a why, and the Record keeps it", async ({ page }, info)
     await show.click();
     await waitForState(whose, "open");
     await expect(whose).toContainText(name);
-    await expect(whose.getByRole("status")).toHaveText("You said why: Money. It's in the record. The name hides again when you leave this page.");
+    await expect(whose.getByRole("status")).toHaveText(
+      "You said why: Money. It's in the record. The name hides again when you leave this page.",
+    );
     expect(await lines()).toEqual([{ action: "account.whose", subjectId: buyer, why: "Money" }]);
     await checkPage(page);
     // It is gone once the page is left.
     await openApp(page, address);
     await waitForState(whose, "closed");
     await expect(pageRoot(page)).not.toContainText(name);
-  } finally { await finish(); }
+  } finally {
+    await finish();
+  }
 });
 
 test("a final month's books save as a file with no names in it", async ({ page }, info) => {
-  const { db, id, finish } = await atWork(page, info, "249", "read_only"), room = page.locator('[data-staff-room="money"]');
+  const { db, id, finish } = await atWork(page, info, "249", "read_only"),
+    room = page.locator('[data-staff-room="money"]');
   try {
     await openApp(page, "/staff/money/close");
     await room.getByRole("link", { name: /^September 2026/ }).click();
@@ -118,11 +147,16 @@ test("a final month's books save as a file with no names in it", async ({ page }
     const file = await download;
     expect(file.suggestedFilename()).toBe("ruken-books-2026-09.csv");
     await expect(page.locator(".toast")).toContainText("File saved: ruken-books-2026-09.csv.");
-    const text = await readFile(await file.path(), "utf8"), [head, ...rows] = text.trim().split("\r\n");
+    const text = await readFile(await file.path(), "utf8"),
+      [head, ...rows] = text.trim().split("\r\n");
     expect(head).toContain("Moved, US dollars");
     expect(rows.length).toBeGreaterThan(10);
     expect(text).toContain(moneyId("ocomettrail7"));
     for (const { name } of MONEY_NAMES) expect(text).not.toContain(name);
-    expect(await db.staffRecord.findMany({ where: { actorId: id }, select: { action: true, subjectId: true } })).toEqual([{ action: "month.file", subjectId: "2026-09" }]);
-  } finally { await finish(); }
+    expect(
+      await db.staffRecord.findMany({ where: { actorId: id }, select: { action: true, subjectId: true } }),
+    ).toEqual([{ action: "month.file", subjectId: "2026-09" }]);
+  } finally {
+    await finish();
+  }
 });

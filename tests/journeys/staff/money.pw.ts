@@ -11,12 +11,16 @@ import { checkPage } from "../inbox/check-page.ts";
 // people agree on (closing a month, a hold's end, payday, a fix, a cash-out, the switch) would change it for all, so money-presses.pw.ts has books of its own.
 
 async function atWork(page: Page, info: TestInfo, area: string, job: "money" | "checker" | "help") {
-  const account = await settingsFixture(page, info, area), { db, id, sessionId } = account;
+  const account = await settingsFixture(page, info, area),
+    { db, id, sessionId } = account;
   await passStaffDoor(db, page.context(), id, { id: sessionId }, job);
-  return { ...account, async finish() {
-    await takeOffStaff(db, id);
-    await account.finish();
-  } };
+  return {
+    ...account,
+    async finish() {
+      await takeOffStaff(db, id);
+      await account.finish();
+    },
+  };
 }
 const room = (page: Page, id: "money" | "money_held") => page.locator(`[data-staff-room="${id}"]`);
 
@@ -25,10 +29,12 @@ test("a Money person sees what came in and one payment", async ({ page }, info) 
   try {
     await plugInPad(page);
     await openApp(page, "/staff/money");
-    const money = room(page, "money"), stat = (label: string) => money.locator(".stat", { hasText: label });
+    const money = room(page, "money"),
+      stat = (label: string) => money.locator(".stat", { hasText: label });
     await waitForState(money, "ready");
     // Which months these are depends on today, so the amounts are the tests' of the books.
-    for (const label of ["Money in", "Ruken keeps", "Owed to makers"]) await expect(stat(label).locator("b")).toHaveText(/^[−-]?\$[\d,]+\.\d\d$/);
+    for (const label of ["Money in", "Ruken keeps", "Owed to makers"])
+      await expect(stat(label).locator("b")).toHaveText(/^[−-]?\$[\d,]+\.\d\d$/);
     await expect(money.getByRole("heading", { name: "Where the money went" })).toBeVisible();
     await expect(money.locator("[data-part]")).not.toHaveCount(0);
     await checkPage(page);
@@ -45,14 +51,18 @@ test("a Money person sees what came in and one payment", async ({ page }, info) 
     await waitForState(pageRoot(page), "ready");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("$19.99 · Kite tails");
     await expect(page.locator("header.top .title")).toHaveText("Refunds and disputes");
-    await expect(page.locator('[data-part="studio"]')).toHaveText(/Test Kite Loft gets\s*\$\d+\.\d\d · waits on the dispute/);
+    await expect(page.locator('[data-part="studio"]')).toHaveText(
+      /Test Kite Loft gets\s*\$\d+\.\d\d · waits on the dispute/,
+    );
     await expect(page.locator('[data-part="ruken"]')).toHaveText(/Ruken keeps\s*\$\d+\.\d\d · waits on the dispute/);
     await expect(money).toContainText("Extras and season passes are never refunded. Only membership is.");
     await checkPage(page);
     await padReachesEverything(page);
     await page.getByRole("link", { name: "Open the dispute" }).click();
     await expect(page.locator('[data-dispute="open"]')).toBeVisible();
-  } finally { await finish(); }
+  } finally {
+    await finish();
+  }
 });
 
 test("a Checker opens held money and its maker reads why", async ({ page }, info) => {
@@ -65,10 +75,13 @@ test("a Checker opens held money and its maker reads why", async ({ page }, info
     await expect(held).toContainText(`They read: "We're checking this month's plays."`);
     // A Checker can hold money. Letting it go is for Money people, Leads and the owner.
     await expect(held.getByRole("button")).toHaveCount(0);
-    await expect(room(page, "money_held")).toContainText("Only Money people, Leads and the owner can let held money go.");
+    await expect(room(page, "money_held")).toContainText(
+      "Only Money people, Leads and the owner can let held money go.",
+    );
     await checkPage(page);
     // Holding is all they can do with money.
-    for (const path of ["/staff/money", "/staff/money/disputes", "/staff/money/payday"]) expect((await page.request.get(path)).status(), path).toBe(404);
+    for (const path of ["/staff/money", "/staff/money/disputes", "/staff/money/payday"])
+      expect((await page.request.get(path)).status(), path).toBe(404);
     await page.getByRole("link", { name: "Pick a studio, a month and a game" }).click();
     await expect(page).toHaveURL(/\/staff\/money-held\/plays/);
     await waitForState(room(page, "money_held"), "ready");
@@ -84,8 +97,12 @@ test("a Checker opens held money and its maker reads why", async ({ page }, info
       // Who looks at it is for staff alone.
       await expect(told).not.toContainText("Held by");
       await checkPage(page);
-    } finally { await lantern.out(); }
-  } finally { await finish(); }
+    } finally {
+      await lantern.out();
+    }
+  } finally {
+    await finish();
+  }
 });
 
 test("Help can't open the money rooms", async ({ page }, info) => {
@@ -93,8 +110,10 @@ test("Help can't open the money rooms", async ({ page }, info) => {
   try {
     // Addresses that are there for whoever may open them: the ids are the seed's.
     const dispute = "seedmoneydispute".padEnd(24, "x");
-    for (const path of ["", "/close", "/disputes", "/disputes/" + dispute, "/fix", "/payday", "/people", "/questions"]) expect((await page.request.get("/staff/money" + path)).status(), path).toBe(404);
-    for (const path of ["", "/plays"]) expect((await page.request.get("/staff/money-held" + path)).status(), path).toBe(404);
+    for (const path of ["", "/close", "/disputes", "/disputes/" + dispute, "/fix", "/payday", "/people", "/questions"])
+      expect((await page.request.get("/staff/money" + path)).status(), path).toBe(404);
+    for (const path of ["", "/plays"])
+      expect((await page.request.get("/staff/money-held" + path)).status(), path).toBe(404);
     await openApp(page, "/staff/desk");
     await expect(page.locator('a[href^="/staff/money"]')).toHaveCount(0);
     // They get the page of an address that never was.
@@ -103,5 +122,7 @@ test("Help can't open the money rooms", async ({ page }, info) => {
     await expect(page.locator(".staff")).toHaveAttribute("data-state", "failed");
     await expect(page.locator(".stat")).toHaveCount(0);
     await checkPage(page);
-  } finally { await finish(); }
+  } finally {
+    await finish();
+  }
 });

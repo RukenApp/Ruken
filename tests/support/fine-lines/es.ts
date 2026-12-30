@@ -1,7 +1,9 @@
 import type { Fine } from "../fine-lines.ts";
 
 export const fine: Fine = {
-  "inbox:care.help.US.line": { "a number English doesn't": "988 answers in Spanish after pressing 2 (988lifeline.org, 2026-12-29)" },
+  "inbox:care.help.US.line": {
+    "a number English doesn't": "988 answers in Spanish after pressing 2 (988lifeline.org, 2026-12-29)",
+  },
   "computers:no": { "left in English": "Spanish says No too" },
   ":review.no": { "left in English": "Spanish says No too" },
   "history:seen.no": { "left in English": "Spanish says No too" },
@@ -33,10 +35,19 @@ export const fine: Fine = {
   "helpers:page.set.signIn": { "left in English": "a command to type, the same in every language" },
   "help:engines.command": { "left in English": "a command to type, the same in every language" },
   "help:answers.unreal.lines.1": { "Tools New C Class": "the names in Unreal's own menu" },
-  "help:engines.fix.unity.0": { "native C C multithreading": "the name of a setting in Unity", "players?": "Player Settings is Unity's name for its page, not a player" },
-  "studios:cli.ownStudio": { "studios to see the others": "the command is there, and only the words after it are translated" },
-  "studios:cli.noStudio": { "studios to see yours": "the command is there, and only the words after it are translated" },
-  "studios:cli.noInvite": { "invites to see yours": "the command is there, and only the words after it are translated" },
+  "help:engines.fix.unity.0": {
+    "native C C multithreading": "the name of a setting in Unity",
+    "players?": "Player Settings is Unity's name for its page, not a player",
+  },
+  "studios:cli.ownStudio": {
+    "studios to see the others": "the command is there, and only the words after it are translated",
+  },
+  "studios:cli.noStudio": {
+    "studios to see yours": "the command is there, and only the words after it are translated",
+  },
+  "studios:cli.noInvite": {
+    "invites to see yours": "the command is there, and only the words after it are translated",
+  },
   "maker:checks.noReview": { "reviews?": "here a review is Ruken's check of a game, not what a player writes" },
   "maker:checks.action": { "list reports look accept": "the exact values a helper sends" },
   "maker:checks.seen": { "do accept game seen": "the exact values a helper sends" },

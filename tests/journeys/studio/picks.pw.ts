@@ -10,11 +10,19 @@ import { waitForState } from "../../support/wait.ts";
 import { zipOf } from "../../support/zip.ts";
 import { checkPage } from "../inbox/check-page.ts";
 
-test("a maker adds a version for grown-ups, a checker lets it in, and only a grown-up player gets to pick it", async ({ page, browser }, info) => {
-  const fixture = await studio(page, info, "748"), { db, slug, button } = fixture;
-  const open = async () => (await browser.newContext({ baseURL: info.project.use.baseURL, viewport: page.viewportSize() })).newPage();
-  const [desk, other, visitor] = [await open(), await open(), await open()], checker = await settingsFixture(desk, info, "749"), member = await player(other);
-  const screen = page.locator("[data-edition-screen]"), question = page.locator("[data-edition-question]");
+test("a maker adds a version for grown-ups, a checker lets it in, and only a grown-up player gets to pick it", async ({
+  page,
+  browser,
+}, info) => {
+  const fixture = await studio(page, info, "748"),
+    { db, slug, button } = fixture;
+  const open = async () =>
+    (await browser.newContext({ baseURL: info.project.use.baseURL, viewport: page.viewportSize() })).newPage();
+  const [desk, other, visitor] = [await open(), await open(), await open()],
+    checker = await settingsFixture(desk, info, "749"),
+    member = await player(other);
+  const screen = page.locator("[data-edition-screen]"),
+    question = page.locator("[data-edition-question]");
   try {
     const { base } = await completeGame(page, fixture);
     await db.game.update({ where: { slug }, data: { releasedAt: new Date(0) } });
@@ -22,7 +30,9 @@ test("a maker adds a version for grown-ups, a checker lets it in, and only a gro
     await page.getByRole("link", { name: "Add a version" }).click();
     await waitForState(question, "blank");
     await page.getByRole("textbox", { name: "What's it called?" }).fill("Uncensored version");
-    await page.getByRole("textbox", { name: "What's different, in a few words?" }).fill("More blood and scarier bosses.");
+    await page
+      .getByRole("textbox", { name: "What's different, in a few words?" })
+      .fill("More blood and scarier bosses.");
     await page.getByRole("radio", { name: /^Grown-ups only/ }).click();
     await waitForState(question, "ready");
     await checkPage(page);
@@ -33,8 +43,19 @@ test("a maker adds a version for grown-ups, a checker lets it in, and only a gro
 
     await page.getByRole("link", { name: "Change: Its files" }).click();
     await page.getByRole("radio", { name: /^On my computer/ }).click();
-    await page.locator("[data-zip] input").setInputFiles({ name: "uncensored.zip", mimeType: "application/zip", buffer: Buffer.from(await zipOf([
-      { path: "index.html", content: "<!doctype html><title>Moss</title><h1>Uncensored</h1><canvas></canvas>", deflate: true }])) });
+    await page.locator("[data-zip] input").setInputFiles({
+      name: "uncensored.zip",
+      mimeType: "application/zip",
+      buffer: Buffer.from(
+        await zipOf([
+          {
+            path: "index.html",
+            content: "<!doctype html><title>Moss</title><h1>Uncensored</h1><canvas></canvas>",
+            deflate: true,
+          },
+        ]),
+      ),
+    });
     await waitForState(page.locator("[data-zip]"), "done");
     await checkPage(page);
     await button("Save").click();
@@ -62,7 +83,8 @@ test("a maker adds a version for grown-ups, a checker lets it in, and only a gro
 
     await passStaffDoor(db, desk.context(), checker.id, { id: checker.sessionId });
     await openApp(desk, "/staff/store/" + id);
-    const staff = desk.locator(".staff"), press = (name: string) => desk.getByRole("button", { name, exact: true });
+    const staff = desk.locator(".staff"),
+      press = (name: string) => desk.getByRole("button", { name, exact: true });
     await waitForState(staff, "ready");
     await checkPage(desk);
     await press("Play it yourself").click();
@@ -76,7 +98,8 @@ test("a maker adds a version for grown-ups, a checker lets it in, and only a gro
     // A player who has shown their age picks it, with keys alone.
     await member.showsAge();
     await openApp(other, "/g/" + slug);
-    const game = other.locator("[data-game-page]"), card = other.getByRole("dialog");
+    const game = other.locator("[data-game-page]"),
+      card = other.getByRole("dialog");
     await waitForState(game, "ready");
     await game.getByRole("button", { name: "Play", exact: true }).first().press("Enter");
     await expect(card).toContainText("Which one?");

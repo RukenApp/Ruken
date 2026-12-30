@@ -1,10 +1,8 @@
 import type { RequestHandler } from "./$types";
-import { empty, noStore, commandId, respond, undoCommand } from "../../../../../features/actions/actions.ts";
+import { empty, commandId, respond, undoCommand } from "../../../../../features/actions/actions.ts";
+import { signedIn } from "../../../../../lib/server/from-here.ts";
 
-export const POST: RequestHandler = async ({ request, url, locals, params }) => {
-  if (request.headers.get("origin") !== url.origin) return new Response(null, { status: 403, headers: noStore });
-  const viewer = locals.viewer;
-  if (!viewer) return empty(401);
+export const POST: RequestHandler = signedIn(async ({ params }, viewer) => {
   if (!commandId.test(params.id)) return empty(404);
   return respond(await undoCommand(viewer, params.id));
-};
+});

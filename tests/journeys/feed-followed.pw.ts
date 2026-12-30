@@ -5,7 +5,9 @@ import { PAD, plugInPad, pressPad } from "../support/pad.ts";
 import { openApp } from "../support/phone.ts";
 import { waitForState } from "../support/wait.ts";
 
-test("a player follows a maker from a clip, finds their games in Followed, and unfollows with Undo", async ({ page }, info) => {
+test("a player follows a maker from a clip, finds their games in Followed, and unfollows with Undo", async ({
+  page,
+}, info) => {
   const { finish } = await player(page, info, "705");
   try {
     await clip(page, "test-orbit-hop");
@@ -31,7 +33,9 @@ test("a player follows a maker from a clip, finds their games in Followed, and u
     await expect(follow).toHaveAttribute("aria-pressed", "true");
     await page.reload();
     await expect(follow).toHaveAttribute("aria-pressed", "true");
-  } finally { await finish(); }
+  } finally {
+    await finish();
+  }
 });
 
 test("Followed left while loading shows a maker followed since", async ({ page }, info) => {
@@ -48,7 +52,9 @@ test("Followed left while loading shows a maker followed since", async ({ page }
     await page.getByRole("tab", { name: "Followed" }).click();
     await waitForState(page.locator('[data-tab="followed"]'), "ready");
     await expect(page.locator('[data-slug="test-orbit-hop"]')).toHaveCount(1);
-  } finally { await finish(); }
+  } finally {
+    await finish();
+  }
 });
 
 test("Followed shows No makers yet, the end card, and the sign-in card", async ({ page }, info) => {
@@ -72,7 +78,9 @@ test("Followed shows No makers yet, the end card, and the sign-in card", async (
     await openApp(page, "/feed/followed");
     await waitForState(tab, "signed-out");
     await expect(tab.getByText("Sign in to see makers you follow")).toBeVisible();
-  } finally { await finish(); }
+  } finally {
+    await finish();
+  }
 });
 
 test("a sideways swipe, the shoulder buttons, and the arrow keys move between three equal tabs", async ({ page }) => {
@@ -83,12 +91,16 @@ test("a sideways swipe, the shoulder buttons, and the arrow keys move between th
   expect(widths).toHaveLength(3);
   expect(Math.max(...widths) - Math.min(...widths)).toBeLessThan(1);
   const first = await page.locator("[data-current=true]").getAttribute("data-id");
-  const swipe = (x: number) => page.evaluate(start => {
-    for (const [type, clientX] of [["touchstart", start], ["touchend", start - 100]] as const) {
-      const point = { clientX, clientY: 200 };
-      window.dispatchEvent(Object.assign(new Event(type), { touches: [point], changedTouches: [point] }));
-    }
-  }, x);
+  const swipe = (x: number) =>
+    page.evaluate(start => {
+      for (const [type, clientX] of [
+        ["touchstart", start],
+        ["touchend", start - 100],
+      ] as const) {
+        const point = { clientX, clientY: 200 };
+        window.dispatchEvent(Object.assign(new Event(type), { touches: [point], changedTouches: [point] }));
+      }
+    }, x);
   await swipe(1);
   await expect(page).toHaveURL("/feed");
   await swipe(220);

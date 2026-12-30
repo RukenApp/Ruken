@@ -1,9 +1,10 @@
 import type { RequestHandler } from "@sveltejs/kit";
 import { accountsOf } from "../../../../features/accounts/accounts.ts";
+import { fromHere } from "../../../../lib/server/from-here.ts";
 
-export const POST: RequestHandler = async ({ request, locals, url }) => {
-  if (request.headers.get("origin") !== url.origin) return new Response(null, { status: 403 });
-  const { root } = locals, viewer = locals.viewer ?? locals.waiting;
+export const POST: RequestHandler = fromHere(async ({ request, locals, url }) => {
+  const { root } = locals,
+    viewer = locals.viewer ?? locals.waiting;
   if (!viewer || viewer.ageBand === "adult") return new Response(null, { status: 403 });
   const data = await request.json().catch(() => null);
   const name = data?.name ?? viewer.name;
@@ -13,15 +14,18 @@ export const POST: RequestHandler = async ({ request, locals, url }) => {
   if (typeof name !== "string" || typeof country !== "string" || (!email && typeof phone !== "string"))
     return Response.json({ outcome: "bad-phone" });
   const answer = await accountsOf(root).parents().ask(viewer.userId, { name, country, phone, email }, url.origin);
-  const outcome = answer === "bad-number" ? "bad-phone" :
-    ["bad-name", "refused-number", "adult"].includes(answer) ? "not-sent" : answer;
+  const outcome =
+    answer === "bad-number"
+      ? "bad-phone"
+      : ["bad-name", "refused-number", "adult"].includes(answer)
+        ? "not-sent"
+        : answer;
   return Response.json({ outcome });
-};
+});
 
-export const DELETE: RequestHandler = async ({ request, locals, url }) => {
-  if (request.headers.get("origin") !== url.origin) return new Response(null, { status: 403 });
+export const DELETE: RequestHandler = fromHere(async ({ locals }) => {
   const viewer = locals.viewer ?? locals.waiting;
   if (!viewer) return new Response(null, { status: 403 });
   await accountsOf(locals.root).parents().cancel(viewer.userId);
   return new Response(null, { status: 204 });
-};
+});

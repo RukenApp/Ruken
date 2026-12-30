@@ -17,7 +17,8 @@ async function read(files: Files, key: string, range?: Parameters<Files["get"]>[
   const found = await files.get(key, range);
   return found && new Uint8Array(await new Response(found.body).arrayBuffer());
 }
-const same = (one: Uint8Array, other: Uint8Array) => one.length === other.length && one.every((byte, i) => byte === other[i]);
+const same = (one: Uint8Array, other: Uint8Array) =>
+  one.length === other.length && one.every((byte, i) => byte === other[i]);
 /** Whether both files are there and hold the same, piece by piece. */
 async function sameFile(files: Files, one: string, other: string) {
   const [first, second] = await Promise.all([files.head(one), files.head(other)]);
@@ -33,7 +34,10 @@ async function sameFile(files: Files, one: string, other: string) {
 async function write(files: Files, from: string, to: string) {
   const found = await files.get(from);
   if (!found) throw new Error("A locked file isn't there");
-  const { file: { size }, body } = found;
+  const {
+    file: { size },
+    body,
+  } = found;
   if (size > PIECE) await files.putStream(to, body, size);
   else await files.put(to, new Uint8Array(await new Response(body).arrayBuffer()));
 }
@@ -46,7 +50,7 @@ async function write(files: Files, from: string, to: string) {
 async function copy(files: Files, from: string, to: string, stillHeld: StillHeld) {
   const there = await files.head(to);
   if (there) {
-    if (!await files.head(from)) return false;
+    if (!(await files.head(from))) return false;
     if (await sameFile(files, from, to)) return true;
     throw new Error("The two copies of a locked file aren't the same");
   }
@@ -64,10 +68,13 @@ async function copy(files: Files, from: string, to: string, stillHeld: StillHeld
  */
 export async function keepWords(files: Files, lockedKey: string, words: string) {
   const bytes = new TextEncoder().encode(words);
-  const isThere = async () => { const kept = await read(files, lockedKey); return !!kept && same(kept, bytes); };
+  const isThere = async () => {
+    const kept = await read(files, lockedKey);
+    return !!kept && same(kept, bytes);
+  };
   if (await isThere()) return;
   await files.put(lockedKey, bytes);
-  if (!await isThere()) throw new Error("A copy isn't the same as the words");
+  if (!(await isThere())) throw new Error("A copy isn't the same as the words");
 }
 
 /** Where those copies are, each named by the kind and the id of its thing. No address serves it. */
@@ -77,8 +84,14 @@ export const TAKEN = "locked/taken/";
  * when the file is there and can't be copied. The copy has one name for each thing, so when a run stopped before its case was written, the
  * next one finds it. Null when nothing is left.
  */
-export async function keepTaken(files: Files, { kind, key, subjectId }: Taken, sent: readonly Uint8Array[]): Promise<string | null> {
-  const name = `${TAKEN}${kind}/${subjectId}.`, whole = name + key.split(".").at(-1), stills = name + STILLS;
+export async function keepTaken(
+  files: Files,
+  { kind, key, subjectId }: Taken,
+  sent: readonly Uint8Array[],
+): Promise<string | null> {
+  const name = `${TAKEN}${kind}/${subjectId}.`,
+    whole = name + key.split(".").at(-1),
+    stills = name + STILLS;
   for (const copy of [whole, stills]) if (await files.head(copy)) return copy;
   if (await files.head(key)) {
     try {
@@ -95,11 +108,12 @@ export async function keepTaken(files: Files, { kind, key, subjectId }: Taken, s
 }
 
 /** Makes sure the locked copy is there, whole, and answers whether the file is still at its old key too. */
-export const keepLocked = (files: Files, { key, lockedKey }: Place, stillHeld: StillHeld) => copy(files, key, lockedKey, stillHeld);
+export const keepLocked = (files: Files, { key, lockedKey }: Place, stillHeld: StillHeld) =>
+  copy(files, key, lockedKey, stillHeld);
 
 /** Puts the file where no address serves it. */
 export async function quarantine(files: Files, place: Place, stillHeld: StillHeld) {
-  if (!await keepLocked(files, place, stillHeld)) return;
+  if (!(await keepLocked(files, place, stillHeld))) return;
   await stillHeld();
   await files.delete(place.key);
 }

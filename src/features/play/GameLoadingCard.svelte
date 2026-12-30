@@ -2,6 +2,7 @@
 <script module lang="ts">
   export type Loading = "getting-ready" | "failed" | "failed-again" | "told-maker";
 </script>
+
 <script lang="ts">
   import { onMount } from "svelte";
   import Button from "../../lib/ui/Button.svelte";
@@ -14,10 +15,21 @@
   import { WAIT_BUDGET_MS, waitOrLeave } from "../../lib/machines/budget.ts";
   import type { GamePreview } from "./ports.ts";
 
-  let { game, now, onback, onretry, ontold }: {
-    game: GamePreview; now: Loading; onback: () => void; onretry: () => void; ontold: () => void;
+  let {
+    game,
+    now,
+    onback,
+    onretry,
+    ontold,
+  }: {
+    game: GamePreview;
+    now: Loading;
+    onback: () => void;
+    onretry: () => void;
+    ontold: () => void;
   } = $props();
-  const words = getWords(), w = words.gameLoading;
+  const words = getWords(),
+    w = words.gameLoading;
   let wide = $state(false);
   const clip = $derived(game.clips.find(c => c.shape === (wide ? "wide" : "upright")) ?? game.clips[0]);
   let progress = $state(0);
@@ -30,13 +42,18 @@
   $effect(() => {
     if (now !== "getting-ready") return;
     const start = performance.now();
-    const timer = setInterval(() => progress = .96 * (1 - Math.exp(-5 * (performance.now() - start) / WAIT_BUDGET_MS)), 100);
+    const timer = setInterval(
+      () => (progress = 0.96 * (1 - Math.exp((-5 * (performance.now() - start)) / WAIT_BUDGET_MS))),
+      100,
+    );
     return () => clearInterval(timer);
   });
   async function tell() {
     sending = "busy";
     const response = await fetch("/api/play/load-failed", {
-      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ gameId: game.id }),
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ gameId: game.id }),
       signal: waitOrLeave(cancel.signal),
     }).catch(() => null);
     if (cancel.signal.aborted) return;
@@ -44,13 +61,16 @@
     else sending = "failed";
   }
 </script>
-<svelte:window onresize={() => wide = innerWidth > innerHeight} />
+
+<svelte:window onresize={() => (wide = innerWidth > innerHeight)} />
 <div class="loading" data-game-loading="" data-state={now}>
   {#if clip}
     <video muted autoplay playsinline loop aria-hidden="true" src={clip.src} poster={clip.poster}></video>
   {/if}
   {#if now === "getting-ready"}
-    <div class="back"><IconButton icon="back" overClip data-pad-back="" label={words.common.back} onclick={onback} /></div>
+    <div class="back">
+      <IconButton icon="back" overClip data-pad-back="" label={words.common.back} onclick={onback} />
+    </div>
   {/if}
   <section class="rk-solid" aria-live="polite">
     {#if now === "getting-ready"}
@@ -77,25 +97,95 @@
     <HintRow close={false} />
   </section>
 </div>
+
 <style>
-  .loading { position: absolute; inset: 0; display: grid; place-items: center; padding-top: var(--window-top); background: var(--felt); overflow: hidden; }
-  video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: var(--play-blur); transform: scale(var(--clip-blur-scale)); }
-  .back { position: absolute; left: var(--space-4); top: calc(var(--space-4) + var(--window-top)); }
-  section { position: relative; width: min(var(--card-width-upright), 100% - 2 * var(--space-4)); max-height: calc(100dvh - 2 * var(--space-3) - var(--window-top));
-    overflow: auto; background: var(--felt); border-radius: var(--radius-card); box-shadow: var(--play-shadow);
-    display: grid; gap: var(--space-4); padding: var(--space-6); overflow-wrap: anywhere; }
-  h1, strong { display: flex; align-items: center; gap: var(--space-3); margin: 0; }
-  h1 { font: var(--weight-text) var(--play-title)/1.1 var(--font-display); }
-  span { display: grid; place-items: center; flex: none; width: var(--target-small); aspect-ratio: 1; border-radius: var(--radius-round); background: var(--done); }
-  p { margin: 0; color: var(--sage); font-size: var(--text-md); }
-  section :global(.main) { min-height: var(--play-action); font-size: var(--play-action-text); }
-  section :global(.link) { text-decoration: none; font-size: var(--text-md); }
-  .actions { display: grid; gap: var(--space-1); }
+  .loading {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    padding-top: var(--window-top);
+    background: var(--felt);
+    overflow: hidden;
+  }
+  video {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    filter: var(--play-blur);
+    transform: scale(var(--clip-blur-scale));
+  }
+  .back {
+    position: absolute;
+    left: var(--space-4);
+    top: calc(var(--space-4) + var(--window-top));
+  }
+  section {
+    position: relative;
+    width: min(var(--card-width-upright), 100% - 2 * var(--space-4));
+    max-height: calc(100dvh - 2 * var(--space-3) - var(--window-top));
+    overflow: auto;
+    background: var(--felt);
+    border-radius: var(--radius-card);
+    box-shadow: var(--play-shadow);
+    display: grid;
+    gap: var(--space-4);
+    padding: var(--space-6);
+    overflow-wrap: anywhere;
+  }
+  h1,
+  strong {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    margin: 0;
+  }
+  h1 {
+    font: var(--weight-text) var(--play-title)/1.1 var(--font-display);
+  }
+  span {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: var(--target-small);
+    aspect-ratio: 1;
+    border-radius: var(--radius-round);
+    background: var(--done);
+  }
+  p {
+    margin: 0;
+    color: var(--sage);
+    font-size: var(--text-md);
+  }
+  section :global(.main) {
+    min-height: var(--play-action);
+    font-size: var(--play-action-text);
+  }
+  section :global(.link) {
+    text-decoration: none;
+    font-size: var(--text-md);
+  }
+  .actions {
+    display: grid;
+    gap: var(--space-1);
+  }
   @media (max-width: 37.5rem), (max-height: 31.25rem) {
-    section { padding: var(--space-5); gap: var(--space-3); }
+    section {
+      padding: var(--space-5);
+      gap: var(--space-3);
+    }
   }
   @media (max-height: 31.25rem) and (orientation: landscape) {
-    section { padding-block: var(--space-4); width: min(var(--card-width-sideways), 100% - 4 * var(--target-small)); }
-    .actions { display: flex; flex-wrap: wrap; justify-content: space-evenly; }
+    section {
+      padding-block: var(--space-4);
+      width: min(var(--card-width-sideways), 100% - 4 * var(--target-small));
+    }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-evenly;
+    }
   }
 </style>

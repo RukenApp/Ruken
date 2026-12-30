@@ -17,7 +17,9 @@ describe("the phone apps' own screen", () => {
   test("says the site's words, in every language that has them", () => {
     const [, json = ""] = /<script id="words" type="application\/json">(.*)<\/script>/.exec(page()) ?? [];
     const words = JSON.parse(json);
-    const languages = readdirSync("src/lib/words/app").filter(file => !["index.ts", "shape.ts"].includes(file)).map(file => file.slice(0, -3));
+    const languages = readdirSync("src/lib/words/app")
+      .filter(file => !["index.ts", "shape.ts"].includes(file))
+      .map(file => file.slice(0, -3));
     expect(Object.keys(words).sort()).toEqual(languages.sort());
     expect(words.en).toEqual({ ...site.noConnection, again: site.common.tryAgain, network: app.openNetwork });
   });
@@ -30,7 +32,9 @@ describe("the phone apps' own screen", () => {
 
   test("needs nothing from the network", () => {
     const css = readFileSync(join(www, "tokens.css"), "utf8");
-    const files = [...page().matchAll(/(?:src|href)="([^"]+)"/g), ...css.matchAll(/url\("([^"]+)"\)/g)].map(found => found[1]!);
+    const files = [...page().matchAll(/(?:src|href)="([^"]+)"/g), ...css.matchAll(/url\("([^"]+)"\)/g)].map(
+      found => found[1]!,
+    );
     expect(files.length).toBeGreaterThan(3);
     for (const file of files) expect(existsSync(join(www, file)), file).toBe(true);
   });

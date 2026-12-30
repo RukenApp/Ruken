@@ -7,7 +7,7 @@
   import Switch from "../../lib/ui/Switch.svelte";
   import TextArea from "../../lib/ui/TextArea.svelte";
   import Tile from "../../lib/ui/Tile.svelte";
-  import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
+  import { timedFetch } from "../../lib/machines/budget.ts";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
@@ -18,27 +18,46 @@
   import { giveFocus } from "../../lib/ui/give-focus.ts";
 
   type Action = "accept" | "send-back" | "take-down" | "leave-up";
-  let { view, action = $bindable(), phase = $bindable("ready") }: {
-    view: Review | Reported; action?: Action; phase?: string;
+  let {
+    view,
+    action = $bindable(),
+    phase = $bindable("ready"),
+  }: {
+    view: Review | Reported;
+    action?: Action;
+    phase?: string;
   } = $props();
   const { staff: w, checks, gameFiles } = pickMakerWords(getWords().locale);
-  const all = pickStaffWords(getWords().locale), { own, notCall, rest, shell, locale } = all;
+  const all = pickStaffWords(getWords().locale),
+    { own, notCall, rest, shell, locale } = all;
   const titles = { "send-back": w.send, "take-down": w.down, "leave-up": w.leave, accept: shell.sure };
   const decision = $derived("decision" in view ? view.decision : null);
   /** Why someone else decides, while there is still something to decide. */
   const theirs = $derived(decision?.day ? null : view.own);
-  const call = $derived(decision && all.record.did[decision.did](
-    decision.by.actor === "person" ? decision.by.actorName ?? shell.left : shell[decision.by.actor], view.name));
+  const call = $derived(
+    decision &&
+      all.record.did[decision.did](
+        decision.by.actor === "person" ? (decision.by.actorName ?? shell.left) : shell[decision.by.actor],
+        view.name,
+      ),
+  );
   /** Nothing here is anybody's to press once a call was made, but a game that is out can still be taken down. */
   const settled = $derived(!!decision && !view.canRemove && !theirs);
   /** What the scan flagged, while a person can still answer it. After that it is with the files. */
-  const flagged = $derived("findings" in view && view.waiting ? view.findings ?? [] : []);
+  const flagged = $derived("findings" in view && view.waiting ? (view.findings ?? []) : []);
   const list = $derived("reports" in view ? "/staff/reports" : "/staff/games");
-  let language = $state(false), reason = $state(""), message = $state("");
+  let language = $state(false),
+    reason = $state(""),
+    message = $state("");
   // svelte-ignore state_referenced_locally
-  let choices = $state(("parts" in view ? view.parts : []).map(part => ({ part, checked: false, reason: "", note: "" })));
-  const parts = $derived(choices.filter(c => c.checked).map(({ part, reason, note }) =>
-    ({ part, reason, note: asksForNote(part, reason) ? note : null })));
+  let choices = $state(
+    ("parts" in view ? view.parts : []).map(part => ({ part, checked: false, reason: "", note: "" })),
+  );
+  const parts = $derived(
+    choices
+      .filter(c => c.checked)
+      .map(({ part, reason, note }) => ({ part, reason, note: asksForNote(part, reason) ? note : null })),
+  );
   const busy = $derived(phase === "deciding");
   /** What was decided. The buttons that held the focus are gone, so it takes it. */
   let said = $state<HTMLElement>();
@@ -49,50 +68,82 @@
   async function decide(order: Action) {
     if (busy) return;
     const problem = order === "send-back" ? partsProblem(parts) : order === "take-down" ? noteProblem(reason) : null;
-    if (problem) { message = problem; phase = "failed"; return; }
+    if (problem) {
+      message = problem;
+      phase = "failed";
+      return;
+    }
     phase = "deciding";
     try {
-      const response = await fetch("/api" + list + "/" + view.slug, {
-        method: "POST", headers: { "content-type": "application/json" }, signal: AbortSignal.timeout(WAIT_BUDGET_MS),
+      const response = await timedFetch("/api" + list + "/" + view.slug, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
         body: JSON.stringify({ do: order, version: view.version, reason, parts }),
       });
       message = (await response.json()).says;
       phase = response.ok ? "decided" : response.status === 409 ? "conflict" : "failed";
-      if (phase !== "failed") { action = undefined; pressed(); }
-    } catch { phase = "failed"; message = w.failed; }
+      if (phase !== "failed") {
+        action = undefined;
+        pressed();
+      }
+    } catch {
+      phase = "failed";
+      message = w.failed;
+    }
     await tick();
     giveFocus(said);
   }
 </script>
 
-<div inert={!!action}><Tile title={theirs ? notCall : settled ? all.gameCase.decided : w.call}>
-  {#if phase === "decided" || phase === "conflict"}
-    <p role="status" tabindex="-1" bind:this={said}>{message}</p>
-    <Button wide onclick={() => visit(list)}>{list === "/staff/reports" ? w.reports : w.queue}</Button>
-  {:else}
-    {#if decision}
-      <p data-decision><b>{call}</b><br />{momentOf(decision.at, locale)}</p>
-      {#if decision.day}<p>{all.gameCase.goesOut(dayOf(decision.day, locale))}</p>{/if}
+<div inert={!!action}>
+  <Tile title={theirs ? notCall : settled ? all.gameCase.decided : w.call}>
+    {#if phase === "decided" || phase === "conflict"}
+      <p role="status" tabindex="-1" bind:this={said}>{message}</p>
+      <Button wide onclick={() => visit(list)}>{list === "/staff/reports" ? w.reports : w.queue}</Button>
+    {:else}
+      {#if decision}
+        <p data-decision><b>{call}</b><br />{momentOf(decision.at, locale)}</p>
+        {#if decision.day}<p>{all.gameCase.goesOut(dayOf(decision.day, locale))}</p>{/if}
+      {/if}
+      {#if theirs}<p>{own[theirs]}</p>{:else}
+        {#if phase === "failed" && !action}<p role="alert">{message}</p>{/if}
+        {#if flagged.length}<div class="flagged" data-flagged>
+            <b>{gameFiles.flagged}</b>{#each flagged as finding (finding)}<p>{finding}</p>{/each}
+          </div>{/if}
+        {#if "waiting" in view && view.waiting}
+          <Button wide state={busy ? "disabled" : "rest"} onclick={() => (action = "accept")}>{w.accept}</Button>
+          <Button wide variant="quiet" state={busy ? "disabled" : "rest"} onclick={() => (action = "send-back")}>
+            {w.send}
+          </Button>
+        {/if}
+        {#if "reports" in view}
+          <Button wide state={busy ? "disabled" : "rest"} onclick={() => (action = "leave-up")}>{w.leave}</Button>
+        {/if}
+        {#if view.canRemove}
+          <Button
+            wide
+            variant={"reports" in view ? "quiet" : "danger"}
+            state={busy ? "disabled" : "rest"}
+            onclick={() => (action = "take-down")}
+          >
+            {w.down}
+          </Button>
+        {/if}
+        {#if view.rest}<p>{rest[view.rest]}</p>{/if}
+      {/if}
     {/if}
-    {#if theirs}<p>{own[theirs]}</p>{:else}
-    {#if phase === "failed" && !action}<p role="alert">{message}</p>{/if}
-    {#if flagged.length}<div class="flagged" data-flagged><b>{gameFiles.flagged}</b>{#each flagged as finding (finding)}<p>{finding}</p>{/each}</div>{/if}
-    {#if "waiting" in view && view.waiting}
-      <Button wide state={busy ? "disabled" : "rest"} onclick={() => action = "accept"}>{w.accept}</Button>
-      <Button wide variant="quiet" state={busy ? "disabled" : "rest"} onclick={() => action = "send-back"}>{w.send}</Button>
-    {/if}
-    {#if "reports" in view}
-      <Button wide state={busy ? "disabled" : "rest"} onclick={() => action = "leave-up"}>{w.leave}</Button>
-    {/if}
-    {#if view.canRemove}
-      <Button wide variant={"reports" in view ? "quiet" : "danger"} state={busy ? "disabled" : "rest"} onclick={() => action = "take-down"}>{w.down}</Button>
-    {/if}
-    {#if view.rest}<p>{rest[view.rest]}</p>{/if}
-    {/if}
-  {/if}
-</Tile></div>
+  </Tile>
+</div>
 {#if action}
-  <Card open scrolls beside={action === "send-back" || action === "take-down"} look="solid" title={titles[action]} onclose={close} onlanguage={() => language = true}>
+  <Card
+    open
+    scrolls
+    beside={action === "send-back" || action === "take-down"}
+    look="solid"
+    title={titles[action]}
+    onclose={close}
+    onlanguage={() => (language = true)}
+  >
     <div class="decision" data-state={action}>
       {#if action === "send-back"}
         <p>{w.fix}</p>
@@ -100,9 +151,17 @@
           {@const title = checks.parts[choice.part][0]}
           <Switch {title} bind:checked={choice.checked} />
           {#if choice.checked}
-            <ChoiceList label={title} bind:value={choice.reason}
-              choices={reasonsFor(choice.part).map(r => ({ value: r.code, title: r.staff }))} />
-            {#if asksForNote(choice.part, choice.reason)}<TextArea label={w.reason} bind:value={choice.note} most={NOTE_LETTERS} rows={2} />{/if}
+            <ChoiceList
+              label={title}
+              bind:value={choice.reason}
+              choices={reasonsFor(choice.part).map(r => ({ value: r.code, title: r.staff }))}
+            />
+            {#if asksForNote(choice.part, choice.reason)}<TextArea
+                label={w.reason}
+                bind:value={choice.note}
+                most={NOTE_LETTERS}
+                rows={2}
+              />{/if}
           {/if}
         {/each}
       {:else if action === "take-down"}
@@ -112,16 +171,35 @@
     </div>
     {#snippet actions()}
       {#if phase === "failed"}<p role="alert">{message}</p>{/if}
-      <Button wide variant={action === "take-down" ? "danger" : "main"} state={busy ? "busy" : "rest"}
-        onclick={() => action && decide(action)}>{action === "accept" ? w.accept : action && titles[action]}</Button>
+      <Button
+        wide
+        variant={action === "take-down" ? "danger" : "main"}
+        state={busy ? "busy" : "rest"}
+        onclick={() => action && decide(action)}
+      >
+        {action === "accept" ? w.accept : action && titles[action]}
+      </Button>
     {/snippet}
   </Card>
 {/if}
 {#if language}<LanguagePicker bind:open={language} />{/if}
+
 <style>
-  .decision, .flagged { display: grid; gap: var(--space-2); }
+  .decision,
+  .flagged {
+    display: grid;
+    gap: var(--space-2);
+  }
   /* The parts of a game are a list to look down, so they stand close. */
-  .decision[data-state="send-back"] { gap: 0; }
-  .decision :global(.rk-switch button) { min-height: var(--target); padding-block: 0; }
-  .flagged b { color: var(--coral-light); font-weight: var(--weight-strong); }
+  .decision[data-state="send-back"] {
+    gap: 0;
+  }
+  .decision :global(.rk-switch button) {
+    min-height: var(--target);
+    padding-block: 0;
+  }
+  .flagged b {
+    color: var(--coral-light);
+    font-weight: var(--weight-strong);
+  }
 </style>

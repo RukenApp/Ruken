@@ -31,13 +31,28 @@ export async function endInvite(tx: Tx, at: Date, by: Press, token: string): Pro
 
 const waiting = { status: "active", waitingSince: { not: null } } as const;
 /** Everyone who waits, and the first of them to have joined. */
-export const waitList = async () => ({ n: await prisma().user.count({ where: waiting }),
-  people: await prisma().user.findMany({ where: waiting, orderBy: [{ waitingSince: "asc" }, { id: "asc" }], take: SHOWN, select: { id: true, name: true, waitingSince: true, makerPage: { select: { handle: true } } } }) });
+export const waitList = async () => ({
+  n: await prisma().user.count({ where: waiting }),
+  people: await prisma().user.findMany({
+    where: waiting,
+    orderBy: [{ waitingSince: "asc" }, { id: "asc" }],
+    take: SHOWN,
+    select: { id: true, name: true, waitingSince: true, makerPage: { select: { handle: true } } },
+  }),
+});
 export const waitCount = () => prisma().user.count({ where: waiting });
 
 /** Lets someone in. Whoever isn't waiting any more, as when an invite let them in, stays as they are. */
 export async function letIn(tx: Tx, at: Date, by: Press, id: string): Promise<"changed" | null> {
-  if (!await stopWaiting(tx, id)) return "changed";
-  await appendRecord(tx, { actor: "person", ...by, at, action: "owner.let_in", room: "owner", subjectKind: "account", subjectId: id });
+  if (!(await stopWaiting(tx, id))) return "changed";
+  await appendRecord(tx, {
+    actor: "person",
+    ...by,
+    at,
+    action: "owner.let_in",
+    room: "owner",
+    subjectKind: "account",
+    subjectId: id,
+  });
   return null;
 }

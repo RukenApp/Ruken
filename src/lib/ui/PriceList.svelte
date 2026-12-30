@@ -32,7 +32,13 @@
   {:else}
     <div class="prices" role="group" aria-label={label}>
       {#each prices as one (one.price)}
-        <button class="price" class:on={one.price === picked} type="button" aria-pressed={one.price === picked} onclick={() => (picked = one.price)}>
+        <button
+          class="price"
+          class:on={one.price === picked}
+          type="button"
+          aria-pressed={one.price === picked}
+          onclick={() => (picked = one.price)}
+        >
           {one.price}<small>{words.price.youGet(one.youGet)}</small>
         </button>
       {/each}
@@ -43,16 +49,74 @@
 </div>
 
 <style>
-  .prices-field { display: grid; gap: var(--space-3); width: 100%; }
-  .prices { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--price-width), 1fr)); gap: var(--space-2); }
-  .price { display: grid; gap: var(--space-1); justify-items: center; align-content: center; min-height: var(--target-big); padding: var(--space-2); border: 0; border-radius: var(--radius-field); background: var(--felt-raised); color: var(--chalk); font: var(--weight-strong) var(--text-lg) / 1 var(--font-text); cursor: pointer; }
+  .prices-field {
+    display: grid;
+    gap: var(--space-3);
+    width: 100%;
+  }
+  .prices {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(var(--price-width), 1fr));
+    gap: var(--space-2);
+  }
+  .price {
+    display: grid;
+    gap: var(--space-1);
+    justify-items: center;
+    align-content: center;
+    min-height: var(--target-big);
+    padding: var(--space-2);
+    border: 0;
+    border-radius: var(--radius-field);
+    background: var(--felt-raised);
+    color: var(--chalk);
+    font: var(--weight-strong) var(--text-lg) / 1 var(--font-text);
+    cursor: pointer;
+  }
   /* "14,99 $US" and "US$14.99" stay on one line, whatever their letters break between. */
-  .price:not(:lang(en)) { padding-inline: var(--space-1); font-size: var(--text-md); white-space: nowrap; }
-  .price:not(:lang(en)) small { white-space: normal; }
-  .price small { color: var(--sage); font: var(--weight-text) var(--text-xs) / 1 var(--font-text); }
-  .on { background: var(--felt-deep); box-shadow: inset 0 0 0 var(--ring-width) var(--pay-light); }
-  .on small { color: var(--pay-light); }
-  .link { justify-self: start; min-height: var(--target-small); padding: 0; border: 0; background: none; color: var(--pay-light); font: var(--weight-strong) var(--text-md) / 1 var(--font-text); text-decoration: underline; cursor: pointer; }
-  .rows { display: grid; margin: 0; padding: 0; list-style: none; }
-  .rows li { display: flex; justify-content: space-between; gap: var(--space-3); min-height: var(--target-small); align-items: center; border-bottom: var(--thin-line) solid var(--past); font: var(--weight-text) var(--text-md) / 1 var(--font-text); }
+  .price:not(:lang(en)) {
+    padding-inline: var(--space-1);
+    font-size: var(--text-md);
+    white-space: nowrap;
+  }
+  .price:not(:lang(en)) small {
+    white-space: normal;
+  }
+  .price small {
+    color: var(--sage);
+    font: var(--weight-text) var(--text-xs) / 1 var(--font-text);
+  }
+  .on {
+    background: var(--felt-deep);
+    box-shadow: inset 0 0 0 var(--ring-width) var(--pay-light);
+  }
+  .on small {
+    color: var(--pay-light);
+  }
+  .link {
+    justify-self: start;
+    min-height: var(--target-small);
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--pay-light);
+    font: var(--weight-strong) var(--text-md) / 1 var(--font-text);
+    text-decoration: underline;
+    cursor: pointer;
+  }
+  .rows {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .rows li {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-3);
+    min-height: var(--target-small);
+    align-items: center;
+    border-bottom: var(--thin-line) solid var(--past);
+    font: var(--weight-text) var(--text-md) / 1 var(--font-text);
+  }
 </style>

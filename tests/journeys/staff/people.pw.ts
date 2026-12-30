@@ -16,23 +16,54 @@ const ready = (page: Page) => waitForState(room(page), "ready");
 
 /** Someone who runs the team, and a member with an address for them to add. */
 async function team(page: Page, info: TestInfo, area: string, job: "owner" | "lead") {
-  const staff = await settingsFixture(page, info, area), { db } = staff, context = page.context();
-  const mark = crypto.randomUUID().replaceAll("-", "").slice(0, 12).replace(/\d/g, digit => "ghijklmnop"[Number(digit)]!);
+  const staff = await settingsFixture(page, info, area),
+    { db } = staff,
+    context = page.context();
+  const mark = crypto
+    .randomUUID()
+    .replaceAll("-", "")
+    .slice(0, 12)
+    .replace(/\d/g, digit => "ghijklmnop"[Number(digit)]!);
   // Real accounts have ids of this shape, and the seeded ones don't.
-  const member = "k" + mark.padEnd(23, "0"), name = "Kai " + mark, handle = "kai" + mark, sessionId = crypto.randomUUID();
-  await db.user.create({ data: { id: member, name, email: member + "@test.ruken.invalid", makerPage: { create: { handle, name } } } });
+  const member = "k" + mark.padEnd(23, "0"),
+    name = "Kai " + mark,
+    handle = "kai" + mark,
+    sessionId = crypto.randomUUID();
+  await db.user.create({
+    data: { id: member, name, email: member + "@test.ruken.invalid", makerPage: { create: { handle, name } } },
+  });
   if (job === "lead") await passStaffDoor(db, context, staff.id, { id: staff.sessionId }, job);
   else {
     // There is one Owner at a time, so the journeys share the seeded one, each with a sign-in of its own.
-    const userId = "seed-staff-owner", token = crypto.randomUUID();
+    const userId = "seed-staff-owner",
+      token = crypto.randomUUID();
     await db.session.create({ data: { id: sessionId, userId, token, expiresAt: new Date(Date.now() + 3600_000) } });
     await context.clearCookies({ name: "rk_session" });
-    await context.addCookies([{ name: "rk_session", url: "http://localhost:4173", httpOnly: true, value: encodeURIComponent(token + "." + await makeSignature(token, secret)) }]);
+    await context.addCookies([
+      {
+        name: "rk_session",
+        url: "http://localhost:4173",
+        httpOnly: true,
+        value: encodeURIComponent(token + "." + (await makeSignature(token, secret))),
+      },
+    ]);
     await passStaffDoor(db, context, userId, { id: sessionId }, job);
   }
-  return { db, member, name, handle, id: job === "lead" ? staff.id : "seed-staff-owner",
-    lines: async () => (await db.staffRecord.findMany({ where: { subjectId: member, room: "people" }, orderBy: [{ at: "asc" }, { id: "asc" }] })).map(({ action, why }) => why ? `${action} ${why}` : action),
-    roles: async () => (await db.staffAssignment.findMany({ where: { userId: member } })).map(({ role }) => role as string).sort(),
+  return {
+    db,
+    member,
+    name,
+    handle,
+    id: job === "lead" ? staff.id : "seed-staff-owner",
+    lines: async () =>
+      (
+        await db.staffRecord.findMany({
+          where: { subjectId: member, room: "people" },
+          orderBy: [{ at: "asc" }, { id: "asc" }],
+        })
+      ).map(({ action, why }) => (why ? `${action} ${why}` : action)),
+    roles: async () =>
+      (await db.staffAssignment.findMany({ where: { userId: member } })).map(({ role }) => role as string).sort(),
     onStaff: (as: StaffJob) => putOnStaff(db, member, as),
     async finish() {
       await db.staffTick.deleteMany({ where: { userId: member } });
@@ -60,8 +91,10 @@ test("the owner adds someone to staff and changes what they can do", async ({ pa
     await press(page, "Add someone").focus();
     await page.keyboard.press("Enter");
     await pageHasSettled(page, "dialog[open]");
-    const box = card(page).getByRole("textbox", { name: "Their ruken.io address" }), go = press(card(page), "Add them");
-    for (let i = 0; i < 8 && !await box.evaluate(el => el === document.activeElement); i++) await page.keyboard.press(tabKey(page));
+    const box = card(page).getByRole("textbox", { name: "Their ruken.io address" }),
+      go = press(card(page), "Add them");
+    for (let i = 0; i < 8 && !(await box.evaluate(el => el === document.activeElement)); i++)
+      await page.keyboard.press(tabKey(page));
     await page.keyboard.type("nobody-" + handle);
     await waitForState(page.locator("[data-add-person]"), "none");
     await expect(card(page)).toContainText("No one has that address.");
@@ -74,7 +107,14 @@ test("the owner adds someone to staff and changes what they can do", async ({ pa
     await card(page).getByRole("radio", { name: /^Help/ }).click();
     await checkPage(page);
     // The press arrives and its answer is lost: pressing again adds them once.
-    await page.route("**/api/staff/people", async route => { await route.fetch(); await route.abort(); }, { times: 1 });
+    await page.route(
+      "**/api/staff/people",
+      async route => {
+        await route.fetch();
+        await route.abort();
+      },
+      { times: 1 },
+    );
     await go.click();
     await expect(card(page).getByRole("alert")).toHaveText("We couldn’t confirm your decision. Try again.");
     await go.click();
@@ -120,11 +160,16 @@ test("the owner adds someone to staff and changes what they can do", async ({ pa
     await cardGivesFocusBack(page, "Change job");
     await press(page, "Change job").click();
     await expect(card(page).getByRole("radio", { name: /^Help/ })).toBeDisabled();
-    await card(page).getByRole("radio", { name: /^Checker/ }).click();
+    await card(page)
+      .getByRole("radio", { name: /^Checker/ })
+      .click();
     await press(card(page), `Make ${name} Checker`).click();
     await expect(page.getByText(`${name} is Checker now.`)).toBeVisible();
     await expect(press(page, "Change job")).toBeFocused();
-    expect([await lines(), await roles()]).toEqual([["staff.add", "staff.tick", "staff.untick", "staff.job"], ["curator"]]);
+    expect([await lines(), await roles()]).toEqual([
+      ["staff.add", "staff.tick", "staff.untick", "staff.job"],
+      ["curator"],
+    ]);
     expect((await db.staffMember.findUniqueOrThrow({ where: { userId: member } })).job).toBe("checker");
     // The Record says which job. Other people's lines can fill the first page, so this person's are found by their address.
     await openApp(page, "/staff/record");
@@ -132,7 +177,9 @@ test("the owner adds someone to staff and changes what they can do", async ({ pa
     await waitForState(record, "ready");
     await record.getByRole("searchbox").fill("@" + handle);
     await expect(record).toContainText(`changed the job of ${name}: Checker`);
-  } finally { await finish(); }
+  } finally {
+    await finish();
+  }
 });
 
 test("a Lead pauses someone, resets their code app and takes them off, with a gamepad", async ({ page }, info) => {
@@ -216,8 +263,16 @@ test("a Lead pauses someone, resets their code app and takes them off, with a ga
     await expect(press(page, "Pause for now")).toBeFocused();
     await expect(press(page, "Pause for now")).toBeInViewport({ ratio: 1 });
     expect(await roles()).toEqual(["finance"]);
-    expect(await lines()).toEqual(["staff.pause Away until May", "staff.let_back", "staff.reset", "staff.end Found a new job", "staff.put_back"]);
-  } finally { await finish(); }
+    expect(await lines()).toEqual([
+      "staff.pause Away until May",
+      "staff.let_back",
+      "staff.reset",
+      "staff.end Found a new job",
+      "staff.put_back",
+    ]);
+  } finally {
+    await finish();
+  }
 });
 
 test("a Lead can't change another Lead, and can't make one", async ({ page }, info) => {
@@ -231,8 +286,10 @@ test("a Lead can't change another Lead, and can't make one", async ({ page }, in
     await expect(page.getByRole("switch")).toHaveCount(0);
     await checkPage(page);
     // The press behind the button that isn't there is refused as well.
-    const answer = await page.request.put("/api/staff/people/" + member, { data: { do: "reset", version: "any" },
-      headers: { origin: "http://localhost:4173", "Idempotency-Key": crypto.randomUUID() } });
+    const answer = await page.request.put("/api/staff/people/" + member, {
+      data: { do: "reset", version: "any" },
+      headers: { origin: "http://localhost:4173", "Idempotency-Key": crypto.randomUUID() },
+    });
     expect([answer.status(), await answer.text()]).toEqual([404, ""]);
     expect(await db.staffCodeApp.count({ where: { userId: member } })).toBe(1);
     await openApp(page, "/staff/people");
@@ -242,5 +299,7 @@ test("a Lead can't change another Lead, and can't make one", async ({ page }, in
     const lead = card(page).getByRole("radio", { name: /^Lead/ });
     await expect(lead).toBeDisabled();
     await expect(lead).toContainText("Only the owner can make a Lead");
-  } finally { await finish(); }
+  } finally {
+    await finish();
+  }
 });

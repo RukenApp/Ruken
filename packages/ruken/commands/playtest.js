@@ -5,7 +5,7 @@ import { segment } from "./media.js";
 
 /** @param {string[]} args @param {import("../lib/types.js").Ctx} ctx */
 async function run(args, ctx) {
-  const action = args.length === 1 ? "list" : args.shift() ?? "";
+  const action = args.length === 1 ? "list" : (args.shift() ?? "");
   const path = "/api/v1/games/" + segment(args.shift(), words.usage) + "/playtesters";
   let room;
   if (action === "list") room = await askOrTell(ctx, "GET", path);
@@ -16,7 +16,10 @@ async function run(args, ctx) {
     return ctx.out(link);
   } else if (["yes", "no", "remove"].includes(action) && args.length === 1) {
     const player = path + "/" + segment((args[0] ?? "").replace(/^@/, ""), words.usage);
-    room = action === "remove" ? await askOrTell(ctx, "DELETE", player) : await askOrTell(ctx, "POST", player, { json: { action } });
+    room =
+      action === "remove"
+        ? await askOrTell(ctx, "DELETE", player)
+        : await askOrTell(ctx, "POST", player, { json: { action } });
   } else throw new Told(words.usage);
   ctx.out(words.asking(room.asking));
   for (const group of /** @type {const} */ (["waiting", "playing"])) {

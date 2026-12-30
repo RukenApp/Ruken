@@ -7,5 +7,12 @@
 </script>
 
 <svelte:head><title>{data.title}</title><meta name="robots" content="noindex" /></svelte:head>
-<RukenChat chat={data.chat} failed={data.failed} now={data.now} onback={() => goto(resolve("/inbox"))} onrefresh={invalidateAll}
-  onnew={() => goto(resolve("/inbox/ruken"))} onchat={id => goto(resolve("/inbox/ruken/[chat=id]", { chat: id }), { replaceState: true })} />
+<RukenChat
+  chat={data.chat}
+  failed={data.failed}
+  now={data.now}
+  onback={() => goto(resolve("/inbox"))}
+  onrefresh={invalidateAll}
+  onnew={() => goto(resolve("/inbox/ruken"))}
+  onchat={id => goto(resolve("/inbox/ruken/[chat=id]", { chat: id }), { replaceState: true })}
+/>

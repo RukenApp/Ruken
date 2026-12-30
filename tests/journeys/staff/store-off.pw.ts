@@ -7,8 +7,12 @@ import { inTurn, pageHasSettled } from "../../support/wait.ts";
 import { checkPage } from "../inbox/check-page.ts";
 
 test("one game's store is turned off and on", async ({ page }, info) => {
-  const account = await settingsFixture(page, info, "811"), { db, id, sessionId } = account, gameId = "seed-store-lap";
-  const store = page.locator("[data-game-store]"), card = page.getByRole("dialog"), why = "Two people say it never unlocks.";
+  const account = await settingsFixture(page, info, "811"),
+    { db, id, sessionId } = account,
+    gameId = "seed-store-lap";
+  const store = page.locator("[data-game-store]"),
+    card = page.getByRole("dialog"),
+    why = "Two people say it never unlocks.";
   try {
     await inTurn(db, "store-off", async () => {
       try {
@@ -39,12 +43,22 @@ test("one game's store is turned off and on", async ({ page }, info) => {
         await expect(store).toHaveAttribute("data-game-store", "on");
         await expect(store.getByRole("button", { name: "Turn its store off" })).toBeFocused();
         expect(await db.gameStoreOff.count({ where: { gameId } })).toBe(0);
-        expect(await db.staffRecord.findMany({ where: { actorId: id, subjectId: gameId }, orderBy: { at: "asc" }, select: { action: true, why: true } }))
-          .toEqual([{ action: "game.store_off", why }, { action: "game.store_on", why: null }]);
+        expect(
+          await db.staffRecord.findMany({
+            where: { actorId: id, subjectId: gameId },
+            orderBy: { at: "asc" },
+            select: { action: true, why: true },
+          }),
+        ).toEqual([
+          { action: "game.store_off", why },
+          { action: "game.store_on", why: null },
+        ]);
       } finally {
         await db.gameStoreOff.deleteMany({ where: { gameId } });
         await takeOffStaff(db, id);
       }
     });
-  } finally { await account.finish(); }
+  } finally {
+    await account.finish();
+  }
 });

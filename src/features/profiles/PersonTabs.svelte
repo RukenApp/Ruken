@@ -3,7 +3,7 @@
   import { onMount } from "svelte";
   import { SvelteMap } from "svelte/reactivity";
   import { resolve } from "$app/paths";
-  import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
+  import { timedFetch } from "../../lib/machines/budget.ts";
   import { loader, type LoaderState } from "../../lib/machines/loader.ts";
   import Tabs from "../../lib/ui/Tabs.svelte";
   import EmptyState from "../../lib/ui/EmptyState.svelte";
@@ -19,20 +19,37 @@
   import Channels from "./Channels.svelte";
   import ClipGrid from "./ClipGrid.svelte";
 
-  let { handle, name, copy, tabs, value = $bindable(), fanClips, channels, mine, own = false, languages, read = request }: {
+  let {
+    handle,
+    name,
+    copy,
+    tabs,
+    value = $bindable(),
+    fanClips,
+    channels,
+    mine,
+    own = false,
+    languages,
+    read = request,
+  }: {
     /** Your own page only: Library first, then Saved and Liked after the ones others see. */
     mine?: OwnTabs;
     fanClips?: FanClips;
     channels?: ProfileChannel[];
     own?: boolean;
     languages?: readonly string[];
-    tabs: PersonTab[]; handle: string; name: string; copy: PeopleWordsShape["page"]; value?: string;
+    tabs: PersonTab[];
+    handle: string;
+    name: string;
+    copy: PeopleWordsShape["page"];
+    value?: string;
     read?: (tab: PersonTab, offset: number) => Promise<PersonList>;
   } = $props();
 
   async function request(tab: PersonTab, offset: number): Promise<PersonList> {
-    const response = await fetch(resolve("/api/pages/[handle]/items", { handle }) + "?tab=" + tab + "&offset=" + offset,
-      { signal: AbortSignal.timeout(WAIT_BUDGET_MS) });
+    const response = await timedFetch(
+      resolve("/api/pages/[handle]/items", { handle }) + "?tab=" + tab + "&offset=" + offset,
+    );
     if (!response.ok) throw new Error();
     return response.json();
   }
@@ -56,19 +73,39 @@
         now = machine.send("failed");
       }
     }
-    return { load, get now() { return now; }, get items() { return items; }, get next() { return next; } };
+    return {
+      load,
+      get now() {
+        return now;
+      },
+      get items() {
+        return items;
+      },
+      get next() {
+        return next;
+      },
+    };
   }
 
   const lists = { reposts: list("reposts"), reviews: list("reviews") };
   const words = getWords();
   const creators = $derived((fanClips || channels) && pickCreatorsWords(languages ?? words.locale));
   const choices = $derived([
-    ...fanClips && creators ? [{ value: "clips", label: creators.profile.clips }] : [],
-    ...channels && creators ? [{ value: "streams", label: creators.profile.streams,
-      ...channels[0]?.live ? { unseen: true, ariaLabel: creators.profile.streams + ", " + creators.feed.liveNow } : {} }] : [],
-    ...mine ? [{ value: "library", label: mine.library.label }] : [],
+    ...(fanClips && creators ? [{ value: "clips", label: creators.profile.clips }] : []),
+    ...(channels && creators
+      ? [
+          {
+            value: "streams",
+            label: creators.profile.streams,
+            ...(channels[0]?.live
+              ? { unseen: true, ariaLabel: creators.profile.streams + ", " + creators.feed.liveNow }
+              : {}),
+          },
+        ]
+      : []),
+    ...(mine ? [{ value: "library", label: mine.library.label }] : []),
     ...tabs.map(value => ({ value, label: copy[value] })),
-    ...mine ? (["saved", "liked"] as const).map(value => ({ value, label: mine[value].label })) : [],
+    ...(mine ? (["saved", "liked"] as const).map(value => ({ value, label: mine[value].label })) : []),
   ]);
   const shown = $derived(choices.some(choice => choice.value === value) ? value : choices[0]?.value);
   onMount(() => {
@@ -77,7 +114,7 @@
 </script>
 
 <section class="person" class:with-clips={choices.length >= 3}>
-  <Tabs manual label={name} value={shown ?? ""} onchange={next => value = next} tabs={choices} />
+  <Tabs manual label={name} value={shown ?? ""} onchange={next => (value = next)} tabs={choices} />
   {#if fanClips && creators}
     <div hidden={shown !== "clips"} data-person-tab="clips" data-state="ready">
       {#if shown === "clips"}<ClipGrid {fanClips} {languages} />{/if}
@@ -90,13 +127,18 @@
   {/if}
   {#if mine}
     {#each ["library", "saved", "liked"] as const as tab (tab)}
-      <div hidden={shown !== tab} data-person-tab={tab} data-state="ready">{#if shown === tab}{@render mine[tab].list()}{/if}</div>
+      <div hidden={shown !== tab} data-person-tab={tab} data-state="ready">
+        {#if shown === tab}{@render mine[tab].list()}{/if}
+      </div>
     {/each}
   {/if}
   {#each tabs as tab (tab)}
     {@const list = tab === "reposts" ? lists.reposts : lists.reviews}
-    <div hidden={shown !== tab} data-person-tab={tab}
-      data-state={list.now === "loadingMore" ? "more" : list.now === "moreFailed" ? "more-failed" : list.now}>
+    <div
+      hidden={shown !== tab}
+      data-person-tab={tab}
+      data-state={list.now === "loadingMore" ? "more" : list.now === "moreFailed" ? "more-failed" : list.now}
+    >
       {#if shown === tab}
         {#if list.now === "loading"}
           <Skeleton shape={tab === "reposts" ? "tile" : "row"} />
@@ -113,7 +155,9 @@
             {#each list.items as item (item.slug)}
               {@const href = resolve("/g/[slug]", { slug: item.slug })}
               {#if item.review}
-                <a {href}><ReviewCard compact name={item.name} stars={item.review.stars} text={item.review.text} when={name} /></a>
+                <a {href}>
+                  <ReviewCard compact name={item.name} stars={item.review.stars} text={item.review.text} when={name} />
+                </a>
               {:else}
                 <GameTile shape="tall" name={item.name} {href}>
                   {#snippet picture()}{#if item.poster}<img src={item.poster} alt="" loading="lazy" />{/if}{/snippet}
@@ -129,20 +173,61 @@
 </section>
 
 <style>
-  .person { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
-  .person > :global(* > .rk-tabs) { max-width: none; }
-  .person > :global(* > .rk-tabs .rk-tab) { min-height: var(--target); }
-  /* The picked list is white here (profile.html .seg). The switch above keeps the dark look and its tick. */
-  .person > :global(* > .rk-tabs .rk-tab[data-state="active"]) { background: var(--chalk); color: var(--felt-deep); }
-  .person > :global(* > .rk-tabs .rk-tab .icon) { display: none; }
-  :global([data-themed="true"]) .person > :global(* > .rk-tabs .rk-tab[data-state="active"]) { background: var(--pg-text); color: var(--pg-bg); --chalk: var(--pg-bg); --felt-raised: var(--pg-text); }
-  @media (max-width: 37.5rem) and (orientation: portrait) {
-    .with-clips > :global(* > .rk-tabs) { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: auto; }
-    .with-clips > :global(* > .rk-tabs .rk-tab) { padding-inline: var(--space-1); font-size: var(--text-xs); }
+  .person {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
   }
-  .items { display: grid; gap: var(--space-3); }
-  .games { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  @media (max-width: 37.5rem) and (orientation: portrait) { .games { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-  @media (max-height: 31.25rem) and (orientation: landscape) { .games { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-  a { text-decoration: none; color: inherit; }
+  .person > :global(* > .rk-tabs) {
+    max-width: none;
+  }
+  .person > :global(* > .rk-tabs .rk-tab) {
+    min-height: var(--target);
+  }
+  /* The picked list is white here (profile.html .seg). The switch above keeps the dark look and its tick. */
+  .person > :global(* > .rk-tabs .rk-tab[data-state="active"]) {
+    background: var(--chalk);
+    color: var(--felt-deep);
+  }
+  .person > :global(* > .rk-tabs .rk-tab .icon) {
+    display: none;
+  }
+  :global([data-themed="true"]) .person > :global(* > .rk-tabs .rk-tab[data-state="active"]) {
+    background: var(--pg-text);
+    color: var(--pg-bg);
+    --chalk: var(--pg-bg);
+    --felt-raised: var(--pg-text);
+  }
+  @media (max-width: 37.5rem) and (orientation: portrait) {
+    .with-clips > :global(* > .rk-tabs) {
+      grid-template-columns: none;
+      grid-auto-flow: column;
+      grid-auto-columns: auto;
+    }
+    .with-clips > :global(* > .rk-tabs .rk-tab) {
+      padding-inline: var(--space-1);
+      font-size: var(--text-xs);
+    }
+  }
+  .items {
+    display: grid;
+    gap: var(--space-3);
+  }
+  .games {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  @media (max-width: 37.5rem) and (orientation: portrait) {
+    .games {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (max-height: 31.25rem) and (orientation: landscape) {
+    .games {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+  a {
+    text-decoration: none;
+    color: inherit;
+  }
 </style>

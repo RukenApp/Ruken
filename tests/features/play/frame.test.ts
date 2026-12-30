@@ -26,7 +26,16 @@ describe("a game's frame", () => {
 });
 
 it("knows which browsers can run an Unreal game", () => {
-  const chromium = (version: string, platform = "macOS", brand = "Chromium") => ({ gpu: {}, userAgentData: { platform, brands: [{ brand: "Not?A_Brand", version: "999" }, { brand, version }] } });
+  const chromium = (version: string, platform = "macOS", brand = "Chromium") => ({
+    gpu: {},
+    userAgentData: {
+      platform,
+      brands: [
+        { brand: "Not?A_Brand", version: "999" },
+        { brand, version },
+      ],
+    },
+  });
   expect(runsUnreal(chromium("137"))).toBe(true);
   expect(runsUnreal(chromium("136"))).toBe(false);
   expect(runsUnreal(chromium("146", "Android"))).toBe(true);

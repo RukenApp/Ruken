@@ -29,8 +29,10 @@ const nameAt = (bytes: Uint8Array, at: number, length = 4) => String.fromCharCod
 /** Which way up a picture goes, 2 to 8, from its Exif data. 0 when it is the right way up or the data doesn't say. */
 function turnOf(tiff: Uint8Array): number {
   if (tiff.length < 8) return 0;
-  const view = viewOf(tiff), order = view.getUint16(0), little = order === 0x4949;
-  if (!little && order !== 0x4d4d || view.getUint16(2, little) !== 42) return 0;
+  const view = viewOf(tiff),
+    order = view.getUint16(0),
+    little = order === 0x4949;
+  if ((!little && order !== 0x4d4d) || view.getUint16(2, little) !== 42) return 0;
   const list = view.getUint32(4, little);
   if (list + 2 > tiff.length) return 0;
   const count = view.getUint16(list, little);
@@ -43,7 +45,34 @@ function turnOf(tiff: Uint8Array): number {
 }
 
 /** Exif data that says which way up the picture goes and nothing else. */
-const turnData = (turn: number) => [0x4d, 0x4d, 0, 42, 0, 0, 0, 8, 0, 1, 1, 0x12, 0, 3, 0, 0, 0, 1, 0, turn, 0, 0, 0, 0, 0, 0];
+const turnData = (turn: number) => [
+  0x4d,
+  0x4d,
+  0,
+  42,
+  0,
+  0,
+  0,
+  8,
+  0,
+  1,
+  1,
+  0x12,
+  0,
+  3,
+  0,
+  0,
+  0,
+  1,
+  0,
+  turn,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+];
 
 /** Where a JPEG's run of pixels stops: the first marker that isn't part of the run. */
 function pixelsEnd(bytes: Uint8Array, from: number): number {
@@ -52,7 +81,7 @@ function pixelsEnd(bytes: Uint8Array, from: number): number {
     const marker = at;
     while (bytes[at + 1] === 0xff) at++;
     const code = bytes[at + 1];
-    if (code === undefined || code !== 0 && (code < 0xd0 || code > 0xd7)) return marker;
+    if (code === undefined || (code !== 0 && (code < 0xd0 || code > 0xd7))) return marker;
   }
   return bytes.length;
 }
@@ -65,11 +94,14 @@ type Piece = { place: number; count: number; at: number; end: number };
 
 /** Cleans every colour profile where it lies in the copy. A second one, wrong but possible, never mixes with the first. */
 function cleanJpegColours(copy: Copy, pieces: Piece[]) {
-  const seen = new Map<string, number>(), profiles = new Map<string, Piece[]>();
+  const seen = new Map<string, number>(),
+    profiles = new Map<string, Piece[]>();
   for (const piece of pieces) {
-    const name = `${piece.count} ${piece.place}`, before = seen.get(name) ?? 0, row = `${piece.count} ${before}`;
+    const name = `${piece.count} ${piece.place}`,
+      before = seen.get(name) ?? 0,
+      row = `${piece.count} ${before}`;
     seen.set(name, before + 1);
-    profiles.set(row, [...profiles.get(row) ?? [], piece]);
+    profiles.set(row, [...(profiles.get(row) ?? []), piece]);
   }
   for (const parts of profiles.values()) cleanProfile(copy, parts);
 }
@@ -84,7 +116,32 @@ function cleanProfile({ out }: Copy, parts: Piece[]) {
   }
   cleanColours(profile);
   from = 0;
-  for (const { at, end } of parts) out.set(profile.subarray(from, from += end - at), at);
+  for (const { at, end } of parts) out.set(profile.subarray(from, (from += end - at)), at);
+}
+
+/**
+ * Adds what a part beside the pixels says of how the picture looks: how its colours are stored, their profile, and the way up. The rest
+ * goes. Answers whether this was where the way up is said, as only the first of those counts.
+ */
+function addAbout(copy: Copy, code: number, part: Uint8Array, colours: Piece[], turned: boolean): boolean {
+  const data = part.subarray(4),
+    name = nameAt(data, 0, 12);
+  // How its colours are stored, without the small copy of the picture that can follow.
+  if (code === 0xe0 && name.startsWith("JFIF\0") && data.length >= 14)
+    add(copy, [0xff, code, 0, 16, ...data.subarray(0, 12), 0, 0]);
+  else if (code === 0xee && name.startsWith("Adobe") && data.length >= 12)
+    add(copy, [0xff, code, 0, 14, ...data.subarray(0, 12)]);
+  else if (code === 0xe2 && name === "ICC_PROFILE\0" && data.length >= 14) {
+    add(copy, part);
+    const piece = { place: data[12]!, count: data[13]!, at: copy.size - data.length + 14, end: copy.size };
+    if (colours.length < MOST_PIECES) colours.push(piece);
+    else copy.out.fill(0, piece.at, piece.end);
+  } else if (code === 0xe1 && name.startsWith("Exif\0") && !turned) {
+    const turn = turnOf(data.subarray(6));
+    if (turn) add(copy, [0xff, code, 0, 34, 0x45, 0x78, 0x69, 0x66, 0, 0, ...turnData(turn)]);
+    return true;
+  }
+  return false;
 }
 
 /**
@@ -92,8 +149,11 @@ function cleanProfile({ out }: Copy, parts: Piece[]) {
  * show both.
  */
 function cleanJpeg(bytes: Uint8Array, copy: Copy): boolean {
-  const view = viewOf(bytes), colours: Piece[] = [];
-  let sized = false, drawn = false, turned = false;
+  const view = viewOf(bytes),
+    colours: Piece[] = [];
+  let sized = false,
+    drawn = false,
+    turned = false;
   add(copy, bytes.subarray(0, 2));
   for (let at = 2; at + 4 <= bytes.length;) {
     const code = view.getUint8(at + 1);
@@ -103,29 +163,16 @@ function cleanJpeg(bytes: Uint8Array, copy: Copy): boolean {
     }
     if (code === 0xd9) break;
     // Not a part: a loose byte, or a mark that belongs inside the pixels.
-    if (code <= 1 || code >= 0xd0 && code <= 0xd7) {
+    if (code <= 1 || (code >= 0xd0 && code <= 0xd7)) {
       at += 2;
       continue;
     }
     const length = view.getUint16(at + 2);
     let end = at + 2 + length;
     if (length < 2 || end > bytes.length) break;
-    if (code >= 0xe0 && code <= 0xef || code === 0xfe) {
-      const data = bytes.subarray(at + 4, end), name = nameAt(data, 0, 12);
-      // How its colours are stored, without the small copy of the picture that can follow.
-      if (code === 0xe0 && name.startsWith("JFIF\0") && data.length >= 14) add(copy, [0xff, code, 0, 16, ...data.subarray(0, 12), 0, 0]);
-      else if (code === 0xee && name.startsWith("Adobe") && data.length >= 12) add(copy, [0xff, code, 0, 14, ...data.subarray(0, 12)]);
-      else if (code === 0xe2 && name === "ICC_PROFILE\0" && data.length >= 14) {
-        add(copy, bytes.subarray(at, end));
-        const piece = { place: view.getUint8(at + 16), count: view.getUint8(at + 17), at: copy.size - data.length + 14, end: copy.size };
-        if (colours.length < MOST_PIECES) colours.push(piece);
-        else copy.out.fill(0, piece.at, piece.end);
-      } else if (code === 0xe1 && name.startsWith("Exif\0") && !turned) {
-        const turn = turnOf(data.subarray(6));
-        if (turn) add(copy, [0xff, code, 0, 34, 0x45, 0x78, 0x69, 0x66, 0, 0, ...turnData(turn)]);
-        turned = true;
-      }
-    } else if (code >= 0xc0 && code <= 0xcf && code !== 0xc8 || code >= 0xda && code <= 0xdd) {
+    if ((code >= 0xe0 && code <= 0xef) || code === 0xfe) {
+      turned = addAbout(copy, code, bytes.subarray(at, end), colours, turned) || turned;
+    } else if ((code >= 0xc0 && code <= 0xcf && code !== 0xc8) || (code >= 0xda && code <= 0xdd)) {
       if (code <= 0xcf && code !== 0xc4 && code !== 0xcc) sized = true;
       if (code === 0xda) {
         if (!sized) return false;
@@ -144,15 +191,32 @@ function cleanJpeg(bytes: Uint8Array, copy: Copy): boolean {
 }
 
 /** The PNG parts that change how it looks. The last three are its moving frames. */
-const PNG_PARTS = new Set(["IHDR", "PLTE", "IDAT", "tRNS", "gAMA", "cHRM", "sRGB", "cICP", "mDCV", "cLLI", "sBIT", "bKGD", "pHYs",
-  "acTL", "fcTL", "fdAT"]);
+const PNG_PARTS = new Set([
+  "IHDR",
+  "PLTE",
+  "IDAT",
+  "tRNS",
+  "gAMA",
+  "cHRM",
+  "sRGB",
+  "cICP",
+  "mDCV",
+  "cLLI",
+  "sBIT",
+  "bKGD",
+  "pHYs",
+  "acTL",
+  "fcTL",
+  "fdAT",
+]);
 
 /** Bigger than any real colour profile. One that unpacks to more goes, so a small file can't fill the memory. */
 const MOST_COLOURS = 4_000_000;
 
 /** Adds a PNG part, with its length before it and its sum after. */
 function addPng(copy: Copy, name: string, data: Uint8Array) {
-  const part = new Uint8Array(data.length + 12), view = viewOf(part);
+  const part = new Uint8Array(data.length + 12),
+    view = viewOf(part);
   view.setUint32(0, data.length);
   part.set(new TextEncoder().encode(name), 4);
   part.set(data, 8);
@@ -169,7 +233,8 @@ function pngColours(data: Uint8Array): Uint8Array | null {
     return null;
   }
   cleanColours(profile);
-  const packed = deflateSync(profile, { level: 9 }), clean = new Uint8Array(packed.length + 5);
+  const packed = deflateSync(profile, { level: 9 }),
+    clean = new Uint8Array(packed.length + 5);
   clean.set(new TextEncoder().encode("ICC\0\0"));
   clean.set(packed, 5);
   return clean;
@@ -181,11 +246,15 @@ function pngColours(data: Uint8Array): Uint8Array | null {
  */
 function cleanPng(bytes: Uint8Array, copy: Copy): boolean {
   const view = viewOf(bytes);
-  let drawn = false, turned = false, coloured = false;
+  let drawn = false,
+    turned = false,
+    coloured = false;
   add(copy, bytes.subarray(0, 8));
   for (let at = 8; at + 8 <= bytes.length;) {
-    const length = view.getUint32(at), name = nameAt(bytes, at + 4), end = at + 12 + length;
-    if ((at === 8) !== (name === "IHDR") || at === 8 && length !== 13 || name === "IEND" && length) return false;
+    const length = view.getUint32(at),
+      name = nameAt(bytes, at + 4),
+      end = at + 12 + length;
+    if ((at === 8) !== (name === "IHDR") || (at === 8 && length !== 13) || (name === "IEND" && length)) return false;
     if (end > bytes.length && name === "IDAT") return false;
     if (end > bytes.length || name === "IEND") break;
     if (PNG_PARTS.has(name)) add(copy, bytes.subarray(at, end));
@@ -212,13 +281,18 @@ function cleanPng(bytes: Uint8Array, copy: Copy): boolean {
 function webpParts(bytes: Uint8Array, copy: Copy, from: number, end: number, inFrame = false): boolean {
   const view = viewOf(bytes);
   // Where the copy says what kinds of part it has. Only the longer kind of WebP does.
-  let flags = 0, drawn = false, turns = false;
+  let flags = 0,
+    drawn = false,
+    turns = false;
   for (let at = from; at < end;) {
     if (at + 8 > end) return false;
-    const name = nameAt(bytes, at), length = view.getUint32(at + 4, true), next = at + 8 + length, start = copy.size;
+    const name = nameAt(bytes, at),
+      length = view.getUint32(at + 4, true),
+      next = at + 8 + length,
+      start = copy.size;
     if (next > end) return false;
     const pixels = name === "VP8 " || name === "VP8L";
-    if (pixels || name === "ALPH" || !inFrame && (name === "ICCP" || name === "ANIM")) {
+    if (pixels || name === "ALPH" || (!inFrame && (name === "ICCP" || name === "ANIM"))) {
       add(copy, bytes.subarray(at, next));
       drawn ||= pixels;
       if (name === "ICCP") cleanColours(copy.out.subarray(start + 8, start + 8 + length));
@@ -236,7 +310,8 @@ function webpParts(bytes: Uint8Array, copy: Copy, from: number, end: number, inF
       viewOf(copy.out).setUint32(start + 4, copy.size - start - 8, true);
       drawn = true;
     } else if (!inFrame && name === "EXIF" && turns) {
-      const data = bytes.subarray(at + 8, next), turn = turnOf(nameAt(data, 0, 5) === "Exif\0" ? data.subarray(6) : data);
+      const data = bytes.subarray(at + 8, next),
+        turn = turnOf(nameAt(data, 0, 5) === "Exif\0" ? data.subarray(6) : data);
       if (turn) {
         add(copy, [0x45, 0x58, 0x49, 0x46, 26, 0, 0, 0, ...turnData(turn)]);
         copy.out[flags]! |= 0x08;
@@ -244,7 +319,7 @@ function webpParts(bytes: Uint8Array, copy: Copy, from: number, end: number, inF
       turns = false;
     }
     if (copy.size % 2) add(copy, [0]);
-    at = next + length % 2;
+    at = next + (length % 2);
   }
   return drawn;
 }
@@ -264,9 +339,13 @@ function cleanWebp(bytes: Uint8Array, copy: Copy): boolean {
  */
 export function cleanPicture(bytes: Uint8Array): Uint8Array | null {
   const start = nameAt(bytes, 0, 12);
-  const clean = start.startsWith("\xff\xd8") ? cleanJpeg
-    : start.startsWith("\x89PNG\r\n\x1a\n") ? cleanPng
-    : start.startsWith("RIFF") && start.endsWith("WEBP") ? cleanWebp : null;
+  const clean = start.startsWith("\xff\xd8")
+    ? cleanJpeg
+    : start.startsWith("\x89PNG\r\n\x1a\n")
+      ? cleanPng
+      : start.startsWith("RIFF") && start.endsWith("WEBP")
+        ? cleanWebp
+        : null;
   if (!clean) return null;
   const copy: Copy = { out: new Uint8Array(bytes.length + SPARE), size: 0 };
   return clean(bytes, copy) ? copy.out.slice(0, copy.size) : null;

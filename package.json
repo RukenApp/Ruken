@@ -10,7 +10,8 @@
   "packageManager": "pnpm@10.28.0",
   "scripts": {
     "generate": "svelte-kit sync && prisma generate",
-    "lint": "eslint . && node scripts/library-lint.ts",
+    "format": "prettier --write . --log-level warn",
+    "lint": "prettier --check . --log-level warn && eslint . && node scripts/library-lint.ts",
     "check": "pnpm generate && node scripts/check.ts",
     "build:app": "pnpm generate && vite build",
     "build": "pnpm build:app && storybook build --quiet -o storybook-static",
@@ -37,6 +38,8 @@
     "eslint-plugin-svelte": "^3.24.1",
     "globals": "^17.15.0",
     "posthog-js": "1.458.9",
+    "prettier": "3.10.3",
+    "prettier-plugin-svelte": "4.2.0",
     "prisma": "~7.10.1",
     "storybook": "^11.0.5",
     "svelte": "^5.60.2",

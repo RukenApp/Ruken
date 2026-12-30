@@ -31,7 +31,8 @@ export function typedEmail(typed: string, production: boolean): string | null {
  * whether an account has an address, use it as typed.
  */
 export function inboxOf(email: string): string {
-  const at = email.lastIndexOf("@"), host = email.slice(at + 1).replace(/^googlemail\.com$/, "gmail.com");
+  const at = email.lastIndexOf("@"),
+    host = email.slice(at + 1).replace(/^googlemail\.com$/, "gmail.com");
   const name = email.slice(0, at).replace(/(?<=.)\+.*$/, "");
   return `${host === "gmail.com" ? name.replaceAll(".", "") : name}@${host}`;
 }
@@ -43,7 +44,11 @@ export function maskedEmail(email: string): string {
 }
 
 /** The person's proved ways in. An address that isn't verified is a stand-in, and says nothing about them. */
-export const signsInWith = (user: { phoneNumber: string | null; email: string; emailVerified: boolean }): SignsInWith =>
-  ({ phoneNumber: user.phoneNumber, email: user.emailVerified ? user.email : null });
+export const signsInWith = (user: {
+  phoneNumber: string | null;
+  email: string;
+  emailVerified: boolean;
+}): SignsInWith => ({ phoneNumber: user.phoneNumber, email: user.emailVerified ? user.email : null });
 
-export const namesOf = ({ phoneNumber, email }: SignsInWith): string[] => [phoneNumber, email].filter(name => name !== null);
+export const namesOf = ({ phoneNumber, email }: SignsInWith): string[] =>
+  [phoneNumber, email].filter(name => name !== null);

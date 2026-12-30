@@ -5,7 +5,7 @@
 /** One key: a letter or number it types, or one of the keys that do something else. */
 export type Key = { type: string } | { job: "shift" | "numbers" | "letters" | "space" | "delete" | "done" };
 
-const typing = (row: string): Key[] => [...row].map((type) => ({ type }));
+const typing = (row: string): Key[] => [...row].map(type => ({ type }));
 
 /** The letters, as the mockup draws them: q to p, a to l and a dot, Capital letters and z to m and Delete, 123 and
  * Space and Done. */
@@ -19,7 +19,10 @@ export const LETTERS: Key[][] = [
 /** The numbers, for a phone number, a code or a card: 1 to 0, then Delete and Done. A field that takes letters too
  * also gets ABC to go back. */
 export const NUMBERS: Key[][] = [typing("1234567890"), [{ job: "delete" }, { job: "done" }]];
-export const NUMBERS_AND_BACK: Key[][] = [typing("1234567890"), [{ job: "letters" }, { job: "delete" }, { job: "done" }]];
+export const NUMBERS_AND_BACK: Key[][] = [
+  typing("1234567890"),
+  [{ job: "letters" }, { job: "delete" }, { job: "done" }],
+];
 
 export interface Typed {
   value: string;

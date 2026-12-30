@@ -24,23 +24,46 @@
 
   const shows = $derived(showsOn(path, what, under));
 
-  const notNow = () => { said.later = true; };
+  const notNow = () => {
+    said.later = true;
+  };
   /** The app opens another window's address in the person's own browser. */
-  const openSite = () => { window.open(resolve("/(public)/apps"), "_blank", "noopener"); };
+  const openSite = () => {
+    window.open(resolve("/(public)/apps"), "_blank", "noopener");
+  };
 
   /** A browser lets a second Escape close a dialog whatever its page says. This one opens again. */
   function whole(dialog: HTMLDialogElement) {
-    const open = () => { if (dialog.isConnected && !dialog.open) dialog.showModal(); };
+    const open = () => {
+      if (dialog.isConnected && !dialog.open) dialog.showModal();
+    };
     open();
     dialog.focus();
     dialog.addEventListener("close", open);
-    return () => { dialog.removeEventListener("close", open); dialog.close(); };
+    return () => {
+      dialog.removeEventListener("close", open);
+      dialog.close();
+    };
   }
 </script>
 
 {#if shows && what === "too old"}
-  <dialog class="whole" tabindex="-1" aria-label={w.tooOld.title} data-app-version="too old" oncancel={event => event.preventDefault()} {@attach whole}>
-    <MessagePage icon="dl" title={w.tooOld.title} line={w.tooOld.line} action={w.openSite} actionIcon="dl" onaction={openSite} />
+  <dialog
+    class="whole"
+    tabindex="-1"
+    aria-label={w.tooOld.title}
+    data-app-version="too old"
+    oncancel={event => event.preventDefault()}
+    {@attach whole}
+  >
+    <MessagePage
+      icon="dl"
+      title={w.tooOld.title}
+      line={w.tooOld.line}
+      action={w.openSite}
+      actionIcon="dl"
+      onaction={openSite}
+    />
   </dialog>
 {:else if shows && !said.later}
   <Card open title={w.newer.title} onlanguage={frame.language} onclose={notNow}>
@@ -53,6 +76,18 @@
 {/if}
 
 <style>
-  .whole { width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; padding: 0; border: 0; background: var(--pg-bg); }
-  .whole:focus { outline: none; box-shadow: none; }
+  .whole {
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: var(--pg-bg);
+  }
+  .whole:focus {
+    outline: none;
+    box-shadow: none;
+  }
 </style>

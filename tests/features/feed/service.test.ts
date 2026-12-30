@@ -51,17 +51,15 @@ function depsFor(
       asked.now.push(now);
       return Promise.resolve(new Map(Object.entries(options.beats ?? {})));
     },
-    makersOf: (ids) => {
+    makersOf: ids => {
       asked.makerIds.push([...ids]);
-      return Promise.resolve(
-        new Map(Object.entries(options.makers ?? {}).filter(([id]) => ids.includes(id))),
-      );
+      return Promise.resolve(new Map(Object.entries(options.makers ?? {}).filter(([id]) => ids.includes(id))));
     },
     followedAmong: (followerId, makerIds) =>
-      Promise.resolve(new Set((options.follows?.[followerId] ?? []).filter((id) => makerIds.includes(id)))),
-    followedMakerIds: (followerId) => Promise.resolve(options.follows?.[followerId] ?? []),
+      Promise.resolve(new Set((options.follows?.[followerId] ?? []).filter(id => makerIds.includes(id)))),
+    followedMakerIds: followerId => Promise.resolve(options.follows?.[followerId] ?? []),
     log: () => {},
-    media: (key) => `https://media.test/${key}`,
+    media: key => `https://media.test/${key}`,
   };
   return { service: createFeedService(deps), asked, deps };
 }
@@ -82,12 +80,7 @@ describe("feed", () => {
       { beats: { "id-old-busy": 50, "id-old-quiet": 2 } },
     );
 
-    expect((await firstPage(service)).map((clip) => clip.slug)).toEqual([
-      "new-new",
-      "new-old",
-      "old-busy",
-      "old-quiet",
-    ]);
+    expect((await firstPage(service)).map(clip => clip.slug)).toEqual(["new-new", "new-old", "old-busy", "old-quiet"]);
   });
 
   it("gives whole addresses for both clips and the maker's photo, and the maker or null", async () => {
@@ -100,7 +93,8 @@ describe("feed", () => {
     const clips = await firstPage(service);
 
     expect(clips[0]).toEqual({
-      id: "id-with.up.wide", gameId: "id-with",
+      id: "id-with.up.wide",
+      gameId: "id-with",
       key: "0~with",
       slug: "with",
       name: "Game with",
@@ -135,7 +129,7 @@ describe("feed", () => {
     const withMarks = createFeedService({
       ...deps,
       marksOf: (viewerId, games) => {
-        asked.push({ viewerId, ids: games.map((game) => game.id) });
+        asked.push({ viewerId, ids: games.map(game => game.id) });
         return Promise.resolve(
           new Map([["id-two", { likes: 3, saves: 0, reposts: 1, liked: true, saved: false, reposted: true }]]),
         );
@@ -147,13 +141,15 @@ describe("feed", () => {
     expect(asked).toHaveLength(1);
     expect(asked[0]?.viewerId).toBe("viewer-1");
     expect(new Set(asked[0]?.ids)).toEqual(new Set(["id-one", "id-two"]));
-    expect(clips.find((clip) => clip.slug === "two")?.marks).toEqual({
-      likes: 3, saves: 0, reposts: 1,
+    expect(clips.find(clip => clip.slug === "two")?.marks).toEqual({
+      likes: 3,
+      saves: 0,
+      reposts: 1,
       liked: true,
       saved: false,
       reposted: true,
     });
-    expect(clips.find((clip) => clip.slug === "one")?.marks.likes).toBe(0);
+    expect(clips.find(clip => clip.slug === "one")?.marks.likes).toBe(0);
   });
 
   it("asks once for the viewer's friends who liked the shown games, and puts their faces on each clip", async () => {
@@ -185,14 +181,14 @@ describe("feed", () => {
     expect(asked).toHaveLength(1);
     expect(asked[0]?.viewerId).toBe("viewer-1");
     expect(new Set(asked[0]?.ids)).toEqual(new Set(["id-one", "id-two"]));
-    expect(clips.find((clip) => clip.slug === "two")?.friends).toEqual({
+    expect(clips.find(clip => clip.slug === "two")?.friends).toEqual({
       faces: [
         { name: "Ana", photo: "https://media.test/photos/ana.webp" },
         { name: "Ben", photo: null },
       ],
       more: 4,
     });
-    expect(clips.find((clip) => clip.slug === "one")?.friends).toEqual({ faces: [], more: 0 });
+    expect(clips.find(clip => clip.slug === "one")?.friends).toEqual({ faces: [], more: 0 });
 
     // Signed out, nobody is asked about.
     await withFriends.page(null);
@@ -226,7 +222,7 @@ describe("feed", () => {
     });
     const marks = async (viewer: string | null) =>
       Object.fromEntries(
-        (await service.page(null, undefined, viewer)).clips.map((clip) => [
+        (await service.page(null, undefined, viewer)).clips.map(clip => [
           clip.slug,
           [clip.maker?.following, clip.maker?.mine],
         ]),
@@ -241,7 +237,7 @@ describe("feed", () => {
   it("leaves out games rated 18+", async () => {
     const { service } = depsFor([listed("kids", 1), listed("adults", 1, { ageRating: "age_18" })]);
 
-    expect((await firstPage(service)).map((clip) => clip.slug)).toEqual(["kids"]);
+    expect((await firstPage(service)).map(clip => clip.slug)).toEqual(["kids"]);
   });
 
   it("asks for the week's beats up to now", async () => {
@@ -259,8 +255,7 @@ describe("feed", () => {
     const morning = depsFor(games, {}, new TestClock("2026-11-21T14:00:00Z"));
     const evening = depsFor(games, {}, new TestClock("2026-11-22T03:00:00Z"));
 
-    const slugs = async (service: typeof morning.service) =>
-      (await firstPage(service)).map((clip) => clip.slug);
+    const slugs = async (service: typeof morning.service) => (await firstPage(service)).map(clip => clip.slug);
 
     expect(await slugs(evening.service)).toEqual(await slugs(morning.service));
   });
@@ -321,7 +316,7 @@ describe("the feed never ends", () => {
 
     const first = await service.page(null);
 
-    expect(first.clips.map((clip) => clip.slug)).toEqual(["g2", "g0", "g1", "g3"]);
+    expect(first.clips.map(clip => clip.slug)).toEqual(["g2", "g0", "g1", "g3"]);
     expect(first.next).not.toBeNull();
   });
 
@@ -386,14 +381,14 @@ describe("the feed never ends", () => {
       const { service } = depsFor(games, { beats });
 
       const first = await service.page(null);
-      const shown = first.clips.map((clip) => clip.slug);
+      const shown = first.clips.map(clip => clip.slug);
       // Members play the game that ended the first page, so on the next request it is first in the order, not last.
       beats[`id-${shown.at(-1) ?? ""}`] = 1_000;
       let next = first.next ?? "";
       for (let pages = 0; pages < 6; pages += 1) {
         const page = await service.page(next);
         if (page === null) throw new Error("a next page from the service is always one it reads");
-        shown.push(...page.clips.map((clip) => clip.slug));
+        shown.push(...page.clips.map(clip => clip.slug));
         next = page.next ?? "";
         // And again: the game that ended this page becomes the most played.
         beats[`id-${shown.at(-1) ?? ""}`] = 2_000 + pages;
@@ -430,7 +425,7 @@ describe("the feed never ends", () => {
     const fromBefore = await before.service.page(first.next ?? "");
     const fromAfter = await after.service.page(first.next ?? "");
 
-    expect(fromAfter?.clips.map((clip) => clip.key)).toEqual(fromBefore?.clips.map((clip) => clip.key));
+    expect(fromAfter?.clips.map(clip => clip.key)).toEqual(fromBefore?.clips.map(clip => clip.key));
   });
 });
 
@@ -458,7 +453,7 @@ describe("the Followed tab", () => {
     const { following, page } = await service.followedPage("me");
     expect(following).toBe(2);
     expect(page.next).toBeNull();
-    expect(page.clips.map((clip) => clip.slug)).toEqual(["b", "a-new", "a-old"]);
+    expect(page.clips.map(clip => clip.slug)).toEqual(["b", "a-new", "a-old"]);
     expect(page.clips[0]?.maker).toEqual({
       handle: "bo",
       name: "Bo",
@@ -467,7 +462,7 @@ describe("the Followed tab", () => {
       following: true,
       mine: false,
     });
-    expect(new Set(page.clips.map((clip) => clip.key)).size).toBe(3);
+    expect(new Set(page.clips.map(clip => clip.key)).size).toBe(3);
   });
 
   it("puts the faces of friends who liked a game on its clip there too", async () => {
@@ -477,11 +472,9 @@ describe("the Followed tab", () => {
     });
     const withFriends = createFeedService({
       ...deps,
-      friendLikesOf: (viewerId) =>
+      friendLikesOf: viewerId =>
         Promise.resolve(
-          viewerId === "me"
-            ? new Map([["id-b", { faces: [{ name: "Cy", photoKey: null }], more: 0 }]])
-            : new Map(),
+          viewerId === "me" ? new Map([["id-b", { faces: [{ name: "Cy", photoKey: null }], more: 0 }]]) : new Map(),
         ),
     });
     const { page } = await withFriends.followedPage("me");
@@ -498,25 +491,34 @@ describe("the Followed tab", () => {
 });
 
 it("filters both the requested clip and the rest of the page for this viewer", async () => {
-  const games = [listed("all", 1), listed("older", 2, { ageRating: "age_16" }), listed("adult", 3, { ageRating: "age_18" })];
+  const games = [
+    listed("all", 1),
+    listed("older", 2, { ageRating: "age_16" }),
+    listed("adult", 3, { ageRating: "age_18" }),
+  ];
   const { deps } = depsFor(games);
-  const service = createFeedService({ ...deps, liveGameBySlug: async (slug) => games.find((g) => g.slug === slug) ?? null });
+  const service = createFeedService({
+    ...deps,
+    liveGameBySlug: async slug => games.find(g => g.slug === slug) ?? null,
+  });
   for (const band of [null, "under16", "under18", "adult"] as const) {
     const allowed = band === "under16" ? ["all"] : ["all", "older"];
     const first = await service.page(null, undefined, "maker-all", band);
-    expect([...new Set(first.clips.map((clip) => clip.slug))].sort()).toEqual(allowed);
+    expect([...new Set(first.clips.map(clip => clip.slug))].sort()).toEqual(allowed);
     for (const { slug } of games) {
       const shared = await service.pageForSlug(slug, undefined, "maker-all", band);
       expect(shared?.clips[0]?.slug ?? null).toBe(allowed.includes(slug) ? slug : null);
-      expect(shared?.clips.every((clip) => allowed.includes(clip.slug)) ?? true).toBe(true);
+      expect(shared?.clips.every(clip => allowed.includes(clip.slug)) ?? true).toBe(true);
     }
   }
 });
 
 it("filters upcoming games on Fresh and Followed with the feed age and encoded clip rules", async () => {
   const soon = [
-    listed("young", 1), listed("teen", 2, { ageRating: "age_16" }),
-    listed("adult", 3, { ageRating: "age_18" }), listed("encoding", 4, { clips: { upright: [], wide: [] } }),
+    listed("young", 1),
+    listed("teen", 2, { ageRating: "age_16" }),
+    listed("adult", 3, { ageRating: "age_18" }),
+    listed("encoding", 4, { clips: { upright: [], wide: [] } }),
   ];
   const { deps } = depsFor([], { follows: { visitor: soon.map(g => g.makerUserId) } });
   const service = createFeedService({ ...deps, soonGames: async () => soon });
@@ -532,22 +534,33 @@ it("filters upcoming games on Fresh and Followed with the feed age and encoded c
 
 it("Your turn keeps send order, captions soon games, and only dots games Fresh could offer", async () => {
   const { deps } = depsFor([
-    listed("adult", 1, { ageRating: "age_18" }), listed("older", 2, { ageRating: "age_16" }),
-    listed("unencoded", 2, { clips: { upright: [], wide: [] } }), listed("seen", 1),
+    listed("adult", 1, { ageRating: "age_18" }),
+    listed("older", 2, { ageRating: "age_16" }),
+    listed("unencoded", 2, { clips: { upright: [], wide: [] } }),
+    listed("seen", 1),
   ]);
   deps.soonGames = async () => [listed("soon", 0)];
   deps.hasUnseen = async (_, ids) => ids.includes("id-older");
-  deps.yourTurn = async () => ["adult", "older", "unencoded", "missing", "soon", "seen"].map(slug => ({
-    gameId: "id-" + slug, unseen: !["soon", "seen"].includes(slug),
-    senders: [{ name: "Friend", photoKey: "face" }, { name: "Another", photoKey: null }],
-  }));
+  deps.yourTurn = async () =>
+    ["adult", "older", "unencoded", "missing", "soon", "seen"].map(slug => ({
+      gameId: "id-" + slug,
+      unseen: !["soon", "seen"].includes(slug),
+      senders: [
+        { name: "Friend", photoKey: "face" },
+        { name: "Another", photoKey: null },
+      ],
+    }));
   const service = createFeedService(deps);
   for (const band of ["adult", "under18", "under16"] as const) {
     const page = await service.yourTurnPage("viewer", band);
     expect(page.clips.map(c => c.slug)).toEqual(band === "under16" ? ["soon", "seen"] : ["older", "soon", "seen"]);
-    expect(page.clips.at(-2)).toMatchObject({ soon: true, senders: [
-      { name: "Friend", photo: "https://media.test/face" }, { name: "Another", photo: null },
-    ] });
+    expect(page.clips.at(-2)).toMatchObject({
+      soon: true,
+      senders: [
+        { name: "Friend", photo: "https://media.test/face" },
+        { name: "Another", photo: null },
+      ],
+    });
     expect(page.unseen).toBe(band !== "under16");
     expect(!!(await service.followedPage("viewer", band)).page.unseen).toBe(band !== "under16");
     expect(!!(await service.page(null, undefined, "viewer", band)).unseen).toBe(band !== "under16");
@@ -555,22 +568,38 @@ it("Your turn keeps send order, captions soon games, and only dots games Fresh c
 });
 
 describe("how many are playing now", () => {
-  const games = [listed("on", 1, { pulse: true }), listed("quiet", 2, { pulse: true }), listed("off", 3, { pulse: false }), listed("never", 4)];
+  const games = [
+    listed("on", 1, { pulse: true }),
+    listed("quiet", 2, { pulse: true }),
+    listed("off", 3, { pulse: false }),
+    listed("never", 4),
+  ];
   /** A feed whose games that are on are played by these. It keeps when it was told to begin and what it was asked. */
   function playedBy(people: Record<string, number>) {
-    const said: unknown[] = [], { deps } = depsFor(games, { follows: { me: games.map(game => game.makerUserId) } });
-    const service = createFeedService({ ...deps,
-      liveGames: () => { said.push("reads"); return deps.liveGames(); },
+    const said: unknown[] = [],
+      { deps } = depsFor(games, { follows: { me: games.map(game => game.makerUserId) } });
+    const service = createFeedService({
+      ...deps,
+      liveGames: () => {
+        said.push("reads");
+        return deps.liveGames();
+      },
       liveGameBySlug: async slug => games.find(game => game.slug === slug) ?? null,
-      liveGamesBySlug: async () => games, unpausedAmong: async ids => new Set(ids),
+      liveGamesBySlug: async () => games,
+      unpausedAmong: async ids => new Set(ids),
       yourTurn: async () => games.map(({ id }) => ({ gameId: id, unseen: false, senders: [] })),
       playingNow: () => {
         said.push("begins");
-        return asked => { said.push(asked); return new Map(asked.flatMap(({ id, on }) => on && people[id] ? [[id, people[id]] as const] : [])); };
-      } });
+        return asked => {
+          said.push(asked);
+          return new Map(asked.flatMap(({ id, on }) => (on && people[id] ? [[id, people[id]] as const] : [])));
+        };
+      },
+    });
     return { service, said };
   }
-  const numbers = (clips: { slug: string; playing?: number }[]) => Object.fromEntries(clips.map(clip => [clip.slug, "playing" in clip ? clip.playing : "nothing"]));
+  const numbers = (clips: { slug: string; playing?: number }[]) =>
+    Object.fromEntries(clips.map(clip => [clip.slug, "playing" in clip ? clip.playing : "nothing"]));
   const expected = { on: 310, quiet: "nothing", off: "nothing", never: "nothing" };
 
   it("is on the clips of each tab whose game shows it, and on the others there is nothing at all", async () => {
@@ -584,7 +613,16 @@ describe("how many are playing now", () => {
   it("begins before the page reads anything, and is asked once, with each maker's switch as the page read it", async () => {
     const { service, said } = playedBy({});
     await service.page(null);
-    expect(said).toEqual(["begins", "reads", [{ id: "id-on", on: true }, { id: "id-quiet", on: true }, { id: "id-off", on: false }, { id: "id-never", on: false }]]);
+    expect(said).toEqual([
+      "begins",
+      "reads",
+      [
+        { id: "id-on", on: true },
+        { id: "id-quiet", on: true },
+        { id: "id-off", on: false },
+        { id: "id-never", on: false },
+      ],
+    ]);
   });
 
   it("is never in what Home shows, nor in what a ranker is told", async () => {
@@ -593,8 +631,18 @@ describe("how many are playing now", () => {
     expect(said).toEqual([]);
     let told = "";
     const { deps } = depsFor(games);
-    await createFeedService({ ...deps, playingNow: () => () => new Map([["id-on", 310]]),
-      openRanker: { page: async request => { told = JSON.stringify(request); return { items: [], next: null, caughtUpAt: null, ask: null }; }, notes: async () => ({}), health: async () => "defaults" } }).page(null);
+    await createFeedService({
+      ...deps,
+      playingNow: () => () => new Map([["id-on", 310]]),
+      openRanker: {
+        page: async request => {
+          told = JSON.stringify(request);
+          return { items: [], next: null, caughtUpAt: null, ask: null };
+        },
+        notes: async () => ({}),
+        health: async () => "defaults",
+      },
+    }).page(null);
     expect(told).toContain("id-on");
     expect(told).not.toMatch(/pulse|310/);
   });
@@ -602,23 +650,35 @@ describe("how many are playing now", () => {
 
 describe("shown, the games Home asks for by name", () => {
   const games = [
-    listed("one", 1), listed("two", 2), listed("adult", 3, { ageRating: "age_18" }), listed("paused", 4),
+    listed("one", 1),
+    listed("two", 2),
+    listed("adult", 3, { ageRating: "age_18" }),
+    listed("paused", 4),
     listed("encoding", 5, { clips: { upright: [], wide: [] } }),
   ];
   function service() {
     const { deps } = depsFor(games, {
       makers: { "maker-two": { handle: "night-owl", name: "Night Owl", photoKey: null, listed: true } },
     });
-    const never = () => { throw new Error("shown asked for something only the feed's own page needs"); };
+    const never = () => {
+      throw new Error("shown asked for something only the feed's own page needs");
+    };
     const reads: string[][] = [];
     const made = createFeedService({
-      ...deps, liveGames: never, memberBeatsByGame: never, playDays: never, marksOf: never, markCounts: never, friendLikesOf: never,
-      privateRanker: never, openRanker: { page: never, notes: never, health: never },
-      liveGamesBySlug: async (slugs) => {
+      ...deps,
+      liveGames: never,
+      memberBeatsByGame: never,
+      playDays: never,
+      marksOf: never,
+      markCounts: never,
+      friendLikesOf: never,
+      privateRanker: never,
+      openRanker: { page: never, notes: never, health: never },
+      liveGamesBySlug: async slugs => {
         reads.push([...slugs]);
-        return games.filter((game) => slugs.includes(game.slug));
+        return games.filter(game => slugs.includes(game.slug));
       },
-      unpausedAmong: async (ids) => new Set(ids.filter((id) => id !== "maker-paused")),
+      unpausedAmong: async ids => new Set(ids.filter(id => id !== "maker-paused")),
     });
     return { made, reads };
   }
@@ -626,17 +686,21 @@ describe("shown, the games Home asks for by name", () => {
   it("answers in the order asked for, in one read, and never asks a ranker", async () => {
     const { made, reads } = service();
     const found = await made.shown(["two", "missing", "one", "two"]);
-    expect(found.map((game) => game.slug)).toEqual(["two", "one"]);
+    expect(found.map(game => game.slug)).toEqual(["two", "one"]);
     expect(reads).toEqual([["two", "missing", "one", "two"]]);
     expect(found[0]).toMatchObject({
-      name: "Game two", oneLine: "About two.", wide: { poster: "https://media.test/clips/mp4/two-wide/poster.jpg" },
+      name: "Game two",
+      oneLine: "About two.",
+      wide: { poster: "https://media.test/clips/mp4/two-wide/poster.jpg" },
       maker: { name: "Night Owl", photo: null, following: false, mine: false },
     });
     expect(found[1]!.maker).toBeNull();
   });
 
   it("leaves out a game rated 18+, one with no clip and one whose maker is paused", async () => {
-    expect((await service().made.shown(["adult", "encoding", "paused", "one"])).map((game) => game.slug)).toEqual(["one"]);
+    expect((await service().made.shown(["adult", "encoding", "paused", "one"])).map(game => game.slug)).toEqual([
+      "one",
+    ]);
   });
 
   it("reads nothing when nothing is asked for", async () => {

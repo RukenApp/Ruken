@@ -16,7 +16,8 @@ export const words = {
   change: "改为不同意",
   thanksYes: "谢谢，你选择了同意",
   thanksNo: "谢谢，你选择了不同意",
-  yesDone: (name: string) => `Ruken现在可以了解${name}喜欢哪些游戏了。你可以关闭此页面。要更改答复，请再次打开同一个链接。`,
+  yesDone: (name: string) =>
+    `Ruken现在可以了解${name}喜欢哪些游戏了。你可以关闭此页面。要更改答复，请再次打开同一个链接。`,
   held: "我们已保存你的同意。你可以关闭此页面。要更改答复，请再次打开同一个链接。",
   noDone: (name: string) => `${name}仍然可以看片段和玩游戏，看到的游戏和大家一样。你可以关闭此页面。`,
   gone: "这个链接已失效",

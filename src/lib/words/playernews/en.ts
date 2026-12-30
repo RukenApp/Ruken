@@ -7,7 +7,7 @@ export const words = {
     wishlist: { title: "Your wishlist", line: "When a game on it comes out" },
   },
   failed: "That didn't save. Check your Wi‑Fi or data, then try again.",
-  count: (on: number) => on === 0 ? "Off" : on + " on",
+  count: (on: number) => (on === 0 ? "Off" : on + " on"),
   mail: {
     /** The subject when there is more than one thing to tell. For one thing, that thing is the subject. */
     subject: "News about your games on Ruken",
