@@ -8,6 +8,8 @@
   import { beatResult, createBeatReporter } from "./attention.ts";
   import { FIRST_PLACE, type TabPlace } from "./menu-tab.ts";
   import type { GameNote, GamePreview, MakeReporter, OwnedExtra, PlayFrom, PlayStore } from "./ports.ts";
+  import { createRest } from "./rest.ts";
+  import { grownFrom, toldWhenReady } from "./told.ts";
   import EdgeTab from "./EdgeTab.svelte";
   import GameFrame from "./GameFrame.svelte";
   import GameLoadingCard, { type Loading } from "./GameLoadingCard.svelte";
@@ -86,15 +88,9 @@
   let buying = $state.raw<{ code: string; opened: boolean }>();
   /** While this holds, a press does nothing: it was meant for the game. */
   let resting = $state(false);
-  let rest: ReturnType<typeof setTimeout> | undefined;
-  /** Each finger or button that went down while presses rested, so letting it go presses nothing either. */
-  let early: { pointerId: number; lifted?: true }[] = [];
-  /** How long after a finger is lifted its own click can still come. */
-  const CLICK_MS = 500;
-  const REST_MS = 1000;
-  /** A mouse that only moves counts as steering for this long after the card opens. A hand that rests on it may never lie still. */
-  const MOVES_MS = 3000;
-  let openedAt = 0;
+  const rest = createRest(next => {
+    resting = next;
+  });
 
   /** Fetched with the first note, when the connection has just brought it. If it doesn't come, the next note asks again. */
   function load() {
@@ -142,13 +138,15 @@
     retry();
   }
   function onready(sound?: boolean) {
-    // The kit always says whether its game takes sound, and keeps what the game reports until it is answered. A ready
-    // without `sound` comes from a game made without the kit: it takes sound, and hears of it once it isn't as the game began.
     ready ||= sound ?? true;
     kit ||= sound !== undefined;
-    if (muted || sound !== undefined) frame?.send({ type: "ruken:mute", muted });
-    if (known && sound !== undefined) frame?.send({ type: "ruken:owned", codes: owned });
-    if (now === "paused") frame?.send({ type: "ruken:pause" });
+    for (const told of toldWhenReady({
+      isKit: sound !== undefined,
+      muted,
+      owned: known ? owned : null,
+      isPaused: now === "paused",
+    }))
+      frame?.send(told);
   }
   function mute() {
     muted = !muted;
@@ -197,17 +195,15 @@
     )
       return;
     buying = { code, opened: true };
-    openedAt = performance.now();
     pause();
     frame?.send({ type: "ruken:buy-card", open: true });
-    hold();
+    rest.open();
   }
   /** The card has gone: closed, or paid. A card the game opened gives way to the game, and so does one that was paid. */
   async function endBuy(bought?: OwnedExtra) {
     const { code, opened } = buying ?? {};
     buying = undefined;
-    resting = false;
-    early = [];
+    rest.end();
     asks.quiet();
     if (opened) frame?.send({ type: "ruken:buy-card", open: false });
     if (bought) own([bought], true);
@@ -217,55 +213,18 @@
     // A payment whose answer was lost may turn out to be paid, and then it wasn't a no.
     if (opened && !owned.includes(code!)) asks.closed();
   }
-  /** A game can put the card where someone is pressing or steering already. So nothing on it can be pressed until a second has
-   * passed in which no finger, key or gamepad did anything. */
-  function hold() {
-    resting = true;
-    clearTimeout(rest);
-    rest = setTimeout(() => {
-      resting = false;
-    }, REST_MS);
-  }
-  // What someone does in that second goes on as ever, and starts it again. A held key or direction repeats, and a gamepad's moves
-  // come as arrow keys. Escape closes the card, so it doesn't count.
+  // What someone does while presses rest starts that second again.
   $effect(() => {
     if (!resting) return;
     const events = new AbortController();
-    const steer = (event: Event) => {
-      if (
-        event instanceof KeyboardEvent
-          ? event.key === "Escape"
-          : event instanceof PointerEvent && !event.buttons && performance.now() - openedAt > MOVES_MS
-      )
-        return;
-      hold();
-    };
     for (const type of ["keydown", "pointerdown", "pointermove", "touchmove"])
-      window.addEventListener(type, steer, { capture: true, passive: true, signal: events.signal });
+      window.addEventListener(type, rest.steer, { capture: true, passive: true, signal: events.signal });
     return () => events.abort();
   });
-  function down({ pointerId }: PointerEvent) {
-    early = early.filter(finger => finger.pointerId !== pointerId);
-    if (resting) early.push({ pointerId });
-  }
-  /** A finger on a switched-off button makes no click, and neither does one that slid off. So what it waited for ends by itself, or the
-   * next press with no finger would be taken for that one. */
-  function up({ pointerId }: PointerEvent) {
-    const finger = early.find(one => one.pointerId === pointerId);
-    if (!finger) return;
-    finger.lifted = true;
-    setTimeout(() => {
-      early = early.filter(one => one !== finger);
-    }, CLICK_MS);
-  }
   function press(event: MouseEvent) {
-    // A key's click and a gamepad's come with no pointer, and `detail` 0.
-    if (!resting && !(early.length && event.detail)) return;
+    if (rest.counts(event.detail)) return;
     event.preventDefault();
     event.stopImmediatePropagation();
-    // A finger that was lifted has pressed. A screen reader's click can come with a `detail` and no finger before it.
-    early = early.filter(finger => !finger.lifted);
-    if (resting) hold();
   }
   /** What had the focus last in a card. */
   let used: HTMLElement | undefined;
@@ -313,7 +272,7 @@
       full = !!document.fullscreenElement;
       // A paused game that fills the screen would lie over the card, and a press on it would go through to the card.
       if (now !== "paused" || !document.fullscreenElement?.matches("iframe")) return;
-      hold();
+      rest.hold();
       void document.exitFullscreen().catch(() => {});
     };
     canFull = sample ? !sample.noControls : !!document.fullscreenEnabled;
@@ -321,9 +280,7 @@
     offline = sample?.offline ?? !navigator.onLine;
     moving = !sample && playFrom !== "grown" && !matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (moving && playFrom && playFrom !== "grown") {
-      const { left, top, width, height } = playFrom;
-      if (width && height)
-        from = `translate(${left}px, ${top}px) scale(${width / innerWidth}, ${height / innerHeight})`;
+      from = grownFrom(playFrom, { width: innerWidth, height: innerHeight });
     }
     const events = new AbortController();
     const options = { signal: events.signal };
@@ -370,9 +327,9 @@
 
 <svelte:window
   onclickcapture={press}
-  onpointerdowncapture={down}
-  onpointerupcapture={up}
-  onpointercancelcapture={up}
+  onpointerdowncapture={event => rest.down(event.pointerId)}
+  onpointerupcapture={event => rest.up(event.pointerId)}
+  onpointercancelcapture={event => rest.up(event.pointerId)}
   onblur={reclaim}
   onfocusin={reclaim}
 />

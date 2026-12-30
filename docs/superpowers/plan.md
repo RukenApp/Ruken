@@ -256,9 +256,9 @@ The ticks cover code on the joined branch. All production gates remain shut. Pay
   - [x] One guard for where a request came from, who is signed in and what may be cached (`src/lib/server/from-here.ts`). A rule fails when an address that changes something doesn't stand behind it
   - [x] One helper for what screens send (`src/lib/send.ts`), its time limit (`timedFetch` and `fetchWithin` in `src/lib/machines/budget.ts`) and what a staff press came to (`src/features/staff/answer.ts`)
   - [x] The biggest repositories (accounts, games, looks, profiles) are `store/` folders, which `repository.ts` passes on. No file in them is over 430 lines, and only the repository imports them
-  - [ ] The longest functions become one handler for each kind of action, money last
-  - [ ] Sign-up, the feed and the play page keep only what they draw
-  - [ ] No files that load each other in a circle
+  - [x] The longest functions are one part for each kind of thing they did. ESLint refuses a function with more than 30 paths (`complexity` in `eslint.config.js`)
+  - [x] The rules of sign-up, the feed's buttons and keys, and the play page are plain code with their own tests (`getting-in.ts`, `presses.ts`, `rest.ts`, `told.ts`)
+  - [x] No files that load each other in a circle, and a rule that refuses one. Every frame has a sandbox, the Twitch player's too
 
 **Slice 11.6: Ruken in seven more languages** (owner, 2026-12-27 21:17 UTC; before public launch. It was in section 6 until then)
 
