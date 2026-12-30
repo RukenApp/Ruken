@@ -188,6 +188,8 @@ it("pulls held files on the question and again on send, without blocking flagged
   expect((await current()).pullProblem).toContain("index.html");
   expect((await post(answer, { ...input, repoFullName: outsideRepo })).status).toBe(200);
   const { pendingPullId: first, pendingSince } = await current(), pulls = await database.prisma.gamePull.count(), stored = root.files.keys();
+  // There is a newer commit when it is sent. The one that is here already isn't copied again.
+  const newer = spyOn(githubAdapter, "githubOf").mockResolvedValue({ ...fakeGitHub(), commitOf: async () => ({ sha: "c".repeat(40), title: "New", at: "2026-12-02T17:00:00Z" }) });
   // Staff close new games while the files are on their way: nothing is sent, and what was fetched goes.
   const put = root.files.put.bind(root.files), slow = spyOn(root.files, "put").mockImplementation(async (...file) => {
     const off = { off: true, why: "Too much at once", byId: userId, at: new Date() };
@@ -204,6 +206,9 @@ it("pulls held files on the question and again on send, without blocking flagged
   await database.prisma.staffSwitch.update({ where: { name: "new_games" }, data: { off: false } });
   expect((await post(send, {})).status).toBe(204);
   const after = await current();
+  expect((await post(send, {})).status).toBe(204);
+  expect((await current()).pendingPullId).toBe(after.pendingPullId);
+  newer.mockRestore();
   expect(after.pendingPullId).not.toBe(first);
   expect(after.pendingSince).toBeInstanceOf(Date);
   expect(after.livePullId).toBe(game.pullId);

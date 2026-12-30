@@ -274,7 +274,26 @@ it("sends an Owner's .zip with someone else's change only from where an Owner se
   // With nobody else's work there, an Owner's new version goes as any maker's does.
   await bring("<p>Newer");
   await sendVersion({ root } as App.Locals, await ofGame(mias()), { title: "Wind", body: "It blows." });
+  const wind = await row();
+  expect(await sendVersion({ root } as App.Locals, await ofGame(mias()))).toBe(true);
+  expect(await row()).toEqual(wind);
+  // The files that wait keep an answer that players don't have yet.
+  await db.game.update({ where: { id }, data: { about: null, heldAnswers: { about: "It blows." } } });
+  await expect(mias().takeBackHeld(slug, fern, "about")).rejects.toMatchObject({ status: 400, question: "about" });
+  const rated = wind.contentAnswers!;
+  await db.game.update({ where: { id }, data: { about: wind.about, contentAnswers: Prisma.DbNull, heldAgeRating: wind.ageRating, heldAnswers: { age_rating: { contentAnswers: rated, contentNote: "" } } } });
+  await expect(mias().declareRating(slug, fern, wind.ageRating!)).rejects.toMatchObject({ status: 400, question: "whats-in" });
+  await db.game.update({ where: { id }, data: { contentAnswers: rated, heldAgeRating: null, heldAnswers: wind.heldAnswers ?? Prisma.DbNull } });
   expect((await mias().versions(slug, fern))[0]).toMatchObject({ state: "waiting", name: "Wind" });
+  await accept();
+  // One changed answer goes with the files players have, and pressing again sends nothing twice.
+  await expect(sendVersion({ root } as App.Locals, await ofGame(mias()))).rejects.toMatchObject({ status: 400 });
+  await save(mias(), "about", { about: "Mia wrote of the rain." });
+  expect(await sendVersion({ root } as App.Locals, await ofGame(mias()))).toBe(false);
+  const rain = await row();
+  expect(rain).toMatchObject({ pendingSince: expect.any(Date), pendingPullId: rain.livePullId });
+  expect(await sendVersion({ root } as App.Locals, await ofGame(mias()))).toBe(false);
+  expect(await row()).toEqual(rain);
   await accept();
 }));
 

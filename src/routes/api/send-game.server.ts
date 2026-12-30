@@ -1,5 +1,5 @@
 import { gameFilesOf } from "../../features/gamefiles/gamefiles.ts";
-import { askedOf, GameError, recordClips, type gamesBy, type MakerGame } from "../../features/games/games.ts";
+import { askedOf, GameError, mustBeWhole, ownGameOr404, recordClips, type gamesBy, type MakerGame } from "../../features/games/games.ts";
 import { asked as theirs } from "../../lib/words/asked.ts";
 import { pickChangesWords } from "../../lib/words/changes/index.ts";
 import { newGamesOpen } from "./new-games.server.ts";
@@ -33,6 +33,10 @@ export async function sendGame(root: App.Locals["root"], games: ReturnType<typeo
   if (!(game.heldAnswers?.files ?? game).repoFullName)
     return game.state === "live" ? games.sendLiveChanges(slug, userId, files, seen) : games.sendForReview(slug, userId, files, seen);
   if (files) await recordClips(files, game.id);
+  if (game.state === "live") {
+    if (await gameFilesOf(root).sendSame(game, newGamesOpen, () => games.sendLiveChanges(slug, userId, files, seen))) return;
+    mustBeWhole(await ownGameOr404(games, slug, userId));
+  }
   await gameFilesOf(root).pull(game, newGamesOpen, true);
 }
 

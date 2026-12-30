@@ -42,6 +42,7 @@ export function gameFilesRepository(db = prisma(), stillOpen?: StillOpen): GameF
       if (!row?.scan) return null;
       return { fileCount: row.fileCount, totalBytes: Number(row.totalBytes), unlistedHosts: row.scan.unlistedHosts };
     },
+    copied: id => db.gamePull.findUnique({ where: { id }, select: { commitSha: true, connectHosts: true, scan: { select: { pullId: true } } } }),
     async scanned(id) {
       const row = await db.gamePull.findUnique({ where: { id }, select: { commitSha: true, title: true, fileCount: true, totalBytes: true, connectHosts: true,
         scan: { select: { outsideHosts: true, flags: true } } } });

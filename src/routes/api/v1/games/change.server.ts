@@ -1,6 +1,6 @@
 import { gameFilesOf } from "../../../../features/gamefiles/gamefiles.ts";
 import {
-  filesFrom, GameError, ownGameOr404, setShowsPlayerCount, slugOf, type MakerGame,
+  filesFrom, GameError, mustBeWhole, ownGameOr404, setShowsPlayerCount, slugOf, type MakerGame,
 } from "../../../../features/games/games.ts";
 import { pickMakerWords } from "../../../../lib/words/maker/index.ts";
 import { newGamesOpen } from "../../new-games.server.ts";
@@ -28,6 +28,7 @@ export async function changeFiles({ event, game, userId, service }: GameCall, fi
       return gameProblem(new GameError(words.gameFiles.notVisible), { field: "repo" });
     // New files for a game that waits go to a person as they are.
     if (game.pendingSince) await newGamesOpen();
+    if (game.state === "live" && game.pendingSince) mustBeWhole({ ...game, madeWith: input.madeWith });
     await service.answers(game.slug, userId, { question: "files", ...input });
     await github.pull(await ownGameOr404(service, game.slug, userId), newGamesOpen);
   } catch (error) {

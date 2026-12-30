@@ -10,6 +10,6 @@ export const POST: RequestHandler = async ({ request, url, locals, params }) => 
   if (!locals.viewer) return new Response(null, { status: 401, headers: noStore });
   return makerChange(params.game, locals, async game => {
     if (game.state !== "live") throw new GameError(pickMakerWords(asked()).questions.live);
-    return sendVersion(locals, game, (await bodyOf(request)).post);
+    await sendVersion(locals, game, (await bodyOf(request)).post);
   });
 };
