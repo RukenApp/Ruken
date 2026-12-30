@@ -15,9 +15,9 @@
   }
   [data-sound-cue="on"] {
     box-shadow: var(--sound-still);
-    animation: soundpulse var(--move-sound) ease-out infinite;
+    animation: var(--move-sound);
   }
-  @keyframes soundpulse {
+  @keyframes -global-rk-sound {
     from {
       box-shadow: var(--sound-start);
     }

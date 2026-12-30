@@ -255,7 +255,7 @@
   --sound-start: var(--sound-ring), 0 0 0 4px rgb(255 255 255 / 0.45);
   --sound-end: var(--sound-ring), 0 0 0 12px rgb(255 255 255 / 0);
   --sound-still: var(--sound-ring), 0 0 0 7px rgb(255 255 255 / 0.25);
-  --move-sound: 1.4s;
+  --move-sound: rk-sound 1.4s ease-out infinite;
   --move-spin: 900ms;
   --move-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   /* Goes a little past the end and comes back. */
@@ -283,7 +283,7 @@
     --move-page: 0ms;
     --move-spring: 0ms;
     --move-wait: 0ms;
-    --move-sound: 0ms;
+    --move-sound: none;
     --press-scale: 1;
     --press-fade: 1;
     --press-icon: 1;
@@ -303,7 +303,7 @@
   --move-page: 0ms;
   --move-spring: 0ms;
   --move-wait: 0ms;
-  --move-sound: 0ms;
+  --move-sound: none;
   --press-scale: 1;
   --press-fade: 1;
   --press-icon: 1;
