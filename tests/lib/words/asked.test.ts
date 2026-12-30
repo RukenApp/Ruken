@@ -1,4 +1,5 @@
 import { afterAll, expect, it } from "bun:test";
+import ts from "typescript";
 import { readFileSync } from "node:fs";
 import { GameError } from "../../../src/features/games/fields.ts";
 import { ownGameOr404 } from "../../../src/features/games/own-game.ts";
@@ -102,20 +103,26 @@ it("has no answer fixed to English outside the rooms that are in English", () =>
   expect(languageOf("zz.ts")?.language).toBe("zz");
 });
 
-/** The lines that take a word out as a file loads: on a line of its own, or in a list or an object at the top of the file. */
+/** What takes a word out as a file loads: anything outside a function that reads the words, or picks them for whoever asks. */
 function taken(source: string) {
-  const names = [...source.matchAll(/(\w+) = inAsked\(/g)].map(([, name]) => name),
-    use = new RegExp(`(?<![.\\w])(?:${names.join("|")})\\.\\w`);
-  const whole = new RegExp(`= (?:${names.join("|")});|(?<![.\\w])\\w+\\((?:[^()]*, )?(?:${names.join("|")})[,)]`);
-  const early = (line: string) =>
-    (names.length > 0 && (use.test(line.split("=>")[0]!) || whole.test(line.split("=>")[0]!))) ||
-    /pick\w*Words\(asked\(\)\)/.test(line.split("=>")[0]!);
-  const top = [...source.matchAll(/^(?:export )?(?:const|let) .*$/gm)].map(([line]) => line);
-  const inside = [...source.matchAll(/^(?:export )?(?:const|let) [^\n]*[[{(]\n([^]*?)^[\]})]/gm)]
-    .filter(([all]) => !all.split("\n")[0]!.includes("=>"))
-    .flatMap(([, body]) => body!.split("\n"));
-  return names.length || source.includes("asked()") ? [...top, ...inside].filter(early) : [];
+  const file = ts.createSourceFile("a.ts", source, ts.ScriptTarget.Latest, true),
+    values = file.statements
+      .filter(ts.isVariableStatement)
+      .flatMap(({ declarationList }) => [...declarationList.declarations]),
+    isCall = (node: ts.Node | undefined, name: RegExp): node is ts.CallExpression =>
+      !!node && ts.isCallExpression(node) && name.test(node.expression.getText()),
+    names = new Set(values.filter(one => isCall(one.initializer, /^inAsked$/)).map(one => one.name.getText()));
+  const early = (node: ts.Node): boolean => {
+    if (ts.isFunctionLike(node)) return false;
+    if (isCall(node, /^pick\w*Words$/) && isCall(node.arguments[0], /^asked$/)) return true;
+    if (ts.isPropertyAccessExpression(node)) return early(node.expression);
+    if (ts.isPropertyAssignment(node)) return early(node.initializer);
+    return (ts.isIdentifier(node) && names.has(node.text)) || !!ts.forEachChild(node, early);
+  };
+  return values.filter(one => one.initializer && early(one.initializer)).map(one => one.getText());
 }
+/** Words that are taken apart where they are made, which reads them at once. */
+const TAKEN_APART = /\{[^{}]*\}\s*=\s*inAsked\(/;
 
 it("takes no word out before anyone asks, which would keep it in English for everybody", () => {
   const w = "const w = inAsked(pick);\n";
@@ -126,14 +133,24 @@ it("takes no word out before anyone asks, which would keep it in English for eve
     "const a = use(w);",
     "export const A = {\n  a: w.b,\n};",
     "const w2 = pickMakerWords(asked());",
+    // The same, as Prettier lays out long ones.
+    "const other = 1,\n  a = w.b;",
+    "const a =\n  w.b;",
+    "const A = [\n  {\n    a: w.b,\n  },\n];",
+    "const a = use(\n  1,\n  w,\n);",
   ])
     expect(taken(w + bad), bad).toHaveLength(1);
   for (const good of [
     "const a = () => w.b;",
     "const A = {\n  a: () => w.b,\n};",
     "function a() {\n  const b = w.c;\n}",
+    "const other = 1,\n  a = () =>\n    w.b;",
+    "const a = b.w;",
+    "const A = { w: 1 };",
   ])
     expect(taken(w + good), good).toEqual([]);
+  expect("const { a, b } = inAsked(pick);").toMatch(TAKEN_APART);
+  expect("const {\n  a,\n  b,\n} = inAsked(pick);").toMatch(TAKEN_APART);
   for (const path of files("src", /\.ts$/)) {
     const source = readFileSync(path, "utf8");
     // Only the names of the parts, which are the same in every language.
@@ -141,6 +158,6 @@ it("takes no word out before anyone asks, which would keep it in English for eve
       taken(source).filter(line => !line.includes("= Object.keys(words.parts)")),
       path,
     ).toEqual([]);
-    expect(source, path).not.toMatch(/\{[^{}\n]*\} = inAsked\(/);
+    expect(source, path).not.toMatch(TAKEN_APART);
   }
 });

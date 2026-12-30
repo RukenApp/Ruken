@@ -15,6 +15,14 @@ docs/
 storybook-static/
 test-results/
 playwright-report/
+apps/desktop/src-tauri/target/
+apps/desktop/src-tauri/gen/
+apps/desktop/ui/letters.css
+apps/desktop/ui/words.js
+apps/phone/www/
+apps/phone/android/
+apps/phone/ios/
+src/lib/ui/art/gamepad.ts
 
 # Byte for byte from V1 (tests/v1-copies.test.ts), and the contract the private Worker is checked against
 packages/ruken/bin.js

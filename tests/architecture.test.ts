@@ -707,6 +707,11 @@ it("only repositories, and the team's store for receipted, import receipted or r
 });
 
 it("only actions and accounts write User.feedPersonal and User.feedResetAt", () => {
+  const writesUser = (call: string) => /\.\s*user\s*\.\s*(?:update|create|upsert)/.test(call);
+  // The second is how Prettier lays out a call that goes on.
+  for (const call of ["tx.user.update", "tx.user\n  .update", "prisma()\n  .user.upsert"])
+    expect(writesUser(call), call).toBe(true);
+  expect(writesUser("tx.userNote.update")).toBe(false);
   for (const path of files("src")) {
     if (/^src\/features\/(actions|accounts)\/repository\.ts$/.test(path)) continue;
     const source = readFileSync(path, "utf8");
@@ -714,7 +719,7 @@ it("only actions and accounts write User.feedPersonal and User.feedResetAt", () 
     expect(source, path).not.toMatch(/(?:UPDATE|INSERT INTO)\s+"User"[^;`]*"(?:feedPersonal|feedResetAt)"/i);
     const file = ts.createSourceFile(path, source, ts.ScriptTarget.Latest);
     function check(node: ts.Node) {
-      if (ts.isCallExpression(node) && /\.user\.(?:update|create|upsert)/.test(node.expression.getText(file))) {
+      if (ts.isCallExpression(node) && writesUser(node.expression.getText(file))) {
         for (const arg of node.arguments)
           if (ts.isObjectLiteralExpression(arg))
             for (const field of arg.properties)
@@ -1024,20 +1029,32 @@ it("stores a picture a person sends only from the places that clean it", () => {
 
 it("every route that saves what people post writes down its look, and has it looked at", () => {
   const SAVES = /^(?:saveReview|answerReview|startTalk|editTalk|reply|editReply)$/;
-  const saves: { path: string; store: string; looked: boolean }[] = [];
-  for (const path of files("src/routes")) {
+  /** Each call in a file that saves words, by whatever name its module goes. */
+  const savesIn = (file: ts.Node) => {
+    const saves: { store: string; looked: boolean }[] = [];
     const visit = (node: ts.Node, looked: boolean) => {
-      const named = ts.isCallExpression(node) ? node.expression.getText() : "";
+      const callee = ts.isCallExpression(node) ? node.expression : undefined,
+        named = callee && ts.isPropertyAccessExpression(callee) ? callee.name.text : (callee?.getText() ?? "");
       if (ts.isCallExpression(node) && SAVES.test(named)) {
-        const store = node.arguments[0]?.getText() ?? "";
-        // Taking a review away saves no words.
-        if (/^(?:review|talk)Repository\(/.test(store) && node.arguments.at(-1)?.kind !== ts.SyntaxKind.NullKeyword)
-          saves.push({ path, store, looked });
+        const store = node.arguments[0]?.getText() ?? "",
+          // Taking a review away saves no words.
+          takesAway = named === "saveReview" && node.arguments.at(-1)?.kind === ts.SyntaxKind.NullKeyword;
+        if (/^(?:\w+\s*\.\s*)?(?:review|talk)Repository\(/.test(store) && !takesAway) saves.push({ store, looked });
       }
       ts.forEachChild(node, child => visit(child, looked || named === "andLook"));
     };
-    visit(parse(path), false);
-  }
+    visit(file, false);
+    return saves;
+  };
+  const inSample = (source: string) =>
+    savesIn(ts.createSourceFile("a.ts", source, ts.ScriptTarget.Latest, true)).map(({ looked }) => looked);
+  expect(inSample("talks.startTalk(talkRepository(), body);")).toEqual([false]);
+  expect(inSample("talks.startTalk(talks.talkRepository(), body);")).toEqual([false]);
+  expect(inSample("andLook(root, me, reply(\n  talkRepository(), body));")).toEqual([true]);
+  expect(inSample("saveReview(reviewRepository(), id, null);")).toEqual([]);
+  expect(inSample("editReply(talkRepository(), id, null);")).toEqual([false]);
+
+  const saves = files("src/routes").flatMap(path => savesIn(parse(path)).map(save => ({ path, ...save })));
   expect(saves).toHaveLength(8);
   for (const { path, store, looked } of saves) {
     expect(store, path).toMatch(/^\w+Repository\((?:undefined, ){1,2}(?:event\.locals\.|locals\.)?root\.looker\)$/);
