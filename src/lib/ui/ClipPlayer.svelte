@@ -240,6 +240,7 @@
   }
   .backdrop,
   .still,
+  .clip > :global(canvas),
   video {
     position: absolute;
     inset: 0;
@@ -248,6 +249,7 @@
     height: 100%;
     object-fit: cover;
   }
+  .contained > :global(canvas),
   .contained video {
     object-fit: contain;
   }

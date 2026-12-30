@@ -374,8 +374,10 @@
     border-radius: var(--grab-height);
     background: var(--grab);
   }
+  /* No shadow: on an iPhone it moves the blur away (tokens.css). */
   .glass {
     background: var(--glass-heavy);
+    box-shadow: none;
   }
   .top {
     display: flex;

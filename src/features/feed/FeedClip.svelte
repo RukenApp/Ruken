@@ -8,6 +8,7 @@
   import type { FeedClip, ClipSource } from "./service.ts";
   import { pickSize, clipRate, nextSmallerSize } from "../../lib/files/pick-size.ts";
   import { qualityInput } from "../../lib/files/video-quality.ts";
+  import { dropFrame, heldFrame, type Held } from "../../lib/ui/held-clips.ts";
   import { sound } from "./sound.ts";
   let {
     item,
@@ -36,6 +37,30 @@
   $effect(() => {
     if (active) failure(broken);
   });
+  // Someone who comes back finds the frame they left on, and the clip goes on from there.
+  let video = $state<HTMLVideoElement>();
+  let held = $state.raw<Held>();
+  $effect(() => {
+    if (!active || !video) return;
+    const clip = video,
+      frame = heldFrame(source?.poster);
+    if (!frame) return;
+    held = frame;
+    clip.after(frame.picture);
+    const goOn = () => (clip.currentTime = frame.at);
+    if (clip.readyState) goOn();
+    else clip.addEventListener("loadedmetadata", goOn, { once: true });
+    return () => {
+      clip.removeEventListener("loadedmetadata", goOn);
+      uncover();
+    };
+  });
+  function uncover() {
+    if (!held) return;
+    held.picture.remove();
+    dropFrame(held);
+    held = undefined;
+  }
   let saveData = $state(false);
   const sizes = $derived(source?.files.map(file => file.size) ?? []);
   onMount(() => {
@@ -80,7 +105,11 @@
           if (active) sound.keepSound(!muted);
         }
       }
+      bind:video
       onstate={state => {
+        // A clip says it plays a moment before its first frame is there.
+        if (state === "playing" && video?.requestVideoFrameCallback) video.requestVideoFrameCallback(uncover);
+        else if (state === "playing" || state === "failed" || state === "paused" || state === "ended") uncover();
         if (active && state === "playing") playing();
         broken = state === "failed";
       }}
