@@ -1,6 +1,6 @@
 # The private beta: turn it on, let people in, turn it off
 
-While it is on, a new account needs the Owner's invite. Without one, someone still signs up and waits until the Owner lets them in. Everyone who has an account already keeps it, and anyone can look around.
+While it is on, a new account needs the Owner's invite. Without one, someone still signs up and waits until the Owner lets them in. Everyone who has an account already keeps it, and anyone can look around. The owner said to open it on 2026-12-30, so it is on.
 
 **Before you start.** The Owner makes invites and lets people in at `/staff/owner`, so the Owner's staff sign-in has to work first: [Owner's first sign-in](owner-first-sign-in.md).
 
