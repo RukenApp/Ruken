@@ -253,6 +253,16 @@
   .clip > :global(canvas) {
     pointer-events: none;
   }
+  /* The picture is what a clip shows while it's fetched again, so a spinner over it waits a little. */
+  .clip:has(> :global(canvas)) > .round {
+    animation: held-still var(--held-still) step-end;
+  }
+  @keyframes held-still {
+    from,
+    to {
+      visibility: hidden;
+    }
+  }
   .contained > :global(canvas),
   .contained video {
     object-fit: contain;

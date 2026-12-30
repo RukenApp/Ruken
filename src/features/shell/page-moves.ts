@@ -20,14 +20,14 @@ export function movePages() {
     // Each waits behind the one before, also for its clips: Kit draws both, and the later one must be drawn last.
     const before = Promise.all([started, held]).then(() => {});
     if (hasOwnMove(leaves, comes) || !document.startViewTransition || !moves()) return (started = before);
-    document.documentElement.dataset.going = navigation.type === "popstate" && navigation.delta < 0 ? "back" : "on";
-    // Settings is a card over an empty page, which may open only once its screen is in.
-    document.documentElement.toggleAttribute(
-      "data-cards",
-      [from, to].some(({ url }) => url.pathname.startsWith("/settings")),
-    );
     const move = () =>
       new Promise<void>(go => {
+        document.documentElement.dataset.going = navigation.type === "popstate" && navigation.delta < 0 ? "back" : "on";
+        // Settings is a card over an empty page, which may open only once its screen is in.
+        document.documentElement.toggleAttribute(
+          "data-cards",
+          [from, to].some(({ url }) => url.pathname.startsWith("/settings")),
+        );
         const pages = document.startViewTransition(() => {
           go();
           return complete;

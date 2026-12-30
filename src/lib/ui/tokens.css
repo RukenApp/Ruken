@@ -272,6 +272,8 @@
   --rise-from: 8px;
   --page-from: 14px;
   --toast-stay: 4000ms;
+  /* How long a held picture stands in for the clip before a spinner says that it's still coming. */
+  --held-still: 1s;
 }
 
 /* Off for someone whose device asks for less motion, unless they switched it on in Settings, and for anyone who switched

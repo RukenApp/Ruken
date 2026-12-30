@@ -22,7 +22,6 @@ const drawn = () =>
 /** Puts the picture over each clip on screen, until `gone`. Nothing when there is no clip. */
 export function holdClips(gone: Promise<unknown>): Promise<void> | undefined {
   const pictures: HTMLCanvasElement[] = [];
-  last = undefined;
   for (const clip of document.querySelectorAll<HTMLVideoElement>(".clip > video")) {
     const { top, bottom, width } = clip.getBoundingClientRect();
     if (clip.readyState < HTMLMediaElement.HAVE_CURRENT_DATA || !width || bottom <= 0 || top >= innerHeight) continue;
