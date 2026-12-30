@@ -13,5 +13,6 @@
     inset: 0;
     z-index: var(--layer-dim);
     background: var(--dim);
+    animation: rk-appear var(--move-card);
   }
 </style>

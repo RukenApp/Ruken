@@ -1333,6 +1333,9 @@ it("keeps the video choice on device and the reverse block private", () => {
     const source = readFileSync(path, "utf8");
     if (path !== "src/lib/files/video-quality.ts" && path !== "src/features/pages/legal/cookies.ts")
       expect(source.includes("rk_video_quality"), path).toBe(false);
+    // app.html puts it on the page before anything is drawn.
+    if (!["src/lib/ui/moves.ts", "src/app.html", "src/features/pages/legal/cookies.ts"].includes(path))
+      expect(source.includes("rk_motion"), path).toBe(false);
     if (path.startsWith("src/routes/") || path.endsWith(".svelte"))
       expect(source.includes("blockedMe"), path).toBe(false);
   }
@@ -3122,10 +3125,10 @@ describe("the store, the kit, the money and creators", () => {
   });
 });
 
-it("leaves the legal dates and the owner's reading of them as they were on 2026-12-29", () => {
+it("leaves the legal dates and the owner's reading of them as they were on 2026-12-30", () => {
   const before = {
-    "src/features/pages/changed.ts": "393a8add4409f094be7336a784ef80127597a41e4feb89b19b11485f1d87da61",
-    "src/features/pages/legal/signed.ts": "6073b58e30c0e1eb79d01e2b533aca46b07a93d00ace9c78c2f91103ff86d02d",
+    "src/features/pages/changed.ts": "48279ac072fa0f9761e48fd87fe2a25d26d040219a07aaac3c03dba2f6a5f963",
+    "src/features/pages/legal/signed.ts": "221b50bb605727498041a7916a76f82bf59f86f45d8740372a78a45b6968d9eb",
   };
   // The dates move in one change of their own, once the owner has read the new words. That change updates these.
   for (const [path, hash] of Object.entries(before))

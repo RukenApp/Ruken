@@ -363,6 +363,7 @@
   }
   .card::backdrop {
     background: var(--dim);
+    animation: rk-appear var(--move-card);
   }
   .card::before {
     content: "";
@@ -425,6 +426,7 @@
     border-radius: var(--radius-round);
     background: var(--felt-raised);
     color: var(--pay-light);
+    animation: rk-pop var(--move-spring) var(--move-spring-ease);
   }
   .big :global(.icon) {
     width: var(--done-icon);
@@ -578,11 +580,6 @@
       bottom: calc(var(--keyboard-up) + var(--space-2));
       transform: translateX(-50%);
       max-height: calc(100dvh - var(--keyboard-up) - var(--space-3) - var(--window-top));
-    }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .card {
-      animation-duration: 0s;
     }
   }
   @keyframes rise {

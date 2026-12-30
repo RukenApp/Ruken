@@ -55,7 +55,6 @@
     border-radius: var(--radius-round);
     color: var(--chalk);
     cursor: pointer;
-    transition: transform var(--move-press) var(--move-ease);
   }
   .round:not(.rk-glass) {
     background: var(--felt-raised);

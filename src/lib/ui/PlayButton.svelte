@@ -59,7 +59,6 @@
     color: var(--chalk);
     font: var(--weight-strong) var(--play-text) / 1 var(--font-text);
     cursor: pointer;
-    transition: transform var(--move-press) var(--move-ease);
   }
   .play:where(:not(:lang(en))) {
     overflow-wrap: break-word;

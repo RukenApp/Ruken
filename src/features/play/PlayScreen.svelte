@@ -3,6 +3,7 @@
   import { getContext, onMount, tick, untrack } from "svelte";
   import { PAD_MENU } from "../../lib/pad/pad-focus.ts";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
+  import { moves } from "../../lib/ui/moves.ts";
   import { createAsks } from "./asks.ts";
   import { runsUnreal } from "./frame.ts";
   import { beatResult, createBeatReporter } from "./attention.ts";
@@ -278,7 +279,7 @@
     canFull = sample ? !sample.noControls : !!document.fullscreenEnabled;
     full = sample?.full ?? !!document.fullscreenElement;
     offline = sample?.offline ?? !navigator.onLine;
-    moving = !sample && playFrom !== "grown" && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+    moving = !sample && playFrom !== "grown" && moves();
     if (moving && playFrom && playFrom !== "grown") {
       from = grownFrom(playFrom, { width: innerWidth, height: innerHeight });
     }

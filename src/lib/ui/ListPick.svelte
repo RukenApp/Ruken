@@ -230,6 +230,7 @@
     background: var(--felt-raised);
     color: var(--chalk);
     box-shadow: var(--card-shadow);
+    animation: rk-appear var(--move-quick);
   }
   /* Two rules: a browser that doesn't know the first drops it whole. The second is all `:global`, or Svelte takes it out: here the list
      never lies in that layer, only `showOnTop` puts it there. */

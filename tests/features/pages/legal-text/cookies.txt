@@ -1,5 +1,5 @@
 Cookies
-Changed on December 22, 2026
+Changed on December 30, 2026
 The short version
 Some cookies keep you signed in. Those always stay on.
 Others help us see what breaks and what people like. You pick.
@@ -20,6 +20,8 @@ rk_lang
 Remembers the language you picked. One year.
 rk_video_quality
 Video quality. We keep your choice on this device so clips play the way you picked. Until you clear it.
+rk_motion
+Animations. We keep your choice on this device so screens move, or hold still, the way you picked. Until you clear it.
 rk_session
 Keeps you signed in. Up to 30 days after you last used Ruken, or until you sign out.
 rk_signup_browser

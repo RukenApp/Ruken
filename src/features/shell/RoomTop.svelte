@@ -76,15 +76,13 @@
   }
   /* Where the browser can't follow the page's scroll, or the person wants no movement, the row keeps its colour. */
   @supports (animation-timeline: scroll()) {
-    @media (prefers-reduced-motion: no-preference) {
-      .top.clear {
-        animation: fill linear both;
-        animation-timeline: scroll();
-        animation-range: 0 var(--space-6);
-      }
+    .top.clear {
+      animation: var(--move-fill);
+      animation-timeline: scroll();
+      animation-range: 0 var(--space-6);
     }
   }
-  @keyframes fill {
+  @keyframes -global-rk-fill {
     from {
       background-color: transparent;
     }

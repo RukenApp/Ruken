@@ -1,5 +1,6 @@
 import type { Preview } from "@storybook/sveltekit";
 import "../src/lib/ui/tokens.css";
+import "../src/lib/ui/moves.css";
 import "../src/lib/ui/letters.css";
 import { startPad } from "../src/lib/pad/pad-focus.ts";
 import { watchInputWay } from "../src/lib/pad/input-way.ts";

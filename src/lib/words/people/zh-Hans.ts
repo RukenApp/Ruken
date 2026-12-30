@@ -114,6 +114,7 @@ export const words = {
     hint: "适用于推荐和游戏页面里的片段。游戏的画质由游戏自己决定。",
     device: "仅限这台设备",
   },
+  moves: { title: "动画", line: "页面、按钮和卡片会有轻微的动态效果" },
   page: {
     friends: "只有好友可以看到更多。",
     private: "只有你能看到你的页面",

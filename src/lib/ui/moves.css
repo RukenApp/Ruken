@@ -1,0 +1,90 @@
+/* The small moves every page shares (owner, 2026-12-29 15:58 UTC): pages that follow one another, presses, and what arrives.
+   Reference: Instagram Reels and Xbox Game Pass. How long and how far each goes is named in tokens.css, where Settings and
+   the device switch them all off at once. Everything here has no weight of its own (`:where`), so a block's own rule wins.
+   Nothing changes the size or the place of what is pressed: a finger at its edge must not miss. */
+
+/* A press dims what it is on (but not what holds glass, which would lose its blur), and its picture springs back when it is let go. */
+:where(button, a, summary) {
+  transition:
+    opacity var(--move-press),
+    transform var(--move-press) var(--move-ease),
+    background-color var(--move-quick),
+    color var(--move-quick);
+}
+:where(button:not(:disabled, [aria-disabled="true"]), a[href], summary):where(:active):where(:not(:has(.rk-glass))) {
+  opacity: var(--press-fade);
+}
+:where(button, a, summary) :where(.icon) {
+  transition:
+    scale var(--move-spring) var(--move-spring-ease),
+    rotate var(--move-card) var(--move-ease),
+    translate var(--move-card) var(--move-ease),
+    fill var(--move-quick);
+}
+@media (hover: hover) {
+  :where(button:not(:disabled, [aria-disabled="true"]), a[href]):where(:hover) :where(.icon) {
+    scale: var(--hover-icon);
+  }
+}
+:where(button:not(:disabled, [aria-disabled="true"]), a[href]):where(:active) :where(.icon) {
+  scale: var(--press-icon);
+  transition-duration: var(--move-press);
+}
+
+/* What comes onto a page that is already there: a toast, a wrong field's line, an answer that opens. */
+@keyframes rk-arrive {
+  from {
+    opacity: 0;
+    translate: 0 var(--rise-from);
+  }
+}
+@keyframes rk-appear {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes rk-pop {
+  from {
+    scale: 0.5;
+  }
+}
+:where(details[open] > :not(summary)) {
+  animation: rk-arrive var(--move-toast) var(--move-ease);
+}
+
+/* One page after another (src/features/shell/page-moves.ts): the old one goes, the new one comes in from the side it lies
+   on. The menu stays where it is. A whole new page load does the same where the browser can and
+   the device wants it: the switch can turn that off, but not on. */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+}
+:root[data-going="back"] {
+  --page-side: -1;
+}
+::view-transition-group(*),
+::view-transition-image-pair(*),
+::view-transition-old(*),
+::view-transition-new(*) {
+  animation-duration: var(--move-page);
+}
+::view-transition-old(root) {
+  animation: rk-leave calc(var(--move-page) / 2) ease-in both;
+  mix-blend-mode: normal;
+}
+::view-transition-new(root) {
+  animation: rk-page var(--move-page) var(--move-ease) both;
+  mix-blend-mode: normal;
+}
+@keyframes rk-leave {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes rk-page {
+  from {
+    opacity: 0;
+    translate: calc(var(--page-from) * var(--page-side, 1)) 0;
+  }
+}

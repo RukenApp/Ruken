@@ -78,6 +78,7 @@
         emailsValue={data.emails ? emails.count(onOf(data.emails.on)) : undefined}
         videoLabel={video.title}
         videoValue={video[pickedVideoQuality()]}
+        movesWords={pickPeopleWords(data.languages).moves}
         kept={data.kept}
         lastPay={known ? lastPay : undefined}
       />

@@ -26,6 +26,7 @@
 <script lang="ts">
   import { pickSize, clipRate } from "../../lib/files/pick-size.ts";
   import { qualityInput } from "../../lib/files/video-quality.ts";
+  import { moves } from "../../lib/ui/moves.ts";
   import { page } from "$app/state";
   import { pickReviewWords } from "../../lib/words/reviews/index.ts";
   import { onMount, type Snippet } from "svelte";
@@ -139,7 +140,7 @@
   let box: HTMLDivElement | undefined = $state();
   let clip: HTMLVideoElement | undefined = $state();
   export async function grow() {
-    if (!box || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (!box || !moves()) return;
     const { left, top, width, height } = box.getBoundingClientRect();
     const style = getComputedStyle(box);
     const animation = box.animate(

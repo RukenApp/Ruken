@@ -360,6 +360,10 @@ export const words = {
       purpose: "Video quality. We keep your choice on this device so clips play the way you picked.",
       duration: "Until you clear it.",
     },
+    motion: {
+      purpose: "Animations. We keep your choice on this device so screens move, or hold still, the way you picked.",
+      duration: "Until you clear it.",
+    },
     session: {
       purpose: "Keeps you signed in.",
       duration: `Up to ${sessionDays} days after you last used Ruken, or until you sign out.`,

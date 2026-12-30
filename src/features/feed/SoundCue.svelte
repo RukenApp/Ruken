@@ -15,13 +15,9 @@
   }
   [data-sound-cue="on"] {
     box-shadow: var(--sound-still);
+    animation: var(--move-sound);
   }
-  @media (prefers-reduced-motion: no-preference) {
-    [data-sound-cue="on"] {
-      animation: soundpulse var(--move-sound);
-    }
-  }
-  @keyframes soundpulse {
+  @keyframes -global-rk-sound {
     from {
       box-shadow: var(--sound-start);
     }

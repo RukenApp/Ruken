@@ -81,6 +81,7 @@
     box-shadow: inset 0 0 0 var(--line) var(--toast-edge);
     font: var(--weight-strong) var(--text-md) / var(--line-tight) var(--font-text);
     text-wrap: balance;
+    animation: rk-arrive var(--move-toast) var(--move-ease);
   }
   .top {
     top: var(--toast-top);
