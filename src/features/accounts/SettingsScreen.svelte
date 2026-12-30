@@ -1,6 +1,6 @@
 <!-- Linktree Settings on a solid Xbox Game Pass shell. -->
 <script lang="ts">
-  import { tick, untrack, type Snippet } from "svelte";
+  import { onMount, tick, untrack, type Snippet } from "svelte";
   import Button from "../../lib/ui/Button.svelte";
   import Card from "../../lib/ui/Card.svelte";
   import FieldError from "../../lib/ui/FieldError.svelte";
@@ -15,6 +15,7 @@
   import AccountFields from "./AccountFields.svelte";
   import { change, type Settings, type Section } from "./settings.ts";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
+  import { keepMoves, moves } from "../../lib/ui/moves.ts";
   import { gapIn, together } from "../../lib/words/together.ts";
 
   let {
@@ -34,6 +35,7 @@
     emailsValue,
     videoLabel,
     videoValue,
+    movesWords,
     section,
     kept = false,
     visit = (path: string) => location.assign(path),
@@ -57,6 +59,7 @@
     emailsValue?: string;
     videoLabel?: string;
     videoValue?: string;
+    /** The Animations switch, kept on this device. */ movesWords?: { title: string; line: string };
     visit?: (path: string) => void;
     section?: Section;
     kept?: boolean;
@@ -70,6 +73,8 @@
   $effect(() => {
     if (fromPeople && peopleRow) void tick().then(() => giveFocus(peopleRow?.querySelector("button")));
   });
+  let moving = $state(true);
+  onMount(() => (moving = moves()));
   const words = getWords();
   const w = words.settings;
   const date = $derived(
@@ -181,6 +186,9 @@
           />
         {/if}
       </div>
+      {#if movesWords}
+        <div class="rows moves"><Switch {...movesWords} bind:checked={moving} onchange={keepMoves} /></div>
+      {/if}
       <div class="rows">
         <Row title={w.help} onclick={navigate("/help")} />
         <Row title={w.about} onclick={navigate("/about")} />
@@ -265,6 +273,10 @@
   }
   .rows {
     overflow: hidden;
+  }
+  .rows.moves {
+    display: block;
+    padding: 0 var(--space-4);
   }
   .rows :global(.row) {
     min-height: var(--row-dense);

@@ -28,7 +28,7 @@
     noTexts = { playtest: false, answer: false, extra: false, wishlist: false };
   const LastPayLines = await loadLastPayLines();
   const values = { playing: true, played: true, earned: true };
-  const { video, list, friendsSee } = pickPeopleWords();
+  const { video, list, friendsSee, moves } = pickPeopleWords();
   const { studio } = pickMakerWords();
   const { membership } = pickStoreWords();
   const visit = () => undefined;
@@ -97,6 +97,7 @@
       textsValue={texts.count(4)}
       videoLabel={video.title}
       videoValue={video.auto}
+      movesWords={moves}
     />
   </AppShell>
 </Story>

@@ -1333,6 +1333,9 @@ it("keeps the video choice on device and the reverse block private", () => {
     const source = readFileSync(path, "utf8");
     if (path !== "src/lib/files/video-quality.ts" && path !== "src/features/pages/legal/cookies.ts")
       expect(source.includes("rk_video_quality"), path).toBe(false);
+    // app.html puts it on the page before anything is drawn.
+    if (!["src/lib/ui/moves.ts", "src/app.html", "src/features/pages/legal/cookies.ts"].includes(path))
+      expect(source.includes("rk_motion"), path).toBe(false);
     if (path.startsWith("src/routes/") || path.endsWith(".svelte"))
       expect(source.includes("blockedMe"), path).toBe(false);
   }

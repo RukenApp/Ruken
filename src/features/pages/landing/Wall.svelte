@@ -30,12 +30,10 @@
     aspect-ratio: 9/16;
     object-fit: cover;
   }
-  @media (prefers-reduced-motion: no-preference) {
-    img {
-      transition: transform var(--move-card) var(--move-ease);
-    }
-    a:hover img {
-      transform: scale(1.05);
-    }
+  img {
+    transition: scale var(--move-card) var(--move-ease);
+  }
+  a:hover img {
+    scale: var(--hover-picture);
   }
 </style>

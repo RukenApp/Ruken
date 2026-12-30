@@ -120,6 +120,7 @@ export const words = {
     hint: "Para los clips del feed y de las páginas de juegos. Los juegos eligen la suya.",
     device: "En este dispositivo",
   },
+  moves: { title: "Animaciones", line: "Las páginas, los botones y las tarjetas se mueven un poco" },
   page: {
     friends: "Solo los amigos pueden ver más.",
     private: "Solo tú puedes ver tu página",

@@ -156,6 +156,14 @@
     height: 100%;
     object-fit: cover;
   }
+  .game .pic :global(> *) {
+    transition: scale var(--move-card) var(--move-ease);
+  }
+  @media (hover: hover) {
+    .game:hover .pic :global(> *) {
+      scale: var(--hover-picture);
+    }
+  }
   .game::after {
     content: "";
     position: absolute;

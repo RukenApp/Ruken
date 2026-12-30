@@ -120,6 +120,7 @@ export const words = {
     hint: "피드와 게임 페이지의 클립에 적용돼요. 게임 화질은 게임이 정해요.",
     device: "이 기기에서",
   },
+  moves: { title: "애니메이션", line: "페이지, 버튼, 카드가 살짝 움직여요" },
   page: {
     friends: "친구만 더 볼 수 있어요.",
     private: "내 페이지는 나만 볼 수 있어요",

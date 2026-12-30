@@ -146,4 +146,12 @@
     flex: none;
     color: var(--sage);
   }
+  .arrow > :global(.icon) {
+    scale: 1;
+  }
+  @media (hover: hover) {
+    .row:hover > .arrow > :global(.icon) {
+      translate: var(--hover-nudge) 0;
+    }
+  }
 </style>

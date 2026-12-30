@@ -82,6 +82,8 @@
   }
   .solid {
     background: var(--felt-raised);
+    /* It stays while the pages change behind it (moves.css). */
+    view-transition-name: menu;
   }
   .item {
     position: relative;

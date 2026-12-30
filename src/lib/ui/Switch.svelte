@@ -89,6 +89,7 @@
     height: calc(var(--target) * 0.58);
     border-radius: var(--radius-button);
     background: var(--switch-off);
+    transition: background-color var(--move-quick);
   }
   [aria-checked="true"] .track {
     background: var(--pay);

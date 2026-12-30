@@ -5,6 +5,7 @@
   import type { FeedClip as Item } from "./service.ts";
   import FeedClip from "./FeedClip.svelte";
   import { clipRate } from "../../lib/files/pick-size.ts";
+  import { moves } from "../../lib/ui/moves.ts";
   import { sound } from "./sound.ts";
   let {
     items,
@@ -81,7 +82,7 @@
   function scroll() {
     // WebKit can scroll before the resize observer runs.
     if (!pager.clientHeight || resize()) return;
-    moving = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+    moving = moves();
     cancelAnimationFrame(frame);
     const at = Math.min(items.length, Math.max(0, Math.round(pager.scrollTop / pager.clientHeight)));
     if (index !== at) {
@@ -99,7 +100,7 @@
   export function move(by: number) {
     const at = Math.min(items.length, Math.max(0, index + by));
     if (at === index) return;
-    moving = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+    moving = moves();
     height = pager.clientHeight;
     target = moving ? at : undefined;
     tries = 0;

@@ -432,7 +432,7 @@
     height: var(--space-2);
     border-radius: var(--radius-round);
     background: var(--sage);
-    animation: wait 1.2s infinite alternate;
+    animation: wait var(--move-wait) infinite alternate;
   }
   .dots i:nth-of-type(2) {
     animation-delay: 0.2s;
@@ -443,11 +443,6 @@
   @keyframes wait {
     to {
       opacity: 0.25;
-    }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .dots i {
-      animation: none;
     }
   }
   @media (max-width: 25rem) {

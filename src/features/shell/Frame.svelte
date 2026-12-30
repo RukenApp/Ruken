@@ -28,6 +28,7 @@
   import { SERVICES } from "./services.ts";
   import { capture, startTelemetry, type ServiceState, type Telemetry } from "./telemetry.ts";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
+  import { movePages } from "./page-moves.ts";
 
   let {
     children,
@@ -117,6 +118,8 @@
   // Where Sentry and PostHog are, written on the page root for the journeys: off until the person's yes.
   const services = $state<Record<"errors" | "analytics", ServiceState>>({ errors: "off", analytics: "off" });
   setContext(SERVICES, (service: "errors" | "analytics", state: ServiceState) => (services[service] = state));
+
+  movePages();
 
   // Back goes where the person came from, or to the feed when they opened this page first.
   let depth = 0;

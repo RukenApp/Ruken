@@ -139,7 +139,7 @@ it.each([
   expect(consentRoute(id)).toBe("show");
 });
 
-it("only analytics, the video setting and a delete still owed touch device storage", () => {
+it("only analytics, the video and Animations settings and a delete still owed touch device storage", () => {
   const sources = readdirSync("src", { recursive: true, encoding: "utf8" })
     .map(path => slashed(path))
     .filter(file => !file.includes("generated/") && /\.(?:[tj]s|svelte|html)$/.test(file));
@@ -148,9 +148,15 @@ it("only analytics, the video setting and a delete still owed touch device stora
       .sort()
       .filter(file => /\b(localStorage|sessionStorage|indexedDB|caches)\b/.test(readFileSync("src/" + file, "utf8"))),
   )
-    // Video quality is an explicit device preference, like language, independent of analytics consent.
+    // Video quality and Animations are explicit device preferences, like language, independent of analytics consent.
     // A delete that didn't finish is remembered only until it has.
-    .toEqual(["features/shell/analytics-storage.ts", "features/shell/forget-events.ts", "lib/files/video-quality.ts"]);
+    .toEqual([
+      "app.html",
+      "features/shell/analytics-storage.ts",
+      "features/shell/forget-events.ts",
+      "lib/files/video-quality.ts",
+      "lib/ui/moves.ts",
+    ]);
 });
 
 it.each([

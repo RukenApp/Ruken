@@ -25,6 +25,7 @@ export const fine: Fine = {
   ":song.from": brand,
   "public:menu.open": word,
   "public:menu.cookies": word,
+  "people:moves.title": word,
   "site:foot.cookies": word,
   "editions:page.back": word,
   "history:seen.secret": word,

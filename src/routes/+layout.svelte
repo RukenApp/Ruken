@@ -7,6 +7,7 @@
   import Toast from "../lib/ui/Toast.svelte";
   import type { Snippet } from "svelte";
   import "../lib/ui/tokens.css";
+  import "../lib/ui/moves.css";
   import "../lib/ui/letters.css";
   import Spinner from "../lib/ui/Spinner.svelte";
   import Speaking from "../lib/ui/Speaking.svelte";

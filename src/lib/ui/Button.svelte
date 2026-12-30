@@ -77,9 +77,6 @@
     color: var(--chalk);
     text-decoration: none;
     cursor: pointer;
-    transition:
-      transform var(--move-press) var(--move-ease),
-      background var(--move-quick);
   }
   /* Other languages' words are longer: a button never breaks one in half, and gives them more of itself on a small phone. */
   .button:where(:not(:lang(en))) {

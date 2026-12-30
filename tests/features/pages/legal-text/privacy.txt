@@ -102,6 +102,8 @@ rk_lang
 Remembers the language you picked. One year.
 rk_video_quality
 Video quality. We keep your choice on this device so clips play the way you picked. Until you clear it.
+rk_motion
+Animations. We keep your choice on this device so screens move, or hold still, the way you picked. Until you clear it.
 rk_session
 Keeps you signed in. Up to 30 days after you last used Ruken, or until you sign out.
 rk_signup_browser

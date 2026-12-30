@@ -15,11 +15,7 @@
   }
   [data-sound-cue="on"] {
     box-shadow: var(--sound-still);
-  }
-  @media (prefers-reduced-motion: no-preference) {
-    [data-sound-cue="on"] {
-      animation: soundpulse var(--move-sound);
-    }
+    animation: soundpulse var(--move-sound) ease-out infinite;
   }
   @keyframes soundpulse {
     from {

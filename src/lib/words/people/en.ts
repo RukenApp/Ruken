@@ -118,6 +118,7 @@ export const words = {
     hint: "For clips in the feed and on game pages. Games pick their own.",
     device: "On this device",
   },
+  moves: { title: "Animations", line: "Pages, buttons and cards move a little" },
   page: {
     friends: "Only friends can see more.",
     private: "Only you can see your page",

@@ -241,33 +241,77 @@
   --layer-toast: 50;
   --layer-keys: 60;
 
-  /* Motion (anime.js, owner 2026-12-05 00:05 UTC): each move is named once; reduced motion turns all but the bar and
-     the spinner off (criterion 10). */
+  /* Motion (owner 2026-12-05 00:05 UTC and 2026-12-29 15:58 UTC): each move is named once and drawn by moves.css or the
+     block it belongs to. The two rules after this one turn all but the bar and the spinner off (criterion 10). */
+  --moves: 1;
   --move-quick: 140ms;
   --move-card: 260ms;
   --move-toast: 220ms;
   --move-press: 90ms;
+  --move-page: 180ms;
+  --move-spring: 320ms;
+  --move-wait: 1.2s;
   --sound-ring: 0 0 0 2px var(--ring);
   --sound-start: var(--sound-ring), 0 0 0 4px rgb(255 255 255 / 0.45);
   --sound-end: var(--sound-ring), 0 0 0 12px rgb(255 255 255 / 0);
   --sound-still: var(--sound-ring), 0 0 0 7px rgb(255 255 255 / 0.25);
-  --move-sound: 1.4s ease-out infinite;
+  --move-sound: 1.4s;
   --move-spin: 900ms;
   --move-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  /* Goes a little past the end and comes back. */
+  --move-spring-ease: cubic-bezier(0.3, 1.8, 0.5, 1);
   --press-scale: 0.96;
-  --focus-scale: 1.04;
+  --press-fade: 0.75;
+  --press-icon: 0.82;
+  --hover-icon: 1.08;
+  --hover-picture: 1.04;
+  --hover-nudge: 3px;
+  --rise-from: 8px;
+  --page-from: 14px;
   --toast-stay: 4000ms;
 }
 
+/* Off for someone whose device asks for less motion, unless they switched it on in Settings, and for anyone who switched
+   it off there (src/lib/ui/moves.ts). A test holds the two alike. */
 @media (prefers-reduced-motion: reduce) {
-  :root {
+  :root:not([data-motion="on"]) {
+    --moves: 0;
     --move-quick: 0ms;
     --move-card: 0ms;
     --move-toast: 0ms;
     --move-press: 0ms;
+    --move-page: 0ms;
+    --move-spring: 0ms;
+    --move-wait: 0ms;
+    --move-sound: 0ms;
     --press-scale: 1;
-    --focus-scale: 1;
+    --press-fade: 1;
+    --press-icon: 1;
+    --hover-icon: 1;
+    --hover-picture: 1;
+    --hover-nudge: 0px;
+    --rise-from: 0px;
+    --page-from: 0px;
   }
+}
+:root[data-motion="off"] {
+  --moves: 0;
+  --move-quick: 0ms;
+  --move-card: 0ms;
+  --move-toast: 0ms;
+  --move-press: 0ms;
+  --move-page: 0ms;
+  --move-spring: 0ms;
+  --move-wait: 0ms;
+  --move-sound: 0ms;
+  --press-scale: 1;
+  --press-fade: 1;
+  --press-icon: 1;
+  --hover-icon: 1;
+  --hover-picture: 1;
+  --hover-nudge: 0px;
+  --rise-from: 0px;
+  --page-from: 0px;
 }
 
 @media (min-width: 37.5625rem) and (orientation: portrait) {
