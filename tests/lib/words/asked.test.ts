@@ -111,15 +111,36 @@ function taken(source: string) {
       .flatMap(({ declarationList }) => [...declarationList.declarations]),
     isCall = (node: ts.Node | undefined, name: RegExp): node is ts.CallExpression =>
       !!node && ts.isCallExpression(node) && name.test(node.expression.getText()),
-    names = new Set(values.filter(one => isCall(one.initializer, /^inAsked$/)).map(one => one.name.getText()));
+    /** The value itself, without what TypeScript says about it. */
+    bare = (node: ts.Node | undefined): ts.Node | undefined =>
+      node &&
+      (ts.isAsExpression(node) ||
+        ts.isSatisfiesExpression(node) ||
+        ts.isNonNullExpression(node) ||
+        ts.isParenthesizedExpression(node))
+        ? bare(node.expression)
+        : node,
+    isWords = (one: ts.VariableDeclaration) => isCall(bare(one.initializer), /(?:^|\.)inAsked$/),
+    names = new Set(values.filter(isWords).map(one => one.name.getText()));
   const early = (node: ts.Node): boolean => {
-    if (ts.isFunctionLike(node)) return false;
-    if (isCall(node, /^pick\w*Words$/) && isCall(node.arguments[0], /^asked$/)) return true;
+    if (ts.isFunctionLike(node) || ts.isTypeNode(node)) return false;
+    if (isCall(node, /(?:^|\.)pick\w*Words$/) && isCall(node.arguments[0], /(?:^|\.)asked$/)) return true;
     if (ts.isPropertyAccessExpression(node)) return early(node.expression);
-    if (ts.isPropertyAssignment(node)) return early(node.initializer);
+    // A plain name of a property reads nothing. A worked out one does.
+    if (ts.isPropertyAssignment(node))
+      return (ts.isComputedPropertyName(node.name) && early(node.name)) || early(node.initializer);
     return (ts.isIdentifier(node) && names.has(node.text)) || !!ts.forEachChild(node, early);
   };
-  return values.filter(one => one.initializer && early(one.initializer)).map(one => one.getText());
+  /** What a pattern falls back on, such as `{ a = w.b }`. */
+  const fallsBack = (node: ts.Node): boolean =>
+    ts.isBindingElement(node)
+      ? (!!node.initializer && early(node.initializer)) ||
+        (!!node.propertyName && ts.isComputedPropertyName(node.propertyName) && early(node.propertyName)) ||
+        fallsBack(node.name)
+      : !ts.isIdentifier(node) && !!ts.forEachChild(node, fallsBack);
+  return values
+    .filter(one => fallsBack(one.name) || (!!one.initializer && early(one.initializer)))
+    .map(one => one.getText());
 }
 /** Words that are taken apart where they are made, which reads them at once. */
 const TAKEN_APART = /\{[^{}]*\}\s*=\s*inAsked\(/;
@@ -133,6 +154,12 @@ it("takes no word out before anyone asks, which would keep it in English for eve
     "const a = use(w);",
     "export const A = {\n  a: w.b,\n};",
     "const w2 = pickMakerWords(asked());",
+    "const A = mk.pickMakerWords(asked());",
+    "const v = inAsked(pick) as any;\nconst A = v.b;",
+    "const { a = w.b } = {};",
+    "const { [w.b]: a } = {};",
+    "const A = { [w.b.c]: 1 };",
+    "const A = { w };",
     // The same, as Prettier lays out long ones.
     "const other = 1,\n  a = w.b;",
     "const a =\n  w.b;",
@@ -147,6 +174,7 @@ it("takes no word out before anyone asks, which would keep it in English for eve
     "const other = 1,\n  a = () =>\n    w.b;",
     "const a = b.w;",
     "const A = { w: 1 };",
+    "const { w: a } = b;",
   ])
     expect(taken(w + good), good).toEqual([]);
   expect("const { a, b } = inAsked(pick);").toMatch(TAKEN_APART);
