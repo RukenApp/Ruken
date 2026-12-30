@@ -229,6 +229,42 @@ test("Alt and Left goes back", { timeout: LONG }, async () => {
   await at("/feed?tab=fresh");
 });
 
+test("a page that fills the screen keeps no room for the window's bar", { timeout: LONG }, async () => {
+  await inPage(`document.documentElement.style.setProperty("--window-top", "28px")`);
+  const room = `getComputedStyle(document.documentElement).getPropertyValue("--window-top").trim()`;
+  assert.equal(await inPage("return " + room), "28px");
+  await press("document.documentElement.requestFullscreen()");
+  await until("full screen", () => inPage("return !!document.fullscreenElement"));
+  assert.equal(await inPage("return " + room), "0px");
+  await inPage("await document.exitFullscreen()");
+  assert.equal(await inPage("return " + room), "28px");
+});
+
+test("a page leaves the screen it fills before it goes, and a game's frame takes the window nowhere", { timeout: LONG }, async () => {
+  const before = outside().length;
+  await press("document.documentElement.requestFullscreen()");
+  await until("full screen", () => inPage("return !!document.fullscreenElement"));
+  for (const address of ["https://verify.didit.me/", "https://github.com/login"])
+    await inPage(`const frame = document.createElement("iframe"); frame.src = ${JSON.stringify(address)}; document.body.append(frame)`);
+  await new Promise(done => setTimeout(done, 1_500));
+  assert.equal(await inPage("return location.pathname + location.search + !!document.fullscreenElement"), "/feed?tab=freshtrue");
+  assert.equal(outside().length, before);
+  // An older web view has no `navigation`, so only the frames were tried there.
+  if (await inPage("return !('navigation' in window)")) return void await inPage("await document.exitFullscreen()");
+  await inPage(`const leaves = document.exitFullscreen.bind(document); document.exitFullscreen = () => { sessionStorage.setItem("left", "first"); return leaves(); }`);
+  await leave(`location.assign("/feed?tab=left")`);
+  await at("/feed?tab=left");
+  assert.equal(await inPage("return sessionStorage.getItem('left')"), "first");
+  // A page that can't leave the screen still goes.
+  for (const fails of ["Promise.reject(new Error())", "new Promise(() => {})"]) {
+    await press("document.documentElement.requestFullscreen()");
+    await until("full screen", () => inPage("return !!document.fullscreenElement"));
+    const to = fails.startsWith("new") ? "fresh" : "stuck";
+    await leave(`document.exitFullscreen = () => ${fails}; location.assign("/feed?tab=${to}")`);
+    await at(`/feed?tab=${to}`);
+  }
+});
+
 test("a file goes to Downloads and never over another", { timeout: LONG }, async () => {
   for (const names of [["june.csv"], ["june (2).csv", "june.csv"]]) {
     await inPage(`const link = document.createElement("a"); link.href = "/file"; link.download = ""; document.body.append(link); link.click()`);
@@ -301,14 +337,22 @@ test("with no connection it says so, and Try again goes back to the same page", 
   assert.equal(asked[0], "/healthz");
 });
 
-test("it is still signed in the next time, and opens at the link it was started with", { timeout: LONG }, async () => {
+test("it is still signed in the next time, saves a file that was left, and opens at the link it was started with", { timeout: LONG }, async () => {
   await inPage(`document.cookie = "kept=yes; max-age=86400; path=/"`);
   await new Promise(done => setTimeout(done, 2_000));
   await quit(app);
   waiting = undefined;
+  // Two files that the last run left: one that came whole, and one that didn't.
+  const room = join(home, "cache/io.ruken.desktop/waiting");
+  for (const [folder, name] of [["whole-1", "kept.csv"], ["1", "half.csv"]] as const) {
+    mkdirSync(join(room, folder), { recursive: true });
+    writeFileSync(join(room, folder, name), name);
+  }
   app = open("ruken://ruken.io/@fern");
   await at("/@fern");
   assert.match(await inPage("return document.cookie"), /kept=yes/);
+  await until("the file that came whole", () => existsSync(join(home, "Downloads/kept.csv")) && readdirSync(room).length === 0);
+  assert.ok(!existsSync(join(home, "Downloads/half.csv")));
 });
 
 test("a link that only leads away opens once, also when it starts the app", { timeout: LONG }, async () => {

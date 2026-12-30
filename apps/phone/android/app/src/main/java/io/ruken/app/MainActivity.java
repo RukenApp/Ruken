@@ -16,6 +16,7 @@ public class MainActivity extends BridgeActivity {
         EdgeToEdge.enable(this);
         // A phone whose web view is missing or too old has no bridge, and Capacitor says so on the screen.
         if (bridge == null) return;
+        TopBar.fit(bridge);
         // Asked last, so full screen's own Back (RukenChromeClient) comes first.
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override

@@ -63,5 +63,6 @@
     referrerpolicy="strict-origin" inert={paused} onload={load} onerror={onfailed}></iframe>
 {/if}
 <style>
-  iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  /* Under the clock and never behind it: a game doesn't know to keep its own buttons clear. */
+  iframe { position: absolute; inset: var(--window-top) 0 0; width: 100%; height: calc(100% - var(--window-top)); border: 0; }
 </style>

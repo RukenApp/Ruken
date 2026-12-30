@@ -40,7 +40,7 @@
 </div>
 
 <style>
-  .note { position: absolute; top: calc(env(safe-area-inset-top) + var(--space-3)); left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 8.75rem); pointer-events: none; }
+  .note { position: absolute; top: calc(var(--window-top) + var(--space-3)); left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 8.75rem); pointer-events: none; }
   .line { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-4) var(--space-2) var(--space-2); border-radius: var(--radius-small); background: var(--felt); color: var(--chalk); box-shadow: inset 0 0 0 var(--line) var(--felt-raised); animation: arrive var(--move-toast) var(--move-ease); }
   .big { flex: none; display: grid; place-items: center; min-width: 3.5rem; min-height: 2.75rem; padding: 0 var(--space-2); border-radius: var(--radius-chip); background: var(--felt-raised); color: var(--pay-light); font: var(--weight-text) var(--text-lg) / 1 var(--font-display); }
   .text { display: grid; min-width: 0; }

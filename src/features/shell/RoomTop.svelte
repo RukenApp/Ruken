@@ -42,7 +42,7 @@
 </header>
 
 <style>
-  .top { --top-width: 100%; position: sticky; top: 0; z-index: var(--layer-top); display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--edge); background: var(--felt); color: var(--chalk); font: var(--weight-strong) var(--text-md) / var(--line-tight) var(--font-text); }
+  .top { --top-width: 100%; position: sticky; top: 0; border-top: var(--window-top) solid transparent; z-index: var(--layer-top); display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--edge); background: var(--felt); color: var(--chalk); font: var(--weight-strong) var(--text-md) / var(--line-tight) var(--font-text); }
   /* Where the browser can't follow the page's scroll, or the person wants no movement, the row keeps its colour. */
   @supports (animation-timeline: scroll()) {
     @media (prefers-reduced-motion: no-preference) {

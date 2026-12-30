@@ -108,7 +108,7 @@
   h2 { margin: 0; font: var(--weight-text) var(--title-md)/1.1 var(--font-display); }
   p { margin: 0; color: var(--sage); font: var(--weight-text) var(--text-md)/var(--line-text) var(--font-text); }
   @media (max-width: 37.5rem), (max-height: 45rem) {
-    .failure { top: calc(var(--feed-top) + var(--menu-item)); bottom: calc(var(--feed-bottom) + 3 * var(--target)); padding: var(--space-4) var(--space-5); gap: var(--space-2); }
+    .failure { top: calc(var(--feed-top) + var(--window-top) + var(--menu-item)); bottom: calc(var(--feed-bottom) + 3 * var(--target)); padding: var(--space-4) var(--space-5); gap: var(--space-2); }
     h2 { font-size: var(--text-xl); }
     p { font-size: var(--text-sm); }
   }
@@ -124,7 +124,7 @@
   @media (max-height: 31.25rem) and (orientation: landscape) {
     .failure {
       --caption-end: min(50%, calc(var(--feed-side) + var(--feed-edge) + var(--space-2)), calc(100% - var(--feed-side) - var(--feed-edge) + var(--space-2)));
-      inset: calc(var(--feed-top) + var(--menu-item)) var(--feed-edge) auto max(var(--caption-end), calc(50% + var(--space-5) - var(--feed-fail-width) / 2));
+      inset: calc(var(--feed-top) + var(--window-top) + var(--menu-item)) var(--feed-edge) auto max(var(--caption-end), calc(50% + var(--space-5) - var(--feed-fail-width) / 2));
       margin-inline: 0; width: auto; max-width: var(--feed-fail-width);
       padding: var(--space-3) var(--space-5); gap: var(--space-2);
     }

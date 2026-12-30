@@ -96,6 +96,6 @@
   .how { flex: 1 0 100%; display: grid; gap: var(--space-1); }
   .how p { margin: 0; }
   .lock { flex: 1 1 12rem; max-width: 20rem; }
-  .session { position: fixed; inset: 0; display: grid; grid-template-rows: auto 1fr; width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; padding: 0; border: 0; background: var(--felt); color: var(--chalk); }
-  .frame { position: relative; }
+  .session { position: fixed; inset: 0; display: grid; grid-template-rows: auto 1fr; width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; padding: var(--window-top) 0 0; border: 0; background: var(--felt); color: var(--chalk); }
+  .frame { --window-top: 0rem; position: relative; }
 </style>

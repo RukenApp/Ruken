@@ -83,7 +83,7 @@
     onclick={event => { if (!dragged || !event.detail) onopen(place); }}><Wordmark short /></Button>
 </div>
 <style>
-  .edge { position: absolute; padding-block: env(safe-area-inset-top) env(safe-area-inset-bottom); pointer-events: none; }
+  .edge { position: absolute; padding-block: var(--window-top) env(safe-area-inset-bottom); pointer-events: none; }
   .edge.right { right: 0; }
   .track {
     position: fixed; left: 0; width: var(--edge-rail); height: var(--edge-track);

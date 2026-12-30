@@ -41,7 +41,7 @@
 <LanguagePicker bind:open={language} />
 
 <style>
-  .held { min-height: 100dvh; display: grid; place-items: start center; background: var(--felt); overflow-wrap: anywhere; }
+  .held { border-top: var(--window-top) solid transparent; min-height: 100dvh; display: grid; place-items: start center; background: var(--felt); overflow-wrap: anywhere; }
   section { display: grid; gap: var(--space-4); width: min(100%, var(--card-width-upright)); padding: var(--space-6); }
   header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); color: var(--sage); }
   h1, p, dl, dd, form { margin: 0; }

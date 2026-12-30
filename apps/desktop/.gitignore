@@ -3,4 +3,5 @@ src-tauri/target/
 src-tauri/gen/
 ui/fonts/
 windows-pictures/
+ui/letters.css
 ui/words.js

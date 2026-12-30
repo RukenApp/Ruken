@@ -76,7 +76,7 @@
 <LanguagePicker bind:open={language} />
 
 <style>
-  dialog { border: 0; padding: 0; width: min(var(--card-width-upright), 100% - var(--space-6)); max-height: calc(100dvh - var(--space-5)); background: transparent; border-radius: var(--radius-card); }
+  dialog { inset-block: var(--window-top) 0; border: 0; padding: 0; width: min(var(--card-width-upright), 100% - var(--space-6)); max-height: calc(100dvh - var(--space-5) - var(--window-top)); background: transparent; border-radius: var(--radius-card); }
   :is(dialog, .beside):focus { outline: none; box-shadow: none; }
   dialog::backdrop { background: transparent; }
   .beside { position: fixed; z-index: var(--layer-menu); right: var(--space-5); bottom: var(--space-5); width: min(var(--notice-width), 100% - 2 * var(--space-5)); }

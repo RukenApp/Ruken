@@ -66,7 +66,7 @@
 </section>
 
 <style>
-  .notice { display: grid; max-height: calc(100dvh - var(--space-5)); overflow: auto; scroll-padding-block: var(--space-2); gap: var(--space-3); width: min(100%, var(--card-width-upright)); padding: var(--space-6); border-radius: var(--radius-card); background: var(--felt); color: var(--chalk); box-shadow: var(--card-shadow); }
+  .notice { display: grid; max-height: calc(100dvh - var(--space-5) - var(--window-top)); overflow: auto; scroll-padding-block: var(--space-2); gap: var(--space-3); width: min(100%, var(--card-width-upright)); padding: var(--space-6); border-radius: var(--radius-card); background: var(--felt); color: var(--chalk); box-shadow: var(--card-shadow); }
   header h2 { flex: 1; }
   header { display: flex; align-items: center; gap: var(--space-2); }
   h2 { margin: 0; font: var(--weight-text) var(--title-md) / var(--line-tight) var(--font-display); }

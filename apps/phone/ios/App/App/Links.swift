@@ -43,6 +43,11 @@ struct Links {
         return url.scheme?.lowercased() == "https" && url.host?.lowercased() == "verify.didit.me" && url.port == nil
     }
 
+    /// One of Ruken's own pages, which keep clear of the clock themselves.
+    func isOwn(_ url: URL?) -> Bool {
+        url.map(isSite) ?? false
+    }
+
     private func isSite(_ url: URL) -> Bool {
         url.scheme?.lowercased() == site.scheme?.lowercased() && url.host?.lowercased() == site.host?.lowercased()
             && url.port == site.port && url.user == nil && url.password == nil

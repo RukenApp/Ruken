@@ -32,7 +32,8 @@ public class RukenPlugin extends Plugin {
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) bridge.getWebView().removeJavascriptInterface("androidBridge");
         // Before the site's own code, on its own pages only. The computer app sets the same thing (apps/desktop).
         if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
-            String about = "{kind:'phone',system:'android',version:" + JSONObject.quote(BuildConfig.VERSION_NAME) + "}";
+            String about = "{kind:'phone',system:'android',version:" + JSONObject.quote(BuildConfig.VERSION_NAME) +
+                (TopBar.canBeClear(getContext()) ? ",behindClock:true}" : "}");
             WebViewCompat.addDocumentStartJavaScript(bridge.getWebView(), "window.rukenApp=Object.freeze(" + about + ")", Set.of(site));
         }
     }

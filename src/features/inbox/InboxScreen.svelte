@@ -170,7 +170,7 @@
 <style>
   section { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); max-width: var(--talk-width); margin: auto; padding-block: var(--space-2) var(--space-6); }
   .heading, .filters { display: flex; gap: var(--space-2); align-items: center; justify-content: space-between; }
-  .heading { position: sticky; top: 0; z-index: var(--layer-top); background: var(--felt); padding-block: var(--space-2); }
+  .heading { position: sticky; top: 0; border-top: var(--window-top) solid transparent; z-index: var(--layer-top); background: var(--felt); padding-block: var(--space-2); }
   h1 { flex: 1; font: var(--weight-text) var(--title-lg) / var(--line-tight) var(--font-display); margin: 0; }
   .heading :global(.button), .filters :global(.button) { padding: 0 var(--space-4); border-radius: var(--radius-field); font-size: var(--text-md); gap: var(--space-2); }
   .filters { flex-wrap: wrap; justify-self: start; justify-content: start; gap: var(--space-1); padding: var(--space-1); background: var(--felt-raised); border-radius: var(--radius-button); }

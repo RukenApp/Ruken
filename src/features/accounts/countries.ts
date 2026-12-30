@@ -367,11 +367,14 @@ export const NO_MESSAGES: readonly string[] = COUNTRIES.filter(country => countr
 /** Whether we text people there. Only then can a phone number from there be somebody's. */
 export const textsReach = (country: CountryEntry): boolean => country.open && !country.emailOnly;
 
-/** The countries by their names in `locale`, ours being in English: the open ones first, then the rest in that language's order. */
-export function countriesIn(locale: string) {
-  if (locale === "en") return COUNTRIES;
+const openFirst = (a: CountryEntry, b: CountryEntry) => Number(b.open) - Number(a.open);
+const IN_ENGLISH = [...COUNTRIES].sort(openFirst);
+
+/** The countries by their names in `locale`, the open ones first. English keeps our own order among them, and another language has its own. */
+export function countriesIn(locale: string): readonly CountryEntry[] {
+  if (locale === "en") return IN_ENGLISH;
   const names = new Intl.DisplayNames([locale], { type: "region" });
-  return COUNTRIES.map(country => ({ ...country, name: names.of(country.code) ?? country.name })).sort((a, b) => Number(b.open) - Number(a.open) || a.name.localeCompare(b.name, locale));
+  return COUNTRIES.map(country => ({ ...country, name: names.of(country.code) ?? country.name })).sort((a, b) => openFirst(a, b) || a.name.localeCompare(b.name, locale));
 }
 
 /** One country's name in `locale`. */

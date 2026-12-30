@@ -23,6 +23,9 @@ One line per journey: what a person does, and the test that proves it, written `
 - Cards few people open come with the press, and the press always gets an answer: `tests/journeys/frame.pw.ts` › `a card whose code is still on its way opens when it arrives, and shutting it gives the focus back`
 - `tests/journeys/frame.pw.ts` › `a card whose code doesn't come still answers the press`
 - `tests/journeys/frame.pw.ts` › `signed out, You goes to the sign-in page when its card can't come`
+- In Ruken's apps a page runs behind the phone's clock, or the window's own buttons, with nothing to read or press there: `tests/journeys/behind-the-clock.pw.ts` › `in the apps nothing to read or press is behind the clock, signed out`
+- `tests/journeys/behind-the-clock.pw.ts` › `in the apps nothing to read or press is behind the clock, signed in and in a game`
+- `tests/journeys/behind-the-clock.pw.ts` › `in a browser there is no strip`
 - A wrong address says so, keeps its 404 and goes to the feed: `tests/journeys/not-found.pw.ts` › `a wrong address says there is nothing here, keeps its 404, and goes to the feed`
 - `tests/journeys/not-found.pw.ts` › `a wrong address keeps a member in the app, with its menu`
 - `tests/journeys/not-found.pw.ts` › `a form sent to a wrong address gets a 404 too`
@@ -1374,4 +1377,7 @@ ruken.io in a window of its own, for Linux, Mac and Windows: `apps/desktop`, who
 
 - The real app on Linux: it opens on the feed, never the front page, and says which app it is, no game can call it, other sites open in the person's own browser, `ruken://` links open in the window that is there, a page that stays because the next one can't come gives way to No connection, Back works from the keys, files go to Downloads, a notice is the computer's own, No connection goes back to the same page, and it keeps the sign-in: `apps/desktop/tests/app.test.ts`, run by CI's `desktop` job.
 - Which addresses stay in the window, what a link may open, and what a page may ask of the app: the tests in `apps/desktop/src-tauri/src/`.
-- Not here yet: "A new version is ready" and "This version is too old" on the website, updates by itself (its key is made in the paid step), and signed Mac and Windows apps.
+- Ruken's page runs under a Mac window's own buttons, with the bar still there to drag and no room kept for it in full screen: `apps/desktop/src-tauri/src/bar.rs`, tried by hand on a Mac before its file is listed. What the website does with that room: `tests/journeys/behind-the-clock.pw.ts`.
+- "A new version is ready" can wait, and "This version is too old" can't be closed, both to Get the apps in the person's own browser: `tests/stories/app-version.pw.ts`; which versions, and never over a game: `tests/features/app-version.test.ts`; in the built site: `tests/journeys/apps.pw.ts` › `a computer app that is too old goes no further than the feed, and a browser is never asked`
+- A file that came whole but couldn't be moved is still there the next time Ruken opens: the tests in `apps/desktop/src-tauri/src/lib.rs`.
+- Not here yet: updates by itself (its key is made in the paid step), and signed Mac and Windows apps.

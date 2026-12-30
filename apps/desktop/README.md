@@ -31,11 +31,23 @@ A new version changes the number in `package.json`, `src-tauri/Cargo.toml` and `
 | | |
 |---|---|
 | `kind` | `"computer"` |
-| `version` | such as `"0.1.0"` |
+| `version` | such as `"0.1.1"` |
 | `system` | `"mac"`, `"windows"` or `"linux"` |
 | `notify({ title, body })` | a notice of the computer's own. Nothing shows while Ruken's window is in use |
 
 A link that opens the app is the page's address with `ruken` for `https`: `ruken://ruken.io/@fern`.
+
+## The bar at the top
+
+On a Mac, Ruken's page runs under the window's own bar and its three buttons (`src/bar.rs`). The app sets `--window-top` on the page's root to
+the bar's height, 0 in full screen, and the website keeps what a person reads or presses below it. A page that isn't Ruken's knows nothing of
+it, so it stands under a green bar. Windows and Linux can't show a page under their own buttons: there the bar takes Ruken's green on Windows 11
+and where GTK draws it, as on GNOME, and is dark elsewhere.
+
+## A new version
+
+The app can't update itself yet. The website says "A new version is ready" on the feed once a newer file is listed for that computer
+(`src/features/pages/apps/downloads.ts`), and "This version is too old" to one older than `OLDEST` in `src/features/app-version/version.ts`.
 
 ## Rules to keep
 

@@ -313,7 +313,7 @@
 </dialog>
 
 <style>
-  .card { position: fixed; inset: auto 0 0 0; z-index: var(--layer-card); display: none; flex-direction: column; gap: var(--space-3); width: 100%; max-width: 100%; max-height: 94vh; margin: 0; padding: var(--space-4) var(--space-6) var(--space-6); overflow: auto; border: 0; border-radius: var(--radius-card-phone); border-bottom-left-radius: var(--radius-none); border-bottom-right-radius: var(--radius-none); background: var(--felt); color: var(--chalk); box-shadow: var(--card-shadow); animation: rise var(--move-card) var(--move-ease); }
+  .card { position: fixed; inset: auto 0 0 0; z-index: var(--layer-card); display: none; flex-direction: column; gap: var(--space-3); width: 100%; max-width: 100%; max-height: min(94vh, 100vh - var(--window-top)); margin: 0; padding: var(--space-4) var(--space-6) var(--space-6); overflow: auto; border: 0; border-radius: var(--radius-card-phone); border-bottom-left-radius: var(--radius-none); border-bottom-right-radius: var(--radius-none); background: var(--felt); color: var(--chalk); box-shadow: var(--card-shadow); animation: rise var(--move-card) var(--move-ease); }
   .card[open] { display: flex; }
   .card:focus, .card:focus-visible { outline: none; }
   .card::backdrop { background: var(--dim); }
@@ -335,7 +335,7 @@
   .card:not(.glass) .actions { background: var(--felt); }
   .glass .actions { box-shadow: none; }
   @media not ((max-width: 37.5rem) and (orientation: portrait)) {
-    .card { inset: 50% auto auto 50%; transform: translate(-50%, -50%); width: min(var(--card-width-tablet), 100% - var(--space-6)); max-height: calc(100vh - var(--space-6)); border-radius: var(--radius-card); padding: var(--space-6) var(--space-7); animation-name: appear; }
+    .card { inset: calc(50% + var(--window-top) / 2) auto auto 50%; transform: translate(-50%, -50%); width: min(var(--card-width-tablet), 100% - var(--space-6)); max-height: calc(100vh - var(--space-6) - var(--window-top)); border-radius: var(--radius-card); padding: var(--space-6) var(--space-7); animation-name: appear; }
     .card::before { display: none; }
   }
   @media (max-width: 37.5rem) and (orientation: portrait) {
@@ -375,11 +375,11 @@
   /* The typing shape comes last, so it wins over each layout's place: at every size the card sits in the part of the
      screen the keyboard leaves, with only its field and button (game.html body.typing .rpanel). Dropping the animation
      itself would play it again as the keys go, and a press would miss the moving button. */
-  .card.typing { top: auto; bottom: var(--keyboard-up); max-height: calc(100dvh - var(--keyboard-up)); animation-duration: 0s; }
+  .card.typing { top: auto; bottom: var(--keyboard-up); max-height: calc(100dvh - var(--keyboard-up) - var(--window-top)); animation-duration: 0s; }
   .typing .top { display: none; }
   .typing .body:has(> :global([data-typing-field])) > :global(:not([data-typing-field])) { display: none; }
   @media not ((max-width: 37.5rem) and (orientation: portrait)) {
-    .card.typing { bottom: calc(var(--keyboard-up) + var(--space-2)); transform: translateX(-50%); max-height: calc(100dvh - var(--keyboard-up) - var(--space-3)); }
+    .card.typing { bottom: calc(var(--keyboard-up) + var(--space-2)); transform: translateX(-50%); max-height: calc(100dvh - var(--keyboard-up) - var(--space-3) - var(--window-top)); }
   }
   @media (prefers-reduced-motion: reduce) { .card { animation-duration: 0s; } }
   @keyframes rise { from { translate: 0 100%; } }

@@ -32,7 +32,7 @@
 </PageColours>
 <style>
   .screen { background: var(--pg-bg); color: var(--pg-text); min-height: 100dvh; overflow-wrap: anywhere; }
-  .pausebar { position: sticky; top: 0; z-index: var(--layer-top); display: flex; justify-content: center; padding: var(--space-2); background: var(--keys-bg); }
+  .pausebar { position: sticky; top: 0; border-top: var(--window-top) solid transparent; z-index: var(--layer-top); display: flex; justify-content: center; padding: var(--space-2); background: var(--keys-bg); }
   .sub { max-width: calc(var(--talk-width) + 2 * var(--edge)); margin: auto; padding: var(--edge); }
   .hd { margin-bottom: var(--space-4); }
   h1 { margin: 0; font: var(--pg-title-weight) var(--title-lg)/var(--line-tight) var(--pg-font); }
