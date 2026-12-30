@@ -1,4 +1,4 @@
-import { WAIT_BUDGET_MS } from "../../../lib/machines/budget.ts";
+import { fetchWithin, WAIT_BUDGET_MS } from "../../../lib/machines/budget.ts";
 import { match } from "../../../params/id.ts";
 import { send } from "../send.ts";
 import type { StaffWords } from "../../../lib/words/staff/index.ts";
@@ -71,8 +71,7 @@ export async function pressTeam<T extends object>(
   wait = WAIT_BUDGET_MS,
 ): Promise<{ now: T; says?: string } | { now?: undefined; says: string; gone?: boolean; late?: boolean }> {
   try {
-    const response = await send("/api/staff/" + address, { method, id, body }, ((url, init) =>
-      fetch(url, { ...init, signal: AbortSignal.timeout(wait) })) as typeof fetch);
+    const response = await send("/api/staff/" + address, { method, id, body }, fetchWithin(wait));
     if (response.ok) return { now: (await response.json()) as T };
     if (response.status === 409) {
       const { says: why = says.changed, now } = (await response.json()) as { says?: string; now?: T };

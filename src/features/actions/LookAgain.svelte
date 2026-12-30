@@ -3,7 +3,7 @@
 <script lang="ts">
   import { page } from "$app/state";
   import { onMount, tick, untrack } from "svelte";
-  import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
+  import { timedFetch } from "../../lib/machines/budget.ts";
   import AppealCard from "../../lib/ui/AppealCard.svelte";
   import Button from "../../lib/ui/Button.svelte";
   import { getWords } from "../../lib/ui/words.ts";
@@ -88,10 +88,11 @@
     try {
       if (to) ({ status, problem: said } = await to(why));
       else {
-        const response = await send("/api/appeals", { method: "POST", body: { kind, id, as: as(), words: why } }, ((
-          url,
-          init,
-        ) => fetch(url, { ...init, signal: AbortSignal.timeout(WAIT_BUDGET_MS) })) as typeof fetch);
+        const response = await send(
+          "/api/appeals",
+          { method: "POST", body: { kind, id, as: as(), words: why } },
+          timedFetch,
+        );
         ({ status } = response);
         if (status === 409) ({ state: was } = (await response.json()) as { state: AppealState });
       }

@@ -1,8 +1,10 @@
+import { fetchWithin } from "../../../lib/machines/budget.ts";
+import { answerTo, MONEY_WAIT_MS } from "../answer.ts";
 import type { MoneyDeskWords } from "../../../lib/words/moneydesk/index.ts";
 import type { StaffWords } from "../../../lib/words/staff/index.ts";
 import { send } from "../send.ts";
 import { monthOf } from "../views.ts";
-import { MONEY_WAIT_MS, type CodeProblem, type FixAsk } from "./asks.browser.ts";
+import type { CodeProblem, FixAsk } from "./asks.browser.ts";
 
 export { default as FixForm } from "../money/FixForm.svelte";
 
@@ -72,18 +74,11 @@ export const oddWords = ({ what, why, number }: Omit<OddRow, "id" | "cents">, { 
 /** Looks at what a fix would do, or asks for it. `code`: the six numbers didn't count. `late`: no answer came back, and it may have been kept. */
 export async function sendFix<T>(
   body: FixBody & ({ look: true } | { code: string; alone: boolean; last: string | null }),
-  { shell, failed }: StaffWords,
+  words: StaffWords,
 ): Promise<{ now?: T; says?: string; code?: CodeProblem; late?: true }> {
-  try {
-    const response = await send("/api/staff/money/fixes", { method: "POST", body }, ((url, init) =>
-      fetch(url, { ...init, signal: AbortSignal.timeout(MONEY_WAIT_MS) })) as typeof fetch);
-    if (response.ok) return { now: (await response.json()) as T };
-    if (response.status === 409) return (await response.json()) as { says?: string; code?: CodeProblem };
-    const { status } = response;
-    return status >= 500
-      ? { says: failed, late: true }
-      : { says: status === 429 ? shell.limited : status === 404 ? shell.changed : shell.nogo };
-  } catch {
-    return { says: failed, late: true };
-  }
+  const { yes, no } = await answerTo<T, { says?: string; code?: CodeProblem }>(
+    send("/api/staff/money/fixes", { method: "POST", body }, fetchWithin(MONEY_WAIT_MS)),
+    words,
+  );
+  return no ?? { now: yes };
 }

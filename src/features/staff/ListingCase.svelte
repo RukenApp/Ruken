@@ -9,7 +9,7 @@
   import Tile from "../../lib/ui/Tile.svelte";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
   import { getWords } from "../../lib/ui/words.ts";
-  import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
+  import { timedFetch } from "../../lib/machines/budget.ts";
   import { pickLanguagesWords } from "../../lib/words/gamelanguages/index.ts";
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
   import { pickSellingWords } from "../../lib/words/selling/index.ts";
@@ -157,10 +157,9 @@
     }
     phase = "deciding";
     try {
-      const response = await fetch(address, {
+      const response = await timedFetch(address, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        signal: AbortSignal.timeout(WAIT_BUDGET_MS),
         body: JSON.stringify({
           version: view.version,
           decision,

@@ -1,7 +1,7 @@
 <!-- Xbox Game Pass tile, staff.html #holdp. One post that is still up, what our AI found in it, and a person's call. -->
 <script lang="ts">
   import { tick, untrack } from "svelte";
-  import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
+  import { timedFetch } from "../../lib/machines/budget.ts";
   import Button from "../../lib/ui/Button.svelte";
   import Tile from "../../lib/ui/Tile.svelte";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
@@ -71,7 +71,7 @@
       const { ok, status } = await send(
         "/api/staff/posts/" + post.kind + "/" + post.id,
         { method: "POST", id: pending.key, body: order },
-        ((url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(WAIT_BUDGET_MS) })) as typeof fetch,
+        timedFetch,
       );
       phase = ok
         ? action === "take-down"

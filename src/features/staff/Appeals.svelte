@@ -2,7 +2,7 @@
      decided and by whom, the way to the thing it is about, then a button for each answer that names what it does. Reference: Xbox Game Pass's one card with one main action. -->
 <script lang="ts">
   import { tick, untrack } from "svelte";
-  import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
+  import { timedFetch } from "../../lib/machines/budget.ts";
   import Button from "../../lib/ui/Button.svelte";
   import Card from "../../lib/ui/Card.svelte";
   import EmptyState from "../../lib/ui/EmptyState.svelte";
@@ -140,7 +140,7 @@
       ({ status } = await send(
         "/api/staff/appeals/" + row.id,
         { method: "PUT", body: { do: go, why: typed.trim() } },
-        ((url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(WAIT_BUDGET_MS) })) as typeof fetch,
+        timedFetch,
       ));
     } catch {
       /* No answer came. It may have been kept, so nobody is told that nothing changed. */

@@ -1,7 +1,7 @@
 <!-- Reports: everything members reported, for a person to decide (staff.html #reports). Reference: Xbox Game Pass tiles. -->
 <script lang="ts">
   import { tick, untrack } from "svelte";
-  import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
+  import { timedFetch } from "../../lib/machines/budget.ts";
   import Button from "../../lib/ui/Button.svelte";
   import Chips from "../../lib/ui/Chips.svelte";
   import EmptyState from "../../lib/ui/EmptyState.svelte";
@@ -129,10 +129,11 @@
               ? ["help/" + id, { decision: down ? "take_down" : "leave", ...(down && { reason }) }]
               : ["posts/" + kind + "/" + id, { action: leave, reason: down ? reason : null, version }];
     try {
-      const { status } = await send("/api/staff/" + path, { method: "POST", id: crypto.randomUUID(), body }, ((
-        url,
-        init,
-      ) => fetch(url, { ...init, signal: AbortSignal.timeout(WAIT_BUDGET_MS) })) as typeof fetch);
+      const { status } = await send(
+        "/api/staff/" + path,
+        { method: "POST", id: crypto.randomUUID(), body },
+        timedFetch,
+      );
       return ({ 200: "done", 404: "gone", 409: "changed", 429: "limited" } as const)[status] ?? "failed";
     } catch {
       return "failed";

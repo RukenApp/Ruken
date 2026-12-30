@@ -6,7 +6,7 @@
   import Row from "../../lib/ui/Row.svelte";
   import TextArea from "../../lib/ui/TextArea.svelte";
   import Tile from "../../lib/ui/Tile.svelte";
-  import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
+  import { timedFetch } from "../../lib/machines/budget.ts";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
   import { send } from "./send.ts";
@@ -79,7 +79,7 @@
           method: "POST",
           body: { do: go, version: view.version, ...(why.trim() && { why }), ...(go === "take-down" && { reason }) },
         },
-        ((url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(WAIT_BUDGET_MS) })) as typeof fetch,
+        timedFetch,
       );
       phase = status === 200 ? "done" : status === 409 ? "changed" : "failed";
     } catch {

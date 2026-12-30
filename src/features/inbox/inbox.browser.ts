@@ -1,4 +1,5 @@
-import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
+import { timedFetch } from "../../lib/machines/budget.ts";
+import { send } from "../../lib/send.ts";
 
 export { default as InboxScreen } from "./InboxScreen.svelte";
 export { default as InboxRow } from "./InboxRow.svelte";
@@ -42,12 +43,7 @@ export async function markInboxSeen(asOf: string, /** The Studio inbox of this s
 export { default as AlertsPage } from "./AlertsPage.svelte";
 
 export async function saveAlert(kind: string, on: boolean, id: string): Promise<boolean> {
-  const response = await fetch("/api/inbox/alerts", {
-    method: "PUT",
-    signal: AbortSignal.timeout(WAIT_BUDGET_MS),
-    headers: { "content-type": "application/json", "Idempotency-Key": id },
-    body: JSON.stringify({ kind, on }),
-  });
+  const response = await send("/api/inbox/alerts", { method: "PUT", id, body: { kind, on } }, timedFetch);
   if (response.status !== 200) throw new Error("Alert save failed");
   const result = (await response.json()) as { on?: unknown };
   if (typeof result.on !== "boolean") throw new Error("Invalid alert response");

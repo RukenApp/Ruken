@@ -2,6 +2,7 @@
      yes that makes its statements final. Past months are under it. Reference: Xbox Game Pass tiles, and its one card with one main action. -->
 <script lang="ts">
   import { tick, untrack } from "svelte";
+  import { fetchWithin } from "../../../lib/machines/budget.ts";
   import Button from "../../../lib/ui/Button.svelte";
   import Card from "../../../lib/ui/Card.svelte";
   import EmptyState from "../../../lib/ui/EmptyState.svelte";
@@ -105,7 +106,7 @@
       const response = await send(
         `/api/staff/money/months/${month.month}/file`,
         { method: "POST", body: { save: true } },
-        ((url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(CHECK_WAIT_MS) })) as typeof fetch,
+        fetchWithin(CHECK_WAIT_MS),
       );
       if (response.ok) toast = { message: words.record.saved(await saveFile(response)), bad: false };
       else says = response.status === 429 ? words.shell.limited : words.record.noFile;

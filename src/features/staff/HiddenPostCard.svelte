@@ -1,7 +1,7 @@
 <!-- Xbox Game Pass tile, staff.html #holdp. One post our AI hid, what it found, and a person's call. -->
 <script lang="ts">
   import { tick, untrack } from "svelte";
-  import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
+  import { timedFetch } from "../../lib/machines/budget.ts";
   import Button from "../../lib/ui/Button.svelte";
   import Tile from "../../lib/ui/Tile.svelte";
   import { getWords } from "../../lib/ui/words.ts";
@@ -60,8 +60,7 @@
     going = go;
     phase = "saving";
     try {
-      const { status } = await send("/api/staff/held/" + post.id, { method: "POST", body: { do: go } }, ((url, init) =>
-        fetch(url, { ...init, signal: AbortSignal.timeout(WAIT_BUDGET_MS) })) as typeof fetch);
+      const { status } = await send("/api/staff/held/" + post.id, { method: "POST", body: { do: go } }, timedFetch);
       phase =
         status === 204
           ? go === "put-back"

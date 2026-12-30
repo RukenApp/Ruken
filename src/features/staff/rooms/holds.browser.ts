@@ -1,6 +1,8 @@
+import { fetchWithin } from "../../../lib/machines/budget.ts";
+import { answerTo, MONEY_WAIT_MS } from "../answer.ts";
 import type { StaffWords } from "../../../lib/words/staff/index.ts";
 import { send } from "../send.ts";
-import { MONEY_WAIT_MS, type CodeProblem, type HeldBehind, type HoldAsk } from "./asks.browser.ts";
+import type { CodeProblem, HeldBehind, HoldAsk } from "./asks.browser.ts";
 
 export { default as HeldMoney } from "../money/HeldMoney.svelte";
 
@@ -49,18 +51,11 @@ export const MOST_TICKED = 100;
 export async function askToEnd(
   id: string,
   body: { end: "pay" | "fake"; why: string; code: string; alone: boolean },
-  { shell, failed }: StaffWords,
+  words: StaffWords,
 ): Promise<{ done?: boolean; says?: string; code?: CodeProblem; late?: true }> {
-  try {
-    const response = await send("/api/staff/money/holds/" + id, { method: "PUT", body }, ((url, init) =>
-      fetch(url, { ...init, signal: AbortSignal.timeout(MONEY_WAIT_MS) })) as typeof fetch);
-    if (response.ok || response.status === 409)
-      return (await response.json()) as { done?: boolean; says?: string; code?: CodeProblem };
-    const { status } = response;
-    return status >= 500
-      ? { says: failed, late: true }
-      : { says: status === 429 ? shell.limited : status === 404 ? shell.changed : shell.nogo };
-  } catch {
-    return { says: failed, late: true };
-  }
+  const { yes, no } = await answerTo<{ done?: boolean }, { says?: string; code?: CodeProblem }>(
+    send("/api/staff/money/holds/" + id, { method: "PUT", body }, fetchWithin(MONEY_WAIT_MS)),
+    words,
+  );
+  return no ?? yes;
 }

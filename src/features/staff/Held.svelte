@@ -1,7 +1,7 @@
 <!-- Held: what our checks stopped, for a person to decide (staff.html #holdp). Reference: Xbox Game Pass tiles. -->
 <script lang="ts">
   import { tick, untrack } from "svelte";
-  import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
+  import { timedFetch } from "../../lib/machines/budget.ts";
   import Button from "../../lib/ui/Button.svelte";
   import Chips from "../../lib/ui/Chips.svelte";
   import EmptyState from "../../lib/ui/EmptyState.svelte";
@@ -138,7 +138,7 @@
     if (!more) picked = [];
     try {
       const asked = new URLSearchParams({ show, ...(more && next && { after: next }) });
-      const response = await fetch("/api/staff/held?" + asked, { signal: AbortSignal.timeout(WAIT_BUDGET_MS) });
+      const response = await timedFetch("/api/staff/held?" + asked);
       if (!response.ok) throw new Error();
       const page: HeldQueue = await response.json();
       if (mine !== request) return;
@@ -175,7 +175,7 @@
       const { status } = await send(
         "/api/staff/held/" + row.id,
         { method: "POST", body: go === "keep-out" ? { do: go, reason } : { do: go } },
-        ((url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(WAIT_BUDGET_MS) })) as typeof fetch,
+        timedFetch,
       );
       if (status === 404 && row.own) return "own";
       return ({ 204: "done", 409: "gone", 422: "no_file", 429: "limited" } as const)[status] ?? "failed";

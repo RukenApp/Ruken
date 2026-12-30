@@ -6,7 +6,7 @@
   import ChoiceList from "../../lib/ui/ChoiceList.svelte";
   import Row from "../../lib/ui/Row.svelte";
   import Tile from "../../lib/ui/Tile.svelte";
-  import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
+  import { timedFetch } from "../../lib/machines/budget.ts";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
   import { send } from "./send.ts";
@@ -110,7 +110,7 @@
       const response = await send(
         "/api/staff/posts/" + view.kind + "/" + view.id,
         { method: "POST", id: pending.key, body: payload },
-        ((url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(WAIT_BUDGET_MS) })) as typeof fetch,
+        timedFetch,
       );
       if (response.ok) hidden = (await response.json()).hidden;
       phase = response.ok ? "decided" : response.status === 409 ? "conflict" : "failed";

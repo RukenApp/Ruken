@@ -254,7 +254,7 @@ The ticks cover code on the joined branch. All production gates remain shut. Pay
   - [x] The Worker starts with only what every request needs, and colour sets are worked out when first asked for (`staff.hook.ts`, `creators.hook.ts`, `once.ts`)
   - [x] One layout for all code, by Prettier (owner's yes to the new tool: 2026-12-29). `pnpm format` lays code out and `pnpm lint` checks it; `.prettierignore` lists what keeps its own layout
   - [x] One guard for where a request came from, who is signed in and what may be cached (`src/lib/server/from-here.ts`). A rule fails when an address that changes something doesn't stand behind it
-  - [ ] One helper for what screens send, its time limit and its refusals
+  - [x] One helper for what screens send (`src/lib/send.ts`), its time limit (`timedFetch` and `fetchWithin` in `src/lib/machines/budget.ts`) and what a staff press came to (`src/features/staff/answer.ts`)
   - [ ] The biggest repositories (accounts, games, looks, profiles) become `store/` folders
   - [ ] The longest functions become one handler for each kind of action, money last
   - [ ] Sign-up, the feed and the play page keep only what they draw

@@ -1,8 +1,9 @@
+import { fetchWithin } from "../../../lib/machines/budget.ts";
+import { answerTo, MONEY_WAIT_MS } from "../answer.ts";
 import type { MoneyDeskWords } from "../../../lib/words/moneydesk/index.ts";
 import type { StaffWords } from "../../../lib/words/staff/index.ts";
 import { send } from "../../actions/actions.browser.ts";
 import type { PayState } from "../../money/money.browser.ts";
-import { MONEY_WAIT_MS } from "./asks.browser.ts";
 
 export { default as WhoCanBePaid } from "../money/WhoCanBePaid.svelte";
 
@@ -56,20 +57,11 @@ export const askedSaid = (name: string, why: PayState | undefined, { who: w }: M
 /** Asks someone whether their new wallet is theirs. `late`: no answer came back, and they may have been asked. */
 export async function askWallet(
   id: string,
-  { shell, failed }: StaffWords,
+  words: StaffWords,
 ): Promise<Partial<WalletAsked> & { says?: string; late?: true }> {
-  try {
-    const response = await send(`/api/staff/money/people/${id}/confirm`, { method: "POST", body: { ask: true } }, ((
-      url,
-      init,
-    ) => fetch(url, { ...init, signal: AbortSignal.timeout(MONEY_WAIT_MS) })) as typeof fetch);
-    if (response.ok) return (await response.json()) as WalletAsked;
-    if (response.status === 409) return (await response.json()) as { says: string };
-    const { status } = response;
-    return status >= 500
-      ? { says: failed, late: true }
-      : { says: status === 429 ? shell.limited : status === 404 ? shell.changed : shell.nogo };
-  } catch {
-    return { says: failed, late: true };
-  }
+  const { yes, no } = await answerTo<WalletAsked, { says: string }>(
+    send(`/api/staff/money/people/${id}/confirm`, { method: "POST", body: { ask: true } }, fetchWithin(MONEY_WAIT_MS)),
+    words,
+  );
+  return no ?? yes;
 }

@@ -3,7 +3,7 @@
   import { onMount } from "svelte";
   import { SvelteMap } from "svelte/reactivity";
   import { resolve } from "$app/paths";
-  import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
+  import { timedFetch } from "../../lib/machines/budget.ts";
   import { loader, type LoaderState } from "../../lib/machines/loader.ts";
   import Tabs from "../../lib/ui/Tabs.svelte";
   import EmptyState from "../../lib/ui/EmptyState.svelte";
@@ -47,9 +47,8 @@
   } = $props();
 
   async function request(tab: PersonTab, offset: number): Promise<PersonList> {
-    const response = await fetch(
+    const response = await timedFetch(
       resolve("/api/pages/[handle]/items", { handle }) + "?tab=" + tab + "&offset=" + offset,
-      { signal: AbortSignal.timeout(WAIT_BUDGET_MS) },
     );
     if (!response.ok) throw new Error();
     return response.json();

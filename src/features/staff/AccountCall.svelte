@@ -9,7 +9,7 @@
   import TextArea from "../../lib/ui/TextArea.svelte";
   import Tile from "../../lib/ui/Tile.svelte";
   import Toast from "../../lib/ui/Toast.svelte";
-  import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
+  import { timedFetch } from "../../lib/machines/budget.ts";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
   import { STEP_REASONS, STEPS, STRIKE_REASONS, SUSPEND_DAYS } from "../accounts/accounts.browser.ts";
@@ -169,7 +169,7 @@
       const response = await send(
         `/api/staff/accounts/${view.id}/standing`,
         { method: "POST", id: pending.key, body: order },
-        ((url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(WAIT_BUDGET_MS) })) as typeof fetch,
+        timedFetch,
       );
       if (response.ok) {
         const decided = (await response.json()) as Decided,

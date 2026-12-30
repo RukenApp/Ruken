@@ -1,7 +1,7 @@
 <!-- Xbox Game Pass tile, staff.html #holdp. Someone who posted more in a day than our AI looks at in full. -->
 <script lang="ts">
   import { tick, untrack } from "svelte";
-  import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
+  import { timedFetch } from "../../lib/machines/budget.ts";
   import Button from "../../lib/ui/Button.svelte";
   import FieldError from "../../lib/ui/FieldError.svelte";
   import Row from "../../lib/ui/Row.svelte";
@@ -35,10 +35,11 @@
     opener = currentTarget as HTMLElement;
     phase = "saving";
     try {
-      const { status } = await send("/api/staff/held/" + flood.id, { method: "POST", body: { do: "seen" } }, ((
-        url,
-        init,
-      ) => fetch(url, { ...init, signal: AbortSignal.timeout(WAIT_BUDGET_MS) })) as typeof fetch);
+      const { status } = await send(
+        "/api/staff/held/" + flood.id,
+        { method: "POST", body: { do: "seen" } },
+        timedFetch,
+      );
       phase =
         status === 204 ? "done" : status === 404 || status === 409 ? "gone" : status === 429 ? "limited" : "failed";
     } catch {

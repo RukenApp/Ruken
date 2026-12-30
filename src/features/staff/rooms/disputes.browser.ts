@@ -1,6 +1,8 @@
+import { fetchWithin } from "../../../lib/machines/budget.ts";
+import { answerTo, MONEY_WAIT_MS } from "../answer.ts";
 import type { StaffWords } from "../../../lib/words/staff/index.ts";
 import { send } from "../send.ts";
-import { MONEY_WAIT_MS, type CodeProblem, type GiveBackAsk, type RefundAsk } from "./asks.browser.ts";
+import type { CodeProblem, GiveBackAsk, RefundAsk } from "./asks.browser.ts";
 
 export { default as DisputeCase } from "../money/DisputeCase.svelte";
 export { default as Disputes } from "../money/Disputes.svelte";
@@ -87,19 +89,11 @@ export const FIGHT_LONGEST = 500;
 export async function answerBank(
   id: string,
   body: { fight: string } | { giveBack: true; why: string; code: string; alone: boolean },
-  { shell, failed }: StaffWords,
+  words: StaffWords,
 ): Promise<{ now?: DisputeView; says?: string; code?: CodeProblem; late?: true }> {
-  try {
-    const response = await send("/api/staff/money/disputes/" + id, { method: "PUT", body }, ((url, init) =>
-      fetch(url, { ...init, signal: AbortSignal.timeout(MONEY_WAIT_MS) })) as typeof fetch);
-    if (response.ok) return { now: (await response.json()) as DisputeView };
-    if (response.status === 409)
-      return (await response.json()) as { now?: DisputeView; says?: string; code?: CodeProblem };
-    const { status } = response;
-    return status >= 500
-      ? { says: failed, late: true }
-      : { says: status === 429 ? shell.limited : status === 404 ? shell.changed : shell.nogo };
-  } catch {
-    return { says: failed, late: true };
-  }
+  const { yes, no } = await answerTo<DisputeView, { now?: DisputeView; says?: string; code?: CodeProblem }>(
+    send("/api/staff/money/disputes/" + id, { method: "PUT", body }, fetchWithin(MONEY_WAIT_MS)),
+    words,
+  );
+  return no ?? { now: yes };
 }

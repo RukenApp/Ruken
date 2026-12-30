@@ -1,6 +1,6 @@
 import { send, type Hidden } from "../actions/actions.browser.ts";
 import { startCommand } from "../../lib/machines/command.ts";
-import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
+import { timedFetch } from "../../lib/machines/budget.ts";
 import type { readReview } from "./rules.ts";
 type ReviewInput = NonNullable<ReturnType<typeof readReview>>;
 import type { reviewScore } from "./score.ts";
@@ -38,9 +38,7 @@ export function helpful(review: string, id: string, vote: string | null) {
 export async function read(slug: string, sort: string, cursor?: string | null): Promise<Result> {
   const query = new URLSearchParams({ sort });
   if (cursor) query.set("cursor", cursor);
-  const response = await fetch("/api/games/" + slug + "/reviews?" + query, {
-    signal: AbortSignal.timeout(WAIT_BUDGET_MS),
-  });
+  const response = await timedFetch("/api/games/" + slug + "/reviews?" + query);
   if (!response.ok) throw new Error();
   return response.json();
 }

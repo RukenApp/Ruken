@@ -19,6 +19,16 @@ export function waitOrLeave(leaving: AbortSignal): AbortSignal {
   return either.signal;
 }
 
+/**
+ * `fetch` that gives up after `ms`. The time starts with each request, not when this is called. Pass it to `send` when an
+ * answer can take longer than the wait budget.
+ */
+export const fetchWithin = (ms: number) =>
+  ((url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(ms) })) as typeof fetch;
+
+/** `fetch` that gives up when the wait budget is over: what a screen loads and saves with. */
+export const timedFetch = fetchWithin(WAIT_BUDGET_MS);
+
 /** The two clock calls the machines use, so tests can move time by hand. */
 export interface Clock {
   setTimeout(run: () => void, ms: number): unknown;

@@ -1,6 +1,6 @@
 import { onDestroy } from "svelte";
 import { startCommand } from "../../lib/machines/command.ts";
-import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
+import { timedFetch } from "../../lib/machines/budget.ts";
 import { send, type Hidden } from "../actions/actions.browser.ts";
 
 export { default as TalkShell } from "./TalkShell.svelte";
@@ -34,7 +34,7 @@ export type Replies = { replies: (Answer & { children: Answer[]; next: string | 
 export type Access = "signed-out" | "cant-yet" | "rest";
 
 export async function readPage<T>(path: string): Promise<T> {
-  const response = await fetch(path, { signal: AbortSignal.timeout(WAIT_BUDGET_MS) });
+  const response = await timedFetch(path);
   if (!response.ok) throw new Error(String(response.status));
   return response.json();
 }

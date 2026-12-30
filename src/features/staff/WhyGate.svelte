@@ -8,7 +8,7 @@
   import FieldError from "../../lib/ui/FieldError.svelte";
   import Row from "../../lib/ui/Row.svelte";
   import Tile from "../../lib/ui/Tile.svelte";
-  import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
+  import { timedFetch } from "../../lib/machines/budget.ts";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
   import { send } from "../actions/actions.browser.ts";
@@ -85,10 +85,11 @@
     busy = true;
     sent = why as Why;
     try {
-      const response = await send(`/api/staff/accounts/${id}/details`, { method: "POST", body: { why: sent } }, ((
-        url,
-        init,
-      ) => fetch(url, { ...init, signal: AbortSignal.timeout(WAIT_BUDGET_MS) })) as typeof fetch);
+      const response = await send(
+        `/api/staff/accounts/${id}/details`,
+        { method: "POST", body: { why: sent } },
+        timedFetch,
+      );
       says = response.status === 429 ? words.shell.limited : w.failed;
       details = response.ok ? ((await response.json()) as Details) : undefined;
       phase = details ? "open" : "failed";

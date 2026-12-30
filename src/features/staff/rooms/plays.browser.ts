@@ -1,8 +1,8 @@
-import { WAIT_BUDGET_MS } from "../../../lib/machines/budget.ts";
+import { answerTo, MONEY_WAIT_MS } from "../answer.ts";
+import { fetchWithin, timedFetch } from "../../../lib/machines/budget.ts";
 import type { StaffWords } from "../../../lib/words/staff/index.ts";
 import { send } from "../../actions/actions.browser.ts";
 import type { HoldReason, HoldSharer } from "../../money/money.browser.ts";
-import { MONEY_WAIT_MS } from "./asks.browser.ts";
 import type { Why } from "./find.browser.ts";
 
 export { default as HeldPlays } from "../money/HeldPlays.svelte";
@@ -90,8 +90,7 @@ export async function whoseIs(
   { shell, failed }: StaffWords,
 ): Promise<Whose | { says: string }> {
   try {
-    const response = await send("/api/staff/money/plays", { method: "POST", body }, ((url, init) =>
-      fetch(url, { ...init, signal: AbortSignal.timeout(WAIT_BUDGET_MS) })) as typeof fetch);
+    const response = await send("/api/staff/money/plays", { method: "POST", body }, timedFetch);
     if (response.ok || response.status === 409) return (await response.json()) as Whose | { says: string };
     return { says: response.status === 429 ? shell.limited : response.status === 404 ? shell.changed : failed };
   } catch {
@@ -111,17 +110,11 @@ export async function holdIt(
     note: string;
     owed: number;
   },
-  { shell, failed }: StaffWords,
+  words: StaffWords,
 ): Promise<{ cents?: number; says?: string; late?: true }> {
-  try {
-    const response = await send("/api/staff/money/holds", { method: "POST", body }, ((url, init) =>
-      fetch(url, { ...init, signal: AbortSignal.timeout(MONEY_WAIT_MS) })) as typeof fetch);
-    if (response.ok || response.status === 409) return (await response.json()) as { cents?: number; says?: string };
-    const { status } = response;
-    return status >= 500
-      ? { says: failed, late: true }
-      : { says: status === 429 ? shell.limited : status === 404 ? shell.changed : shell.nogo };
-  } catch {
-    return { says: failed, late: true };
-  }
+  const { yes, no } = await answerTo<{ cents: number }, { says: string }>(
+    send("/api/staff/money/holds", { method: "POST", body }, fetchWithin(MONEY_WAIT_MS)),
+    words,
+  );
+  return no ?? yes;
 }

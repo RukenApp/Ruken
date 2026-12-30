@@ -23,12 +23,12 @@
   import {
     ASK_WHY_LONGEST,
     ASK_WORDS,
-    MONEY_WAIT_MS,
     placeWords,
     sendAsk,
     type AskRow,
     type CodeProblem,
   } from "./rooms/asks.browser.ts";
+  import { MONEY_WAIT_MS } from "./answer.ts";
   import { accountAddress } from "./rooms/find.browser.ts";
   import { fixWords } from "./rooms/fixes.browser.ts";
   import { againstSaid, saidWords } from "./rooms/lost-pay.browser.ts";

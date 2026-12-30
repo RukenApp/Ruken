@@ -1,4 +1,5 @@
-import { MONEY_WAIT_MS, type FinalAsk } from "./asks.browser.ts";
+import { MONEY_WAIT_MS } from "../answer.ts";
+import type { FinalAsk } from "./asks.browser.ts";
 
 export { default as MonthClose } from "../money/MonthClose.svelte";
 

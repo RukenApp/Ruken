@@ -5,7 +5,7 @@
   import { onMount, tick, untrack, type ComponentProps } from "svelte";
   import { goto } from "$app/navigation";
   import { resolve } from "$app/paths";
-  import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
+  import { timedFetch, WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
   import { payment, type PaymentState } from "../../lib/machines/payment.ts";
   import BuyCard from "../../lib/ui/BuyCard.svelte";
   import Button from "../../lib/ui/Button.svelte";
@@ -148,11 +148,10 @@
     // Only what never left this device is sure to have taken nothing.
     if (!navigator.onLine) return doubt ? lost : { state: "offline" };
     try {
-      const response = await fetch(`/api/extras/${extra!.id}/buy`, {
+      const response = await timedFetch(`/api/extras/${extra!.id}/buy`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ ...how, version: offer.version }),
-        signal: AbortSignal.timeout(WAIT_BUDGET_MS),
       });
       if (response.ok) {
         const answer = (await response.json()) as Bought;

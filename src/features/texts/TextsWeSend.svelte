@@ -7,7 +7,8 @@
   import Switch from "../../lib/ui/Switch.svelte";
   import SwitchList from "../../lib/ui/SwitchList.svelte";
   import { startCommand } from "../../lib/machines/command.ts";
-  import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
+  import { timedFetch } from "../../lib/machines/budget.ts";
+  import { send } from "../../lib/send.ts";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickTextWords } from "../../lib/words/texts/index.ts";
   import { TEXT_KINDS, type TextKind } from "./kinds.ts";
@@ -38,12 +39,7 @@
     if (previous?.machine.state === "failed") return previous.retry();
     const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
     const command = startCommand(async id => {
-      const response = await fetch("/api/texts", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json", "Idempotency-Key": id },
-        body: JSON.stringify({ kind, on, zone }),
-        signal: AbortSignal.timeout(WAIT_BUDGET_MS),
-      });
+      const response = await send("/api/texts", { method: "PUT", id, body: { kind, on, zone } }, timedFetch);
       return response.ok && (await response.json()).on === on;
     });
     commands[kind] = command;

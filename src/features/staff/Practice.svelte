@@ -6,7 +6,7 @@
   import EmptyState from "../../lib/ui/EmptyState.svelte";
   import FieldError from "../../lib/ui/FieldError.svelte";
   import Tile from "../../lib/ui/Tile.svelte";
-  import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
+  import { timedFetch } from "../../lib/machines/budget.ts";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
@@ -58,10 +58,11 @@
     saving = mine;
     says = "";
     try {
-      const response = await send("/api/staff/practice", { method: "POST", body: { case: past.id, call: mine } }, ((
-        url,
-        init,
-      ) => fetch(url, { ...init, signal: AbortSignal.timeout(WAIT_BUDGET_MS) })) as typeof fetch);
+      const response = await send(
+        "/api/staff/practice",
+        { method: "POST", body: { case: past.id, call: mine } },
+        timedFetch,
+      );
       if (response.ok || response.status === 409) {
         const said = (await response.json()) as PracticeAnswer | { says: string };
         // The case has changed since the page was read, so the next one takes its place.

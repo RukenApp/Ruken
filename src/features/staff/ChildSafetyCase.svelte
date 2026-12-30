@@ -3,7 +3,7 @@
      Reference: Xbox Game Pass. -->
 <script lang="ts">
   import { tick, untrack } from "svelte";
-  import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
+  import { fetchWithin, WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
   import Button from "../../lib/ui/Button.svelte";
   import CopyButton from "../../lib/ui/CopyButton.svelte";
   import FieldError from "../../lib/ui/FieldError.svelte";
@@ -155,11 +155,11 @@
 
   // Allow a slow connection more time for a clip.
   const post = (body: object) =>
-    send("/api/staff/child-safety/" + view.id, { method: "POST", body }, ((url, init) =>
-      fetch(url, {
-        ...init,
-        signal: AbortSignal.timeout(isClip ? 6 * WAIT_BUDGET_MS : WAIT_BUDGET_MS),
-      })) as typeof fetch);
+    send(
+      "/api/staff/child-safety/" + view.id,
+      { method: "POST", body },
+      fetchWithin(isClip ? 6 * WAIT_BUDGET_MS : WAIT_BUDGET_MS),
+    );
   const said = (status: number) =>
     status === 409 ? words.shell.changed : status === 429 ? words.shell.limited : words.failed;
 

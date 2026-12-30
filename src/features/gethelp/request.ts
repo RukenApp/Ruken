@@ -1,10 +1,7 @@
-export function send(path: string, body: object, id = crypto.randomUUID()) {
-  return fetch("/api/" + path, {
-    method: path.endsWith("/state") ? "PUT" : "POST",
-    headers: { "Content-Type": "application/json", "Idempotency-Key": id },
-    body: JSON.stringify(body),
-  });
-}
+import { send as sendCommand } from "../../lib/send.ts";
+
+export const send = (path: string, body: object, id: string = crypto.randomUUID()) =>
+  sendCommand("/api/" + path, { method: path.endsWith("/state") ? "PUT" : "POST", id, body });
 
 export async function destination(response: Response): Promise<string> {
   const { thread } = await response.json();
