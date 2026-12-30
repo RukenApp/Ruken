@@ -1,6 +1,7 @@
 // What was posted: its words, its writer and where it stands.
 import type { Clock } from "../../../lib/clock.ts";
 import { Prisma } from "../../../lib/server/generated/prisma/client.ts";
+import { whole } from "../../../lib/whole.ts";
 import { isOldEnough } from "../../accounts/accounts.ts";
 import type { PostFacts } from "../../childsafety/childsafety.ts";
 import { clipIdOf, type ClipType, originalOf } from "../../creators/creators.ts";
@@ -45,7 +46,7 @@ async function linkOf(db: Tx, id: string): Promise<Post | null> {
     where: { id },
     select: { title: true, url: true, page: { select: { handle: true, user: person } } },
   });
-  if (!link) return null;
+  if (!whole(link, "page")) return null;
   const check = await db.mediaCheck.findFirst({
     where: { kind: "link", key: id, state: { not: "shown" } },
     select: { at: true, decidedAt: true, decidedById: true },
@@ -171,14 +172,14 @@ export async function postOf(db: Tx, kind: Looked, id: string): Promise<Post | n
       where: { reviewId: id },
       select: { ...own, words: true, review: { select: { words: true, game } } },
     });
-    return (
-      row && {
-        ...row,
-        wrote: row.words,
-        game: row.review.game,
-        place: placeOf(row.review.game, "reviews", row.review.words),
-      }
-    );
+    return !whole(row, "review")
+      ? null
+      : {
+          ...row,
+          wrote: row.words,
+          game: row.review.game,
+          place: placeOf(row.review.game, "reviews", row.review.words),
+        };
   }
   if (kind === "talk") {
     const row = await db.talk.findUnique({ where: { id }, select: { ...own, title: true, body: true, game } });
@@ -197,15 +198,15 @@ export async function postOf(db: Tx, kind: Looked, id: string): Promise<Post | n
       },
     });
     // Nothing else of the chat goes with it, and nobody can change one.
-    return (
-      row && {
-        ...row,
-        wrote: row.words,
-        changedAt: row.madeAt,
-        game: row.thread.game,
-        place: { game: row.thread.game.name, address: "/inbox/help/" + row.thread.id, answers: null },
-      }
-    );
+    return !whole(row, "thread")
+      ? null
+      : {
+          ...row,
+          wrote: row.words,
+          changedAt: row.madeAt,
+          game: row.thread.game,
+          place: { game: row.thread.game.name, address: "/inbox/help/" + row.thread.id, answers: null },
+        };
   }
   const row = await db.talkReply.findUnique({
     where: { id },
@@ -216,15 +217,15 @@ export async function postOf(db: Tx, kind: Looked, id: string): Promise<Post | n
       parent: { select: { words: true, hiddenAt: true, user: person } },
     },
   });
-  return (
-    row && {
-      ...row,
-      wrote: row.words,
-      game: row.talk.game,
-      under: row.parent,
-      place: placeOf(row.talk.game, "talks/" + row.talk.id, row.parent?.words ?? inFull(row.talk)),
-    }
-  );
+  return !whole(row, "talk")
+    ? null
+    : {
+        ...row,
+        wrote: row.words,
+        game: row.talk.game,
+        under: row.parent,
+        place: placeOf(row.talk.game, "talks/" + row.talk.id, row.parent?.words ?? inFull(row.talk)),
+      };
 }
 
 export const mayGo = ({ hiddenAt, user }: Written, clock: Clock) =>

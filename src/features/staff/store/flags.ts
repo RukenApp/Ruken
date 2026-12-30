@@ -1,6 +1,7 @@
 import { captureException } from "@sentry/sveltekit";
 import type { FileStore } from "../../../lib/files/store.ts";
 import { prisma } from "../../../lib/server/db.ts";
+import { whole } from "../../../lib/whole.ts";
 import { decided, type Decider, type Whose } from "../../actions/actions.ts";
 import { holdPage } from "../../childsafety/childsafety.ts";
 import { decideHiddenMessage, holdMessage, whoseMessage } from "../../gethelp/gethelp.ts";
@@ -71,13 +72,13 @@ export async function flagged() {
     const label = isLabel(kind) && (await labelOf(prisma(), kind, thingId));
     if (label)
       labels.push({ ...card, words: label.wrote, picture: null, hidden: !!label.hiddenAt, changedAt: label.changedAt });
-    const check =
-      isPicture(kind) &&
-      (await prisma().mediaCheck.findUnique({
-        where: { id: thingId },
-        select: { key: true, at: true, owner: { select: { name: true } } },
-      }));
-    if (check)
+    const check = isPicture(kind)
+      ? await prisma().mediaCheck.findUnique({
+          where: { id: thingId },
+          select: { key: true, at: true, owner: { select: { name: true } } },
+        })
+      : null;
+    if (whole(check, "owner"))
       labels.push({
         ...card,
         words: check.owner.name,

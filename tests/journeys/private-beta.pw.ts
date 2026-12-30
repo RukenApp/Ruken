@@ -66,6 +66,8 @@ async function join(page: Page, to: string, name: string) {
   await card(page).getByLabel(w.address).fill(name.toLowerCase());
   await button(page, w.next).click();
   await sheet(page, "about");
+  // The card starts with the place the test computer is really in, and a shared one can be in Quebec.
+  await pick(page, /^Country, /, "United States");
   await pick(page, /^State/, "Texas");
 }
 

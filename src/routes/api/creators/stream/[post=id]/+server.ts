@@ -26,5 +26,7 @@ const whetherLive = notFromElsewherePrivately(async ({ locals, params, getClient
 });
 
 /** The gate answers first, so while it is shut every request gets the same 404. */
-export const GET: RequestHandler = event =>
-  gate(event.locals.root, "/api/creators/stream/[post=id]") ? whetherLive(event) : emptyPrivately(404);
+export const GET: RequestHandler = event => {
+  if (!gate(event.locals.root, "/api/creators/stream/[post=id]")) return emptyPrivately(404);
+  return whetherLive(event);
+};

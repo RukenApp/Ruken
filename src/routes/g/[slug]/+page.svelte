@@ -166,6 +166,8 @@
     // The next page's address first, so a press never waits behind the history while that is still on its way.
     await match(new URL(path, page.url.href)).catch(() => null);
     if (writing && writing === preparing) await writing;
+    // Not begun yet, it isn't now: written between this and the next page, the clip alone would be under it, and Back would skip this page.
+    else cancelPreparation();
     // All destinations are local game, account, feed or search addresses.
     // eslint-disable-next-line svelte/no-navigation-without-resolve
     await goto(path, options ?? (path.startsWith("/play/") ? { state: { playFrom: "grown" } } : {}));
