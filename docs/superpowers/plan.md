@@ -253,7 +253,7 @@ The ticks cover code on the joined branch. All production gates remain shut. Pay
 - [ ] A whole-codebase refactor audit, then the refactors. The audit is done (2026-12-29). Nothing people see changes. The refactors, in order:
   - [x] The Worker starts with only what every request needs, and colour sets are worked out when first asked for (`staff.hook.ts`, `creators.hook.ts`, `once.ts`)
   - [x] One layout for all code, by Prettier (owner's yes to the new tool: 2026-12-29). `pnpm format` lays code out and `pnpm lint` checks it; `.prettierignore` lists what keeps its own layout
-  - [x] One guard for where a request came from, who is signed in and what may be cached (`src/lib/server/from-here.ts`). A rule fails when an address that changes something doesn't stand behind it
+  - [x] One guard for where a request came from, who is signed in and what may be cached (`src/lib/server/from-here.ts`). A rule fails when an address under `api/` or `staff/` that changes something doesn't stand behind it
   - [x] One helper for what screens send (`src/lib/send.ts`), its time limit (`timedFetch` and `fetchWithin` in `src/lib/machines/budget.ts`) and what a staff press came to (`src/features/staff/answer.ts`)
   - [x] The biggest repositories (accounts, games, looks, profiles) are `store/` folders, which `repository.ts` passes on. No file in them is over 430 lines, and only the repository imports them
   - [x] The longest functions are one part for each kind of thing they did. ESLint refuses a function with more than 30 paths (`complexity` in `eslint.config.js`)

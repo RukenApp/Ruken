@@ -777,7 +777,7 @@ it("only actions and accounts write User.feedPersonal and User.feedResetAt", () 
     expect(writesUser(call), call).toBe(true);
   expect(writesUser("tx.userNote.update")).toBe(false);
   for (const path of files("src")) {
-    if (/^src\/features\/(?:actions\/repository|accounts\/store\/(?:account|parents|purge))\.ts$/.test(path)) continue;
+    if (/^src\/features\/(?:actions\/repository|accounts\/store\/(?:parents|purge))\.ts$/.test(path)) continue;
     const source = readFileSync(path, "utf8");
     if (!/\b(feedPersonal|feedResetAt)\b/.test(source)) continue;
     expect(source, path).not.toMatch(/(?:UPDATE|INSERT INTO)\s+"User"[^;`]*"(?:feedPersonal|feedResetAt)"/i);
@@ -1636,7 +1636,7 @@ describe("the store, the kit, the money and creators", () => {
     ...["sells", "fileById", "newFiles"].map(name => `src/features/games/store/files.ts ${name}`),
     "src/features/games/store/media.ts roomFor",
     "src/features/staff/store/reads.ts waitingCounts",
-    ...["listingsIn", "listingRows", "saidOf"].map(name => `src/features/staff/store/first-week.ts ${name}`),
+    ...["listingRows", "saidOf"].map(name => `src/features/staff/store/first-week.ts ${name}`),
   ];
   const drafts = (readers: string[]) => (one: Source) =>
     uses(one, ["extraDraft", "achievementDraft", "languageDraft"])
