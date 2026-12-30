@@ -28,6 +28,8 @@ import { only, typedIn } from "./fields.ts";
 import type { Access, PressRun } from "./shell.ts";
 import { isSame, isSays, SAID, saidIs, WHY } from "./lost-pay-yes.ts";
 
+// A payout nobody can explain. Somebody writes to Coinflow, and two people then enter what it answered. Nothing here sends money, and Coinflow is asked right before each of the two presses.
+
 const { secondYes } = pickStaffWords("en"),
   {
     payday: { lost: w },

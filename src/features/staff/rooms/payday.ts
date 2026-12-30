@@ -56,9 +56,8 @@ import type {
   StartAnswer,
 } from "./payday.browser.ts";
 import { pressOf, refusal } from "./record.ts";
-import { only, typedIn } from "./fields.ts";
+import { listIn, only, typedIn } from "./fields.ts";
 import type { Access, PressRun } from "./shell.ts";
-import { listIn } from "./fields.ts";
 import { whyNoPayday } from "./payday-yes.ts";
 
 const { shell } = pickStaffWords("en"),

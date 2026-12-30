@@ -402,6 +402,7 @@ function saidOf(
       };
     }
     default: {
+      // A version's yes is about what players have, and a no about what its maker hasn't changed since.
       const edition = rows.editions.find(one => one.id === listingId && (out || one.state === "sent_back"));
       return out
         ? { title: edition?.liveName, words: edition?.liveLine }

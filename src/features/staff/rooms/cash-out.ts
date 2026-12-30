@@ -46,6 +46,8 @@ import { only, typedIn } from "./fields.ts";
 import type { Access, PressRun } from "./shell.ts";
 import { whyNoCashOut } from "./cash-out-yes.ts";
 
+// Ruken's own money: what is ready, a cash-out that two people agree to, where it goes and what is kept back. The hourly job sends it, and nothing here does.
+
 const { secondYes, shell } = pickStaffWords("en"),
   { cashOut: w, payday } = pickMoneyDeskWords("en");
 
