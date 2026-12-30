@@ -211,6 +211,39 @@ it("leaves out what belonged to an account deleted while the list was read", asy
   expect((await queue()).rows.map(row => row.id)).toEqual([id]);
 });
 
+it("lists a picture once when its check answers while the list is read", async () => {
+  const { id } = await held("photo", "leo", { state: "checking" }),
+    other = await held("photo", "mia");
+  let read = () => {};
+  const looked = new Promise<void>(resolve => {
+    read = resolve;
+  });
+  // The first read finds it still being checked. Its answer comes in, and then the second finds it held.
+  const client = db.$extends({
+    query: {
+      mediaCheck: {
+        async findMany({ args, query }) {
+          if (args.where?.state === "held") {
+            await looked;
+            await db.mediaCheck.update({ where: { id }, data: { state: "held", why: "short_link" } });
+          }
+          const rows = await query(args);
+          if (args.where?.state === "checking") read();
+          return rows;
+        },
+      },
+    },
+  });
+  const { rows } = await inside(
+    () => queue(),
+    () => client as unknown as typeof db,
+  );
+  expect(rows.map(row => [row.id, row.said])).toEqual([
+    [id, "short"],
+    [other.id, null],
+  ]);
+});
+
 it("answers 404 to every job without the power, for the list, a press and the picture itself", async () => {
   const { id, key } = await held("photo"),
     before = await everything();
