@@ -269,13 +269,13 @@ describe("the layer rule", () => {
     expect(wrong).toEqual([]);
   });
 
-  it("only feature repositories outside shell, pages and you, the store's second one and the stores of staff, money and creators, may reach Prisma or the database client", () => {
+  it("only feature repositories outside shell, pages and you, the store's second one and the features whose store is a folder, may reach Prisma or the database client", () => {
     const strays = ([path, source]: Source) =>
       imports(path, source)
         .filter(from => PRISMA.test(from))
         .filter(
           from =>
-            !/^src\/features\/(?:(?!shell\/|pages\/|you\/|staff\/|money\/|creators\/)[^/]+\/repository|store\/selling-repository|(?:staff|money|creators)\/store\/[^/]+)\.ts$/.test(
+            !/^src\/features\/(?:(?!shell\/|pages\/|you\/|staff\/|money\/|creators\/)[^/]+\/repository|store\/selling-repository|(?:accounts|creators|games|looks|money|profiles|staff)\/store\/[^/]+)\.ts$/.test(
               path,
             ) || !/(generated\/prisma|lib\/server\/db(\.ts)?$)/.test(from),
         )
@@ -302,6 +302,7 @@ describe("the layer rule", () => {
         [selling, db],
         ["src/features/money/store/months.ts", db],
         ["src/features/creators/store/posts.ts", db],
+        ["src/features/accounts/store/purge.ts", db],
         ["src/features/store/repository.ts", db],
         ["src/features/kit/repository.ts", db],
       ],
@@ -693,9 +694,10 @@ it("the legal pages bring no code of a game, its page or its store", () => {
   expect(visited).toContain("src/features/pages/long-read.ts");
 });
 
-it("only repositories, and the team's store for receipted, import receipted or recordOutcomes", () => {
+it("only repositories and the folders they are split into, and the team's store for receipted, import receipted or recordOutcomes", () => {
   for (const path of files("src")) {
-    if (path.endsWith("/repository.ts")) continue;
+    if (path.endsWith("/repository.ts") || /^src\/features\/(?:accounts|games|looks|profiles)\/store\//.test(path))
+      continue;
     const kept = path === "src/features/staff/store/team.ts" ? "recordOutcomes" : "receipted|recordOutcomes",
       source = readFileSync(path, "utf8");
     expect(source, path).not.toMatch(
@@ -708,9 +710,32 @@ it("only repositories, and the team's store for receipted, import receipted or r
   }
 });
 
+it("only a repository, and the files it is split into, import those files", () => {
+  const strays = (path: string, source?: string) =>
+    imports(path, source)
+      .map(from => target(path, from))
+      .filter(to => {
+        const [home] = /^src\/features\/(?:accounts|games|looks|profiles)\/(?=store\/)/.exec(to ?? "") ?? [];
+        return home && path !== home + "repository.ts" && !path.startsWith(home + "store/");
+      })
+      .map(to => `${path} -> ${to}`);
+  expect(files("src").flatMap(path => strays(path))).toEqual([]);
+  expect(
+    strays("src/features/accounts/deletion.ts", 'import { finishDeletion } from "./store/purge.ts";'),
+  ).toHaveLength(1);
+  // Each file is passed on, or read by one that is.
+  for (const name of ["accounts", "games", "looks", "profiles"]) {
+    const home = `src/features/${name}/`,
+      read = [home + "repository.ts", ...files(home + "store")].flatMap(path =>
+        imports(path).map(from => target(path, from)),
+      );
+    expect(files(home + "store").filter(path => !read.includes(path))).toEqual([]);
+  }
+});
+
 it("only actions and accounts write User.feedPersonal and User.feedResetAt", () => {
   for (const path of files("src")) {
-    if (/^src\/features\/(actions|accounts)\/repository\.ts$/.test(path)) continue;
+    if (/^src\/features\/(?:actions\/repository|accounts\/store\/(?:account|parents|purge))\.ts$/.test(path)) continue;
     const source = readFileSync(path, "utf8");
     if (!/\b(feedPersonal|feedResetAt)\b/.test(source)) continue;
     expect(source, path).not.toMatch(/(?:UPDATE|INSERT INTO)\s+"User"[^;`]*"(?:feedPersonal|feedResetAt)"/i);
@@ -952,7 +977,7 @@ it("stores a picture a person sends only from the places that clean it", () => {
       .sort();
   expect(using(/\bcleanPicture\(/)).toEqual([
     "src/features/games/pictures.ts",
-    "src/features/looks/repository.ts",
+    "src/features/looks/store/claim.ts",
     "src/features/profiles/editor.ts",
     "src/lib/files/picture.ts",
   ]);
@@ -1155,7 +1180,7 @@ it("only the people repository accesses limits and friend settings outside accou
   for (const path of sourceFiles) {
     if (path === "src/features/people/repository.ts") continue;
     let source = readFileSync(path, "utf8");
-    if (path === "src/features/accounts/repository.ts")
+    if (path === "src/features/accounts/store/purge.ts")
       source = source.replace(/^export function finishDeletion\([\s\S]*?^}/m, purge =>
         purge.replace(/\btx\.(personLimit|friendSettings)\.deleteMany\s*\(/g, ""),
       );
@@ -1189,13 +1214,14 @@ it("classifies every repository and tracks adoption of the people rule", () => {
   const stores = new Set(files("src/features").flatMap(path => /^src\/features\/[^/]+\/store(?=\/)/.exec(path) ?? []));
   const found = [...files("src/features", /repository\.ts$/), ...stores],
     classified = [
-      // Money and creators have a folder of them and no other.
+      // The biggest are a folder of files that `repository.ts` passes on. Money and creators have the folder and no other.
       ...[...showing, ...Object.keys(exceptions)].map(
         name => "src/features/" + name + (name === "money" || name === "creators" ? "/store" : "/repository.ts"),
       ),
       // The store's second one, for makers and staff, and the rest of staff's.
       "src/features/store/selling-repository.ts",
       "src/features/staff/store",
+      ...["accounts", "games", "looks", "profiles"].map(name => `src/features/${name}/store`),
     ];
   /** Each repository that is only in one of the two lists. */
   const unmatched = (all: string[]) => [
@@ -1217,21 +1243,23 @@ it("classifies every repository and tracks adoption of the people rule", () => {
   ])
     expect(unmatched(found.filter(one => one !== path))).toEqual([path]);
   for (const name of showing) {
-    const path = "src/features/" + name + "/repository.ts";
-    const file = ts.createSourceFile(path, readFileSync(path, "utf8"), ts.ScriptTarget.Latest);
-    const usesRule = file.statements.some(
-      node =>
-        ts.isImportDeclaration(node) &&
-        node.importClause &&
-        !node.importClause.isTypeOnly &&
-        ts.isStringLiteral(node.moduleSpecifier) &&
-        target(path, node.moduleSpecifier.text) === "src/features/people/people.ts" &&
-        (node.importClause.name ||
-          (node.importClause.namedBindings &&
-            (ts.isNamespaceImport(node.importClause.namedBindings) ||
-              node.importClause.namedBindings.elements.some(binding => !binding.isTypeOnly)))),
+    const home = "src/features/" + name + "/",
+      paths = [home + "repository.ts", ...files("src/features").filter(path => path.startsWith(home + "store/"))];
+    const usesRule = paths.some(path =>
+      parse(path).statements.some(
+        node =>
+          ts.isImportDeclaration(node) &&
+          node.importClause &&
+          !node.importClause.isTypeOnly &&
+          ts.isStringLiteral(node.moduleSpecifier) &&
+          target(path, node.moduleSpecifier.text) === "src/features/people/people.ts" &&
+          (node.importClause.name ||
+            (node.importClause.namedBindings &&
+              (ts.isNamespaceImport(node.importClause.namedBindings) ||
+                node.importClause.namedBindings.elements.some(binding => !binding.isTypeOnly)))),
+      ),
     );
-    expect(usesRule, path).toBe(true);
+    expect(usesRule, home).toBe(true);
   }
 });
 
@@ -1505,10 +1533,10 @@ describe("the store, the kit, the money and creators", () => {
 
   /** The functions that may read a draft, as `path name`: all for the maker, staff or the purge. A unit that writes one adds it here. */
   const DRAFT_READERS = [
-    "src/features/accounts/repository.ts leaveGames",
-    "src/features/accounts/repository.ts stopSelling",
-    "src/features/accounts/repository.ts heldFiles",
-    "src/features/accounts/repository.ts finishDeletion",
+    "src/features/accounts/store/games.ts leaveGames",
+    "src/features/accounts/store/games.ts stopSelling",
+    "src/features/accounts/store/files.ts heldFiles",
+    "src/features/accounts/store/purge.ts finishDeletion",
     ...[
       "extrasIn",
       "extraBy",
@@ -1540,7 +1568,8 @@ describe("the store, the kit, the money and creators", () => {
     "src/features/gethelp/repository.ts listingNews",
     // A picture that waits on one is looked at, locked and put back like any other in the game.
     "src/features/record/repository.ts takeFile",
-    ...["sells", "fileById", "newFiles", "roomFor"].map(name => `src/features/games/repository.ts ${name}`),
+    ...["sells", "fileById", "newFiles"].map(name => `src/features/games/store/files.ts ${name}`),
+    "src/features/games/store/media.ts roomFor",
     "src/features/staff/store/reads.ts waitingCounts",
     "src/features/staff/store/first-week.ts listingsIn",
   ];
@@ -1559,7 +1588,7 @@ describe("the store, the kit, the money and creators", () => {
         [selling, "export const onShelf = () => prisma().extraDraft.findMany();"],
         [selling, "export const onShelf = () => prisma().gameExtra.findMany({ include: { extraDraft: true } });"],
         [
-          "src/features/games/repository.ts",
+          "src/features/games/store/page.ts",
           "export const gamePage = () => prisma().game.findFirst({ select: { achievementDrafts: true } });",
         ],
         [players, 'export const onShelf = () => prisma().$queryRaw`SELECT name FROM "ExtraDraft" WHERE id = ${id}`;'],
@@ -1748,7 +1777,7 @@ describe("the store, the kit, the money and creators", () => {
       [ledger, "tx.journalEntry.delete({})"],
       [ledger, "const { journalLine } = tx; journalLine.deleteMany();"],
       [ledger, 'tx.$executeRaw`UPDATE "JournalLine" SET amount = 0`'],
-      ["src/features/accounts/repository.ts", "tx.user.update({ data: { journalLines: { deleteMany: {} } } })"],
+      ["src/features/accounts/store/purge.ts", "tx.user.update({ data: { journalLines: { deleteMany: {} } } })"],
     ] as const)
       expect(posts([[path, source]]), source).not.toEqual([]);
   });
@@ -2065,7 +2094,10 @@ describe("the store, the kit, the money and creators", () => {
 
     /** The files of other features that may ask creators' tables something, and why. Those of the looks, the lock and the money come here, and no other needs one. */
     const OUTSIDE: Record<string, string> = {
-      "src/features/looks/repository.ts": "look at the submitted round and move only that clip when its look ends",
+      "src/features/looks/store/posts.ts": "look at the submitted round",
+      "src/features/looks/store/hold.ts": "hold a post before anything is done to it",
+      "src/features/looks/store/finish.ts": "move only that clip when its look ends",
+      "src/features/looks/store/files.ts": "clear a clip's stills once nobody looks at it",
       "src/features/childsafety/repository.ts": "lock the submitted round when a look finds possible harm",
       [money + "store/creators.ts"]:
         "the final and earnings page check the post and open harm reports before counting its players",
@@ -2277,7 +2309,7 @@ describe("the store, the kit, the money and creators", () => {
           ["src/routes/jobs/creators/+server.ts", 'const all = "https://api.kick.com/public/v1/channels";'],
           [creators + "on-air.ts", "await fetch(address);"],
           [creators + "on-air.ts", 'import { fakeStreams } from "./fake-streams.ts";'],
-          ["src/features/looks/repository.ts", "tx.liveStream.findUnique({ where, select: { title: true } });"],
+          ["src/features/looks/store/posts.ts", "tx.liveStream.findUnique({ where, select: { title: true } });"],
           ["src/features/childsafety/fan-clips.ts", 'tx.$queryRaw`SELECT title FROM "LiveStream"`;'],
         ],
         [
@@ -2835,7 +2867,7 @@ describe("the store, the kit, the money and creators", () => {
     /** The four places where a clip gets to be seen: a look that found nothing, a person who puts it back, a staff answer on a held or sent-back clip, and the Owner, whose answer `childsafety` hands over. */
     const HUMAN = creators + "store/people-look.ts showClip";
     const SHOWS = [
-      "src/features/looks/repository.ts finish",
+      "src/features/looks/store/finish.ts finish",
       creators + "store/reports.ts putBack",
       posts + " fromLock",
     ];
@@ -2941,7 +2973,7 @@ describe("the store, the kit, the money and creators", () => {
           ],
           [creators + "store/people-look.ts", "function showClip() { tx.creatorPost.update(args); }"],
           [posts, `export async function send(tx: Tx) { await ${show} }`],
-          ["src/features/looks/repository.ts", `export async function claim(tx: Tx) { await ${show} }`],
+          ["src/features/looks/store/claim.ts", `export async function claim(tx: Tx) { await ${show} }`],
           [posts, "export const move = (tx: Tx, state: State) => tx.creatorPost.update({ where, data: { state } });"],
           [
             posts,
@@ -2993,7 +3025,7 @@ describe("the store, the kit, the money and creators", () => {
             creators + "store/people-look.ts",
             'function showClip() { tx.creatorPost.update({ where, data: { state: "shown" } }); }',
           ],
-          ["src/features/looks/repository.ts", `export async function finish(tx: Tx) { await ${show} }`],
+          ["src/features/looks/store/finish.ts", `export async function finish(tx: Tx) { await ${show} }`],
           [
             posts,
             "export const fromLock = (tx: Tx) => tx.creatorPost.update({ where, data: { state: afterLock(post, rest) } });",

@@ -79,7 +79,7 @@ const ENGLISH = {
   "src/features/games/reports.ts": 1,
   "src/features/games/service.ts": 1,
   "src/features/helpchat/pages.ts": 3,
-  "src/features/profiles/repository.ts": 1,
+  "src/features/profiles/store/labels.ts": 1,
   "src/features/record/repository.ts": 1,
 };
 

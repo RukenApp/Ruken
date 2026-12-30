@@ -463,7 +463,7 @@ it("answers a visitor, a reporter and staff the same for a page that is down as 
 });
 
 it("asks for the page's own row before anything else of it, as deleting an account does", () => {
-  const source = readFileSync("src/features/profiles/repository.ts", "utf8");
+  const source = readFileSync("src/features/profiles/store/reported.ts", "utf8");
   const decision = source.slice(source.indexOf("export function decidePage"));
   expect(decision.indexOf("lockAnyPage")).toBeLessThan(decision.indexOf('FROM "PageReport"'));
 });

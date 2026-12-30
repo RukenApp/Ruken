@@ -255,7 +255,7 @@ The ticks cover code on the joined branch. All production gates remain shut. Pay
   - [x] One layout for all code, by Prettier (owner's yes to the new tool: 2026-12-29). `pnpm format` lays code out and `pnpm lint` checks it; `.prettierignore` lists what keeps its own layout
   - [x] One guard for where a request came from, who is signed in and what may be cached (`src/lib/server/from-here.ts`). A rule fails when an address that changes something doesn't stand behind it
   - [x] One helper for what screens send (`src/lib/send.ts`), its time limit (`timedFetch` and `fetchWithin` in `src/lib/machines/budget.ts`) and what a staff press came to (`src/features/staff/answer.ts`)
-  - [ ] The biggest repositories (accounts, games, looks, profiles) become `store/` folders
+  - [x] The biggest repositories (accounts, games, looks, profiles) are `store/` folders, which `repository.ts` passes on. No file in them is over 430 lines, and only the repository imports them
   - [ ] The longest functions become one handler for each kind of action, money last
   - [ ] Sign-up, the feed and the play page keep only what they draw
   - [ ] No files that load each other in a circle
