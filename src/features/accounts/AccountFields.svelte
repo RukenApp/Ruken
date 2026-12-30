@@ -231,6 +231,25 @@
     } else reason = outcome;
   }
 
+  /** Goes on to the card an answer leads to, or says on this one what is wrong. */
+  function follow({ outcome, suggestions: others }: Awaited<ReturnType<typeof change>>, action: Step) {
+    if (outcome === "ok") {
+      step = action === "current" ? way : "reset";
+      password = code = "";
+    } else if (outcome === "sent") {
+      step = action === "phone" || action === "email" ? "confirm" : "check";
+      code = "";
+    } else if (outcome === "saved") {
+      password = fresh = code = proof = "";
+      saved = true;
+    } else {
+      reason = outcome;
+      suggestions = others ?? [];
+      if (reason === "expired") step = action === "reset" ? "forgot" : "current";
+      if (checking) code = "";
+    }
+  }
+
   async function submit(action: Step = step) {
     if (busy) return;
     if ((action === "password" || action === "reset") && (fresh.length < 8 || fresh.length > 128)) {
@@ -254,21 +273,7 @@
       const result = await change(action === "email" ? "phone" : action, values, controller.signal);
       if (controller.signal.aborted) return;
       if (result.proof) proof = result.proof;
-      if (result.outcome === "ok") {
-        step = action === "current" ? way : "reset";
-        password = code = "";
-      } else if (result.outcome === "sent") {
-        step = action === "phone" || action === "email" ? "confirm" : "check";
-        code = "";
-      } else if (result.outcome === "saved") {
-        password = fresh = code = proof = "";
-        saved = true;
-      } else {
-        reason = result.outcome;
-        suggestions = result.suggestions ?? [];
-        if (reason === "expired") step = action === "reset" ? "forgot" : "current";
-        if (checking) code = "";
-      }
+      follow(result, action);
     } catch {
       reason = "noconn";
     } finally {

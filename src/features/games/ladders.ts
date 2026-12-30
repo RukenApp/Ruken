@@ -135,6 +135,45 @@ export async function makeFanLadder(deps: LadderDeps, key: string): Promise<"don
   }
 }
 
+/** Stores what the encoder made of a clip, and answers its facts. With `fanTry` it is a fan's clip, which has limits of its own. */
+async function storeSizes(
+  { files, look }: LadderDeps,
+  folder: string,
+  made: Parameters<typeof tarEntries>[0],
+  fanTry: number | null,
+) {
+  const fan = fanTry !== null,
+    stored = new Set<string>();
+  let facts: Uint8Array | undefined,
+    stills = 0,
+    sound = false;
+  for await (const entry of tarEntries(made)) {
+    const name = entry.path.replace(/^\.\//, "");
+    if (entry.kind !== "file") continue;
+    if (name === "facts.json") facts = await entry.bytes(4096);
+    else if ((fan ? FAN_SIZE.test(name) : isLadderKey(folder + name)) && entry.size > 0) {
+      await files.putStream(folder + name, entry.stream(), entry.size);
+      stored.add(name);
+    } else if (look && LOOK_FILE.test(name) && entry.size > 0) {
+      await files.putStream(folder + name, entry.stream(), entry.size);
+      if (name === "look/sound.m4a") sound = true;
+      else stills++;
+    }
+  }
+  if (!facts) throw new Error("Missing ladder facts.");
+  const measured = parseFacts(facts),
+    { sizes } = measured;
+  if (fan) {
+    if (measured.durationMs < FAN_CLIP.leastMs) throw new Refused("too_short");
+    if (measured.durationMs > FAN_CLIP.mostMs) throw new Refused("too_long");
+    if (!stills || (measured.hasAudio && !sound)) throw new Error("Incomplete ladder.");
+    facts = json({ ...measured, tries: fanTry });
+  }
+  if (!stored.has("poster.jpg") || stored.size !== sizes.length + 1 || sizes.some(size => !stored.has(`${size}.mp4`)))
+    throw new Error("Incomplete ladder.");
+  return facts;
+}
+
 /**
  * Makes `clipKey`'s ladder. The clip is looked for before, after the pieces and after the facts mark: a clip removed
  * at any point leaves nothing behind and nothing served. A failure empties the folder and marks it, for the hourly job.
@@ -152,34 +191,7 @@ export async function makeLadder(deps: LadderDeps, clipKey: string, fanTry = 0):
       return "gone";
     }
     await files.delete(factsKeyOf(clipKey));
-    let facts: Uint8Array | undefined;
-    let stills = 0,
-      sound = false;
-    const stored = new Set<string>();
-    for await (const entry of tarEntries(await deps.encode(original.body, deps.look))) {
-      const name = entry.path.replace(/^\.\//, "");
-      if (entry.kind !== "file") continue;
-      if (name === "facts.json") facts = await entry.bytes(4096);
-      else if ((fan ? FAN_SIZE.test(name) : isLadderKey(folder + name)) && entry.size > 0) {
-        await files.putStream(folder + name, entry.stream(), entry.size);
-        stored.add(name);
-      } else if (deps.look && LOOK_FILE.test(name) && entry.size > 0) {
-        await files.putStream(folder + name, entry.stream(), entry.size);
-        if (name === "look/sound.m4a") sound = true;
-        else stills++;
-      }
-    }
-    if (!facts) throw new Error("Missing ladder facts.");
-    const measured = parseFacts(facts),
-      { sizes } = measured;
-    if (fan) {
-      if (measured.durationMs < FAN_CLIP.leastMs) throw new Refused("too_short");
-      if (measured.durationMs > FAN_CLIP.mostMs) throw new Refused("too_long");
-      if (!stills || (measured.hasAudio && !sound)) throw new Error("Incomplete ladder.");
-      facts = json({ ...measured, tries: fanTry });
-    }
-    if (!stored.has("poster.jpg") || stored.size !== sizes.length + 1 || sizes.some(size => !stored.has(`${size}.mp4`)))
-      throw new Error("Incomplete ladder.");
+    const facts = await storeSizes(deps, folder, await deps.encode(original.body, deps.look), fan ? fanTry : null);
     if (!fan) await files.delete(failedMarkOf(clipKey));
     if ((await files.head(clipKey)) === null) {
       await files.deleteAll(folder);

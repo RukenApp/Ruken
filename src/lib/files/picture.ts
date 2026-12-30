@@ -120,6 +120,31 @@ function cleanProfile({ out }: Copy, parts: Piece[]) {
 }
 
 /**
+ * Adds what a part beside the pixels says of how the picture looks: how its colours are stored, their profile, and the way up. The rest
+ * goes. Answers whether this was where the way up is said, as only the first of those counts.
+ */
+function addAbout(copy: Copy, code: number, part: Uint8Array, colours: Piece[], turned: boolean): boolean {
+  const data = part.subarray(4),
+    name = nameAt(data, 0, 12);
+  // How its colours are stored, without the small copy of the picture that can follow.
+  if (code === 0xe0 && name.startsWith("JFIF\0") && data.length >= 14)
+    add(copy, [0xff, code, 0, 16, ...data.subarray(0, 12), 0, 0]);
+  else if (code === 0xee && name.startsWith("Adobe") && data.length >= 12)
+    add(copy, [0xff, code, 0, 14, ...data.subarray(0, 12)]);
+  else if (code === 0xe2 && name === "ICC_PROFILE\0" && data.length >= 14) {
+    add(copy, part);
+    const piece = { place: data[12]!, count: data[13]!, at: copy.size - data.length + 14, end: copy.size };
+    if (colours.length < MOST_PIECES) colours.push(piece);
+    else copy.out.fill(0, piece.at, piece.end);
+  } else if (code === 0xe1 && name.startsWith("Exif\0") && !turned) {
+    const turn = turnOf(data.subarray(6));
+    if (turn) add(copy, [0xff, code, 0, 34, 0x45, 0x78, 0x69, 0x66, 0, 0, ...turnData(turn)]);
+    return true;
+  }
+  return false;
+}
+
+/**
  * Loose bytes between the parts go, and a file that stops early after some of its pixels gets the end it lacks: screens
  * show both.
  */
@@ -146,28 +171,7 @@ function cleanJpeg(bytes: Uint8Array, copy: Copy): boolean {
     let end = at + 2 + length;
     if (length < 2 || end > bytes.length) break;
     if ((code >= 0xe0 && code <= 0xef) || code === 0xfe) {
-      const data = bytes.subarray(at + 4, end),
-        name = nameAt(data, 0, 12);
-      // How its colours are stored, without the small copy of the picture that can follow.
-      if (code === 0xe0 && name.startsWith("JFIF\0") && data.length >= 14)
-        add(copy, [0xff, code, 0, 16, ...data.subarray(0, 12), 0, 0]);
-      else if (code === 0xee && name.startsWith("Adobe") && data.length >= 12)
-        add(copy, [0xff, code, 0, 14, ...data.subarray(0, 12)]);
-      else if (code === 0xe2 && name === "ICC_PROFILE\0" && data.length >= 14) {
-        add(copy, bytes.subarray(at, end));
-        const piece = {
-          place: view.getUint8(at + 16),
-          count: view.getUint8(at + 17),
-          at: copy.size - data.length + 14,
-          end: copy.size,
-        };
-        if (colours.length < MOST_PIECES) colours.push(piece);
-        else copy.out.fill(0, piece.at, piece.end);
-      } else if (code === 0xe1 && name.startsWith("Exif\0") && !turned) {
-        const turn = turnOf(data.subarray(6));
-        if (turn) add(copy, [0xff, code, 0, 34, 0x45, 0x78, 0x69, 0x66, 0, 0, ...turnData(turn)]);
-        turned = true;
-      }
+      turned = addAbout(copy, code, bytes.subarray(at, end), colours, turned) || turned;
     } else if ((code >= 0xc0 && code <= 0xcf && code !== 0xc8) || (code >= 0xda && code <= 0xdd)) {
       if (code <= 0xcf && code !== 0xc4 && code !== 0xcc) sized = true;
       if (code === 0xda) {

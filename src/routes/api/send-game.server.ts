@@ -43,13 +43,7 @@ export async function sendGame(
     return (await gameFilesOf(root).settle(game, newGamesOpen, true)) ? undefined : games.putBack(slug, userId, seen);
   // Files that came in a .zip are here already. A new copy, for new websites, goes in the step that sends it.
   if (await gameFilesOf(root).settle(game, newGamesOpen, true)) return;
-  if (
-    game.state === "live" &&
-    !game.heldAnswers?.files &&
-    !game.pendingPullId &&
-    (game.heldAnswers || game.heldBannerKey || game.hasHeldMedia)
-  )
-    return games.sendLiveChanges(slug, userId, files, seen);
+  if (game.state === "live" && changesWithoutFiles(game)) return games.sendLiveChanges(slug, userId, files, seen);
   if (!(game.heldAnswers?.files ?? game).repoFullName)
     return game.state === "live"
       ? games.sendLiveChanges(slug, userId, files, seen)
@@ -62,6 +56,10 @@ export async function sendGame(
   }
   await gameFilesOf(root).pull(game, newGamesOpen, true);
 }
+
+/** Whether all that waits on a live game is answers or pictures. */
+const changesWithoutFiles = (game: MakerGame) =>
+  !game.heldAnswers?.files && !game.pendingPullId && (game.heldAnswers || game.heldBannerKey || game.hasHeldMedia);
 
 /** When a game last changed, as a page or a terminal sends back what it showed. Undefined for anything else. */
 export function seenIn(said: unknown): Date | null | undefined {

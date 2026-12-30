@@ -15,45 +15,60 @@ import { feedOf } from "../../../features/feed/feed.ts";
 import { checkResult, deeperOpen, handedOn, themeEditor } from "../../../features/games/games.ts";
 import type { PageServerLoad } from "./$types";
 
+/** The feed that starts with this game, behind its page. */
+const feedBehind = async (slug: string, locals: App.Locals) =>
+  withBadges(await feedOf(locals.root).pageForSlug(slug, ...(await feedViewer(locals))), locals);
+
+/** What people do on the page: their marks, reviews, talks and help. */
+async function partsOf(slug: string, locals: App.Locals) {
+  const { viewer, root } = locals;
+  const [actions, reviews, talks, thread, noHelp, aiChecks] = await Promise.all([
+    pageActions(slug, viewer),
+    reviewsSlot(slug, locals),
+    talksSlot(slug, locals),
+    viewer ? openThreadId(viewer, slug) : null,
+    helpShut(viewer, slug),
+    viewer ? checksMessages(root.looker) : null,
+  ]);
+  return { actions, reviews, talks, thread, noHelp, aiChecks };
+}
+const NO_PARTS = { actions: null, reviews: null, talks: null, thread: null, noHelp: false, aiChecks: null };
+
 export const load: PageServerLoad = async ({ locals, params, parent, request, cookies, url }) => {
-  const { game, languages } = await parent();
-  const adult = game.state === "ready" && game.age === "age_18";
-  const result =
-    adult && locals.viewer && url.searchParams.has("checked") ? await checkResult(locals.viewer) : undefined;
+  const { game, languages } = await parent(),
+    { slug } = params,
+    { viewer, root } = locals,
+    now = new Date(systemClock.epochMs()),
+    ready = game.state === "ready" ? game : null,
+    adult = ready?.age === "age_18";
+  const result = adult && viewer && url.searchParams.has("checked") ? await checkResult(viewer) : undefined;
   const editor =
-    game.state === "ready" && locals.viewer && url.searchParams.get("edit") === "1"
-      ? await themeEditor(params.slug, editsAs(locals.viewer), ownsAs(locals.viewer))
+    ready && viewer && url.searchParams.get("edit") === "1"
+      ? await themeEditor(slug, editsAs(viewer), ownsAs(viewer))
       : null;
-  const first = async () =>
-    withBadges(await feedOf(locals.root).pageForSlug(params.slug, ...(await feedViewer(locals))), locals);
-  const now = new Date(systemClock.epochMs());
-  const soon = game.state === "ready" && !!game.released && game.released > now;
+  const soon = !!ready?.released && ready.released > now;
   // By a try link they can't use. Its card says the game isn't out, so an old address says nothing once it is.
   const tried =
     url.searchParams.has("try") &&
-    game.state === "ready" &&
-    eligible({ state: "live", releasedAt: game.released }, now, locals.root.opensAt);
-  const [look, behind, actions, reviews, talks, thread, noHelp, aiChecks, store] = await Promise.all([
-    game.state === "ready" ? playtests(locals.root).viewOf(params.slug, locals.viewer) : null,
-    game.state === "ready" && !editor && !adult ? first() : null,
-    game.state === "ready" && !editor ? pageActions(params.slug, locals.viewer) : null,
-    game.state === "ready" && !editor ? reviewsSlot(params.slug, locals) : null,
-    game.state === "ready" && !editor ? talksSlot(params.slug, locals) : null,
-    game.state === "ready" && !editor && locals.viewer ? openThreadId(locals.viewer, params.slug) : null,
-    game.state === "ready" && !editor ? helpShut(locals.viewer, params.slug) : false,
-    game.state === "ready" && !editor && locals.viewer ? checksMessages(locals.root.looker) : null,
-    game.state === "ready" && !editor
-      ? storeSlot(tileOf, params.slug, game.maker, languages, { locals, request, cookies })
-      : null,
+    !!ready &&
+    eligible({ state: "live", releasedAt: ready.released }, now, root.opensAt);
+  // The page as players see it. While its maker edits the look, the rest of the page isn't read.
+  const shown = ready && !editor ? ready : null;
+  const [look, behind, parts, store] = await Promise.all([
+    ready && playtests(root).viewOf(slug, viewer),
+    shown && !adult ? feedBehind(slug, locals) : null,
+    shown ? partsOf(slug, locals) : NO_PARTS,
+    shown && storeSlot(tileOf, slug, shown.maker, languages, { locals, request, cookies }),
   ]);
+  const { actions, reviews, talks, thread, noHelp, aiChecks } = parts;
   const unseenLabel = behind?.unseen ? pickSendWords(languages).yourTurn.unseenLabel : undefined;
   const asks = !!actions && !actions.own;
-  const fans = game.state === "ready" && !editor && !soon && gate(locals.root, "/api/games/[slug]/fan-clips");
-  const counts = deeperOpen(locals.root);
+  const fans = !!shown && !soon && gate(root, "/api/games/[slug]/fan-clips");
+  const counts = deeperOpen(root);
   return {
     counts,
     by: counts ? handedOn(request.headers.get("referer"), url.origin) : null,
-    ...(fans && { fans: params.slug }),
+    ...(fans && { fans: slug }),
     openHelpThreadId: asks ? thread : null,
     noHelp,
     aiChecksHelp: asks ? aiChecks : null,
@@ -69,6 +84,6 @@ export const load: PageServerLoad = async ({ locals, params, parent, request, co
     reviews,
     talks,
     storeTile: store,
-    staff: !!locals.viewer?.isStaff,
+    staff: !!viewer?.isStaff,
   };
 };

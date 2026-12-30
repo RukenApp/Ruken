@@ -28,6 +28,8 @@ function creatorAtHome({ open, tooYoung, clips, waiting, places }: CreatorTile, 
   };
 }
 
+const hasMoney = (root: App.Locals["root"]) => moneyOn(root) || sharesOpen(root) || fansOpen(root);
+
 export const load: PageServerLoad = async event => {
   const pool = gate(event.locals.root, "pool");
   event.setHeaders({ "cache-control": "no-store" });
@@ -56,9 +58,7 @@ export const load: PageServerLoad = async event => {
     makerPicture(works),
     team && !owns ? makerGameCount(viewer.userId) : 0,
     looks || hand?.edits ? 0 : studioInboxCount(works),
-    pool || moneyOn(root) || sharesOpen(root) || fansOpen(root)
-      ? moneyAtHome(event.locals, viewer.userId, languages, pool)
-      : null,
+    pool || hasMoney(root) ? moneyAtHome(event.locals, viewer.userId, languages, pool) : null,
     hand ? asksFor(works, hand) : [],
   ]);
   const makes = owns || (team ? own : count) > 0,

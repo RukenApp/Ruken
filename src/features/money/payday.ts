@@ -143,6 +143,31 @@ async function send(payouts: Payouts, id: string, what: ToSend, clock: Clock, ca
 }
 
 /**
+ * What the provider is asked to send for this one, once its money is set aside. What it waits for is asked about first: `later` when it still waits,
+ * `silent` when nobody could say what the provider holds. `unheard` counts those in a row whose earlier payout still has no answer.
+ */
+async function readyToSend(
+  root: Pick<AppRoot, "auth">,
+  id: string,
+  payouts: Payouts,
+  clock: Clock,
+  { until, callMs, unheard }: { until: number; callMs?: number; unheard: { inRow: number } },
+) {
+  let next = await setAside(id, clock);
+  if (next === "waits" && unheard.inRow < MOST_UNCLEAR) {
+    const answered = await askSilent(root, id, payouts, clock, callMs);
+    if (answered !== null) unheard.inRow = answered ? 0 : unheard.inRow + 1;
+    if (answered) next = await setAside(id, clock);
+  }
+  if (next === "asks") {
+    const heard = await heardFirst(root, payouts, clock, until, callMs);
+    if (!heard) return "silent";
+    next = await setAside(id, clock, heard);
+  }
+  return next === "waits" || next === "asks" ? "later" : next;
+}
+
+/**
  * Sends what is due, one payout at a time: the money is set aside, then the provider is asked with the payout's own id as the key, then
  * its answer is written down. Whatever stops in between leaves that payout `sending`, which is for `lookUpPayouts()`. A call gets 20 seconds.
  * This only stops waiting: a real adapter must cancel its own call by then.
@@ -168,8 +193,8 @@ export async function sendNext(
   const asked: string[] = [];
   let inRow = 0,
     unclear = 0,
-    ours = 0,
-    unheard = 0;
+    ours = 0;
+  const unheard = { inRow: 0 };
   const weighed = async (runs: readonly string[]) => {
     const mistakes: string[] = [];
     for (const run of runs) {
@@ -194,21 +219,12 @@ export async function sendNext(
       break;
     }
     try {
-      let next = await setAside(id, clock);
-      if (next === "waits" && unheard < MOST_UNCLEAR) {
-        const answered = await askSilent(root, id, payouts, clock, callMs);
-        if (answered !== null) unheard = answered ? 0 : unheard + 1;
-        if (answered) next = await setAside(id, clock);
+      const next = await readyToSend(root, id, payouts, clock, { until, callMs, unheard });
+      if (next === "silent") {
+        failed.push(OWN + "silent");
+        break;
       }
-      if (next === "asks") {
-        const heard = await heardFirst(root, payouts, clock, until, callMs);
-        if (!heard) {
-          failed.push(OWN + "silent");
-          break;
-        }
-        next = await setAside(id, clock, heard);
-      }
-      if (next === "waits" || next === "asks") continue;
+      if (next === "later") continue;
       if (next === "left_out") {
         did.leftOut++;
         continue;

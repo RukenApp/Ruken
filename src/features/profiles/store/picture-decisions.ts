@@ -106,6 +106,10 @@ async function leaveToCase(
   await tx.mediaCheck.deleteMany({ where: { kind, key } });
 }
 
+/** Whether its owner took it away while it was looked at. A person's no has their name on it. */
+const isTakenAway = (check: Awaited<ReturnType<typeof pictureNow>>["check"]) =>
+  check?.state === "refused" && !check.decidedById && !!check.decidedAt;
+
 /**
  * Locks a picture that could harm a child, whether it is up or still waits. It comes off the page, and its check leaves
  * this table for the case, so no other press, late answer, job or purge can find it to change or delete, and nobody is
@@ -129,7 +133,7 @@ export function lockMedia(
     if (!press && !isAi(by)) return { result: "own" };
     const { check, isUp, isThere } = await pictureNow(seen, tx),
       at = new Date(clock.epochMs());
-    const taken = !press && check?.state === "refused" && !check.decidedById && !!check.decidedAt;
+    const taken = !press && isTakenAway(check);
     if (!isThere && !taken) return { result: "gone" };
     // A wrong call takes a picture off the page, and its new check can only say when it was locked, so an earlier case knows better.
     const earlier = await lastLock(key, tx);

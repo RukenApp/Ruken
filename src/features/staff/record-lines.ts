@@ -255,74 +255,69 @@ function reasonOf({ code, part }: RoomLine["reasons"][number], w: StaffWords, ki
   );
 }
 
+/** What a line is about, by its name. A switch is named by its key, and a month by its number. */
+function nameOf(about: RoomLine["about"], w: StaffWords): string | null {
+  const name = about?.name ?? null;
+  if (about?.kind === "switch") {
+    const switches = {
+      ...w.setUp.switches,
+      ...w.setUp.looks.switches,
+      live_streams: pickCreatorDeskWords(w.locale).switches.live_streams,
+      payouts: pickMoneyDeskWords(w.locale).payouts,
+    };
+    return own<{ title: string }>(switches, name ?? "")?.title ?? null;
+  }
+  if (name && about?.kind === "month") return monthOf(name + "-15", w.locale);
+  return name && about?.kind === "payday" ? dayOf(name, w.locale) : name;
+}
+
+/** What a line is about, as its sentence says it. A line with an amount is about the money. */
+function subjectOf({ about, room, action, source, accounts }: RoomLine, amount: string | null, w: StaffWords) {
+  const r = w.record,
+    name = nameOf(about, w),
+    creator = pickCreatorDeskWords(w.locale).record.about;
+  if (about?.kind === "fan_clip") return creator.clip(name);
+  if (about?.kind === "stream") return creator.stream(name);
+  if (amount !== null && about?.kind === "hold") {
+    const from = source ?? w.shell.left,
+      heldFor =
+        source === undefined ? name : `${name ?? w.shell.left} · ${pickMoneyDeskWords(w.locale).hold.source(from)}`;
+    return r.heldOf(amount, heldFor ?? r.about.account(null), accounts ?? 0);
+  }
+  if (amount !== null) return action === "ai.limit" ? amount : r.limitOf(amount);
+  if (!about) return room === "money" ? r.about.money(null) : "";
+  return (own(r.about, about.kind) ?? r.about.other)(name);
+}
+
+/** The line's sentence. An action with none yet shows its own name, so no line is ever left out. */
+function sentenceOf(line: RoomLine, who: string, subject: string, amount: string | null, w: StaffWords): string {
+  const { action, room, about, agreed, source } = line,
+    creator = pickCreatorDeskWords(w.locale).record;
+  if (action === "streams.on") return creator.streamsOn(who, creator.about.streams(null));
+  if (action === "hold.fake" && source !== undefined) return pickMoneyDeskWords(w.locale).hold.markedFake(who, subject);
+  const did =
+      (agreed === false && DISAGREED[action]) || (room === "money" && own(IN_MONEY, action)) || own(DID, action),
+    sentence = did && w.record.did[did];
+  if (!sentence) return who + " · " + action;
+  if (typeof sentence === "string") return sentence;
+  return sentence(who, askedFor(line, about ? subject : (amount ?? subject), w) ?? subject);
+}
+
 /** Everything one line says, in words. */
 export function told(line: RoomLine, w: StaffWords) {
-  const r = w.record,
-    { about } = line;
-  const who = line.actor === "person" ? (line.actorName ?? w.shell.left) : w.shell[line.actor];
-  // A switch is named by its key, and a month by its number.
-  const name =
-    about?.kind === "switch"
-      ? (own<{ title: string }>(
-          {
-            ...w.setUp.switches,
-            ...w.setUp.looks.switches,
-            live_streams: pickCreatorDeskWords(w.locale).switches.live_streams,
-            payouts: pickMoneyDeskWords(w.locale).payouts,
-          },
-          about.name ?? "",
-        )?.title ?? null)
-      : about?.kind === "month" && about.name
-        ? monthOf(about.name + "-15", w.locale)
-        : about?.kind === "payday" && about.name
-          ? dayOf(about.name, w.locale)
-          : (about?.name ?? null);
-  const amount = line.cents === undefined ? null : dollars(line.cents, w.locale);
-  const hold = pickMoneyDeskWords(w.locale).hold;
-  const heldFor =
-    line.source === undefined ? name : `${name ?? w.shell.left} · ${hold.source(line.source ?? w.shell.left)}`;
-  const creator = pickCreatorDeskWords(w.locale).record;
-  const subject =
-    about?.kind === "fan_clip"
-      ? creator.about.clip(name)
-      : about?.kind === "stream"
-        ? creator.about.stream(name)
-        : amount !== null && about?.kind === "hold"
-          ? r.heldOf(amount, heldFor ?? r.about.account(null), line.accounts ?? 0)
-          : amount !== null
-            ? line.action === "ai.limit"
-              ? amount
-              : r.limitOf(amount)
-            : !about
-              ? line.room === "money"
-                ? r.about.money(null)
-                : ""
-              : (own(r.about, about.kind) ?? r.about.other)(name);
-  const did =
-      (line.agreed === false && DISAGREED[line.action]) ||
-      (line.room === "money" && own(IN_MONEY, line.action)) ||
-      own(DID, line.action),
-    sentence = did && r.did[did];
-  // An action with no sentence yet shows its own name, so no line is ever left out.
-  const said =
-    line.action === "streams.on"
-      ? creator.streamsOn(who, creator.about.streams(null))
-      : line.action === "hold.fake" && line.source !== undefined
-        ? hold.markedFake(who, subject)
-        : !sentence
-          ? who + " · " + line.action
-          : typeof sentence === "string"
-            ? sentence
-            : sentence(who, askedFor(line, about ? subject : (amount ?? subject), w) ?? subject);
+  const who = line.actor === "person" ? (line.actorName ?? w.shell.left) : w.shell[line.actor],
+    amount = line.cents === undefined ? null : dollars(line.cents, w.locale),
+    about = subjectOf(line, amount, w),
+    said = sentenceOf(line, who, about, amount, w);
   const gave =
     line.gave && (own<{ name: string }>(w.ticks, line.gave) ?? own<{ name: string }>(w.jobs, line.gave))?.name;
   return {
     who,
-    about: subject,
-    said: gave ? r.gave(said, gave) : said,
+    about,
+    said: gave ? w.record.gave(said, gave) : said,
     job: line.job ? w.jobs[line.job].name : "",
     room: own(w.rooms, line.room) ?? line.room,
-    why: [line.why ?? "", ...line.reasons.map(reason => reasonOf(reason, w, about?.kind) ?? reason.code)]
+    why: [line.why ?? "", ...line.reasons.map(reason => reasonOf(reason, w, line.about?.kind) ?? reason.code)]
       .map(bare)
       .filter(Boolean)
       .join(", "),

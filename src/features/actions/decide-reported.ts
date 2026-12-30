@@ -1,8 +1,7 @@
-import type { PostReportReason } from "../../lib/server/generated/prisma/client.ts";
 import { appendRecord, closeFlag, tell } from "../record/record.ts";
 import { decided, type Decider, type Whose } from "./own-case.ts";
 import type { Refusal } from "./ports.ts";
-import { reportedSince, type Tx } from "./repository.ts";
+import { reportedSince, type PostReportReason, type Tx } from "./repository.ts";
 
 type Decision = { version: string } & (
   { action: "leave" | "leave-up"; reason: null } | { action: "take-down"; reason: PostReportReason }

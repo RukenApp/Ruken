@@ -1588,7 +1588,7 @@ describe("the store, the kit, the money and creators", () => {
     ...["sells", "fileById", "newFiles"].map(name => `src/features/games/store/files.ts ${name}`),
     "src/features/games/store/media.ts roomFor",
     "src/features/staff/store/reads.ts waitingCounts",
-    "src/features/staff/store/first-week.ts listingsIn",
+    ...["listingsIn", "listingRows", "saidOf"].map(name => `src/features/staff/store/first-week.ts ${name}`),
   ];
   const drafts = (readers: string[]) => (one: Source) =>
     uses(one, ["extraDraft", "achievementDraft", "languageDraft"])

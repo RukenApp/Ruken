@@ -524,12 +524,21 @@ it("hands out the fake checks, AI and refunds only when it is not production", (
   every(file, node => {
     if (!ts.isIdentifier(node) || !fakes.test(node.text) || ts.isImportSpecifier(node.parent)) return;
     let at: ts.Node = node;
-    while (at.parent && !(ts.isConditionalExpression(at.parent) && at.parent.condition.getText(file) === "production"))
-      at = at.parent;
-    const choice = at.parent as ts.ConditionalExpression | undefined;
-    expect(choice?.whenFalse === at, node.text + " is on the production side").toBe(true);
+    while (at.parent && !ts.isFunctionDeclaration(at)) at = at.parent;
+    const home = ts.isFunctionDeclaration(at) ? at.name?.text : undefined;
+    expect(home, node.text + " is on the production side").toBe("previewPorts");
     made.push(node.text);
   });
+  // What makes the fakes is asked in one place, where it isn't production.
+  const asks: string[] = [];
+  every(file, node => {
+    if (!ts.isIdentifier(node) || node.text !== "previewPorts" || ts.isFunctionDeclaration(node.parent)) return;
+    const call = node.parent,
+      choice = call.parent;
+    expect(ts.isCallExpression(call) && ts.isConditionalExpression(choice) && choice.whenFalse === call).toBe(true);
+    asks.push((choice as ts.ConditionalExpression).condition.getText(file));
+  });
+  expect(asks).toEqual(["production"]);
   expect(made).toHaveLength(homes.length);
   for (const path of files("src"))
     for (const from of imports(path))

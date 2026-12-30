@@ -26,11 +26,91 @@ async function soon<T>(read: Promise<T>): Promise<T> {
   }
 }
 
+const screenOf = (slug: string) => ({ fullBleed: true, menu: false, slug });
+type Viewer = App.Locals["viewer"];
+type AppRoot = App.Locals["root"];
+
+/** Keeps who or what brought a player, beside the play. It has a connection of its own, and nothing waits for it. */
+function keepSource(
+  root: AppRoot,
+  viewer: NonNullable<Viewer>,
+  playId: string,
+  from: string | null,
+  by: ReturnType<typeof sourceOfPlay> | null,
+  userAgent: string | null,
+) {
+  if (from)
+    root.runInBackground(() =>
+      broughtBy(root, viewer, from, playId).catch(() => {
+        captureException(new Error("Who brought a player wasn't kept"));
+      }),
+    );
+  if (by) {
+    const device = deviceOf(userAgent);
+    root.runInBackground(async () => {
+      await keepWhatBrought(playId, by, device);
+    });
+  }
+}
+
+/**
+ * What they have from this game's store, and whether it has something for them. Nothing here may keep someone from their game. What
+ * can't be read in time is read again while they play. These come last, because a request has one connection, and a slow read would hold the others.
+ */
+async function whatTheyOwn(root: AppRoot, slug: string, viewer: Viewer, gameId: string) {
+  const missed = (cause: unknown) => {
+    captureException(cause);
+    return undefined;
+  };
+  const owns = async () => (viewer ? ownedCodes(viewer.userId, gameId) : []);
+  const [had, store] = await Promise.all([
+    soon(owns().catch(owns)).catch(missed),
+    soon((async () => storeOf(slug, viewer, buyingOf(root)))()).catch(missed),
+  ]);
+  const owned = had ?? store?.rows.filter(row => row.owned).map(row => row.code) ?? null;
+  // Null is no store. One that couldn't be read may have something. A season that is over is in the store only to say so.
+  const unread = store === undefined;
+  return { owned, unread, some: unread || store?.rows.some(row => row.owned || row.paying || !row.over) };
+}
+
+type Refused = Extract<Awaited<ReturnType<ReturnType<typeof playerFor>["startPlay"]>>, { refused: unknown }>["refused"];
+
+/** Where someone goes who can't play now, or the check of their age that comes first. */
+async function turnedAway(
+  refused: Refused | undefined,
+  { slug, ...came }: Parameters<typeof playAddress>[1] & { slug: string },
+  viewer: Viewer,
+  checked: boolean,
+) {
+  switch (refused) {
+    case "sign-in":
+    case "join":
+      return redirect(303, "/" + refused + "?next=" + encodeURIComponent(playAddress(slug, came)));
+    case "age-check": {
+      const game = await gamePage(slug, viewer);
+      if (game.state !== "ready" || !viewer) error(404);
+      const initial = checked ? await checkResult(viewer) : undefined;
+      const next = playAddress(slug, { from: came.from, by: came.by, checked: true });
+      return { ...screenOf(slug), gate: { marks: game.marks, initial, next } };
+    }
+    case "busy":
+      return error(429);
+    case "unavailable":
+      return error(503);
+    case "not-out":
+      return error(404);
+    case "missing": {
+      const game = await gamePage(slug, viewer);
+      if (game.state === "gone") error(404, { message: "Not Found", gone: game });
+      return error(404);
+    }
+  }
+}
+
 export const load: PageServerLoad = async ({ locals, params, url, parent, request, setHeaders, getClientAddress }) => {
   setHeaders({ "cache-control": "private, no-store" });
   const { viewer, root } = locals;
   const { slug } = params;
-  const screen = { fullBleed: true, menu: false, slug };
   // The post they came from, which nobody reads before the day of its gate.
   const from = gate(root, "brings") ? url.searchParams.get("from") : null;
   // Where they were before sign-in or an age check, which would otherwise be all that the request says.
@@ -46,48 +126,22 @@ export const load: PageServerLoad = async ({ locals, params, url, parent, reques
     version,
   });
   // A version that is gone, or that isn't for them, opens the one for everyone. It says nothing of why, so nobody learns there is one for grown-ups.
-  const refused = "refused" in play && play.refused;
+  const refused = "refused" in play ? play.refused : undefined;
   if (version && (refused === "missing" || refused === "age-check" || refused === "not-out"))
     redirect(303, playAddress(slug, { from, by }));
   if (!("refused" in play)) {
-    // It is kept beside the play, on a connection of its own, and nothing here waits for it.
-    if (viewer && from)
-      root.runInBackground(() =>
-        broughtBy(root, viewer, from, play.session.id).catch(() => {
-          captureException(new Error("Who brought a player wasn't kept"));
-        }),
-      );
-    if (viewer && by) {
-      const device = deviceOf(request.headers.get("user-agent"));
-      root.runInBackground(async () => {
-        await keepWhatBrought(play.session.id, by, device);
-      });
-    }
+    if (viewer) keepSource(root, viewer, play.session.id, from, by, request.headers.get("user-agent"));
     const [{ languages }, result] = await Promise.all([
       parent(),
       reviewsOf(viewer, slug, { sort: "helpful", cursor: null }).catch(() => null),
     ]);
-    // Nothing here may keep someone from their game. What can't be read in time is read again while they play. These two come last,
-    // because a request has one connection, and a slow read would hold the others.
-    const missed = (cause: unknown) => {
-      captureException(cause);
-      return undefined;
-    };
-    const owns = async () => (viewer ? ownedCodes(viewer.userId, play.game.id) : []);
-    const [had, store] = await Promise.all([
-      soon(owns().catch(owns)).catch(missed),
-      soon((async () => storeOf(slug, viewer, buyingOf(root)))()).catch(missed),
-    ]);
-    const owned = had ?? store?.rows.filter(row => row.owned).map(row => row.code) ?? null;
-    // Null is no store. One that couldn't be read may have something. A season that is over is in the store only to say so.
-    const unread = store === undefined,
-      some = unread || store?.rows.some(row => row.owned || row.paying || !row.over);
+    const { owned, some, unread } = await whatTheyOwn(root, slug, viewer, play.game.id);
     const { extras, whole } = pickStoreWords(languages).playing;
     // What the page need send of what this game says. The server decides again when it comes.
     const counts = countsFor(play.basis),
       reports = reportsOpen(root) ? { stats: counts, events: counts && saidYesToEvents(locals.consent) } : undefined;
     return {
-      ...screen,
+      ...screenOf(slug),
       play,
       reports,
       score: result?.score,
@@ -95,29 +149,5 @@ export const load: PageServerLoad = async ({ locals, params, url, parent, reques
       extras: some ? { title: extras, whole, unread } : undefined,
     };
   }
-  switch (play.refused) {
-    case "sign-in":
-    case "join":
-      return redirect(
-        303,
-        "/" + play.refused + "?next=" + encodeURIComponent(playAddress(slug, { from, by, version })),
-      );
-    case "age-check": {
-      const game = await gamePage(slug, viewer);
-      if (game.state !== "ready" || !viewer) error(404);
-      const initial = url.searchParams.has("checked") ? await checkResult(viewer) : undefined;
-      return { ...screen, gate: { marks: game.marks, initial, next: playAddress(slug, { from, by, checked: true }) } };
-    }
-    case "busy":
-      return error(429);
-    case "unavailable":
-      return error(503);
-    case "not-out":
-      return error(404);
-    case "missing": {
-      const game = await gamePage(slug, viewer);
-      if (game.state === "gone") error(404, { message: "Not Found", gone: game });
-      return error(404);
-    }
-  }
+  return turnedAway(play.refused, { slug, from, by, version }, viewer, url.searchParams.has("checked"));
 };

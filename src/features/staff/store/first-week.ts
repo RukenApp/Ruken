@@ -325,7 +325,39 @@ async function listingsIn(lines: RecordLine[]): Promise<Map<string, { about: Cal
         game: { select: { name: true } },
       },
     });
-  const where = { OR: asked.map(({ gameId, code }) => ({ gameId, code })) },
+  const rows = await listingRows(asked, ids);
+  return new Map(
+    lines.flatMap(({ id, subjectKind, subjectId, at }): [string, { about: CallWords; names: string[] }][] => {
+      const check = asked.find(
+        one => one.kind === subjectKind && one.listingId === subjectId && one.at.toISOString() === at,
+      );
+      if (!check) return [];
+      const { kind, gameId, code, decision, note, game } = check;
+      if (
+        rows.answers.some(
+          one =>
+            one.gameId === gameId &&
+            one.code === code &&
+            one.kind === kind &&
+            one.decision === decision &&
+            one.at > check.at,
+        )
+      )
+        return [];
+      const { title, words, picture } = saidOf(check, rows);
+      const about = { kind, game: game.name, title: title!, words: words!, ...(note && { note }) };
+      return title && words ? [[id, { about, names: [gameId, ...(picture ? [picture] : [])] }]] : [];
+    }),
+  );
+}
+
+type Asked = { kind: string; listingId: string; gameId: string; code: string | null; decision: string };
+type ListingRows = Awaited<ReturnType<typeof listingRows>>;
+
+/** What these listings say now, by what each of them is. */
+async function listingRows(asked: { gameId: string; code: string }[], ids: string[]) {
+  const db = prisma(),
+    where = { OR: asked.map(({ gameId, code }) => ({ gameId, code })) },
     returned = { ...where, state: "sent_back" } as const;
   const extra = { gameId: true, code: true, name: true, says: true, pictureKey: true } as const,
     award = { gameId: true, code: true, title: true, description: true } as const;
@@ -342,45 +374,39 @@ async function listingsIn(lines: RecordLine[]): Promise<Map<string, { about: Cal
       select: { id: true, name: true, line: true, state: true, liveName: true, liveLine: true },
     }),
   ]);
-  return new Map(
-    lines.flatMap(({ id, subjectKind, subjectId, at }): [string, { about: CallWords; names: string[] }][] => {
-      const check = asked.find(
-        one => one.kind === subjectKind && one.listingId === subjectId && one.at.toISOString() === at,
-      );
-      if (!check) return [];
-      const { kind, gameId, code, decision, note, game } = check,
-        out = decision === "accepted",
-        its = (row: { gameId: string; code: string | null }) => row.gameId === gameId && row.code === code;
-      if (answers.some(one => its(one) && one.kind === kind && one.decision === decision && one.at > check.at))
-        return [];
-      const sold = kind === "extra" ? (out ? extras : extraDrafts).find(its) : undefined,
-        earned = kind === "achievement" ? (out ? awards : awardDrafts).find(its) : undefined;
-      const spoken =
-        kind !== "language" ? undefined : out ? languages.find(its)?.words : languageDrafts.find(its)?.lines;
-      // A version's yes is about what players have, and a no about what its maker hasn't changed since.
-      const edition = editions.find(
-        one => kind === "edition" && one.id === subjectId && (out || one.state === "sent_back"),
-      );
-      const title =
-        sold?.name ?? earned?.title ?? (out ? edition?.liveName : edition?.name) ?? (spoken && nativeName(code));
-      const words =
-        sold?.says ??
-        earned?.description ??
-        (out ? edition?.liveLine : edition?.line) ??
-        (spoken as Pair[] | undefined)?.map(({ to }) => to).join("\n");
-      return title && words
-        ? [
-            [
-              id,
-              {
-                about: { kind, game: game.name, title, words, ...(note && { note }) },
-                names: [gameId, ...(sold?.pictureKey ? [sold.pictureKey] : [])],
-              },
-            ],
-          ]
-        : [];
-    }),
-  );
+  return { answers, extras, awards, extraDrafts, awardDrafts, languages, languageDrafts, editions };
+}
+
+/** The words that a yes or a no was about: what players have, or what went back and its maker hasn't changed since. */
+function saidOf(
+  { kind, listingId, gameId, code, decision }: Asked,
+  rows: ListingRows,
+): { title?: string | null; words?: string | null; picture?: string | null } {
+  const out = decision === "accepted",
+    its = (row: { gameId: string; code: string | null }) => row.gameId === gameId && row.code === code;
+  switch (kind) {
+    case "extra": {
+      const sold = (out ? rows.extras : rows.extraDrafts).find(its);
+      return { title: sold?.name, words: sold?.says, picture: sold?.pictureKey };
+    }
+    case "achievement": {
+      const earned = (out ? rows.awards : rows.awardDrafts).find(its);
+      return { title: earned?.title, words: earned?.description };
+    }
+    case "language": {
+      const spoken = out ? rows.languages.find(its)?.words : rows.languageDrafts.find(its)?.lines;
+      return {
+        title: spoken ? nativeName(code!) : null,
+        words: (spoken as Pair[] | undefined)?.map(({ to }) => to).join("\n"),
+      };
+    }
+    default: {
+      const edition = rows.editions.find(one => one.id === listingId && (out || one.state === "sent_back"));
+      return out
+        ? { title: edition?.liveName, words: edition?.liveLine }
+        : { title: edition?.name, words: edition?.line };
+    }
+  }
 }
 
 /**

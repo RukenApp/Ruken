@@ -137,6 +137,19 @@ export const lostPays = async (
 ): Promise<LostPay[]> =>
   alone && !picked ? [] : cardsOf(access, await lostPayouts({ picked: picked ?? undefined, alone, of }));
 
+/** Reads what somebody says Coinflow wrote, or null when it isn't all there. Only a payout that was never sent can have no number. */
+function saidIn(fields: Parameters<PressRun>[1], root: App.Locals["root"]) {
+  const { coinflowSays: says, alone, search, reference } = fields,
+    why = typedIn(fields.why, ASK_WHY_LONGEST),
+    code = typedCode(fields.code, root),
+    number = reference === null ? null : typedIn(reference, 200);
+  if (!only(fields, "coinflowSays", "reference", "why", "code", "alone", "search")) return null;
+  if (!isSays(says) || !why || !code || typeof alone !== "boolean") return null;
+  if (!number && (says !== "not_sent" || reference !== null)) return null;
+  if (search !== null && typeof search !== "string") return null;
+  return { says, why, code, number, alone, search };
+}
+
 /**
  * Asks Coinflow about a payout again, `{ look: true }`, or enters what it wrote, `{ coinflowSays, reference, why, code, alone, search }`, which asks for a second yes. `reference` is Coinflow's own number
  * for the payout, and null for one that was never sent and that we have no number of. `search` is what the page said of Coinflow's search. When a new look says something else, nothing is written down, because
@@ -144,22 +157,8 @@ export const lostPays = async (
  */
 export const pressPayout: PressRun = async (access, fields, { params: { payout: id = "" }, locals: { root } }) => {
   const { staff, userId } = access,
-    { coinflowSays: says, alone, search } = fields,
-    look = fields.look === true && only(fields, "look");
-  const why = typedIn(fields.why, ASK_WHY_LONGEST),
-    code = typedCode(fields.code, root),
-    number = fields.reference === null ? null : typedIn(fields.reference, 200);
-  if (
-    !look &&
-    (!isSays(says) ||
-      !why ||
-      !code ||
-      typeof alone !== "boolean" ||
-      (!number && (says !== "not_sent" || fields.reference !== null)) ||
-      (search !== null && typeof search !== "string") ||
-      !only(fields, "coinflowSays", "reference", "why", "code", "alone", "search"))
-  )
-    return empty(400);
+    typed = fields.look === true && only(fields, "look") ? "look" : saidIn(fields, root);
+  if (!typed) return empty(400);
   const no = refusal(await takeStanding(userId));
   if (no) return no;
   const before = await standsAt(id),
@@ -167,10 +166,10 @@ export const pressPayout: PressRun = async (access, fields, { params: { payout: 
   if (!before || !(await stillHere(staff))) return empty(404);
   const refused = async (text: string) => Response.json({ says: text, pay: await pay() }, { status: 409 });
   // Coinflow isn't asked again for a press that was sent twice.
-  if (!look && (await openAsks([SAID_ASK], id)).length) return refused(secondYes.already);
+  if (typed !== "look" && (await openAsks([SAID_ASK], id)).length) return refused(secondYes.already);
   try {
     const stands = await askAbout(root, id);
-    if (look) {
+    if (typed === "look") {
       const line = {
         actor: "person",
         actorId: userId,
@@ -190,6 +189,7 @@ export const pressPayout: PressRun = async (access, fields, { params: { payout: 
           } satisfies PayoutAnswer)
         : empty(404);
     }
+    const { says, why, code, number, alone, search } = typed;
     // That explained it, or it isn't what they read any more. A page doesn't say which other payout it is about, so a new one counts too.
     if (
       before.state !== stands.state ||
@@ -198,11 +198,11 @@ export const pressPayout: PressRun = async (access, fields, { params: { payout: 
     )
       return refused(w.changed);
     const [row] = await lostPayouts({ picked: id, alone: true }),
-      answer: WrittenAnswer = { payoutId: id, said: SAID[says as CoinflowSays], number };
+      answer: WrittenAnswer = { payoutId: id, said: SAID[says], number };
     if (!row) return empty(404);
     const made = await askAboutMoney(
-      { staff, press: { ...pressOf(access), why: why! } },
-      { kind: SAID_ASK, subject: { kind: "payout", id }, why: why!, room: "money", detail: { said: answer.said } },
+      { staff, press: { ...pressOf(access), why } },
+      { kind: SAID_ASK, subject: { kind: "payout", id }, why, room: "money", detail: { said: answer.said } },
       async tx => {
         const problem = await writtenProblem(tx, answer);
         if (problem) throw new WrittenRefused(problem);
@@ -214,7 +214,7 @@ export const pressPayout: PressRun = async (access, fields, { params: { payout: 
           first: row.userId ? [row.userId] : [],
         };
       },
-      { code: code!, ...(alone === true && { alone: ask => yesTo(access, ask, SAID_ASK, root) }) },
+      { code, ...(alone && { alone: ask => yesTo(access, ask, SAID_ASK, root) }) },
     );
     if (made.no !== null)
       return made.no === "missing" ? empty(404) : isCodeProblem(made.no) ? noCode(made.no) : refused(secondYes.already);

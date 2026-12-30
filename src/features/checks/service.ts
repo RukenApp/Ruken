@@ -246,6 +246,46 @@ export function createChecks(
     return { says: call.decision === "accepted" ? check.accepted : check.returned };
   }
 
+  type Locks = Parameters<Parameters<typeof rows.locked>[0]>[0];
+  type Locked = NonNullable<Awaited<ReturnType<Locks["game"]>>>;
+
+  /** Closes the reports that staff read about a game, and no other. */
+  async function closeReported(
+    tx: Locks,
+    game: Locked,
+    reports: { slug: string; version: string },
+    call: Call | Resolution,
+    at: Date,
+  ) {
+    const current = await tx.reportCase(reports.slug, game.id);
+    if (!current || current.id !== game.id || (await reportVersion(current)) !== reports.version) throw conflict();
+    // The game row blocks new references. Lock existing reports before closing just the set staff read.
+    const outcome = call.do === "leave-up" ? "left_up" : "taken_down";
+    const closed = await tx.closeReports(game.id, outcome, at, game.makerUserId);
+    if (closed !== current.reports.length) throw conflict();
+    return closed;
+  }
+
+  /** The next day that decisions go out on, whose news hasn't gone yet. */
+  async function nextFreeDay(tx: Locks, at: Date) {
+    let next = nextDecisionDay(at);
+    while (next && (await tx.alreadySent(new Date(next.day)))) next = nextDecisionDay(next.at);
+    return next;
+  }
+
+  /** What staff read once it is done. Without a day it is so at once. */
+  function saidOf(
+    name: string,
+    call: Call,
+    next: ReturnType<typeof nextDecisionDay> | null,
+    taken: number,
+    update: boolean,
+  ) {
+    if (call.do === "take-down") return words.down(name);
+    if (call.do === "send-back") return words.sentBack(name, next && dayWords(next.day));
+    return next ? words.accepted(name, dayWords(next.day), taken + 1, next.seats) : words.live(name, update);
+  }
+
   async function commit(
     userId: string,
     by: Decider | null,
@@ -277,15 +317,7 @@ export function createChecks(
           ...(call.do === "take-down" && { why: call.reason.trim() }),
           ...(call.do === "send-back" && { why: typedReasons(call.parts, note => blot(note, now())) }),
         });
-      let closed = 0;
-      if (reports) {
-        const current = await tx.reportCase(reports.slug, game.id);
-        if (!current || current.id !== game.id || (await reportVersion(current)) !== reports.version) throw conflict();
-        // The game row blocks new references. Lock existing reports before closing just the set staff read.
-        const outcome = call.do === "leave-up" ? "left_up" : "taken_down";
-        closed = await tx.closeReports(game.id, outcome, decidedAt, game.makerUserId);
-        if (closed !== current.reports.length) throw conflict();
-      }
+      const closed = reports ? await closeReported(tx, game, reports, call, decidedAt) : 0;
       if (call.do === "leave-up") {
         await record({ reports: closed });
         return { says: staff.keep(game.name), removed: [] };
@@ -301,8 +333,7 @@ export function createChecks(
         !(await tx.playedBy(by.actorId, game.id, new Date(Math.max(Number(game.pendingSince), Number(game.changedAt)))))
       )
         throw new GameError(words.unplayed);
-      let next = kind === "game" && call.do !== "take-down" ? nextDecisionDay(decidedAt) : null;
-      while (next && (await tx.alreadySent(new Date(next.day)))) next = nextDecisionDay(next.at);
+      const next = kind === "game" && call.do !== "take-down" ? await nextFreeDay(tx, decidedAt) : null;
       const goesOutOn = next && new Date(next.day);
       const taken = goesOutOn ? await tx.taken(goesOutOn) : 0;
       if (next && call.do === "accept" && taken >= next.seats) throw new GameError(words.full, 409);
@@ -329,14 +360,7 @@ export function createChecks(
             ? Object.fromEntries(parts.map(({ part, reason }) => [part, reason]))
             : undefined,
       );
-      const says =
-        call.do === "take-down"
-          ? words.down(game.name)
-          : call.do === "send-back"
-            ? words.sentBack(game.name, next && dayWords(next.day))
-            : next
-              ? words.accepted(game.name, dayWords(next.day), taken + 1, next.seats)
-              : words.live(game.name, kind === "update");
+      const says = saidOf(game.name, call, next, taken, kind === "update");
       return { says, removed };
     }, ai?.tx);
     await deleteRemoved(root.files, removed, clock);

@@ -187,46 +187,59 @@ export const answerCase: PressRun = async (access, { do: action, number, gone, .
   const limit = await cases.limit(access.userId);
   if (!limit.allowed) return respond({ limited: limit.retryAfterSeconds });
   const about = await cases.kind(id);
-  const creator = about === "fan_clip" || about === "stream";
-  if (action === "report")
-    return empty(
-      STATUS[
-        about === "words"
-          ? await reportWords(id, number as string, by, locals.root)
-          : await (creator ? reportFanPost : isGameFile(about) ? reportGameFile : reportLocked)(
-              id,
-              number as string,
-              by,
-              files,
-            )
-      ],
-    );
+  if (action === "report") return empty(STATUS[await reported(about, id, number as string, by, locals.root)]);
   if (action === "not-harm") {
-    const result = creator
-      ? await returnFanClip(id, gone as boolean, by, locals.root, restOfFanLook)
-      : about === "words"
-        ? await returnWords(id, gone as boolean, by, locals.root)
-        : await (isGameFile(about) ? returnGameFile : returnLocked)(id, gone as boolean, by, files);
+    const result = await returned(about, id, gone as boolean, by, locals.root);
     if (result === "already" || result === "unseen") return Response.json({ result }, { status: 409 });
     return result === "changed" || result === "gone" || result === "off"
       ? empty(STATUS[result])
       : Response.json({ result });
   }
+  return showCase(id, about, files, by);
+};
+
+type About = Awaited<ReturnType<ReturnType<typeof safetyRows>["kind"]>>;
+type By = ReturnType<typeof pressOf>;
+type Root = App.Locals["root"];
+const isCreators = (about: About) => about === "fan_clip" || about === "stream";
+
+/** Keeps the tip line's number, by what the case is about. */
+function reported(about: About, id: string, number: string, by: By, root: Root) {
+  if (about === "words") return reportWords(id, number, by, root);
+  return (isCreators(about) ? reportFanPost : isGameFile(about) ? reportGameFile : reportLocked)(
+    id,
+    number,
+    by,
+    root.files,
+  );
+}
+
+/** Puts back what wasn't harm, by what the case is about. */
+function returned(about: About, id: string, gone: boolean, by: By, root: Root) {
+  if (isCreators(about)) return returnFanClip(id, gone, by, root, restOfFanLook);
+  if (about === "words") return returnWords(id, gone, by, root);
+  return (isGameFile(about) ? returnGameFile : returnLocked)(id, gone, by, root.files);
+}
+
+/** What a locked file is served as. A .webm or .mov upload may have only its largest MP4 left when it was locked. */
+async function typeOf(key: string, about: About, files: Root["files"]) {
+  const type = servedTypeFor(key).contentType;
+  if (about !== "fan_clip" || !/\.(mov|webm)$/.test(key)) return type;
+  const header = await files.get(key, { offset: 0, length: 12 });
+  if (!header) return type;
+  const brand = new TextDecoder().decode(await new Response(header.body).arrayBuffer()).slice(4, 12);
+  return brand.startsWith("ftyp") && brand !== "ftypqt  " ? "video/mp4" : type;
+}
+
+async function showCase(id: string, about: About, files: Root["files"], by: By) {
+  const cases = safetyRows();
   const places = await cases.places(id);
   if (!places) return empty(STATUS.gone);
   // Only what opens is written down as shown: nobody may say "not harm" about what they couldn't see.
   const file = await lockedFile(files, places);
   if (!file) return empty(STATUS.no_file);
   try {
-    // A .webm or .mov upload may have only its largest MP4 left when it was locked.
-    let type = servedTypeFor(file.key).contentType;
-    if (about === "fan_clip" && /\.(mov|webm)$/.test(file.key)) {
-      const header = await files.get(file.key, { offset: 0, length: 12 });
-      if (header) {
-        const brand = new TextDecoder().decode(await new Response(header.body).arrayBuffer()).slice(4, 12);
-        if (brand.startsWith("ftyp") && brand !== "ftypqt  ") type = "video/mp4";
-      }
-    }
+    const type = await typeOf(file.key, about, files);
     const shown = await cases.show(id, by);
     if (shown !== "done") {
       await file.body.cancel().catch(() => {});
@@ -238,4 +251,4 @@ export const answerCase: PressRun = async (access, { do: action, number, gone, .
     await file.body.cancel().catch(() => {});
     throw error;
   }
-};
+}

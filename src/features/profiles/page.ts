@@ -156,12 +156,13 @@ export async function makerPage(
 ): Promise<MakerPage | null> {
   const page = await rows.page(handle, viewer);
   if (!page) return null;
-  const { blockedMe, blocked, muted, restricted } = await rows.relationTo(viewer?.userId ?? null, page.userId);
+  const { blockedMe, blocked, muted, restricted } = await rows.relationTo(viewer && viewer.userId, page.userId);
   if (blockedMe) return null;
   const { own, adult, relation: base, privacy } = access(page, viewer, clock);
   const { followers, follows, games: live, playerReviews } = page.user._count;
   const counts = { followers, following: follows, reviews: playerReviews };
-  const relation = blocked ? "blocked" : muted ? "muted" : base;
+  const relation = blocked ? "blocked" : muted ? "muted" : base,
+    friend = relation === "friend";
   const top: MakerPage = {
     state: "ready",
     own,
@@ -183,38 +184,13 @@ export async function makerPage(
   const takenDown = own && !page.listed ? await rows.takenDown(page.userId) : null;
   const extra = await rows.extras(page.id);
   const order = sectionOrder(extra.sections, !!live);
-  const activity =
-    viewer && (own || relation === "friend") && order.includes("activity")
-      ? await rows.activity(page.userId, viewer, earns)
-      : [];
+  const reads = viewer && (own || friend) && order.includes("activity"),
+    activity = reads ? await rows.activity(page.userId, viewer, earns) : [];
   const sections = activity.length ? order : order.filter(section => section !== "activity");
   const games = sections.includes("games") ? await rows.tiles(page.userId, viewer) : [];
   if (!own && privacy === "open" && !(await rows.visit(page.id))) return null;
-  const up = { photo: photoUrl(page.photoKey), banner: bannerUrl(extra.bannerKey) };
-  const details: MakerPage["details"] =
-    own || adult
-      ? {
-          // A picture that isn't up is named to its owner only.
-          ...(own ? ownPictures(up, await rows.newPictures(page.userId)) : up),
-          oneLine: page.oneLine,
-          links: [],
-          social: [],
-        }
-      : null;
-  const { sites } = pickProfileWords(languages).makerPage;
-  const links = details && sections.includes("links") ? page.links : [];
-  // Read after the links, so an address that changed in between has its check here.
-  const held = await rows.heldLinks(links.map(link => link.id));
-  if (details)
-    for (const { id, title, kind, url } of links) {
-      const check = held.get(id);
-      if (check) {
-        if (own) details.links.push({ id, title, gameOn: null, check });
-      } else if (kind === "social") {
-        const site = socialSiteOf(url);
-        if (site) details.social.push({ id, title, site });
-      } else details.links.push({ id, title, gameOn: kind === "game_elsewhere" ? siteNameOf(url, sites) : null });
-    }
+  const details =
+    own || adult ? await detailsOf(page, own, extra.bannerKey, sections.includes("links"), rows, languages) : null;
   const result = {
     ...top,
     sections,
@@ -224,15 +200,64 @@ export async function makerPage(
     ...(takenDown ? { takenDown } : {}),
   };
   if (!reader || privacy === "friends" || muted) return result;
+  return {
+    ...result,
+    ...(await postsOf(reader, page.userId, viewer, { own, adult, friend }, clock)),
+  };
+}
+
+type Rows = ReturnType<typeof profileRepository>;
+type Page = NonNullable<Awaited<ReturnType<Rows["page"]>>>;
+
+/** The pictures, the line and the links. A picture or a link that isn't up is named to its owner only. */
+async function detailsOf(
+  page: Page,
+  own: boolean,
+  bannerKey: string | null,
+  showsLinks: boolean,
+  rows: Rows,
+  languages: readonly string[],
+): Promise<NonNullable<MakerPage["details"]>> {
+  const up = { photo: photoUrl(page.photoKey), banner: bannerUrl(bannerKey) };
+  const details: NonNullable<MakerPage["details"]> = {
+    ...(own ? ownPictures(up, await rows.newPictures(page.userId)) : up),
+    oneLine: page.oneLine,
+    links: [],
+    social: [],
+  };
+  const { sites } = pickProfileWords(languages).makerPage,
+    links = showsLinks ? page.links : [];
+  // Read after the links, so an address that changed in between has its check here.
+  const held = await rows.heldLinks(links.map(link => link.id));
+  for (const { id, title, kind, url } of links) {
+    const check = held.get(id);
+    if (check) {
+      if (own) details.links.push({ id, title, gameOn: null, check });
+    } else if (kind === "social") {
+      const site = socialSiteOf(url);
+      if (site) details.social.push({ id, title, site });
+    } else details.links.push({ id, title, gameOn: kind === "game_elsewhere" ? siteNameOf(url, sites) : null });
+  }
+  return details;
+}
+
+/** What someone puts up as a creator: their clips, and where they stream. */
+async function postsOf(
+  reader: Reader,
+  personId: string,
+  viewer: Visitor,
+  { own, adult, friend }: { own: boolean; adult: boolean; friend: boolean },
+  clock: Clock,
+): Promise<Pick<MakerPage, "fanClips" | "channels">> {
   const streams = adult && gate(reader, "streams", undefined, undefined, clock),
     uploads = gate(reader, "uploads", undefined, undefined, clock);
   const asker = viewer && { ...viewer, apart: await apartOf(viewer.userId) };
-  const cards = streams || (uploads && !own) ? await postsOfPerson(reader, asker, page.userId, clock) : [];
+  const cards = streams || (uploads && !own) ? await postsOfPerson(reader, asker, personId, clock) : [];
   const [fanClips, channels] = await Promise.all([
-    uploads && clipsFor(reader, page.userId, viewer, relation === "friend", clock, cards),
-    streams ? channelsFor(reader, page.userId, cards, clock) : [],
+    uploads && clipsFor(reader, personId, viewer, friend, clock, cards),
+    streams ? channelsFor(reader, personId, cards, clock) : [],
   ]);
-  return { ...result, ...(fanClips ? { fanClips } : {}), ...(channels.length ? { channels } : {}) };
+  return { ...(fanClips ? { fanClips } : {}), ...(channels.length ? { channels } : {}) };
 }
 
 export async function outgoing(

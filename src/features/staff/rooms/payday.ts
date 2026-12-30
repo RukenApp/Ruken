@@ -256,6 +256,54 @@ async function lookRows(
 }
 const mayStart = (state: PaydayState) => state === "ready" || state === "short" || state === "stopped";
 
+const datesOf = (final: Awaited<ReturnType<typeof standing>>["final"], next: Month) =>
+  final ? { day: final.day, month: final.month, finalOn: final.on } : { day: null, month: next, finalOn: null };
+
+/** The list that was picked, or else the one there is now, and whether another can be started. */
+async function listFor(wanted: string | null, clock: Clock) {
+  const { final, next, runs, run, state } = await standing(clock),
+    picked = runs.find(({ id }) => id === wanted);
+  return picked
+    ? {
+        ...{ final, next, runs, run: picked, old: true, state: stateOf(picked), starts: false },
+        dates: { day: picked.day, month: picked.month, finalOn: null },
+      }
+    : { final, next, runs, run, old: false, state, starts: mayStart(state), dates: datesOf(final, next) };
+}
+
+/** The ask that a list waits on, with whether this person may answer it. */
+const askOn = async (access: Access, run: PaydayRun) =>
+  run.state === "asked" ? ((await paydayAsks(access)).find(({ day }) => day === run.day) ?? null) : null;
+
+/** Everyone that a list started now would pay, or null when it would pay nobody. */
+const comesNext = ({ list, people }: NonNullable<Awaited<ReturnType<typeof paydayNow>>>) =>
+  list.count ? people : null;
+
+/** What is owed now, and to how many it can't go. Nobody can put right those who left, so they aren't among the ones who can't be paid yet. Who can be paid has them apart. */
+async function owedOn(now: NonNullable<Awaited<ReturnType<typeof paydayNow>>>) {
+  const owed = now.people.filter(({ owedCents }) => owedCents > 0n),
+    gone = await leftOf(owed.map(({ userId }) => userId));
+  return {
+    all: sumOf(owed).cents,
+    least: now.leastCents,
+    held: now.heldCents,
+    small: sumOf(owed.filter(({ state }) => state === "small")),
+    cant: sumOf(owed.filter(({ userId, state }) => !gone.has(userId) && state !== "small" && !isListed(state))),
+  };
+}
+
+/** How many on a list are paid as creators, and to how many of those it went. */
+async function creatorsOn(listed: readonly ListedPay[], month: Month) {
+  const creators = await paidCreators(
+    listed.map(one => one.userId),
+    month,
+  );
+  return {
+    listed: creators.size,
+    sent: listed.filter(one => creators.has(one.userId) && ["sending", "sent", "paid"].includes(one.state)).length,
+  };
+}
+
 /** Payday: the one there is now, or one of the lists before it. `payout` is one that was picked, to ask Coinflow about. */
 export async function paydayRoom(
   access: Access,
@@ -263,63 +311,34 @@ export async function paydayRoom(
   payout: string | null = null,
   clock: Clock = systemClock,
 ): Promise<PaydayView> {
-  const { final, next, runs, run: newest, state: stands } = await standing(clock),
-    picked = runs.find(({ id }) => id === wanted),
-    old = !!picked,
-    run = picked ?? newest;
-  const state = picked ? stateOf(picked) : stands,
+  const { final, next, runs, run, old, state, starts, dates } = await listFor(wanted, clock),
     mays = (power: Power) => may(access.staff.job, access.staff.ticks, power),
     can = mays("money_move");
   const now = old || !final ? null : await paydayNow(final.month, clock),
-    owed = now?.people.filter(({ owedCents }) => owedCents > 0n) ?? [],
-    starts = !old && mayStart(state);
-  // Nobody can put those right, so they aren't among the ones who can't be paid yet. Who can be paid has them apart.
-  const gone = await leftOf(owed.map(({ userId }) => userId)),
-    cant = owed.filter(({ userId, state }) => !gone.has(userId) && state !== "small" && !isListed(state));
+    owed = now && (await owedOn(now));
   const listed = starts && now ? now.listed : run ? await payoutsOn(run.id) : [];
-  const month = old ? run!.month : (final?.month ?? next);
-  const creators =
-    access.pool && listed.length
-      ? await paidCreators(
-          listed.map(one => one.userId),
-          month,
-        )
-      : null;
+  const creators = access.pool && listed.length ? await creatorsOn(listed, dates.month) : null;
+  const waits = !old && (state === "not-yet" || state === "done"),
+    lookAt = now && (state === "asked" ? await agreedOn(run!.id) : starts && comesNext(now));
   return {
     now: clock.epochMs(),
     can,
     alone: can && (await aloneWith(["money_move"], { writer: access.userId, reporters: [] })),
     state,
-    day: old ? run!.day : (final?.day ?? null),
-    month,
-    finalOn: old ? null : (final?.on ?? null),
-    waitsFor: !old && (state === "not-yet" || state === "done") ? next : null,
+    ...dates,
+    waitsFor: waits ? next : null,
     off: !(await switches()).payouts,
-    owed: now && {
-      all: sumOf(owed).cents,
-      least: now.leastCents,
-      held: now.heldCents,
-      small: sumOf(owed.filter(({ state }) => state === "small")),
-      cant: sumOf(cant),
-    },
-    look:
-      final && now && (starts ? now.list.count : state === "asked")
-        ? await lookRows(access, final.month, state === "asked" ? await agreedOn(run!.id) : now.people, clock)
-        : null,
+    owed,
+    look: lookAt ? await lookRows(access, dates.month, lookAt, clock) : null,
     opens: mays("look_up"),
     holds: mays("money_hold"),
     next: starts && now ? { ...seenOf(now.list), refused: await refusedOf(now.listed) } : null,
     run: run && (await runSeen(run, access.userId)),
     // A list that stopped says who it paid, and what can be started now says who comes next.
     people: await rowsOf(listed, now?.people),
-    ...(creators && {
-      creators: {
-        listed: creators.size,
-        sent: listed.filter(one => creators.has(one.userId) && ["sending", "sent", "paid"].includes(one.state)).length,
-      },
-    }),
-    ask: run?.state === "asked" ? ((await paydayAsks(access)).find(({ day }) => day === run.day) ?? null) : null,
-    lost: await lostPays(access, payout && /^[\w-]{1,64}$/.test(payout) ? payout : null, { alone: old, of: "makers" }),
+    ...(creators && { creators }),
+    ask: run && (await askOn(access, run)),
+    lost: await lostPays(access, /^[\w-]{1,64}$/.exec(payout ?? "")?.[0] ?? null, { alone: old, of: "makers" }),
     before: runs
       .filter(one => one !== run || starts)
       .map((one): PastList => ({ id: one.id, day: one.day, state: one.state, went: went(one) })),

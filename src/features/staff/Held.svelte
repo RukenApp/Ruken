@@ -184,6 +184,32 @@
     }
   }
 
+  /** Says at the foot what became of a press. One about several that has some to send again offers that. */
+  function tell(go: Go, many: boolean, how: (...of: Result[]) => HeldRow[], reason: string) {
+    const all = go === "show" ? w.allShown : w.allKept,
+      done = how("done").length,
+      unsure = how("failed").length,
+      not = how("limited", "no_file", "own").length,
+      again = how("failed", "limited");
+    const one = { show: w.shown, "keep-out": w.kept, lock: view.owner ? w.lockedOwner : w.locked }[go];
+    const message = many
+      ? [done && all(done), unsure && w.unsure(unsure), not && queue.someFailed(not)].filter(Boolean).join(" ")
+      : done
+        ? one
+        : "";
+    if (!message) return;
+    toast =
+      many && again.length
+        ? {
+            message,
+            kind: "failed",
+            retry: () => {
+              opener = null;
+              decide(go, again, reason);
+            },
+          }
+        : { message, kind: not ? "note" : "plain" };
+  }
   /** Sends one press for each, a few at a time. Each has its own line in the record, and one that fails stops no other. */
   async function decide(go: Go, about: HeldRow[], reason = "", bar = false) {
     if (sending.length) return;
@@ -198,35 +224,12 @@
     about.forEach(({ id }, i) => {
       results[id] = said[i]!;
     });
-    const many = about.length > 1,
-      all = go === "show" ? w.allShown : w.allKept;
     const how = (...of: Result[]) => about.filter((_, i) => of.includes(said[i]!));
-    const done = how("done").length,
-      unsure = how("failed").length,
-      not = how("limited", "no_file", "own").length,
-      again = how("failed", "limited");
     rows = rows.filter(({ id }) => results[id] !== "done");
     picked = picked.filter(id => !sending.includes(id));
     sending = [];
     going = undefined;
-    const one = { show: w.shown, "keep-out": w.kept, lock: view.owner ? w.lockedOwner : w.locked }[go];
-    const message = many
-      ? [done && all(done), unsure && w.unsure(unsure), not && queue.someFailed(not)].filter(Boolean).join(" ")
-      : done
-        ? one
-        : "";
-    if (message)
-      toast =
-        many && again.length
-          ? {
-              message,
-              kind: "failed",
-              retry: () => {
-                opener = null;
-                decide(go, again, reason);
-              },
-            }
-          : { message, kind: not ? "note" : "plain" };
+    tell(go, about.length > 1, how, reason);
     // A list still on its way, or one that didn't load, sets its own state. One asked for meanwhile keeps the focus where
     // that press left it.
     if (phase === "loading" || phase === "more" || phase === "failed") return;

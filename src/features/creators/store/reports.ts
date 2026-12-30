@@ -256,6 +256,29 @@ async function priorHides(userId: string, id: string, before: Date) {
   return { prior: row?.n ?? 0, hiding: harmHides(row?.harm ?? []) };
 }
 
+/** How many of the accounts that reported it were made today, and the most that signed in from one address. */
+function alikeIn(users: { createdAt: Date; sessions: { ipAddress: string | null }[] }[], clock: typeof systemClock) {
+  const day = chicagoDay(new Date(clock.epochMs())).day,
+    addresses = new Map<string, number>();
+  // Signed-out or deleted sessions aren't retained. Count each account once at each remaining address.
+  for (const { sessions } of users)
+    for (const ip of new Set(sessions.map(session => session.ipAddress)))
+      if (ip) addresses.set(ip, (addresses.get(ip) ?? 0) + 1);
+  return {
+    today: users.filter(user => chicagoDay(user.createdAt).day === day).length,
+    same: Math.max(0, ...addresses.values()),
+  };
+}
+
+/** What our AI said of a clip, if it looked. */
+async function clipVerdict(id: string, round: number) {
+  const look = await prisma().aiLook.findUnique({
+    where: { kind_thingId: { kind: "fan_clip", thingId: clipIdOf(id, round) } },
+    select: { aiCallId: true },
+  });
+  return look?.aiCallId ? callVerdict(look.aiCallId) : null;
+}
+
 export async function creatorCase(root: Parameters<typeof seenPosts>[0], id: string, clock = systemClock) {
   const db = prisma(),
     post = await postForCase(db, id, false);
@@ -278,29 +301,14 @@ export async function creatorCase(root: Parameters<typeof seenPosts>[0], id: str
   if (!rows.length && !stop) return null;
   const open = rows.filter(row => !row.closedAt),
     reports = open.length ? open : rows;
-  const accounts = new Map(reports.map(row => [row.userId, row.user]));
-  const day = chicagoDay(new Date(clock.epochMs())).day,
-    addresses = new Map<string, number>();
-  let today = 0;
-  for (const user of accounts.values()) {
-    if (chicagoDay(user.createdAt).day === day) today++;
-    // Signed-out or deleted sessions aren't retained. Count each account once at each remaining address.
-    for (const ip of new Set(user.sessions.map(session => session.ipAddress))) {
-      if (ip) addresses.set(ip, (addresses.get(ip) ?? 0) + 1);
-    }
-  }
+  const accounts = new Map(reports.map(row => [row.userId, row.user])),
+    { today, same } = alikeIn([...accounts.values()], clock);
   const seen = (await seenPosts(root, "reports", [id], clock)).get(id);
   const harm = open.find(row => row.reason === "child");
   const { prior, hiding } = harm ? await priorHides(post.creatorUserId, id, harm.madeAt) : { prior: 0, hiding: false };
   const creator = await db.user.findUniqueOrThrow({ where: { id: post.creatorUserId }, select: { name: true } });
   const days = await db.postDay.aggregate({ where: { postId: id }, _sum: { watched: true } });
-  const look =
-    post.clip &&
-    (await db.aiLook.findUnique({
-      where: { kind_thingId: { kind: "fan_clip", thingId: clipIdOf(id, post.clip.round) } },
-      select: { aiCallId: true },
-    }));
-  const ai = look?.aiCallId ? await callVerdict(look.aiCallId) : null;
+  const ai = post.clip ? await clipVerdict(id, post.clip.round) : null;
   const size = post.clip?.sizes.toSorted((a, b) => a - b)[0];
   return {
     video: seen?.round && size ? `/media/fan/${id}/${seen.round}/${size}.mp4` : null,
@@ -320,7 +328,7 @@ export async function creatorCase(root: Parameters<typeof seenPosts>[0], id: str
     open: !!open.length,
     today,
     accounts: accounts.size,
-    same: Math.max(0, ...addresses.values()),
+    same,
     prior,
     ai,
     hiding,

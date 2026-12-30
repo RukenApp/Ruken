@@ -267,6 +267,25 @@ export const askForGood: PressRun = async (access, fields) => {
   );
 };
 
+/** Reads the answer to an ask, or null when it isn't one: a no has its why, and a yes about money the six numbers and the list that was seen. */
+function answerIn(
+  fields: Parameters<PressRun>[1],
+  money: (typeof KINDS)[keyof typeof KINDS]["money"],
+  root: App.Locals["root"],
+) {
+  const { do: act } = fields;
+  if (act === "take-back") return only(fields, "do") ? { act } : null;
+  if (act === "no") {
+    const why = typedIn(fields.why, ASK_WHY_LONGEST);
+    return why && only(fields, "do", "why") ? { act, why } : null;
+  }
+  if (act !== "yes") return null;
+  const code = money?.code ? typedCode(fields.code, root) : undefined,
+    saw = money?.list ? listIn(fields.list) : undefined;
+  if (code === null || saw === null) return null;
+  return only(fields, "do", ...(money?.code ? ["code"] : []), ...(saw ? ["list"] : [])) ? { act, code, saw } : null;
+}
+
 /** Answers an ask, or takes one's own back. Any kind is answered here, and `KINDS` says who may and what a yes does. */
 export const answerAsk: PressRun = async (access, fields, { params, locals }) => {
   const { staff, userId } = access,
@@ -276,19 +295,9 @@ export const answerAsk: PressRun = async (access, fields, { params, locals }) =>
   const kind = KINDS[name],
     can = (power: typeof kind.ask) => may(staff.job, staff.ticks, power);
   if ((!can(kind.ask) && !can(kind.yes)) || (kind.money && !moneyOn(locals.root))) return empty(404);
-  const { do: act } = fields,
-    numbers = act === "yes" && !!kind.money?.code,
-    code = numbers ? typedCode(fields.code, locals.root) : undefined,
-    why = act === "no" ? typedIn(fields.why, ASK_WHY_LONGEST) : undefined;
-  const saw = act === "yes" && kind.money?.list ? listIn(fields.list) : undefined;
-  if (
-    (act !== "yes" && act !== "no" && act !== "take-back") ||
-    !only(fields, "do", ...(act === "no" ? ["why"] : []), ...(numbers ? ["code"] : []), ...(saw ? ["list"] : [])) ||
-    (act === "no" && !why) ||
-    code === null ||
-    saw === null
-  )
-    return empty(400);
+  const typed = answerIn(fields, kind.money, locals.root);
+  if (!typed) return empty(400);
+  const { act, why, code, saw } = typed;
   if (!(await takeStanding(userId)).allowed) throw new GameError(words.limited, 429);
   const { room } = kind,
     by = { staff, press: { ...pressOf(access), why: why ?? undefined } };

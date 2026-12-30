@@ -18,6 +18,17 @@ import type { FileKind, PictureKind } from "../ports.ts";
 import { copyOf, dropCopies, hideAsHarm, holdHeld, holdPost, holdWriter, remainingStills } from "./hold.ts";
 import { type About, endOf, type Held, isFile, isLabel, isPicture, ruled } from "./rows.ts";
 
+/** What the look's row says once these words have their case, or need none. It is done when no other harm is held and nothing else of the post waits. */
+function rowAfter(rest: Held[], { over, fine }: { over: boolean; fine: boolean }, kept: Held["kept"], now: Date) {
+  if (rest.length) return { leaseUntil: null, scores: { harm: rest } };
+  return {
+    leaseUntil: null,
+    scores: Prisma.DbNull,
+    ...((over || fine) && kept),
+    ...(over && { state: "done" as const, doneAt: now }),
+  };
+}
+
 /**
  * Hands possible harm to a child to the Owner. Nothing stops that: not an edit, a deletion or the end of the account since, nor how
  * long ago it was found, nor what staff said of the post, nor the switch. A post that still says the words, saved again or not, is
@@ -86,12 +97,7 @@ export async function handOn(
       const over = !post || (says && (opens || !fine));
       await tx.aiLook.update({
         where: { kind_thingId: about },
-        data: {
-          leaseUntil: null,
-          scores: rest.length ? { harm: rest } : Prisma.DbNull,
-          ...(!rest.length && (over || fine) && held.kept),
-          ...(!rest.length && over && { state: "done", doneAt: now }),
-        },
+        data: rowAfter(rest, { over, fine }, held.kept, now),
       });
       return opens;
     });

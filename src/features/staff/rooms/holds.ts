@@ -139,43 +139,30 @@ export const rowKey = (key: Uint8Array, month: string, game: string) => (userId:
   createHmac("sha256", key).update(`plays:${month}:${game}:${userId}`).digest("base64url");
 export const isId = (value: unknown): value is string => typeof value === "string" && /^[\w-]{1,64}$/.test(value);
 
-/** Holds money, by one person: `{ studio, month, game?, people?, reason, note, owed }`. `people` has the keys of the rows that are ticked. They read the `reason`, and only staff the `note`. `owed` is what their page said is still owed of that month. */
-export const holdPay: PressRun = async (access, fields, { locals: { root } }) => {
+/** Reads the form of a hold, or null when it isn't one. */
+function holdIn(fields: Parameters<PressRun>[1]) {
   const { studio, creator, month, game, people, reason, owed } = fields,
     note = typedIn(fields.note, HOLD_NOTE_LONGEST),
-    { staff, userId } = access;
-  if (creator !== undefined && !gate(root, "pool")) return empty(404);
-  if (creator !== undefined && (!isId(creator) || game !== undefined)) return empty(400);
-  if (
-    !only(
-      fields,
-      "studio",
-      "month",
-      "reason",
-      "note",
-      "owed",
-      ...(creator === undefined ? [] : ["creator"]),
-      ...(game === undefined ? [] : ["game"]),
-      ...(people === undefined ? [] : ["people"]),
-    ) ||
-    !note ||
-    !isHoldReason(reason) ||
-    !isId(studio) ||
-    typeof month !== "string" ||
-    !isMonth(month) ||
-    (game !== undefined && !isId(game)) ||
-    typeof owed !== "number" ||
-    !Number.isSafeInteger(owed) ||
-    owed < 0
-  )
-    return empty(400);
-  const ticked =
-    people === undefined
-      ? null
-      : Array.isArray(people) && people.length && people.length <= MOST_TICKED && people.every(isId)
-        ? people
-        : undefined;
-  if (ticked === undefined || (ticked && game === undefined && creator === undefined)) return empty(400);
+    extra = Object.entries({ creator, game, people }).flatMap(([name, value]) => (value === undefined ? [] : [name]));
+  if (creator !== undefined && (!isId(creator) || game !== undefined)) return null;
+  if (!only(fields, "studio", "month", "reason", "note", "owed", ...extra)) return null;
+  if (!note || !isHoldReason(reason) || !isId(studio) || typeof month !== "string" || !isMonth(month)) return null;
+  if (game !== undefined && !isId(game)) return null;
+  if (typeof owed !== "number" || !Number.isSafeInteger(owed) || owed < 0) return null;
+  if (people === undefined) return { studio, creator, month, game, ticked: null, reason, owed, note };
+  // Ticked people are of one game, or of one creator.
+  if (!Array.isArray(people) || !people.length || people.length > MOST_TICKED || !people.every(isId)) return null;
+  if (game === undefined && creator === undefined) return null;
+  return { studio, creator, month, game, ticked: people, reason, owed, note };
+}
+
+/** Holds money, by one person: `{ studio, month, game?, people?, reason, note, owed }`. `people` has the keys of the rows that are ticked. They read the `reason`, and only staff the `note`. `owed` is what their page said is still owed of that month. */
+export const holdPay: PressRun = async (access, fields, { locals: { root } }) => {
+  const { staff, userId } = access;
+  if (fields.creator !== undefined && !gate(root, "pool")) return empty(404);
+  const typed = holdIn(fields);
+  if (!typed) return empty(400);
+  const { studio, creator, month, game, ticked, reason, owed, note } = typed;
   const no = refusal(await takeStanding(userId));
   if (no) return no;
   const held = await inLedger(async tx => {
