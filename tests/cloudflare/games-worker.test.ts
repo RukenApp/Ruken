@@ -61,7 +61,7 @@ describe("the gate's worker.ts", () => {
   // play.ts, the feature's entry, brings the database with it, and this Worker has none.
   it("imports the gate and the R2 store directly, and nothing else", () => {
     const source = read("cloudflare/games/worker.ts");
-    const imports = [...source.matchAll(/^import .* from "(.*)";$/gm)].map(match => match[1]);
+    const imports = [...source.matchAll(/^import [^;]*? from "(.*)";$/gm)].map(match => match[1]);
     expect(imports.sort()).toEqual(["../../src/features/play/gate.ts", "../../src/lib/files/r2-store.ts"]);
   });
 
