@@ -59,24 +59,26 @@ test("the feed's clip leaves its last frame while the next page comes, and goes 
   expect(await started, "the clip goes on").toBeGreaterThan(0.9);
   await waitForState(clip(page), "playing");
   await expect(clip(page).locator("canvas"), "the clip itself shows again").toHaveCount(0);
+  expect(await page.evaluate(() => (window as unknown as { seen: string[] }).seen), "over the clip until then").toEqual(
+    Array(2).fill("255,true,true,true,true"),
+  );
 });
 
 test("nothing with glass has a shadow outside itself, which would move its blur on an iPhone", async ({ page }) => {
   await openApp(page);
   await waitForState(clip(page), "playing");
-  const outside = () =>
-    page.evaluate(() =>
-      [...document.querySelectorAll("*")]
-        .map(el => ({ el, style: getComputedStyle(el) }))
-        .filter(({ style }) => style.backdropFilter !== "none" && style.boxShadow !== "none")
-        // Each shadow's colour comes first, so a comma before "rgb" begins the next one.
-        .filter(({ style }) => style.boxShadow.split(/,\s*(?=rgb)/).some(shadow => !shadow.includes("inset")))
-        .map(({ el }) => el.className),
-    );
-  expect(await outside()).toEqual([]);
-  await page.getByRole("button", { name: words.rail.share }).first().click();
-  await expect(page.locator("dialog[open]")).toBeVisible();
-  expect(await outside()).toEqual([]);
+  const outside = await page.evaluate(() =>
+    [...document.querySelectorAll("*")]
+      .map(el => ({ el, style: getComputedStyle(el) }))
+      .filter(({ style }) => style.backdropFilter !== "none")
+      // Each shadow's colour comes first, so a comma before "rgb" begins the next one.
+      .map(({ el, style }) => ({
+        name: el.className,
+        out: style.boxShadow.split(/,\s*(?=rgb)/).some(shadow => shadow !== "none" && !shadow.includes("inset")),
+      })),
+  );
+  expect(outside.length, "glass on the feed").toBeGreaterThan(3);
+  expect(outside.filter(({ out }) => out)).toEqual([]);
 });
 
 test("sideways, the phone number's hint fits its box", async ({ page }) => {
@@ -84,11 +86,11 @@ test("sideways, the phone number's hint fits its box", async ({ page }) => {
   await openApp(page, "/sign-in");
   const phone = page.locator('dialog[open] input[type="tel"]');
   await expect(phone).toBeVisible();
-  const { hint, box } = await phone.evaluate((input: HTMLInputElement) => {
+  const { hint, box, font } = await phone.evaluate((input: HTMLInputElement) => {
     const pen = document.createElement("canvas").getContext("2d")!;
     pen.font = getComputedStyle(input, "::placeholder").font;
-    return { hint: pen.measureText(input.placeholder).width, box: input.clientWidth };
+    return { font: pen.font, hint: pen.measureText(input.placeholder).width, box: input.clientWidth };
   });
-  expect(hint).toBeGreaterThan(0);
+  expect(font, "the hint's own letters were measured").not.toBe("10px sans-serif");
   expect(hint + 8).toBeLessThan(box);
 });

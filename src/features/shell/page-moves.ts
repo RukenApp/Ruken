@@ -17,8 +17,9 @@ export function movePages() {
     const [leaves, comes] = [from.url.pathname, to.url.pathname];
     const held =
       leaves !== comes && !(leaves.startsWith("/feed") && comes.startsWith("/feed")) ? holdClips(complete) : undefined;
-    if (hasOwnMove(leaves, comes) || !document.startViewTransition || !moves())
-      return held ? Promise.all([held, started]).then(() => {}) : started;
+    // Each waits behind the one before, also for its clips: Kit draws both, and the later one must be drawn last.
+    const before = Promise.all([started, held]).then(() => {});
+    if (hasOwnMove(leaves, comes) || !document.startViewTransition || !moves()) return (started = before);
     document.documentElement.dataset.going = navigation.type === "popstate" && navigation.delta < 0 ? "back" : "on";
     // Settings is a card over an empty page, which may open only once its screen is in.
     document.documentElement.toggleAttribute(
@@ -37,6 +38,6 @@ export function movePages() {
         pages.updateCallbackDone.catch(early);
         pages.finished.catch(early);
       });
-    return (started = held ? held.then(move) : move());
+    return (started = before.then(move));
   });
 }

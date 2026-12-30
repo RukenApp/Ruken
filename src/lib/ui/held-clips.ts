@@ -5,11 +5,12 @@
 export type Held = { poster: string | null; at: number; picture: HTMLCanvasElement };
 let last: Held | undefined;
 
-/** The frame a clip was left on, for the one with this poster. */
-export const heldFrame = (poster: string | undefined) => (last && last.poster === poster ? last : undefined);
-export const dropFrame = (frame: Held) => {
-  if (last === frame) last = undefined;
-};
+/** The frame the feed was left on. Only the way back asks for it, once: on a later visit the clip begins anew. */
+export function takeFrame(): Held | undefined {
+  const frame = last;
+  last = undefined;
+  return frame;
+}
 
 /** Two frames on, what was just put on the page has been drawn. A hidden window draws none, and must not hold anyone up. */
 const drawn = () =>
@@ -21,9 +22,12 @@ const drawn = () =>
 /** Puts the picture over each clip on screen, until `gone`. Nothing when there is no clip. */
 export function holdClips(gone: Promise<unknown>): Promise<void> | undefined {
   const pictures: HTMLCanvasElement[] = [];
+  last = undefined;
   for (const clip of document.querySelectorAll<HTMLVideoElement>(".clip > video")) {
     const { top, bottom, width } = clip.getBoundingClientRect();
     if (clip.readyState < HTMLMediaElement.HAVE_CURRENT_DATA || !width || bottom <= 0 || top >= innerHeight) continue;
+    // One that broke is dimmed behind its card.
+    if (clip.closest('[data-state="failed"]')) continue;
     const picture = document.createElement("canvas");
     picture.width = clip.videoWidth;
     picture.height = clip.videoHeight;

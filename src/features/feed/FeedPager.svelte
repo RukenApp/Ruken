@@ -5,6 +5,7 @@
   import type { FeedClip as Item } from "./service.ts";
   import FeedClip from "./FeedClip.svelte";
   import { clipRate } from "../../lib/files/pick-size.ts";
+  import type { Held } from "../../lib/ui/held-clips.ts";
   import { moves } from "../../lib/ui/moves.ts";
   import { sound } from "./sound.ts";
   let {
@@ -13,6 +14,7 @@
     covered,
     onclip,
     playing,
+    held = $bindable(),
     failed = $bindable(),
     controls,
     children,
@@ -22,6 +24,8 @@
     covered: boolean;
     onclip: () => void;
     playing: (id: string) => void;
+    /** The frame the current clip was left on. */
+    held?: Held;
     failed: boolean;
     controls?: Snippet;
     children: Snippet;
@@ -168,6 +172,8 @@
           ahead={i === index + 1 && played === items[index]?.entryKey}
           next={() => move(1)}
           failure={bad => (failed = bad)}
+          held={i === index ? held : undefined}
+          onshown={() => (held = undefined)}
           playing={() => {
             played = item.entryKey;
             playing(item.id);
