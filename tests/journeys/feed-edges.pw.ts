@@ -289,6 +289,9 @@ test("a stuck tab pressed again asks again, and leaves the page behind it alone"
     },
     async () => {
       await page.getByRole("tab", { name: "Fresh" }).click();
+      // Fresh leaves the shared game's address for the feed's own. A press in the middle of that asks for the game once more
+      // and throws the answer away; the next test has that press.
+      await expect(page).toHaveURL("/feed");
       await turn.click();
     },
   ];
