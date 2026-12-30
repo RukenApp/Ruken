@@ -1,5 +1,5 @@
 Cookies
-Changed on December 22, 2026
+Changed on December 30, 2026
 The short version
 Some cookies keep you signed in. Those always stay on.
 Others help us see what breaks and what people like. You pick.
