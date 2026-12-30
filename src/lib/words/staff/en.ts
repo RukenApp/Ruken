@@ -622,6 +622,14 @@ export const words = {
     yours: (name: string) => `${name} asked for this refund. It needs your yes.`, again: "They had a refund in the last 12 months.",
     notYours: "Refunds are for Help, Money and Leads.",
   },
+  // What the terminal says to somebody on staff, after the case's own words.
+  terminal: {
+    missing: "We can't find that.", changed: "It changed since you read it. Read it again, then decide.", unread: "We can't read that. Try again.", reason: "Pick one of its reasons.",
+    code: "That code didn't work. Wait for the next one in your staff app, then try again.", locked: "Too many wrong codes. Wait 15 minutes, then try again.",
+    refused: "You can't sign in to staff right now. Open ruken.io/staff to see why.",
+    nothingWaits: "Nothing about it waits for a check.", decided: (day: string) => `It's decided already. That goes out on ${day}.`, gone: "It was taken down, and there's nothing left to read.",
+    answered: "Answered. We told them.", closed: "Closed.", there: "This one is answered on ruken.io/staff.",
+  },
   record: {
     title: "Record", line: "Everything staff and the AI did, and who looked at personal details. Nobody can change or delete it, not even the owner.",
     own: "These are your own lines.",
@@ -725,7 +733,8 @@ export const words = {
       practised: (who: string) => `${who} made a practice call`, page: (who: string, about: string) => `${who} changed How we do it: ${about}`,
       tookChange: (who: string, about: string) => `${who} took a suggested change: ${about}`, leftChange: (who: string, about: string) => `${who} left a suggested change: ${about}`,
       away: (who: string) => `${who} went away`, home: (who: string) => `${who} came back`, invited: (who: string) => `${who} made an invite link`, letAccountIn: (who: string, what: string) => `${who} let ${what} in from the wait list`, inviteOff: (who: string) => `${who} turned an invite link off`, file: (who: string) => `${who} saved the record as a file`,
-      signedIn: (who: string) => `${who} signed in`, signedOut: (who: string) => `${who} signed out`, wrongCode: (who: string) => `${who} typed a wrong code`,
+      signedIn: (who: string) => `${who} signed in`, typedCommand: (who: string) => `${who} typed a staff command on their computer`,
+      signedOut: (who: string) => `${who} signed out`, wrongCode: (who: string) => `${who} typed a wrong code`,
       locked: (who: string) => `${who} typed too many wrong codes`, lostPhone: (who: string) => `${who} said they lost their phone`,
       setUp: (who: string) => `${who} set up a code app`, ownerReset: "The owner's code app was reset by the reset job",
       aiHid: (who: string, about: string) => `${who} hid ${about} until a person looks`, aiLooked: (who: string, about: string) => `${who} looked at ${about}`,

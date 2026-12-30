@@ -127,7 +127,8 @@ export type Presser = { userId: string; sessionId: string; job: StaffJob; ticks:
  *
  * `about` is an account the press locks or changes the staff rows of. Both accounts are locked here first, in the order of
  * their ids, so two people who press on each other take turns. Everyone takes these rows in one order: accounts, `StaffMember`,
- * ticks, staff sessions, then the member session the staff session was made under. Signing out ends both.
+ * ticks, staff sessions, then the member session the staff session was made under, or the computer's key for a command typed there.
+ * Signing out, or taking the computer off the account, ends both.
  */
 export async function stillOnStaff(tx: Tx, { userId, sessionId, job, ticks }: Presser, about?: string): Promise<boolean> {
   if (about) await tx.$queryRaw`SELECT id FROM "User" WHERE id IN (${userId}, ${about}) ORDER BY id FOR NO KEY UPDATE`;
@@ -142,7 +143,10 @@ export async function stillOnStaff(tx: Tx, { userId, sessionId, job, ticks }: Pr
   if (!row) return false;
   const signedIn = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM "Session"
     WHERE id = ${row.memberSessionId} AND "userId" = ${userId} AND "expiresAt" > ${at} FOR KEY SHARE`;
-  return signedIn.length > 0 && ticks.every(tick => row.user.staffTicks.some(({ room }) => room === tick));
+  // A key with a role is in a table of its own, and never carries a job.
+  const from = signedIn.length ? signedIn : await tx.$queryRaw<{ id: string }[]>`SELECT id FROM "ComputerKey"
+    WHERE id = ${row.memberSessionId} AND "userId" = ${userId} FOR KEY SHARE`;
+  return from.length > 0 && ticks.every(tick => row.user.staffTicks.some(({ room }) => room === tick));
 }
 
 export function accessRows(clock: Clock = systemClock, db: PrismaClient = prisma()) {
@@ -248,8 +252,11 @@ export function accessRows(clock: Clock = systemClock, db: PrismaClient = prisma
       return { outcome: "in", token } as const;
     }),
 
-    /** Checks six numbers and starts a session. The member's row is held, so a job that ends and a wrong code take turns. */
-    signIn: (userId: string, memberSessionId: string, typed: string, key: Key) => db.$transaction(async tx => {
+    /**
+     * Checks six numbers and starts a session. The member's row is held, so a job that ends and a wrong code take turns. `action` is what
+     * the record calls it: `sign_in.terminal` for one command typed on a computer.
+     */
+    signIn: (userId: string, memberSessionId: string, typed: string, key: Key, action: "sign_in" | "sign_in.terminal" = "sign_in") => db.$transaction(async tx => {
       const [member] = await tx.$queryRaw<{ job: StaffJob }[]>`
         SELECT job::text AS job FROM "StaffMember"
         WHERE "userId" = ${userId} AND "endedAt" IS NULL AND "pausedAt" IS NULL FOR UPDATE`;
@@ -260,7 +267,7 @@ export function accessRows(clock: Clock = systemClock, db: PrismaClient = prisma
       const at = now();
       await tx.staffCodeApp.update({ where: { userId }, data: { lostAskedAt: null } });
       const token = await startSession(tx, userId, memberSessionId, at);
-      await appendRecord(tx, doorLine(at, "sign_in", userId, member.job));
+      await appendRecord(tx, doorLine(at, action, userId, member.job));
       return { outcome: "in", token } as const;
     }),
 
@@ -276,6 +283,11 @@ export function accessRows(clock: Clock = systemClock, db: PrismaClient = prisma
       if (count) await appendRecord(tx, doorLine(at, "sign_in.lost_phone", userId, member.job));
       return ask;
     }),
+
+    /** Ends the session behind a token, with no line: it was one command's, and the record has that already. */
+    async end(token: string) {
+      await db.staffSession.updateMany({ where: { tokenHash: hashed(token), endedAt: null }, data: { endedAt: now() } });
+    },
 
     signOut: (staff: { userId: string; sessionId: string; job: StaffJob }) => db.$transaction(async tx => {
       const at = now();

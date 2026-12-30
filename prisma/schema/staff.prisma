@@ -63,7 +63,8 @@ model StaffCodeApp {
   user User @relation(fields: [userId], references: [id], onDelete: Restrict)
 }
 
-/// A short staff session, bound to the member session it was made under. Only the cookie's SHA-256 is kept.
+/// A short staff session, bound to the member session it was made under, or to a computer's key for one command typed there. Only the
+/// SHA-256 of its token is kept.
 model StaffSession {
   id              String    @id @default(cuid(2))
   userId          String

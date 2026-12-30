@@ -1,5 +1,6 @@
 export * from "./jobs.ts";
 export * from "./rooms/sign-in.ts";
+export * from "./rooms/terminal.ts";
 export * from "./rooms/shell.ts";
 export * from "./rooms/games.ts";
 export * from "./rooms/reports.ts";

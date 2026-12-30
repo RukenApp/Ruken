@@ -56,7 +56,7 @@ export const DID = {
   "report.message.leave_up": "leftUp", "report.message.take_down": "tookDown", "report.page.leave_up": "leftUp", "report.page.take_down": "tookDown",
   "report.leave_up": "leftUp", "report.take_down": "tookDown", "report.put_back": "letShow", "streams.on": "letShow",
   "report.take": "took", "record.save": "file",
-  sign_in: "signedIn", "sign_in.sign_out": "signedOut", "sign_in.wrong_code": "wrongCode", "sign_in.locked": "locked",
+  sign_in: "signedIn", "sign_in.terminal": "typedCommand", "sign_in.sign_out": "signedOut", "sign_in.wrong_code": "wrongCode", "sign_in.locked": "locked",
   "sign_in.lost_phone": "lostPhone", "sign_in.set_up": "setUp", "sign_in.reset": "ownerReset",
   "account.open": "opened", "account.miss": "missed", "account.details": "looked", "account.whose": "askedWho", "account.note": "note", "account.strike": "strike", "account.hold": "suspended", "account.lift": "lifted", "account.ban": "gone",
   "ask.make": "asked", "ask.refuse": "saidNo", "ask.take_back": "tookBack",

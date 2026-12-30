@@ -1,0 +1,38 @@
+[
+  {
+    "id": "staff",
+    "browser": "see what waits for somebody on staff",
+    "command": "staff",
+    "mcp": null,
+    "endpoint": "GET /api/v1/staff",
+    "actions": [],
+    "built": true
+  },
+  {
+    "id": "staff-game",
+    "browser": "check a game that waits, and let it in or send it back",
+    "command": "staff game",
+    "mcp": null,
+    "endpoint": "GET /api/v1/staff/games/[slug], POST /api/v1/staff/games/[slug]",
+    "actions": [],
+    "built": true
+  },
+  {
+    "id": "staff-report",
+    "browser": "read a report, and leave the thing up or take it down",
+    "command": "staff report",
+    "mcp": null,
+    "endpoint": "GET /api/v1/staff/reports/[kind]/[thing], POST /api/v1/staff/reports/[kind]/[thing]",
+    "actions": [],
+    "built": true
+  },
+  {
+    "id": "staff-chat",
+    "browser": "read a question to Ruken, and answer or close it",
+    "command": "staff chat",
+    "mcp": null,
+    "endpoint": "GET /api/v1/staff/chats/[chat=id], POST /api/v1/staff/chats/[chat=id]",
+    "actions": [],
+    "built": true
+  }
+]

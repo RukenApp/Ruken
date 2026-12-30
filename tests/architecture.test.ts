@@ -620,13 +620,13 @@ it("checks address shapes before queries and requires a strict Origin check on e
       expect(condition, path).toMatch(strict);
       expect(uncachedForbidden.test(response) || (legacy && forbidden.test(response)), `${path} ${method}`).toBe(true);
     }
-    const wrappers = file.statements.flatMap(one => ts.isImportDeclaration(one) && ts.isStringLiteral(one.moduleSpecifier) && one.moduleSpecifier.text.endsWith("/player.server.ts") &&
+    const wrappers = file.statements.flatMap(one => ts.isImportDeclaration(one) && ts.isStringLiteral(one.moduleSpecifier) && /\/(?:player|staff)\.server\.ts$/.test(one.moduleSpecifier.text) &&
       one.importClause?.namedBindings && ts.isNamedImports(one.importClause.namedBindings) ? one.importClause.namedBindings.elements.filter(({ propertyName }) => !propertyName).map(({ name }) => name.text) : []);
     for (const { name, value } of exportsOf(path, source)) {
-      // A key's press as a player goes through one wrapper, which checks the address and runs the site's own handler, read here by itself.
-      if (route.startsWith("api/v1/player/") && value && ts.isCallExpression(value)) {
+      // A key's press as a player, or with a staff code, goes through one wrapper, which checks the address and runs what the site runs.
+      if (/^api\/v1\/(?:player|staff)\//.test(route) && value && ts.isCallExpression(value)) {
         const called = value.expression.getText(file);
-        if (/^(asPlayer|reads|saves)$/.test(called) && wrappers.includes(called)) continue;
+        if ((route.startsWith("api/v1/staff/") ? /^(opens|decides)$/ : /^(asPlayer|reads|saves)$/).test(called) && wrappers.includes(called)) continue;
       }
       const written = value && (ts.isArrowFunction(value) || ts.isFunctionExpression(value) || ts.isFunctionDeclaration(value));
       // A handler passed on from another file would put its checks outside the one being read.
@@ -642,12 +642,15 @@ it("checks address shapes before queries and requires a strict Origin check on e
     ["(staff)/api/staff/notes", `export const POST ${guarded}`],
     ["api/staff/notes", "export const GET = () => read();"],
     ["api/v1/player/makers/[handle]", 'import { asPlayer } from "../../player.server.ts"; export const POST = asPlayer(site.POST);'],
+    ["api/v1/staff/games/[slug]", 'import { decides } from "../../staff.server.ts"; export const POST = decides(decideTypedGame);'],
   ];
   const refused = [
     ["api/v1/player/makers/[handle]", "export const POST = () => save();"],
     ["api/v1/player/makers/[handle]", "export const POST = other(save);"],
     ["api/v1/player/makers/[handle]", 'import { reads } from "../../player.server.ts"; import { asPlayer } from "../run.ts"; export const POST = asPlayer(site.POST);'],
     ["api/v1/player/makers/[handle]", "const asPlayer = run => run; export const POST = asPlayer(site.POST);"],
+    ["api/v1/staff/games/[slug]", "export const POST = decides(decideTypedGame);"],
+    ["api/v1/staff/games/[slug]", 'import { asPlayer } from "../../../player/player.server.ts"; export const POST = asPlayer(site.POST);'],
     ["staff/desk", "export const POST = () => save();"],
     ["(team)/staff/desk", "export const POST = () => save();"],
     ["[[lang]]/api/staff/notes", "export const POST = () => save();"],

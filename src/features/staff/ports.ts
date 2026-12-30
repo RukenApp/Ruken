@@ -1,5 +1,6 @@
 // Types only: the AI's folder may import this file, so nothing here runs.
 export type * from "./rooms/sign-in.ts";
+export type * from "./rooms/terminal.ts";
 export type * from "./rooms/shell.ts";
 export type * from "./rooms/games.ts";
 export type * from "./rooms/reports.ts";

@@ -63,6 +63,7 @@ it.each([
   [{ action: "listing.accept", about: { kind: "extra", name: "Rain Cats" } }, "Theo let an extra of Rain Cats in"],
   [{ action: "listing.send_back", about: { kind: "achievement", name: null } }, "Theo sent an achievement back"],
   [{ action: "account.miss", about: null }, "Theo looked for a phone number nobody has"],
+  [{ action: "sign_in.terminal", about: null }, "Theo typed a staff command on their computer"],
   [{ actorName: null, action: "sign_in", about: null }, "Someone who left signed in"],
   [{ actor: "system", actorName: null, job: null, action: "game.let_in" }, "Ruken let Rain Cats in"],
   [{ actor: "system", action: "sign_in.reset", about: { kind: "account", name: "Ava" } }, "The owner's code app was reset by the reset job"],
