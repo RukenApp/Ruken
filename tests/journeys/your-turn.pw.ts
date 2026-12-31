@@ -81,6 +81,11 @@ test("a friend's game shows in Your turn with a dot, Remove takes it away only a
     await expect(page.getByText("That's all your friends sent")).toBeVisible();
     await page.getByText("Back to Fresh").click();
     await expect(tab).not.toHaveAttribute("data-new");
+    // That it was seen is kept: the dot stays away when the feed opens again.
+    await openApp(page, "/feed");
+    await waitForState(page.locator('[data-tab="fresh"]'), "ready");
+    await expect(tab).toHaveAccessibleName("Your turn");
+    await expect(tab).not.toHaveAttribute("data-new");
   } finally {
     release.resolve();
     await db.yourTurnRemoval.deleteMany({ where: { userId: id } });

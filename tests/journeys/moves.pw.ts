@@ -52,6 +52,38 @@ test("a page moves in from the side it lies on, and one that asks for less motio
   }
 });
 
+test("Back pressed while a page still comes in moves the page back", async ({ page }, info) => {
+  const account = await settingsFixture(page, info, "259");
+  try {
+    const wrong = await watchMoves(page);
+    // A slow computer takes a while over its picture of the old page, and Back is pressed before the new one is there.
+    await page.addInitScript(() => {
+      const start = document.startViewTransition?.bind(document);
+      if (!start) return;
+      document.startViewTransition = ((change: ViewTransitionUpdateCallback) => {
+        document.startViewTransition = start;
+        // Kit has answered the press by then.
+        const back = new Promise(done => addEventListener("popstate", () => setTimeout(done, 100), { once: true }));
+        history.back();
+        return start(async () => {
+          await back;
+          await change?.();
+        });
+      }) as typeof document.startViewTransition;
+    });
+    await openApp(page, "/me");
+    test.skip(!(await canMove(page)), "this browser changes pages without a move");
+    await page.locator("nav.menu").getByRole("button", { name: words.menu.feed }).click();
+    await expect(html(page)).toHaveAttribute("data-going", "back");
+    await expect(page).toHaveURL(/\/me$/);
+    await expect(page.locator("[data-you]")).toBeVisible();
+    expect(await moved(page)).toBe(2);
+    expect(wrong).toEqual([]);
+  } finally {
+    await account.finish();
+  }
+});
+
 test("Animations in Settings turns every move off on this device, and on again", async ({ page }, info) => {
   const account = await settingsFixture(page, info, "233");
   try {
