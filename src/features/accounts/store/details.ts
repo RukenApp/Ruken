@@ -3,17 +3,20 @@ import { type AccountDatabase, waysIn } from "./rows.ts";
 import { signsInWith } from "../email.ts";
 
 const game = { select: { name: true, slug: true } };
+const about = { select: { title: true, game } };
 const page = { select: { handle: true } };
 /** Someone else, by their address on Ruken. */
 const person = { select: { makerPage: page } };
 
-/** Everything the download holds, as Ruken keeps it. Reports and staff notes aren't in it: they can tell of somebody else. */
+/** Everything the download holds, as Ruken keeps it. What is left out, and why, is in tests/features/accounts/details.test.ts. */
 export async function detailsOf(db: AccountDatabase, id: string) {
   const { phoneNumber, email, emailVerified, adultOn, ...kept } = await db.user.findUniqueOrThrow({
     where: { id },
     select: {
       name: true,
       ...waysIn,
+      paperEmail: true,
+      waitingSince: true,
       adultOn: true,
       countryCode: true,
       regionCode: true,
@@ -25,7 +28,14 @@ export async function detailsOf(db: AccountDatabase, id: string) {
       helperKeys: { select: { name: true, createdAt: true, lastUsedAt: true } },
       premiumMembership: { select: { state: true, isBetaFree: true, createdAt: true } },
       makerPage: {
-        select: { handle: true, name: true, oneLine: true, links: { select: { title: true, url: true } } },
+        select: {
+          handle: true,
+          name: true,
+          oneLine: true,
+          themeId: true,
+          extra: { select: { sections: true } },
+          links: { select: { title: true, url: true } },
+        },
       },
       follows: { select: { followedAt: true, maker: person } },
       gameFollows: { select: { followedAt: true, game } },
@@ -44,6 +54,33 @@ export async function detailsOf(db: AccountDatabase, id: string) {
       talks: { select: { title: true, body: true, madeAt: true, game } },
       talkReplies: { select: { words: true, madeAt: true, talk: { select: { title: true } } } },
       helpMessages: { select: { words: true, madeAt: true, thread: { select: { game } } } },
+      reviewVotes: { select: { helpful: true, votedAt: true, review: { select: { game } } } },
+      talkLikes: { select: { likedAt: true, talk: about, reply: { select: { talk: about } } } },
+      sentTalks: { select: { sentAt: true, talk: about, to: person } },
+      receivedTalks: { select: { sentAt: true, talk: about, from: person } },
+      textChoices: { select: { kind: true, yes: true, at: true } },
+      playerNotices: { select: { playtest: true, wishlist: true, changedAt: true } },
+      makerNotices: {
+        select: {
+          ...{
+            help: true,
+            reports: true,
+            checks: true,
+            oks: true,
+            reviews: true,
+            sales: true,
+            team: true,
+            talks: true,
+          },
+          changedAt: true,
+        },
+      },
+      appeals: { select: { words: true, askedAt: true, decision: true, decidedAt: true } },
+      studios: { select: { role: true, joinedAt: true, studio: { select: { user: person } } } },
+      extraPurchases: { select: { priceCents: true, boughtAt: true, game, extra: { select: { name: true } } } },
+      playerStats: { select: { best: true, at: true, signal: { select: { code: true, game } } } },
+      membershipPayments: { select: { plan: true, paidAt: true } },
+      membershipCharges: { select: { cents: true, paidAt: true } },
       games: { select: { name: true, slug: true, oneLine: true, about: true, state: true, createdAt: true } },
       makerAgreements: { select: { version: true, acceptedAt: true } },
       githubInstallations: { select: { accountLogin: true, createdAt: true } },

@@ -224,9 +224,16 @@ it("stops the computer keys of a locked account, and keeps them", async () => {
 
 it("gives them their details, and lets them delete the account or keep it", async () => {
   const friend = await person(turns18(30)),
-    id = await person(turns18(16));
+    id = await person(turns18(16)),
+    files = worker.env.GAME_FILES;
   await db.makerPage.create({ data: { userId: friend, handle: "danafriend", name: "Dana" } });
   await db.makerFollow.create({ data: { followerId: id, makerId: friend, followedAt: new Date() } });
+  const photoKey = "photos/00000000000000aa.png";
+  await db.makerPage.create({ data: { userId: id, handle: "miamakes", name: "Mia", photoKey, listed: false } });
+  worker.env.GAME_FILES = {
+    get: async (key: string) =>
+      key === photoKey ? { size: 3, httpEtag: '"a"', body: new Blob(["abc"]).stream() } : null,
+  };
   await db.parentAsk.create({
     data: { teenUserId: id, phoneHash: "a".repeat(64), tokenHash: "b".repeat(64), askedAt: new Date() },
   });
@@ -242,8 +249,12 @@ it("gives them their details, and lets them delete the account or keep it", asyn
     turns18On: turns18(16).toISOString().slice(0, 10),
     follows: [{ maker: { makerPage: { handle: "danafriend" } } }],
     parentAsks: [{ answer: null }],
+    makerPage: { handle: "miamakes", themeId: 0 },
+    picture: "data:image/png;base64,YWJj",
+    banner: null,
     friendsSee: { playing: true, played: true, earned: true },
   });
+  worker.env.GAME_FILES = files;
   // Nothing that opens an account, nobody else's name and no scrambled number.
   for (const kept of [id + "-s", "aaaa", "bbbb", "Dana"]) expect(said).not.toContain(kept);
   expect((await open(friend, "/locked/details", { work: GET as never })).response.status).toBe(404);

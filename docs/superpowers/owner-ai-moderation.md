@@ -24,7 +24,7 @@ Open the chat at [help.openai.com](https://help.openai.com) and ask for a person
 
 > We run ruken.io, a games website for people aged 18 and up. It is open in the United States, Canada, Australia, New Zealand and Japan. We want to use the API only on our own servers, to check posts, pictures, stills from clips and the words spoken in clips against our safety rules. No user can use it or see its answers.
 >
-> 1. Do your terms allow this without asking each teen's parent? We mean section 3.3(c) of the Services Agreement and your Under-18 API guidance.
+> 1. A few accounts of people under 18 are locked, and what they posted before is still there. Do your terms allow this without asking each teen's parent? We mean section 3.3(c) of the Services Agreement and your Under-18 API guidance.
 > 2. May we send pictures that members uploaded, before we know what they show? We never send one we already suspect.
 > 3. If a member uploads something illegal and your scan finds it, what happens to our account?
 >
