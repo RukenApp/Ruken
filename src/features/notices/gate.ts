@@ -19,3 +19,12 @@ export const PLAYER_EMAILS_SINCE: string | null = "2026-12-29";
 
 export const playerEmailsOpen = (root: Root, since: string | null = PLAYER_EMAILS_SINCE, clock: Clock = systemClock) =>
   noticesOpen(root, since, clock);
+
+/**
+ * The same for emails about a new game from a maker they follow. Null until the owner has read the Privacy line that says so: until then
+ * nobody on ruken.io is emailed about it or sees its switch.
+ */
+export const FOLLOW_EMAILS_SINCE: string | null = null;
+
+export const followEmailsOpen = (root: Root, since: string | null = FOLLOW_EMAILS_SINCE, clock: Clock = systemClock) =>
+  noticesOpen(root, since, clock);

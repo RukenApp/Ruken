@@ -1,4 +1,4 @@
-// "Emails we send" in Settings: both kinds start on, each switch saves by itself and says when it didn't, and the hourly job tells someone once.
+// "Emails we send" in Settings: every kind starts on, each switch saves by itself and says when it didn't, and the hourly job tells someone once.
 import { expect, test } from "@playwright/test";
 import { PAD, padTo, plugInPad, pressPad } from "../support/pad.ts";
 import { openApp } from "../support/phone.ts";
@@ -15,7 +15,8 @@ test("a player picks what Ruken emails them, is told when it didn't save, and he
     { db, id } = account;
   const card = page.locator("[data-player-emails]"),
     one = (kind: keyof typeof words.kinds) => page.getByRole("switch", { name: words.kinds[kind].title });
-  const kept = () => db.playerNotices.findUnique({ where: { userId: id }, select: { playtest: true, wishlist: true } });
+  const kept = () =>
+    db.playerNotices.findUnique({ where: { userId: id }, select: { playtest: true, wishlist: true, follow: true } });
   const run = async () =>
     expect(
       (
@@ -37,13 +38,14 @@ test("a player picks what Ruken emails them, is told when it didn't save, and he
 
     await db.user.update({ where: { id }, data: { emailVerified: true } });
     await openApp(page, "/settings");
-    await expect(row).toContainText(words.count(2));
+    await expect(row).toContainText(words.count(3));
     await row.click();
     await expect(page).toHaveURL("/settings/emails");
     await waitForState(card, "rest");
     await expect(card).toContainText("•••@test.ruken.invalid");
     await expect(one("playtest")).toBeChecked();
     await expect(one("wishlist")).toBeChecked();
+    await expect(one("follow")).toBeChecked();
     await checkAxe(page);
 
     // With keys. No answer: the switch goes back to what is kept, says so, and the next press tries again.
@@ -61,7 +63,10 @@ test("a player picks what Ruken emails them, is told when it didn't save, and he
     await pressPad(page, PAD.a);
     await waitForState(card, "rest");
     await expect(one("wishlist")).not.toBeChecked();
-    expect(await kept()).toEqual({ playtest: true, wishlist: false });
+    expect(await kept()).toEqual({ playtest: true, wishlist: false, follow: true });
+    await one("follow").click();
+    await waitForState(card, "rest");
+    await expect.poll(kept).toEqual({ playtest: true, wishlist: false, follow: false });
     await openApp(page, "/settings");
     await expect(row).toContainText(words.count(1));
 

@@ -41,7 +41,7 @@ const inside = async <T>(work: () => T | Promise<T>) => {
 const event = (address: string) => ({ url: new URL(address), locals: { root: { stops: { key } } } }) as never;
 const press = (address: string) => inside(async () => (await POST(event(address))).status);
 const makerOn = async (id: string) => Object.values((await inside(() => noticesOf(id, { sells: true }))).on);
-const playerOn = async (id: string) => Object.values((await inside(() => playerNoticesOf(id)))!.on);
+const playerOn = async (id: string) => Object.values((await inside(() => playerNoticesOf(id, { follows: true })))!.on);
 
 it("one press stops every email of that kind, and leaves the other kind on", async () => {
   const id = await person();

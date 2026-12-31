@@ -22,6 +22,9 @@ export default defineConfig({
       adapter: cloudflareAdapter(),
       router: { resolution: "server" },
       paths: { relative: false },
+      // Every style a page starts with travels in the page. As files there were 35 to 80 of them, and nothing was drawn until each
+      // had come: 1.6 seconds on a slow phone, and 0.4 this way.
+      inlineStyleThreshold: 40_000,
       version: { name: commit() },
     }),
   ],

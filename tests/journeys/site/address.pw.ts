@@ -68,6 +68,11 @@ test("robots and the sitemap answer, and a preview is kept out of search", async
   await openApp(page, "/about");
   expect((await page.request.get("/about")).headers()["x-robots-tag"]).toBe("noindex");
 
+  // Browsers and search engines ask for it unasked. Without the file, each one was sent a whole page that says nothing is there.
+  const icon = await page.request.get("/favicon.ico");
+  expect(icon.status()).toBe(200);
+  expect((await icon.body()).subarray(0, 4)).toEqual(Buffer.from([0, 0, 1, 0]));
+
   const assets = [
     ["icon", "/icon-32.png", "32x32"],
     ["icon", "/icon.png", "460x460"],

@@ -4,7 +4,14 @@ import type { AppRoot } from "../../lib/server/root.ts";
 import { speak, spoken } from "../../lib/words/every.ts";
 import { pickNoticesWords } from "../../lib/words/notices/index.ts";
 import { pickPlayerNewsWords } from "../../lib/words/playernews/index.ts";
-import { NOTICES_SINCE, noticesOpen, PLAYER_EMAILS_SINCE, playerEmailsOpen } from "./gate.ts";
+import {
+  FOLLOW_EMAILS_SINCE,
+  followEmailsOpen,
+  NOTICES_SINCE,
+  noticesOpen,
+  PLAYER_EMAILS_SINCE,
+  playerEmailsOpen,
+} from "./gate.ts";
 import { NOTICE_KINDS } from "./kinds.ts";
 import { PLAYER_KINDS } from "./player-kinds.ts";
 import { stopAddress, type NewsList } from "./stop.ts";
@@ -169,18 +176,20 @@ export async function sendNews(root: Root, clock: Clock = systemClock, since = N
   );
 }
 
-/** Emails players about the playtests they got into and the wishlist games that came out. The same job calls it. */
+/** Emails players about the playtests they got into, the wishlist games that came out and new games from makers they follow. The same job calls it. */
 export async function sendPlayerNews(
   root: Root & Pick<AppRoot, "opensAt">,
   clock: Clock = systemClock,
   since = PLAYER_EMAILS_SINCE,
+  followsSince = FOLLOW_EMAILS_SINCE,
 ): Promise<number> {
   if (!playerEmailsOpen(root, since, clock)) return 0;
   await keepOuts(clock);
+  const follows = followEmailsOpen(root, followsSince, clock) ? { since: from(root, followsSince) } : null;
   return tell(
     "player",
     root.mailer,
-    await duePlayerNews(from(root, since), { opensAt: root.opensAt, clock }),
+    await duePlayerNews(from(root, since), { opensAt: root.opensAt, follows, clock }),
     {
       claim: claimPlayerNews,
       unclaim: unclaimPlayerNews,

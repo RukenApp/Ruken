@@ -251,6 +251,7 @@
   --move-press: 90ms;
   --move-page: 180ms;
   --move-spring: 320ms;
+  --move-heart: 700ms;
   --move-wait: 1.2s;
   --sound-ring: 0 0 0 2px var(--ring);
   --sound-start: var(--sound-ring), 0 0 0 4px rgb(255 255 255 / 0.45);
@@ -287,6 +288,7 @@
     --move-press: 0ms;
     --move-page: 0ms;
     --move-spring: 0ms;
+    --move-heart: 0ms;
     --move-wait: 0ms;
     --move-sound: none;
     --move-fill: none;
@@ -308,6 +310,7 @@
   --move-press: 0ms;
   --move-page: 0ms;
   --move-spring: 0ms;
+  --move-heart: 0ms;
   --move-wait: 0ms;
   --move-sound: none;
   --move-fill: none;

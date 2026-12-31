@@ -113,9 +113,10 @@ test("a wrong address of a machine, the staff or a file says no more than it did
   const read = async (path: string) => {
     const answer = await page.request.get(path);
     expect(answer.status(), path).toBe(404);
-    const html = await answer.text();
+    // The page's styles are in it too, and they name the frame whether it is there or not.
+    const html = (await answer.text()).replace(/<(script|style)[\s\S]*?<\/\1>/g, "");
     expect(html, path).not.toContain("data-public-frame");
-    return textOf(html.replace(/<(script|style)[\s\S]*?<\/\1>/g, ""));
+    return textOf(html);
   };
   expect(await read("/media/nothing")).toEqual([]);
   // A staff page that exists looks to a stranger like one that doesn't.

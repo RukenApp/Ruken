@@ -1,6 +1,8 @@
 import { expect, it } from "bun:test";
 import { newsMail, playerMail, readPick, readPlayerPick } from "../../../src/features/notices/service.ts";
 import {
+  FOLLOW_EMAILS_SINCE,
+  followEmailsOpen,
   NOTICES_SINCE,
   noticesOpen,
   PLAYER_EMAILS_SINCE,
@@ -68,6 +70,13 @@ it("says on Privacy what players are emailed, in the owner's words, and not befo
   if (PLAYER_EMAILS_SINCE === null) return;
   expect(PRIVACY_CHANGED.toISOString().slice(0, 10) >= PLAYER_EMAILS_SINCE).toBe(true);
   expect(OWNER_READ! >= "2026-12-29T16:22:19Z").toBe(true);
+});
+
+it("keeps emails about followed makers off ruken.io until Privacy says so", () => {
+  expect([followEmailsOpen(production, null), followEmailsOpen(preview, null)]).toEqual([false, true]);
+  if (FOLLOW_EMAILS_SINCE === null) return;
+  expect(PRIVACY_CHANGED.toISOString().slice(0, 10) >= FOLLOW_EMAILS_SINCE).toBe(true);
+  expect(PLAYERS_KEEP).toContain("follow");
 });
 
 it("has no page in production before that, and sends someone under 18 back to the Studio", async () => {

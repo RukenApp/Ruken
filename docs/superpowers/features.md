@@ -131,6 +131,7 @@ One line per journey: what a person does, and the test that proves it, written `
 - `tests/journeys/feed-edges.pw.ts` › `a tab whose address could not be asked for goes out, and works when pressed again`
 - `tests/journeys/feed-edges.pw.ts` › `a swipe made before the page's script arrives keeps its place`
 - `tests/journeys/feed-edges.pw.ts` › `playing from a clip and pressing Back returns to that clip`
+- See the first clip's picture before any script comes: `tests/journeys/feed.pw.ts` › `the feed's first clip has its picture before any script comes, and no style sheet holds the page up`
 - `tests/journeys/feed.pw.ts` › `keyboard and gamepad reach feed controls with rings while pointer clicks and scrolling stay clear`
 - `tests/journeys/feed.pw.ts` › `feed controls fit short portraits and landscape tablets with browser bars`
 - `tests/journeys/feed.pw.ts` › `Fresh prefetches across rounds without moving or replacing earlier clips`
@@ -334,7 +335,7 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 - The migration and its rollback: `tests/scripts/slice4b-studios.pg.ts`.
 - A maker picks what Ruken emails them, is told when it didn't save, and finds it as they left it: `tests/journeys/studio/notices.pw.ts` › `a maker picks what Ruken emails them, is told when it didn't save, and finds it as they left it`
 - What is told, to whom, when and only once: `tests/features/notices/notices.pg.ts`. Its migration and rollback: `tests/scripts/slice4b-notices.pg.ts`.
-- The same for a player's two kinds, playtests and wishlist, on until they turn one off: `tests/journeys/player-emails.pw.ts` › `a player picks what Ruken emails them, is told when it didn't save, and hears once that they got into a playtest`. Who is told what: `tests/features/notices/player.pg.ts`. A wishlist game that leaves Ruken and comes back is told once. Its migration and rollback: `tests/scripts/player-notices.pg.ts`.
+- The same for a player's three kinds, playtests, wishlist and new games from makers they follow, on until they turn one off. The third is off on ruken.io until the owner has read its Privacy line (`FOLLOW_EMAILS_SINCE`): `tests/journeys/player-emails.pw.ts` › `a player picks what Ruken emails them, is told when it didn't save, and hears once that they got into a playtest`. Who is told what: `tests/features/notices/player.pg.ts`. A wishlist game that leaves Ruken and comes back is told once. Its migrations and rollbacks: `tests/scripts/player-notices.pg.ts`, `tests/scripts/follow-emails.pg.ts`.
 
 ### History, undo and keys
 
@@ -395,6 +396,7 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 
 ## Actions on a clip (slice 5)
 
+- Like a clip with two taps, open its game with one, and hold a finger on it for the taste card: `tests/journeys/feed-actions.pw.ts` › `two taps on a clip like it and never take a like back, one tap opens the game, and a held finger opens the taste card`
 - Like, Save, and Repost save once and go back when they fail: `tests/journeys/feed-actions.pw.ts` › `a player likes, saves, and reposts a clip, a failed save goes back, and a double tap saves once`
 - A tap made offline goes through when the connection is back: `tests/journeys/feed-actions.pw.ts` › `a like made with no connection waits and is saved once when the connection returns`
 - More or less like this, and Report this game: `tests/journeys/feed-actions.pw.ts` › `the taste card keeps more and less of a game and its maker and reports the game`

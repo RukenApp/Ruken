@@ -5,6 +5,7 @@ export const words = {
   kinds: {
     playtest: { title: "Playtests", line: "When you get into one" },
     wishlist: { title: "Your wishlist", line: "When a game on it comes out" },
+    follow: { title: "Makers you follow", line: "When one puts up a new game" },
   },
   failed: "That didn't save. Check your Wi‑Fi or data, then try again.",
   count: (on: number) => (on === 0 ? "Off" : on + " on"),
@@ -13,6 +14,7 @@ export const words = {
     subject: "News about your games on Ruken",
     playtest: (game: string) => `You're in the ${game} playtest`,
     wishlist: (game: string) => `${game} from your wishlist is out`,
+    follow: (game: string) => `New from a maker you follow: ${game}`,
     hello: "Here's what's new.",
     change: "To pick what we email you:",
     /** The email's buttons and small print. */

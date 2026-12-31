@@ -5,7 +5,7 @@ import { membershipOf } from "../../../features/membership/membership.ts";
 import { gate } from "../../../features/creators/creators.ts";
 import { fansOpen, lastPayOf, moneyOn } from "../../../features/money/money.ts";
 import { pickProfileWords } from "../../../lib/words/profiles/index.ts";
-import { playerEmailsOpen, playerNoticesOf } from "../../../features/notices/notices.ts";
+import { followEmailsOpen, playerEmailsOpen, playerNoticesOf } from "../../../features/notices/notices.ts";
 import { choicesOf, noticeTextsOpen } from "../../../features/texts/texts.ts";
 import { preferences } from "../../../features/you/you.ts";
 import type { PageServerLoad } from "./$types";
@@ -25,7 +25,8 @@ export const load: PageServerLoad = async ({ locals, params, parent, request, se
     if (!playerEmailsOpen(root)) error(404);
     if (viewer.ageBand !== "adult") redirect(303, "/settings");
   }
-  const emails = section === "emails" ? await playerNoticesOf(viewer.userId) : null;
+  const emails =
+    section === "emails" ? await playerNoticesOf(viewer.userId, { follows: followEmailsOpen(root) }) : null;
   // Someone with no email has nothing to pick.
   if (section === "emails" && !emails) redirect(303, "/settings");
   const service = accountsOf(root);

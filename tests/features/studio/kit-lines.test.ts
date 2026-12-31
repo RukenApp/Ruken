@@ -42,7 +42,11 @@ it("says to Ruken what the page says it does, with a code the server takes", () 
         heard[type] = call;
       },
     };
-    new Function("window", "document", code)(window, { readyState: "complete" });
+    new Function("window", "document", "location", code)(
+      window,
+      { readyState: "complete" },
+      { hostname: "moss.play.test" },
+    );
     const answers = linesOf(codes).map(([call, line]) => [call, run(line, window)]);
     expect(answers.filter(([, answer]) => answer !== undefined)).toEqual([["owns", false]]);
     // What a game says before Ruken first answers is sent then.

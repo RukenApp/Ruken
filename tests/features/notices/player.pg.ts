@@ -42,8 +42,17 @@ const mailer = {
   },
 };
 const root = (production = false) =>
-  ({ mailer, opensAt: null, auth: { production, baseURL: origin, secret: "" }, play: { siteOrigin: origin }, stops: { key: new Uint8Array(32) } }) as never;
+  ({
+    mailer,
+    opensAt: null,
+    auth: { production, baseURL: origin, secret: "" },
+    play: { siteOrigin: origin },
+    stops: { key: new Uint8Array(32) },
+  }) as never;
 const run = () => sendPlayerNews(root(), clock);
+const noticesOf = (id: string) => playerNoticesOf(id, { follows: true });
+const follow = (makerId: string, followerId: string, followedAt = ago(9000)) =>
+  db().makerFollow.create({ data: { makerId, followerId, followedAt } });
 const subjects = (who: { email: string }) => sent.filter(({ to }) => to === who.email).map(({ subject }) => subject);
 
 beforeAll(async () => {
@@ -128,11 +137,13 @@ function press(
   } as never);
 }
 
-it("starts with both on, saves each switch, and says nothing to someone with no proved address", () =>
+it("starts with every kind on, saves each switch, and says nothing to someone with no proved address", () =>
   inside(async () => {
     const who = await person(),
       email = who.email.slice(0, 2) + "•••@example.com";
-    expect(await playerNoticesOf(who.id)).toEqual({ on: { playtest: true, wishlist: true }, email });
+    expect(await noticesOf(who.id)).toEqual({ on: { playtest: true, wishlist: true, follow: true }, email });
+    // A kind that is still shut isn't offered.
+    expect((await playerNoticesOf(who.id, { follows: false }))?.on).toEqual({ playtest: true, wishlist: true });
     const id = crypto.randomUUID();
     for (let i = 0; i < 2; i++) {
       const answer = await press(who, { kind: "wishlist", on: false }, { id });
@@ -142,8 +153,8 @@ it("starts with both on, saves each switch, and says nothing to someone with no 
         "private, no-store",
       ]);
     }
-    expect((await playerNoticesOf(who.id))?.on).toEqual({ playtest: true, wishlist: false });
-    expect(await playerNoticesOf((await person({ emailVerified: false })).id)).toBeNull();
+    expect((await noticesOf(who.id))?.on).toEqual({ playtest: true, wishlist: false, follow: true });
+    expect(await noticesOf((await person({ emailVerified: false })).id)).toBeNull();
     expect([
       (await press(null, { kind: "wishlist", on: true })).status,
       (await press(who, { kind: "wishlist", on: true }, { from: "https://evil.example" })).status,
@@ -187,6 +198,48 @@ it("tells someone once that a wishlist game is out, when it leaves Ruken and com
       expect(await run()).toBe(days === 30 ? 1 : 0);
     }
     expect([subjects(mia).length, subjects(late).length]).toEqual([1, 1]);
+  }));
+
+it("tells someone once that a maker they follow put up a new game, and not twice when it is on their wishlist too", () =>
+  inside(async () => {
+    const [mia, both, off, late, blocked, muted] = await Promise.all(Array.from({ length: 6 }, () => person())),
+      moss = await game("Moss Runner", { releasedAt: ago(20) });
+    for (const who of [mia, both, off, blocked, muted]) await follow(moss.makerUserId, who!.id);
+    await wish(moss.id, both!.id);
+    await db().playerNotices.create({ data: { userId: off!.id, follow: false } });
+    // They followed after it came out.
+    await follow(moss.makerUserId, late!.id, ago(5));
+    for (const [who, kind] of [
+      [blocked, "block"],
+      [muted, "mute"],
+    ] as const)
+      await db().personLimit.create({
+        data: { userId: who!.id, otherId: moss.makerUserId, kind, madeAt: ago(8000) },
+      });
+    expect(await run()).toBe(2);
+    expect([mia, both, off, late, blocked, muted].map(who => subjects(who!))).toEqual([
+      ["New from a maker you follow: Moss Runner"],
+      ["Moss Runner from your wishlist is out"],
+      [],
+      [],
+      [],
+      [],
+    ]);
+    expect(sent[0]!.look!.button!.href).toBe(`${origin}/g/${moss.slug}`);
+    // It leaves Ruken and comes back with a new day, so it's no new game.
+    clock.advance(30 * 24 * HOUR);
+    await db().game.update({ where: { id: moss.id }, data: { releasedAt: ago(20) } });
+    expect(await run()).toBe(0);
+  }));
+
+it("tells nobody on ruken.io about a followed maker until that is open, and then only of games from that day on", () =>
+  inside(async () => {
+    const mia = await person(),
+      moss = await game("Moss Runner", { releasedAt: ago(20) });
+    await follow(moss.makerUserId, mia.id);
+    expect(await sendPlayerNews(root(true), clock, "2026-12-01", null)).toBe(0);
+    expect(await sendPlayerNews(root(true), clock, "2026-12-01", "2026-12-11")).toBe(0);
+    expect(await sendPlayerNews(root(true), clock, "2026-12-01", "2026-12-10")).toBe(1);
   }));
 
 it("loses no news when Ruken's own sender is refused, and skips an address that is", () =>
@@ -278,7 +331,9 @@ it("claims news once, and not for someone who turned it off or changed address s
     const mia = await person();
     await letIn((await game("Floor Fifty")).id, mia.id);
     const read = async () =>
-      (await duePlayerNews(null, { opensAt: null, clock })).find(({ userId }) => userId === mia.id)!;
+      (await duePlayerNews(null, { opensAt: null, follows: { since: null }, clock })).find(
+        ({ userId }) => userId === mia.id,
+      )!;
     const before = await read();
     await press(mia, { kind: "wishlist", on: false });
     expect(await claimPlayerNews(before, clock)).toBe(false);

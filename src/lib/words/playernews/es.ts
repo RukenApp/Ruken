@@ -7,6 +7,7 @@ export const words = {
   kinds: {
     playtest: { title: "Pruebas", line: "Cuando entras en una" },
     wishlist: { title: "Tu lista de deseos", line: "Cuando sale un juego de ella" },
+    follow: { title: "Autores que sigues", line: "Cuando uno publica un juego nuevo" },
   },
   failed: "No se guardó. Revisa tu Wi‑Fi o tus datos e inténtalo de nuevo.",
   count: (on: number) => (on === 0 ? "Desactivados" : on === 1 ? "1 activado" : `${on} activados`),
@@ -14,6 +15,7 @@ export const words = {
     subject: "Noticias de tus juegos en Ruken",
     playtest: (game: string) => `Ya puedes probar ${game} como tester`,
     wishlist: (game: string) => `${game}, de tu lista de deseos, ya se puede jugar`,
+    follow: (game: string) => `Nuevo de un autor que sigues: ${game}`,
     hello: "Esto es lo nuevo.",
     change: "Para elegir qué te enviamos por correo:",
     open: (game: string) => `Abrir ${game}`,

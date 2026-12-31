@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { layoutProblems, viewportProblems } from "../support/layout.ts";
 import { openApp, pageRoot, presetConsent, tabKey } from "../support/phone.ts";
 import { PAD, plugInPad, pressPad } from "../support/pad.ts";
-import { waitForState } from "../support/wait.ts";
+import { lookAgain, waitForState } from "../support/wait.ts";
 
 const feed = (page: Page) => page.locator("[data-feed]");
 const current = (page: Page) => page.locator("[data-current=true]");
@@ -442,6 +442,8 @@ test("feed controls fit short portraits and landscape tablets with browser bars"
       const sideways = width > height && height <= 500;
       const upright = width <= height && width <= 600;
       const tablet = !desktop && !sideways && !upright;
+      // The menu moves to the page's other end when it moves to the screen's, so it can be on its way.
+      await lookAgain(async () => expect(await page.locator("nav.menu").boundingBox()).not.toBeNull());
       const nav = (await page.locator("nav.menu").boundingBox())!;
       const tabs = (await page.getByRole("tablist").boundingBox())!;
       const info = (await page.locator(".info").boundingBox())!;
@@ -596,4 +598,26 @@ test("Back restores the visible clip after swiping through a shared game feed", 
     )
     .toBeCloseTo(1);
   await expect(current(page)).toBeInViewport({ ratio: 0.99 });
+});
+
+test("the feed's first clip has its picture before any script comes, and no style sheet holds the page up", async ({
+  browser,
+}, info) => {
+  const { baseURL, viewport } = info.project.use;
+  const context = await browser.newContext({ baseURL: baseURL!, viewport: viewport!, javaScriptEnabled: false });
+  try {
+    const page = await context.newPage();
+    const sheets: string[] = [];
+    page.on("request", request => {
+      if (request.resourceType() === "stylesheet") sheets.push(request.url());
+    });
+    await page.goto("/feed");
+    const picture = page.locator("[data-current=true] picture img");
+    await expect(picture).toHaveAttribute("fetchpriority", "high");
+    await expect(picture).toHaveJSProperty("complete", true);
+    expect(await picture.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+    expect(sheets).toEqual([]);
+  } finally {
+    await context.close();
+  }
 });
