@@ -1,3 +1,4 @@
+import { placeOf } from "../../lib/server/rate-limit.ts";
 import { CODE_LIFETIME_MS, KEY_UNUSED_DAYS } from "../../lib/account-rules.ts";
 import { inAsked } from "../../lib/words/asked.ts";
 import { pickComputersWords } from "../../lib/words/computers/index.ts";
@@ -177,7 +178,7 @@ export async function startSignIn(
   input: { name: string; startedFrom: Place; clientAddress: string },
 ): Promise<StartResult> {
   const { prisma, clock, limiter } = deps;
-  if (!(await limiter.hit(`api:computer-start:${input.clientAddress}`, START_PER_ADDRESS)).allowed) {
+  if (!(await limiter.hit(`api:computer-start:${placeOf(input.clientAddress)}`, START_PER_ADDRESS)).allowed) {
     return { ok: false, status: 429, problem: WORDS.tooManyStarts };
   }
   const now = clock.epochMs();
@@ -227,7 +228,7 @@ export type LookResult =
  */
 export async function lookAtSignIn(deps: ComputerDeps, typed: string, clientAddress: string): Promise<LookResult> {
   const { prisma, clock, limiter } = deps;
-  const wrongKey = `api:computer-wrong-code:${clientAddress}`;
+  const wrongKey = `api:computer-wrong-code:${placeOf(clientAddress)}`;
   if ((await limiter.count(wrongKey, WRONG_CODES_PER_ADDRESS)) >= WRONG_CODES_PER_ADDRESS.max) {
     return { found: false, reason: "too_many_wrong" };
   }

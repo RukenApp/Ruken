@@ -63,6 +63,7 @@ export const words = {
     passed: "You're all set.",
     failed: "We couldn't confirm you're 18 or over.",
     unavailable: "The age check didn't load.",
+    many: "That's all the age checks for today. Try again tomorrow.",
   },
   feed: {
     feeds: "Feeds",
@@ -212,6 +213,8 @@ export const words = {
     sent: "We sent what went wrong, so you don't have to type anything.",
   },
   common: {
+    /** After a release's time of day, for makers and players alike. */
+    central: "Central Time",
     back: "Back",
     close: "Close",
     done: "Done",

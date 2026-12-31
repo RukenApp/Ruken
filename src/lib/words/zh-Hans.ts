@@ -60,6 +60,7 @@ export const words = {
     passed: "验证通过。",
     failed: "我们无法确认你已年满18岁。",
     unavailable: "年龄验证没有加载出来。",
+    many: "今天的年龄验证次数已用完。请明天再试。",
   },
   feed: {
     feeds: "推荐分类",
@@ -201,6 +202,7 @@ export const words = {
     sent: "我们已经发送了出错信息，你不用输入任何内容。",
   },
   common: {
+    central: "美国中部时间",
     back: "返回",
     close: "关闭",
     done: "完成",

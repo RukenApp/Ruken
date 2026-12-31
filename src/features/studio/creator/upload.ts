@@ -1,6 +1,7 @@
 import type { ClipGame } from "../../creators/creators.browser.ts";
 import type { CreatorsWords } from "../../../lib/words/creators/index.ts";
 import { together } from "../../../lib/words/together.ts";
+import { timedFetch } from "../../../lib/machines/budget.ts";
 
 export interface Start {
   games: ClipGame[];
@@ -28,7 +29,7 @@ export const endpoint = "/api/creators/posts";
 export class Refused extends Error {}
 
 export async function write(post: string | null, data: object, signal: AbortSignal): Promise<string> {
-  const response = await fetch(post ? endpoint + "/" + post : endpoint, {
+  const response = await timedFetch(post ? endpoint + "/" + post : endpoint, {
     method: post ? "PUT" : "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(data),

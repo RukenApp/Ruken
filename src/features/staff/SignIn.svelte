@@ -25,6 +25,7 @@
   import StaffPage from "./StaffPage.svelte";
   import { visit } from "./views.ts";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
+  import { timedFetch } from "../../lib/machines/budget.ts";
 
   let {
     door,
@@ -136,7 +137,7 @@
     if (busy) return;
     busy = true;
     problem = undefined;
-    const response = await fetch("/sign-out", { method: "POST" }).catch(() => null);
+    const response = await timedFetch("/sign-out", { method: "POST" }).catch(() => null);
     if (response?.ok) return location.reload();
     await failed(response ? "failed" : "noconn");
   }

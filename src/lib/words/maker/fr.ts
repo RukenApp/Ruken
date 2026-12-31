@@ -588,7 +588,6 @@ export const words = {
     whatsIn: (name: string) => `Que contient ${name} ?`,
     when: "Quand pourra-t-on y jouer ?",
     now: "Tout de suite",
-    central: "heure centrale",
     noName: "Il faut un nom pour ton jeu.",
     longName: "Le nom d'un jeu peut avoir 60 caractères au plus.",
     shortName: "Choisis un nom avec au moins trois lettres ou chiffres.",

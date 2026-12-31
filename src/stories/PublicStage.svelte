@@ -23,7 +23,15 @@
     children?: Snippet;
   } = $props();
   const noop = () => {};
-  setContext<FrameContext>(FRAME, { now: "on", back: noop, retry: noop, language: noop, capture: noop });
+  setContext<FrameContext>(FRAME, {
+    now: "on",
+    back: noop,
+    retry: noop,
+    language: noop,
+    onTheWay: noop,
+    lost: noop,
+    capture: noop,
+  });
 
   const { lines, more } = publicMenu(pickPublicWords());
   const [help, ruken, print] = more;

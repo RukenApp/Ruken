@@ -552,7 +552,6 @@ export const words = {
     whatsIn: (name: string) => `「${name}」にはどんな表現がありますか？`,
     when: "いつから遊べるようにしますか？",
     now: "すぐに公開",
-    central: "米国中部時間",
     noName: "ゲームには名前が必要です。",
     longName: "ゲームの名前は60文字までです。",
     shortName: "文字か数字が3つ以上入った名前にしてください。",

@@ -39,6 +39,9 @@ export function nameProblem(name: string) {
   if ((name.match(/[\p{L}\p{N}]/gu)?.length ?? 0) < 3) return w.shortName;
 }
 
+/** The same thing asked for twice within this time was meant once. */
+export const AGAIN_MS = 10 * 60_000;
+
 export function slugOf(name: string) {
   const slug = name
     .normalize("NFKD")

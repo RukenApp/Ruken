@@ -64,6 +64,7 @@ export const words = {
     passed: "확인됐어요.",
     failed: "18세 이상인지 확인하지 못했어요.",
     unavailable: "나이 확인 화면을 불러오지 못했어요.",
+    many: "오늘 할 수 있는 나이 확인을 모두 썼어요. 내일 다시 시도해 주세요.",
   },
   feed: {
     feeds: "피드",
@@ -212,6 +213,7 @@ export const words = {
     sent: "무엇이 잘못됐는지 함께 보냈으니 아무것도 적지 않아도 돼요.",
   },
   common: {
+    central: "미국 중부 시간",
     back: "뒤로",
     close: "닫기",
     done: "완료",

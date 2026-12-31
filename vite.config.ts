@@ -63,6 +63,9 @@ export default defineConfig({
     client: {
       build: {
         rolldownOptions: {
+          // A feature's own files do nothing by being read. So a page that takes one thing from a feature's front door leaves the
+          // rest of it behind, with the words its rules answer in.
+          treeshake: { moduleSideEffects: [{ test: /\/src\/features\/[^?]*\.ts$/, sideEffects: false }] },
           output: {
             codeSplitting: {
               groups: [

@@ -563,6 +563,20 @@ it(
   30_000,
 );
 
+it("spends no more of the day's emails when two runs meet than the people they told", () =>
+  inside(async () => {
+    const player = await person();
+    const ask = async (most: number) => {
+      for (let i = 0; i < most; i++)
+        await question((await game((await person()).id, "Moss Runner")).id, player.id, ago(5));
+    };
+    await ask(25);
+    const [one, other] = await Promise.all([run(), run()]);
+    expect(one! + other!).toBe(25);
+    await ask(15);
+    expect(await run()).toBe(15);
+  }));
+
 it("answers a computer's key about the person themselves, and saves nothing it can't use", () =>
   inside(async () => {
     const mia = await person(),

@@ -11,7 +11,7 @@
     type Gate,
     type GamePage,
   } from "../features/games/games.browser.ts";
-  import { PlaytestNotes } from "../features/playtest/playtest.browser.ts";
+  import { loadPlaytestNotes } from "../features/playtest/playtest.browser.ts";
   import { loadPostReport } from "../features/actions/actions.browser.ts";
   import Button from "../lib/ui/Button.svelte";
   import { pickGamePageWords } from "../lib/words/gamepage/index.ts";
@@ -24,6 +24,7 @@
   import shot from "../../tests/support/sample-game/0.jpg";
 
   const { Story } = defineMeta({ title: "Games/Game page" });
+  const PlaytestNotes = await loadPlaytestNotes();
   const game: GamePage = {
     state: "ready",
     name: "Orbit Hop",
@@ -174,6 +175,7 @@
 <Story asChild name="GrownUpGate passed">{@render gate("passed")}</Story>
 <Story asChild name="GrownUpGate failed">{@render gate("failed")}</Story>
 <Story asChild name="GrownUpGate didn't load">{@render gate("unavailable")}</Story>
+<Story asChild name="GrownUpGate used up today">{@render gate("many")}</Story>
 
 <Story asChild name="GamePageScreen custom"><GamePageScreen game={custom} onback={() => {}} /></Story>
 {#snippet edit(initial: EditorState, rejected = false)}

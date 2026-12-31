@@ -3,7 +3,7 @@ import { createHmac } from "node:crypto";
 import { CALENDAR_ZONE, type Clock, systemClock } from "../../../lib/clock.ts";
 import { prisma } from "../../../lib/server/db.ts";
 import type { Prisma } from "../../../lib/server/generated/prisma/client.ts";
-import { createRateLimiter } from "../../../lib/server/rate-limit.ts";
+import { createRateLimiter, placeOf } from "../../../lib/server/rate-limit.ts";
 import { ladderFolderOf } from "../ladders.ts";
 import { clip, folder } from "./rows.ts";
 
@@ -90,7 +90,9 @@ export function clipCountLimit(
   secret: string,
   clock: Clock = systemClock,
 ) {
-  const key = userId ? "user:" + userId : "address:" + createHmac("sha256", secret).update(address()).digest("hex");
+  const key = userId
+    ? "user:" + userId
+    : "address:" + createHmac("sha256", secret).update(placeOf(address())).digest("hex");
   return createRateLimiter(prisma(), clock).hit("api:clip-counts:" + key, { max: 60, windowMs: 60_000 });
 }
 /** Only a clip that is a live game's now has a count, and never by its own maker, or anyone on its studio's team. Rows are taken in one order, so two feeds never wait for each other. */

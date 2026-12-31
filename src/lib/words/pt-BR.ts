@@ -69,6 +69,7 @@ export const words = {
     passed: "Tudo certo.",
     failed: "Não conseguimos confirmar que você tem 18 anos ou mais.",
     unavailable: "A verificação de idade não carregou.",
+    many: "Você já usou todas as verificações de idade de hoje. Tente de novo amanhã.",
   },
   feed: {
     feeds: "Feeds",
@@ -220,6 +221,7 @@ export const words = {
     sent: "Enviamos o que deu errado, então você não precisa digitar nada.",
   },
   common: {
+    central: "horário central dos EUA",
     back: "Voltar",
     close: "Fechar",
     done: "Pronto",

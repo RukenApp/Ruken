@@ -12,6 +12,13 @@ Before any risky change, write down a known-good version ID from `npx wrangler v
 gh workflow run deploy.yml -f rollback="${GOOD_VERSION:?}"
 ```
 
+**The next merge undoes a rollback**, because it deploys the newest `main`. So first pause deploys, and take the pause away once `main` is good again:
+
+```sh
+gh variable set DEPLOYS_PAUSED --body true --repo RukenApp/Ruken
+gh variable delete DEPLOYS_PAUSED --repo RukenApp/Ruken
+```
+
 `deploy.yml`'s `rollback` job runs `wrangler rollback <version id> --name ruken`, waits until that version is at 100% in `wrangler deployments status`, then calls `/health` on the workers.dev address until it says ok, inside one wait budget. The job fails, and says so, if either never happens.
 
 Which version: each deploy's log prints `Current Version ID: …`, and the versions Cloudflare still keeps are listed by:
@@ -38,6 +45,13 @@ An older version ignores what newer tables say, and the tables stay. **Fix forwa
 
 | Back past | What the older version does |
 |---|---|
+| The box about a game being yours (`game_is_mine`) | Asks nobody, and lets a game be sent without it. What makers said before stays. A game sent meanwhile has no such record, and isn't asked again unless it is sent back |
+| Emails about new games from makers people follow (`follow_emails`) | Sends none, and its unsubscribe links open nothing. What people picked stays |
+| Agreeing to the Terms (`terms_agreed`) | Keeps no record of who agreed, so whoever joins meanwhile is asked once the newer version is back. It deletes an account and leaves which Terms it agreed to, and when |
+| The urgent reasons to report (`urgent_report_reasons`) | Doesn't know the three new reasons, so a staff page that reads a report or a taken-down page with one can fail. Count them first: `SELECT count(*) FROM "GameReport" WHERE reason IN ('child_harm', 'private_picture', 'danger')`, and the same for `PageReport` and `PageTakedown`. If any isn't 0, fix forward. Postgres can't take a value out of a list, so there is no file for this |
+| Letters from /contact (`contact_letters`) | Has no such page, shows staff none and reminds nobody of the days left. The letters stay, so answer what is due before the days run out |
+| The private beta (#390, live since December 30, 2026, 17:55 UTC) | Has invites switched off, so **anyone can join**. A version's settings go back with it, `INVITE_ONLY` too. Fix forward, or turn off joining in Set up first if that version knows the switch |
+| Emails about playtests and wishlists (`player_notices`) | Sends none of them, and ignores what people picked. Once the newer version is back, news from the last two days still goes |
 | Versions players pick from (`slice4b_editions`) | Shows and plays only the one for everyone, and nobody can answer a version that waits. It doesn't know which files are a version's, so for a game that isn't out yet it can take a version's as the game's newest and send those for a check, grown-ups ones too. **Before going back**, count them: `SELECT count(*) FROM "GamePull" p JOIN "Game" g ON g.id = p."gameId" WHERE p."editionId" IS NOT NULL AND g.state <> 'live'`. If it isn't 0, fix forward, or let in no game until the newer version is back. The rollback file for the table refuses while there is a version |
 | Names, links, pictures, messages, and clips and pictures in games and their stores (`t3/ai-looks-h7` to `-h18`) | Our AI looks at posts only. The older version shows no card in Held for a name, a line, a link, a picture, a message, or **someone who may need help**, so work through Held first. A new name leaves its old card open, and once the newer version is back, `Put it back` on that card would bring the old name over the new one. What is hidden stays hidden. Possible harm to a child in any of these waits, and nobody hears, until the newer version is back. It can't show a case about a clip, a game's picture or something its owner took away, and calls a name, a line, a link or a message in a case "deleted". It empties a thrown-away game's folder, a locked file in it too. A picture that was taken off during a look is never deleted by it. An extra whose picture is locked stays in the store with none, and its maker can put another in. **Before going back**, [do these three things](#before-going-back-past-the-other-looks) |
 | Money set aside for the AI (`ai_looks`) | Counts what an AI call cost only after it, so calls at once can pass the month's limit by a few. With no AI service switched on, nothing costs anything. It leaves the new tables alone, so an account it deletes keeps its rows in them, and `AiFlag` can hold a name or a line that was hidden. Once the newer version is back, [clear them](#accounts-deleted-while-an-older-version-ran). **Before going back**, [let the hourly job finish](#before-going-back-past-ai_looks) |

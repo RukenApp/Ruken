@@ -32,3 +32,9 @@ test("/health says failed with 503 within the budget when the database never ans
   // The budget, and a little for the Worker to send its answer; never the database's own silence.
   expect(took).toBeLessThan(WAIT_BUDGET_MS * 1.5);
 });
+
+test("/health?only=site says ok without the database, so asking it often costs nothing", async ({ request }) => {
+  const answer = await request.get("http://localhost:4174/health?only=site");
+  expect(answer.status()).toBe(200);
+  expect(await answer.json()).toEqual({ ok: true });
+});

@@ -316,6 +316,8 @@ model RateLimit {
   key         String @unique
   count       Int
   lastRequest BigInt
+
+  @@index([lastRequest])
 }
 
 /// Failed password sign-ins per phone number or email address (`hashNumber` takes either). Ten failures inside an hour pause

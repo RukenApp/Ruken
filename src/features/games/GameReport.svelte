@@ -116,7 +116,7 @@
       {#if phase === "loading"}<Spinner />{:else}
         <p role="status">{phase === "unavailable" ? r.failed : r[phase]}</p>
         {#if phase === "signedOut"}<Button onclick={onsignin}>{words.common.signIn}</Button>
-          <a href={resolve("/(public)/contact")}>{words.report.write}</a>
+          <a class="write" href={resolve("/(public)/contact")}>{words.report.write}</a>
         {:else if phase === "unavailable" || phase === "kept"}
           <Button onclick={() => request(phase === "kept" ? "DELETE" : "GET")}>{words.common.tryAgain}</Button>
         {/if}
@@ -126,6 +126,12 @@
 </div>
 
 <style>
+  .write {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: var(--target);
+  }
   :global([data-themed="true"]) [data-game-report] {
     --felt: var(--pg-bg);
     --felt-raised: var(--pg-card);

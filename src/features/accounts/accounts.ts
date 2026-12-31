@@ -194,7 +194,8 @@ export function accountsOf(root: Root, db = database(), clock = systemClock, req
     country = "",
     invite = "",
   ) {
-    if (!(await limiter.hit(`api:signup:${address}`, { max: 10, windowMs: 900_000 })).allowed) return "many" as const;
+    if (!(await limiter.hit(`api:signup:${placeOf(address)}`, { max: 10, windowMs: 900_000 })).allowed)
+      return "many" as const;
     const kept = await takePending(pending, { number, browser });
     // One begun just before Ruken became 18+ starts over, and is told how old they need to be.
     if (kept && root.adultsOnly && !isAdultOn(kept.adultOn, clock)) return "old" as const;
@@ -359,7 +360,10 @@ export function accountsOf(root: Root, db = database(), clock = systemClock, req
             (!production && !isMadeUpNumber(phone)))
       )
         return 400;
-      if (!(await limiter.hit(`api:waitlist:${hashNumber(address, secret)}`, { max: 10, windowMs: 3600000 })).allowed)
+      if (
+        !(await limiter.hit(`api:waitlist:${hashNumber(placeOf(address), secret)}`, { max: 10, windowMs: 3600000 }))
+          .allowed
+      )
         return 429;
       await rows.waitlist(country, typed ?? phone);
       return 200;
@@ -373,14 +377,22 @@ export function accountsOf(root: Root, db = database(), clock = systemClock, req
         teenPersonal: () => teenPersonal,
         limits: () => readParentAskLimits(root.parentAsks.limits, console.warn),
       }),
+    /** Null for someone who began too many today: each one costs us money. */
     async startAgeCheck(userId: string, returnUrl: string) {
+      const begun = `api:age-check:${userId}`,
+        daily = { max: 5, windowMs: 86_400_000 };
+      // One that couldn't begin costs nothing and isn't counted for the day. The tries are, so that many at once don't all get by.
+      if ((await limiter.count(begun, daily)) >= daily.max) return null;
+      if (!(await limiter.hit(`api:age-check-try:${userId}`, { max: 10, windowMs: 600_000 })).allowed)
+        throw new Error("Too many age checks at once");
       const session = await verifier.startSession({ userId, returnUrl });
+      await limiter.hit(begun, daily);
       await rows.recordAttempt(userId, production ? "didit" : "fake", session.sessionId);
       return session;
     },
     async webhook(request: Request) {
       const result = await verifier.parseWebhook(request);
-      return result.ok && rows.complete(result);
+      return result.ok ? rows.complete(result) : "heard" in result && !!result.heard;
     },
     fakeResult: (result: Parameters<typeof rows.complete>[0], userId: string) =>
       !production && rows.complete(result, userId),
