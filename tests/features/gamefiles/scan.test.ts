@@ -93,3 +93,27 @@ it("lets the kit's own address through, and no other address like it", () => {
   ])
     expect(flags(text), text).toEqual(["unlisted_host", "offline_mismatch"]);
 });
+
+it("reads pictures and app files that hold code, and says when code came packed", () => {
+  const flags = (path: string, text: string) =>
+    scanFiles([file(path, text)], { playsOffline: false, connectHosts: [] }).flags;
+  for (const path of ["a.svg", "site.webmanifest"])
+    expect(flags(path, '"https://bad.example/x"')).toEqual(["unlisted_host"]);
+  for (const path of ["main.js.br", "Build/game.framework.js.gz", "index.html.gz"])
+    expect(flags(path, "x"), path).toEqual(["scan_incomplete"]);
+  for (const path of ["game.wasm.br", "game.data.gz"]) expect(flags(path, "x"), path).toEqual([]);
+});
+
+it("finds an address that leaves out https:, and takes a note for a note", () => {
+  const hosts = (text: string) =>
+    scanFiles([file("a.js", text)], { playsOffline: false, connectHosts: [] }).outsideHosts;
+  for (const text of [
+    'fetch("//bad.example/x")',
+    "'//bad.example'",
+    "url(//bad.example/a.png)",
+    "`//bad.example:8443/`",
+  ])
+    expect(hosts(text).join(), text).toStartWith("bad.example");
+  for (const text of ["a(); // see readme.md", "//bad.example", '"//comment"', 'x = "//" + y', "/*//a.b*/"])
+    expect(hosts(text), text).toEqual([]);
+});

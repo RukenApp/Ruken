@@ -1,4 +1,5 @@
 import { prisma } from "../../lib/server/db.ts";
+import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { systemClock } from "../../lib/clock.ts";
 import { roleFor, stopSends } from "../accounts/accounts.ts";
 import { inAsked } from "../../lib/words/asked.ts";
@@ -51,6 +52,11 @@ export function gameFilesRepository(db = prisma(), stillOpen?: StillOpen): GameF
       });
       return row?.connection.installationId ?? null;
     },
+    mayCopy: async makerUserId =>
+      (await createRateLimiter(db, systemClock).hit("api:copies:" + makerUserId, { max: 60, windowMs: 60 * 60_000 }))
+        .allowed,
+    gamesOf: async makerUserId =>
+      (await db.game.findMany({ where: { makerUserId }, select: { publicId: true } })).map(({ publicId }) => publicId),
     files: pullId =>
       db.gameFile.findMany({
         where: { pullId },
@@ -146,6 +152,24 @@ export function gameFilesRepository(db = prisma(), stillOpen?: StillOpen): GameF
       });
     },
   };
+}
+
+/**
+ * Every copy of a game's files that has a row, and the ones that are of no use since `before`: never sent and never looked at, no
+ * game's or version's newest, and with no address that still works at `now`.
+ */
+export async function copiesKept(now: Date, before: Date) {
+  const rows = await prisma().$queryRaw<{ id: string; old: boolean }[]>`
+    SELECT p.id, (p."pulledAt" < ${before}
+      AND NOT EXISTS (SELECT 1 FROM "Game" g WHERE g."livePullId" = p.id OR g."pendingPullId" = p.id)
+      AND NOT EXISTS (SELECT 1 FROM "GameEdition" e WHERE e."livePullId" = p.id OR e."newPullId" = p.id)
+      AND NOT EXISTS (SELECT 1 FROM "GameVersion" v WHERE v."pullId" = p.id)
+      AND NOT EXISTS (SELECT 1 FROM "GameReview" r WHERE r."pullId" = p.id)
+      AND NOT EXISTS (SELECT 1 FROM "PlayPass" a WHERE a."pullId" = p.id AND a."expiresAt" > ${now})
+      AND EXISTS (SELECT 1 FROM "GamePull" n WHERE n."gameId" = p."gameId" AND n."editionId" IS NOT DISTINCT FROM p."editionId"
+        AND (n."pulledAt", n.id) > (p."pulledAt", p.id))) AS old
+    FROM "GamePull" p`;
+  return { all: new Set(rows.map(({ id }) => id)), old: new Set(rows.filter(({ old }) => old).map(({ id }) => id)) };
 }
 
 /** Whether a maker's new files on GitHub are sent by themselves, and who turned that on. */

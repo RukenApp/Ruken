@@ -66,6 +66,10 @@ export interface GameFilesRepository {
   remember(userId: string, connections: Connection[]): Promise<void>;
   repositories(userId: string): Promise<Connection["repositories"]>;
   installation(userId: string, repo: string): Promise<bigint | null>;
+  /** Whether this maker may make another copy of a game's files now. */
+  mayCopy(makerUserId: string): Promise<boolean>;
+  /** The public ids of all this maker's games, which their files are kept under. */
+  gamesOf(makerUserId: string): Promise<string[]>;
   files(pullId: string): Promise<GameFile[]>;
   makerReport(
     userId: string,

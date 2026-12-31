@@ -436,6 +436,9 @@ export const words = {
     count: (count: string, limit: string) => `你的游戏有${count}个文件。Ruken最多接受${limit}个。`,
     size: (path: string, size: string, limit: string) => `${path}的大小是${size}。Ruken接受的单个文件最大为${limit}。`,
     total: (size: string, limit: string) => `你的游戏文件总共${size}。Ruken最多接受${limit}。`,
+    program: (path: string) => `${path}是电脑或手机上的程序。Ruken上的游戏在浏览器里运行，用不到它。请删掉后重试。`,
+    room: (limit: string) =>
+      `你的游戏已用完你在Ruken上的全部空间（${limit}）。请删除不需要的游戏，或在“帮助”中向我们申请更多空间。`,
     slash: (path: string) =>
       `index.html请求的是${path}，开头有一个斜杠。请去掉斜杠，改成${path.slice(1)}。在Ruken上，你的游戏放在它自己的文件夹里。`,
   },
@@ -649,6 +652,7 @@ export const words = {
     changed: "你查看之后它又有了更改。请重新查看。",
     locked: "现在不能更改这一项。",
     unfinished: "请先回答所有问题。",
+    tooMany: (n: number) => `你有${n}款游戏，目前最多就是这么多。请先删除一款不需要的。`,
     noPull: "请先添加游戏文件。",
     refusedPull: "你的游戏文件需要先修改。",
     noClip: "请至少添加一个片段。",

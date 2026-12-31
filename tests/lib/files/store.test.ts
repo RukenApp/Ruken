@@ -65,6 +65,23 @@ describe("the memory file store", () => {
         expect(await store.get("a")).toBeNull();
       });
 
+      it("names the folders right under a prefix, and measures what is under one", async () => {
+        const store = make(),
+          before = Date.now();
+        await store.put("files/a/x", bytesOf(1));
+        await store.put("files/a/y/z", bytesOf(2, 3));
+        await store.put("files/ab/x", bytesOf(3));
+        await store.put("files/loose", bytesOf(3));
+
+        expect(await store.folders("files/")).toEqual(["files/a/", "files/ab/"]);
+        expect(await store.folders("files/a/")).toEqual(["files/a/y/"]);
+        expect(await store.folders("other/")).toEqual([]);
+        const { bytes, newest } = await store.measure("files/a/");
+        expect(bytes).toBe(3);
+        expect(newest! >= before - 1000 && newest! <= Date.now()).toBe(true);
+        expect(await store.measure("other/")).toEqual({ bytes: 0, newest: null });
+      });
+
       it("deletes every file under a prefix, and only those", async () => {
         const store = make();
         await store.put("files/a/x", bytesOf(1));
@@ -177,6 +194,27 @@ describe("r2FileStore", () => {
     expect(await store.head("here")).toEqual({ size: 7, etag: '"r2-tag"' });
     expect(await store.head("gone")).toBeNull();
     expect(await store.get("gone")).toBeNull();
+  });
+
+  it("measures and names folders over every page", async () => {
+    const asked: unknown[] = [];
+    const page = (n: number) => ({
+      objects: [{ key: "files/a/" + String(n), size: n, uploaded: new Date(n * 1000) }],
+      delimitedPrefixes: [`files/${String(n)}/`],
+    });
+    const store = r2FileStore({
+      list: async (options: { cursor?: string }) => {
+        asked.push(options);
+        return options.cursor ? { ...page(5), truncated: false } : { ...page(9), truncated: true, cursor: "next" };
+      },
+    } as unknown as R2Bucket);
+    expect(await store.measure("files/a/")).toEqual({ bytes: 14, newest: 9000 });
+    expect(await store.folders("files/")).toEqual(["files/9/", "files/5/"]);
+    expect(asked.slice(2)).toEqual([
+      { prefix: "files/", delimiter: "/" },
+      { prefix: "files/", delimiter: "/", cursor: "next" },
+    ]);
+    await expect(store.measure("files/a")).rejects.toThrow("must end in a slash");
   });
 
   it("asks for a range only when one is given, and hands on the body", async () => {

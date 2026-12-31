@@ -25,21 +25,31 @@ export function safePath(raw: string) {
   return normalized && [...normalized].length <= 300 ? normalized : null;
 }
 
+/** Whoever asked reads it in their language. What the game keeps is in English, and `refusalFor` says it to whoever reads it there. */
+export function refusal(say: (words: MakerWordsShape["gameFiles"], language: string) => string) {
+  const [problem, kept] = [asked(), "en"].map(language => say(pickMakerWords(language).gameFiles, language)) as [
+    string,
+    string,
+  ];
+  return { ok: false as const, problem, kept };
+}
+
+/**
+ * Programs for a computer or a phone. No browser runs one, so a game has no use for it, and nobody should be able to hand one round from Ruken.
+ * `.dll` and `.sh` are let in: .NET games load the first, and many projects on GitHub have the second.
+ */
+const PROGRAM = /\.(?:exe|msi|msix|scr|bat|cmd|ps1|vbs|lnk|jar|apk|aab|ipa|dmg|pkg|deb|rpm|appimage)$/i;
+
 export function checkGameFiles(files: readonly PulledFile[], indexHtml: string | null) {
-  // Whoever asked reads it in their language. What the game keeps is in English, and `refusalFor` says it to whoever reads it there.
-  const refuse = (say: (words: MakerWordsShape["gameFiles"], language: string) => string) => {
-    const [problem, kept] = [asked(), "en"].map(language => say(pickMakerWords(language).gameFiles, language)) as [
-      string,
-      string,
-    ];
-    return { ok: false as const, problem, kept };
-  };
+  const refuse = refusal;
   if (!files.length) return refuse(w => w.noFolder);
   if (indexHtml === null) return refuse(w => w.noIndex);
   const link = files.find(file => file.kind === "link");
   if (link) return refuse(w => w.link(link.path));
   const lfs = files.find(file => file.kind === "lfs");
   if (lfs) return refuse(w => w.lfs(lfs.path));
+  const program = files.find(file => PROGRAM.test(file.path));
+  if (program) return refuse(w => w.program(program.path));
   const names = new Set<string>();
   for (const file of files) {
     const name = safePath(file.path);
@@ -59,7 +69,19 @@ export function checkGameFiles(files: readonly PulledFile[], indexHtml: string |
   return { ok: true as const, fileCount: files.length, totalBytes };
 }
 
-const REFUSALS = ["noFolder", "noIndex", "link", "lfs", "name", "count", "size", "total", "slash"] as const;
+const REFUSALS = [
+  "noFolder",
+  "noIndex",
+  "link",
+  "lfs",
+  "name",
+  "count",
+  "size",
+  "total",
+  "slash",
+  "program",
+  "room",
+] as const;
 /** Letters no path has, to find where an English sentence says what. */
 const MARKS = ["\uE000", "\uE001", "\uE002"];
 
@@ -86,7 +108,7 @@ export function refusalFor(kept: string) {
     if (said)
       return theirWords(
         ...Object.values(said).map((one, n) =>
-          which === "count" || which === "total" || (which === "size" && n)
+          which === "count" || which === "total" || which === "room" || (which === "size" && n)
             ? one.replace(/^[\d,]+/, number => count(+number.replaceAll(",", "")))
             : start + one,
         ),

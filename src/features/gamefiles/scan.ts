@@ -12,6 +12,9 @@ function isKit(text: string, at: number) {
   return /["'\x60]/.test(before) ? after === before : /[\s>]/.test(after);
 }
 
+/** A whole address, or one that leaves out `https:` and stands right behind a quote or a bracket. A `//` anywhere else is most often a note. */
+const ADDRESS =
+  /(?:https?|wss?):\/\/[^\s/"'\x60<>?#(),;\\]+|["'\x60(]\/\/(?:[a-z0-9-]+\.)+[a-z]{2,}(?::\d+)?(?=[/"'\x60)?#])/gi;
 const FILE_LIMIT = 5_000_000;
 const TOTAL_LIMIT = 50_000_000;
 
@@ -38,7 +41,9 @@ export function fileScanner({ connectHosts, playsOffline }: Answers) {
   let worker = false;
   return {
     start(path: string, size: number) {
-      if (!/\.(?:html?|m?js|css|json)$/i.test(path)) return;
+      // Packed code runs like any other, and nobody read it.
+      if (/\.(?:html?|m?js|css|json|svg)\.(?:br|gz)$/i.test(path)) incomplete = true;
+      if (!/\.(?:html?|m?js|css|json|svg|webmanifest)$/i.test(path)) return;
       const limit = Math.min(remaining, FILE_LIMIT, size);
       remaining -= limit;
       if (limit < size || remaining === 0) incomplete = true;
@@ -56,9 +61,9 @@ export function fileScanner({ connectHosts, playsOffline }: Answers) {
         finish() {
           text += decoder.decode();
           worker ||= /\bserviceWorker\s*\??\.\s*register\s*\(/.test(text);
-          for (const { 0: address, index } of text.matchAll(/(?:https?|wss?):\/\/[^\s/"'\x60<>?#(),;\\]+/gi)) {
+          for (const { 0: address, index } of text.matchAll(ADDRESS)) {
             if (isKit(text, index)) continue;
-            const url = URL.parse(address);
+            const url = URL.parse(address.replace(/^["'\x60(]?\/\//, "https://"));
             if (!url || url.hostname === "localhost" || url.hostname === "www.w3.org") continue;
             hosts.add(url.host);
           }

@@ -14,7 +14,8 @@ import { editionFilesOf } from "./editions.ts";
 import { githubOf } from "./github.ts";
 import { pullGame } from "./pull.ts";
 import { gameFilesRepository } from "./repository.ts";
-import { uploadsOf } from "./uploads.ts";
+import { noRoomFor } from "./room.ts";
+import { partsOf, uploadsOf } from "./uploads.ts";
 import { copyFiles, landZip } from "./zip-game.ts";
 
 export function gameFilesOf(root: Pick<AppRoot, "auth" | "github" | "files">) {
@@ -29,7 +30,20 @@ export function gameFilesOf(root: Pick<AppRoot, "auth" | "github" | "files">) {
       if (!installation) throw new GameError(pickMakerWords(asked()).gameFiles.notVisible, 403, "files");
       return (await githubOf(root)).branchesOf(repo, installation);
     },
-    uploads: (game: Pick<MakerGame, "publicId">) => uploadsOf(root.files, game),
+    uploads(game: Pick<MakerGame, "publicId" | "makerUserId">) {
+      const uploads = uploadsOf(root.files, game);
+      return {
+        ...uploads,
+        /** What waits for their other games counts here too, or parts nobody unpacks would be room without an end. */
+        start: (input: Record<string, unknown>) =>
+          uploads.start(input, async size => {
+            const full = await noRoomFor(root.files, repository, game.makerUserId, size, publicId =>
+              publicId === game.publicId ? [] : [partsOf(publicId)],
+            );
+            if (full) throw new GameError(full.problem, 400, "files");
+          }),
+      };
+    },
     /**
      * Makes a .zip whose parts are all here the game's newest files, or those of a version beside it (`editionId`). The parts go, unless
      * it can be tried again as it is.

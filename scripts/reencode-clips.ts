@@ -175,6 +175,9 @@ function complete(store: Pick<FileStore, "head" | "get" | "put" | "delete" | "li
       }
       return keys.length;
     },
+    // Re-encoding never asks how much room files take.
+    folders: () => Promise.reject(new Error("Not here")),
+    measure: () => Promise.reject(new Error("Not here")),
   };
 }
 

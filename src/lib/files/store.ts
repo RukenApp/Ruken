@@ -40,4 +40,8 @@ export interface FileStore {
   hasAny(prefix: string): Promise<boolean>;
   /** Every key that starts with `prefix`, which must end in `/` as for `deleteAll`. Reads no bytes. */
   list(prefix: string): Promise<string[]>;
+  /** The folders right under `prefix`, each with `prefix` in front and a slash at its end. Reads no bytes. */
+  folders(prefix: string): Promise<string[]>;
+  /** What all files under `prefix` add up to, and when the newest was stored, or null when there is none. Reads no bytes. */
+  measure(prefix: string): Promise<{ bytes: number; newest: number | null }>;
 }
