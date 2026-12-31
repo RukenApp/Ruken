@@ -7,6 +7,7 @@
   import { FeedScreen, shareVia } from "../../../features/feed/feed.browser.ts";
   import { GamePageScreen, loadThemeEditor, loadUntilOut } from "../../../features/games/games.browser.ts";
   import { followGame, followMaker, mark, wishlist } from "../../../features/actions/actions.browser.ts";
+  import { forgetPress } from "../../../lib/sign-in-press.ts";
   import SignInAskCard from "../../../lib/ui/SignInAskCard.svelte";
   import Card from "../../../lib/ui/Card.svelte";
   import Button from "../../../lib/ui/Button.svelte";
@@ -123,24 +124,32 @@
     if (game.state !== "ready" || !game.released) return;
     const deadline = game.released.getTime() + (soon ? 0 : 7 * 86400000);
     if (deadline <= start.getTime() || (!soon && !data.actions?.wishlisted)) return;
+    const read = Date.now();
     let stop: (() => void) | undefined,
       left = false;
-    void loadUntilOut().then(
-      untilOut => {
-        if (left) return;
-        stop = untilOut({
-          deadline: new Date(deadline),
-          server: start,
-          tell: current => (now = current),
-          out: soon ? () => void invalidateAll() : undefined,
-        });
-      },
-      () => {}, // The day still shows. It only isn't counted.
-    );
+    async function count() {
+      const untilOut = await loadUntilOut().catch(() => undefined);
+      if (left || stop) return;
+      // Without a connection the day still shows. It is counted once there is one.
+      if (!untilOut) return window.addEventListener("online", count, { once: true });
+      stop = untilOut({
+        deadline: new Date(deadline),
+        server: start,
+        read,
+        tell: current => (now = current),
+        out: soon ? () => void invalidateAll() : undefined,
+      });
+    }
+    void count();
     return () => {
       left = true;
+      window.removeEventListener("online", count);
       stop?.();
     };
+  });
+  // Asked signed out, and once they were signed in there was nothing left to ask for.
+  $effect(() => {
+    if (data.game.state === "ready" && !data.parts.notes) forgetPress("playtest", "/g/" + page.params.slug);
   });
   let editor = $state<{ confirmLeave(): boolean }>();
   let preparing = $state<Promise<boolean>>();

@@ -52,6 +52,13 @@ for (const device of ["2027-01-01T17:00:00Z", "2027-01-01T20:00:00Z", "2026-12-3
     expect(outs()).toBe(1);
   });
 
+test("counts from when the page was read, however late the counting starts", () => {
+  setSystemTime(new Date("2027-01-01T17:00:40Z"));
+  const said: string[] = [];
+  untilOut({ deadline, server, read: server.getTime(), tell: now => said.push(now.toISOString().slice(11, 19)) })();
+  expect(said).toEqual(["17:00:40"]);
+});
+
 test("waits for a lost connection to come back before it reads the page again", async () => {
   let there = false;
   const { stop, outs } = start("2027-01-01T17:00:00Z", () => Promise.resolve(there));

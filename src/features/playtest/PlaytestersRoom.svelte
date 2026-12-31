@@ -133,6 +133,8 @@
       const first = room[list].find(person => !had.has(person.id));
       if (first) void giveLostFocus(() => rowOf(first.id));
     } catch {
+      // An answer given meanwhile brought them after all.
+      if (saves !== saved) return void (more = "ready");
       show = before;
       more = "moreFailed";
       void giveLostFocus(() => button(`[data-list="${list}"] .more`));

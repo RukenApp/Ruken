@@ -9,6 +9,8 @@ interface Wait {
   deadline: Date;
   /** What the server's clock said as this page was read. A device's own clock can be hours wrong, so only how far it has moved since is used. */
   server: Date;
+  /** What the device's clock said then. */
+  read?: number;
   /** Says the time now, at once and every minute. */
   tell: (now: Date) => void;
   /** Called once Ruken answers after the deadline. */
@@ -24,9 +26,8 @@ const reachable = (leaving: AbortSignal) =>
   );
 
 /** Counts to a game's day, minute by minute. Returns what stops it. */
-export function untilOut({ deadline, server, tell, out, reach = reachable }: Wait): () => void {
-  const read = Date.now(),
-    life = new AbortController();
+export function untilOut({ deadline, server, read = Date.now(), tell, out, reach = reachable }: Wait): () => void {
+  const life = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined,
     stopped = false,
     asking = false,
