@@ -956,9 +956,9 @@
   }
   @media (min-width: 68.75rem) and (min-height: 37.5rem) {
     .maker {
-      max-width: calc(var(--rail-width) + 2 * var(--space-5) + var(--target-big) * 16.4 + var(--edge));
+      max-width: calc(var(--rail-clear) + var(--target-big) * 16.4 + var(--edge));
       margin: 0;
-      padding: 0 var(--edge) var(--space-7) calc(var(--rail-width) + 2 * var(--space-5));
+      padding: 0 var(--edge) var(--space-7) var(--rail-clear);
     }
     .search {
       display: none;

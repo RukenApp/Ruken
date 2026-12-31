@@ -268,6 +268,7 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 - Settings changes name, `@handle`, phone, password, language, and cookies: `tests/journeys/settings.pw.ts` › `Settings updates name, handle, phone with old-number notice, password, language, and cookies`
 - Animations, on or off for this device: `tests/journeys/moves.pw.ts` › `Animations in Settings turns every move off on this device, and on again`
 - One page follows another with a move: `tests/journeys/moves.pw.ts` › `a page moves in from the side it lies on, and one that asks for less motion stays still`
+- The menu stays in one spot from the feed to every page that has it: `tests/journeys/moves.pw.ts` › `the menu keeps its shape and place between the feed and the other pages`
 - Sessions and CLI computers: `tests/journeys/devices-and-cli.pw.ts` › `Where you're signed in manages browser sessions and CLI computers approved through /me/link`
 - Delete my account, keeping it, and the purge: `tests/journeys/account-deletion.pw.ts` › `Delete my account starts the 14-day wait, a sign-in keeps the account, and the purge hands live games to Ruken`
 - `tests/journeys/settings-edits.pw.ts` › `every row of Settings opens its card, and Back returns to Settings`
