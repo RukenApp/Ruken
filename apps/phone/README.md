@@ -1,6 +1,6 @@
 # Ruken for phones
 
-The Android and iPhone apps (Slice 12a, the spec). Each is ruken.io in the app's own window, so its screens are the site's and change with it. [Capacitor](https://capacitorjs.com) holds the window; what the app adds is small and its own:
+The Android and iPhone apps. Each is ruken.io in the app's own window, so its screens are the site's and change with it. [Capacitor](https://capacitorjs.com) holds the window; what the app adds is small and its own:
 
 | What | Android | iPhone |
 |---|---|---|

@@ -1,8 +1,8 @@
 # Rollback, written down
 
-The Owner lost the phone with their staff code app: follow Owner lost their phone.
+The Owner lost the phone with their staff code app: follow "Owner lost their phone" in the private repository.
 
-How to put Ruken back the way it was: the code (the `ruken` Worker) and the data (the Neon database). Spec slice 1, criterion 14. A rollback is by hand, never automatic: the deploy may already have run a migration, so code and data are judged together before either is put back.
+How to put Ruken back the way it was: the code (the `ruken` Worker) and the data (the Neon database). A rollback is by hand, never automatic: the deploy may already have run a migration, so code and data are judged together before either is put back.
 
 ## Code: the Worker
 
@@ -93,7 +93,7 @@ DELETE FROM "AiLook" USING "User" WHERE "User"."id" = "AiLook"."personId" AND "U
 
 **The SQL files are not the way back on live data.** `tests/scripts/rollback/slice8_*.sql` run newest first, after `ai_looks.sql` beside them: `wrong_lock_clears`, `was_up`, `child_safety`, `desk`, `moderation`, `record`, `staff_access`. The Worker goes back before any of them. Each refuses while its tables or columns hold anything, and on the live database they do. Emptying them to get past that deletes the Record and the suspensions, so it needs the owner's word (Gate 4).
 
-**Changing `BETTER_AUTH_SECRET`** resets every staff code app, so each person sets theirs up again after a reset, the Owner by Owner lost their phone. It also makes every banned phone number unknown again, for good: only the scrambled copy is kept.
+**Changing `BETTER_AUTH_SECRET`** resets every staff code app, so each person sets theirs up again after a reset, the Owner by "Owner lost their phone" in the private repository. It also makes every banned phone number unknown again, for good: only the scrambled copy is kept.
 
 ### Going back past Slice 9 (Store)
 

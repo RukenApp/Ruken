@@ -11,7 +11,7 @@ Swipe through clips of games, press Play, and play right there in the browser. E
 You need Node 24, pnpm 10 and Docker (or a Postgres of your own).
 
 ```sh
-docker run -d --name ruken-db -e POSTGRES_PASSWORD=ruken -p 5432:5432 postgres:16
+docker run -d --name ruken-db -e POSTGRES_PASSWORD=ruken -p 127.0.0.1:5432:5432 postgres:16
 pnpm install --frozen-lockfile
 pnpm dev
 ```

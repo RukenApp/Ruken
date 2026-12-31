@@ -1,0 +1,23 @@
+name: A translation reads wrong
+description: Words on Ruken that sound odd or say the wrong thing in your language
+labels: [bug]
+body:
+  - type: input
+    id: language
+    attributes:
+      label: Which language?
+    validations:
+      required: true
+  - type: textarea
+    id: line
+    attributes:
+      label: What does it say now, and where?
+      description: Copy the line, and the address of the page.
+    validations:
+      required: true
+  - type: textarea
+    id: better
+    attributes:
+      label: What should it say?
+    validations:
+      required: true

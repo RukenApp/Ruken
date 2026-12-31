@@ -15,7 +15,7 @@
     "check": "pnpm generate && node scripts/check.ts",
     "build:app": "pnpm generate && vite build",
     "build": "pnpm build:app && storybook build --quiet -o storybook-static",
-    "dev": "node scripts/dev.ts",
+    "dev": "pnpm generate && node scripts/dev.ts",
     "storybook": "storybook dev -p 6006",
     "stories": "playwright test",
     "journeys": "playwright test -c tests/journeys/playwright.config.ts",
