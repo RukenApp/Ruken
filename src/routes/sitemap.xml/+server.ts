@@ -18,6 +18,7 @@ const paths = [
   ...KINDS.map(kind => "/contact/" + kind),
   "/copyright",
   "/accessibility",
+  "/licenses",
   "/terms",
   "/privacy",
   "/cookies",

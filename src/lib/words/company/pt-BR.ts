@@ -122,4 +122,26 @@ export const words = {
     computer: { line: "O feed, em um computador", alt: "O feed em um computador, mostrando Floor Fifty" },
     phone: { line: "O feed, em um celular", alt: "O feed em um celular, mostrando Floor Fifty" },
   },
+  licenses: {
+    title: "Licenças - Ruken",
+    description: "O código, as fontes e os ícones de outras pessoas usados no Ruken, e suas licenças.",
+    headline: "Feito com o trabalho de outras pessoas",
+    intro:
+      "O Ruken é feito com código, fontes e ícones que outras pessoas compartilham. Obrigado a todas elas. Aqui estão os nomes e as licenças.",
+    site: { title: "No site", text: "O que seu navegador baixa quando você abre o Ruken.", way: "Ler a lista do site" },
+    computer: {
+      title: "No app para computador",
+      text: "O que vem dentro do Ruken para Windows, Mac e Linux.",
+      way: "Ler a lista do app para computador",
+    },
+    code: {
+      title: "O código do Ruken",
+      text: "A maior parte está no GitHub para qualquer pessoa ler. A licença que está lá diz o que você pode fazer com ele.",
+      way: "Ver o código no GitHub",
+    },
+    names: {
+      title: "Nomes e logotipos",
+      text: "Os nomes e logotipos de outras empresas que aparecem no Ruken são delas. Aparecer aqui não quer dizer que elas trabalham com a gente.",
+    },
+  },
 } satisfies CompanyWordsShape;

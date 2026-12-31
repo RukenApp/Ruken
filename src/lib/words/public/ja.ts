@@ -25,6 +25,7 @@ export const words = {
     contact: "お問い合わせ",
     copyright: "無断でコピーされた作品",
     access: "障がいのある方のためのRuken",
+    licenses: "ライセンス",
     agreement: "制作者規約",
   },
   join: {

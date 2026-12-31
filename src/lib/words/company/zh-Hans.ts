@@ -122,4 +122,21 @@ export const words = {
     computer: { line: "电脑上的推荐", alt: "电脑上的推荐，显示《Floor Fifty》" },
     phone: { line: "手机上的推荐", alt: "手机上的推荐，显示《Floor Fifty》" },
   },
+  licenses: {
+    title: "许可证 - Ruken",
+    description: "Ruken 用到的他人制作的代码、字体和图标，以及它们的许可证。",
+    headline: "离不开大家的作品",
+    intro: "Ruken 用到了许多人分享的代码、字体和图标。感谢每一位作者。这里列出它们的名称和许可证。",
+    site: { title: "网站", text: "你打开 Ruken 时浏览器下载的内容。", way: "查看网站的清单" },
+    computer: { title: "电脑应用", text: "Windows、Mac 和 Linux 版 Ruken 里包含的内容。", way: "查看电脑应用的清单" },
+    code: {
+      title: "Ruken 自己的代码",
+      text: "大部分都在 GitHub 上，谁都可以看。那里的许可证写明了你可以怎么使用。",
+      way: "在 GitHub 上查看代码",
+    },
+    names: {
+      title: "名称和标志",
+      text: "Ruken 上出现的其他公司的名称和标志归它们所有。出现在这里并不代表它们与我们合作。",
+    },
+  },
 } satisfies CompanyWordsShape;

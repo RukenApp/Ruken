@@ -48,6 +48,7 @@ export const RESERVED_HANDLES: ReadonlySet<string> = new Set([
   "copyright",
   "accessibility",
   "stop-emails",
+  "licenses",
   "security",
   ".well-known",
   "feed",

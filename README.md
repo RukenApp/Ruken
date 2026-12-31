@@ -47,4 +47,4 @@ Ruken's source is open to read, but it isn't "open source".
 - **Ruken** is under the [Functional Source License](LICENSE.md) (FSL-1.1-ALv2). You can read, run, change and share it for anything but a product that competes with Ruken. Each version becomes Apache 2.0 two years after it came out.
 - **The command line tool** (`packages/ruken/`) and **the kit for games** (`static/kit.js`) are under the [MIT license](packages/ruken/LICENSE). Use them however you like.
 
-The name Ruken, its logo, and the games, clips and pictures people put on it aren't part of either license. Other companies' names and logos belong to them.
+The name Ruken, its logo, and the games, clips and pictures people put on it aren't part of either license. [ruken.io/licenses](https://ruken.io/licenses) lists the code and fonts other people made that Ruken uses. Other companies' names and logos belong to them.

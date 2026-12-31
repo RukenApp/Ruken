@@ -26,6 +26,7 @@ export const words = {
     contact: "联系我们",
     copyright: "作品被盗用",
     access: "残障人士使用 Ruken",
+    licenses: "许可证",
     agreement: "制作者协议",
   },
   join: {

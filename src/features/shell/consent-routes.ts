@@ -12,6 +12,7 @@ const show = new Set([
   "/contact/[kind=contact]",
   "/copyright",
   "/accessibility",
+  "/licenses",
   "/help",
   "/help/[...missing]",
   "/help/topic/[topic=topic]",

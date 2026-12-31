@@ -25,6 +25,7 @@ export const words = {
     contact: "Связаться",
     copyright: "Скопированные работы",
     access: "Ruken для людей с инвалидностью",
+    licenses: "Лицензии",
     agreement: "Договор с авторами",
   },
   join: {

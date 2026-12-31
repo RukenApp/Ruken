@@ -102,6 +102,7 @@ test("copied work leads to its notice, which says what it needs by keys alone", 
 test("every way to write fits, and so does the page about using Ruken with a disability", async ({ page }) => {
   for (const path of [
     "/accessibility",
+    "/licenses",
     "/contact/put-back",
     "/contact/police",
     "/contact/security",
@@ -115,4 +116,16 @@ test("every way to write fits, and so does the page about using Ruken with a dis
   const file = await page.request.get("/.well-known/security.txt");
   expect(file.headers()["content-type"]).toContain("text/plain");
   expect(await file.text()).toContain("/contact/security");
+});
+
+test("the lists of other people's code open from the Licenses page", async ({ page, request }) => {
+  await openApp(page, "/licenses");
+  const links = page.locator('main a[href$=".txt"]');
+  await expect(links).toHaveCount(2);
+  for (const [nth, one] of [/^Schibsted Grotesk \(font\)$/m, /^tauri \d/m].entries()) {
+    const answer = await request.get((await links.nth(nth).getAttribute("href"))!);
+    expect(answer.status()).toBe(200);
+    expect(answer.headers()["content-type"]).toContain("text/plain");
+    expect(await answer.text()).toMatch(one);
+  }
 });

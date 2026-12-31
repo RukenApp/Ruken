@@ -45,6 +45,7 @@ export function publicMenu({ menu: w }: PublicWordsShape): PublicMenu {
           { label: w.cookies, href: "/cookies" },
           { label: w.copyright, href: "/copyright" },
           { label: w.access, href: "/accessibility" },
+          { label: w.licenses, href: "/licenses" },
           { label: w.agreement, href: "/legal/maker-agreement" },
         ],
       },
