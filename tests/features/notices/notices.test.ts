@@ -26,11 +26,11 @@ const KEEP =
   "If you make games, we email you when something happens with them or your studio, like a question, a review, a sale, someone joining your team or news from Ruken. You pick what we send in your Studio. We keep what you picked and when, and when we last sent you news. We delete all of it with your account.";
 const RESEND =
   "Resend sends our emails: codes, notes about your account, news about games you make or your studio, and a teen's ask to their parent.";
-/** The same for these, which the owner said yes to on 2026-12-29. */
+/** The same for these, which the owner said yes to on 2026-12-29, and with the makers they follow on 2026-12-31. */
 const PLAYERS_KEEP =
-  "If you're 18 or older and have an email on your account, we email you when you get into a playtest or a game on your wishlist comes out. You can turn either off in Settings. We keep what you picked and when, and when we last sent you this news. We delete all of it with your account.";
+  "If you're 18 or older and have an email on your account, we email you when you get into a playtest, a game on your wishlist comes out or a maker you follow puts up a new game. You can turn each off in Settings. We keep what you picked and when, and when we last sent you this news. We delete all of it with your account.";
 const PLAYERS_RESEND =
-  "Resend sends our emails: codes, notes about your account, news about your playtests and wishlist, news about games you make or your studio, and a teen's ask to their parent.";
+  "Resend sends our emails: codes, notes about your account, news about your playtests, wishlist and makers you follow, news about games you make or your studio, and a teen's ask to their parent.";
 
 it("is shut in production until the owner's date, and open in a preview", () => {
   const last = new TestClock("2027-01-30T23:59:59Z"),
@@ -76,7 +76,7 @@ it("keeps emails about followed makers off ruken.io until Privacy says so", () =
   expect([followEmailsOpen(production, null), followEmailsOpen(preview, null)]).toEqual([false, true]);
   if (FOLLOW_EMAILS_SINCE === null) return;
   expect(PRIVACY_CHANGED.toISOString().slice(0, 10) >= FOLLOW_EMAILS_SINCE).toBe(true);
-  expect(PLAYERS_KEEP).toContain("follow");
+  expect(OWNER_READ! >= "2026-12-31T18:11:48Z").toBe(true);
 });
 
 it("has no page in production before that, and sends someone under 18 back to the Studio", async () => {

@@ -44,7 +44,12 @@ const mailer = {
   },
 };
 const root = (production = false) =>
-  ({ mailer, auth: { production, baseURL: origin, secret: "" }, play: { siteOrigin: origin }, stops: { key: new Uint8Array(32) } }) as never;
+  ({
+    mailer,
+    auth: { production, baseURL: origin, secret: "" },
+    play: { siteOrigin: origin },
+    stops: { key: new Uint8Array(32) },
+  }) as never;
 const run = () => sendNews(root(), clock);
 /** What each email said, without its first and last part, for the people of one test. */
 const told = (who: { email: string }) =>

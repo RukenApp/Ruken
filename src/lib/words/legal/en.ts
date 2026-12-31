@@ -179,11 +179,12 @@ export const words = {
       resend:
         "Resend sends our emails: codes, notes about your account, news about games you make or your studio, and a teen's ask to their parent.",
     },
-    // The owner's own yes, word for word (2026-12-29). The page has them from the day of `PLAYER_EMAILS_SINCE`.
+    // The owner's own yes, word for word (2026-12-29, and 2026-12-31 for makers someone follows). The page has them from the day of
+    // `PLAYER_EMAILS_SINCE`.
     playerEmails: {
-      keep: "If you're 18 or older and have an email on your account, we email you when you get into a playtest or a game on your wishlist comes out. You can turn either off in Settings. We keep what you picked and when, and when we last sent you this news. We delete all of it with your account.",
+      keep: "If you're 18 or older and have an email on your account, we email you when you get into a playtest, a game on your wishlist comes out or a maker you follow puts up a new game. You can turn each off in Settings. We keep what you picked and when, and when we last sent you this news. We delete all of it with your account.",
       resend:
-        "Resend sends our emails: codes, notes about your account, news about your playtests and wishlist, news about games you make or your studio, and a teen's ask to their parent.",
+        "Resend sends our emails: codes, notes about your account, news about your playtests, wishlist and makers you follow, news about games you make or your studio, and a teen's ask to their parent.",
     },
     // Not read by the owner yet. The page has these only where someone can be paid, which is nowhere real.
     paid: [
