@@ -18,7 +18,8 @@ const send = async (body: unknown, secret = "example") => {
     headers: { authorization: `Bearer ${secret}` },
     body: typeof body === "string" ? body : JSON.stringify(body),
   });
-  return (await POST({ request, locals: { root: { jobs: { secret: "example" } } } } as never)).status;
+  return (await POST({ request, locals: { root: { jobs: { secret: "example" }, backups: () => null } } } as never))
+    .status;
 };
 const told = () => error.mock.calls.map(([one]) => (one as Error).message);
 

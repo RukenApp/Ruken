@@ -175,6 +175,16 @@ jobs:
           echo "Migrations: new, after $last, to apply now:"
           echo "$pending"
 
+      # Before `ruken`, which asks it how old the backups are: a Worker can't be deployed with a binding to one that isn't there.
+      # Before the migrations too, so a deploy that stops here has changed nothing.
+      - name: Deploy the backup Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          : "${CLOUDFLARE_API_TOKEN:?}" "${CLOUDFLARE_ACCOUNT_ID:?}"
+          pnpm exec wrangler deploy --config cloudflare/backup/wrangler.jsonc
+
       - name: Apply the migrations
         env:
           DIRECT_DATABASE_URL: ${{ secrets.DIRECT_DATABASE_URL }}

@@ -1,5 +1,6 @@
 import type { RequestHandler } from "@sveltejs/kit";
-import { readJobRun, reportJobs } from "../../../features/shell/job-report.ts";
+import { missLateCopies } from "../../../features/shell/backup-age.ts";
+import { HOURLY, readJobRun, reportJobs } from "../../../features/shell/job-report.ts";
 import { empty } from "../../../lib/server/from-here.ts";
 import { hasJobSecret } from "../../../lib/server/job-secret.ts";
 
@@ -9,5 +10,6 @@ export const POST: RequestHandler = async ({ request, locals }) => {
   const run = readJobRun(await request.json().catch(() => null));
   if (!run) return empty(400);
   reportJobs(run);
+  if (run.cron === HOURLY) await missLateCopies(locals.root.backups());
   return empty(200);
 };
