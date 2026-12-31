@@ -4,8 +4,10 @@
   import { PAD_MENU } from "../../lib/pad/pad-focus.ts";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
   import { moves } from "../../lib/ui/moves.ts";
+  import { handsHere, needsPad } from "../games/games.browser.ts";
   import { createAsks } from "./asks.ts";
   import { runsUnreal } from "./frame.ts";
+  import { stayAwake } from "./awake.ts";
   import { beatResult, createBeatReporter } from "./attention.ts";
   import { FIRST_PLACE, type TabPlace } from "./menu-tab.ts";
   import type { GameNote, GamePreview, MakeReporter, OwnedExtra, PlayFrom, PlayStore } from "./ports.ts";
@@ -17,7 +19,7 @@
   import GameLoadingCard, { type Loading } from "./GameLoadingCard.svelte";
   import PlayCard, { type Panel } from "./PlayCard.svelte";
 
-  type State = Loading | "playing" | "paused" | "needs-browser";
+  type State = Loading | "playing" | "paused" | "needs-browser" | "needs-pad";
   let {
     game,
     frameUrl,
@@ -67,14 +69,15 @@
     restarting = false;
   let from = $state<string>();
   let failures = 0;
-  let attempt = $state(0);
+  let attempt = $state(0),
+    slow = $state(false);
   const active = $derived(now === "playing" || now === "paused");
   let look = () => {};
   // One note at a time, and only over a game being played: the paused card would cover it.
   let notes = $state.raw<GameNote[]>(untrack(() => (sample?.note ? [sample.note] : [])));
   const note = $derived(now === "playing" ? notes[0] : undefined);
   let PlayNote = $state.raw<typeof import("./PlayNote.svelte").default>();
-  let NeedsBrowser = $state.raw<typeof import("./NeedsBrowser.svelte").default>();
+  let Needs = $state.raw<typeof import("./Needs.svelte").default>();
   const tell = (...next: GameNote[]) => {
     notes = [...notes, ...next];
     load();
@@ -123,22 +126,23 @@
     moving = false;
     now = ++failures === 1 ? "failed" : "failed-again";
   }
-  /** A game this browser can't run never gets as far as its frame. */
-  function needsBrowser() {
-    now = "needs-browser";
-    void import("./NeedsBrowser.svelte").then(
+  /** A game this browser can't run never gets as far as its frame. One that needs a gamepad waits for it, and plays without the card if that is lost. */
+  function needs(what: "needs-browser" | "needs-pad", lost: Loading) {
+    now = what;
+    void import("./Needs.svelte").then(
       file => {
-        NeedsBrowser = file.default;
+        Needs = file.default;
       },
       () => {
-        now = "failed";
+        now = lost;
       },
     );
   }
+  const needsBrowser = () => needs("needs-browser", "failed");
   function retry() {
     if (unfit) return needsBrowser();
     attempt++;
-    loaded = ready = kit = false;
+    loaded = ready = kit = slow = false;
     now = "getting-ready";
   }
   function restart() {
@@ -269,10 +273,14 @@
     }
   }
 
+  $effect(() => {
+    if (!sample && now === "playing") return stayAwake(navigator.wakeLock, document);
+  });
   onMount(() => {
     if (sample?.note) load();
     unfit = sample ? now === "needs-browser" : !!threads && !runsUnreal();
     if (unfit) return needsBrowser();
+    if (sample ? now === "needs-pad" : needsPad(game.controls, handsHere())) needs("needs-pad", "getting-ready");
     const connection = () => {
       offline = !navigator.onLine;
       if (!offline) void recheck().catch(() => {});
@@ -374,6 +382,7 @@
           loaded = true;
           start();
         }}
+        onslow={() => (slow = true)}
         onfailed={fail}
       />
     {/key}
@@ -414,14 +423,14 @@
     <!-- Nobody types before the first pause, so it comes then. -->
     {#await import("../../lib/ui/GamepadKeyboard.svelte") then { default: GamepadKeyboard }}<GamepadKeyboard
       />{:catch}{/await}
-  {:else if now === "needs-browser"}
-    {#if NeedsBrowser}<NeedsBrowser name={game.name} {onback} />{:else}<GameLoadingCard
-        {game}
-        now="getting-ready"
+  {:else if now === "needs-browser" || now === "needs-pad"}
+    {#if Needs}<Needs
+        what={now === "needs-pad" ? "pad" : "browser"}
+        name={game.name}
+        keys={game.controls.includes("keyboard_mouse")}
+        onplay={now === "needs-pad" ? () => (now = "getting-ready") : undefined}
         {onback}
-        onretry={retry}
-        ontold={() => {}}
-      />{/if}
+      />{:else}<GameLoadingCard {game} now="getting-ready" {onback} onretry={retry} ontold={() => {}} />{/if}
   {:else}
     {#key now}
       <div
@@ -436,7 +445,7 @@
           }
         }}
       >
-        <GameLoadingCard {game} {now} {onback} onretry={retry} ontold={() => (now = "told-maker")} />
+        <GameLoadingCard {game} {now} {slow} {onback} onretry={retry} ontold={() => (now = "told-maker")} />
       </div>
     {/key}
   {/if}

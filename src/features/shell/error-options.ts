@@ -29,7 +29,7 @@ export function withPlainAddresses<Sent extends Report>(report: Sent): Sent {
  * by `dataCollection`, not `sendDefaultPii` (its defaults send the person, cookies and headers): so no person (which
  * also stops Sentry working out the IP address itself), no cookies, no headers (they carry the address) and no bodies.
  * It also notes every address the code asked before the error, and one of Twilio's holds the phone number, so those are left out.
- * It counts each visit too, which nobody was asked about.
+ * So is what the code wrote to the console, since some of those lines name whose payment or post it was. It counts each visit too, which nobody was asked about.
  */
 export function sentryOptions(reports: ErrorReports) {
   return {
@@ -39,7 +39,7 @@ export function sentryOptions(reports: ErrorReports) {
     sendDefaultPii: false as const,
     dataCollection: { userInfo: false, cookies: false, httpHeaders: false, httpBodies: [] as never[] },
     beforeBreadcrumb: <Crumb extends { category?: string }>(crumb: Crumb) =>
-      crumb.category === "fetch" || crumb.category === "xhr" ? null : crumb,
+      ["fetch", "xhr", "console"].includes(crumb.category ?? "") ? null : crumb,
     beforeSend: withPlainAddresses,
     integrations: <One extends { name: string }>(usual: One[]) => usual.filter(({ name }) => name !== "BrowserSession"),
   };

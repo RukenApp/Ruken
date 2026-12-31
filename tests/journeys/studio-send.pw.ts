@@ -27,7 +27,7 @@ test("a maker agrees to the deal, tries the game, reads the machine's report, an
     await openApp(page, base + "/check");
     await link("See the report").click();
     await waitForState(page.locator("#autocheck"), "clean");
-    await expect(page.getByText("Talks only to websites you listed")).toBeVisible();
+    await expect(page.getByText("Uses only websites you listed")).toBeVisible();
     await link("Check it, then send").click();
     await page.getByRole("checkbox", { name: words.theirs.yes }).check();
     await button("Send for a check").click();

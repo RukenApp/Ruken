@@ -259,6 +259,7 @@ export const words = {
   },
   gameLoading: {
     gettingReady: "正在准备",
+    slow: "还在准备。大型游戏第一次加载需要更长时间。",
     back: "返回",
     tell: "告诉制作者",
     failed: (name: string) => `《${name}》没有加载出来`,

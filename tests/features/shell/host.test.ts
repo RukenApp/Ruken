@@ -1,6 +1,6 @@
 import { expect, mock, test } from "bun:test";
 import "../../support/worker.ts";
-import { httpsAddress, isPublicHost, publicAddress, unlisted } from "../../../src/features/shell/host.ts";
+import { atBackDoor, httpsAddress, isPublicHost, publicAddress, unlisted } from "../../../src/features/shell/host.ts";
 import { GET as robots } from "../../../src/routes/robots.txt/+server.ts";
 
 const worker = "https://ruken.example.workers.dev";
@@ -48,6 +48,27 @@ test("leaves machine calls, writes, previews and pre-switch traffic where they a
     expect(publicAddress(new URL(worker), "GET", "/", origin)).toBeUndefined();
   }
   expect(publicAddress(new URL(worker), "POST", "/", site)).toBeUndefined();
+});
+
+test("answers the jobs only to the Worker itself, and little at Cloudflare's own name for it", () => {
+  const shut = (host: string, id: string | null, path = id ?? "/", origin = site) =>
+    atBackDoor(new URL("https://" + host + path), id, origin);
+  for (const host of ["ruken.io", "ruken.example.workers.dev"]) {
+    expect(shut(host, "/jobs/money")).toBeTrue();
+    // The Owner's two runbooks.
+    expect(shut(host, "/jobs/first-owner")).toBeFalse();
+    expect(shut(host, "/jobs/staff-code-reset")).toBeFalse();
+  }
+  for (const host of ["ruken.internal", "localhost", "pr-5-ruken-preview.example.workers.dev"])
+    expect(shut(host, "/jobs/money")).toBeFalse();
+  const back = "ruken.example.workers.dev";
+  for (const id of ["/", "/api/accounts/sign-in", "/api/v1/games", "/media/[...key]", "/staff/sign-in", null])
+    expect(shut(back, id, "/"), String(id)).toBeTrue();
+  for (const id of ["/health", "/webhooks/twilio"]) expect(shut(back, id)).toBeFalse();
+  expect(shut(back, null, "/healthz")).toBeFalse();
+  for (const id of ["/", "/api/v1/games", null]) expect(shut("ruken.io", id, "/")).toBeFalse();
+  // Before the site had its own name, this one was the site.
+  expect(shut(back, "/", "/", worker)).toBeFalse();
 });
 
 test("only the public host allows crawling and names the public sitemap", async () => {

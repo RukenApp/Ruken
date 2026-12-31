@@ -72,6 +72,8 @@
     about: "Guide your flying saucer through the falling stars.",
     age: "age_7",
     marks: [],
+    why: [],
+    also: [],
     tags: ["Arcade"],
     controls: ["gamepad"],
     players: ["Single player"],

@@ -1,3 +1,4 @@
+import { captureException } from "@sentry/sveltekit";
 import { helpShut, openThreadId } from "../../../features/gethelp/gethelp.ts";
 import { editsAs, ownsAs } from "../../../features/accounts/accounts.ts";
 import { gate } from "../../../features/creators/creators.ts";
@@ -16,6 +17,13 @@ import { feedOf } from "../../../features/feed/feed.ts";
 import { checkResult, deeperOpen, handedOn, themeEditor } from "../../../features/games/games.ts";
 import type { PageServerLoad } from "./$types";
 
+/** A part of the page that the rest stands without. One that can't be read is told of, and `instead` takes its place. */
+const apart = <T, U>(part: Promise<T>, instead: U): Promise<T | U> =>
+  part.catch((cause: unknown) => {
+    captureException(cause);
+    return instead;
+  });
+
 /** The feed that starts with this game, behind its page. */
 const feedBehind = async (slug: string, locals: App.Locals) =>
   withBadges(await feedOf(locals.root).pageForSlug(slug, ...(await feedViewer(locals))), locals);
@@ -26,13 +34,14 @@ async function partsOf(slug: string, locals: App.Locals) {
     helps = !isOff(root, "help");
   const [actions, reviews, talks, thread, noHelp, aiChecks] = await Promise.all([
     pageActions(slug, viewer),
-    isOff(root, "reviews") ? null : reviewsSlot(slug, locals),
-    isOff(root, "talks") ? null : talksSlot(slug, locals),
-    helps && viewer ? openThreadId(viewer, slug) : null,
-    helps ? helpShut(viewer, slug) : true,
+    isOff(root, "reviews") ? null : apart(reviewsSlot(slug, locals), null),
+    isOff(root, "talks") ? null : apart(talksSlot(slug, locals), null),
+    // While nobody can say whether they have a thread open or may ask, the page doesn't offer help: a second thread could begin.
+    helps && viewer ? apart(openThreadId(viewer, slug), undefined) : null,
+    helps ? apart(helpShut(viewer, slug), true) : true,
     helps && viewer ? checksMessages(root.looker) : null,
   ]);
-  return { actions, reviews, talks, thread, noHelp, aiChecks };
+  return { actions, reviews, talks, thread: thread ?? null, noHelp: noHelp || thread === undefined, aiChecks };
 }
 /** Asking its maker for help, which isn't for the maker. */
 const helpFor = (
@@ -70,7 +79,7 @@ export const load: PageServerLoad = async ({ locals, params, parent, request, co
   const shown = ready && !editor ? ready : null;
   const [look, behind, parts, store] = await Promise.all([
     early ? playtests(root).viewOf(slug, viewer) : null,
-    shown && !adult ? feedBehind(slug, locals) : null,
+    shown && !adult ? apart(feedBehind(slug, locals), null) : null,
     shown ? partsOf(slug, locals) : NO_PARTS,
     shown && storeOf(root, tileOf, slug, shown.maker, languages, { locals, request, cookies }),
   ]);

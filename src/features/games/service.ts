@@ -54,6 +54,9 @@ export async function whyBack(said: unknown, studioId: string) {
   return why;
 }
 
+/** The most games one maker has at once. It only stops a script: nobody makes that many by hand. */
+export const MAX_GAMES = 100;
+
 const w = inAsked(language => pickMakerWords(language).questions);
 /** What a game keeps is in English, for whoever reads it later (`refusalFor`). */
 const NO_PULL = pickMakerWords("en").questions.noPull;
@@ -613,6 +616,7 @@ export function createGames(
     async createGame(userId: string, name: string, requested?: string) {
       name = text(name).trim();
       const slug = await address(repository, name, requested);
+      if ((await repository.gameCount(userId)) >= MAX_GAMES) throw new GameError(w.tooMany(MAX_GAMES), 409);
       const publicId = Array.from(random(), b => "abcdefghijklmnopqrstuvwxyz234567"[b % 32]).join("");
       const made = await repository.create({ name, slug, makerUserId: userId, publicId });
       await repository.notedLines(

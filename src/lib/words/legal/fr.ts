@@ -307,7 +307,7 @@ export const words = {
         `Didit vérifiait les âges quand Ruken avait des jeux ${ADULT_AGE}+.`,
         "Twilio envoyait nos SMS et vérifiait les numéros de téléphone quand Ruken envoyait des SMS.",
         "Resend envoie nos e-mails : les codes, les messages sur ton compte, et les réponses quand tu nous écris.",
-        "GitHub, pour les auteurs seulement, laisse Ruken lire les dépôts qu'ils choisissent.",
+        "GitHub permet à Ruken de lire les dépôts que les auteurs choisissent. Ses ordinateurs font aussi la copie de notre base de données chaque nuit.",
         "Sentry nous aide à trouver les erreurs.",
         "PostHog compte ce que les gens regardent et touchent, et le garde dans l'UE.",
         "Zoho héberge notre boîte mail : ce que tu nous envoies par e-mail et nos réponses, jusqu'à ce qu'on les supprime.",
@@ -364,6 +364,7 @@ export const words = {
         "Certaines traces restent, sans numéro de téléphone ni e-mail : les paiements, le temps de jeu, quel contrat un auteur a accepté, quand il a dit qu'un jeu est à lui, et le fait que des SMS sont partis. On en a besoin pour que nos comptes d'argent restent justes. Ce que l'équipe a décidé sur ton compte et pourquoi, et les notes qu'elle a écrites dessus, restent aussi. Le compte y est désigné par un code.",
         "Si tu as fait des jeux, le nom et la ligne de chaque jeu, le dépôt GitHub d'où il vient, et les notes de l'équipe sur lui restent aussi. Le nom d'un dépôt contient souvent ton nom GitHub.",
         "Twilio garde ses propres traces selon ses propres règles.",
+        "Copies de secours. Chaque nuit, on fait une copie verrouillée de notre base de données et une deuxième copie des fichiers de Ruken, pour qu'une panne ne les fasse pas perdre. Les ordinateurs de GitHub font la première, et Cloudflare garde les deux. Ce que tu supprimes peut rester dans ces copies jusqu'à 14 jours de plus. On les utilise seulement pour les vérifier et pour remettre Ruken en marche après une panne.",
       ],
     },
     changes: {

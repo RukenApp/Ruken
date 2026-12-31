@@ -35,3 +35,22 @@ export function publicAddress(url: URL, method: string, routeId: string | null, 
   copy.host = PUBLIC_HOST;
   if (copy.origin === PUBLIC_ORIGIN) return copy.href;
 }
+
+/** Where the Worker's own schedule calls its jobs (cloudflare/worker.ts). No address on the internet leads there. */
+const INSIDE = "ruken.internal";
+/** The two jobs that the Owner starts by hand (written down in the private repository). */
+const BY_HAND = new Set(["/jobs/first-owner", "/jobs/staff-code-reset"]);
+
+/**
+ * Whether the live site has nothing here for whoever asks. The jobs answer only the Worker itself, whoever has their secret. And
+ * Cloudflare's own name for the Worker answers the deploy's health check, services that call us, and nothing else: every rule that
+ * guards ruken.io would have to guard that name too. A page asked for there was already sent on (`publicAddress`).
+ */
+export function atBackDoor({ hostname, pathname }: URL, routeId: string | null, siteOrigin: string): boolean {
+  const id = routeId ?? "";
+  if (environmentOf(hostname) !== "production" || BY_HAND.has(id)) return false;
+  if (id.startsWith("/jobs/")) return hostname !== INSIDE;
+  if (!hostname.endsWith(".workers.dev") || !URL.canParse(siteOrigin) || !isPublicHost(new URL(siteOrigin).host))
+    return false;
+  return id !== "/health" && pathname !== "/healthz" && !id.startsWith("/webhooks/");
+}

@@ -2,6 +2,7 @@
 // after "Shows what people like" is on. The six events are one typed list here; slice 1 sends none, because no
 // feature that makes them exists yet. PostHog comes in by a dynamic import, so it is never in the first load.
 import type { CaptureResult, PostHogConfig } from "posthog-js";
+import { POSTHOG_HOST } from "./analytics-host.ts";
 import { session } from "./analytics-storage.ts";
 import { isOwnLink } from "./own-link.ts";
 export { forgetAnalytics, isPostHogName } from "./analytics-storage.ts";
@@ -18,7 +19,7 @@ export const ANALYTICS_EVENTS = [
 
 export type AnalyticsEvent = (typeof ANALYTICS_EVENTS)[number];
 
-export const POSTHOG_HOST = "https://eu.i.posthog.com";
+export { POSTHOG_HOST };
 
 /**
  * All that goes with an event. PostHog adds the page's address to each one, and also the first address of the visit, the one before

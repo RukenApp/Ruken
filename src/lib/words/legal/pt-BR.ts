@@ -307,7 +307,7 @@ export const words = {
         `Didit conferia as idades quando o Ruken tinha jogos ${ADULT_AGE}+.`,
         "Twilio enviava nossas mensagens de texto e conferia números de telefone, quando o Ruken enviava mensagens de texto.",
         "Resend envia nossos e-mails: códigos, avisos sobre sua conta e respostas quando você escreve para a gente.",
-        "GitHub, só para autores, deixa o Ruken ler os repositórios que eles escolhem.",
+        "O GitHub permite que o Ruken leia os repositórios que os autores escolhem. Os computadores dele também fazem a cópia noturna do nosso banco de dados.",
         "Sentry ajuda a gente a encontrar erros.",
         "PostHog conta o que as pessoas assistem e tocam, e guarda isso na UE.",
         "Zoho hospeda nossa caixa de e-mail: o que você manda por e-mail e nossas respostas, até excluirmos.",
@@ -364,6 +364,7 @@ export const words = {
         "Alguns registros ficam, sem número de telefone nem e-mail: pagamentos, tempo de jogo, com qual acordo um autor concordou, quando ele disse que um jogo é dele, e que mensagens de texto saíram. Precisamos deles para manter nossos registros de dinheiro certos. O que a equipe decidiu sobre sua conta e por quê, e as notas que a equipe escreveu sobre ela, também ficam. Eles identificam a conta por um código.",
         "Se você fez jogos, o nome e a linha de cada jogo, o repositório do GitHub de onde ele veio e as notas da equipe sobre ele também ficam. O nome de um repositório muitas vezes contém seu nome no GitHub.",
         "Twilio guarda os próprios registros pelas próprias regras.",
+        "Cópias de segurança. Toda noite fazemos uma cópia trancada do nosso banco de dados e uma segunda cópia dos arquivos do Ruken, para que uma falha não faça a gente perder tudo. Os computadores do GitHub fazem a primeira, e o Cloudflare guarda as duas. Algo que você exclui pode ficar nessas cópias por até mais 14 dias. Só usamos essas cópias para conferi-las e para recuperar o Ruken depois de uma falha.",
       ],
     },
     changes: {

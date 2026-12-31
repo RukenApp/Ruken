@@ -50,6 +50,7 @@
     maker: "Pixel Fern",
     slug: "moss-runner",
     id: "moss",
+    controls: ["gamepad", "keyboard_mouse"],
     clips: [{ src: wide, shape: "wide", poster: "" }],
   };
 

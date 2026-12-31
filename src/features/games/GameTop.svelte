@@ -271,10 +271,10 @@
         {w.week}<strong>{typeof game.week === "number" ? format.number(game.week) : game.week}</strong>
         <small>{copy.played}</small>
       </div>{/if}
-    <div>
-      {soon ? copy.comes : w.out}<strong>{game.released ? month.format(game.released) : w.dash}</strong>
-      {#if updated && !soon}<small>{updated}</small>{/if}
-    </div>
+    {#if game.released}<div>
+        {soon ? copy.comes : w.out}<strong>{month.format(game.released)}</strong>
+        {#if updated && !soon}<small>{updated}</small>{/if}
+      </div>{/if}
     <div>
       {w.size}<strong>
         <span aria-hidden="true">{sizeIn("short")}</span><span class="unseen">{sizeIn("long")}</span>
@@ -318,6 +318,9 @@
       <Icon name="share" /><span class="word">{words.common.share}</span>
     </Button>
   </div>
+  {#if showPlay && !game.controls.includes("touch")}
+    <p class="line pad" class:keys={game.controls.includes("keyboard_mouse")}>{copy.needsPad}</p>
+  {/if}
   {#if notes}<div class="notes">{@render notes(onplay)}</div>{/if}
   {#if own}
     <div class="own">
@@ -400,6 +403,15 @@
   .line {
     margin: 0;
     color: var(--pg-soft);
+  }
+  /* Only where they can't play yet: with no mouse for a game that takes one, and no gamepad in use. */
+  :global([data-pad]) .pad {
+    display: none;
+  }
+  @media (any-pointer: fine) {
+    .keys {
+      display: none;
+    }
   }
   [data-moving="yes"] {
     z-index: var(--layer-dim);
@@ -630,6 +642,7 @@
       gap: var(--space-2);
     }
     .actions,
+    .pad,
     .notes,
     .release {
       order: -1;

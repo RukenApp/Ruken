@@ -1,4 +1,3 @@
-import { captureException } from "@sentry/sveltekit";
 import { hasUnseen, yourTurn } from "../sends/sends.ts";
 import { followedAmong, followedMakerIds, marksOf, friendLikesOf, markCounts } from "../actions/actions.ts";
 import { playingNow, pulseOpen } from "../play/play.ts";
@@ -7,13 +6,14 @@ import { isOff, type Hidden } from "../../lib/hidden.ts";
 import type { ListAge } from "./list-age.ts";
 import { createSearch } from "./search.ts";
 import { systemClock } from "../../lib/clock.ts";
+import { watched } from "../../lib/server/alarm.ts";
 import type { Root } from "../../lib/server/root.ts";
 import { readFeedPublic } from "./feed-public.ts";
 import { media, type Ranker } from "./ports.ts";
 import { feedPosts, type FileReader } from "./posts.ts";
 import { isRankedPageOrBadCursor, type FeedNote } from "./ranker.ts";
 import { feedRepository } from "./repository.ts";
-import { createFeedService, InvalidRankerAnswer } from "./service.ts";
+import { createFeedService, InvalidRankerAnswer, type PlaysKept } from "./service.ts";
 
 export type { FeedPage, FeedClip, FeedPost, ShownGame, ClipSource } from "./service.ts";
 
@@ -46,6 +46,9 @@ function rankerOf(root: Root): Ranker | null {
   };
 }
 
+/** One for the whole server: a service lives as long as its request. */
+const kept: PlaysKept = {};
+
 /** `reader`: whose browser gets the files of fan clips. A page that has no posts needs none. */
 export function feedOf(
   root: Root & Parameters<typeof playingNow>[0] & { hides?: ReadonlySet<Hidden> },
@@ -64,8 +67,9 @@ export function feedOf(
     markCounts,
     playingNow: () => playingNow(root),
     posts: feedPosts(root, reader, systemClock),
-    reportPosts: captureException,
+    log: watched(root),
     clock: systemClock,
+    kept,
     media,
     logMissing: true,
     privateRanker: () => rankerOf(root),

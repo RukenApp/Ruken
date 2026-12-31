@@ -2,7 +2,7 @@
 // request gets its own database connection, closed after its answer has gone (src/lib/server/db.ts). Sentry watches
 // requests that reach this hook (spec slice 1, criterion 10: the server's own errors, nothing from the device),
 // when the Worker has Sentry's address; each report names its environment and the commit (src/features/shell/error-options.ts).
-import { handleErrorWithSentry, initCloudflareSentryHandle, sentryHandle } from "@sentry/sveltekit";
+import { captureException, handleErrorWithSentry, initCloudflareSentryHandle, sentryHandle } from "@sentry/sveltekit";
 import type { Handle, HandleServerError } from "@sveltejs/kit/hooks";
 import { sequence } from "@sveltejs/kit/hooks";
 import { redirect, type RequestEvent } from "@sveltejs/kit";
@@ -17,11 +17,13 @@ import { CONSENT_COOKIE, readConsent } from "./features/shell/consent.ts";
 import { sentryOptions } from "./features/shell/error-options.ts";
 import { environmentOf, cacheHandles } from "./features/shell/errors.ts";
 import { hiddenAt, offLine } from "./features/shell/hidden-addresses.ts";
-import { httpsAddress, isPublicHost, publicAddress, unlisted } from "./features/shell/host.ts";
+import { atBackDoor, httpsAddress, isPublicHost, publicAddress, unlisted } from "./features/shell/host.ts";
 import { copyLanguage, LANGUAGE_COOKIE, languageHere, languageOfRequest } from "./features/shell/languages.ts";
+import { pagePolicy, SAFE_HEADERS } from "./features/shell/page-policy.ts";
 import { speak, spoken } from "./lib/words/every.ts";
 import { oldAddress } from "./features/shell/old-addresses.ts";
 import { telemetryOf } from "./features/shell/telemetry.ts";
+import { troubleAnswer, troublePage, withoutAccount } from "./features/shell/trouble.ts";
 import { answering } from "./lib/server/answering.ts";
 import { databasePerRequest } from "./lib/server/db.ts";
 import { AS_LIVE_COOKIE, isOff } from "./lib/hidden.ts";
@@ -70,7 +72,22 @@ const identify: Handle = async ({ event, resolve }) => {
       : null;
     if (locals.fanAddressUntil !== null) return resolve(event);
   }
-  const refreshed = !url.pathname.startsWith("/api/v1/") && cookie ? await whoAsks(event) : [];
+  let refreshed: string[] = [];
+  if (!url.pathname.startsWith("/api/v1/") && cookie)
+    try {
+      refreshed = await whoAsks(event);
+    } catch (cause) {
+      captureException(new Error("Nobody could say who is signed in", { cause }));
+      locals.choiceOf = null;
+      const instead = withoutAccount({
+        route: event.route.id,
+        path: url.pathname,
+        page,
+        data: event.isDataRequest || request.headers.get("x-sveltekit-action") === "true",
+      });
+      if (instead === "page") return troublePage(locals.root.language);
+      if (instead === "refuse") return troubleAnswer();
+    }
   const sent = page && sentTo(event);
   if (sent) return leadTo(sent, request, refreshed);
   const off = switchedOff(event, page);
@@ -278,6 +295,15 @@ export const handle: Handle = async ({ event, resolve }) => {
     response.headers.set("x-robots-tag", "noindex");
   if ((trip || /^\/studio\/creator(?:\/|$)/.test(id ?? event.url.pathname)) && !response.headers.has("cache-control"))
     response.headers.set("cache-control", "private, no-store");
+  // Kit's half of the rules is on every page it draws. An answer with rules of its own keeps those.
+  const rules = response.headers.get("content-security-policy");
+  if (rules?.includes("'nonce-")) {
+    const { play, services } = event.locals.root;
+    const more = pagePolicy({ games: play.gameAddressPattern, sentryDsn: services.sentryDsn });
+    response.headers.set("content-security-policy", `${rules}; ${more}`);
+  }
+  for (const [name, value] of Object.entries(SAFE_HEADERS))
+    if (!response.headers.has(name)) response.headers.set(name, value);
   if (isPublicHost(event.url.hostname) && event.url.protocol === "https:")
     response.headers.set("strict-transport-security", "max-age=31536000");
   return response;
@@ -295,17 +321,21 @@ const serve: Handle = async ({ event, resolve }) => {
   );
   const location = publicAddress(event.url, event.request.method, event.route.id, root.play.siteOrigin);
   if (location) return moved(location);
+  if (atBackDoor(event.url, event.route.id, root.play.siteOrigin)) return new Response(null, { status: 404 });
   // Whatever answers this request can say it in the person's language from here on.
   root.language = languageOfRequest(event.request, event.cookies);
   await speak(root.language);
   event.locals.root = root;
-  const scope = databasePerRequest(client, afterAnswer, historyOpen(root));
+  const history = historyOpen(root),
+    job = event.url.pathname.startsWith("/jobs/");
+  const scope = databasePerRequest(client, afterAnswer, history, job ? null : undefined);
+  const patient = databasePerRequest(client, afterAnswer, history, null);
   // A reset can check money history after the response has closed its database connection.
   // Give deferred auth work its own connection, opened only if it queries the database.
   const schedule = root.runInBackground;
   root.runInBackground = task =>
     schedule(async () => {
-      await scope({
+      await patient({
         event,
         resolve: async () => {
           await task();

@@ -307,7 +307,7 @@ export const words = {
         `Didit comprobaba las edades cuando Ruken tenía juegos ${ADULT_AGE}+.`,
         "Twilio enviaba nuestros mensajes de texto y comprobaba los números de teléfono, cuando Ruken enviaba mensajes de texto.",
         "Resend envía nuestros emails: códigos, avisos sobre tu cuenta y respuestas cuando nos escribes.",
-        "GitHub, solo para autores, deja que Ruken lea los repositorios que elijan.",
+        "GitHub permite que Ruken lea los repositorios que eligen los autores. Sus computadoras también hacen la copia nocturna de nuestra base de datos.",
         "Sentry nos ayuda a encontrar errores.",
         "PostHog cuenta lo que la gente mira y toca, y lo guarda en la UE.",
         "Zoho aloja nuestro buzón: lo que nos envías por email y nuestras respuestas, hasta que lo eliminamos.",
@@ -364,6 +364,7 @@ export const words = {
         "Algunos registros se quedan, sin número de teléfono ni email: los pagos, el tiempo de juego, qué acuerdo aceptó un autor, cuándo dijo que un juego es suyo y que salieron mensajes de texto. Los necesitamos para que nuestras cuentas de dinero estén bien. También se quedan lo que el personal decidió sobre tu cuenta y por qué, y las notas que escribió sobre ella. Nombran la cuenta con un código.",
         "Si hiciste juegos, también se quedan el nombre y la línea de cada juego, el repositorio de GitHub de donde vino y las notas del personal sobre él. El nombre de un repositorio suele contener tu nombre de GitHub.",
         "Twilio guarda sus propios registros según sus propias reglas.",
+        "Copias de seguridad. Cada noche hacemos una copia bajo llave de nuestra base de datos y una segunda copia de los archivos de Ruken, para que un fallo no los pierda. Las computadoras de GitHub hacen la primera, y Cloudflare guarda las dos. Algo que eliminas puede quedar en estas copias hasta 14 días más. Solo las usamos para comprobarlas y para recuperar Ruken después de un fallo.",
       ],
     },
     changes: {

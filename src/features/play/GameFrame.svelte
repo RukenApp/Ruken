@@ -3,8 +3,11 @@
   import { onMount } from "svelte";
   import { gameBridge, type GameCommand } from "./bridge.ts";
   import { GAME_FRAME_ALLOW, GAME_FRAME_SANDBOX } from "./frame.ts";
-  import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
+  import { waitOrLeave, WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
+
+  /** How much longer a game may load once it is slow. */
+  const SLOW_BUDGET_MS = 5 * WAIT_BUDGET_MS;
 
   let {
     frameUrl,
@@ -15,6 +18,7 @@
     onsay,
     onbuy,
     onloaded,
+    onslow,
     onfailed,
   }: {
     frameUrl: string;
@@ -25,6 +29,7 @@
     onsay?: (code: string, stat?: number) => void;
     onbuy?: (code: string) => void;
     onloaded: () => void;
+    onslow?: () => void;
     onfailed: () => void;
   } = $props();
   let frame = $state<HTMLIFrameElement>();
@@ -57,18 +62,24 @@
     ready = true;
     onready(said.sound);
   }
+  /** Whether the gate has the game: false when it answers no, or nothing within the wait budget. */
+  const there = () =>
+    fetch(frameUrl, {
+      method: "HEAD",
+      cache: "no-store",
+      credentials: "omit",
+      signal: waitOrLeave(abort.signal),
+    }).then(
+      response => response.ok,
+      () => false,
+    );
   async function load() {
     if (loaded) return;
     // Browsers also fire load for error pages. Without a kit handshake check the entry on the gate.
     if (!ready) {
-      const response = await fetch(frameUrl, {
-        method: "HEAD",
-        cache: "no-store",
-        credentials: "omit",
-        signal: abort.signal,
-      }).catch(() => null);
+      const ok = await there();
       if (abort.signal.aborted) return;
-      if (!ready && !response?.ok) return onfailed();
+      if (!ready && !ok) return onfailed();
     }
     loaded = true;
     onloaded();
@@ -79,8 +90,17 @@
       return;
     }
     mounted = true;
-    const timer = setTimeout(() => {
-      if (!loaded) onfailed();
+    // A big game on a slow connection is no failure while the gate still answers.
+    let timer = setTimeout(() => {
+      if (loaded) return;
+      onslow?.();
+      timer = setTimeout(() => {
+        if (!loaded) onfailed();
+      }, SLOW_BUDGET_MS);
+      if (!ready)
+        void there().then(ok => {
+          if (!ok && !loaded && !ready && !abort.signal.aborted) onfailed();
+        });
     }, WAIT_BUDGET_MS);
     return () => {
       clearTimeout(timer);

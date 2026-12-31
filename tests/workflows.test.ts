@@ -50,6 +50,7 @@ type Workflow = {
 const load = (file: string): Workflow => Bun.YAML.parse(readFileSync(join(WORKFLOWS, file), "utf8")) as Workflow;
 const ci = load("ci.yml");
 const preview = load("preview.yml");
+const publish = load("preview-publish.yml");
 const deploy = load("deploy.yml");
 const uptime = load("uptime.yml");
 
@@ -303,15 +304,57 @@ describe("preview.yml: the app with the catalogue", () => {
     expect(preview.on.pull_request?.types).toEqual(prTypes);
   });
   const job = jobOf(preview, "preview");
-  test("with an app: build, migrate and seed the preview branch, then upload the app config", () => {
+  test("the half that runs a pull request's code builds, migrates and seeds, and never holds a Cloudflare key", () => {
+    const text = readFileSync(join(WORKFLOWS, "preview.yml"), "utf8");
+    expect([...text.matchAll(/secrets\.(\w+)/g)].map(m => m[1])).toEqual(["PREVIEW_DIRECT_DATABASE_URL"]);
+    expect(preview.permissions).toEqual({ contents: "read" });
+    expect(job.permissions).toBeUndefined();
+    expect(job.if).toContain("head.repo.full_name == github.repository");
     const build = step(job, "Build what the preview shows").run!;
-    expect(build).toContain("wrangler.jsonc");
-    expect(build).toContain("cloudflare/preview/site/catalogue/");
+    expect(build).toContain("$site/catalogue/");
+    expect(build).toContain("--dry-run --outdir preview/worker");
     const migrate = step(job, "Migrate and seed the preview database");
     expect(migrate.env!.DIRECT_DATABASE_URL).toBe("${{ secrets.PREVIEW_DIRECT_DATABASE_URL }}");
     expect(migrate.run).toContain("prisma migrate deploy");
     expect(migrate.run).toContain("seed:preview");
-    expect(step(job, "upload").run).toContain('--config "$CONFIG"');
+  });
+  test("the half with the key runs only what is on main, and sends on what was built as files", () => {
+    expect(publish.on).toEqual({ workflow_run: { workflows: [preview.name], types: ["completed"] } } as never);
+    const half = jobOf(publish, "publish");
+    expect((half.environment as { name: string }).name).toBe("preview");
+    expect(half.if).toContain("head_repository.full_name == github.repository");
+    const [checkout, ...others] = half.steps.filter(s => s.uses?.startsWith("actions/checkout"));
+    expect(checkout!.with).toEqual({ ref: "main", "persist-credentials": false });
+    expect(others).toEqual([]);
+    const upload = step(half, "upload").run!;
+    expect(upload).toContain('"$RUNNER_TEMP/preview/worker/worker.js" --no-bundle');
+    expect(upload).toContain("--config cloudflare/preview/app.wrangler.jsonc");
+    // Nothing in a script is filled in by GitHub, so no name a pull request picks can become a command.
+    for (const { run } of half.steps) expect(run ?? "").not.toContain("${{");
+  });
+  test("an older push never takes the place of a newer one's link", () => {
+    const run = step(jobOf(publish, "publish"), "ready").run!;
+    const ask = (env: Record<string, string>) => {
+      const dir = scratch();
+      return runStep(
+        run,
+        dir,
+        {
+          GITHUB_REPOSITORY: "o/r",
+          NUMBER: "7",
+          SHA: "aaa",
+          BUILT: "success",
+          CLOUDFLARE_API_TOKEN: "x",
+          CLOUDFLARE_ACCOUNT_ID: "y",
+          ...env,
+        },
+        fakeBin(dir, { gh: "echo aaa" }),
+      ).outputs;
+    };
+    expect(ask({})).toMatchObject({ make: "true", why: "" });
+    expect(ask({ SHA: "bbb" })).toEqual({ make: "false", stale: "true" });
+    expect(ask({ BUILT: "failure" }).why).toContain("build failed");
+    expect(ask({ CLOUDFLARE_API_TOKEN: "" }).why).toContain("CLOUDFLARE_PREVIEW_TOKEN");
   });
   test("the seed runs only when the script exists", () => {
     const run = step(job, "Migrate and seed the preview database").run!;
@@ -604,6 +647,42 @@ describe("uptime.yml", () => {
       fakeBin(dir, { gh: "echo 'https://ruken.example.workers.dev'" }),
     );
     expect(r.outputs.url).toBe("https://ruken.example.workers.dev");
+  });
+});
+
+describe("backup.yml", () => {
+  const backup = load("backup.yml"),
+    job = jobOf(backup, "database"),
+    secretsOf = (one: { env?: Record<string, string> }) =>
+      Object.values(one.env ?? {}).flatMap(value => /secrets\.(\w+)/.exec(String(value))?.[1] ?? []);
+  test("runs every night on this repository's main, reads only the code and keeps no artifact", () => {
+    expect(backup.on.schedule).toHaveLength(1);
+    expect(backup.permissions).toEqual({ contents: "read" });
+    expect(job.if).toBe("github.repository == 'RukenApp/Ruken' && github.ref == 'refs/heads/main'");
+    expect(readFileSync(join(WORKFLOWS, "backup.yml"), "utf8")).not.toContain("upload-artifact");
+  });
+  test("gives each secret only to the step that needs it", () => {
+    expect((job.steps ?? []).flatMap(one => (secretsOf(one).length ? [[one.name, secretsOf(one)]] : []))).toEqual([
+      ["Take the copy and put it back into an empty database", ["DIRECT_DATABASE_URL"]],
+      ["Lock the copy, and prove that the key opens it", ["BACKUP_KEY"]],
+      ["Store it", ["CLOUDFLARE_API_TOKEN"]],
+    ]);
+  });
+  test("stops with no key, and stores nothing that wasn't tried first", () => {
+    const names = (job.steps ?? []).map(({ name }) => name);
+    expect(names.slice(-3)).toEqual([
+      "Take the copy and put it back into an empty database",
+      "Lock the copy, and prove that the key opens it",
+      "Store it",
+    ]);
+    const dir = scratch(),
+      r = runStep(
+        step(job, names.at(-2)!).run!,
+        dir,
+        { BACKUP_KEY: "", RUNNER_TEMP: dir },
+        fakeBin(dir, { age: "true" }),
+      );
+    expect(r.code).not.toBe(0);
   });
 });
 

@@ -18,6 +18,7 @@ import {
   type MoneyDay,
 } from "./incoming.ts";
 import { ENTRY_KEYS, inLedger, type LedgerTx } from "./ledger.ts";
+import { alarm } from "../../../lib/server/alarm.ts";
 
 // A month closes, it is compared with the provider, and what its pool is shared by. A closed month is never opened again and nothing
 // is dated into it any more, so what is read here for a closed month stays the same from its check until it is final.
@@ -276,7 +277,7 @@ export const compareMonth = (
       return "moved" as const;
     const [silent, ...others] = openPayments.filter(({ id }) => !run.answered.has(id));
     if (silent) {
-      console.error(
+      alarm(
         `A month can't be checked: nothing is known of ${silent.id}${others.length ? ` and ${others.length} more` : ""}`,
       );
       return { problem: "down" as const };

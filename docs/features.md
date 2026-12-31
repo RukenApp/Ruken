@@ -43,6 +43,11 @@ What is hidden there, and how it comes back: [A smaller Ruken](smaller-ruken.md)
 - A wrong address says so, keeps its 404 and goes to the feed: `tests/journeys/not-found.pw.ts` › `a wrong address says there is nothing here, keeps its 404, and goes to the feed`
 - `tests/journeys/not-found.pw.ts` › `a wrong address keeps a member in the app, with its menu`
 - `tests/journeys/not-found.pw.ts` › `a form sent to a wrong address gets a 404 too`
+- Signed in while the database has trouble, a page says it didn't load, in Ruken's look, and Try again brings it back: `tests/journeys/no-account.pw.ts` › `signed in while the database is down, a page says it didn't load and Try again brings it back`
+- `tests/journeys/no-account.pw.ts` › `signed in while the database never answers, a page says it didn't load and Try again brings it back`
+- `tests/journeys/no-account.pw.ts` › `signed in while the database is down, the page speaks their language`
+- `tests/journeys/no-account.pw.ts` › `signed in while the database is down, what needs no account still answers, and signing out works`
+- The page for when nothing else can be drawn has the app's words and colours: `tests/features/shell/trouble.test.ts` › `says what the app's own page says, in its colours, and asks for no other file`
 
 ## Words per language (slice 1)
 
@@ -99,6 +104,7 @@ What is hidden there, and how it comes back: [A smaller Ruken](smaller-ruken.md)
 - Browser errors after "Finds what breaks": `tests/journeys/site/telemetry.pw.ts` › `with Finds what breaks on, a broken page reaches Sentry with its environment and release`
 - Sentry's code lost on the way, the page still works: `tests/journeys/site/telemetry.pw.ts` › `when Sentry's code cannot come in, the page still works and says errors failed to start`
 - Worker errors, always: `tests/journeys/site/telemetry.pw.ts` › `an error in a route on the Worker reaches Sentry with its environment and release`
+- The timed jobs say that they ran and which failed, so an hour without them is noticed: `tests/journeys/site/telemetry.pw.ts` › `the hourly jobs' run reaches Sentry with its schedule, and each job that failed with it`
 
 ## Preview seed and rollback (slice 1)
 
@@ -244,6 +250,8 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 
 - Signed-out Play returns through Join free to the running game in `tests/journeys/join-and-play.pw.ts` › `tapping Play signed out signs in, joins for $0 without a payment method, and launches the game`
 - A game plays in a cross-origin sandboxed frame with the R tab, the Play card, Start over, and Report a problem: `tests/journeys/play.pw.ts` › `a game loads in a cross-origin sandboxed iframe with draggable R tab, Play card, restart, and problem report`
+- A game's page opens only in Ruken's frame, loads nothing from an address its maker didn't list, and can't turn the frame into another page: `tests/journeys/safe-pages.pw.ts` › `a game opens only in its frame, brings in nothing from elsewhere, and can't become another page`
+- Ruken's own pages say what they may load: `tests/journeys/safe-pages.pw.ts` › `Ruken's own pages load all they need under their own rules, and run no script that isn't theirs`
 - The gamepad keyboard comes up on the Play card: `tests/journeys/play.pw.ts` › `someone with a gamepad pauses a game and types what is wrong with it`
 - The loading screens recover from slow, failed, and offline states: `tests/journeys/play-edges.pw.ts` › `game loading handles failure, retry, Tell the maker, and offline play without losing the game`
 - `tests/journeys/play-edges.pw.ts` › `Tell the maker can be pressed again when it didn't send, and Go back leaves the game that won't load`
@@ -253,6 +261,8 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 - Full screen: `tests/journeys/play-edges.pw.ts` › `a game takes the whole screen and gives it back`
 - A Play link that goes nowhere: `tests/journeys/play-edges.pw.ts` › `Play for a game that isn't there or is off Ruken says so, and leads on`
 - Time played, and Keep playing: `tests/journeys/play-edges.pw.ts` › `time in a game counts only while someone plays, and brings it to Keep playing`
+- A game that needs a gamepad: `tests/journeys/play-edges.pw.ts` › `a game that needs a gamepad asks for one first, and starts by itself once it is there`
+- A big game that is slow to come: `tests/journeys/play-edges.pw.ts` › `a big game that is still loading isn't called broken while its files are there`
 - Postgres covers concurrent beta joins, retries, inactive accounts, existing memberships, access past the period end and dormant webhook deduplication in `tests/features/membership/membership.pg.ts`. Provider checks and rollback are rehearsed in `tests/scripts/beta-membership-migration.pg.ts`.
 
 ## Settings, deletion, and the CLI (slice 3)

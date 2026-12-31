@@ -1,0 +1,97 @@
+# The nightly copy of the live database. It takes the copy, puts it back into an empty database that goes away with this
+# run, compares the two (scripts/backup-database.ts), locks the file, opens it again to prove that the key works, and only
+# then stores it in Cloudflare's bucket `ruken-backups`. That bucket's own rules keep a copy from being changed for 11 days
+# and delete it after 12. The games' files are copied by the `ruken-backup` Worker (cloudflare/backup/).
+# How to put one back: docs/rollback.md.
+#
+# The live database is only read. The log is public, so it holds no address and none of the database's words. Nothing is
+# kept as an artifact of this run. When a night is missed, the site's hourly report tells the owner (src/features/shell/backup-age.ts).
+#
+# Secrets (`production` environment): DIRECT_DATABASE_URL, CLOUDFLARE_API_TOKEN (it has to be able to write to R2) and
+# BACKUP_KEY, the `age` key that opens the copies. The owner has a second copy of that key. Variable: CLOUDFLARE_ACCOUNT_ID.
+name: Backup
+
+on:
+  schedule:
+    # Before the daily account purge at 09:17 UTC, and away from the hourly jobs.
+    - cron: "41 7 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  database:
+    name: copy the database
+    if: github.repository == 'RukenApp/Ruken' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: production
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+      - name: Install
+        run: |
+          corepack enable
+          pnpm install --frozen-lockfile
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq age
+
+      - name: Take the copy and put it back into an empty database
+        env:
+          DIRECT_DATABASE_URL: ${{ secrets.DIRECT_DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          if [ -z "${DIRECT_DATABASE_URL:-}" ]; then echo "::error::DIRECT_DATABASE_URL is not set."; exit 1; fi
+          # A secret masks only its exact value, so the bare host is masked too.
+          dbhost=${DIRECT_DATABASE_URL#*://}
+          dbhost=${dbhost##*@}
+          dbhost=${dbhost%%[/?:]*}
+          [ -n "$dbhost" ] && echo "::add-mask::$dbhost"
+          version=$(psql "$DIRECT_DATABASE_URL" -v ON_ERROR_STOP=1 -At -c "SHOW server_version_num" 2> /dev/null) \
+            || { echo "::error::The database could not be asked for its version."; exit 1; }
+          image="postgres:$((version / 10000))"
+          password=$(openssl rand -hex 16)
+          echo "::add-mask::$password"
+          docker run --quiet --detach --name empty -e POSTGRES_PASSWORD="$password" -p 127.0.0.1:5433:5432 "$image" > /dev/null
+          for _ in $(seq 30); do
+            docker exec empty pg_isready -q -h 127.0.0.1 && break
+            sleep 1
+          done
+          program="docker run --rm -i --network host -e PGHOST -e PGPORT -e PGUSER -e PGPASSWORD -e PGDATABASE -e PGSSLMODE $image"
+          RESTORE_DATABASE_URL="postgres://postgres:$password@127.0.0.1:5433/postgres" \
+            PG_DUMP="$program pg_dump" PG_RESTORE="$program pg_restore" \
+            node scripts/backup-database.ts "$RUNNER_TEMP/copy.dump"
+
+      - name: Lock the copy, and prove that the key opens it
+        env:
+          BACKUP_KEY: ${{ secrets.BACKUP_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${BACKUP_KEY:-}" ]; then echo "::error::BACKUP_KEY is not set."; exit 1; fi
+          cd "$RUNNER_TEMP"
+          age --encrypt --recipient "$(age-keygen -y <(printf '%s\n' "$BACKUP_KEY"))" --output copy.dump.age copy.dump
+          age --decrypt --identity <(printf '%s\n' "$BACKUP_KEY") copy.dump.age | cmp - copy.dump
+          rm copy.dump
+          echo "The copy is locked, and the key opens it."
+
+      - name: Store it
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          name="ruken-backups/db/$(date -u +%Y-%m-%dT%H%M%SZ).dump.age"
+          pnpm exec wrangler r2 object put "$name" --remote --file "$RUNNER_TEMP/copy.dump.age"
+          pnpm exec wrangler r2 object get "$name" --remote --file "$RUNNER_TEMP/stored.age"
+          cmp "$RUNNER_TEMP/stored.age" "$RUNNER_TEMP/copy.dump.age"
+          echo "Stored, and read back the same."

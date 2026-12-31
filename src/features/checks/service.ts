@@ -1,6 +1,7 @@
 import { offNow } from "../../lib/hidden.ts";
 import { systemClock, type Clock } from "../../lib/clock.ts";
 import type { AppRoot } from "../../lib/server/root.ts";
+import { markOff } from "../../lib/files/off.ts";
 import { asked, inAsked } from "../../lib/words/asked.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { pickSellingWords } from "../../lib/words/selling/index.ts";
@@ -307,7 +308,7 @@ export function createChecks(
     reports?: { slug: string; version: string },
     ai?: { tx: Tx; aiCallId: string },
   ) {
-    const { says, removed } = await rows.locked(async tx => {
+    const { says, removed, down } = await rows.locked(async tx => {
       if (!(await tx.lock(before.id))) throw conflict();
       const game = await tx.game(before.id);
       if (!game) throw conflict();
@@ -333,7 +334,7 @@ export function createChecks(
       const closed = reports ? await closeReported(tx, game, reports, call, decidedAt) : 0;
       if (call.do === "leave-up") {
         await record({ reports: closed });
-        return { says: staff.keep(game.name), removed: [] };
+        return { says: staff.keep(game.name), removed: [], down: null };
       }
       checkSnapshot(before, game, call);
       const decision = decisionFor(game, call);
@@ -370,8 +371,13 @@ export function createChecks(
             : undefined,
       );
       const says = saidOf(game.name, call, next, taken, kind === "update");
-      return { says, removed };
+      return { says, removed, down: call.do === "take-down" ? game.publicId : null };
     }, ai?.tx);
+    // Whoever has it open can't open it again. The hourly job writes a mark that didn't get through (`keepOff`).
+    if (down)
+      await markOff(root.files, down).catch((error: unknown) =>
+        console.error("game:off", error instanceof Error ? error.name : typeof error),
+      );
     await deleteRemoved(root.files, removed, clock);
     return { says };
   }

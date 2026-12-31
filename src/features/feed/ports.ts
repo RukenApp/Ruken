@@ -53,7 +53,8 @@ export interface FeedRepository {
   unpausedAmong(userIds: readonly string[]): Promise<Set<string>>;
   makersOf(userIds: readonly string[]): Promise<Map<string, Maker>>;
   memberBeatsByGame(since: Date, now: Date): Promise<Map<string, number>>;
-  playDays(since: Date, now: Date, gameIds: readonly string[]): Promise<PlayDayRow[]>;
+  /** Everyone's, or one person's. */
+  playDays(since: Date, now: Date, gameIds: readonly string[], userId?: string): Promise<PlayDayRow[]>;
   markCounts(gameIds: readonly string[]): Promise<Map<string, Counts>>;
 }
 

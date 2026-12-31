@@ -29,8 +29,12 @@ export interface GamePage {
   aboutIn?: string;
   age: Age;
   marks: Mark[];
+  /** Why it has that age: what its maker said is in it, then what they added in their own words. */
+  why: string[];
   tags: string[];
   controls: string[];
+  /** What else its maker said about it, like flashing lights. */
+  also: string[];
   players: string[];
   languages: string[];
   released: Date | null;
