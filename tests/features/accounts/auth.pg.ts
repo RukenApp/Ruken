@@ -595,6 +595,40 @@ describe("forgot password", () => {
     expect((await finish(number, code, "yet another horse")).status).toBe(400);
   });
 
+  it("signs out a device that got in with the old password while the new one was being saved", async () => {
+    const number = nextNumber(),
+      userId = await accountWith(number),
+      token = `late-${userId}`;
+    const during = db().$extends({
+      query: {
+        account: {
+          async $allOperations({ operation, args, query }) {
+            if (operation.startsWith("update"))
+              await db().session.create({ data: { userId, token, expiresAt: new Date("2099-01-01") } });
+            return query(args);
+          },
+        },
+      },
+    }) as unknown as PrismaClient;
+    const slow = createAuth({
+      prisma: during,
+      secret: SECRET,
+      production: true,
+      baseURL: ORIGIN,
+      mailer: capture,
+      texter,
+      cookies,
+      clock,
+      runInBackground,
+    });
+    await request(number);
+    const newPassword = "a brand new horse",
+      otp = codesTo(number)[0]!.code!;
+    const done = await post("/phone-number/reset-password", { phoneNumber: number, otp, newPassword }, { auth: slow });
+    expect(done.status).toBe(200);
+    expect(await db().session.count({ where: { userId } })).toBe(0);
+  });
+
   it("does not sign the person in by itself", async () => {
     const number = nextNumber();
     await accountWith(number);
