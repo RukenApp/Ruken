@@ -486,6 +486,20 @@ export const words = {
       over: "Our AI stopped itself until the owner starts it again. This one is yours to decide.",
     },
   },
+  /** A game's languages, read together. A name is a language's, such as "Spanish (Español)". */
+  spoken: {
+    count: (n: number) => (n === 1 ? "1 language" : `${n} languages`),
+    ask: "Read each line beside its English. Does it say the same, with nothing rude in it?",
+    accept: (n: number) => (n === 1 ? "Let it in" : `Let all ${n} in`),
+    sure: (n: number, game: string) =>
+      n === 1
+        ? `Let this language in? People who play ${game} read it right away.`
+        : `Let these ${n} languages in? People who play ${game} read them right away.`,
+    back: (name: string) => `Send ${name} back`,
+    allIn: (n: number) => (n === 1 ? "It's in." : `All ${n} are in.`),
+    someIn: (n: number, names: string) => `${n} ${n === 1 ? "is" : "are"} in. These didn't go in: ${names}.`,
+    noneIn: "Nothing went in.",
+  },
   queue: {
     yours: "Yours",
     everything: "Everything",
