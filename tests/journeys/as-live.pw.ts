@@ -79,6 +79,37 @@ test("on ruken.io someone joins and signs in with an email, and nothing asks for
   }
 });
 
+test("on ruken.io a closed country is told so, and no address is kept", async ({ page }, info) => {
+  const { db, phone, button, state, cleanup } = accountFixture(page, info, "843");
+  const email = `reed${phone.slice(1)}@example.com`;
+  try {
+    await openApp(page, "/sign-up");
+    await field(page, words.field.email).fill(email);
+    await pick(page, new RegExp("^" + emailWords.live), "Singapore");
+    await button(by.text).click();
+    await state("nocountry", "country-closed");
+    await expect(button(w.tell)).toHaveCount(0);
+    await expect(button(w.clips)).toHaveCount(1);
+    expect(await layoutProblems(page)).toEqual([]);
+    const asked = await page.evaluate(
+      body =>
+        fetch("/api/accounts/country-waitlist", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body,
+        }).then(answer => answer.status),
+      JSON.stringify({ countryCode: "SG", email }),
+    );
+    expect(asked).toBe(404);
+    expect(await db.countryWaitlist.count({ where: { email } })).toBe(0);
+    await button(w.clips).click();
+    await expect(page.getByRole("dialog", { name: w.title.nocountry })).toHaveCount(0);
+  } finally {
+    await db.countryWaitlist.deleteMany({ where: { email } });
+    await cleanup();
+  }
+});
+
 test("on ruken.io someone who joined with a phone gets in with it, adds an email and signs in with that", async ({
   page,
 }, info) => {
@@ -123,10 +154,17 @@ test("on ruken.io a hidden page leads to the nearest one that is there, and ever
   const { db, id, finish } = await settingsFixture(page, info, "842");
   try {
     // Someone who joined before the Terms were finished is asked to agree, once.
-    await openApp(page, "/feed");
-    await expect(page).toHaveURL(/\/agree$/);
+    // Settings and the Terms open without a yes, and any other page asks first and comes back to it after.
+    for (const path of ["/settings", "/terms"]) {
+      await openApp(page, path);
+      await expect(page).toHaveURL(new RegExp(path + "$"));
+    }
+    await openApp(page, "/search?q=orbit");
+    await expect(page).toHaveURL("/agree?next=%2Fsearch%3Fq%3Dorbit");
     expect(await layoutProblems(page)).toEqual([]);
     await page.getByRole("button", { name: agreeWords.yes }).click();
+    await expect(page).toHaveURL("/search?q=orbit");
+    await openApp(page, "/feed");
     // Then Ruken opens on the ask for an email for someone who has only a phone number, and goes on without one.
     await expect(page).toHaveURL(/\/settings\/email$/);
     expect(await db.user.findUniqueOrThrow({ where: { id } })).toMatchObject({ termsVersion: TERMS_VERSION });

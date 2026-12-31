@@ -14,9 +14,13 @@ import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { pickChangesWords } from "../../lib/words/changes/index.ts";
 import { newGamesOpen } from "./new-games.server.ts";
 
-/** Stops a game nobody said is theirs. A press or a command that says so in the same go is kept. */
+/** Read in a terminal or by a helper, so it is English like the rest of what those read. */
+const ONLY_A_PERSON = "Only a person can say whose game this is. Send it once yourself, on ruken.io/make.";
+
+/** Stops a game nobody said is theirs. A press or a command that says so in the same go is kept, unless a helper's key sent it. */
 export async function needsMine(games: Pick<ReturnType<typeof gamesBy>, "sayMine">, game: MakerGame, said: unknown) {
   if (!asksMine(game)) return;
+  if (game.hand?.helper !== undefined) throw new GameError(ONLY_A_PERSON, 403);
   if (said !== true) throw new GameError(pickMakerWords(theirs()).studio.theirs.needed);
   await games.sayMine(game.slug, game.makerUserId);
 }

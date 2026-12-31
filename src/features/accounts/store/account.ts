@@ -238,7 +238,7 @@ export function repository(db: AccountDatabase, clock: Clock) {
       );
     },
 
-    /** Keeps the language someone picked, also while they are suspended or leaving. `first` only where they never picked one. */
+    /** Keeps that someone agreed to the Terms that hold now. Once is enough: a second press changes nothing. */
     async agreeToTerms(id: string) {
       await db.user.updateMany({
         where: { id, status: "active", OR: [{ termsVersion: null }, { termsVersion: { not: TERMS_VERSION } }] },
@@ -246,6 +246,7 @@ export function repository(db: AccountDatabase, clock: Clock) {
       });
     },
 
+    /** Keeps the language someone picked, also while they are suspended or leaving. `first` only where they never picked one. */
     async saveLanguage(id: string, language: string, first = false) {
       return (
         (

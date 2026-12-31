@@ -3,14 +3,11 @@ import { GameError } from "../../../../../../features/games/games.ts";
 import { pickMakerWords } from "../../../../../../lib/words/maker/index.ts";
 import { needsMine } from "../../../../send-game.server.ts";
 import { newGamesOpen } from "../../../../new-games.server.ts";
-import { gameProblem, problem, readJson } from "../../../api.server.ts";
+import { gameProblem, mineProblem, problem, readJson } from "../../../api.server.ts";
 import { onGame } from "../../game-call.server.ts";
 import { liveSend, readGame, unanswered } from "../../game-view.server.ts";
 
-const {
-  questions: words,
-  studio: { theirs: mine },
-} = pickMakerWords("en");
+const { questions: words } = pickMakerWords("en");
 
 export const POST = onGame(async ({ service, game, userId, event }) => {
   // From someone who can edit it goes to an Owner first.
@@ -39,10 +36,10 @@ export const POST = onGame(async ({ service, game, userId, event }) => {
     } else return problem(400, "That game can't be sent right now.");
   } catch (error) {
     if (!(error instanceof GameError)) throw error;
+    const whose = mineProblem(error);
+    if (whose) return whose;
     return gameProblem(error, {
       ...(error.message === words.agreement && { agreement: true }),
-      // The command line asks the person, and sends their yes.
-      ...(error.message === mine.needed && { mine: { ask: mine.ask } }),
       ...(error.message === words.unfinished && (await unanswered(game.slug, userId, error.question))),
     });
   }

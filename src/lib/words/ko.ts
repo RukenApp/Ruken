@@ -512,10 +512,10 @@ export const words = {
     yes: "네",
     choose: "고르기",
     line: "로그인하고 플레이할 수 있도록 몇 가지는 항상 켜져 있어요. 아래 두 가지는 직접 고를 수 있어요.",
-    breaks: { title: "고장 난 곳 찾기", line: "화면에 문제가 생기면 Ruken에 알려요." },
+    breaks: { title: "고장 난 곳 찾기", line: "화면에 문제가 생기면 Sentry가 Ruken에 알려요." },
     likes: {
       title: "사람들이 좋아하는 것 알아보기",
-      line: "방문 수와 사람들이 보고 누르는 것을 세요. 누구인지는 절대 보지 않아요.",
+      line: "Cloudflare는 방문 수를, PostHog는 사람들이 보고 누르는 것을 세요. 누구인지는 절대 보지 않아요.",
     },
     note: "광고가 없어요. 데이터를 절대 팔지 않아요.",
     save: "저장",

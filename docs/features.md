@@ -8,6 +8,7 @@ One line per journey: what a person does, and the test that proves it, written `
 What is hidden there, and how it comes back: [A smaller Ruken](smaller-ruken.md).
 
 - `tests/journeys/as-live.pw.ts` › `on ruken.io someone joins and signs in with an email, and nothing asks for a phone number`
+- `tests/journeys/as-live.pw.ts` › `on ruken.io a closed country is told so, and no address is kept`
 - `tests/journeys/as-live.pw.ts` › `on ruken.io someone who joined with a phone gets in with it, adds an email and signs in with that`
 - `tests/journeys/as-live.pw.ts` › `on ruken.io a hidden page leads to the nearest one that is there, and every page left fits`
 - Someone here before the Terms were finished is asked once to agree, then goes on: the last two of these, and `tests/features/shell/hidden.pg.ts`

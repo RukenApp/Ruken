@@ -19,6 +19,7 @@ On 2026-12-31 the owner chose to do less and do it well: "I'm willing to cut any
 | `unreal` | Unreal 5 as a choice for a new game, and its guide |
 | `phone` | Signing up with a phone number, and every text |
 | `adults` | Games made for people 18 and older, and the face check before the first one. None can be sent or let in, and one that was live shows to nobody but its maker. It comes back once a lawyer has read a screen that asks before a face is scanned |
+| `waiting` | "Tell me when" on the card for a country Ruken isn't open in. Nothing ever sent that message, and keeping addresses from those countries brings their privacy laws with it. Before it comes back, Privacy has to name the list and how long a row stays |
 
 - On the server ask `isOff(root, "talks")`, or `offNow("adults")` in a rule that has no root. On a screen ask `hides("talks")` (`src/lib/ui/hides.ts`).
 - `src/features/shell/hidden-addresses.ts` lists every address of a hidden feature. A page leads to the nearest one that is there. An address the command line calls answers 404 and says in words that the feature is off. The command line itself keeps every command.

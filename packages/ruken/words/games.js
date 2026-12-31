@@ -162,10 +162,6 @@ export const games = {
   sendAgainInstead: (problem, game) => `${problem} Send what you have again with: ${PREFIX} send ${game}`,
   /** @param {string} problem @param {string} game */
   sendNewestInstead: (problem, game) => `${problem} Send its newest files with: ${PREFIX} update ${game}`,
-  /** @param {string} question */
-  typeMine: question => `${question} Type yes, or anything else to stop:`,
-  /** @param {string} game */
-  notMine: game => `Nothing was sent. Only you can say yes, in a terminal: ${PREFIX} send ${game}`,
   /** @param {string} problem @param {string} game */
   agreeFirst: (problem, game) => `${problem} Read it and agree with: ${PREFIX} agree ${game}`,
   /** @param {string} problem @param {string} game @param {string} question */

@@ -35,6 +35,9 @@ const watchRequest = sentryHandle();
 const HELD_PAGES =
   /^(?:\/\([^/]+\))?\/(?:held|locked(?:\/details)?|sign-out|terms|privacy|cookies|copyright|accessibility|licenses|stop-emails\/[^/]+|contact(?:\/.*)?|help(?:\/.*)?|legal\/.*)$/;
 
+/** Where Ruken opens: the pages that first ask someone to agree to the Terms. Settings, signing out, help and the Terms themselves never do. */
+const OPENS = /^\/(?:feed|g|search|inbox|me|make(?!\/github)|\[handle=at\])(?:\/|$)/;
+
 const SIGN_INS = /^\/(?:sign-in|sign-up|forgot-password)$/;
 
 const identify: Handle = async ({ event, resolve }) => {
@@ -160,9 +163,11 @@ async function whoAsks(event: RequestEvent): Promise<string[]> {
 function sentTo({ isDataRequest, locals, route, url }: RequestEvent) {
   if (locals.held && !HELD_PAGES.test(route.id ?? "")) return "/held";
   if (locals.young && !HELD_PAGES.test(route.id ?? "")) return "/locked";
-  const opensRuken = route.id === "/feed" && !url.search && !isDataRequest;
-  if (locals.needsTerms && opensRuken) return "/agree";
-  if (locals.needsEmail && opensRuken) return "/settings/email";
+  if (locals.needsTerms && !isDataRequest && OPENS.test(route.id ?? "")) {
+    const next = url.pathname + url.search;
+    return "/agree" + (next === "/feed" ? "" : "?next=" + encodeURIComponent(next));
+  }
+  if (locals.needsEmail && route.id === "/feed" && !url.search && !isDataRequest) return "/settings/email";
   // Signing in or up again would only bring someone who waits back here. A step says they are still filling in their account.
   return locals.waiting && SIGN_INS.test(route.id ?? "") && !url.searchParams.has("step") ? "/waiting" : null;
 }

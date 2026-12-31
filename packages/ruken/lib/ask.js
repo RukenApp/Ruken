@@ -1,4 +1,5 @@
 import { general } from "../words/general.js";
+import { whose } from "../words/whose.js";
 import { readKey, rukenAddress } from "./settings.js";
 import { Told } from "./told.js";
 
@@ -101,4 +102,23 @@ export async function askOrTell(ctx, method, path, options) {
   const { status, body } = await ask(ctx, method, path, options);
   if (status >= 200 && status < 300) return body;
   throw new Told(typeof body?.problem === "string" ? body.problem : general.strangeAnswer);
+}
+
+/**
+ * Sends a game, or says an Owner's yes to one. Ruken asks once whose game it is, and only a person's own yes counts: it is typed here, and
+ * nothing else can supply it.
+ *
+ * @param {Ctx} ctx
+ * @param {string} path
+ * @param {Record<string, unknown>} json
+ * @param {string} command What to type to be asked again.
+ * @returns {Promise<{ status: number, body: any }>}
+ */
+export async function askWhose(ctx, path, json, command) {
+  const answer = await ask(ctx, "POST", path, { json });
+  const question = answer.body?.mine?.ask;
+  if (typeof question !== "string") return answer;
+  if ((await ctx.prompt(whose.typeYes(question))).trim().toLowerCase() !== "yes")
+    throw new Told(whose.notMine(command));
+  return ask(ctx, "POST", path, { json: { ...json, mine: true } });
 }

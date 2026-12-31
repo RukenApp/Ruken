@@ -310,6 +310,12 @@ it("refuses a yes to an 18+ game while those are held back", async () => {
     yes = () => letIn(game, game.changedAt!.toISOString() as never);
   await expect(answering({ language: "en", hides: new Set(["adults"]) }, yes)).rejects.toThrow("18+ games for now");
   expect(await db.gameReview.count()).toBe(0);
+  // Nor does a yes from before let it in when its day comes. It waits on.
+  await yes();
+  clock.advance(8 * 864e5);
+  await answering({ language: "en", hides: new Set(["adults"]) }, () => checks.sendOutDecisionDays());
+  expect(await db.decisionOutcome.findMany()).toMatchObject([{ result: "lapsed" }]);
+  expect((await db.game.findUniqueOrThrow({ where: { id } })).state).toBe("waiting");
 });
 
 it("applies a returning game and a live update immediately, refusing stale state, changes and unreviewed parts", async () => {

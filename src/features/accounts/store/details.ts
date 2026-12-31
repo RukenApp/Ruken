@@ -84,7 +84,9 @@ export async function detailsOf(db: AccountDatabase, id: string) {
       playerStats: { select: { best: true, at: true, signal: { select: { code: true, game } } } },
       membershipPayments: { select: { plan: true, paidAt: true } },
       membershipCharges: { select: { cents: true, paidAt: true } },
-      games: { select: { name: true, slug: true, oneLine: true, about: true, state: true, createdAt: true } },
+      games: {
+        select: { name: true, slug: true, oneLine: true, about: true, state: true, createdAt: true, mineAt: true },
+      },
       gameChanges: { select: { what: true, subject: true, at: true, game } },
       makerAgreements: { select: { version: true, acceptedAt: true } },
       githubInstallations: { select: { accountLogin: true, createdAt: true } },

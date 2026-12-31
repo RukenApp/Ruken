@@ -1,11 +1,11 @@
 import { fail, redirect } from "@sveltejs/kit";
-import { accountsOf } from "../../features/accounts/accounts.ts";
+import { accountsOf, safeNext } from "../../features/accounts/accounts.ts";
 import { needsFromHere } from "../../lib/server/from-here.ts";
 import type { Actions, PageServerLoad } from "./$types";
 
-/** Where the feed leads someone who hasn't agreed to the Terms that hold now. Anyone else goes to the feed. */
-export const load: PageServerLoad = ({ locals, setHeaders }) => {
-  if (!locals.needsTerms) redirect(303, "/feed");
+/** Where Ruken leads someone who hasn't agreed to the Terms that hold now, before the page they opened. Anyone else goes on to it. */
+export const load: PageServerLoad = ({ locals, setHeaders, url }) => {
+  if (!locals.needsTerms) redirect(303, safeNext(url.searchParams.get("next")));
   setHeaders({ "cache-control": "private, no-store" });
   return { menu: false, topRow: false };
 };
@@ -20,6 +20,6 @@ export const actions: Actions = {
       console.error("terms not kept", error instanceof Error ? error.name : typeof error);
       return fail(503, { failed: true });
     }
-    redirect(303, "/feed");
+    redirect(303, safeNext(url.searchParams.get("next")));
   },
 };

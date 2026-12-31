@@ -24,6 +24,8 @@ export const HIDDEN = {
   phone: true,
   /** Games made for people 18 and older, and the face check before the first one. A lawyer reads how that asks first. */
   adults: true,
+  /** "Tell me when", which keeps an address from a country Ruken isn't open in. */
+  waiting: true,
 } as const satisfies Record<string, boolean>;
 export type Hidden = keyof typeof HIDDEN;
 export const HIDDEN_NAMES = Object.keys(HIDDEN) as Hidden[];

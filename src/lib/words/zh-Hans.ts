@@ -490,8 +490,11 @@ export const words = {
     yes: "可以",
     choose: "自己选",
     line: "其中几个始终保留，这样你才能登录和玩游戏。下面两个由你决定。",
-    breaks: { title: "发现故障", line: "页面出错时告诉我们。" },
-    likes: { title: "了解大家喜欢什么", line: "统计访问次数，以及大家看了什么、点了什么。绝不会记录你是谁。" },
+    breaks: { title: "发现故障", line: "页面出错时，Sentry会告诉我们。" },
+    likes: {
+      title: "了解大家喜欢什么",
+      line: "Cloudflare统计访问次数，PostHog统计大家看了什么、点了什么。绝不会记录你是谁。",
+    },
     note: "没有广告。我们绝不出售你的数据。",
     save: "保存",
     notDeleted: "已经关闭，但删除没有完成。请重试。",

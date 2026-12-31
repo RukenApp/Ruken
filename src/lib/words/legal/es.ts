@@ -26,7 +26,7 @@ export const words = {
       "Gratis hasta el lanzamiento de Ruken.",
       "Las reseñas, las conversaciones, los clips y tu página son tuyos. Permites que Ruken los muestre en Ruken. Retiramos lo que incumple las reglas.",
       "Los autores son dueños de sus juegos y aceptan el acuerdo de autor en el Estudio. Una persona juega cada juego antes de que salga.",
-      "Avísanos con Informar de un problema. Podemos suspender una cuenta que incumple las reglas, y te decimos por qué. Si se trata de daño a un menor, puede que solo digamos que era algo que no permitimos.",
+      "Avísanos con Informar de un problema. Podemos poner en pausa una cuenta que incumple las reglas, y te decimos por qué. Si se trata de daño a un menor, puede que solo digamos que era algo que no permitimos.",
     ],
     what: {
       title: "Qué es Ruken",
@@ -96,8 +96,8 @@ export const words = {
       text: "Si algo de aquí copia tu obra, envíanos un aviso desde la página Obras copiadas. Lo retiramos rápido. Cerramos las cuentas de quienes siguen subiendo lo que no es suyo.",
     },
     pause: {
-      title: "Si suspendemos o cerramos tu cuenta",
-      text: "Podemos suspender o cerrar una cuenta que incumple estas reglas. Te decimos por qué, salvo que la ley o la seguridad de alguien nos lo impida. Puedes pedirnos que lo miremos otra vez. Puedes eliminar tu cuenta cuando quieras.",
+      title: "Si ponemos en pausa o cerramos tu cuenta",
+      text: "Podemos poner en pausa o cerrar una cuenta que incumple estas reglas. Te decimos por qué, salvo que la ley o la seguridad de alguien nos lo impida. Puedes pedirnos que lo miremos otra vez. Puedes eliminar tu cuenta cuando quieras.",
     },
     makers: {
       title: "Si haces juegos",
@@ -115,12 +115,12 @@ export const words = {
       title: "Si no estamos de acuerdo",
       bullets: [
         "Escríbenos primero. Ambas partes damos 30 días para arreglarlo antes de ir a un tribunal.",
-        "Se aplica la ley de Illinois, en EE. UU., y deciden sus tribunales. Puedes acudir a un tribunal de reclamos menores donde vives. Si eres consumidor fuera de EE. UU., conservas los derechos que te da tu propia ley y puedes ir a un tribunal allí.",
+        "Se aplica la ley de Illinois, en EE. UU., y deciden sus tribunales. Puedes acudir a un tribunal de reclamos menores donde vives. Si eres una persona consumidora fuera de EE. UU., conservas los derechos que te da tu propia ley y puedes ir a un tribunal allí.",
       ],
     },
     changes: {
       title: "Cambios",
-      text: "Cuando un cambio te importa, te enviamos un email al menos 30 días antes de que empiece, y te pedimos que lo aceptes la próxima vez que abras Ruken. Si no lo aceptas, puedes eliminar tu cuenta. Con cada cambio, cambiamos la fecha de arriba.",
+      text: "Cuando un cambio es importante para ti, te enviamos un email al menos 30 días antes de que empiece, y te pedimos que lo aceptes la próxima vez que abras Ruken. Si no lo aceptas, puedes eliminar tu cuenta. Con cada cambio, cambiamos la fecha de arriba.",
     },
     feedLink: "Cómo funciona el feed",
     makerLink: "Leer el acuerdo de autor",
@@ -153,26 +153,26 @@ export const words = {
         "Guardamos qué Términos aceptaste y cuándo. Eso lo eliminamos con tu cuenta.",
         `Mientras te registras. Hasta que escribes el código que te enviamos por email, guardamos tu email, tu contraseña codificada y el día en que cumples ${ADULT_AGE}, durante un máximo de ${pendingMinutes} minutos.`,
         `Dónde tienes la sesión abierta. De cada teléfono o computadora donde inicias sesión, guardamos su dirección de internet y el nombre de su navegador. Una sesión dura ${sessionDays} días desde la última vez que usaste Ruken, o hasta que la cierres.`,
-        `Tus computadoras. Si dejas que una computadora use tu Ruken (npx @ruken/cli sign-in), guardamos su nombre, una copia codificada de su clave, y cuándo le diste acceso y se usó por última vez. Una clave deja de funcionar después de ${KEY_UNUSED_DAYS} días sin uso, o cuando la quitas. Cambiar o restablecer tu contraseña quita todas las computadoras.`,
+        `Tus computadoras. Si dejas que una computadora use tu Ruken (npx @ruken/cli sign-in), guardamos su nombre, una copia codificada de su clave, cuándo le diste acceso y cuándo se usó por última vez. Una clave deja de funcionar después de ${KEY_UNUSED_DAYS} días sin uso, o cuando la quitas. Cambiar o restablecer tu contraseña quita todas las computadoras.`,
         `Mientras una computadora pide iniciar sesión. Guardamos la ciudad y el país desde donde lo pidió, para mostrártelos antes de que digas Sí. El código sirve durante ${CODE_LIFETIME_MS / 60000} minutos, y los códigos viejos se borran a medida que llegan otros nuevos.`,
-        "La lista de espera. Mientras a Ruken solo se entre con invitación, si te unes sin una, guardamos que estás esperando y desde cuándo. El personal ve tu nombre, tu dirección de Ruken y cuándo te uniste. Eliminamos que esperaste cuando te dejamos entrar, o con tu cuenta. Guardamos una nota de quién te dejó entrar y cuándo.",
-        "Tu página de miembro. Guardamos tu nombre y tu dirección de miembro, una línea sobre ti, la foto, el banner y los enlaces que agregues, y el orden de tus secciones. Si publicas tu página, cualquiera puede ver tu nombre y tu dirección. Los números son simples totales.",
-        "Fotos y banners. Una foto o un banner nuevo se ve enseguida. Nadie en Ruken lo mira antes. Cualquiera puede denunciar una página, y entonces la mira una persona de Ruken. No enviamos tus fotos a ningún revisor de fuera.",
+        "La lista de espera. Mientras a Ruken solo se entre con invitación, si te unes sin una, guardamos que estás esperando y desde cuándo. El personal ve tu nombre, tu dirección de Ruken y cuándo te uniste. Eliminamos el registro de que esperaste cuando te dejamos entrar, o con tu cuenta. Guardamos una nota de quién te dejó entrar y cuándo.",
+        "Tu página de miembro. Guardamos tu nombre y tu dirección de miembro, una línea sobre ti, la foto, la portada y los enlaces que agregues, y el orden de tus secciones. Si publicas tu página, cualquiera puede ver tu nombre y tu dirección. Los números son simples totales.",
+        "Fotos y portadas. Una foto o una portada nueva se ve enseguida. Nadie en Ruken la mira antes. Cualquiera puede denunciar una página, y entonces la mira una persona de Ruken. No enviamos tus fotos a ningún revisor de fuera.",
         "Enlaces. Comprobamos la dirección de un enlace nuevo con nuestras propias reglas antes de que lo vea nadie más. No se la enviamos a nadie. Si no pasa, lo mira una persona de Ruken.",
-        "Tu bandeja de entrada. La formamos con cosas que ya están en Ruken: respuestas para ti, me gusta, seguimientos y juegos que sigues o tienes en tu lista de deseos. Guardamos cuándo la miraste por última vez y qué tipos de avisos nos pediste destacar.",
+        "Tu bandeja. La formamos con cosas que ya están en Ruken: respuestas para ti, me gusta, seguimientos y juegos que sigues o tienes en tu lista de deseos. Guardamos cuándo la miraste por última vez y qué tipos de avisos nos pediste destacar.",
         "Preguntas a un autor. Cuando pides ayuda a un autor, su equipo puede leer tu pregunta y lo que escribas después. El personal de Ruken solo la lee si tú o el autor denuncian un mensaje. En ese caso ve ese mensaje y los anteriores. La eliminamos cuando eliminas tu cuenta. Las personas en Japón no pueden enviarlas ni recibirlas.",
         "Puedes denunciar la página de cualquiera. Guardamos qué página, tu motivo, lo que hayas escrito y cuándo. Solo el personal lee la denuncia. Puedes elegir silenciar a la persona cuando la denuncia se haya enviado.",
         "Denuncias. Cuando denuncias algo, guardamos una nota de lo que decidimos durante 90 días para poder decírtelo. Nunca le decimos a nadie quién hizo una denuncia.",
-        "Mensajes a Ruken. Si nos escribes desde la página Contacto, guardamos lo que escribiste, tu email, tu idioma, cuándo llegó, qué hicimos y nuestra respuesta. Algunos formularios también piden tu nombre, tu dirección o tu número de teléfono, y eso también lo guardamos. Lo lee el personal. Un aviso sobre obras copiadas se le puede mostrar a la persona que subió la obra, y la respuesta a un aviso va a la persona que lo envió. Lo eliminamos un año después de responder. Si trata de una foto privada, de obras copiadas, o de la policía y los tribunales, lo eliminamos 3 años después.",
-        "Cuando Ruken actúa. Si devolvemos un juego, retiramos algo, damos una advertencia o suspendemos una cuenta, guardamos qué hicimos, cuándo y por qué. El personal también puede escribir notas sobre una cuenta. Las guardamos después de que se elimina la cuenta. Nombran la cuenta con un código, y ocultamos los números de teléfono, los emails y las fechas de nacimiento que el personal escribe en las notas sobre una cuenta.",
-        "Si te avisamos de algo que decidimos, el mensaje se queda en tu bandeja de entrada durante 90 días. Si nos pides que lo miremos otra vez, eliminamos lo que escribiste con tu cuenta. Si lo pediste por un estudio, se borra cuando se elimina el estudio.",
+        "Mensajes a Ruken. Si nos escribes desde la página Contacto, guardamos lo que escribiste, tu email, tu idioma, cuándo llegó, qué hicimos y nuestra respuesta. Algunos formularios también piden tu nombre, tu dirección o tu número de teléfono, y eso también lo guardamos. Lo lee el personal. Un aviso sobre obras copiadas se le puede mostrar a la persona que subió la obra, y la respuesta a un aviso va a la persona que lo envió. Lo eliminamos un año después de responder. Si trata de una imagen íntima, de obras copiadas, o de la policía y los tribunales, lo eliminamos 3 años después.",
+        "Cuando Ruken actúa. Si devolvemos un juego, retiramos algo, damos una advertencia o ponemos en pausa una cuenta, guardamos qué hicimos, cuándo y por qué. El personal también puede escribir notas sobre una cuenta. Las guardamos después de que se elimina la cuenta. Nombran la cuenta con un código, y ocultamos los números de teléfono, los emails y las fechas de nacimiento que el personal escribe en las notas sobre una cuenta.",
+        "Si te avisamos de algo que decidimos, el mensaje se queda en tu bandeja durante 90 días. Si nos pides que lo miremos otra vez, eliminamos lo que escribiste con tu cuenta. Si lo pediste en nombre de un estudio, se borra cuando se elimina el estudio.",
         "Si cerramos una cuenta para siempre, guardamos una copia codificada de su número de teléfono y su email, para que no puedan usarse para volver a unirse. La guardamos después de que se elimina la cuenta.",
-        `Daño a un menor. Si una foto o un banner pudiera dañar a un menor, lo guardamos bajo llave y podemos informar a la CyberTipline, como pide la ley. Guardamos la foto y quién la subió, con su nombre, su dirección en Ruken, su número de teléfono, el email con el que inicia sesión, el email con el que paga si lo hay, el día en que cumple ${ADULT_AGE}, su país y región, cuándo se unió, y hasta 50 inicios de sesión con la dirección de internet, el tipo de dispositivo y el lugar aproximado. Lo guardamos después de que se elimina la cuenta. Si nos equivocamos y no informamos, eliminamos lo que copiamos sobre esa persona después de 7 días, salvo que haya otro caso sobre ella abierto o ya informado.`,
+        `Daño a un menor. Si una foto o una portada pudiera dañar a un menor, la guardamos bajo llave y podemos informar de ello a la CyberTipline, como pide la ley. Guardamos la foto y quién la subió, con su nombre, su dirección en Ruken, su número de teléfono, el email con el que inicia sesión, el email con el que paga si lo hay, el día en que cumple ${ADULT_AGE}, su país y región, cuándo se unió, y hasta 50 inicios de sesión con la dirección de internet, el tipo de dispositivo y el lugar aproximado. Lo guardamos después de que se elimina la cuenta. Si nos equivocamos y no informamos, eliminamos lo que copiamos sobre esa persona después de 7 días, salvo que haya otro caso sobre ella abierto o ya informado.`,
       ],
     },
     shares:
       "Quién comparte el dinero de tu estudio. Guardamos quién lo comparte, el porcentaje de cada persona y quién dijo que sí. Cualquiera puede ver tu parte en la página de dinero del estudio. La guardamos después de que eliminas tu cuenta, sin tu nombre.",
-    fans: "Quién te trajo. Si te unes desde el enlace de un autor, guardamos qué autor fue, para poder pagarle. Ve cuántas personas se unieron, nunca quiénes.",
+    fans: "Quién te trajo. Si te unes desde el enlace de un autor, guardamos qué autor fue, para poder pagarle. El autor ve cuántas personas se unieron, nunca quiénes.",
     deeper: {
       play: [
         "De dónde vienes. Cuando tocas Jugar con la sesión iniciada, guardamos qué te llevó al juego (el feed, la página de un autor, la Búsqueda o un amigo) y si usas un teléfono, una tableta o una computadora. Lo eliminamos cuando eliminas tu cuenta.",
@@ -185,8 +185,8 @@ export const words = {
     editors:
       "Si cambias un juego de un estudio, guardamos qué cambiaste y cuándo, y el equipo puede ver que fuiste tú. Si un Titular devuelve un cambio, guardamos lo que escribió hasta que lo envíes de nuevo. Cuando dejas el equipo, tu nombre se quita de lo que cambiaste.",
     history: [
-      "Cuando tú o tu equipo cambian un juego, guardamos qué cambió, cuándo y quién lo hizo. Si se hizo con una clave creada para un ayudante o un script, también guardamos el nombre de la clave. Si enviamos archivos nuevos desde GitHub por ellos, guardamos eso. De los textos, las respuestas, los precios, los colores y el origen de los archivos, también guardamos lo que había antes. Guardamos quién lo envió a revisión, cuándo lo recibieron los jugadores, si lo revisamos y, si se deshizo, cuándo y quién. Cada cambio se queda hasta un año. En un estudio, sus Titulares y las personas que pueden editar ven los cambios y quién los hizo. Cuando dejas un equipo, tu nombre y los de tus claves se quitan de los cambios de allí.",
-      "Si creas una clave para un ayudante de IA o un script, guardamos su nombre, una copia codificada de la clave, para qué juegos es, qué puede hacer, y cuándo se creó y se usó por última vez. Lo eliminamos cuando quitas la clave, cambias tu contraseña, dejas ese equipo o eliminas tu cuenta. El nombre de la clave se queda en los cambios que hizo hasta un año, o hasta que dejes ese equipo. Si nos pides enviar versiones nuevas desde GitHub, guardamos quién lo activó y cuándo, la versión más nueva que vimos y cuándo miramos. Lo eliminamos cuando se desactiva.",
+      "Cuando tú o tu equipo cambian un juego, guardamos qué cambió, cuándo y quién lo hizo. Si se hizo con una clave creada para un asistente o un script, también guardamos el nombre de la clave. Si enviamos archivos nuevos desde GitHub por ellos, guardamos eso. De los textos, las respuestas, los precios, los colores y el origen de los archivos, también guardamos lo que había antes. Guardamos quién lo envió a revisión, cuándo lo recibieron los jugadores, si lo revisamos y, si se deshizo, cuándo y quién. Cada cambio se queda hasta un año. En un estudio, sus Titulares y las personas que pueden editar ven los cambios y quién los hizo. Cuando dejas un equipo, tu nombre y los de tus claves se quitan de los cambios de allí.",
+      "Si creas una clave para un asistente de IA o un script, guardamos su nombre, una copia codificada de la clave, para qué juegos es, qué puede hacer, y cuándo se creó y se usó por última vez. Lo eliminamos cuando quitas la clave, cambias tu contraseña, dejas ese equipo o eliminas tu cuenta. El nombre de la clave se queda en los cambios que hizo hasta un año, o hasta que dejes ese equipo. Si nos pides enviar versiones nuevas desde GitHub, guardamos quién lo activó y cuándo, la versión más nueva que vimos y cuándo miramos. Lo eliminamos cuando se desactiva.",
     ],
     notices: {
       keep: "Si haces juegos, te enviamos un email cuando pasa algo con ellos o con tu estudio, como una pregunta, una reseña, una venta, alguien que se une a tu equipo o noticias de Ruken. Tú eliges qué te enviamos en tu Estudio. Guardamos qué elegiste y cuándo, y cuándo te enviamos noticias por última vez. Eliminamos todo eso con tu cuenta.",
@@ -206,7 +206,7 @@ export const words = {
       title: "Cómo protegemos tu cuenta",
       bullets: [
         "Contamos los intentos desde cada dirección de internet durante un tiempo corto, para frenar a quienes adivinan contraseñas.",
-        "Si alguien escribe mal la contraseña de un email o un número demasiadas veces, bloqueamos el inicio de sesión para él durante una hora. Para esto lo guardamos codificado.",
+        "Si alguien escribe mal la contraseña de un email o un número demasiadas veces, pausamos durante una hora el inicio de sesión con ese email o número. Para esto lo guardamos codificado.",
       ],
     },
     age: {
@@ -249,7 +249,7 @@ export const words = {
     clip: {
       title: "Lo que haces en un clip",
       bullets: [
-        "Juegos que te gustan, guardas o reposteas. Cuando tocas Me gusta, Guardar o Repostear en un juego, guardamos qué juego, cuál tocaste y cuándo. Todos ven a cuántas personas les gusta un juego. Tus amigos (personas que sigues y que también te siguen) también ven tu nombre en los juegos que te gustan, y tu foto si eres adulto; nadie más ve quién. Desaparece cuando lo tocas otra vez, o cuando eliminas tu cuenta.",
+        "Juegos que te gustan, guardas o reposteas. Cuando tocas Me gusta, Guardar o Repostear en un juego, guardamos qué juego, cuál tocaste y cuándo. Todos ven a cuántas personas les gusta un juego. Tus amigos (personas que sigues y que también te siguen) también ven tu nombre en los juegos que te gustan, y tu foto si eres mayor de edad; nadie más ve quién. Desaparece cuando lo tocas otra vez, o cuando eliminas tu cuenta.",
         "Más así o menos así. Guardamos qué juego, qué elegiste y cuándo, para cambiar tu feed.",
         "Juegos que denuncias. Si denuncias un juego, guardamos qué juego, qué dijiste que estaba mal, lo que hayas escrito y cuándo. Solo lo lee el personal de Ruken. El autor del juego nunca ve quién lo denunció. Desaparece cuando lo retiras, o cuando eliminas tu cuenta.",
         "Cuando tocas, tu dispositivo envía un código corto para que un toque enviado dos veces cuente una sola vez. Guardamos el código un día.",
@@ -260,7 +260,7 @@ export const words = {
       bullets: [
         `Autores y juegos que sigues. Guardamos a quién y qué sigues, y cuándo. En una página pública de un adulto, cualquiera puede abrir las listas de seguidores y seguidos. Si tienes menos de ${ADULT_AGE} años, solo tus amigos pueden abrir las tuyas. Solo tú puedes ver qué juegos sigues. Quitamos el seguimiento cuando dejas de seguir, o cuando tú o el autor eliminan su cuenta.`,
         "Los amigos son personas que sigues y que también te siguen.",
-        "Lo que ven tus amigos. Solo tus amigos pueden ver a qué juegas ahora, a qué jugaste esta semana y qué acabas de ganar. Los tres interruptores empiezan activados. Puedes desactivar cada uno en Ajustes.",
+        "Lo que ven tus amigos. Solo tus amigos pueden ver a qué juegas ahora, a qué jugaste esta semana y qué acabas de conseguir. Los tres interruptores empiezan activados. Puedes desactivar cada uno en Ajustes.",
         "Personas que bloqueas, silencias o restringes. Guardamos lo que elegiste en la lista Personas de Ajustes. Nunca se lo decimos a la otra persona. Silenciar te oculta lo que publica. Restringir le oculta tu actividad. Solo esa persona puede ver sus respuestas a tus reseñas y conversaciones, además del personal y del autor del juego en el Estudio.",
         "Bloquear oculta tu página a su cuenta, hace que dejen de seguirse y borra los juegos y las conversaciones que compartieron. Desbloquear no recupera nada de eso. Un bloqueo solo se aplica a una cuenta con la sesión iniciada. Los visitantes sin sesión pueden seguir viendo las páginas públicas de adultos.",
         "Juegos que te envían tus amigos. Cuando un amigo te envía un juego, guardamos quién envió qué juego a quién, cuándo, y cuándo lo viste por primera vez. Cuando quitas un juego de Te toca, nunca se lo decimos a quien lo envió. Todo desaparece cuando cualquiera de los dos elimina su cuenta.",
@@ -288,7 +288,7 @@ export const words = {
         "Contamos las visitas a tu página y los toques en tus enlaces. Guardamos los números, no quién.",
         "Tus juegos: los archivos que copiamos de tu GitHub, tus clips y tus respuestas sobre cada juego. También se guardan las notas del personal sobre cada juego.",
         "Tu GitHub: cuáles de tus cuentas y repositorios de GitHub dejas que Ruken lea. De ellos leemos los archivos de juego que elijas.",
-        "El acuerdo de autor: qué versión aceptaste y cuándo.",
+        "El acuerdo de autor: qué versión aceptaste y cuándo. Y de cada juego, cuándo dijiste que es tuyo o que tienes permiso.",
         "Si denuncias la página de un autor, guardamos qué página, tu motivo, lo que hayas escrito y cuándo. Solo el personal lee la denuncia.",
       ],
     },
@@ -352,7 +352,7 @@ export const words = {
         `Si tienes menos de ${ADULT_AGE} años y ya tienes una cuenta, queda bloqueada hasta que cumplas ${ADULT_AGE}. Guardamos lo que hay en ella. Aun así, puedes iniciar sesión para descargar tus datos o eliminar tu cuenta.`,
         "Si antes le preguntaste a tu madre, tu padre o tu tutor por tu feed, guardamos una copia codificada de su número o email, su respuesta y cuándo la dio, hasta que eliminas tu cuenta.",
         `Si tienes menos de ${ADULT_AGE} años, o no sabemos tu edad, no ves juegos para adultos.`,
-        `Si tienes menos de ${ADULT_AGE} años, tu página es solo para amigos. Los demás solo ven tu nombre, tu dirección, los números y Seguir. Nadie más, ni siquiera un amigo, ve tu foto, tu banner ni tus enlaces. Solo los miembros con la sesión iniciada pueden encontrarte en Buscar, y solo con tu dirección completa.`,
+        `Si tienes menos de ${ADULT_AGE} años, tu página es solo para amigos. Los demás solo ven tu nombre, tu dirección, los números y Seguir. Nadie más, ni siquiera un amigo, ve tu foto, tu portada ni tus enlaces. Solo los miembros con la sesión iniciada pueden encontrarte en Buscar, y solo con tu dirección completa.`,
       ],
     },
     delete: {
@@ -360,8 +360,8 @@ export const words = {
       bullets: [
         `Cuando eliminas tu cuenta, tu membresía termina en el acto. Se cierra tu sesión en todas partes, y se quitan todas las computadoras a las que diste acceso. Tienes ${DELETION_WAIT_DAYS} días para cambiar de idea: solo inicia sesión otra vez.`,
         `Después de ${DELETION_WAIT_DAYS} días, quitamos tu número de teléfono, tu email, tu nombre y tu edad, tu página, tu foto y tus enlaces, tu conexión con GitHub y tu lista de juegos. Los juegos que están publicados en Ruken se quedan, con sus archivos, clips e imágenes, y Ruken los cuida. Tus otros juegos se borran, con sus archivos, clips e imágenes. Si cerramos tu cuenta para siempre, se queda una copia codificada de tu número de teléfono y tu email. Si guardamos bajo llave algo tuyo porque podía dañar a un menor, también se queda lo que copiamos para eso, salvo que nos hayamos equivocado.`,
-        "Al mismo tiempo, quitamos tu banner, lo que elegiste para tus secciones y los interruptores de Lo que ven tus amigos. Borramos los bloqueos, los silencios y las restricciones en los dos sentidos.",
-        "Algunos registros se quedan, sin número de teléfono ni email: los pagos, el tiempo de juego, qué acuerdo aceptó un autor y que salieron mensajes de texto. Los necesitamos para que nuestras cuentas de dinero estén bien. También se quedan lo que el personal decidió sobre tu cuenta y por qué, y las notas que escribió sobre ella. Nombran la cuenta con un código.",
+        "Al mismo tiempo, quitamos tu portada, lo que elegiste para tus secciones y los interruptores de Lo que ven tus amigos. Borramos los bloqueos, los silencios y las restricciones en los dos sentidos.",
+        "Algunos registros se quedan, sin número de teléfono ni email: los pagos, el tiempo de juego, qué acuerdo aceptó un autor, cuándo dijo que un juego es suyo y que salieron mensajes de texto. Los necesitamos para que nuestras cuentas de dinero estén bien. También se quedan lo que el personal decidió sobre tu cuenta y por qué, y las notas que escribió sobre ella. Nombran la cuenta con un código.",
         "Si hiciste juegos, también se quedan el nombre y la línea de cada juego, el repositorio de GitHub de donde vino y las notas del personal sobre él. El nombre de un repositorio suele contener tu nombre de GitHub.",
         "Twilio guarda sus propios registros según sus propias reglas.",
       ],

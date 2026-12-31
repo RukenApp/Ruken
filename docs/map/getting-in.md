@@ -62,7 +62,7 @@ stateDiagram-v2
   signIn --> back: signed in
   signUp --> tooYoung: under 13, or under 14 in Quebec (#young)
   signUp --> notOpen: country not open (#nocountry)
-  notOpen --> told: Tell me when (#nocountry.told)
+  notOpen --> told: Tell me when, hidden for now (#nocountry.told)
   signUp --> code: Text me the code (#code)
   code --> name: right code (#name)
   name --> about: Next (#about)

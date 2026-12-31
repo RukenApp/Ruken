@@ -26,7 +26,7 @@ export const words = {
       "Grátis até o lançamento do Ruken.",
       "Avaliações, conversas, clipes e sua página são seus. Você deixa o Ruken mostrar tudo isso no Ruken. Retiramos o que quebra as regras.",
       "Os autores são donos dos seus jogos e concordam com o acordo do autor no Estúdio. Uma pessoa joga cada jogo antes de ele sair.",
-      "Avise a gente em Relatar um problema. Podemos suspender uma conta que quebra as regras, e dizemos o motivo. Se for sobre dano a uma criança, talvez a gente só diga que era algo que não permitimos.",
+      "Avise a gente em Relatar um problema. Podemos pausar uma conta que quebra as regras, e dizemos o motivo. Se for sobre dano a uma criança, talvez a gente só diga que era algo que não permitimos.",
     ],
     what: {
       title: "O que é o Ruken",
@@ -96,8 +96,8 @@ export const words = {
       text: "Se algo aqui copia uma obra sua, mande um aviso pela página Obras copiadas. Retiramos rápido. Fechamos as contas de quem continua colocando o que não é seu.",
     },
     pause: {
-      title: "Se suspendermos ou fecharmos sua conta",
-      text: "Podemos suspender ou fechar uma conta que quebra estas regras. Dizemos o motivo, a menos que a lei ou a segurança de alguém nos impeça. Você pode pedir para olharmos de novo. Você pode excluir sua conta quando quiser.",
+      title: "Se pausarmos ou encerrarmos sua conta",
+      text: "Podemos pausar ou encerrar uma conta que quebra estas regras. Dizemos o motivo, a menos que a lei ou a segurança de alguém nos impeça. Você pode pedir para olharmos de novo. Você pode excluir sua conta quando quiser.",
     },
     makers: {
       title: "Se você faz jogos",
@@ -115,7 +115,7 @@ export const words = {
       title: "Se não concordarmos",
       bullets: [
         "Escreva para a gente primeiro. Os dois lados dão 30 dias para resolver antes de ir à Justiça.",
-        "Vale a lei de Illinois, nos EUA, e quem decide são os tribunais de lá. Você pode usar um juizado de pequenas causas onde mora. Se você é consumidor fora dos EUA, mantém os direitos que a sua própria lei dá e pode ir à Justiça aí.",
+        "Vale a lei de Illinois, nos EUA, e quem decide são os tribunais de lá. Você pode usar um juizado de pequenas causas onde mora. Se você é consumidor ou consumidora fora dos EUA, mantém os direitos que a sua própria lei dá e pode ir à Justiça aí.",
       ],
     },
     changes: {
@@ -161,12 +161,12 @@ export const words = {
         "Links. Conferimos o endereço de um link novo com nossas próprias regras antes que outra pessoa veja. Não mandamos para ninguém. Se não passar, uma pessoa do Ruken olha.",
         "Sua caixa de entrada. Montamos sua caixa com coisas que já estão no Ruken: respostas para você, curtidas, quem seguiu você e jogos que você segue ou que estão na sua lista de desejos. Guardamos quando você olhou pela última vez e que tipos você pediu para destacar.",
         "Perguntas a um autor. Quando você pede ajuda a um autor, a equipe dele pode ler sua pergunta e o que você escrever depois. A equipe do Ruken só lê se você ou o autor denunciar uma mensagem. Aí ela vê essa mensagem e as anteriores. Excluímos quando você exclui sua conta. Pessoas no Japão não podem enviar nem receber essas perguntas.",
-        "Você pode denunciar a página de qualquer pessoa. Guardamos qual página, seu motivo, o que você escreveu e quando. Só a equipe lê a denúncia. Você pode escolher silenciar a pessoa depois que a denúncia for enviada.",
+        "Você pode denunciar a página de qualquer pessoa. Guardamos qual página, seu motivo, o que você escreveu e quando. Só a equipe do Ruken lê a denúncia. Você pode escolher silenciar a pessoa depois que a denúncia for enviada.",
         "Denúncias. Quando você denuncia algo, guardamos uma nota do que decidimos por 90 dias para poder contar a você. Nunca contamos a ninguém quem fez uma denúncia.",
-        "Mensagens para o Ruken. Se você escreve para a gente pela página Contato, guardamos o que você digitou, seu e-mail, seu idioma, quando chegou, o que fizemos e nossa resposta. Alguns formulários também pedem seu nome, endereço ou número de telefone, e guardamos isso também. A equipe lê. Um aviso sobre obras copiadas pode ser mostrado à pessoa que colocou a obra no ar, e a resposta a um aviso vai para a pessoa que o enviou. Excluímos um ano depois de responder. Se for sobre uma foto íntima, obras copiadas, ou polícia e tribunais, excluímos 3 anos depois.",
-        "Quando o Ruken age. Se devolvemos um jogo, retiramos algo, damos um aviso ou suspendemos uma conta, guardamos o que fizemos, quando e por quê. A equipe também pode escrever notas sobre uma conta. Guardamos isso depois que a conta é excluída. As notas identificam a conta por um código, e escondemos números de telefone, e-mails e datas de nascimento que a equipe digita nas notas sobre uma conta.",
+        "Mensagens para o Ruken. Se você escreve para a gente pela página Contato, guardamos o que você digitou, seu e-mail, seu idioma, quando chegou, o que fizemos e nossa resposta. Alguns formulários também pedem seu nome, endereço ou número de telefone, e guardamos isso também. A equipe lê. Um aviso sobre obras copiadas pode ser mostrado à pessoa que colocou a obra no ar, e a resposta a um aviso vai para a pessoa que o enviou. Excluímos um ano depois de responder. Se for sobre uma imagem íntima, obras copiadas, ou polícia e tribunais, excluímos 3 anos depois.",
+        "Quando o Ruken age. Se devolvemos um jogo, retiramos algo, damos uma advertência ou pausamos uma conta, guardamos o que fizemos, quando e por quê. A equipe também pode escrever notas sobre uma conta. Guardamos isso depois que a conta é excluída. As notas identificam a conta por um código, e escondemos números de telefone, e-mails e datas de nascimento que a equipe digita nas notas sobre uma conta.",
         "Se contamos a você algo que decidimos, a mensagem fica na sua caixa de entrada por 90 dias. Se você pede para olharmos de novo, excluímos suas palavras com sua conta. Se você pediu em nome de um estúdio, elas somem quando o estúdio é excluído.",
-        "Se fechamos uma conta para sempre, guardamos uma cópia embaralhada do número de telefone e do e-mail dela, para que não possam ser usados para se cadastrar de novo. Guardamos isso depois que a conta é excluída.",
+        "Se encerramos uma conta para sempre, guardamos uma cópia embaralhada do número de telefone e do e-mail dela, para que não possam ser usados para se cadastrar de novo. Guardamos isso depois que a conta é excluída.",
         `Dano a uma criança. Se uma foto ou um banner puder causar dano a uma criança, guardamos trancado e podemos denunciar à CyberTipline, como a lei pede. Guardamos a foto e quem a colocou no ar, com o nome, endereço no Ruken, número de telefone, o e-mail que a pessoa usa para entrar, o e-mail que usa para pagar, se houver, o dia em que faz ${ADULT_AGE} anos, país e região, quando se cadastrou, e até 50 logins com o endereço de internet, o tipo de aparelho e o lugar aproximado. Guardamos isso depois que a conta é excluída. Se erramos e não denunciamos, excluímos o que copiamos sobre a pessoa depois de 7 dias, a menos que outro caso sobre ela esteja aberto ou tenha sido denunciado.`,
       ],
     },
@@ -185,8 +185,8 @@ export const words = {
     editors:
       "Se você muda um jogo de um estúdio, guardamos o que mudou e quando, e a equipe pode ver que foi você. Se um Admin devolve uma mudança, guardamos o que ele escreveu até você enviar de novo. Quando você sai da equipe, seu nome sai do que você mudou.",
     history: [
-      "Quando você ou sua equipe muda um jogo, guardamos o que mudou, quando e quem fez. Se foi feito com uma chave criada para um ajudante ou um script, guardamos também o nome da chave. Se enviamos arquivos novos do GitHub por eles, guardamos isso. De textos, respostas, preços, cores e da origem dos arquivos, também guardamos o que havia antes. Guardamos quem enviou para conferência, quando os jogadores receberam, se conferimos e, se foi desfeito, quando e por quem. Cada mudança fica por até um ano. Em um estúdio, os Admins e quem pode editar veem as mudanças e quem fez. Quando você sai de uma equipe, seu nome e os nomes das suas chaves saem das mudanças de lá.",
-      "Se você cria uma chave para um ajudante de IA ou um script, guardamos o nome dela, uma cópia embaralhada da chave, para quais jogos ela serve, o que pode fazer, e quando foi criada e usada pela última vez. Excluímos isso quando você remove a chave, muda sua senha, sai dessa equipe ou exclui sua conta. O nome da chave fica nas mudanças que ela fez por até um ano, ou até você sair dessa equipe. Se você pede para enviarmos versões novas do GitHub, guardamos quem ligou isso e quando, a versão mais nova que vimos e quando olhamos. Excluímos isso quando é desligado.",
+      "Quando você ou sua equipe muda um jogo, guardamos o que mudou, quando e quem fez. Se foi feito com uma chave criada para um assistente ou um script, guardamos também o nome da chave. Se enviamos arquivos novos do GitHub por eles, guardamos isso. De textos, respostas, preços, cores e da origem dos arquivos, também guardamos o que havia antes. Guardamos quem enviou para análise, quando os jogadores receberam, se conferimos e, se foi desfeito, quando e por quem. Cada mudança fica por até um ano. Em um estúdio, os Admins e quem pode editar veem as mudanças e quem fez. Quando você sai de uma equipe, seu nome e os nomes das suas chaves saem das mudanças de lá.",
+      "Se você cria uma chave para um assistente de IA ou um script, guardamos o nome dela, uma cópia embaralhada da chave, para quais jogos ela serve, o que pode fazer, e quando foi criada e usada pela última vez. Excluímos isso quando você remove a chave, muda sua senha, sai dessa equipe ou exclui sua conta. O nome da chave fica nas mudanças que ela fez por até um ano, ou até você sair dessa equipe. Se você pede para enviarmos versões novas do GitHub, guardamos quem ligou isso e quando, a versão mais nova que vimos e quando olhamos. Excluímos isso quando é desligado.",
     ],
     notices: {
       keep: "Se você faz jogos, mandamos um e-mail quando algo acontece com eles ou com seu estúdio, como uma pergunta, uma avaliação, uma venda, alguém entrando na sua equipe ou novidades do Ruken. Você escolhe o que mandamos no seu Estúdio. Guardamos o que você escolheu e quando, e quando mandamos novidades pela última vez. Excluímos tudo isso com sua conta.",
@@ -206,7 +206,7 @@ export const words = {
       title: "Como protegemos sua conta",
       bullets: [
         "Contamos as tentativas de cada endereço de internet por pouco tempo, para atrasar quem tenta adivinhar senhas.",
-        "Se alguém digita a senha errada de um e-mail ou número vezes demais, bloqueamos o login dele por uma hora. Para isso, guardamos o e-mail ou número embaralhado.",
+        "Se alguém digita a senha errada de um e-mail ou número vezes demais, pausamos por uma hora o login com esse e-mail ou número. Para isso, guardamos o e-mail ou número embaralhado.",
       ],
     },
     age: {
@@ -249,7 +249,7 @@ export const words = {
     clip: {
       title: "O que você faz em um clipe",
       bullets: [
-        "Jogos que você curte, salva ou reposta. Quando você toca em Curtir, Salvar ou Repostar em um jogo, guardamos qual jogo, em qual você tocou e quando. Todo mundo vê quantas pessoas curtem um jogo. Seus amigos (pessoas que você segue e que seguem você de volta) também veem seu nome nos jogos que você curte, e sua foto, se você for adulto; mais ninguém vê quem. Some quando você toca de novo, ou quando exclui sua conta.",
+        "Jogos que você curte, salva ou reposta. Quando você toca em Curtir, Salvar ou Repostar em um jogo, guardamos qual jogo, em qual você tocou e quando. Todo mundo vê quantas pessoas curtem um jogo. Seus amigos (pessoas que você segue e que seguem você de volta) também veem seu nome nos jogos que você curte, e sua foto, se você for maior de idade; mais ninguém vê quem. Some quando você toca de novo, ou quando exclui sua conta.",
         "Ver mais ou menos jogos assim. Guardamos qual jogo, o que você escolheu e quando, para mudar seu feed.",
         "Jogos que você denuncia. Se você denuncia um jogo, guardamos qual jogo, o que você disse que estava errado, o que escreveu e quando. Só a equipe do Ruken lê. O autor do jogo nunca vê quem denunciou. Some quando você retira a denúncia, ou quando exclui sua conta.",
         "Quando você toca, seu aparelho envia um código curto para que um toque enviado duas vezes conte uma vez só. Guardamos o código por um dia.",
@@ -260,9 +260,9 @@ export const words = {
       bullets: [
         `Autores e jogos que você segue. Guardamos quem e o que você segue e quando. Em uma página pública de um adulto, qualquer pessoa pode abrir as listas de seguidores e de quem ele segue. Se você tem menos de ${ADULT_AGE} anos, só amigos podem abrir as suas. Só você pode ver quais jogos segue. Removemos isso quando você deixa de seguir, ou quando você ou o autor exclui a conta.`,
         "Amigos são pessoas que você segue e que seguem você de volta.",
-        "O que os amigos veem. Só amigos podem ver o que você está jogando agora, o que jogou esta semana e o que acabou de ganhar. Os três começam ligados. Você pode desligar cada um em Ajustes.",
+        "O que os amigos veem. Só amigos podem ver o que você está jogando agora, o que jogou esta semana e o que acabou de conquistar. Os três começam ligados. Você pode desligar cada um em Ajustes.",
         "Pessoas que você bloqueia, silencia ou restringe. Guardamos suas escolhas na lista Pessoas em Ajustes. Nunca contamos à outra pessoa. Silenciar esconde de você o que ela publica. Restringir esconde dela sua atividade. Só ela pode ver as respostas dela às suas avaliações e conversas, além da equipe e do autor do jogo no Estúdio.",
-        "Bloquear esconde sua página da conta da pessoa, faz vocês deixarem de se seguir e apaga os jogos e as conversas que vocês compartilharam. Desbloquear não traz nada disso de volta. Um bloqueio só vale para uma conta aberta. Visitantes que não entraram ainda podem ver páginas públicas de adultos.",
+        "Bloquear esconde sua página da conta da pessoa, faz vocês deixarem de se seguir e apaga os jogos e as conversas que vocês compartilharam. Desbloquear não traz nada disso de volta. Um bloqueio só vale para quem entrou na própria conta. Visitantes que não entraram ainda podem ver páginas públicas de adultos.",
         "Jogos que amigos enviam a você. Quando um amigo envia um jogo a você, guardamos quem enviou qual jogo para quem, quando, e quando você viu pela primeira vez. Quando você tira um jogo de Sua vez, nunca contamos a quem enviou. Tudo some quando um de vocês exclui a conta.",
       ],
     },
@@ -288,8 +288,8 @@ export const words = {
         "Contamos as visitas à sua página e os toques nos seus links. Guardamos os números, não quem.",
         "Seus jogos: os arquivos que copiamos do seu GitHub, seus clipes e suas respostas sobre cada jogo. As notas da equipe sobre cada jogo também são guardadas.",
         "Seu GitHub: quais das suas contas e repositórios do GitHub você deixa o Ruken ler. Lemos neles os arquivos de jogo que você escolher.",
-        "O acordo do autor: com qual versão você concordou, e quando.",
-        "Se você denuncia a página de um autor, guardamos qual página, seu motivo, o que você escreveu e quando. Só a equipe lê a denúncia.",
+        "O acordo do autor: com qual versão você concordou, e quando. E, de cada jogo, quando você disse que é seu ou que tem permissão.",
+        "Se você denuncia a página de um autor, guardamos qual página, seu motivo, o que você escreveu e quando. Só a equipe do Ruken lê a denúncia.",
       ],
     },
     cookies: {
@@ -343,7 +343,7 @@ export const words = {
     },
     ask: {
       title: "O que você pode pedir",
-      text: "Onde quer que more, você pode pedir para ver o que guardamos sobre você, receber uma cópia, corrigir ou excluir. Peça pela página Contato. Conferimos se é você e respondemos em até 4 semanas. Se você não gostar da nossa resposta, peça para olharmos de novo, ou fale com o órgão de privacidade de onde você mora.",
+      text: "Onde quer que more, você pode pedir para ver o que guardamos sobre você, receber uma cópia ou pedir que a gente corrija ou exclua. Peça pela página Contato. Conferimos se é você e respondemos em até 4 semanas. Se você não gostar da nossa resposta, peça para olharmos de novo, ou fale com o órgão de privacidade de onde você mora.",
     },
     under: {
       title: `Menos de ${ADULT_AGE} anos`,
@@ -359,9 +359,9 @@ export const words = {
       title: "Excluir sua conta",
       bullets: [
         `Quando você exclui sua conta, sua assinatura termina na hora. Você sai de todos os lugares, e todo computador que você liberou é removido. Você tem ${DELETION_WAIT_DAYS} dias para mudar de ideia: é só entrar de novo.`,
-        `Depois de ${DELETION_WAIT_DAYS} dias, removemos seu número de telefone, e-mail, nome e idade, sua página, foto e links, sua conexão com o GitHub e sua lista de jogos. Os jogos que estão no ar no Ruken continuam no ar, com seus arquivos, clipes e imagens, e o Ruken cuida deles. Seus outros jogos somem, com seus arquivos, clipes e imagens. Se fechamos sua conta para sempre, fica uma cópia embaralhada do seu número de telefone e e-mail. Se trancamos algo seu porque podia causar dano a uma criança, o que copiamos para isso também fica, a menos que tenhamos errado.`,
+        `Depois de ${DELETION_WAIT_DAYS} dias, removemos seu número de telefone, e-mail, nome e idade, sua página, foto e links, sua conexão com o GitHub e sua lista de jogos. Os jogos que estão no ar no Ruken continuam no ar, com seus arquivos, clipes e imagens, e o Ruken cuida deles. Seus outros jogos somem, com seus arquivos, clipes e imagens. Se encerramos sua conta para sempre, fica uma cópia embaralhada do seu número de telefone e e-mail. Se trancamos algo seu porque podia causar dano a uma criança, o que copiamos para isso também fica, a menos que tenhamos errado.`,
         "Ao mesmo tempo, removemos seu banner, suas escolhas de seções e as opções de O que os amigos veem. Apagamos bloqueios, silenciamentos e restrições nos dois sentidos.",
-        "Alguns registros ficam, sem número de telefone nem e-mail: pagamentos, tempo de jogo, com qual acordo um autor concordou, e que mensagens de texto saíram. Precisamos deles para manter nossos registros de dinheiro certos. O que a equipe decidiu sobre sua conta e por quê, e as notas que a equipe escreveu sobre ela, também ficam. Eles identificam a conta por um código.",
+        "Alguns registros ficam, sem número de telefone nem e-mail: pagamentos, tempo de jogo, com qual acordo um autor concordou, quando ele disse que um jogo é dele, e que mensagens de texto saíram. Precisamos deles para manter nossos registros de dinheiro certos. O que a equipe decidiu sobre sua conta e por quê, e as notas que a equipe escreveu sobre ela, também ficam. Eles identificam a conta por um código.",
         "Se você fez jogos, o nome e a linha de cada jogo, o repositório do GitHub de onde ele veio e as notas da equipe sobre ele também ficam. O nome de um repositório muitas vezes contém seu nome no GitHub.",
         "Twilio guarda os próprios registros pelas próprias regras.",
       ],
@@ -435,7 +435,7 @@ export const words = {
     },
     long: {
       title: "Quanto tempo duram",
-      text: "Desligar uma opção para essa ferramenta na hora e remove o que ela guardou no seu navegador.",
+      text: "Desligar uma opção interrompe essa ferramenta na hora e remove o que ela guardou no seu navegador.",
     },
     saved: "Salvo",
   },

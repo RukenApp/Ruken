@@ -664,8 +664,11 @@ export function checksRepository(clock: Clock, db = prisma()) {
     const games = gamesRepository(db, tx);
     return {
       async lock(id: string) {
-        const [game] = await tx.$queryRaw<ReviewSnapshot[]>`SELECT id, state::text, "pendingPullId",
-          "pendingSince", "livePullId", "changedAt" FROM "Game" WHERE id = ${id} FOR UPDATE`;
+        const [game] = await tx.$queryRaw<
+          (ReviewSnapshot & { adults: boolean })[]
+        >`SELECT id, state::text, "pendingPullId",
+          "pendingSince", "livePullId", "changedAt", COALESCE("heldAgeRating", "ageRating") IS NOT DISTINCT FROM 'age_18' AS adults
+          FROM "Game" WHERE id = ${id} FOR UPDATE`;
         return game ?? null;
       },
       async reportCase(slug: string, id: string) {

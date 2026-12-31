@@ -532,10 +532,10 @@ export const words = {
     yes: "Sí",
     choose: "Elegir",
     line: "Unas pocas se quedan siempre para que puedas iniciar sesión y jugar. Estas dos las decides tú.",
-    breaks: { title: "Detecta lo que falla", line: "Nos avisa cuando falla una pantalla." },
+    breaks: { title: "Detecta lo que falla", line: "Sentry nos avisa cuando falla una pantalla." },
     likes: {
       title: "Muestra qué le gusta a la gente",
-      line: "Cuenta las visitas y lo que la gente mira y toca. Nunca quién eres.",
+      line: "Cloudflare cuenta las visitas. PostHog cuenta lo que la gente mira y toca. Nunca quién eres.",
     },
     note: "Sin anuncios. Nunca vendemos tus datos.",
     save: "Guardar",

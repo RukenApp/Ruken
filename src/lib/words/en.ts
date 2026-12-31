@@ -518,10 +518,10 @@ export const words = {
     yes: "Yes",
     choose: "Choose",
     line: "A few always stay, so you can sign in and play. These two are up to you.",
-    breaks: { title: "Finds what breaks", line: "Tells us when a screen fails." },
+    breaks: { title: "Finds what breaks", line: "Sentry tells us when a screen fails." },
     likes: {
       title: "Shows what people like",
-      line: "Counts visits, and what people watch and press. Never who you are.",
+      line: "Cloudflare counts visits. PostHog counts what people watch and press. Never who you are.",
     },
     note: "No ads. We never sell your data.",
     save: "Save",

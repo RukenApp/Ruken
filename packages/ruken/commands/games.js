@@ -1,5 +1,5 @@
 import { basename, extname } from "node:path";
-import { ask, askOrTell } from "../lib/ask.js";
+import { ask, askOrTell, askWhose } from "../lib/ask.js";
 import { readPart } from "../lib/part.js";
 import { spinner } from "../lib/say.js";
 import { Told } from "../lib/told.js";
@@ -405,13 +405,7 @@ async function agree([name], ctx) {
 async function send([name], ctx) {
   const game = needGame(name);
   const path = `/api/v1/games/${game}/send`;
-  let { status, body } = await ask(ctx, "POST", path);
-  // Ruken asks once whose game it is. Only a person's own yes counts: it is typed here, and nothing else can supply it.
-  if (typeof body?.mine?.ask === "string") {
-    if ((await ctx.prompt(words.typeMine(body.mine.ask))).trim().toLowerCase() !== "yes")
-      throw new Told(words.notMine(decodeURIComponent(game)));
-    ({ status, body } = await ask(ctx, "POST", path, { json: { mine: true } }));
-  }
+  const { status, body } = await askWhose(ctx, path, {}, "send " + decodeURIComponent(game));
   if (status >= 200 && status < 300) {
     ctx.out(words.sentForReview(body.name, body.game));
     return;
