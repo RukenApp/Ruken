@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, expect, it, setDefaultTimeout } from "bun:test";
 import { GAMES, HELP_MESSAGES, MAKERS, MEMBERS, REVIEWS, seed, STUDIO_GAMES } from "../../../scripts/seed-preview.ts";
 import { makerPage } from "../../../src/features/profiles/profiles.ts";
+import { aiBudget } from "../../../src/features/record/record.ts";
 import { rolesOf } from "../../../src/features/staff/jobs.ts";
 import { lookAtCases } from "../../../src/features/staff/staff.ts";
 import { chicagoStartOf } from "../../../src/lib/chicago-day.ts";
@@ -295,7 +296,7 @@ it("counts a run that goes past midnight in the day it began, so what it set asi
 
 it("counts all it set aside when a service that costs money gives no answer", async () => {
   await reportReview();
-  const spent = async () => (await db.aiBudget.findFirstOrThrow({ orderBy: { month: "desc" } })).spentMicros,
+  const spent = async () => (await aiBudget(new Date(), db)).spentMicros,
     before = await spent();
   expect(
     await look({
@@ -307,7 +308,7 @@ it("counts all it set aside when a service that costs money gives no answer", as
     }),
   ).toBe(1);
   expect(await db.aiCall.findMany()).toMatchObject([{ adapter: "vendor", verdict: null, costMicros: 300n }]);
-  expect([(await spent()) - before, await db.aiHold.count()]).toEqual([300n, 0]);
+  expect([(await spent()) - before, await db.aiHold.count()]).toEqual([300, 0]);
 });
 
 it("leaves a case to a person after three calls with no answer, until it changes", async () => {
@@ -465,10 +466,7 @@ it("stops before a day's share or the month's limit is passed, and at 50 in one 
   await db.aiBudget.updateMany({ data: { limitMicros: 1_000n, spentMicros: 989n } });
   expect([await look(paid(4, 1)), await look(paid(4, 1)), await look(paid(4))]).toEqual([2, 2, 1]);
   expect(asked.map(({ text }) => text)).toEqual([0, 1, 2, 3, 4, 5, 6].map(i => "review: Too hard " + i));
-  expect([
-    (await db.aiBudget.findFirstOrThrow({ orderBy: { month: "desc" } })).spentMicros,
-    await db.aiHold.count(),
-  ]).toEqual([997n, 0]);
+  expect([(await aiBudget(new Date(), db)).spentMicros, await db.aiHold.count()]).toEqual([997, 0]);
   await setLimit(5_000_000n);
   expect([await look(), await look()]).toEqual([50, 3]);
   await db.playerReview.deleteMany({ where: { id: { startsWith: "manyreview" } } });
