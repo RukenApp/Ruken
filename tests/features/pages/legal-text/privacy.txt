@@ -1,5 +1,5 @@
 Privacy
-Changed on December 30, 2026
+Changed on December 31, 2026
 This is a draft. A lawyer has not checked it yet. It says what Ruken does today, and it will change before Ruken's public launch.
 The short version
 You can watch the feed without an account.
@@ -44,9 +44,9 @@ We count tries from each internet address for a short time, to slow down people 
 If someone types the wrong password for a number too many times, we pause sign-in for that number for an hour. We keep the number scrambled for this.
 When you reset your password, we ask Twilio, the company that sends our texts, if your number has changed owners since you last proved it was yours.
 Age checks
-Before your first 18+ game, Didit checks your age with your face, and asks for an ID only if it can't tell. We keep the answer and the day you turn 18, never the picture or ID. For a younger player's feed, Twilio texts a parent to ask for their yes.
+Before your first 18+ game, Didit checks your age with your face, and asks for an ID only if it can't tell. We keep the answer and the day you turn 18, never the picture or ID.
 Texts
-Twilio sends our texts. We only text codes, notes about your account, and a teen's ask to their parent.
+Twilio sends our texts. We only text codes and notes about your account.
 Reply STOP to stop texts, or HELP for help. Message and data rates may apply.
 We keep a note that a text went out and when. That note doesn't hold your number.
 Sign-up is open in the United States, Canada, Australia, New Zealand and Japan.
@@ -62,10 +62,8 @@ Where you came from. When you press Play while signed in, we keep what brought y
 What makers see. A game's maker sees totals: how many people played, whether they came back, what brought them, what they played on, and the country they picked when they joined. Never who, and never a group under 10 people.
 How the feed works
 Your feed
-If you're 18 or older, or a parent said yes, and signed in, you can tell your feed what you want more of and less of: from a game in the feed, from Your feed in your account, or by answering "Good pick?". We keep what you chose, and when.
+If you're signed in, you can tell your feed what you want more of and less of: from a game in the feed, from Your feed in your account, or by answering "Good pick?". We keep what you chose, and when.
 You see all of it on Your feed, and you can take any of it off. Start over forgets all of it. Turning off Learn from what I do keeps nothing new, and turning it back on starts fresh.
-If you're under 18, your feed doesn't learn from what you do until a parent says yes.
-To ask, you type your first name and a parent's phone number or email, and we send your parent a link. We keep a scrambled copy of their number or email, never the real one, and we don't keep your name. We keep their answer and when they gave it. A yes holds until your parent turns it off.
 It's gone when you delete your account.
 What you do on a clip
 Games you like, save or repost. When you press Like, Save or Repost on a game, we keep which game, which one you pressed, and when. Everyone sees how many people like a game. Your friends (people you follow who follow you back) also see your name on the games you like, and your picture if you are an adult; nobody else sees who. It's gone when you press it again, or when you delete your account.
@@ -119,7 +117,7 @@ Cloudflare runs the website, keeps game files, clips and photos. Its network see
 Neon keeps our database.
 Didit checks ages.
 Twilio sends our texts and checks phone numbers.
-Resend sends our emails: codes, notes about your account, news about your playtests and wishlist, news about games you make or your studio, and a teen's ask to their parent.
+Resend sends our emails: codes, notes about your account, news about your playtests and wishlist, and news about games you make or your studio.
 GitHub, for makers only, lets Ruken read the repositories they pick.
 Sentry helps us find errors.
 PostHog counts visits in the EU.
@@ -136,11 +134,11 @@ Change your password: go to You, then "Change password".
 Remove a computer: go to You, then "Your computers", then "Remove".
 Stop texts: reply STOP.
 Under 18
-Ruken is for people 13 and up, or 14 and up in Quebec. If you're younger than that, you can't make an account. Outside the United States and Canada, it's for people 18 and up.
+Ruken is for people 18 and up. If you're younger, you can't make an account.
+If you're under 18 and already have an account, it's locked until you turn 18. We keep what's on it. You can still sign in to download your details or delete your account.
+If you asked a parent about your feed before, we keep a scrambled copy of their number or email, their answer and when they gave it, until you delete your account.
 If you're under 18, or we don't know your age, you don't see games made for adults.
-We keep the same details about you as about anyone else, and your asks for a parent's yes, and nothing more.
 If you're under 18, your page is for friends only. Others see just your name, address, counts and Follow. Nobody else, even a friend, sees your picture, banner or links. Only signed-in members can find you in Search, and only by your whole address.
-When you join, we ask you to use a nickname, not your full name.
 Deleting your account
 When you delete your account, your membership ends at once. You're signed out everywhere, and every computer you let in is removed. You have 14 days to change your mind: just sign in again.
 After 14 days, we remove your phone number, email, name and age, your page, photo and links, your GitHub connection and your list of games. Games that are up on Ruken stay up, with their files, clips and pictures, and Ruken looks after them. Your other games go, with their files, clips and pictures. If we closed your account for good, a scrambled copy of your phone number and email stays. If we locked something of yours because it could harm a child, what we copied for that stays too, unless we got it wrong.

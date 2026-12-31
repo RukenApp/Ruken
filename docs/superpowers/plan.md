@@ -361,6 +361,8 @@ Resolved from PR 80 in Slice 3. PR 116 keeps focus inside `CookiesNotice` when v
 
 | Finding | Where | From |
 |---|---|---|
+| While Ruken is 18+, someone under 18 who is also paused, or is already leaving, has no Download my details: their page stands first | `src/hooks.server.ts`, `src/features/pages/HeldPage.svelte` | 393 |
+| Delete my account on `/held` and `/locked` says nothing when the account has a staff role, which can't be deleted: it comes back to the same page | `src/routes/{held,locked}/+page.server.ts` | 393 |
 | ReportCard: words typed under Something else are lost on Close, with no "Leave without saving?" | `src/lib/ui/ReportCard.svelte` | PR 80 |
 | ClipPlayer: turning the screen while paused starts the clip; a file error while paused stays paused | `src/lib/ui/ClipPlayer.svelte` | PR 80 |
 | ShareCard: a picked friend outside the first five has no face on the first view | `src/lib/ui/ShareCard.svelte` | PR 80 |
