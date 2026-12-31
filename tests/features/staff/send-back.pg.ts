@@ -153,7 +153,7 @@ it("sends a new game back on the next decision day, in the record as its own cal
     fixes: [
       {
         part: "files",
-        reason: "Games on Ruken can't have ads. Take them out on GitHub, then send it again.",
+        reason: "Games on Ruken can't have ads. Take them out, then send it again.",
         fixed: false,
       },
     ],

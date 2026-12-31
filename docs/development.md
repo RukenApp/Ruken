@@ -33,6 +33,8 @@ Emails and texts are never sent. The made-up people sign in with a US phone numb
 
 The password is `test.ruken.invalid`. Everyone else is in [scripts/seed-preview.ts](../scripts/seed-preview.ts).
 
+Your copy shows every feature, also those ruken.io hides, such as joining with a phone number. Set a cookie `as_live=1` to see it as ruken.io shows it. [A smaller Ruken](smaller-ruken.md) lists what is hidden.
+
 ## Settings
 
 None are needed. Email, texts, GitHub and the AI always use stand-ins on your own computer, and the feed uses its plain, public order. The age check, payments, error reports and visit counts are off without a key. To try one of those, put its key in a file named `.dev.vars`, which git ignores. [src/lib/server/root.ts](../src/lib/server/root.ts) names every key there is.
