@@ -6,5 +6,5 @@ import type { PageServerLoad } from "./$types";
 export const load: PageServerLoad = async event => {
   const game = await editable(event);
   const [posts, asked] = await Promise.all([updatesOf(game).list(), askedOf(game)]);
-  return { menu: false, game: roomGame(game), asked, answers: summary(game), posts: posts.map(updateForMaker) };
+  return { menu: "computer", game: roomGame(game), asked, answers: summary(game), posts: posts.map(updateForMaker) };
 };

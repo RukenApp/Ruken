@@ -16,7 +16,7 @@ export const load: PageServerLoad = async event => {
     }),
   ]);
   return {
-    menu: false,
+    menu: "computer",
     slug: game.slug,
     name: game.name,
     versions: versionRows(game.name, versions),

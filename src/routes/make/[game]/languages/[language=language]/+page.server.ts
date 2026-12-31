@@ -16,7 +16,7 @@ export const load: PageServerLoad = async event => {
   if (!found) error(404);
   const { why, ...language } = found;
   return {
-    menu: false,
+    menu: "computer",
     slug,
     name,
     language,

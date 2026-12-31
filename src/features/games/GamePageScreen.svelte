@@ -2,6 +2,7 @@
 <script lang="ts">
   import { getContext, tick, type Snippet } from "svelte";
   import LanguagePicker from "../shell/LanguagePicker.svelte";
+  import PageMenu from "../shell/PageMenu.svelte";
   import { FRAME, type FrameContext } from "../shell/connection.ts";
   import { getWords } from "../../lib/ui/words.ts";
   import { hides } from "../../lib/ui/hides.ts";
@@ -174,6 +175,7 @@
     data-state={shown}
   >
     {#if !editing}
+      <PageMenu />
       <div class="top-wrap" inert={reporting && reportHere}>
         <TopRow
           title={inner && game.state === "ready" ? game.name : ""}
@@ -183,7 +185,7 @@
           onlanguage={() => (language = true)}
         >
           {#snippet buttons()}
-            <IconButton icon="search" label={words.common.search} onclick={() => visit?.("/search")} />
+            <IconButton data-in-menu="" icon="search" label={words.common.search} onclick={() => visit?.("/search")} />
           {/snippet}
         </TopRow>
       </div>
@@ -335,6 +337,7 @@
     background: var(--pg-bg);
     color: var(--pg-text);
     min-height: 100dvh;
+    padding-left: var(--menu-beside);
     overflow-wrap: anywhere;
   }
   .screen :global(.toast) {
@@ -343,7 +346,7 @@
   }
   @media (orientation: landscape) and (min-width: 43rem) {
     .screen :global(.toast) {
-      left: var(--edge);
+      left: calc(var(--menu-beside) + var(--edge));
       transform: none;
       max-width: 50%;
     }

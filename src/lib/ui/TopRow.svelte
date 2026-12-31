@@ -183,7 +183,7 @@
       gap: var(--space-1);
     }
     /* What a computer's menu has already (Search). */
-    .end :global([data-in-menu]) {
+    .top :global([data-in-menu]) {
       display: none;
     }
   }
