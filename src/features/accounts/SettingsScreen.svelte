@@ -195,7 +195,7 @@
       {/if}
       <div class="rows" class:still={settings.deleting}>
         <Row title={w.help} onclick={navigate("/help")} />
-        <Row title={w.about} onclick={navigate("/about")} />
+        <Row title={words.gettingIn.about} onclick={navigate("/about")} />
         <Row title={w.terms} onclick={navigate("/terms")} />
         <Row title={words.gettingIn.privacy} onclick={navigate("/privacy")} />
       </div>
