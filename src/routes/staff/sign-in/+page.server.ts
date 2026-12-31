@@ -33,6 +33,7 @@ export const actions = {
       viewer,
       country: field("country"),
       phone: field("phone"),
+      email: field("email"),
       password: field("password"),
       address: getClientAddress(),
       request,

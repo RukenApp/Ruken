@@ -1,8 +1,9 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { runSmoke } from "../../scripts/smoke.ts";
-import { newestFirst } from "../../src/features/pages/company/posts.ts";
-import { articles, topics } from "../../src/features/pages/help/articles.ts";
+import { hiddenNow, type Hidden } from "../../src/lib/hidden.ts";
+import { postsOf } from "../../src/features/pages/company/posts.ts";
+import { articlesOf, topicsOf } from "../../src/features/pages/help/articles.ts";
 import { words as help } from "../../src/lib/words/help/en.ts";
 import { words as pages } from "../../src/lib/words/public/en.ts";
 import { words } from "../../src/lib/words/en.ts";
@@ -13,6 +14,8 @@ const local = "http://localhost:4173";
 
 function responses(origin: string, also?: string) {
   const live = origin === publicSite;
+  const hides = hiddenNow(live),
+    off = (what: Hidden) => hides.has(what);
   const answers = new Map<string, Response>();
   function redirect(from: string, location: string) {
     answers.set(from, new Response(null, { status: 308, headers: { location } }));
@@ -26,17 +29,17 @@ function responses(origin: string, also?: string) {
     "/about",
     "/how-we-choose",
     "/for-makers",
-    "/how-makers-are-paid",
+    ...(off("store") ? [] : ["/how-makers-are-paid"]),
     "/press",
     "/news",
-    ...newestFirst.map(id => "/news/" + id),
+    ...postsOf(off).map(id => "/news/" + id),
     "/terms",
     "/privacy",
     "/cookies",
     "/legal/maker-agreement",
     "/help",
-    ...articles.map(id => "/help/" + id),
-    ...topics.map(id => "/help/topic/" + id),
+    ...articlesOf(off).map(id => "/help/" + id),
+    ...topicsOf(off).map(id => "/help/topic/" + id),
   ]) {
     answers.set(origin + path, new Response("ok"));
   }

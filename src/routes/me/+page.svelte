@@ -6,7 +6,7 @@
 </script>
 
 {#if data.profile}
-  <ProfilePage {data} view="member" />
+  <ProfilePage {data} />
 {:else}
   <YouScreen {...data.screen} />
 {/if}

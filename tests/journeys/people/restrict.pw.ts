@@ -1,7 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { player } from "../../support/feed-actions.ts";
-import { waitForState } from "../../support/wait.ts";
-import { button, choose, remove, top } from "./person.ts";
+import { button, remove, top } from "./person.ts";
 
 test("a restricted reply shows only to its writer", async ({ page, browser, request }, info) => {
   const owner = await player(page, info, "752");
@@ -19,10 +18,10 @@ test("a restricted reply shows only to its writer", async ({ page, browser, requ
     const words = "Jump twice";
     await db.talkReply.create({ data: { talkId: talk.id, userId: writer.id, words, madeAt: now, changedAt: now } });
     expect(await (await page.request.get(path)).text()).toContain(words);
-    await choose(page, "Restrict", handle);
-    await button(page, "Restrict").click();
-    await waitForState(page.locator(".toast"), "undo");
+    await db.personLimit.create({ data: { userId: owner.id, otherId: writer.id, kind: "restrict", madeAt: now } });
+    await page.goto("/@" + handle);
     await expect(top(page)).toHaveAttribute("data-relation", "none");
+    await expect(button(page, "Restrict")).toHaveCount(0);
     for (const client of [other.request, page.request, request]) {
       const result = await client.get(path);
       expect(result.ok()).toBe(true);

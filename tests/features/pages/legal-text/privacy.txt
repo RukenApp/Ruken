@@ -3,20 +3,21 @@ Changed on December 31, 2026
 This is a draft. A lawyer has not checked it yet. It says what Ruken does today, and it will change before Ruken's public launch.
 The short version
 You can watch the feed without an account.
-To make an account, we need your phone number or email, a password and your date of birth.
+To make an account, we need your email, a password and your date of birth.
 We don't keep your birthday. We keep only the day you turn 18.
 Membership is free until Ruken launches. We don't take a card or payment method.
 We count how long members play each game, so we can pay the people who made it.
 Ruken has no ads, and no game on Ruken may have ads. We don't sell what we know about you.
+Some parts of Ruken are switched off for now, like reviews, talks and questions to makers. This page still covers them, because we keep what you left there.
 You can delete your account at any time. 14 days later, we remove your details, except the records listed under Deleting your account.
 What we keep
-Your phone number, your email, or both: whichever you sign in with. We send codes and notes about your account there.
+The email you sign in with, and your phone number if you joined with one. We send codes and notes about your account to your email.
 Your password. We keep it scrambled, so nobody at Ruken can read it.
 Your name. The name you give when you join. People who follow you, your friends and anyone who sees your games see it.
 Your address. We make one from your name, so friends can find you and send you games.
-The language you picked. We keep it with your account, so Ruken, our emails and our texts use it wherever you sign in. We delete it with your account.
+The language you picked. We keep it with your account, so Ruken and our emails use it wherever you sign in. We delete it with your account.
 Your age. We ask for your date of birth to check you're old enough to join. We keep only the day you turn 18, so we know if you're under 18. If you're too young to join, we keep nothing you typed.
-While you sign up. Until you type the code we texted, we keep your number, your scrambled password and the day you turn 18, for up to 10 minutes.
+While you sign up. Until you type the code we emailed, we keep your email, your scrambled password and the day you turn 18, for up to 10 minutes.
 Where you're signed in. For each phone or computer you sign in on, we keep its internet address and the name of its browser. A sign-in lasts 30 days after you last used Ruken, or until you sign out.
 Your computers. If you let a computer use your Ruken (npx @ruken/cli sign-in), we keep its name, a scrambled copy of its key, and when it was let in and last used. A key stops working after 90 days unused, or when you remove it. Changing or resetting your password removes every computer.
 While a computer asks to sign in. We keep the city and country it asked from, to show you before you say Yes. The code works for 10 minutes, and old codes are cleared out as new ones come in.
@@ -42,13 +43,11 @@ If you make games, we email you when something happens with them or your studio,
 If you're 18 or older and have an email on your account, we email you when you get into a playtest or a game on your wishlist comes out. You can turn either off in Settings. We keep what you picked and when, and when we last sent you this news. We delete all of it with your account.
 Keeping your account safe
 We count tries from each internet address for a short time, to slow down people who guess passwords.
-If someone types the wrong password for a number too many times, we pause sign-in for that number for an hour. We keep the number scrambled for this.
-When you reset your password, we ask Twilio, the company that sends our texts, if your number has changed owners since you last proved it was yours.
+If someone types the wrong password for an email or a number too many times, we pause sign-in for it for an hour. We keep it scrambled for this.
 Age checks
 Before your first 18+ game, Didit checks your age with your face, and asks for an ID only if it can't tell. We keep the answer and the day you turn 18, never the picture or ID.
 Texts
-Twilio sends our texts. We only text codes and notes about your account.
-Reply STOP to stop texts, or HELP for help. Message and data rates may apply.
+Ruken doesn't send texts now. Twilio sent the ones we sent before.
 We keep a note that a text went out and when. That note doesn't hold your number.
 Sign-up is open in the United States, Canada, Australia, New Zealand and Japan.
 Your membership
@@ -106,25 +105,27 @@ Animations. We keep your choice on this device so screens move, or hold still, t
 rk_session
 Keeps you signed in. Up to 30 days after you last used Ruken, or until you sign out.
 rk_signup_browser
-Keeps your sign-up going while you type the code we texted. 10 minutes.
+Keeps your sign-up going while you type the code we emailed. 10 minutes.
 rk_staff
 Staff sign-in. If you work at Ruken, we keep a second sign-in on this device while you use the staff pages. Up to 12 hours, or until you sign out.
 rk_welcome_back
 Says "Welcome back" once, after you undo deleting your account. 5 minutes.
+ph_…_posthog
+Lets PostHog count your browser once. It's there only while Shows what people like is on. One year, or until you turn it off.
 Cookies
 Who we share with
-These companies handle some of your details for us, including Sentry and PostHog only when you choose them.
-Cloudflare runs the website, keeps game files, clips and photos. Its network sees your internet address to bring you each page.
+These companies handle some of your details for us. PostHog does only when you choose it.
+Cloudflare runs the website, keeps game files, clips and photos. Its network sees your internet address to bring you each page. It also counts visits, only when you choose it.
 Neon keeps our database.
 Didit checks ages.
-Twilio sends our texts and checks phone numbers.
+Twilio sent our texts and checked phone numbers, while Ruken sent texts.
 Resend sends our emails: codes, notes about your account, answers when you write to us, news about your playtests and wishlist, and news about games you make or your studio.
 GitHub, for makers only, lets Ruken read the repositories they pick.
 Sentry helps us find errors.
-PostHog counts visits in the EU.
+PostHog counts what people watch and press, and keeps it in the EU.
 We don't sell what we know about you, and we don't share it for ads.
 Errors and counting
-Sentry gets error reports only with Finds what breaks on. PostHog counts visits in the EU only with Shows what people like on. Neither starts before you choose. You can use all of Ruken with both off.
+Cloudflare and PostHog count only with Shows what people like on. Cloudflare counts visits. Your browser tells it which page you opened, the page you came from, your kind of browser and device, and how fast the page loaded. It works out your country from your internet address, and doesn't keep the address. It uses no cookies, and we can't tell who you are from it. PostHog counts what people watch and press, and keeps it in the EU. When something breaks on our own computers, Sentry always gets a report, without who you are. Your browser reports what breaks only with Finds what breaks on. You can use all of Ruken with both off.
 Logs
 Cloudflare's network sees your internet address to bring you the page. What we keep about an account is what this page lists above.
 How long we keep it
@@ -133,7 +134,6 @@ Your choices
 Delete your account: go to You, then "Delete my account".
 Change your password: go to You, then "Change password".
 Remove a computer: go to You, then "Your computers", then "Remove".
-Stop texts: reply STOP.
 Under 18
 Ruken is for people 18 and up. If you're younger, you can't make an account.
 If you're under 18 and already have an account, it's locked until you turn 18. We keep what's on it. You can still sign in to download your details or delete your account.

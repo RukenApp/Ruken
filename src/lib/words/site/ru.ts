@@ -134,6 +134,6 @@ export const words = {
     privacy: "Конфиденциальность",
     cookies: "Куки",
     contact: "Связаться",
-    closing: "Ruken, 2026. СМС приходят только от Ruken. Мы никогда не спрашиваем ваш код.",
+    closing: "Ruken, 2026. Мы никогда не спрашиваем ваш код.",
   },
 } satisfies SiteWordsShape;

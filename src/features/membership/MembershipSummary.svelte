@@ -2,10 +2,12 @@
 <script lang="ts">
   import Tile from "../../lib/ui/Tile.svelte";
   import { getWords } from "../../lib/ui/words.ts";
+  import { pickJoiningWords } from "../../lib/words/joining/index.ts";
   import { gapIn } from "../../lib/words/together.ts";
   import GameWall, { type WallClip } from "./GameWall.svelte";
   let { clips }: { clips: WallClip[] } = $props();
-  const { join: w, locale } = getWords();
+  const { locale } = getWords(),
+    w = pickJoiningWords(locale);
 </script>
 
 <aside data-state="monthly">

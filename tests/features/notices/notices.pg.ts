@@ -3,6 +3,7 @@ import { sha256 } from "../../../src/features/accounts/computer-keys.ts";
 import { purgeDueAccounts, requestDeletion } from "../../../src/features/accounts/deletion.ts";
 import { leavers } from "../../../src/features/money/store/leaving.ts";
 import { noticesOpen } from "../../../src/features/notices/gate.ts";
+import type { Hidden } from "../../../src/lib/hidden.ts";
 import { claimNews, dueNews, noticesOf } from "../../../src/features/notices/repository.ts";
 import { sendNews } from "../../../src/features/notices/service.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
@@ -219,6 +220,11 @@ it("tells what can't wait within the hour, once, and the rest once a day from ni
         at: ago(5),
       },
     });
+    // An extra's check is no news while the store is off.
+    const kindsWith = async (hides?: ReadonlySet<Hidden>) =>
+      (await dueNews(null, clock, hides)).flatMap(({ news }) => news.map(({ kind }) => kind));
+    expect(await kindsWith()).toContain("checks");
+    expect(await kindsWith(new Set(["store"]))).not.toContain("checks");
     expect(await run()).toBe(1);
     expect(told(maker)).toEqual([
       ["2 players need help with Moss Runner.", "There's news from Ruken about Moss Runner."],

@@ -16,13 +16,16 @@ type SearchDeps = Pick<FeedRepository, "liveGames" | "makersOf"> & {
   discovery?: (viewerId: string | null, ids: string[]) => Promise<{ allowed: Set<string>; muted: ReadonlySet<string> }>;
   /** Which of these makers the viewer follows. */
   followed?(viewerId: string, makerIds: string[]): Promise<ReadonlySet<string>>;
-  members(
-    viewerId: string,
-    wanted: string,
-    address: string,
-    omit: string[],
-    muted: string[],
-  ): Promise<Candidate[] | null>;
+  /** Null while nobody looks for players here. */
+  members:
+    | ((
+        viewerId: string,
+        wanted: string,
+        address: string,
+        omit: string[],
+        muted: string[],
+      ) => Promise<Candidate[] | null>)
+    | null;
   media(key: string): string;
 };
 
@@ -166,7 +169,7 @@ export function createSearch(deps: SearchDeps) {
       id === viewerId ? maker : { ...maker, following: followed?.has(id) ?? false },
     );
     const term = wanted.replace(/^@/, "");
-    if ([...wanted].length < 2) return result;
+    if (!deps.members || [...wanted].length < 2) return result;
     if (!viewerId) return { ...result, memberState: "signed-out" };
 
     // An accent-folded prefix can find an adult, but it is not a child's whole address.

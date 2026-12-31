@@ -4,9 +4,8 @@ import { bringing, fansOpen } from "../../../features/money/money.ts";
 import { pickMoneyPageWords } from "../../../lib/words/moneypages/index.ts";
 
 /** The join page from one maker's link. When a join from it would count for nobody, it is the plain join page, so it never says what isn't so. */
-export const load: PageServerLoad = async ({ locals, params, parent, setHeaders }) => {
+export const load: PageServerLoad = async ({ locals, params, parent }) => {
   if (!fansOpen(locals.root)) error(404);
-  setHeaders({ "x-robots-tag": "noindex" });
   const handle = params.handle.slice(1),
     maker = await bringing(handle, locals.viewer?.userId ?? null);
   if (!maker) return { from: null };

@@ -29,7 +29,7 @@ export const words = {
     getsIn: "Only the good ones go out. Getting in means something.",
     who: "Who makes the games",
     makers:
-      "Makers do. They keep their games. From launch, they get paid when people play. Ruken is making eight games of its own too. When they're out, they're free forever, with no sign-in, and they take nothing from the makers' pool.",
+      "Makers do. They keep their games. Ruken is making eight games of its own too. When they're out, they're free forever, with no sign-in.",
     forMakers: "For makers",
     never: "What we never do",
     // Help says these four in the same words.
@@ -59,7 +59,7 @@ export const words = {
         text: [
           "Everyone on Ruken now has a page, with your name, a picture and one line about you. You can take yours down any time.",
           "Follow someone who follows you back and you're friends. Friends can send each other games. They can also see what you're playing, and you can turn that off in Settings.",
-          "You can mute, restrict or block anyone. We never tell them.",
+          "You can mute or block anyone. We never tell them.",
         ],
       },
       open: {
@@ -71,7 +71,7 @@ export const words = {
           "Ruken is open at ruken.io. It's a place to find quick, fun games and play them right in your browser, on your phone, tablet or computer.",
           `${plays} There are no ads, and there's nothing to download.`,
           "The first game is Floor Fifty. Bounce higher, race together.",
-          "Joining is free until launch, and we don't ask for a card. After that it's $9.99 a month. You won't be charged unless you add a payment method.",
+          "Joining is free until launch, and we don't ask for a card.",
         ],
       },
       studio: {
@@ -92,7 +92,7 @@ export const words = {
     intro: "Our name, colours and screens, ready to use.",
     short: "Ruken in one paragraph",
     copy: "Copy this",
-    paragraph: `Ruken is a website for quick, fun games. You find a game and play it right in your browser, on a phone, tablet or computer. ${plays} There are no ads. Ruken is free until launch, and then costs $9.99 a month. From then on, half of every membership goes to the people who make the games, after tax and payment fees. Ruken is making eight games of its own too. When they're out, they're free forever, with no sign-in.`,
+    paragraph: `Ruken is a website for quick, fun games. You find a game and play it right in your browser, on a phone, tablet or computer. ${plays} There are no ads. Ruken is free until launch. Ruken is making eight games of its own too. When they're out, they're free forever, with no sign-in.`,
     know: "Good to know",
     facts: {
       name: { label: "Name", text: "Ruken" },
@@ -100,7 +100,7 @@ export const words = {
       since: "Open since",
       first: { label: "First game", text: "Floor Fifty" },
       getsIn: "How games get in",
-      price: { label: "Price", text: "Free until launch, then $9.99 a month" },
+      price: { label: "Price", text: "Free until launch" },
     },
     logo: "Logo",
     logos: {

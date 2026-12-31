@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { oldAddress } from "../../src/features/shell/old-addresses.ts";
 import { sections } from "../../src/features/accounts/settings.ts";
-import { articles } from "../../src/features/pages/help/articles.ts";
+import { articlesOf } from "../../src/features/pages/help/articles.ts";
 
 // RukenApp/RukenAppV1 fc1b05c37a8d881c2c0ed75fd501446e98122d1b, src/routes/**/+page.svelte.
 // Also include the server-only play page and the token and health endpoints. Sign-out was POST only.
@@ -82,7 +82,7 @@ test("every V1 address still has a page, a matcher or a tested move", () => {
       continue;
     }
     if (address.startsWith("/help/")) {
-      expect(articles as string[]).toContain(address.slice(6));
+      expect(articlesOf() as string[]).toContain(address.slice(6));
       expect(existsSync("src/routes/(public)/help/[article=article]/+page.svelte")).toBeTrue();
       continue;
     }

@@ -18,7 +18,7 @@ export const fine: Fine = {
   "contact:kinds.private-picture.young": {
     "has English in it: message Take It Down": "message is French, and Take It Down is a service's name",
   },
-  ":join.total": word,
+  "joining:total": word,
   ":buy.total": word,
   ":gettingIn.province": word,
   ":chat.label": word,

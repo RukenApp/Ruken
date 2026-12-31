@@ -5,6 +5,7 @@
   import Chips from "../../lib/ui/Chips.svelte";
   import FieldError from "../../lib/ui/FieldError.svelte";
   import { getWords } from "../../lib/ui/words.ts";
+  import { hides } from "../../lib/ui/hides.ts";
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
   import { pickTryWords } from "../../lib/words/tries/index.ts";
   import { guides } from "../../lib/guides.ts";
@@ -36,6 +37,9 @@
     t = pickTryWords(getWords().locale);
   let issue = $state("");
   const guide = $derived(form.madeWith in guides ? guides[form.madeWith as keyof typeof guides] : undefined);
+  const tools = $derived(
+    chips(q.tools).filter(({ value }) => value !== "unreal" || form.madeWith === "unreal" || !hides("unreal")),
+  );
   const help = $derived("/help/" + (guide ?? "topic/making"));
   const status = $derived(
     form.source === "zip"
@@ -60,7 +64,7 @@
   <FilesFrom bind:form {projects} bind:sending bind:issue />
   <div class="group">
     <h2>{q.madeWith}</h2>
-    <Chips label={q.madeWith} chips={chips(q.tools)} value={[form.madeWith]} onpick={id => (form.madeWith = id)} />
+    <Chips label={q.madeWith} chips={tools} value={[form.madeWith]} onpick={id => (form.madeWith = id)} />
     {#if form.madeWith}
       <p class="hint">{q.hints[form.madeWith as keyof typeof q.hints]}</p>
       <!-- In a tab of its own, so nothing they typed here is lost. -->

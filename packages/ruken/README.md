@@ -139,7 +139,7 @@ sending with `set moon-run address new-address`. For online play choose
 - `library` shows what you played and want to play, and `library saved`, `liked`, `reposts`, `sent` or `bought` the rest.
 - `taste` shows what you told your feed. `taste moon-run less maker` shows you less from that maker.
 - `playtest moon-run` asks to try a game before it's out. `report game moon-run scam` tells us about something wrong.
-- `people` shows who you blocked, muted or restricted, and `people block leo` blocks someone.
+- `people` shows who you blocked or muted, and `people block leo` blocks someone.
 - `settings` shows your settings, and `settings likes off` changes one. `membership` shows your membership, and
   `membership cancel` cancels it. Keep one you canceled on ruken.io, as it costs money again. `computers` shows what can use your Ruken.
 

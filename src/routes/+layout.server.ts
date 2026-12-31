@@ -1,7 +1,7 @@
 // Every page knows which languages the person's browser asks for; the root layout picks the words from them. It is
 // also told the two outside services' public settings, which the frame starts only after the person's yes (the
 // consent record), and the record itself, so a page draws the person's choices as they are.
-import { inboxNew } from "../features/inbox/inbox.ts";
+import { inboxNew, inboxOptions } from "../features/inbox/inbox.ts";
 import { accountsOf, WELCOME_BACK_COOKIE } from "../features/accounts/accounts.ts";
 import { eventsMark, reportsOpen } from "../features/kit/kit.ts";
 import { version } from "$app/env";
@@ -21,7 +21,7 @@ export const load: LayoutServerLoad = async ({ depends, request, locals, cookies
   // Whoever is signed in, also while they work in a studio.
   if (locals.person) {
     try {
-      count = await inboxNew(locals.person, { opensAt: locals.root.opensAt, production: locals.root.auth.production });
+      count = await inboxNew(locals.person, inboxOptions(locals.root));
     } catch (error) {
       console.error("inbox:new", error instanceof Error ? error.name : typeof error);
     }
@@ -33,6 +33,8 @@ export const load: LayoutServerLoad = async ({ depends, request, locals, cookies
     welcome,
     signedIn: !!locals.viewer,
     inviteOnly: locals.root.inviteOnly,
+    // The features that are off, so nothing on a page leads to one.
+    hides: [...locals.root.hides],
     adultsOnly: locals.root.adultsOnly,
     // Asked again with the page, as a link can stop working after it was opened.
     invite:

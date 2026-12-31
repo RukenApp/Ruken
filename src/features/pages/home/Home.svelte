@@ -5,6 +5,7 @@
   import GameTile from "../../../lib/ui/GameTile.svelte";
   import Icon from "../../../lib/ui/Icon.svelte";
   import { getWords } from "../../../lib/ui/words.ts";
+  import { hides } from "../../../lib/ui/hides.ts";
   import { page } from "$app/state";
   import { pickPublicWords } from "../../../lib/words/public/index.ts";
   import type { RukenGameTile } from "../../games/games.ts";
@@ -83,23 +84,23 @@
     </ul>
   </section>
 
-  <section>
-    <h2>{w.cost.title}</h2>
-    <div class="cost">
-      {#each cost as { when, price, line } (when)}<div>
-          <small>{when}</small><b>{price}</b>
-          <p>{line}</p>
-        </div>{/each}
-    </div>
-  </section>
+  {#if !hides("store")}<section>
+      <h2>{w.cost.title}</h2>
+      <div class="cost">
+        {#each cost as { when, price, line } (when)}<div>
+            <small>{when}</small><b>{price}</b>
+            <p>{line}</p>
+          </div>{/each}
+      </div>
+    </section>{/if}
 
-  <section class="getapps">
-    <div>
-      <h2>{w.apps.title}</h2>
-      <p>{w.apps.line}</p>
-    </div>
-    <LinkButton href={resolve("/(public)/apps")}>{w.apps.title}</LinkButton>
-  </section>
+  {#if !hides("apps")}<section class="getapps">
+      <div>
+        <h2>{w.apps.title}</h2>
+        <p>{w.apps.line}</p>
+      </div>
+      <LinkButton href={resolve("/(public)/apps")}>{w.apps.title}</LinkButton>
+    </section>{/if}
 
   <section class="promises" aria-label={w.promises.label}>
     {#each w.promises.list as { title, line } (title)}<div>

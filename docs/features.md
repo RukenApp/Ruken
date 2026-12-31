@@ -3,6 +3,15 @@
 One line per journey: what a person does, and the test that proves it, written `file` › `test title`
 (`tests/features-map.test.ts` fails when a line names a test that does not exist, or a journey test is on no line).
 
+## Ruken as ruken.io shows it
+
+What is hidden there, and how it comes back: [A smaller Ruken](smaller-ruken.md).
+
+- `tests/journeys/as-live.pw.ts` › `on ruken.io someone joins and signs in with an email, and nothing asks for a phone number`
+- `tests/journeys/as-live.pw.ts` › `on ruken.io someone who joined with a phone gets in with it, adds an email and signs in with that`
+- `tests/journeys/as-live.pw.ts` › `on ruken.io a hidden page leads to the nearest one that is there, and every page left fits`
+- `tests/features/shell/hidden-addresses.test.ts` checks every hidden address against the routes there are
+
 ## The frame (slice 1)
 
 - `tests/journeys/frame.pw.ts` › `the frame opens Fresh with the top row, tabs and menu`
@@ -198,6 +207,8 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 - Returning visitors can change their choices on Cookies — `tests/journeys/consent-notice.pw.ts` › `a direct Cookies visit can replace V1 HttpOnly consent`
 - Search files and machine requests leave consent alone — `tests/journeys/consent-notice.pw.ts` › `only page visits with stale consent expire the cookie`
 - An older yes to "Shows what people like" is asked about once more, from the day that switch speaks of games: `tests/journeys/consent-notice.pw.ts` › `an older yes to Shows what people like is asked about once more when that switch speaks of games`. Until it is answered it counts for screens and not for games, and that day is the one the live words use: `tests/features/shell/consent.test.ts` and `tests/features/kit/covered.test.ts`. In Settings it starts off: the story `scook older yes`, checked by `tests/stories/looks.pw.ts`.
+- The notice is one small card everywhere, with No thanks and Yes the same size and Choose for the two switches. It never shows with a sign-in sheet: `tests/journeys/consent-notice.pw.ts` › `Yes and No thanks each answer in one press, and a browser that keeps no cookies can still say no`
+- Cloudflare's visit counter starts with "Shows what people like" and stops with it: `tests/features/shell/analytics.test.ts` › `comes only with a token, once, and sends nothing after a no`. Cloudflare's automatic setup for ruken.io must stay off, or it counts before the yes.
 - An older no stays a no: `tests/journeys/consent-notice.pw.ts` › `an older no to Shows what people like is never asked about again`
 - A teen asks a parent by texted link and the parent says yes or turns it off: `tests/journeys/parent-yes.pw.ts` › `a teen texts a parent link, the parent says yes to unlock the learned feed, and Change to no turns it off`
 
@@ -477,6 +488,10 @@ The [CLI and MCP tests](../tests/api/v1-cli.pg.ts) cover the same submission and
 - `tests/journeys/site/address.pw.ts` › `a maker's old address without the @ opens their page`
 - `tests/journeys/site/address.pw.ts` › `robots and the sitemap answer, and a preview is kept out of search`
 - `tests/journeys/public-pages.pw.ts` › `every address in the sitemap opens as itself, with a name of its own`
+- A shared game link shows its picture, name and one line: `tests/journeys/shared-links.pw.ts` › `a shared game shows its picture, its name and its one line`
+- A shared person's page names them: `tests/journeys/shared-links.pw.ts` › `a shared person's page says who it is`
+- A sign-in sheet names its tab: `tests/journeys/shared-links.pw.ts` › `a sign-in sheet names the tab`
+- On the web the page the server drew shows while the script comes, and the apps keep the opening screen: `tests/journeys/home.pw.ts` › `the feed shows what the server drew under a thin line until its script comes, and Ruken's own apps show the whole opening screen`
 - `tests/journeys/site/address.pw.ts` › `each page to read has its own name, and a link to it shows a card with its picture`
 - `tests/journeys/site/smoke.pw.ts` › `the cutover smoke checks pass on the local build`
 
@@ -548,7 +563,7 @@ The [CLI and MCP tests](../tests/api/v1-cli.pg.ts) cover the same submission and
 - `tests/journeys/people/editor.pw.ts` › `a member adds a banner`
 - `tests/journeys/people/editor.pw.ts` › `a member arranges and hides sections`
 
-### G. Block, mute, restrict and report
+### G. Block, mute and report, and restrictions made before
 
 - `tests/journeys/people/mute.pw.ts` › `muting hides their posts and can be undone`
 - `tests/journeys/people/restrict.pw.ts` › `a restricted reply shows only to its writer`
@@ -1306,7 +1321,10 @@ The gates are shut in production. The journeys use preview games, channels and m
 - `tests/journeys/home.pw.ts` › `every link on Home, in its menu and in its foot goes somewhere`
 - `tests/journeys/home.pw.ts` › `Home still fits a phone with words at twice their size`
 - `tests/journeys/home.pw.ts` › `a new visitor is tracked by nothing until they choose`
-- `tests/journeys/home.pw.ts` › `Home is there to read and press before its script comes`. No public page waits behind the opening screen.
+- `tests/journeys/home.pw.ts` › `Home is there to read and press before its script comes`. No page on the site waits behind the opening screen: the others show what the server drew under a thin line until they can be pressed. Ruken's own apps keep the whole screen.
+- `tests/stories/private-beta.pw.ts` › `Home's main button joins the wait list, or opens the feed for someone who is on it, and Play is no dead end`
+- What a shared link to a game or a person shows, and each tab's name: `tests/journeys/shared-links.pw.ts`
+- A feed with one game and one clip shows it once and ends: `tests/features/feed/service.test.ts` › `with one game, shows it once and ends`
 - `tests/journeys/site/landing-budget.pw.ts` › `Home on a phone stays under 105 KiB of script and 400 KB in all, and shows its headline and poster within 2.5 seconds on 4G`
 - `tests/journeys/site/landing-budget.pw.ts` › `Home on a computer stays under 600 KB with the maker's pictures, and nothing moves as it loads`
 - The game Home shows in the journeys: `tests/support/home-game.ts`.

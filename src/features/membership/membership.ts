@@ -1,10 +1,12 @@
 import { systemClock } from "../../lib/clock.ts";
+import { isOff, type Hidden } from "../../lib/hidden.ts";
 import type { AppRoot } from "../../lib/server/root.ts";
 import { safeNext } from "../accounts/accounts.ts";
 import { CoinflowAdapter } from "./coinflow.ts";
 import { FakeCoinflowAdapter } from "./fake-coinflow.ts";
 import { fakeRefunds } from "./fake-refunds.ts";
 import { mineOf, refundedOf, type Press } from "./mine.ts";
+import { premiumAccess, type AccessFields } from "./access.ts";
 import type { PaymentProvider } from "./payment.ts";
 import type { Refunds } from "./ports.ts";
 import { membershipRepository } from "./repository.ts";
@@ -21,6 +23,10 @@ export {
   takePaymentEvent,
   type PaymentEvent,
 } from "./repository.ts";
+
+/** Whether someone may play every game. While memberships are off, an account is all it takes. */
+export const playsAll = (root: { hides?: ReadonlySet<Hidden> }, membership: AccessFields | null) =>
+  isOff(root, "store") || premiumAccess(membership, systemClock.epochMs());
 
 export function providerOf(root: Pick<AppRoot, "auth" | "payments">): PaymentProvider {
   return root.auth.production ? new CoinflowAdapter(root.payments) : new FakeCoinflowAdapter();

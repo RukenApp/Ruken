@@ -3,6 +3,7 @@ export {
   apartOf,
   apartSql,
   restrictedSql,
+  restrictsAny,
   peopleCount,
   limitsOf,
   listLimit,

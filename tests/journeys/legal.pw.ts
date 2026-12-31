@@ -50,8 +50,8 @@ test("the Privacy page opens with its short version and names Sentry and PostHog
   await expect(page.getByRole("heading", { name: site.longRead.shortVersion })).toBeVisible();
   for (const line of legal.privacy.short) await expect(page.getByText(line)).toBeVisible();
   await noMenu(page);
-  await expect(page.getByText(legal.privacy.share.text)).toContainText("Sentry");
   await expect(page.getByText(legal.privacy.share.text)).toContainText("PostHog");
+  await expect(page.getByText("Sentry helps us find errors.")).toBeVisible();
   expect(await layoutProblems(page)).toEqual([]);
 });
 
@@ -164,7 +164,7 @@ test("the Cookies page saves a choice, reads it back, changes it and takes it ba
 
   // Change: "Shows what people like" on too.
   await flip(page, likes(page));
-  expect(await consentNow(page)).toMatch(/\.11$/);
+  expect(await consentNow(page)).toMatch(/\.11c$/);
   await expect(pageRoot(page)).toHaveAttribute("data-analytics", "on");
   await expect.poll(() => postHogLeftovers(page)).not.toEqual([]);
 
@@ -189,7 +189,8 @@ test("V1's old cookie yes shows both switches off", async ({ page }) => {
   await expect(likes(page)).not.toBeChecked();
   await toHome(page);
   await expect(pageRoot(page)).toHaveAttribute("data-consent-notice", "open");
-  await waitForState(page.locator(".notice"), "choices");
+  await waitForState(page.locator(".notice"), "ask");
+  await page.locator(".notice").getByRole("button", { name: words.cookies.choose, exact: true }).click();
   await expect(breaks(page)).not.toBeChecked();
   await expect(likes(page)).not.toBeChecked();
 });
@@ -212,7 +213,7 @@ async function checkDraft(
 ) {
   await expect(page.getByText(/Coinflow/i)).toHaveText(pretend.filter(line => /Coinflow/i.test(line)));
   await expect(page.locator("article")).toContainText(
-    /until Ruken launches\. We don't take a card or payment method|until Ruken launches\. You don't give a card or payment method/,
+    /until Ruken launches\. We don't take a card or payment method|until it launches\. You don't give a card or payment method/,
   );
   await waitForState(page.locator(".long-read"), "ready");
   const article = page.getByRole("article");
@@ -240,7 +241,8 @@ test("terms open for anyone, say they are a draft, and lead to the maker agreeme
   await checkDraft(page, legal.terms, TERMS_CHANGED);
   for (const path of ["/legal/maker-agreement", "/privacy", "/help/how-the-feed-works"])
     await expect(page.locator('article a[href="' + path + '"]')).toBeVisible();
-  await expect(page.locator("#membership").locator("..")).toContainText(words.join.price);
+  // The store is hidden, so the Terms name no price.
+  await expect(page.locator("article")).not.toContainText("$");
   await expect(page.locator("article")).not.toContainText("Cancel");
 });
 
@@ -319,7 +321,8 @@ test("Privacy explains inbox activity, maker questions and report decisions", as
 test("the Cookies page lists every cookie and keeps a changed switch", async ({ page }) => {
   await openApp(page, "/terms", "unset");
   const notice = page.locator(".notice");
-  await waitForState(notice, "choices");
+  await waitForState(notice, "ask");
+  await notice.getByRole("button", { name: words.cookies.choose, exact: true }).click();
   await notice.getByRole("button", { name: words.cookies.keep }).click();
   await notice.getByRole("button", { name: words.cookies.whole }).click();
   await expect(page).toHaveURL(/\/cookies$/);

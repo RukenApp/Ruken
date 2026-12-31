@@ -6,7 +6,7 @@
 <script lang="ts">
   import { onMount, setContext, tick, type Snippet } from "svelte";
   import { safeFromPath } from "./back.ts";
-  import { afterNavigate, goto } from "$app/navigation";
+  import { afterNavigate, beforeNavigate, goto } from "$app/navigation";
   import { resolve } from "$app/paths";
   import type { PathnameWithSearchOrHash } from "$app/types";
   import { page } from "$app/state";
@@ -19,13 +19,15 @@
   import { getWords } from "../../lib/ui/words.ts";
   import { watchInputWay } from "../../lib/pad/input-way.ts";
   import { startPad } from "../../lib/pad/pad-focus.ts";
-  import { FRAME, startConnection, type ConnectionState } from "./connection.ts";
+  import { FRAME, startConnection, type ConnectionState, type FrameContext } from "./connection.ts";
   import ConsentDialog from "./ConsentDialog.svelte";
   import OpeningScreen from "./OpeningScreen.svelte";
   import LanguagePicker from "./LanguagePicker.svelte";
   import { consentRoute } from "./consent-routes.ts";
   import { readConsent, type Choices } from "./consent.ts";
   import { SERVICES } from "./services.ts";
+  import { hideVisits } from "./analytics-storage.ts";
+  import { isOwnLink } from "./errors.ts";
   import { capture, startTelemetry, type ServiceState, type Telemetry } from "./telemetry.ts";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
   import { movePages } from "./page-moves.ts";
@@ -62,7 +64,8 @@
   let language = $state(false);
   let needsConsent = $state(false);
   const routeClass = $derived(consentRoute(page.route.id ?? "/"));
-  const notice = $derived(started && needsConsent && routeClass !== "defer" && routeClass !== "machine");
+  // Not over a sign-in sheet: it asks once that is done.
+  const notice = $derived(started && needsConsent && !signingIn && routeClass !== "defer" && routeClass !== "machine");
   let now = $state<ConnectionState>("on");
   const pageState = $derived(!started ? "loading" : now === "on" ? "ready" : "offline");
   // A page that is not the feed names itself in the top row, with Back.
@@ -72,14 +75,17 @@
     (page.status === 404 && (page.route.id?.startsWith("/g/") || page.route.id === "/play/[slug]")) ||
       (page.status === 200 && page.data.fullBleed === true),
   );
-  setContext(FRAME, {
+  setContext<FrameContext>(FRAME, {
     get now() {
       return now;
     },
     back,
     retry: () => watch.retry(),
     language: () => (language = true),
-    capture,
+    // The clip behind a sign-in sheet isn't one that somebody watches.
+    capture: (event, id) => {
+      if (event !== "clip viewed" || !signingIn) capture(event, id);
+    },
   });
   // A page's load can leave out either row. The public pages leave out both and draw a frame of their own.
   // `own` is a row the page draws itself, which goes with the page when there is no connection.
@@ -131,8 +137,13 @@
       return readConsent(null);
     }
   }
+  // Answered on this visit. A browser that keeps no cookies can't say so, and isn't asked again until it opens Ruken anew.
+  let answered = false;
+  beforeNavigate(({ to }) => {
+    if (to && isOwnLink(to.url.pathname)) hideVisits();
+  });
   afterNavigate(navigation => {
-    needsConsent = !currentConsent().answered;
+    needsConsent = !answered && !currentConsent().answered;
     // Kit keeps the index unchanged when a search replaces its history entry.
     const index = history.state?.["sveltekit:metadata"]?.historyIndex;
     if (navigation.type === "enter") depth = 0;
@@ -165,10 +176,11 @@
 
   async function saved(choices: Choices) {
     needsConsent = false;
+    answered = true;
     // They may have said yes in another browser. When it fails, the next visit asks again.
     if (!choices.analytics) forget("forgetEvents");
     startTelemetry(choices, page.data.telemetry as Telemetry, (service, state) => (services[service] = state));
-    // WebKit can leave focus on Save until the closed dialog leaves the DOM.
+    // WebKit can leave focus on the pressed button until the card leaves the DOM.
     await tick();
     if (document.activeElement === document.body) {
       giveFocus(
@@ -192,6 +204,7 @@
   });
 
   onMount(() => {
+    if (isOwnLink(location.pathname)) hideVisits();
     const stopWatching = watch.subscribe(state => (now = state));
     const lost = () => watch.lost();
     addEventListener("offline", lost);
@@ -218,7 +231,7 @@
   class:bare={!menu}
   class:headless={!topRow}
   class:bleed={fullBleed}
-  style:--notice-room={notice && publicPage ? `${room}px` : undefined}
+  style:--notice-room={notice && (publicPage || !fullBleed) ? `${room}px` : undefined}
   data-page=""
   data-state={pageState}
   data-consent-notice={notice ? "open" : "closed"}
@@ -227,7 +240,16 @@
 >
   <!-- A public page is there to read before its script comes, and its links work without it. -->
   {#if !started && !publicPage}<OpeningScreen beta={page.data.beta?.label} />{/if}
-  {#if notice && publicPage}{@render consent()}{/if}
+  {#if notice}
+    <!-- The address, not the route's id: the id is longer, and the feed loads this file first. -->
+    <ConsentDialog
+      at={publicPage ? "corner" : fullBleed ? "top" : "menu"}
+      bind:room
+      errors={currentConsent().errors}
+      onsaved={saved}
+      onwhole={() => goto(resolve("cookies"))}
+    />
+  {/if}
   <div class="content" inert={started && signingIn}>
     {#if fullBleed}{@render children()}{:else}
       <AppShell look="solid">
@@ -273,19 +295,8 @@
     <GamepadHelpCard jobs={padJobs} />
   </div>
   <LanguagePicker bind:open={language} />
-  {#if started && !notice && account}{@render account()}{/if}
-  {#if notice && !publicPage}{@render consent()}{/if}
+  {#if started && account}{@render account()}{/if}
 </div>
-{#snippet consent()}
-  <!-- The address, not the route's id: the id is longer, and the feed loads this file first. -->
-  <ConsentDialog
-    beside={publicPage}
-    bind:room
-    errors={currentConsent().errors}
-    onsaved={saved}
-    onwhole={() => goto(resolve("cookies"))}
-  />
-{/snippet}
 
 <style>
   .content {
@@ -296,7 +307,7 @@
     --menu-clear: calc(var(--menu-item) + 2 * var(--space-2) + var(--menu-gap));
   }
   .main {
-    padding: 0 var(--edge) var(--menu-clear);
+    padding: 0 var(--edge) calc(var(--menu-clear) + var(--notice-room));
   }
   .main.inbox {
     height: calc(100dvh - var(--menu-clear));

@@ -57,7 +57,7 @@ export const load: PageServerLoad = async event => {
     makerGameCount(works),
     makerPicture(works),
     team && !owns ? makerGameCount(viewer.userId) : 0,
-    looks || hand?.edits ? 0 : studioInboxCount(works),
+    looks || hand?.edits ? 0 : studioInboxCount(works, undefined, root.hides),
     pool || hasMoney(root) ? moneyAtHome(event.locals, viewer.userId, languages, pool) : null,
     hand ? asksFor(works, hand) : [],
   ]);

@@ -9,6 +9,7 @@
   import Icon from "../../lib/ui/Icon.svelte";
   import Toast from "../../lib/ui/Toast.svelte";
   import { getWords } from "../../lib/ui/words.ts";
+  import { hides } from "../../lib/ui/hides.ts";
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
   import { pickNumbersWords } from "../../lib/words/numbers/index.ts";
   import { pickSellingWords } from "../../lib/words/selling/index.ts";
@@ -72,6 +73,7 @@
   let saving = $state(false),
     saved = $state<Saved>(untrack(() => sample));
   const base = $derived("/make/" + game.slug);
+  const metrics = METRICS.filter(metric => metric !== "newWishlists" || !hides("early"));
   const chart = $derived(figures.state === "ready" ? chartOf(figures.daily) : null);
   const rows = $derived(figures.state === "ready" && figures.deeper ? deeperRows(figures.deeper, deep, locale) : null);
   const money = $derived(made && made !== "failed" ? moneyRows(made, deep) : null);
@@ -210,7 +212,7 @@
     </div>
   {:else}
     <div class="metrics">
-      {#each METRICS as metric (metric)}
+      {#each metrics as metric (metric)}
         {@const change = figures.change[metric]}
         <div class="panel group">
           <span class="hint">
@@ -378,14 +380,14 @@
         </div>
       {:else if reported}
         <!-- An achievement and a best are kept for good, so these two cards are of all time in every period. -->
-        <div class="panel group" data-reported="achievements">
-          <h2>{achievements.title}</h2>
-          <span class="hint">{w.periods[3]}</span>
-          {#if reported.most}<div class="split">{said.most}<b>{awardOf(reported.most)}</b></div>{:else}<p>
-              {said.none}
-            </p>{/if}
-          {#if reported.rarest}<div class="split">{said.rarest}<b>{awardOf(reported.rarest)}</b></div>{/if}
-        </div>
+        {#if !hides("store")}<div class="panel group" data-reported="achievements">
+            <h2>{achievements.title}</h2>
+            <span class="hint">{w.periods[3]}</span>
+            {#if reported.most}<div class="split">{said.most}<b>{awardOf(reported.most)}</b></div>{:else}<p>
+                {said.none}
+              </p>{/if}
+            {#if reported.rarest}<div class="split">{said.rarest}<b>{awardOf(reported.rarest)}</b></div>{/if}
+          </div>{/if}
         {#if reported.stats.length}
           <div class="panel group" data-reported="stats">
             <h2>{said.stats}</h2>

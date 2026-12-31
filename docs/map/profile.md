@@ -9,8 +9,8 @@ Part of the [component and architecture map](README.md). The People spec defines
 | `/@<name>` | A listed member page shows a name, address, counts and Follow. Only the owner can see an unlisted page and put it up. `PersonTabs` loads Reposts and Reviews independently. Makers also show games. |
 | `/make/page/banner` and `/make/page/sections` | The `banner` room crops a still picture to 3:1 using `CropBox`. The `sections` room reorders and hides sections. The browser, CLI and MCP share these choices. |
 | Counts | `FollowsCard` opens Followers and Following with search, Follow and Show more. Counts are totals even when the list hides rows. |
-| Page menu | `PersonMenu` offers mute, restrict, block and report. `PageReport` keeps the reporter private and can mute the person after the report succeeds. |
-| `/settings/people` | `PeopleList` lists blocked, muted and restricted people and lets you undo each choice. |
+| Page menu | `PersonMenu` offers mute, block and report. `PageReport` keeps the reporter private and can mute the person after the report succeeds. |
+| `/settings/people` | `PeopleList` lists blocked and muted people, and anyone restricted before Restrict was taken out, and lets you undo each choice. |
 | `/settings/friends` | `FriendsSee` controls Playing now, Played this week and Just earned. Each starts on. `FriendActivity` shows eligible games to mutual friends and lets the owner see their own lines. |
 | `/settings/video` | `VideoQuality` offers Auto, Save data and Best. The choice stays on this device in `rk_video_quality`. |
 
@@ -61,7 +61,7 @@ Only here:
 | **GameLibrary** | private: Played, Wishlist, Playtests | `#glib` |
 | **OwnedList** | "What you own": passes and extras with the game and the date | `#owned` |
 | **YourFeedCard** | "Learn from what I watch", More of, Less of, Start my feed fresh; a teen needs a parent's yes | `#feedme` |
-| **PersonMenu** | the three dots on someone else's page: Mute, Restrict, Block, Report this page | `#pmenu` |
+| **PersonMenu** | the three dots on someone else's page: Mute, Block, Report this page | `#pmenu` |
 
 ## What the mockup shows for each account
 
@@ -92,7 +92,6 @@ stateDiagram-v2
   visitor --> following: Follow (.followed); did not save (.ffail)
   following --> visitor: Unfollow, with Undo (.unfollowed)
   visitor --> muted: Mute (.muteon); they are not told
-  visitor --> restricted: Restrict, after its question (.restricted)
   visitor --> blocked: Block, after its question (.blocked)
   blocked --> visitor: Unblock
   muted --> visitor: Unmute
