@@ -24,7 +24,8 @@
     "lib",
     "parity",
     "words",
-    "README.md"
+    "README.md",
+    "CHANGELOG.md"
   ],
   "engines": {
     "node": ">=22"
