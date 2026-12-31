@@ -5,6 +5,7 @@ import type { GamePageWords } from "./shape.ts";
 const counts = countsIn("ru");
 
 export const words = {
+  translated: { from: "Переведено с английского", original: "Показать оригинал", again: "Показать перевод" },
   help: maker => `Помощь от автора ${maker}`,
   bell: game => `Получать новости о «${game}»`,
   unreposted: "Репост убран",

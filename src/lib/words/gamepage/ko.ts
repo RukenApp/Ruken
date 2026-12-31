@@ -2,6 +2,7 @@ import { agoIn } from "../relative-time.ts";
 import type { GamePageWords } from "./shape.ts";
 
 export const words = {
+  translated: { from: "영어에서 번역됨", original: "원문 보기", again: "번역 보기" },
   help: (maker: string) => `${maker} 님에게 도움받기`,
   bell: (game: string) => `${game} 소식 받기`,
   unreposted: "리포스트를 취소했어요",

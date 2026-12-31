@@ -83,6 +83,33 @@
       at ? award : ({ ...award, title: "أول ضوء", description: "التقط نجمة.", in: "ar" } as typeof award),
     ),
   };
+  /** Our AI put it in Spanish, so each part says so and has its original one press away. */
+  const translated: GamePage = {
+    ...game,
+    about: "Guía tu platillo volador entre estrellas que caen. ¿Atraparás diez seguidas?",
+    aboutIn: "es",
+    aboutWas: game.about,
+    updates: [
+      {
+        ...game.updates[0]!,
+        title: "Caídas más rápidas",
+        body: "Cada estrella que atrapas hace que la siguiente caiga más rápido.",
+        in: "es",
+        was: { title: game.updates[0]!.title, body: game.updates[0]!.body },
+      },
+    ],
+    achievements: game.achievements.map((award, at) =>
+      at
+        ? award
+        : ({
+            ...award,
+            title: "Primera luz",
+            description: "Atrapa una estrella.",
+            in: "es",
+            was: { title: award.title, description: award.description },
+          } as typeof award),
+    ),
+  };
   const release = new Date(2027, 0, 30, 12);
   const soonGame = { ...game, signedIn: true, released: new Date("2027-03-12T18:00Z") };
   const live = [{ name: "Rosa", post: "live".padEnd(24, "x"), watching: 1200, place: "twitch" as const }];
@@ -114,6 +141,7 @@
   </GamePageScreen>
 {/snippet}
 <Story asChild name="GamePageScreen in Arabic"><GamePageScreen game={arabic} /></Story>
+<Story asChild name="GamePageScreen translated for its reader"><GamePageScreen game={translated} /></Story>
 <Story asChild name="Fans live">{@render fanPage({ ...fans, live })}</Story>
 <Story asChild name="Fans live maker">{@render fanPage({ ...fans, live, mine: true })}</Story>
 <Story asChild name="Streams alone">{@render fanPage({ ...fans, live, kind: "streams", clips: [] })}</Story>

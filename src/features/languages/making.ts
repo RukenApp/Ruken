@@ -1,14 +1,12 @@
 import { systemClock, type Clock } from "../../lib/clock.ts";
-import { mostOf } from "../../lib/server/ai-cost.ts";
 import type { AppRoot } from "../../lib/server/root.ts";
-import type { TranslationAsk } from "../../lib/server/translator.ts";
+import { createOffTranslator } from "../../lib/server/translator.ts";
 import { asked, inAsked } from "../../lib/words/asked.ts";
 import { pickChangesWords } from "../../lib/words/changes/index.ts";
 import { pickLanguagesWords } from "../../lib/words/gamelanguages/index.ts";
 import { pickHistoryWords } from "../../lib/words/history/index.ts";
-import { GameError, noteIn, text, whyBack, type MakerGame } from "../games/games.ts";
+import { GameError, noteIn, whyBack, type MakerGame } from "../games/games.ts";
 import { reportsOpen } from "../kit/kit.ts";
-import { setAside } from "../record/record.ts";
 import { storePaymentsOf } from "../store/store.ts";
 import {
   linesOf,
@@ -19,9 +17,9 @@ import {
   withLine,
   type DraftLine,
   type MyLine,
-  type Part,
   type Source,
 } from "./lines.ts";
+import { usable, written } from "./written.ts";
 import { englishName, isLanguage, nativeName } from "./names.ts";
 import {
   changingLanguages,
@@ -35,23 +33,12 @@ import type { MyLanguage } from "./view.ts";
 
 const w = inAsked(language => pickLanguagesWords(language).wrong),
   changesWords = inAsked(language => pickChangesWords(language).wrong);
-/** Our AI has this long, and a vendor gives up a little sooner, so it says itself what it cost. Whoever waits for it sees that it didn't answer after twice that. */
+/** Our AI has this long. Whoever waits for it sees that it didn't answer after twice that. */
 const AI_MS = 25_000,
   AI_LATE_MS = 60_000;
 const missing = () => new GameError(w.missing, 404);
 const nameOf = (person: { name: string; makerPage: { name: string } | null } | null) =>
   person && (person.makerPage?.name ?? person.name);
-
-/** What may have more than one line, as in English. */
-const LONG = new Set<Part>(["about", "update", "extra_says"]);
-/** A line as it is kept. Broken letters are refused, and so are control characters, except a new line in what may have one. */
-function written(value: unknown, { part, most }: Pick<MyLine, "part" | "most">) {
-  const plain = text(value).replaceAll("\r\n", "\n").trim(),
-    said = LONG.has(part) ? plain : plain.replace(/\s+/g, " ");
-  if (!said || !said.isWellFormed() || /[^\P{Cc}\n]/u.test(said)) throw new GameError(w.words);
-  if ([...said].length > most) throw new GameError(w.long(most));
-  return said;
-}
 
 /** A language as its maker sees it: what they are working on, else what players read. */
 function view({ id, code, live, draft }: KeptLanguage, sources: readonly Source[], now: number): MyLanguage {
@@ -86,7 +73,9 @@ export function makingLanguages(
 ) {
   const edits = !!owner.hand?.edits,
     now = () => new Date(clock.epochMs()),
-    { translator } = root,
+    // Privacy says a vendor gets what people read in another language (`readers.ts`), and nothing else. So where one writes for readers, makers
+    // write their own languages themselves.
+    translator = root.translator.name === "vendor" ? createOffTranslator() : root.translator,
     ai = translator.name !== "off";
   const shown = { awards: reportsOpen(root), sells: storePaymentsOf(root).name !== "off" };
   const change = <T>(work: (kept: LanguageStore) => Promise<T>) => changingLanguages(owner, shown, work);
@@ -111,35 +100,27 @@ export function makingLanguages(
     return row ? view(row, sourcesOf(says), clock.epochMs()) : null;
   };
 
-  /** What our AI answers, or null when it broke or took too long. */
-  async function answerTo(asks: TranslationAsk) {
-    let late: ReturnType<typeof setTimeout> | undefined;
-    const slow = new Promise<null>(resolve => {
-      late = setTimeout(resolve, AI_MS, null);
-    });
-    return Promise.race([translator.translate(asks), slow])
-      .catch(() => null)
-      .finally(() => clearTimeout(late));
-  }
   /** Asks for the lines nobody wrote, once whoever pressed has their answer. A line the maker wrote meanwhile stays theirs. */
   function ask(id: string, code: string, askedAt: Date, lines: MyLine[]) {
     const wanted = lines.filter(({ to }) => to === null);
     root.runInBackground(async () => {
-      const asks = {
+      let late: ReturnType<typeof setTimeout> | undefined;
+      const slow = new Promise<null>(resolve => {
+        late = setTimeout(resolve, AI_MS, null);
+      });
+      const answer = await Promise.race([
+        translator.translate({
           code,
           language: englishName(code),
           game: owner.name,
           lines: wanted.map(({ from, part, most }) => ({ from, part, most })),
-        },
-        hold =
-          translator.name === "vendor"
-            ? await setAside({ lane: "languages", micros: mostOf(translator, asks), at: now() })
-            : null;
-      // Nothing is left of the month's money, so nobody is asked and the maker writes it.
-      const answer = typeof hold === "string" ? null : await answerTo(asks);
-      const paid = hold && typeof hold !== "string" ? { hold, costMicros: answer?.costMicros ?? hold.micros } : null;
+        }),
+        slow,
+      ])
+        .catch(() => null)
+        .finally(() => clearTimeout(late));
       const said = answer?.got === "said" ? answer.lines : [];
-      await fillLanguage(owner.id, id, askedAt, now(), paid, before => {
+      await fillLanguage(owner.id, id, askedAt, before => {
         const filled = wanted.reduce<DraftLine[]>((all, line, at) => {
           const { from } = line,
             to = all.some(each => each.from === from && each.to !== null) ? null : usable(said[at], line);
@@ -151,14 +132,6 @@ export function makingLanguages(
         };
       });
     });
-  }
-  /** What our AI answered, held to the same rules as a maker's own words. */
-  function usable(value: unknown, line: MyLine) {
-    try {
-      return written(value, line);
-    } catch {
-      return null;
-    }
   }
   const busy = (at: Date | null | undefined) => !!at && clock.epochMs() - +at < AI_LATE_MS;
   /** Says that our AI is at work on a language, unless it already is or has nothing to write. The answer is what to ask it. */

@@ -42,3 +42,20 @@ model LanguageDraft {
 
   @@unique([gameId, code])
 }
+
+/// One thing a game's page says, as our AI put it for readers of a language. Nobody asks a maker or staff first, and its maker's own words
+/// (`GameLanguage`) go before it. Triggers named "..._old_translations" delete it in the same moment as the English it is of is changed or
+/// deleted, whoever does that. SQL: CHECK "PageTranslation_words_check".
+model PageTranslation {
+  gameId String
+  /// One of the languages Ruken is in, such as pt-BR.
+  code   String
+  from   String
+  /// Null when our AI had nothing to say for it, so nobody pays for it again.
+  to     String?
+  madeAt DateTime @db.Timestamptz
+
+  game Game @relation(fields: [gameId], references: [id], onDelete: Cascade)
+
+  @@id([gameId, code, from])
+}

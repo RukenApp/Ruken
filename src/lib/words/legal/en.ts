@@ -179,7 +179,7 @@ export const words = {
     },
     // The owner's own yes, word for word (2026-12-31). The page has it once our AI can write a maker's page in another language.
     translations:
-      "When a maker adds a language to their game's page, or asks our AI for more of it later, we send the game's name and the page's words to Anthropic, whose AI writes a first translation. Anthropic doesn't train its AI on them. It deletes them within 30 days, unless it has to keep them longer for the law or because they break its rules.",
+      "When someone reads Ruken in another language, we send the public words on that page, such as a game's page, a review or a talk, to Anthropic, whose AI translates them. We don't send who wrote them. We keep the translation until the words are changed or deleted. Anthropic doesn't train its AI on them. It deletes them within 30 days, unless it has to keep them longer for the law or because they break its rules.",
     // The owner's own yes, word for word (2026-12-29). The page has them from the day of `PLAYER_EMAILS_SINCE`.
     playerEmails: {
       keep: "If you're 18 or older and have an email on your account, we email you when you get into a playtest or a game on your wishlist comes out. You can turn either off in Settings. We keep what you picked and when, and when we last sent you this news. We delete all of it with your account.",

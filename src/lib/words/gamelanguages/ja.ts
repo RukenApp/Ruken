@@ -5,7 +5,7 @@ const lines = (n: number) => `${n}行`;
 export const words = {
   locale: "ja",
   title: "言語",
-  lede: "言語を追加すると、プレイヤーは自分の言語でページを読めます。",
+  lede: "言語を追加すると、その言語のページを自分の言葉で書けます。",
   add: "言語を追加",
   english: { name: "英語", line: "自分で書いた文章 · ページとストア", pill: "原文" },
   foot: {

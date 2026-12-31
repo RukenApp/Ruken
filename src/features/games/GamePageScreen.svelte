@@ -18,6 +18,7 @@
   import LazyCard from "./LazyCard.svelte";
   import { loadVersionPick } from "./load-gate.ts";
   import AchievementsList from "./AchievementsList.svelte";
+  import TranslatedNote from "./TranslatedNote.svelte";
   import UpdatesList from "./UpdatesList.svelte";
   import Later from "../../lib/ui/Later.svelte";
   import type { ReportPreview } from "./GameReport.svelte";
@@ -94,6 +95,7 @@
       return file;
     });
   let language = $state(false);
+  let aboutOriginal = $state(false);
   let picking = $state(false),
     version = $state<string | null>(null);
   let share = $state(false),
@@ -240,7 +242,11 @@
             ontag={tag => visit?.("/search?q=" + encodeURIComponent(tag))}
           />
           <div class="column">
-            <Tile title={w.about}><p lang={game.aboutIn} dir={game.aboutIn ? "auto" : undefined}>{game.about}</p></Tile>
+            <Tile title={w.about}>
+              {#if game.aboutWas && aboutOriginal}<p lang="en" dir="auto">{game.aboutWas}</p>
+              {:else}<p lang={game.aboutIn} dir={game.aboutIn ? "auto" : undefined}>{game.about}</p>{/if}
+              {#if game.aboutWas}<TranslatedNote bind:original={aboutOriginal} />{/if}
+            </Tile>
             {@render reviews?.()}
             {#if !store}{@render news()}{/if}
           </div>

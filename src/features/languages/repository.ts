@@ -29,6 +29,62 @@ export async function languageOf(slug: string, codes: readonly string[]) {
   return row ? { code: row.code, words: row.words as unknown as Pair[] } : null;
 }
 
+/** One ask at a time for a page in one language, also after one that failed, and so many a day for one game. */
+const ONCE = { max: 1, windowMs: 2 * 60_000 },
+  A_DAY = { max: 60, windowMs: 24 * 60 * 60_000 };
+export async function mayTranslate(gameId: string, code: string, clock: Clock) {
+  const limiter = createRateLimiter(prisma(), clock);
+  return (
+    (await limiter.hit(`api:page-words:${gameId}:${code}`, ONCE)).allowed &&
+    (await limiter.hit("api:page-words:" + gameId, A_DAY)).allowed
+  );
+}
+
+/** What a live game's maker wrote in each of these languages, and what our AI did. */
+export async function wordsFor(slug: string, codes: readonly string[]) {
+  const where = { game: { slug }, code: { in: [...codes] } };
+  const [makers, ours] = await Promise.all([
+    prisma().gameLanguage.findMany({ where, select: { code: true, words: true } }),
+    prisma().pageTranslation.findMany({ where, select: { code: true, from: true, to: true } }),
+  ]);
+  return { makers: makers.map(({ code, words }) => ({ code, words: words as unknown as Pair[] })), ours };
+}
+
+/** The id of a game that is out, or null. */
+export const liveGameId = async (slug: string) =>
+  (await prisma().game.findFirst({ where: { slug, state: "live" }, select: { id: true } }))?.id ?? null;
+
+/**
+ * Counts what one ask cost, whatever became of it, and keeps what our AI said about words that the game still says. The game is held, as it
+ * is for every change to them, so none can change between the look and the write.
+ */
+export const keepTranslations = (
+  gameId: string,
+  code: string,
+  madeAt: Date,
+  paid: { hold: AiHold; costMicros: number } | null,
+  lines: readonly { from: string; to: string | null }[],
+) =>
+  prisma().$transaction(async tx => {
+    const [game] = await tx.$queryRaw<{ state: string }[]>`SELECT state FROM "Game" WHERE id = ${gameId} FOR UPDATE`;
+    if (paid)
+      await settle(tx, paid.hold, {
+        at: madeAt,
+        port: "writer",
+        adapter: "vendor",
+        purpose: "languages",
+        subjectKind: "game",
+        subjectId: gameId,
+        costMicros: paid.costMicros,
+      });
+    if (game?.state !== "live") return;
+    const { said } = await textIn(tx, gameId, { awards: true, sells: false });
+    await tx.pageTranslation.createMany({
+      data: lines.filter(({ from }) => said.has(from)).map(line => ({ gameId, code, ...line, madeAt })),
+      skipDuplicates: true,
+    });
+  });
+
 /** What a player can meet of a game's own now: `awards` where one can be earned, and `sells` where one can buy. */
 export interface Shown {
   awards: boolean;
@@ -206,23 +262,10 @@ export const fillLanguage = (
   gameId: string,
   id: string,
   askedAt: Date,
-  answeredAt: Date,
-  paid: { hold: AiHold; costMicros: number } | null,
   work: (lines: DraftLine[]) => { lines: Lines; failed: boolean },
 ) =>
   prisma().$transaction(async tx => {
     await tx.$queryRaw`SELECT id FROM "Game" WHERE id = ${gameId} FOR UPDATE`;
-    // Counted whatever became of the draft: the call was made. None of the words are kept with it.
-    if (paid)
-      await settle(tx, paid.hold, {
-        at: answeredAt,
-        port: "writer",
-        adapter: "vendor",
-        purpose: "languages",
-        subjectKind: "game",
-        subjectId: gameId,
-        costMicros: paid.costMicros,
-      });
     const draft = await tx.languageDraft.findFirst({
       where: { id, gameId, askedAiAt: askedAt, state: { not: "waiting" } },
       select: { lines: true },

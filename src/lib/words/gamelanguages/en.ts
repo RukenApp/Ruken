@@ -5,7 +5,7 @@ const lines = (n: number) => (n === 1 ? "1 line" : `${n} lines`);
 export const words = {
   locale: "en",
   title: "Languages",
-  lede: "Players see your page in their language when you've added it.",
+  lede: "Add a language to write your page in it yourself.",
   add: "Add a language",
   english: { name: "English", line: "Your words · the page and the store", pill: "Original" },
   foot: {

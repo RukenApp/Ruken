@@ -36,7 +36,7 @@ export function termsSections({ terms }: LegalWordsShape): Part[] {
  * `pays` is whether anyone can be paid here. Until they can, the page says nothing of banks, wallets or tax. `shares` is whether a
  * studio's money can be shared, `fans` whether a maker's link can bring someone, `team` whether people can start studios, `editors` whether someone can be let edit a studio's games, and `history` whether changes to games are kept and helpers can have keys with a role. Until they can, the page says nothing of that.
  * `deeper` is whether what brought a play, and how clips do, is kept and shown to makers, and `notices` whether makers are emailed about their games.
- * `playerEmails` is whether players are emailed about their playtests and wishlist, and `translates` whether our AI writes makers' pages in other languages.
+ * `playerEmails` is whether players are emailed about their playtests and wishlist, and `translates` whether our AI translates what people read.
  */
 export function privacyParts(
   words: LegalWordsShape,

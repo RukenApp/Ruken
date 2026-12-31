@@ -2,6 +2,7 @@ import { agoIn } from "../relative-time.ts";
 import type { GamePageWords } from "./shape.ts";
 
 export const words = {
+  translated: { from: "翻译自英语", original: "显示原文", again: "显示译文" },
   help: (maker: string) => `向${maker}求助`,
   bell: (game: string) => `接收《${game}》的动态`,
   unreposted: "已取消转发",

@@ -4,7 +4,6 @@ import { seed } from "../../../scripts/seed-preview.ts";
 import { createChecks, checksRepository, withReasons, type ListingCall } from "../../../src/features/checks/checks.ts";
 import { asksFor, createGames, gamePage, gamesRepository, ownGameOr404 } from "../../../src/features/games/games.ts";
 import { forMaker } from "../../../src/features/gethelp/gethelp.ts";
-import { setAiLimit } from "../../../src/features/record/record.ts";
 import { makingLanguages, pageIn, spokenFor } from "../../../src/features/languages/languages.ts";
 import type { PrismaClient } from "../../../src/lib/server/db.ts";
 import {
@@ -340,57 +339,6 @@ it("lets our AI write what nobody wrote, for the maker to look at", () =>
     await making.remove("de");
     await later();
     expect(await db.languageDraft.count({ where: { gameId: id, code: "de" } })).toBe(0);
-  }));
-
-it("pays for our AI within the month's limit, counts what it cost, and asks nobody once nothing is left", () =>
-  inside(async () => {
-    let calls = 0;
-    const translator: Translator = {
-      name: "vendor",
-      most: () => 4_000,
-      translate: async ({ lines }) => {
-        calls++;
-        return { got: "said", costMicros: 900, lines: lines.map(({ from }) => "fr " + from) };
-      },
-    };
-    const { making, later, id } = await studio(translator),
-      spent = () => db.aiCall.findMany({ where: { subjectId: id }, orderBy: { at: "asc" } });
-    const limit = (limitMicros: number) =>
-      db.$transaction(tx => setAiLimit(tx, { limitMicros, changedById: staff, now: new Date(clock.epochMs()) }));
-    // The seed has a limit.
-    await db.aiBudget.deleteMany();
-    // No limit set is a limit of nothing.
-    await making.add("fr");
-    await later();
-    expect([calls, (await spent()).length]).toEqual([0, 0]);
-    expect((await making.list())[0]).toMatchObject({ aiFailed: true, translating: false });
-
-    // One day may use a tenth of it, and that is one call here.
-    await limit(45_000);
-    await making.translate("fr");
-    await later();
-    expect(calls).toBe(1);
-    expect((await making.list())[0]).toMatchObject({ aiFailed: false, lines: [{ by: "ai" }, {}, {}] });
-    expect(await spent()).toMatchObject([
-      { port: "writer", purpose: "languages", subjectKind: "game", costMicros: 900n, question: null, answer: null },
-    ]);
-    expect(await db.aiHold.count()).toBe(0);
-    await making.add("de");
-    await later();
-    expect([calls, (await spent()).length]).toEqual([1, 1]);
-    expect((await making.list()).find(({ code }) => code === "de")).toMatchObject({ aiFailed: true });
-
-    // What broke, or was deleted meanwhile, counts too.
-    await limit(1_000_000);
-    translator.translate = async () => {
-      throw new Error("down");
-    };
-    await making.translate("de");
-    await making.remove("de");
-    await later();
-    expect((await spent()).map(({ costMicros }) => costMicros)).toEqual([900n, 4_000n]);
-    expect(await db.aiHold.count()).toBe(0);
-    await limit(0);
   }));
 
 it("takes a language that waits back from staff when our AI writes what is new in it", () =>

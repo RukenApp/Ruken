@@ -1,7 +1,7 @@
-// What a maker writes about their game goes to our AI through the Translator, never straight to a vendor. It answers words for the maker to
-// look at: nothing it wrote reaches a player before the maker and then a person at Ruken said yes. Claude writes them (`claude.ts`) where its
-// key is set. Without one, makers write each line themselves. A game may ask 20 times a day, and all of them together stay within the month's
-// limit for our AI (`setAside` in features/record).
+// What a game's page says goes to our AI through the Translator, never straight to a vendor. Claude writes it (`claude.ts`) where its key is
+// set, for whoever reads Ruken in another language (`features/languages/readers.ts`), and nobody looks at it first. Makers who add a language
+// themselves are never sent to a vendor: only the made-up one writes them a first try. All of it stays within the month's limit for our AI
+// (`setAside` in features/record).
 import type { Service } from "./ai-cost.ts";
 
 export interface TranslationAsk {

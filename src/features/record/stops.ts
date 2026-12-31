@@ -3,7 +3,7 @@ import type { AiLane, AiStop } from "./ports.ts";
 
 /**
  * How much of the month's limit each lane may use, in hundredths. The last fifth is kept from words, for pictures and clips, and from
- * languages, which makers can write themselves. Help chats stop at half, because a person can answer those, and the checks that keep people
+ * languages, since a page can be read as it was written. Help chats stop at half, because a person can answer those, and the checks that keep people
  * safe go on.
  */
 const SHARE: Readonly<Record<AiLane, number>> = { words: 80, pictures: 100, staff: 100, help: 50, languages: 80 };
