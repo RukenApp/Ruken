@@ -174,6 +174,22 @@ it("serves no size of a clip that is locked, once staff can lock one, whatever t
   }
 });
 
+it("serves no size of a clip of a game that staff took down, and serves it again once it is back", async () => {
+  const files = new MemoryFileStore();
+  for (const key of [video, folder + "poster.jpg"]) {
+    await files.put(key, bytes);
+    await files.put("off/testorbit2", bytes);
+    for (const method of ["GET", "HEAD"]) {
+      const answer = await serve(files, key, {}, method);
+      expect([answer.status, answer.headers.get("cache-control")]).toEqual([404, "no-store"]);
+    }
+    await files.delete("off/testorbit2");
+    expect((await serve(files, key)).status).toBe(200);
+  }
+  await files.put("off/testorbit2", bytes);
+  expect((await serve(files, "off/testorbit2")).status).toBe(404);
+});
+
 it("keeps preview pictures private for every range, conditional request and HEAD", async () => {
   const files = new MemoryFileStore();
   const key = preview;
@@ -219,7 +235,7 @@ it("answers WebKit probes, middle, suffix and open ranges, ignores multiple rang
     const head = await serve(files, video, headers, "HEAD");
     expect(head.status).toBe(status);
     expect(head.body).toBeNull();
-    expect(files.reads).toEqual([video]);
+    expect(files.reads).toEqual(["off/testorbit2", video]);
     const answer = await serve(files, video, headers);
     expect(answer.status).toBe(status);
     expect(Object.fromEntries(answer.headers)).toEqual(Object.fromEntries(head.headers));
@@ -236,7 +252,7 @@ it("checks the bucket etag before the range and skips the body read", async () =
   expect(answer.status).toBe(304);
   expect(answer.headers.get("etag")).toBe('"10-1"');
   expect(answer.body).toBeNull();
-  expect(files.reads).toEqual([video]);
+  expect(files.reads).toEqual(["off/testorbit2", video]);
 });
 
 it("refuses originals, marks, traversal and unknown keys before reading, and never caches misses", async () => {

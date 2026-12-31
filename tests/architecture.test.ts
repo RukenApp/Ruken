@@ -224,7 +224,7 @@ describe("the layer rule", () => {
     ).toEqual([]);
   });
 
-  it("the games Worker reaches only the gate, pass and file helpers", () => {
+  it("the games Worker reaches only the gate, frame, pass and file helpers", () => {
     const visited = new Set<string>();
     function visit(path: string) {
       if (visited.has(path)) return;
@@ -232,7 +232,7 @@ describe("the layer rule", () => {
       for (const { fileName: from } of ts.preProcessFile(readFileSync(path, "utf8"), true, true).importedFiles) {
         if (path === "src/features/play/pass.ts" && from === "node:crypto") continue;
         const to = target(path, from);
-        expect(to, path + " -> " + from).toMatch(/^src\/(features\/play\/(gate|pass)\.ts$|lib\/files\/)/);
+        expect(to, path + " -> " + from).toMatch(/^src\/(features\/play\/(frame|gate|pass)\.ts$|lib\/files\/)/);
         if (to) visit(to);
       }
     }
@@ -1035,7 +1035,7 @@ it("stores a picture a person sends only from the places that clean it", () => {
     "src/lib/files/picture.ts",
   ]);
   expect(using(/\bstoreUpload\(/)).toEqual(["src/features/games/clips.ts", "src/features/games/pictures.ts"]);
-  // The rest store a game's own files or the .zip they come in, a fan clip, a clip's versions, a short-lived note, or an exact copy of a locked file. A new
+  // The rest store a game's own files or the .zip they come in, a fan clip, a clip's versions, a short-lived note, the mark of a game that was taken down, or an exact copy of a locked file. A new
   // place that stores what a person sends as a picture cleans it first.
   expect(using(/\bfiles\.put(?:Stream)?\(/)).toEqual([
     "src/features/childsafety/move.ts",
@@ -1049,6 +1049,7 @@ it("stores a picture a person sends only from the places that clean it", () => {
     "src/features/games/undo.ts",
     "src/features/profiles/editor.ts",
     "src/features/record/repository.ts",
+    "src/lib/files/off.ts",
   ]);
   expect(readFileSync("src/features/creators/files.ts", "utf8").match(/\bfiles\.put(?:Stream)?\([^;]+/g)).toEqual([
     "files.putStream(key, passing, bytes)",

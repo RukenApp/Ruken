@@ -15,11 +15,12 @@ import { APP_ORIGIN, LOCAL_PASS_SECRET, startGamesGate } from "../../support/gam
 const state = mkdtempSync(join(tmpdir(), "ruken-gate-"));
 try {
   const game = GAMES[0];
-  const proxy = await getPlatformProxy<{ GAME_FILES: R2Bucket }>({
+  const bucket = {
     configPath: "cloudflare/games/wrangler.jsonc",
     persist: { path: join(state, "v3") },
     remoteBindings: false,
-  });
+  };
+  const proxy = await getPlatformProxy<{ GAME_FILES: R2Bucket }>(bucket);
   try {
     await uploadSamples(async (_, key, file) => {
       if (key === `files/${game.publicId}/${game.pullId}/index.html`)
@@ -53,7 +54,7 @@ try {
     const headers = response.headers;
     assert.equal(
       headers.get("content-security-policy"),
-      `frame-ancestors ${APP_ORIGIN}; connect-src 'self' blob: data: https://scores.example.org wss://scores.example.org`,
+      `default-src 'self' 'unsafe-inline' 'unsafe-eval' blob: data: https://ruken.io/kit.js ${APP_ORIGIN}/kit.js https://scores.example.org wss://scores.example.org; connect-src 'self' blob: data: https://scores.example.org wss://scores.example.org; frame-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'none'; sandbox allow-scripts allow-same-origin allow-pointer-lock; frame-ancestors ${APP_ORIGIN}`,
     );
     assert.equal(
       headers.get("permissions-policy"),
@@ -64,13 +65,24 @@ try {
     assert.equal(headers.get("referrer-policy"), "no-referrer");
     assert.equal(headers.get("x-robots-tag"), "noindex");
     assert.equal(headers.get("set-cookie"), null);
-    assert.match(headers.get("cache-control") ?? "", /^private, max-age=\d+$/);
+    assert.match(headers.get("cache-control") ?? "", /^private, no-cache$/);
     const range = await fetch(url, { headers: { range: "bytes=0-8" } });
     assert.equal(range.status, 206);
     assert.equal(await range.text(), html.slice(0, 9));
     assert.equal((await fetch(url, { headers: { range: "bytes=999999-" } })).status, 416);
     assert.equal((await fetch(url, { headers: { "if-none-match": headers.get("etag")! } })).status, 304);
+    assert.equal((await fetch(url, { headers: { "sec-fetch-dest": "document" } })).status, 403);
     assert.equal((await fetch(url, { headers: { "service-worker": "script" } })).status, 403);
+    for (const [mark, status] of [
+      [true, 410],
+      [false, 200],
+    ] as const) {
+      const local = await getPlatformProxy<{ GAME_FILES: R2Bucket }>(bucket);
+      if (mark) await local.env.GAME_FILES.put(`off/${game.publicId}`, new Uint8Array([1]));
+      else await local.env.GAME_FILES.delete(`off/${game.publicId}`);
+      await local.dispose();
+      assert.equal((await fetch(url)).status, status);
+    }
     for (const pass of [
       makePass(claims, "wrong"),
       makePass({ ...claims, expiresAtMs: 0 }, LOCAL_PASS_SECRET),

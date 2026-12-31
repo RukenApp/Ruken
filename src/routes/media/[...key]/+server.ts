@@ -13,6 +13,7 @@ import { mayLockPosts } from "../../../features/looks/looks.ts";
 import { mediaAccess } from "../../../features/profiles/profiles.ts";
 import { may } from "../../../features/staff/staff.ts";
 import { extraPicture } from "../../../features/store/store.ts";
+import { isOff } from "../../../lib/files/off.ts";
 import { missing, sendFile } from "../../../lib/files/send.ts";
 
 export const GET: RequestHandler = async ({ locals, params, request }) => {
@@ -31,7 +32,8 @@ export const GET: RequestHandler = async ({ locals, params, request }) => {
         ? "public"
         : null;
   if (!access) return missing();
-  return sendFile(
+  const off = isLadderKey(key) && isOff(files, key.split("/")[1]!);
+  const answer = await sendFile(
     files,
     key,
     request,
@@ -43,6 +45,10 @@ export const GET: RequestHandler = async ({ locals, params, request }) => {
             : "public, max-age=31536000, immutable",
         },
   );
+  // A game that staff took down shows no clip either. Both are asked at once, so a clip starts as fast as before.
+  if (!(await off)) return answer;
+  await answer.body?.cancel();
+  return missing();
 };
 
 export const HEAD = GET;

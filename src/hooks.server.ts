@@ -16,8 +16,9 @@ import { systemClock } from "./lib/clock.ts";
 import { machineRoute } from "./features/shell/machine-routes.ts";
 import { CONSENT_COOKIE, readConsent } from "./features/shell/consent.ts";
 import { environmentOf, cacheHandles, sentryOptions } from "./features/shell/errors.ts";
-import { httpsAddress, isPublicHost, publicAddress, unlisted } from "./features/shell/host.ts";
+import { atBackDoor, httpsAddress, isPublicHost, publicAddress, unlisted } from "./features/shell/host.ts";
 import { copyLanguage, LANGUAGE_COOKIE, languageHere, languageOfRequest } from "./features/shell/languages.ts";
+import { pagePolicy, SAFE_HEADERS } from "./features/shell/page-policy.ts";
 import { speak, spoken } from "./lib/words/every.ts";
 import { oldAddress } from "./features/shell/old-addresses.ts";
 import { telemetryOf } from "./features/shell/telemetry.ts";
@@ -232,6 +233,15 @@ export const handle: Handle = async ({ event, resolve }) => {
     response.headers.set("x-robots-tag", "noindex");
   if ((trip || /^\/studio\/creator(?:\/|$)/.test(id ?? event.url.pathname)) && !response.headers.has("cache-control"))
     response.headers.set("cache-control", "private, no-store");
+  // Kit's half of the rules is on every page it draws. An answer with rules of its own keeps those.
+  const rules = response.headers.get("content-security-policy");
+  if (rules?.includes("'nonce-")) {
+    const { play, services } = event.locals.root;
+    const more = pagePolicy({ games: play.gameAddressPattern, sentryDsn: services.sentryDsn });
+    response.headers.set("content-security-policy", `${rules}; ${more}`);
+  }
+  for (const [name, value] of Object.entries(SAFE_HEADERS))
+    if (!response.headers.has(name)) response.headers.set(name, value);
   if (isPublicHost(event.url.hostname) && event.url.protocol === "https:")
     response.headers.set("strict-transport-security", "max-age=31536000");
   return response;
@@ -245,6 +255,7 @@ const serve: Handle = async ({ event, resolve }) => {
   const { root, client, afterAnswer } = rootOf(event.url.origin, environmentOf(event.url.hostname) === "production");
   const location = publicAddress(event.url, event.request.method, event.route.id, root.play.siteOrigin);
   if (location) return moved(location);
+  if (atBackDoor(event.url, event.route.id, root.play.siteOrigin)) return new Response(null, { status: 404 });
   // Whatever answers this request can say it in the person's language from here on.
   root.language = languageOfRequest(event.request, event.cookies);
   await speak(root.language);

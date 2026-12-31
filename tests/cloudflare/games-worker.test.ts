@@ -99,14 +99,14 @@ it("allows only this account's PR apps to frame the preview, even with a valid p
     ...preview.vars,
     PLAY_PASS_SECRET: secret,
     GAME_FILES: {
-      head: async () => ({ size: 1, httpEtag: '"abc"' }),
+      head: async (key: string) => (key.startsWith("off/") ? null : { size: 1, httpEtag: '"abc"' }),
       get: async () => ({ size: 1, httpEtag: '"abc"', body: new Response("x").body }),
     } as unknown as R2Bucket,
   };
   const valid = "https://pr-121-ruken-preview.ruken-beta.workers.dev";
   const frame = await worker.fetch(new Request(url, { headers: { referer: valid + "/" } }), env);
   expect(frame.status).toBe(200);
-  expect(frame.headers.get("content-security-policy")).toBe(`frame-ancestors ${valid}; connect-src 'self' blob: data:`);
+  expect(frame.headers.get("content-security-policy")).toContain(`; frame-ancestors ${valid}`);
   expect(frame.headers.get("referrer-policy")).toBe("no-referrer");
   expect(frame.headers.has("access-control-allow-origin")).toBe(false);
   expect(await frame.text()).toBe("x");
@@ -123,9 +123,7 @@ it("allows only this account's PR apps to frame the preview, even with a valid p
   ] as const) {
     const response = await worker.fetch(new Request(url + "index.html", { method: "HEAD", headers }), env);
     expect(response.status).toBe(200);
-    expect(response.headers.get("content-security-policy")).toBe(
-      `frame-ancestors ${allowed}; connect-src 'self' blob: data:`,
-    );
+    expect(response.headers.get("content-security-policy")).toEndWith(`; frame-ancestors ${allowed}`);
     expect(response.headers.get("access-control-allow-origin")).toBe(allowed === "'none'" ? null : allowed);
     expect(response.headers.get("vary")).toBe("Origin, Referer");
   }
