@@ -456,8 +456,9 @@
     flex: 1;
     min-width: 0;
   }
+  /* The article is the button's box here, with the box to tick beside it. */
   article :global(.row) {
-    border-top: 0;
+    background: none;
   }
   .bar {
     position: sticky;

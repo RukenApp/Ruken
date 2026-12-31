@@ -133,6 +133,7 @@
     min-height: var(--target);
     padding: 0;
     border: 0;
+    background: none;
   }
   .game :global(.arrow) {
     display: none;

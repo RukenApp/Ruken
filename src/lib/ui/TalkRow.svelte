@@ -29,7 +29,7 @@
   } = $props();
 </script>
 
-<button type="button" class="talk" data-state={closed ? "closed" : pinned ? "pinned" : "rest"} {onclick}>
+<button type="button" class="talk rk-row" data-state={closed ? "closed" : pinned ? "pinned" : "rest"} {onclick}>
   <span class="words">
     <b>
       {#if pinned}<span class="tag">{words.talk.pinned}</span>{/if}{#if closed}<span class="tag">
@@ -51,11 +51,7 @@
     gap: var(--space-3);
     width: 100%;
     min-height: var(--target-big);
-    padding: var(--space-3) var(--space-2);
-    border: 0;
-    border-top: var(--thin-line) solid var(--wash);
-    border-radius: var(--radius-field);
-    background: none;
+    padding: var(--space-3);
     color: var(--chalk);
     text-align: left;
     cursor: pointer;
@@ -75,7 +71,7 @@
     margin-right: var(--space-2);
     padding: var(--space-1) var(--space-2);
     border-radius: var(--radius-chip);
-    background: var(--felt);
+    background: var(--wash);
     color: var(--pay-light);
     font-size: var(--text-xs);
     vertical-align: middle;

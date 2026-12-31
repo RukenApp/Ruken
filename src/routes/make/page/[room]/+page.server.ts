@@ -1,6 +1,6 @@
 import { error, fail } from "@sveltejs/kit";
 import { fansOpen } from "../../../../features/money/money.ts";
-import { offeredThemes, PHOTO_MAX_BYTES } from "../../../../features/profiles/profiles.ts";
+import { offeredThemes, PHOTO_MAX_BYTES, topGameOf } from "../../../../features/profiles/profiles.ts";
 import { finish, finishAndLook, submission } from "../editor.server.ts";
 import type { Actions, PageServerLoad } from "./$types";
 
@@ -24,6 +24,10 @@ export const load: PageServerLoad = async ({ locals, params, parent }) => {
   return {
     room,
     themes: room === "colours" ? offeredThemes() : [],
+    game:
+      locals.viewer && (room === "colours" || room === "photo" || room === "banner")
+        ? await topGameOf(locals.viewer)
+        : null,
     fans: room === "address" && fansOpen(locals.root),
   } as const;
 };
