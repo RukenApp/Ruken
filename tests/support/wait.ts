@@ -6,8 +6,8 @@ import type { PrismaClient } from "./generated/prisma/client.ts";
 
 export { WAIT_BUDGET_MS };
 
-/** Waits until the element says it is in `state`, for at most the wait budget. */
-export async function waitForState(locator: Locator, state: string): Promise<void> {
+/** Waits until the element says it is in `state`, or in one that fits it, for at most the wait budget. */
+export async function waitForState(locator: Locator, state: string | RegExp): Promise<void> {
   await expect(locator).toHaveAttribute("data-state", state, { timeout: WAIT_BUDGET_MS });
 }
 

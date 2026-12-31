@@ -63,7 +63,7 @@ test("a maker lists a website the machine found in their files, then sends the g
     await waitForState(page.locator("#check"), "ready");
     await link("See the report").click();
     await waitForState(report, "clean");
-    await expect(report).toContainText("Talks only to websites you listed");
+    await expect(report).toContainText("Uses only websites you listed");
     await link("Check it, then send").click();
     await button("Send for a check").click();
     await waitForState(page.locator("#live"), "waiting");

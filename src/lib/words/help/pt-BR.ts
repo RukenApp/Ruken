@@ -315,7 +315,7 @@ export const words = {
     "Prepare meu jogo e coloque-o no GitHub. Não mude o jeito de jogar. Pergunte antes de excluir qualquer coisa ou de publicar o jogo.",
     "Faça o jogo rodar em um navegador, começando por um arquivo chamado index.html. Se ele foi feito com um motor de jogo, exporte para a web (HTML5 ou WebGL).",
     "Faça o jogo funcionar em um celular (toque, uma tela mais alta que larga) e em um computador (mouse e teclado, uma tela mais larga que alta). Ele deve caber na janela em qualquer tamanho.",
-    "Coloque o index.html direto na pasta do jogo. Use caminhos relativos, como game.js. Use só arquivos de verdade, sem links nem Git LFS. Me diga com quais sites o jogo se comunica.",
+    "Coloque o index.html direto na pasta do jogo. Use caminhos relativos, como game.js. Use só arquivos de verdade, sem links nem Git LFS. Me diga quais sites o jogo usa, para scripts, fontes ou qualquer outra coisa.",
     "Coloque o jogo no GitHub, em um repositório só dele. Depois, me diga o nome do repositório, o branch e a pasta que tem o index.html.",
     "Me ajude a gravar clipes do meu jogo. " + clips.join(" ") + " " + maker.questions.pictures,
     "Quando terminar, me diga como concluir em um navegador. Entrar em ruken.io, abrir o Estúdio em ruken.io/make, apertar Adicionar um jogo, responder às perguntas, experimentar o jogo, ler o acordo do autor e apertar Enviar para análise.",

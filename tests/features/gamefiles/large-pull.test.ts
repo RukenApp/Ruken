@@ -1,6 +1,6 @@
 import { expect, it, spyOn } from "bun:test";
 import { fakeGitHub, sampleRepo } from "../../../src/features/gamefiles/fake-github.ts";
-import { pullGame, type GameFilesRepository } from "../../../src/features/gamefiles/gamefiles.ts";
+import { MAX_MAKER_BYTES, pullGame, type GameFilesRepository } from "../../../src/features/gamefiles/gamefiles.ts";
 import { clearedHeld, GameError } from "../../../src/features/games/games.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
 import { headerFor } from "../../support/tar.ts";
@@ -49,7 +49,9 @@ function fixture(count: number, size: number, first?: string) {
   const events: string[] = [];
   let flags: string[] = [];
   let refused = "";
-  const repository: Pick<GameFilesRepository, "installation" | "withPull"> = {
+  const repository: Pick<GameFilesRepository, "installation" | "withPull" | "mayCopy" | "gamesOf"> = {
+    mayCopy: async () => true,
+    gamesOf: async () => ["testorbit2", "testother2"],
     async installation() {
       return 1n;
     },
@@ -101,6 +103,17 @@ function fixture(count: number, size: number, first?: string) {
     refused: () => refused,
   };
 }
+
+it("writes nothing once all of a maker's games are as big as they may be together", async () => {
+  const test = fixture(1, 10);
+  spyOn(test.files, "measure").mockImplementation(async folder => ({
+    bytes: folder === "files/testother2/" ? MAX_MAKER_BYTES - 10 : 0,
+    newest: null,
+  }));
+  await expect(test.run()).rejects.toMatchObject({ status: 400 });
+  expect(test.refused()).toContain("Your games take up all the room you have on Ruken, which is 20,000 MB.");
+  expect(test.events).toEqual(["download", "transaction"]);
+});
 
 it("buffers exactly 8 MB and downloads once", async () => {
   const test = fixture(1, 7_999_999);

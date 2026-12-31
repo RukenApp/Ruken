@@ -422,15 +422,22 @@ describe("a database that is not the preview's", () => {
   });
 });
 
-describe("the preview workflow runs the seed with what it needs", () => {
-  const workflow = readFileSync(join(ROOT, ".github/workflows/preview.yml"), "utf8");
-  const stepAt = workflow.indexOf("- name: Migrate and seed the preview database");
-  const step = workflow.slice(stepAt, workflow.indexOf("- name:", stepAt + 1));
+describe("the preview workflows run the seed with what each half needs", () => {
+  const stepOf = (file: string, name: string) => {
+    const workflow = readFileSync(join(ROOT, ".github/workflows", file), "utf8"),
+      at = workflow.indexOf("- name: " + name);
+    return workflow.slice(at, workflow.indexOf("- name:", at + 1));
+  };
 
-  it("the seed step has the preview database and the preview key, so it can put the clips in the preview bucket", () => {
-    expect(step).toContain("DIRECT_DATABASE_URL: ${{ secrets.PREVIEW_DIRECT_DATABASE_URL }}");
-    expect(step).toContain("CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PREVIEW_TOKEN }}");
-    expect(step).toContain("pnpm seed:preview");
+  it("the rows go in with the preview database's address and no key, and the files with both", () => {
+    const rows = stepOf("preview.yml", "Migrate and seed the preview database"),
+      files = stepOf("preview-publish.yml", "Put the sample files in the preview bucket");
+    for (const step of [rows, files])
+      expect(step).toContain("DIRECT_DATABASE_URL: ${{ secrets.PREVIEW_DIRECT_DATABASE_URL }}");
+    expect(rows).toContain("pnpm seed:preview");
+    expect(rows).not.toContain("CLOUDFLARE");
+    expect(files).toContain("CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PREVIEW_TOKEN }}");
+    expect(files).toContain("node scripts/seed-preview.ts --files");
   });
 
   it("the command the workflow calls is this script", () => {

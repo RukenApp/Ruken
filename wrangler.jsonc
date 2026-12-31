@@ -46,7 +46,11 @@
       // 18 and over, everywhere, for now (docs/superpowers/adults-only.md). Without it people from 13 can join in the US and Canada.
       "vars": { "INVITE_ONLY": "yes", "ADULTS_ONLY": "yes" },
       // `ruken-private`, built from the private repo, which puts the feed in order over Workers RPC.
-      "services": [{ "binding": "PRIVATE", "service": "ruken-private" }],
+      // `ruken-backup` (cloudflare/backup/) keeps the second copies. The hourly report asks it how old they are.
+      "services": [
+        { "binding": "PRIVATE", "service": "ruken-private" },
+        { "binding": "BACKUPS", "service": "ruken-backup" },
+      ],
       // The live encoder, kept exactly as V1 deployed it (its namespace ruken_ClipEncoder and the container application
       // ruken-clipencoder-production). Slice 2 brings the real class back; until then cloudflare/encoder/standby.ts
       // answers 503. Never a deleted_classes migration: it would delete the live namespace.

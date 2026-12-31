@@ -10,11 +10,14 @@ import {
   MAX_GAME_BYTES,
   MAX_GAME_FILES,
   MAX_UNREAL_FILE_BYTES,
+  megabytes,
+  refusal,
   safePath,
   type PulledFile,
 } from "./files-check.ts";
 import { lfsPointer } from "./github.ts";
 import type { GameFile, GameFilesRepository, GitHub, Target } from "./ports.ts";
+import { mustBeCalm, noRoomFor } from "./room.ts";
 import { fileScanner } from "./scan.ts";
 
 const w = inAsked(language => pickMakerWords(language).gameFiles),
@@ -22,9 +25,16 @@ const w = inAsked(language => pickMakerWords(language).gameFiles),
 const BUFFER_LIMIT = 8_000_000;
 type Archive = Awaited<ReturnType<GitHub["tarball"]>>;
 
+/** What a whole repository may unpack into, as all of it is read to find one folder. */
+const MAX_REPO_BYTES = 2_000_000_000;
+class TooBig extends Error {}
+
 async function* gameEntries(archive: Archive, repoFolder: string) {
   const folder = repoFolder ? repoFolder + "/" : "";
+  let all = 0;
   for await (const entry of tarEntries(archive)) {
+    all += entry.size;
+    if (all > MAX_REPO_BYTES) throw new TooBig();
     if (entry.kind === "directory" || entry.kind === "other") continue;
     const slash = entry.path.indexOf("/");
     if (slash < 0) continue;
@@ -89,7 +99,7 @@ async function uploadArchive(archive: Archive, folder: string, manifest: GameFil
 interface PullDeps {
   github: GitHub;
   files: FileStore;
-  repository: Pick<GameFilesRepository, "installation" | "withPull">;
+  repository: Pick<GameFilesRepository, "installation" | "withPull" | "mayCopy" | "gamesOf">;
   clock?: Clock;
 }
 
@@ -106,6 +116,8 @@ export async function pullGame(
   const target: Target = { ...current, repoFullName: repo, send };
   const installation = await repository.installation(game.makerUserId, repo);
   if (!installation) throw new GameError(w.notVisible, 403, "files");
+  // Before anything is fetched, so files that are refused count as well.
+  await mustBeCalm(repository, game.makerUserId);
   const id = crypto.randomUUID();
   const prefix = `files/${game.publicId}/${id}/`;
   let writing = false;
@@ -113,7 +125,10 @@ export async function pullGame(
     const { sha: commitSha, title } = await github.commitOf(repo, target.repoBranch, installation);
     const download = () => github.tarball(repo, commitSha, installation);
     const checked = await checkArchive(target, await download());
-    const { verdict } = checked;
+    const verdict = checked.verdict.ok
+      ? ((await noRoomFor(files, repository, game.makerUserId, checked.verdict.totalBytes, game.publicId)) ??
+        checked.verdict)
+      : checked.verdict;
     if (!verdict.ok) {
       await repository.withPull(target, clock, store => store.refuse(verdict.kept));
       throw new GameError(verdict.problem, 400, "files");
@@ -128,6 +143,13 @@ export async function pullGame(
     await repository.withPull(target, clock, store => store.land(pull, checked.files, checked.scan));
     return pull;
   } catch (error) {
+    if (error instanceof TooBig) {
+      const { kept, problem } = refusal((w, language) =>
+        w.total(megabytes(MAX_REPO_BYTES + 1, language), megabytes(MAX_REPO_BYTES, language)),
+      );
+      await repository.withPull(target, clock, store => store.refuse(kept));
+      throw new GameError(problem, 400, "files");
+    }
     if (writing) await files.deleteAll(prefix).catch(() => {});
     if (error instanceof GameError) throw error;
     throw new GameError(w.refused, 503, "files");

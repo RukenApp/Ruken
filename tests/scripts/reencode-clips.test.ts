@@ -1,3 +1,4 @@
+import { OFF } from "../../src/lib/files/off.ts";
 import { gzipSync } from "node:zlib";
 import { afterEach, expect, it } from "bun:test";
 import { execFileSync, spawnSync } from "node:child_process";
@@ -188,6 +189,8 @@ it("plans, encodes both shapes once, probes and serves the ladder, then deletes 
     return new Response(gzipSync(execFileSync("tar", ["-cf", "-", "-C", outDir, "."]))).body!;
   };
   const ranges: string[] = [];
+  // No game here was ever taken down, and the clip store takes no key but a clip's.
+  const served = { ...files, head: async (key: string) => (key.startsWith(OFF) ? null : files.head(key)) };
   const http = (async (url: URL, init: RequestInit) => {
     const request = new Request(url, init);
     const key = url.pathname.slice("/media/".length);
@@ -199,7 +202,7 @@ it("plans, encodes both shapes once, probes and serves the ladder, then deletes 
     )({
       event: {} as never,
       resolve: async () =>
-        GET({ request, params: { key }, locals: { root: { files, looks: { postLockSince: null } } } } as never),
+        GET({ request, params: { key }, locals: { root: { files: served, looks: { postLockSince: null } } } } as never),
     });
   }) as unknown as typeof fetch;
   const job = (...steps: string[]) => run([...steps, ...args], local, { connect, encode, http });

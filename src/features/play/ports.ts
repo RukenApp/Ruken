@@ -8,6 +8,7 @@ export interface GamePreview {
   slug: string;
   name: string;
   maker: string;
+  controls: string[];
   clips: { shape: string; src: string; poster: string }[];
 }
 

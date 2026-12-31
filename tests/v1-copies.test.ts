@@ -1,6 +1,5 @@
 // Byte-for-byte copies from V1 at fc1b05c37a8d881c2c0ed75fd501446e98122d1b.
-// cloudflare/encoder/Dockerfile pins the encoder image while ladder.ts and server.ts moved to MP4 (tested in
-// tests/cloudflare/encoder-ladder.test.ts). prisma.config.ts and prisma/ pin the database, including 31 migrations
+// The encoder moved to MP4 and no longer runs as root (tests/cloudflare/encoder-ladder.test.ts). prisma.config.ts and prisma/ pin the database, including 31 migrations
 // already applied on Neon; later migrations get their own review. The clock, random and ranker files are the PRIVATE contract,
 // type-checked by the private Worker at these exact paths.
 import { describe, expect, it } from "bun:test";
@@ -22,7 +21,6 @@ const FROM_V1: [string, string][] = [
   ["packages/ruken/words/agreement.js", "f53b513fb4a471bec659b7af136a9b5e763babcea0bf4bfb2c985f1c65ce9267"],
   ["packages/ruken/words/general.js", "af3c7779ae19063fdcf81a696bf8598a2fd0cfa0baaad65a8220e2e5fe4b50a4"],
   ["packages/ruken/words/github.js", "46ac496800e558eeb778acab504b008222d818f39ddfaead70e85586814c9a4a"],
-  ["cloudflare/encoder/Dockerfile", "cc2d72d08f71760d8e62afe781046402f22a74ce66e3abfac1f41f549e4b7f02"],
   ["prisma.config.ts", "457558b80c91e1287129a75360ca4125ba48c4b637b67613e922708684c52122"],
   [
     "prisma/migrations/20261113220000_accounts/migration.sql",

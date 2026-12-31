@@ -21,6 +21,9 @@ export const words = {
     terms: "Terms",
     privacy: "Privacy",
     cookies: "Cookies",
+    contact: "Contact",
+    copyright: "Copied work",
+    access: "Using Ruken with a disability",
     agreement: "Maker agreement",
   },
   join: {

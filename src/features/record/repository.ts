@@ -171,6 +171,10 @@ export const playedBy = async (db: Tx, actorId: string, since: Date, gameId: str
   }));
 };
 
+/** How many times our AI was called for one purpose about one game since a moment. */
+export const aiCallsAbout = (gameId: string, purpose: string, since: Date) =>
+  prisma().aiCall.count({ where: { subjectKind: "game", subjectId: gameId, purpose, at: { gt: since } } });
+
 /** Whether the send-back made at this moment was Ruken AI's own. */
 export const sentBackByAi = async (db: Tx, gameId: string, at: Date) =>
   !!(await db.staffRecord.count({

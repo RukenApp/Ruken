@@ -6,7 +6,7 @@ import { inAsked } from "../../lib/words/asked.ts";
 import { pickLanguagesWords } from "../../lib/words/gamelanguages/index.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { GameError, gamesRepository, hasPlayable, type MakerGame } from "../games/games.ts";
-import { settle, type AiHold } from "../record/record.ts";
+import { aiCallsAbout, settle, type AiHold } from "../record/record.ts";
 import type { DraftLine, GameText, Pair } from "./lines.ts";
 
 const w = inAsked(language => pickMakerWords(language).questions),
@@ -36,15 +36,7 @@ const ONCE = { max: 1, windowMs: 2 * 60_000 },
   A_DAY = 24;
 export async function mayTranslate(gameId: string, code: string, clock: Clock) {
   if (!(await createRateLimiter(prisma(), clock).hit(`api:page-words:${gameId}:${code}`, ONCE)).allowed) return false;
-  const asked = await prisma().aiCall.count({
-    where: {
-      subjectKind: "game",
-      subjectId: gameId,
-      purpose: "languages",
-      at: { gt: new Date(clock.epochMs() - DAY_MS) },
-    },
-  });
-  return asked < A_DAY;
+  return (await aiCallsAbout(gameId, "languages", new Date(clock.epochMs() - DAY_MS))) < A_DAY;
 }
 
 /** What a live game's maker wrote in each of these languages, and what our AI did. */

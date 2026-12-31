@@ -75,6 +75,8 @@
     about: "Run, jump and float through a mossy forest.",
     age: "age_7",
     marks: [],
+    why: [],
+    also: [],
     tags: ["Arcade"],
     controls: ["gamepad"],
     players: ["Single player"],

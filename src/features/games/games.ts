@@ -88,5 +88,6 @@ export {
   noteYes,
   sweepHistory,
 } from "./repository.ts";
+export { keepOff } from "./off.ts";
 export { deleteRemoved, finishRemovals, undoRemoval } from "./undo.ts";
 export { fileById, gameCards, gameOfFile, holdGame, holdGameOf, newFiles, roomFor } from "./repository.ts";

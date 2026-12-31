@@ -11,6 +11,8 @@ export const words = {
     `오늘 ${time} 출시 · ` +
     [hours && `${hours}시간`, (minutes || !hours) && `${minutes}분`].filter(Boolean).join(" ") +
     " 남음",
+  also: "그 밖에",
+  needsPad: "여기서 플레이하려면 게임패드가 필요해요.",
   under: (size: string) => `${size} 미만`,
   updated: (when: string) => `${when} 업데이트`,
   ago: agoIn("ko", "방금"),

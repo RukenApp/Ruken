@@ -2,13 +2,18 @@ import { expect, type Page } from "@playwright/test";
 import { makeSignature } from "better-auth/crypto";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "./generated/prisma/client.ts";
+import { words as needs } from "../../src/lib/words/browser/en.ts";
 import { secret } from "./accounts.ts";
 import { waitForState } from "./wait.ts";
 import { GAMES_PORT } from "./games-gate.ts";
 
 export const screen = (page: Page) => page.locator("[data-play-screen]");
 
+/** Waits until the game is played. A game made for a gamepad asks for one on a phone first, and they go on without it. */
 export async function playing(page: Page) {
+  await waitForState(screen(page), /^(playing|needs-pad)$/);
+  if ((await screen(page).getAttribute("data-state")) === "needs-pad")
+    await page.getByRole("button", { name: needs.anyway, exact: true }).click();
   await waitForState(screen(page), "playing");
   const frame = screen(page).locator("iframe");
   const url = new URL((await frame.getAttribute("src"))!);

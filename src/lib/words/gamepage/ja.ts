@@ -9,6 +9,8 @@ export const words = {
   comesOut: (date: string, time: string) => `${date} ${time}に公開`,
   today: (time: string, hours: number, minutes: number) =>
     `今日${time}に公開 · あと${hours ? `${hours}時間` : ""}${minutes || !hours ? `${minutes}分` : ""}`,
+  also: "そのほか",
+  needsPad: "ここで遊ぶにはゲームパッドが必要です。",
   under: (size: string) => `${size}未満`,
   updated: (when: string) => `更新：${when}`,
   ago: agoIn("ja", "たった今"),

@@ -24,12 +24,12 @@ const translator = { name: "off" },
 const KEEP =
   "If you make games, we email you when something happens with them or your studio, like a question, a review, a sale, someone joining your team or news from Ruken. You pick what we send in your Studio. We keep what you picked and when, and when we last sent you news. We delete all of it with your account.";
 const RESEND =
-  "Resend sends our emails: codes, notes about your account, and news about games you make or your studio.";
+  "Resend sends our emails: codes, notes about your account, answers when you write to us, and news about games you make or your studio.";
 /** The same for these, which the owner said yes to on 2026-12-29, without the teen's ask since 2026-12-31. */
 const PLAYERS_KEEP =
   "If you're 18 or older and have an email on your account, we email you when you get into a playtest or a game on your wishlist comes out. You can turn either off in Settings. We keep what you picked and when, and when we last sent you this news. We delete all of it with your account.";
 const PLAYERS_RESEND =
-  "Resend sends our emails: codes, notes about your account, news about your playtests and wishlist, and news about games you make or your studio.";
+  "Resend sends our emails: codes, notes about your account, answers when you write to us, news about your playtests and wishlist, and news about games you make or your studio.";
 
 it("is shut in production until the owner's date, and open in a preview", () => {
   const last = new TestClock("2027-01-30T23:59:59Z"),
@@ -48,7 +48,7 @@ it("says on Privacy what makers are emailed, wherever they are, and has a day on
     privacyParts(pickLegalWords("en"), { notices }).flatMap(({ bullets = [] }) => bullets);
   expect(says(true).filter(line => !says(false).includes(line))).toEqual([KEEP, RESEND]);
   expect(says(false).filter(line => !says(true).includes(line))).toEqual([
-    "Resend sends our emails: codes and notes about your account.",
+    "Resend sends our emails: codes, notes about your account, and answers when you write to us.",
   ]);
   const open = async (root: object) => ((await load({ locals: { root } } as never)) as { notices: boolean }).notices;
   expect([await open(production), await open(preview)]).toEqual([noticesOpen(production), true]);
