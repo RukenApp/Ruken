@@ -38,7 +38,7 @@ const PLAYED_DAYS = 7;
 /**
  * How long one play read is used for (learned spec A10): every page in the same five minutes, for the same window, is handed
  * the same rows of the games it may show. Someone's own rows are read anew while the feed learns from them, so a reset shows
- * at once. In everybody else's page what they turned off is gone when the five minutes are.
+ * at once. In every other page what they turned off is gone when the five minutes are.
  */
 export const PLAYS_KEPT_MS = 5 * 60 * 1000;
 /** More rows than this aren't kept: one Worker has 128 MB for everybody. */

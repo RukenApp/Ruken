@@ -8,7 +8,13 @@ import { pickWords } from "../../lib/words/index.ts";
 const FOR_EVERYONE = /^\/\([^/]+\)\/(?:about|apps|cookies|for-makers|help|how-|legal|news|press|privacy|terms)/;
 
 /** Links that send whoever opens them on, and would send someone signed in to the sign-in page. */
-const SENDS_ON = new Set(["/p/[token]", "/i/[token]", "/make/github", "/make/github/callback"]);
+const SENDS_ON = new Set([
+  "/p/[token]",
+  "/i/[token]",
+  "/make/github",
+  "/make/github/callback",
+  "/studio/creator/streams/back/[place=place]",
+]);
 
 export type Without = "go on" | "page" | "refuse";
 

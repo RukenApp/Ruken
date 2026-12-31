@@ -29,16 +29,16 @@ const JOBS: Readonly<Record<string, readonly string[]>> = {
   // 09:17 UTC every day: the books (slice 10), then the account purge (slice 3). With no payment provider the first does nothing.
   "17 9 * * *": ["/jobs/money", "/jobs/purge-accounts"],
   // Every hour on the hour. What keeps people safe goes first, so nothing before it can use up the run: look at new posts, and
-  // ask the staff AI about what waits. Then record and retry clips, send out due decisions, sweep old receipts, send the payouts
-  // two people agreed to (slice 10), clean up creator posts, send the texts people asked for, email makers their news, send new
+  // ask the staff AI about what waits. The payouts two people agreed to (slice 10) may take 8 minutes, so they begin next. Then
+  // record and retry clips, send out due decisions, sweep old receipts, clean up creator posts, send the texts people asked for, email makers their news, send new
   // files on GitHub for a check and look after the help chats.
   "0 * * * *": [
     "/jobs/look-posts",
     "/jobs/staff-ai",
+    "/jobs/payouts",
     "/jobs/encode-clips",
     "/jobs/decision-day",
     "/jobs/sweep-commands",
-    "/jobs/payouts",
     "/jobs/creators",
     "/jobs/texts",
     "/jobs/notices",

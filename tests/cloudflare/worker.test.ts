@@ -97,10 +97,10 @@ describe("cloudflare/worker.ts", () => {
   const HOUR = [
     "look-posts",
     "staff-ai",
+    "payouts",
     "encode-clips",
     "decision-day",
     "sweep-commands",
-    "payouts",
     "creators",
     "texts",
     "notices",

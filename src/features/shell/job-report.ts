@@ -5,7 +5,7 @@ import { alarm } from "../../lib/server/alarm.ts";
 
 /** The hourly run. Sentry's free plan watches one schedule, and this is the one everything else hangs on. */
 export const HOURLY = "0 * * * *";
-const JOB = /^\/jobs\/[a-z-]+ (?:answered \d{3}|stopped: \w+|is still going|never began)$/;
+const JOB = /^\/jobs\/[a-z-]+ (?:answered \d{3}|stopped: \w+|is still going)$/;
 
 export interface JobRun {
   cron: string;

@@ -73,8 +73,11 @@ export const hashOf = (facts: unknown) =>
  * Everything that posts takes turns. It is the first lock of a transaction, but for a purge's `User` row. Whoever holds it locks no
  * `User` row and asks no provider.
  */
-export const lockLedger = (tx: LedgerTx) =>
-  tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended('money:ledger', 0))`;
+export async function lockLedger(tx: LedgerTx) {
+  // The database ends a query after 30 seconds, and waiting for the lock is one.
+  await tx.$executeRaw`SELECT set_config('statement_timeout', ${String(LEDGER_MS)}, true)`;
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended('money:ledger', 0))`;
+}
 
 /** How long one change to the books may take, its turn included. */
 const LEDGER_MS = 60_000;
@@ -84,8 +87,6 @@ export function inLedger<T>(work: (tx: LedgerTx) => Promise<T>): Promise<T> {
   waitLonger(LEDGER_MS);
   return prisma().$transaction(
     async tx => {
-      // The database ends a query after 30 seconds, and waiting for the lock is one.
-      await tx.$executeRaw`SELECT set_config('statement_timeout', ${String(LEDGER_MS)}, true)`;
       await lockLedger(tx);
       return work(tx);
     },
