@@ -111,7 +111,7 @@ it("writes nothing once all of a maker's games are as big as they may be togethe
     newest: null,
   }));
   await expect(test.run()).rejects.toMatchObject({ status: 400 });
-  expect(test.refused()).toContain("Your games take up all the room you have on Ruken, which is 5,000 MB.");
+  expect(test.refused()).toContain("Your games take up all the room you have on Ruken, which is 20,000 MB.");
   expect(test.events).toEqual(["download", "transaction"]);
 });
 

@@ -235,8 +235,18 @@ describe("why a game's files were refused, read later by someone else", () => {
 });
 
 it("refuses programs for a computer or a phone, and lets in what games really bring", () => {
-  for (const path of ["a.exe", "a.msi", "win/run.BAT", "a.ps1", "a.apk", "a.dmg", "lib/a.jar", "a.scr"])
+  for (const path of ["a.exe", "a.msi", "win/run.EXE", "a.apk", "a.dmg", "lib/a.jar", "a.scr"])
     expect(check([...tiny, file(path)], INDEX), path).toMatchObject({ ok: false });
-  for (const path of ["_framework/System.dll", "build.sh", "game.pck", "a.wasm", "exe", "exe.js", "play.com/a.js"])
+  for (const path of [
+    "_framework/System.dll",
+    "build.sh",
+    "gradlew.bat",
+    "a.ps1",
+    "game.pck",
+    "a.wasm",
+    "exe",
+    "exe.js",
+    "play.com/a.js",
+  ])
     expect(check([...tiny, file(path)], INDEX), path).toMatchObject({ ok: true });
 });

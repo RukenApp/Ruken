@@ -21,32 +21,40 @@ export const GET: RequestHandler = async ({ locals, params, request }) => {
   const { viewer, staff } = locals,
     { files, looks } = locals.root,
     mayLock = mayLockPosts(looks),
+    mayDecide = !!staff && may(staff.job, staff.ticks, "reports"),
     isTheirs = PHOTO_KEY.test(key) || BANNER_KEY.test(key);
   const access = PICTURE_KEY.test(key)
     ? ((await pictureAccess(key, viewer)) ?? (await extraPicture(key, viewer)))
     : // Only a staff session whose job may decide what is held. `Viewer.isStaff` is a member's own, which opens nothing here.
       isTheirs
-      ? await mediaAccess(key, viewer && ownsAs(viewer), !!staff && may(staff.job, staff.ticks, "reports"))
+      ? await mediaAccess(key, viewer && ownsAs(viewer), mayDecide)
       : // A lock deletes a clip's sizes a moment after it. Once staff can lock one, its case says no in that moment too, which is one more read for each size.
         isLadderKey(key) && !(mayLock && (await isLocked(clipsBehind(key))))
         ? "public"
         : null;
   if (!access) return missing();
-  const off = isLadderKey(key) && isOff(files, key.split("/")[1]!);
-  const answer = await sendFile(
-    files,
-    key,
-    request,
-    access === "private"
-      ? { "cache-control": "private, no-store", vary: "Cookie" }
-      : {
-          "cache-control": mayLock
-            ? "public, max-age=3600, stale-while-revalidate=86400"
-            : "public, max-age=31536000, immutable",
-        },
-  );
-  // A game that staff took down shows no clip either. Both are asked at once, so a clip starts as fast as before.
-  if (!(await off)) return answer;
+  const hidden = { "cache-control": "private, no-store", vary: "Cookie" };
+  // A game that staff took down shows no clip either, but to whoever decides about it. Both are asked at once, so a clip starts as fast as before.
+  const [off, answer] = await Promise.all([
+    isLadderKey(key) && isOff(files, key.split("/")[1]!),
+    sendFile(
+      files,
+      key,
+      request,
+      access === "private"
+        ? hidden
+        : {
+            "cache-control": mayLock
+              ? "public, max-age=3600, stale-while-revalidate=86400"
+              : "public, max-age=31536000, immutable",
+          },
+    ),
+  ]);
+  if (!off) return answer;
+  if (mayDecide) {
+    for (const [name, value] of Object.entries(hidden)) answer.headers.set(name, value);
+    return answer;
+  }
   await answer.body?.cancel();
   return missing();
 };

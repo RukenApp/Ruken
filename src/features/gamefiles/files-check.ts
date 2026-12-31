@@ -36,9 +36,9 @@ export function refusal(say: (words: MakerWordsShape["gameFiles"], language: str
 
 /**
  * Programs for a computer or a phone. No browser runs one, so a game has no use for it, and nobody should be able to hand one round from Ruken.
- * `.dll` and `.sh` are let in: .NET games load the first, and many projects on GitHub have the second.
+ * `.dll` and scripts like `.sh` and `.bat` are let in: .NET games load the first, and many projects on GitHub have the others.
  */
-const PROGRAM = /\.(?:exe|msi|msix|scr|bat|cmd|ps1|vbs|lnk|jar|apk|aab|ipa|dmg|pkg|deb|rpm|appimage)$/i;
+const PROGRAM = /\.(?:exe|msi|msix|scr|vbs|lnk|jar|apk|aab|ipa|dmg|pkg|deb|rpm|appimage)$/i;
 
 export function checkGameFiles(files: readonly PulledFile[], indexHtml: string | null) {
   const refuse = refusal;

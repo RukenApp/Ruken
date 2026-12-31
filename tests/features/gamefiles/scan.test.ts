@@ -94,6 +94,21 @@ it("lets the kit's own address through, and no other address like it", () => {
     expect(flags(text), text).toEqual(["unlisted_host", "offline_mismatch"]);
 });
 
+it("doesn't take the names a drawing program puts on a picture for websites", () => {
+  const svg = (more = "") =>
+    scanFiles(
+      [
+        file(
+          "a.svg",
+          `<svg xmlns="http://www.w3.org/2000/svg" xmlns:cc='http://creativecommons.org/ns#' xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape">${more}</svg>`,
+        ),
+      ],
+      { playsOffline: true, connectHosts: [] },
+    ).outsideHosts;
+  expect(svg()).toEqual([]);
+  expect(svg(`<image href="https://elsewhere.test/a.png"/>`)).toEqual(["elsewhere.test"]);
+});
+
 it("reads pictures and app files that hold code, and says when code came packed", () => {
   const flags = (path: string, text: string) =>
     scanFiles([file(path, text)], { playsOffline: false, connectHosts: [] }).flags;

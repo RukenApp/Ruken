@@ -40,8 +40,8 @@ const LONGEST_NAME = 900;
 
 /**
  * What a game's page may do, whatever its own code says. It runs its own scripts, the kit, and what it makes itself (`blob:` and `data:`,
- * which engines read their sounds, pictures and workers through), and reaches the servers its maker listed, which staff saw. The browser
- * refuses every other address, so a game can't bring in code that nobody checked, or send away what a person typed. `sandbox` is the
+ * which engines read their sounds, pictures and workers through), and what comes from the websites its maker listed, which staff saw. The
+ * browser loads and asks for nothing from any other, so a game can't bring in code that nobody checked. `sandbox` is the
  * frame's own list again: it holds even when someone opens the address outside the frame.
  */
 function policy(connect: readonly string[], siteOrigin: string, script: boolean): string {

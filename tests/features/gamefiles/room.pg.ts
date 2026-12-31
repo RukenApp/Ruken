@@ -93,23 +93,48 @@ it("takes away copies nobody can open, and keeps every one that was sent, is in 
     expect(await tidyCopies(files, now)).toBe(0);
   }));
 
+it("takes nothing away when the database knows no copy at all", async () => {
+  const files = new MemoryFileStore();
+  files.now = () => now.epochMs() - 9 * DAY;
+  await files.put("files/testorbit2/a/index.html", new Uint8Array(1));
+  await databasePerRequest(
+    () => ({ $queryRaw: async () => [] }) as never,
+    () => {},
+  )({
+    event: {} as never,
+    resolve: async () => {
+      expect(await tidyCopies(files, now)).toBe(0);
+      return new Response();
+    },
+  });
+  expect(files.keys()).toHaveLength(1);
+});
+
 it("counts what waits for a maker's other games when a new .zip starts, and stops a script", () =>
   request(async () => {
     const files = new MemoryFileStore(),
       game = await ownGameOr404(createGames(gamesRepository()), GAMES[0].slug, maker),
       others = (await gameFilesRepository().gamesOf(maker)).filter(id => id !== game.publicId);
     const { start } = gameFilesOf({ files } as never).uploads(game);
-    const asked: string[] = [];
-    let all = MAX_MAKER_BYTES - 10;
-    spyOn(files, "measure").mockImplementation(async folder => {
-      asked.push(folder);
-      return { bytes: folder === `uploads/${others[0]}/` ? all : 0, newest: null };
-    });
+    // Half of all the room is taken, and the .zip of another game that has only begun takes the rest but 10 bytes once it is here.
+    const waits = `uploads/${others[0]}/${now.epochMs()}-${"a".repeat(16)}/info`,
+      begun = (landed?: object) =>
+        files.put(
+          waits,
+          new TextEncoder().encode(JSON.stringify({ name: "b.zip", size: MAX_MAKER_BYTES / 2, landed })),
+        );
+    spyOn(files, "measure").mockImplementation(async folder => ({
+      bytes: folder === `files/${game.publicId}/` ? MAX_MAKER_BYTES / 2 - 10 : 0,
+      newest: null,
+    }));
+    await begun();
     await expect(start({ name: "a.zip", size: 11 })).rejects.toMatchObject({ status: 400, question: "files" });
-    expect(files.keys()).toEqual([]);
-    expect(asked).not.toContain(`uploads/${game.publicId}/`);
+    expect(files.keys()).toEqual([waits]);
     await start({ name: "a.zip", size: 10 });
-    all = 0;
+    // Its own that waits is dropped for the next, so it doesn't count.
+    await start({ name: "a.zip", size: 10 });
+    await begun({ name: "b.zip", bytes: 1 });
+    await start({ name: "a.zip", size: 11 });
     let last: unknown;
     for (let n = 0; n < 60 && !last; n++) await start({ name: "a.zip", size: 1 }).catch(error => (last = error));
     expect(last).toMatchObject({ status: 429 });

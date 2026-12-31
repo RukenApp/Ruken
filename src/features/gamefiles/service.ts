@@ -14,8 +14,8 @@ import { editionFilesOf } from "./editions.ts";
 import { githubOf } from "./github.ts";
 import { pullGame } from "./pull.ts";
 import { gameFilesRepository } from "./repository.ts";
-import { noRoomFor } from "./room.ts";
-import { partsOf, uploadsOf } from "./uploads.ts";
+import { mustBeCalm, noRoomFor } from "./room.ts";
+import { uploadsOf } from "./uploads.ts";
 import { copyFiles, landZip } from "./zip-game.ts";
 
 export function gameFilesOf(root: Pick<AppRoot, "auth" | "github" | "files">) {
@@ -37,9 +37,8 @@ export function gameFilesOf(root: Pick<AppRoot, "auth" | "github" | "files">) {
         /** What waits for their other games counts here too, or parts nobody unpacks would be room without an end. */
         start: (input: Record<string, unknown>) =>
           uploads.start(input, async size => {
-            const full = await noRoomFor(root.files, repository, game.makerUserId, size, publicId =>
-              publicId === game.publicId ? [] : [partsOf(publicId)],
-            );
+            await mustBeCalm(repository, game.makerUserId);
+            const full = await noRoomFor(root.files, repository, game.makerUserId, size, game.publicId);
             if (full) throw new GameError(full.problem, 400, "files");
           }),
       };

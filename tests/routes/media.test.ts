@@ -38,7 +38,13 @@ function serve(
     postLockSince = POST_LOCK_SINCE,
     locked = [],
     reads = [],
-  }: { postLockSince?: string | null; locked?: string[]; reads?: string[] } = {},
+    staff,
+  }: {
+    postLockSince?: string | null;
+    locked?: string[];
+    reads?: string[];
+    staff?: { job: string; ticks: string[] };
+  } = {},
 ) {
   const request = new Request("https://example.test/media/" + key, { method, headers });
   const handle = databasePerRequest(
@@ -69,7 +75,7 @@ function serve(
       (method === "HEAD" ? HEAD : GET)({
         request,
         params: { key },
-        locals: { viewer, root: { files, looks: { postLockSince } } },
+        locals: { viewer, staff, root: { files, looks: { postLockSince } } },
       } as never),
   });
 }
@@ -188,6 +194,22 @@ it("serves no size of a clip of a game that staff took down, and serves it again
   }
   await files.put("off/testorbit2", bytes);
   expect((await serve(files, "off/testorbit2")).status).toBe(404);
+});
+
+it("still shows whoever decides about reports the clip of a game that was taken down, and keeps it nowhere", async () => {
+  const files = new MemoryFileStore();
+  await files.put(video, bytes);
+  await files.put("off/testorbit2", bytes);
+  const seen = (job: string) => serve(files, video, {}, "GET", null, { staff: { job, ticks: [] } });
+  const answer = await seen("owner");
+  expect([answer.status, answer.headers.get("cache-control"), answer.headers.get("vary")]).toEqual([
+    200,
+    "private, no-store",
+    "Cookie",
+  ]);
+  expect((await seen("money")).status).toBe(404);
+  // A member's own sign-in opens nothing, whoever they are.
+  expect((await serve(files, video, {}, "GET", { userId: "staff", isStaff: true })).status).toBe(404);
 });
 
 it("keeps preview pictures private for every range, conditional request and HEAD", async () => {

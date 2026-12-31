@@ -17,7 +17,7 @@ import {
 } from "./files-check.ts";
 import { lfsPointer } from "./github.ts";
 import type { GameFile, GameFilesRepository, GitHub, Target } from "./ports.ts";
-import { noRoomFor } from "./room.ts";
+import { mustBeCalm, noRoomFor } from "./room.ts";
 import { fileScanner } from "./scan.ts";
 
 const w = inAsked(language => pickMakerWords(language).gameFiles),
@@ -116,6 +116,8 @@ export async function pullGame(
   const target: Target = { ...current, repoFullName: repo, send };
   const installation = await repository.installation(game.makerUserId, repo);
   if (!installation) throw new GameError(w.notVisible, 403, "files");
+  // Before anything is fetched, so files that are refused count as well.
+  await mustBeCalm(repository, game.makerUserId);
   const id = crypto.randomUUID();
   const prefix = `files/${game.publicId}/${id}/`;
   let writing = false;
@@ -124,7 +126,8 @@ export async function pullGame(
     const download = () => github.tarball(repo, commitSha, installation);
     const checked = await checkArchive(target, await download());
     const verdict = checked.verdict.ok
-      ? ((await noRoomFor(files, repository, game.makerUserId, checked.verdict.totalBytes)) ?? checked.verdict)
+      ? ((await noRoomFor(files, repository, game.makerUserId, checked.verdict.totalBytes, game.publicId)) ??
+        checked.verdict)
       : checked.verdict;
     if (!verdict.ok) {
       await repository.withPull(target, clock, store => store.refuse(verdict.kept));

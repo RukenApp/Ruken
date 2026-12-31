@@ -61,6 +61,8 @@ export function fileScanner({ connectHosts, playsOffline }: Answers) {
         finish() {
           text += decoder.decode();
           worker ||= /\bserviceWorker\s*\??\.\s*register\s*\(/.test(text);
+          // What a drawing program writes at the top of a picture names its own format, and nothing is asked for there.
+          if (/\.svg$/i.test(path)) text = text.replace(/\sxmlns(?::[\w.-]+)?\s*=\s*(?:"[^"]*"|'[^']*')/g, " ");
           for (const { 0: address, index } of text.matchAll(ADDRESS)) {
             if (isKit(text, index)) continue;
             const url = URL.parse(address.replace(/^["'\x60(]?\/\//, "https://"));

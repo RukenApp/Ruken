@@ -31,7 +31,19 @@ const idAt = (now: number) => String(now) + "-" + randomKey();
 const madeAt = (id: string) => Number(id.split("-")[0]);
 
 /** Where the parts of a game's .zip wait. */
-export const partsOf = (publicId: string) => home + publicId + "/";
+const partsOf = (publicId: string) => home + publicId + "/";
+
+/** What the .zip that is coming in for a game takes up once all of it is here. */
+export async function promisedTo(files: Pick<FileStore, "list" | "get">, publicId: string) {
+  let bytes = 0;
+  for (const key of await files.list(partsOf(publicId))) {
+    if (!key.endsWith("/info")) continue;
+    const found = await files.get(key);
+    const info = found && ((await new Response(found.body).json()) as Info);
+    if (info && !info.landed) bytes += info.size;
+  }
+  return bytes;
+}
 
 export function uploadsOf(files: FileStore, { publicId }: Pick<MakerGame, "publicId">, clock: Clock = systemClock) {
   const all = partsOf(publicId);

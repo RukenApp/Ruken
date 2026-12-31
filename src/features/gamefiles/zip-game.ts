@@ -9,7 +9,7 @@ import { GameError, mergedAnswers, type Held, type MakerGame } from "../games/ga
 import { checkGameFiles, isMissingIndexHtml, MAX_FILE_BYTES, safePath } from "./files-check.ts";
 import { lfsPointer } from "./github.ts";
 import type { GameFile, GameFilesRepository, Pull, Target } from "./ports.ts";
-import { noRoomFor } from "./room.ts";
+import { mustBeCalm, noRoomFor } from "./room.ts";
 import { fileScanner, flagsOf } from "./scan.ts";
 import type { Upload } from "./uploads.ts";
 
@@ -95,6 +95,7 @@ function zipWords(problem: string, entries: readonly { path: string; entry: ZipE
 export function landZip({ files, repository, clock = systemClock }: Deps, game: Game, upload: Upload) {
   const target = targetOf(game);
   return landing(files, game, async (id, prefix) => {
+    await mustBeCalm(repository, game.makerUserId);
     const entries = gameEntries(await zipEntries(upload));
     const index = entries.find(({ path }) => path === "index.html")?.entry;
     // The sizes the .zip claims are checked here, and what comes out of it can't be more.
@@ -105,7 +106,7 @@ export function landZip({ files, repository, clock = systemClock }: Deps, game: 
       index ? new TextDecoder().decode(page ?? undefined) : null,
     );
     if (!verdict.ok) throw refused(zipWords(verdict.problem, entries));
-    const full = await noRoomFor(files, repository, game.makerUserId, verdict.totalBytes);
+    const full = await noRoomFor(files, repository, game.makerUserId, verdict.totalBytes, game.publicId);
     if (full) throw refused(full.problem);
     const scan = fileScanner(target);
     const manifest = entries.map(({ path, entry }): GameFile & { entry: ZipEntry } => {
@@ -169,7 +170,8 @@ export async function copyFiles(
     await repository.rescan(from, flagsOf(scan, target));
     return false;
   }
-  const full = await noRoomFor(files, repository, game.makerUserId, facts.totalBytes);
+  await mustBeCalm(repository, game.makerUserId);
+  const full = await noRoomFor(files, repository, game.makerUserId, facts.totalBytes, game.publicId);
   if (full) throw refused(full.problem);
   const manifest = await repository.files(from);
   await landing(files, game, async (id, prefix) => {
