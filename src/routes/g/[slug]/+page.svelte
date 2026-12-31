@@ -57,10 +57,16 @@
     if (game.state !== "ready" || !actions) return;
     const { name, slug, signedIn, maker } = game;
     const { handle, own } = actions;
-    const commands = pageCommands("/g/" + slug, signedIn, copy.failed);
+    const commands = pageCommands("/g/" + slug, signedIn, copy.failed, data.using);
     const follow =
       handle && !own
-        ? commands.toggle("follow", actions.following, (id, on) => followMaker(handle, id, on), copy.unfollowed(maker))
+        ? commands.toggle(
+            "follow",
+            actions.following,
+            (id, on) => followMaker(handle, id, on),
+            copy.unfollowed(maker),
+            data.using ? copy.as.follow(data.using.name) : undefined,
+          )
         : undefined;
     const bell = !own
       ? commands.toggle(

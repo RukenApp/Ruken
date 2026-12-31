@@ -8,7 +8,7 @@ export {
   USING_SINCE,
   usingOpen,
 } from "./gate.ts";
-export { AS_HEADER, actsAsUsed, mayUse, NOT_AS_STUDIO, pageAs, shownAs, usingOf, wrongAccount } from "./using.ts";
+export { actsAsUsed, mayUse, NOT_AS_STUDIO, pageAs, shownAs, usingOf, wrongAccount } from "./using.ts";
 export type { Using } from "./using.ts";
 export { actingAt, asStudio, handOf, keyMay } from "./acting.ts";
 export {
@@ -42,6 +42,7 @@ export {
   startStudio,
   studiosOf,
   sweepActs,
+  actsOf,
   takeInviteBack,
   teamView,
   useAs,

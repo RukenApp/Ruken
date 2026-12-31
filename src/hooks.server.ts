@@ -13,7 +13,6 @@ import { isStaffAccount, STAFF_HEADERS, STAFF_SIGN_IN, staffOf, staffRoute } fro
 import {
   actingAt,
   actsAsUsed,
-  AS_HEADER,
   asStudio,
   historyOpen,
   NOT_AS_STUDIO,
@@ -21,6 +20,7 @@ import {
   usingOpen,
   wrongAccount,
 } from "./features/studios/studios.ts";
+import { AS_HEADER } from "./lib/machines/account.ts";
 import { playsAll } from "./features/membership/membership.ts";
 import { machineRoute } from "./features/shell/machine-routes.ts";
 import { CONSENT_COOKIE, readConsent } from "./features/shell/consent.ts";

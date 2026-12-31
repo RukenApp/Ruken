@@ -9,6 +9,7 @@
   import { pickYouWords } from "../lib/words/you/index.ts";
   import PageColours from "../lib/ui/PageColours.svelte";
   import PageHead from "../features/pages/PageHead.svelte";
+  import Later from "../lib/ui/Later.svelte";
   import PageFeedback from "./PageFeedback.svelte";
   import { pageCommands } from "./page-actions.svelte.ts";
   import type { PageData } from "./[handle=at]/$types";
@@ -22,20 +23,23 @@
   const { locale } = getWords(),
     words = pickActionWords(locale),
     you = pickYouWords(locale);
+  let near = $state<{ x: number; y: number }>(),
+    switching = $state(false);
   const actions = $derived.by(() => {
     const { handle, signedIn, name } = data.profile;
-    const commands = pageCommands("/@" + handle, signedIn, words.failed);
+    const commands = pageCommands("/@" + handle, signedIn, words.failed, page.data.using);
     const follow = commands.toggle(
       "follow",
       data.following,
       (id, on) => followMaker(handle, id, on),
       words.unfollowed(name),
+      page.data.using && words.as.follow(page.data.using.name),
     );
     return { commands, follow };
   });
 </script>
 
-{#snippet library()}{#if data.own}<OwnLibrary {...data.own.home} />{/if}{/snippet}
+{#snippet library()}{#if data.own?.home}<OwnLibrary {...data.own.home} />{/if}{/snippet}
 {#snippet saved()}{#if data.own}<div class="list">
       <PrivateLine /><MarkGrid tall tab="saved" {...data.own.saved} />
     </div>{/if}{/snippet}
@@ -64,9 +68,15 @@
       inboxNew={page.data.inboxNew}
       mine={data.own
         ? {
-            library: { label: you.tabName, list: library },
+            library: data.own.home ? { label: you.tabName, list: library } : undefined,
             saved: { label: you.lists.saved, list: saved },
             liked: { label: you.lists.liked, list: liked },
+          }
+        : undefined}
+      onswitch={page.data.switches
+        ? at => {
+            near = at;
+            switching = true;
           }
         : undefined}
     >
@@ -74,6 +84,7 @@
     </MakerPageScreen>
   </PageColours>
 {/key}
+<Later bind:open={switching} load={() => import("../features/studios/UseAs.svelte")} {near} />
 
 <style>
   .list {

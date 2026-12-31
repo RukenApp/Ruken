@@ -1,3 +1,4 @@
+import { AS_HEADER, shownAccount } from "../../lib/machines/account.ts";
 export { default as AlertsPage } from "./AlertsPage.svelte";
 export { default as InboxScreen } from "./InboxScreen.svelte";
 export { default as InboxRow } from "./InboxRow.svelte";
@@ -28,7 +29,7 @@ export async function markInboxSeen(asOf: string, /** The Studio inbox of this s
   try {
     const response = await fetch("/api/inbox/seen", {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", [AS_HEADER]: shownAccount() },
       body: JSON.stringify(studio ? { asOf, studio } : { asOf }),
     });
     return response.status === 204;

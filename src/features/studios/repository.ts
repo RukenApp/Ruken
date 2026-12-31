@@ -4,6 +4,7 @@ import { prisma } from "../../lib/server/db.ts";
 import { Prisma as values } from "../../lib/server/generated/prisma/browser.ts";
 import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
+import type { Act } from "./rules.ts";
 import {
   closeStudio,
   heldAt,
@@ -192,6 +193,49 @@ export function useAs(
     const { count } = await tx.session.updateMany({ where: { id: sessionId, userId }, data: { usingId: studioId } });
     return count ? done : gone;
   });
+}
+
+/** What the team did as the studio, the newest first: at most `most` after the one that is `before`, and whether there is more. */
+export async function actsOf(
+  studioId: string,
+  me: string,
+  most: number,
+  before?: number,
+  clock: Clock = systemClock,
+): Promise<{ acts: Act[]; more: boolean }> {
+  const now = at(clock);
+  const rows = await prisma().studioAct.findMany({
+    where: { studioId, ...(before !== undefined && { id: { lt: before } }) },
+    orderBy: { id: "desc" },
+    take: most + 1,
+    select: {
+      id: true,
+      at: true,
+      what: true,
+      on: true,
+      by: { select: { id: true, ...face } },
+      maker: { select: { ...named, status: true } },
+      game: { select: { name: true, slug: true, state: true } },
+    },
+  });
+  return {
+    more: rows.length > most,
+    acts: rows.slice(0, most).map(({ id, at, what, on, by, maker, game }) => ({
+      id,
+      at,
+      what,
+      on,
+      by: by && { name: nameOf(by), me: by.id === me, photo: photoOf(by, now) },
+      about: game ? game.name : nameOf(maker!),
+      href: game
+        ? game.state === "live"
+          ? "/g/" + game.slug
+          : null
+        : maker!.status === "active" && maker!.makerPage?.listed
+          ? "/@" + maker!.makerPage.handle
+          : null,
+    })),
+  };
 }
 
 /** Forgets what was done as a studio more than this many days ago. */

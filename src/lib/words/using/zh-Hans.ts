@@ -1,0 +1,41 @@
+import type { UsingWords } from "./shape.ts";
+
+export const words: UsingWords = {
+  locale: "zh-Hans",
+  title: "使用Ruken的身份",
+  open: name => `${name}。换个身份使用Ruken`,
+  you: "你",
+  news: n => `${n}条新消息`,
+  start: "创建新工作室",
+  yours: "无论你以什么身份使用Ruken，你的游戏、存档和设置都是你自己的。",
+  failed: "没有成功。请检查Wi-Fi或移动数据，然后重试。",
+  gone: "你不能再以该工作室的身份使用Ruken了。",
+  changed: {
+    title: "这个页面已过期",
+    line: "打开页面后，你使用Ruken的身份变了，所以什么都没有保存。",
+    go: "重新加载",
+  },
+  followBack: "回关",
+  level: {
+    owner: studio => `全部权限：团队、价格、主页和名称，以及以${studio}的身份使用Ruken。`,
+    edit: studio => `以${studio}的身份使用Ruken：关注、点赞、收藏、查看收件箱。对游戏的更改需要所有者同意。`,
+    numbers: studio => `可以查看数据，但不能以${studio}的身份使用Ruken。`,
+  },
+  did: {
+    title: "团队做了什么",
+    way: "谁关注、点赞、收藏或更改了什么",
+    today: "今天",
+    yesterday: "昨天",
+    left: "已离开团队的人",
+    follow: (who, whom) => `${who ?? "你"}关注了${whom}`,
+    unfollow: (who, whom) => `${who ?? "你"}取消关注了${whom}`,
+    like: (who, game) => `${who ?? "你"}点赞了${game}`,
+    unlike: (who, game) => `${who ?? "你"}取消了对${game}的点赞`,
+    save: (who, game) => `${who ?? "你"}收藏了${game}`,
+    unsave: (who, game) => `${who ?? "你"}取消收藏了${game}`,
+    as: studio => `以${studio}的身份`,
+    only: studio => `只有所有者和可以编辑的人能看到这些。其他人只会看到${studio}。`,
+    empty: "还没有内容",
+    emptyLine: "团队关注、点赞、收藏和更改的内容会显示在这里。",
+  },
+};

@@ -3,7 +3,9 @@
      stands in the same spot over a clip (glass) and on a solid page. The lit place carries `aria-current`; the back triggers move along it
      (`data-pad-menubar`, owner 2026-12-06 00:34 UTC). Reference: Game Pass (the frame). -->
 <script lang="ts">
+  import { page } from "$app/state";
   import Dot from "./Dot.svelte";
+  import Face from "./Face.svelte";
   import Icon from "./Icon.svelte";
   import Wordmark from "./Wordmark.svelte";
   import type { IconName } from "./icons.ts";
@@ -33,8 +35,14 @@
     { place: "inbox", icon: "bell" },
     { place: "you", icon: "you" },
   ];
+  /** The studio they use Ruken as, which stands in the place of You on every page. */
+  const using = $derived(page.data.using);
   const named = (place: Place) =>
-    place === "inbox" && inboxNew > 0 ? words.menu.inboxNew(inboxNew) : words.menu[place];
+    place === "inbox" && inboxNew > 0
+      ? words.menu.inboxNew(inboxNew)
+      : place === "you" && using
+        ? `${words.menu.you}: ${using.name}`
+        : words.menu[place];
 </script>
 
 <nav
@@ -61,7 +69,11 @@
       aria-current={place === current ? "page" : undefined}
       onclick={event => onpick?.(place, event.currentTarget)}
     >
-      <Icon name={icon} />
+      {#if place === "you" && using}
+        <span class="as" aria-hidden="true">
+          <Face size="small" name={using.name} src={using.photo ?? undefined} /><span>{using.name}</span>
+        </span>
+      {:else}<Icon name={icon} />{/if}
       {#if place === "inbox" && inboxNew > 0}<span class="dot"><Dot kind="inbox" /></span>{/if}
     </button>
   {/each}
@@ -102,6 +114,20 @@
   }
   .on {
     background: var(--menu-on);
+  }
+  .as {
+    --face-small: calc(var(--space-6) + var(--space-1));
+    display: grid;
+    justify-items: center;
+    gap: 2px;
+    max-width: var(--menu-item-narrow);
+    font: var(--weight-strong) var(--text-xs) / var(--line-tight) var(--font-text);
+  }
+  .as > span:last-child {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .dot {
     position: absolute;

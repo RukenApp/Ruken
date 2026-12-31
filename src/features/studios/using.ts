@@ -30,8 +30,6 @@ const USED: Readonly<Record<string, readonly string[]>> = {
 export const actsAsUsed = (route: string | null, method: string) =>
   route !== null && Object.hasOwn(USED, route) && USED[route]!.includes(method);
 
-/** What a page sends with each press, and with a read of an inbox: the id of the studio it was opened as, or `me`. */
-export const AS_HEADER = "x-ruken-as";
 /**
  * Whether the page that asks shows another account than the one in use. Two tabs can: someone switched in one and pressed in the other. Then
  * nothing is done, so no press ever lands on an account its page didn't show. A page that doesn't say is the person's.

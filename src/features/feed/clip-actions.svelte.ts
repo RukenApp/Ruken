@@ -7,7 +7,14 @@ import type { FeedClip } from "./service.ts";
 type Action = Mark | "follow" | "wishlist";
 type Progress = "queued" | "sending" | "failed";
 export type Pending = Partial<Record<Action, Progress>>;
-type Notice = { message: string; kind: "failed" | "undo" | "plain"; onretry?: () => void; onundo?: () => void };
+type By = { name: string; photo: string | null } | null | undefined;
+type Notice = {
+  message: string;
+  kind: "failed" | "undo" | "plain";
+  onretry?: () => void;
+  onundo?: () => void;
+  by?: By;
+};
 const flags = { like: "liked", save: "saved", repost: "reposted" } as const;
 
 function messages(locale: string) {
@@ -22,7 +29,7 @@ function messages(locale: string) {
 
 // The same game can occur in multiple rounds, and one maker on several games.
 // Keep server-confirmed changes by target, independent of the pager's current position.
-export function clipActions(locale: string, failure: string, followed: () => void) {
+export function clipActions(locale: string, failure: string, followed: () => void, /** The studio they press as. */ as: () => By) {
   const changes = $state<Record<string, { on: boolean; count: number }>>({});
   const progress = $state<Record<string, Progress>>({});
   const commands = new SvelteMap<string, ReturnType<typeof startCommand>>();
@@ -62,9 +69,10 @@ export function clipActions(locale: string, failure: string, followed: () => voi
     if (kind === "follow" && (!maker?.listed || maker.mine)) return;
     const on = setOn || !(kind === "follow" ? maker?.following : kind === "wishlist" ? wishlisted : marks[flags[kind]]);
     let saved: { on: boolean; count: number };
+    const by = on && kind !== "wishlist" && kind !== "repost" ? as() : null;
     let words: ReturnType<typeof messages> | undefined;
     const command = startCommand(async token => {
-      if (kind === "wishlist" || (kind === "follow" && !on)) words = messages(locale);
+      if (by || kind === "wishlist" || (kind === "follow" && !on)) words = messages(locale);
       // A signed-out feed never writes. Load the transport inside the command so a failed import can be retried.
       const { followMaker, wishlist, mark } = await import("../actions/actions.browser.ts");
       const response = await (kind === "follow"
@@ -94,7 +102,7 @@ export function clipActions(locale: string, failure: string, followed: () => voi
       void words.then(w => {
         if (!w || version !== latest) return;
         notice = on
-          ? { kind: "plain", message: w.wishlist(name) }
+          ? { kind: "plain", by, message: by ? w.as[kind as "like"](by.name) : w.wishlist(name) }
           : {
               kind: "undo",
               message: kind === "follow" ? w.unfollowed(maker!.name) : w.removed,

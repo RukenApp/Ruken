@@ -1,4 +1,6 @@
 export {
+  type Account,
+  type Act,
   handleFrom,
   ROLES,
   typedHandle,

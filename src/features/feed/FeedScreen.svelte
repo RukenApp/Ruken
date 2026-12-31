@@ -180,7 +180,7 @@
   }
   let pager: FeedPager | undefined = $state();
   const events = feedEvents(frame.capture);
-  const actions = clipActions(words.locale, words.common.didntSave, events.followed);
+  const actions = clipActions(words.locale, words.common.didntSave, events.followed, () => page.data.using);
   const target = (c: FeedClip) => (c.post ? (c.maker?.handle ? "@" + c.maker.handle : c.id) : c.slug);
   const visible = $derived(list.items.filter(c => !(unavailable && c.post) && !hidden.includes(target(c))));
   const waiting = $derived(!extra && !unavailable && (data.first?.posts?.length || list.items.some(c => c.post)));
