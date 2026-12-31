@@ -5,7 +5,8 @@ import { gate } from "../../features/creators/creators.ts";
 import { fileReader } from "../feed/viewer.server.ts";
 import { makerPage, type FollowTab } from "../../features/profiles/profiles.ts";
 import { pageAs, peopleOn } from "../../features/studios/studios.ts";
-import { keepOwn, ownLists } from "../own-page.server.ts";
+import { readScreen } from "../me/private.server.ts";
+import { keepOwn, ownHome, ownLists } from "../own-page.server.ts";
 import type { PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async event => {
@@ -13,8 +14,9 @@ export const load: PageServerLoad = async event => {
   setHeaders({ "cache-control": "private, no-store" });
   const { languages } = await parent();
   const reader = gate(locals.root, "uploads") || gate(locals.root, "streams") ? fileReader(locals, cookies) : undefined;
-  const profile = await makerPage(
-    params.handle.slice(1),
+  const handle = params.handle.slice(1);
+  const reading = makerPage(
+    handle,
     locals.viewer,
     undefined,
     undefined,
@@ -23,6 +25,10 @@ export const load: PageServerLoad = async event => {
     reader,
     locals.root.hides,
   );
+  // When their own page can't be read, what only they see still shows (/me leads here).
+  const mine = locals.viewer?.handle === handle ? locals.viewer : null;
+  const profile = await (mine ? readScreen(reading) : reading);
+  if (!profile && mine) return { ...pageAs(locals), screen: await ownHome(event, mine) };
   if (!profile) error(404);
   if (profile.noindex || profile.privacy === "friends") setHeaders({ "x-robots-tag": "noindex" });
   const maker = locals.viewer && !profile.own && (await actionRepository().maker(profile.handle));
