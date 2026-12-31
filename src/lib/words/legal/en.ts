@@ -177,6 +177,9 @@ export const words = {
       keep: "If you make games, we email you when something happens with them or your studio, like a question, a review, a sale, someone joining your team or news from Ruken. You pick what we send in your Studio. We keep what you picked and when, and when we last sent you news. We delete all of it with your account.",
       resend: "Resend sends our emails: codes, notes about your account, and news about games you make or your studio.",
     },
+    // The owner's own yes, word for word (2026-12-31). The page has it once our AI can write a maker's page in another language.
+    translations:
+      "When a maker adds a language to their game's page, we send the game's name and the page's words to Anthropic, whose AI writes a first translation. Anthropic doesn't train its AI on them. It deletes them within 30 days, unless it has to keep them longer for the law or because they break its rules.",
     // The owner's own yes, word for word (2026-12-29). The page has them from the day of `PLAYER_EMAILS_SINCE`.
     playerEmails: {
       keep: "If you're 18 or older and have an email on your account, we email you when you get into a playtest or a game on your wishlist comes out. You can turn either off in Settings. We keep what you picked and when, and when we last sent you this news. We delete all of it with your account.",

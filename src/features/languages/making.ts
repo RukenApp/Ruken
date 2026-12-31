@@ -1,11 +1,14 @@
 import { systemClock, type Clock } from "../../lib/clock.ts";
+import { mostOf } from "../../lib/server/ai-cost.ts";
 import type { AppRoot } from "../../lib/server/root.ts";
+import type { TranslationAsk } from "../../lib/server/translator.ts";
 import { asked, inAsked } from "../../lib/words/asked.ts";
 import { pickChangesWords } from "../../lib/words/changes/index.ts";
 import { pickLanguagesWords } from "../../lib/words/gamelanguages/index.ts";
 import { pickHistoryWords } from "../../lib/words/history/index.ts";
 import { GameError, noteIn, text, whyBack, type MakerGame } from "../games/games.ts";
 import { reportsOpen } from "../kit/kit.ts";
+import { setAside } from "../record/record.ts";
 import { storePaymentsOf } from "../store/store.ts";
 import {
   linesOf,
@@ -32,7 +35,7 @@ import type { MyLanguage } from "./view.ts";
 
 const w = inAsked(language => pickLanguagesWords(language).wrong),
   changesWords = inAsked(language => pickChangesWords(language).wrong);
-/** Our AI has this long. Whoever waits for it sees that it didn't answer after twice that. */
+/** Our AI has this long, and a vendor gives up a little sooner, so it says itself what it cost. Whoever waits for it sees that it didn't answer after twice that. */
 const AI_MS = 25_000,
   AI_LATE_MS = 60_000;
 const missing = () => new GameError(w.missing, 404);
@@ -108,27 +111,35 @@ export function makingLanguages(
     return row ? view(row, sourcesOf(says), clock.epochMs()) : null;
   };
 
+  /** What our AI answers, or null when it broke or took too long. */
+  async function answerTo(asks: TranslationAsk) {
+    let late: ReturnType<typeof setTimeout> | undefined;
+    const slow = new Promise<null>(resolve => {
+      late = setTimeout(resolve, AI_MS, null);
+    });
+    return Promise.race([translator.translate(asks), slow])
+      .catch(() => null)
+      .finally(() => clearTimeout(late));
+  }
   /** Asks for the lines nobody wrote, once whoever pressed has their answer. A line the maker wrote meanwhile stays theirs. */
   function ask(id: string, code: string, askedAt: Date, lines: MyLine[]) {
     const wanted = lines.filter(({ to }) => to === null);
     root.runInBackground(async () => {
-      let late: ReturnType<typeof setTimeout> | undefined;
-      const slow = new Promise<null>(resolve => {
-        late = setTimeout(resolve, AI_MS, null);
-      });
-      const answer = await Promise.race([
-        translator.translate({
+      const asks = {
           code,
           language: englishName(code),
           game: owner.name,
           lines: wanted.map(({ from, part, most }) => ({ from, part, most })),
-        }),
-        slow,
-      ])
-        .catch(() => null)
-        .finally(() => clearTimeout(late));
+        },
+        hold =
+          translator.name === "vendor"
+            ? await setAside({ lane: "languages", micros: mostOf(translator, asks), at: now() })
+            : null;
+      // Nothing is left of the month's money, so nobody is asked and the maker writes it.
+      const answer = typeof hold === "string" ? null : await answerTo(asks);
+      const paid = hold && typeof hold !== "string" ? { hold, costMicros: answer?.costMicros ?? hold.micros } : null;
       const said = answer?.got === "said" ? answer.lines : [];
-      await fillLanguage(owner.id, id, askedAt, before => {
+      await fillLanguage(owner.id, id, askedAt, now(), paid, before => {
         const filled = wanted.reduce<DraftLine[]>((all, line, at) => {
           const { from } = line,
             to = all.some(each => each.from === from && each.to !== null) ? null : usable(said[at], line);

@@ -9,8 +9,9 @@ import { load as split } from "../../../src/routes/[handle=at]/money/+page.serve
 import { load as form } from "../../../src/routes/studio/money/shares/+page.server.ts";
 import { TestClock } from "../../support/test-clock.ts";
 
-const production = { auth: { production: true } },
-  preview = { auth: { production: false } },
+const translator = { name: "off" },
+  production = { auth: { production: true }, translator },
+  preview = { auth: { production: false }, translator },
   origin = "https://test.ruken.invalid";
 const keep = (data: { pays: boolean; shares: boolean }) =>
   privacyParts(pickLegalWords("en"), data).find(({ id }) => id === "keep")!.bullets!;

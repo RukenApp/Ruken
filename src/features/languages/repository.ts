@@ -6,6 +6,7 @@ import { inAsked } from "../../lib/words/asked.ts";
 import { pickLanguagesWords } from "../../lib/words/gamelanguages/index.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { GameError, gamesRepository, hasPlayable, type MakerGame } from "../games/games.ts";
+import { settle, type AiHold } from "../record/record.ts";
 import type { DraftLine, GameText, Pair } from "./lines.ts";
 
 const w = inAsked(language => pickMakerWords(language).questions),
@@ -205,10 +206,23 @@ export const fillLanguage = (
   gameId: string,
   id: string,
   askedAt: Date,
+  answeredAt: Date,
+  paid: { hold: AiHold; costMicros: number } | null,
   work: (lines: DraftLine[]) => { lines: Lines; failed: boolean },
 ) =>
   prisma().$transaction(async tx => {
     await tx.$queryRaw`SELECT id FROM "Game" WHERE id = ${gameId} FOR UPDATE`;
+    // Counted whatever became of the draft: the call was made. None of the words are kept with it.
+    if (paid)
+      await settle(tx, paid.hold, {
+        at: answeredAt,
+        port: "writer",
+        adapter: "vendor",
+        purpose: "languages",
+        subjectKind: "game",
+        subjectId: gameId,
+        costMicros: paid.costMicros,
+      });
     const draft = await tx.languageDraft.findFirst({
       where: { id, gameId, askedAiAt: askedAt, state: { not: "waiting" } },
       select: { lines: true },

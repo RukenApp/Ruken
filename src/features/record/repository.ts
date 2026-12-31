@@ -478,7 +478,7 @@ export async function setAiLimit(
 export const lockAiLimit = (tx: Tx) =>
   tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended('staff:ai-limit', 0))`;
 
-export const STOPS: readonly Stopped[] = ["words", "pictures", "staff", "help", "rest_money", "rest_key"];
+export const STOPS: readonly Stopped[] = ["words", "pictures", "staff", "help", "languages", "rest_money", "rest_key"];
 /** The switch each turns off by itself, and why. They aren't in Set up: only `startAgain` turns one on again. */
 const switchOf = (what: Stopped): { name: string; why?: string } =>
   what === "rest_money"

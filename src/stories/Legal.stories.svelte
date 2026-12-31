@@ -25,6 +25,7 @@
           deeper: false,
           notices: false,
           playerEmails: false,
+          translates: false,
         }}
       />
     </PublicFrame>
@@ -44,6 +45,7 @@
           deeper: true,
           notices: true,
           playerEmails: true,
+          translates: true,
         }}
       />
     </PublicFrame>

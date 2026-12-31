@@ -20,7 +20,7 @@ import { createFakeDecisions, createOffDecisions, type Decisions } from "./ai-de
 import { createFakeWriter, createOffWriter, type Writer } from "./ai-writer.ts";
 import { createFakePictureChecker, createOffPictureChecker, type PictureChecker } from "./picture-check.ts";
 import { createFakeLinkChecker, createLocalLinkChecker, type LinkChecker } from "./link-check.ts";
-import { createClaudeHelper } from "./claude.ts";
+import { createClaudeHelper, createClaudeTranslator } from "./claude.ts";
 import { createFakeHelper, createOffHelper, type Helper } from "./helper.ts";
 import { createFakeLooker, createOffLooker, type Looker } from "./looker.ts";
 import { createFakeTranslator, createOffTranslator, type Translator } from "./translator.ts";
@@ -270,7 +270,7 @@ function livePorts(env: Env, site: string) {
     links: createLocalLinkChecker(),
     looker: OPENAI_API_KEY ? createOpenAiLooker({ key: OPENAI_API_KEY }) : createOffLooker(),
     helper: ANTHROPIC_API_KEY ? createClaudeHelper({ key: ANTHROPIC_API_KEY }) : createOffHelper(),
-    translator: createOffTranslator(),
+    translator: ANTHROPIC_API_KEY ? createClaudeTranslator({ key: ANTHROPIC_API_KEY }) : createOffTranslator(),
   } satisfies Partial<AppRoot>;
 }
 

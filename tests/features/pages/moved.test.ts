@@ -103,7 +103,9 @@ it("says what is kept of how someone is paid only where someone can be", async (
   expect(off.join(" ")).not.toMatch(/Coinflow|wallet|tax form/);
   const { load } = await import("../../../src/routes/(public)/privacy/+page.server.ts");
   const asked = (production: boolean) =>
-    load({ locals: { root: { auth: { production } } } } as unknown as Parameters<typeof load>[0]);
+    load({ locals: { root: { auth: { production }, translator: { name: "off" } } } } as unknown as Parameters<
+      typeof load
+    >[0]);
   expect([asked(true), asked(false)]).toMatchObject([{ pays: false }, { pays: true }]);
 }, 30_000);
 

@@ -14,4 +14,6 @@ export const load: PageServerLoad = ({ locals }) => ({
   deeper: deeperOpen(locals.root),
   notices: noticesOpen(locals.root),
   playerEmails: playerEmailsOpen(locals.root),
+  // Only a vendor is sent anything.
+  translates: locals.root.translator.name === "vendor",
 });

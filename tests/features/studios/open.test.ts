@@ -14,8 +14,9 @@ import { pickLegalWords } from "../../../src/lib/words/legal/index.ts";
 import { load } from "../../../src/routes/(public)/privacy/+page.server.ts";
 import { TestClock } from "../../support/test-clock.ts";
 
-const production = { auth: { production: true } },
-  preview = { auth: { production: false } };
+const translator = { name: "off" },
+  production = { auth: { production: true }, translator },
+  preview = { auth: { production: false }, translator };
 const keep = (team: boolean, editors = false, history = false) =>
   privacyParts(pickLegalWords("en"), { team, editors, history }).find(({ id }) => id === "keep")!.bullets!;
 /** As the owner approved it on 2026-12-28, the same way. A move keeps this in the staff record, so it may not go without it. */
