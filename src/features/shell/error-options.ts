@@ -28,8 +28,9 @@ export function withPlainAddresses<Sent extends Report>(report: Sent): Sent {
  * Sentry's options, the same on the Worker and in the browser. Sentry 11 decides what personal data goes with a report
  * by `dataCollection`, not `sendDefaultPii` (its defaults send the person, cookies and headers): so no person (which
  * also stops Sentry working out the IP address itself), no cookies, no headers (they carry the address) and no bodies.
- * It also notes every address the code asked before the error, and one of Twilio's holds the phone number, so those are left out.
- * So is what the code wrote to the console, since some of those lines name whose payment or post it was. It counts each visit too, which nobody was asked about.
+ * It also notes every address the code asked before the error, and one of Twilio's holds the phone number, so those are left out. So
+ * is what the code wrote to the console, since some of those lines name whose payment or post it was.
+ * It counts each visit too, which nobody was asked about.
  */
 export function sentryOptions(reports: ErrorReports) {
   return {
