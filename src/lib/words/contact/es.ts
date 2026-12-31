@@ -7,6 +7,7 @@ export const words = {
     "Escribe a Ruken, con cuenta o sin ella: una imagen íntima, una copia, tus datos, seguridad o cualquier otra cosa.",
   headline: "Contacta con Ruken",
   intro: "Elige de qué se trata. No necesitas una cuenta, y una persona de Ruken lee cada mensaje.",
+  email: "O envíanos un email:",
   danger: "Si alguien está en peligro ahora mismo, llama primero al número de emergencias de tu país.",
   member: { title: "¿Tienes una cuenta?", line: "La respuesta llega a tu bandeja.", button: "Pregunta a Ruken" },
   kinds: {

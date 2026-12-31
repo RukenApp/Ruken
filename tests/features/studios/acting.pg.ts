@@ -436,6 +436,18 @@ it("lets an Owner's key answer what someone who can edit changed, and never that
     expect((await call("eli", C, answerChange, body))[0]).toBe(403);
   await call("eli", "/api/v1/games/reed-run/send", send, {}, { game: "reed-run" });
   expect((await db.game.findUniqueOrThrow({ where: { id: game.id } })).pendingSince).toBeNull();
+  // Before the first time, an Owner is asked whose game it is, with the question for the command line to ask.
+  const { heldAnswers } = await db.game.findUniqueOrThrow({ where: { id: game.id } });
+  await db.game.update({
+    where: { id: game.id },
+    data: { state: "draft", heldAnswers: Prisma.DbNull, mineAt: null },
+  });
+  expect(await call("ada", C, answerChange, { do: "ok", game: "reed-run", seen: at.toISOString() })).toMatchObject([
+    400,
+    { problem: expect.stringContaining("say you made this game"), mine: { ask: expect.stringContaining("?") } },
+  ]);
+  expect((await db.game.findUniqueOrThrow({ where: { id: game.id } })).mineAt).toBeNull();
+  await db.game.update({ where: { id: game.id }, data: { state: "live", heldAnswers: heldAnswers! } });
   // A yes is to what was read, and to nothing newer.
   expect((await call("ada", C, answerChange, { do: "ok", game: "reed-run", seen: new Date(0).toISOString() }))[0]).toBe(
     409,

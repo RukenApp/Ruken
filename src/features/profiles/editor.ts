@@ -3,7 +3,7 @@ import { cleanPicture } from "../../lib/files/picture.ts";
 import type { FileStore } from "../../lib/files/store.ts";
 import { askCheck } from "../../lib/server/picture-check.ts";
 import { pickProfileWords } from "../../lib/words/profiles/index.ts";
-import { validHandle, suggestHandles } from "../accounts/accounts.ts";
+import { posesAsRuken, suggestHandles, validHandle } from "../accounts/accounts.ts";
 import { bannerKeyFor, bannerUrl } from "./banner.ts";
 import { sectionOrder, sectionsHere, validSections } from "./sections.ts";
 import { isOff, type Hidden } from "../../lib/hidden.ts";
@@ -113,6 +113,7 @@ export function pageEditor(
     async name(raw: string): Promise<Result> {
       const name = raw.replace(/[\u200B-\u200D\u2060\uFEFF]/g, "").trim();
       if (!name || name.includes("\0") || [...name].length > 40) return { problem: words.name };
+      if (name !== (await rows.nameNow()) && posesAsRuken(name)) return { problem: words.ourname };
       await write({ name });
       return null;
     },

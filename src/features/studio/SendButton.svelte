@@ -6,26 +6,33 @@
   import { getWords } from "../../lib/ui/words.ts";
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
   import { post } from "./answers.ts";
+  import MineBox from "./MineBox.svelte";
   let {
     slug,
     seen,
     label,
     status = $bindable("rest"),
     disabled = false,
+    asksMine = false,
   }: {
     slug: string;
     /** The version this page shows. */ seen?: string | null;
     label: string;
     status?: string;
     disabled?: boolean;
+    /** They haven't said yet that the game is theirs. */ asksMine?: boolean;
   } = $props();
   const { studio: w } = pickMakerWords(getWords().locale);
-  let problem = $state("");
+  let problem = $state(""),
+    mine = $state(false),
+    missed = $state(false);
   async function send() {
+    missed = asksMine && !mine;
+    if (missed) return;
     status = "sending";
     problem = "";
     try {
-      await post("/api/make/" + slug + "/send", { seen }, w.mediaFailed);
+      await post("/api/make/" + slug + "/send", { seen, ...(asksMine && { mine }) }, w.mediaFailed);
       status = "waiting";
       location.assign("/make/" + slug);
     } catch (e) {
@@ -37,6 +44,7 @@
   }
 </script>
 
+{#if asksMine && !disabled}<MineBox bind:mine {missed} />{/if}
 {#if problem}<FieldError text={problem} />{/if}
 <Button
   wide

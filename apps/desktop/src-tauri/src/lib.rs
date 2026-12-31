@@ -1,5 +1,4 @@
-//! Ruken's computer app: ruken.io in a window of its own, with what a browser tab can't do (docs/superpowers/specs/
-//! 2026-12-25-slice-11-texts-help-apps-design.md, 12b). Every screen is the website's, but for No connection.
+//! Ruken's computer app: ruken.io in a window of its own, with what a browser tab can't do. Every screen is the website's, but for No connection.
 mod bar;
 mod outside;
 mod site;

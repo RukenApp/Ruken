@@ -122,4 +122,27 @@ export const words = {
     computer: { line: "컴퓨터에서 본 피드", alt: "Floor Fifty가 나오는 컴퓨터의 피드 화면" },
     phone: { line: "휴대폰에서 본 피드", alt: "Floor Fifty가 나오는 휴대폰의 피드 화면" },
   },
+  licenses: {
+    title: "라이선스 - Ruken",
+    description: "Ruken을 만드는 데 쓴 다른 사람들의 코드, 글꼴, 아이콘과 그 라이선스예요.",
+    headline: "다른 사람들의 작업으로 만들었어요",
+    intro:
+      "Ruken은 다른 사람들이 공유한 코드, 글꼴, 아이콘으로 만들었어요. 모두 고마워요. 이름과 라이선스는 여기에 있어요.",
+    site: { title: "웹사이트", text: "Ruken을 열 때 브라우저가 내려받는 것들이에요.", way: "웹사이트 목록 읽기" },
+    computer: {
+      title: "컴퓨터 앱",
+      text: "Windows, Mac, Linux용 Ruken에 들어 있는 것들이에요.",
+      way: "컴퓨터 앱 목록 읽기",
+    },
+    phone: { title: "Android 앱", text: "Android 휴대폰용 Ruken에 들어 있는 것들이에요.", way: "Android 앱 목록 읽기" },
+    code: {
+      title: "Ruken의 코드",
+      text: "대부분 GitHub에 있고 누구나 읽을 수 있어요. 무엇을 해도 되는지는 그곳의 라이선스에 나와 있어요.",
+      way: "GitHub에서 코드 보기",
+    },
+    names: {
+      title: "이름과 로고",
+      text: "Ruken에 나오는 다른 회사의 이름과 로고는 그 회사의 것이에요. 여기에 있다고 해서 우리와 함께 일한다는 뜻은 아니에요.",
+    },
+  },
 } satisfies CompanyWordsShape;

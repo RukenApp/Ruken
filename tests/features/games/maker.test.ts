@@ -263,8 +263,8 @@ it("test plays the waiting copy first, and never a removed game", () => {
   for (const state of ["taken_down", "taken_off", "thrown_away"]) expect(testPlayPullId({ ...game, state })).toBeNull();
 });
 
-it("records only version 4 and does not accept version 3", async () => {
-  const versions = new Set(["3"]);
+it("records only version 5 and does not accept version 4", async () => {
+  const versions = new Set(["4"]);
   const store = {
     agreed: async (_: string, version: string) => versions.has(version),
     record: async (_: string, version: string) => {
@@ -274,5 +274,5 @@ it("records only version 4 and does not accept version 3", async () => {
   expect(await hasAgreed(store, "me")).toBe(false);
   await recordAgreement(store, clock, "me");
   expect(await hasAgreed(store, "me")).toBe(true);
-  expect([...versions]).toEqual(["3", "4"]);
+  expect([...versions]).toEqual(["4", "5"]);
 });

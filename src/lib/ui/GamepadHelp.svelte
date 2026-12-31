@@ -178,7 +178,7 @@
     color: var(--chalk);
     font: var(--weight-strong) var(--text-sm) / var(--line-tight) var(--font-text);
   }
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     .label {
       font-size: var(--text-xs);
     }
@@ -186,7 +186,7 @@
   /* Sideways the drawing stands beside Done at the mockup's size (feed-a-reels.html #padhelp: 400 px, labels .8rem),
      and no taller than the card leaves under its top row (Card's sideways margin, padding, top row and gap), so the
      whole pad shows without scrolling. */
-  @media (max-height: 31.25rem) and (orientation: landscape) {
+  @media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
     .fig {
       max-width: min(
         var(--help-width-sideways),

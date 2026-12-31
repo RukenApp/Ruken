@@ -312,7 +312,7 @@
     grid-area: 1 / 3 / span 3;
     color: var(--sage);
   }
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     .studio a.game {
       grid-template-columns: 5.75rem minmax(0, 1fr) auto;
       column-gap: var(--space-3);

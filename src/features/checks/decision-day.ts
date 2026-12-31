@@ -1,3 +1,4 @@
+import { offNow } from "../../lib/hidden.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import type { DayStore, HeldReview, ReviewSnapshot } from "./ports.ts";
 import { dayWords, type DecisionDayMoment } from "./seats.ts";
@@ -21,7 +22,8 @@ export async function sendDay(store: DayStore, moment: DecisionDayMoment) {
     back = 0;
   for (const review of await store.due(day)) {
     const game = await store.lock(review.gameId);
-    if (!game || lapsed(review, game)) {
+    // A yes to an 18+ game from before those were held back lets nothing in. The game waits on.
+    if (!game || lapsed(review, game) || (review.decision === "accepted" && game.adults && offNow("adults"))) {
       await store.recordOutcome(review.id, "lapsed");
       continue;
     }

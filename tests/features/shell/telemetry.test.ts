@@ -121,8 +121,8 @@ it("sends one view per game and each Play tap only with Shows what people like e
   events.followed();
   await Promise.resolve();
   expect(send.mock.calls).toEqual([
-    ["clip viewed", { id: "orbit" }],
-    ["clip viewed", { id: "tide" }],
+    ["clip viewed", { id: "clip" }],
+    ["clip viewed", { id: "clip" }],
     ["Play tapped", { id: "orbit" }],
     ["Play tapped", { id: "orbit" }],
     ["followed", { id: "maker" }],

@@ -13,6 +13,7 @@ it("classifies every page and endpoint, including server-only routes", () => {
       .filter(path => /(^|\/)\+(page|server)\./.test(path))
       .map(path => ("/" + dirname(path)).replace(/\/(?:\.$|\([^/]+\))/g, "") || "/"),
   );
+  expect(machineRoute("/[x+2e]well-known/change-password")).toBe(true);
   expect(consentRoute("/unknown")).toBeUndefined();
   expect(consentRoute("/play/[slug]")).toBe("defer");
   expect(consentRoute("/api/games/[slug]/report")).toBe("machine");
@@ -71,11 +72,11 @@ it("classifies every page and endpoint, including server-only routes", () => {
   }
   expect(routes.has("/feed")).toBe(true);
   for (const id of routes) {
-    const expected = /^\/(privacy$|cookies$|parent\/|play\/|try\/)/.test(id)
+    const expected = /^\/(privacy$|cookies$|parent\/|play\/|try\/|stop-emails\/)/.test(id)
       ? "defer"
       : id === "/studio/creator/streams/back/[place=place]" ||
           id === "/studio/creator/streams/fake/[page]" ||
-          /^\/(api\/|apps\/get\/|locked\/details$|i\/|p\/|out\/|jobs\/|webhooks\/|health|make\/github(?:\/callback)?$|studio\/money\/pay\/(?:done|test-form)$|media\/|errors-check$|robots\.txt$|sitemap\.xml$|\.well-known\/)/.test(
+          /^\/(api\/|apps\/get\/|locked\/details$|i\/|p\/|out\/|jobs\/|webhooks\/|health|make\/github(?:\/callback)?$|studio\/money\/pay\/(?:done|test-form)$|media\/|errors-check$|robots\.txt$|sitemap\.xml$|\.well-known\/|\[x\+2e\]well-known\/)/.test(
             id,
           )
         ? "machine"
@@ -226,6 +227,7 @@ it.each([
   "/staff/money/payments/[payment=id]",
   "/staff/money-held",
   "/staff/money-held/plays",
+  "/staff/numbers",
   "/staff/owner",
   "/staff/people",
   "/staff/people/[id=id]",

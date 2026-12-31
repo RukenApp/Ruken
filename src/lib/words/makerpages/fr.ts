@@ -105,7 +105,8 @@ export const words = {
     join: { title: "Rejoins Ruken", detail: "Avec ton e-mail. C'est gratuit." },
     add: {
       title: "Ajoute ton jeu",
-      detail: "Ouvre le Studio, connecte GitHub et choisis les fichiers de ton jeu. Ajoute des clips du jeu en action.",
+      detail:
+        "Ouvre le Studio et ajoute les fichiers de ton jeu : un .zip de ton ordinateur, ou ton projet sur GitHub. Ajoute des clips du jeu en action.",
     },
     try: {
       title: "Essaie-le, puis envoie-le",

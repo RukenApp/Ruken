@@ -5,22 +5,17 @@
   import { match, resolve } from "$app/paths";
   import { page } from "$app/state";
   import { FeedScreen, shareVia } from "../../../features/feed/feed.browser.ts";
-  import { PlaytestNotes } from "../../../features/playtest/playtest.browser.ts";
   import { GamePageScreen, loadThemeEditor } from "../../../features/games/games.browser.ts";
   import { followGame, followMaker, mark, wishlist } from "../../../features/actions/actions.browser.ts";
   import SignInAskCard from "../../../lib/ui/SignInAskCard.svelte";
   import Card from "../../../lib/ui/Card.svelte";
   import Button from "../../../lib/ui/Button.svelte";
   import { getWords } from "../../../lib/ui/words.ts";
-  import { hides } from "../../../lib/ui/hides.ts";
   import { pickActionWords } from "../../../lib/words/actions/index.ts";
   import { pickGamePageWords } from "../../../lib/words/gamepage/index.ts";
   import PageHead from "../../../features/pages/PageHead.svelte";
   import PageFeedback from "../../PageFeedback.svelte";
   import { pageCommands } from "../../page-actions.svelte.ts";
-  import ReviewsSlot from "./ReviewsSlot.svelte";
-  import StoreSlot from "./StoreSlot.svelte";
-  import TalksSlot from "./TalksSlot.svelte";
   import type { PageProps } from "./$types";
   import type { Go } from "./go.ts";
   let { data }: PageProps = $props();
@@ -250,9 +245,9 @@
     alt={age === "age_18" ? undefined : `${name}, ${maker}`}
   />
 {/if}
-{#snippet store()}<StoreSlot go={visit} />{/snippet}
-{#snippet reviews()}<ReviewsSlot go={visit} />{/snippet}
-{#snippet talks()}<TalksSlot go={visit} />{/snippet}
+{#snippet store()}<data.parts.store go={visit} />{/snippet}
+{#snippet reviews()}<data.parts.reviews go={visit} />{/snippet}
+{#snippet talks()}<data.parts.talks go={visit} />{/snippet}
 {#if data.editor && data.game.state === "ready"}
   {#key data.game.slug}
     {#await loadThemeEditor() then ThemeEditor}
@@ -274,9 +269,9 @@
     {#key data.game.state === "ready" ? data.game.slug : data.game.state}
       <GamePageScreen
         game={data.game}
-        store={data.storeTile ? store : undefined}
-        reviews={hides("reviews") ? undefined : reviews}
-        talks={hides("talks") ? undefined : talks}
+        store={data.parts.store ? store : undefined}
+        reviews={data.parts.reviews ? reviews : undefined}
+        talks={data.parts.talks ? talks : undefined}
         {by}
         result={data.result}
         ondismiss={dismissResult}
@@ -373,8 +368,8 @@
           {/if}
         {/snippet}
         {#snippet notes(onplay)}
-          {#if look && data.game.state === "ready"}
-            <PlaytestNotes bind:look game={data.game} soon={data.soon} {tried} onseen={readTry} {onplay} {visit} />
+          {#if look && data.parts.notes && data.game.state === "ready"}
+            <data.parts.notes bind:look game={data.game} soon={data.soon} {tried} onseen={readTry} {onplay} {visit} />
           {/if}
         {/snippet}
       </GamePageScreen>

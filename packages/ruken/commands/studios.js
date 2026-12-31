@@ -1,5 +1,6 @@
-import { askOrTell } from "../lib/ask.js";
+import { askOrTell, askWhose } from "../lib/ask.js";
 import { Told } from "../lib/told.js";
+import { general } from "../words/general.js";
 import { studios as words } from "../words/studios.js";
 
 /** @typedef {import("../lib/types.js").Ctx} Ctx */
@@ -82,8 +83,11 @@ async function changes(args, ctx) {
   ctx.out(answer.title);
   for (const line of answer.lines) ctx.out(words.line(line));
   if (first !== "ok") return ctx.out(words.answerWith(game));
-  const { said } = await askOrTell(ctx, "POST", path + "/changes", { json: { do: "ok", game, seen: answer.seen } });
-  ctx.out(said);
+  const json = { do: "ok", game, seen: answer.seen };
+  const { status, body } = await askWhose(ctx, path + "/changes", json, "changes ok " + game);
+  if (status < 200 || status >= 300)
+    throw new Told(typeof body?.problem === "string" ? body.problem : general.strangeAnswer);
+  ctx.out(body.said);
 }
 
 export const studios = [

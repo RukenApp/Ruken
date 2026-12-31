@@ -45,7 +45,10 @@ const watchRequest = sentryHandle();
 /** What a suspended person can still open: why they are out, Help, writing to Ruken, the legal pages and the way out. So can someone too
  *  young. A route's id starts with its group, such as (public), which the address leaves out. */
 const HELD_PAGES =
-  /^(?:\/\([^/]+\))?\/(?:held|locked(?:\/details)?|sign-out|terms|privacy|cookies|copyright|accessibility|contact(?:\/.*)?|help(?:\/.*)?|legal\/.*)$/;
+  /^(?:\/\([^/]+\))?\/(?:held|locked(?:\/details)?|sign-out|terms|privacy|cookies|copyright|accessibility|licenses|stop-emails\/[^/]+|contact(?:\/.*)?|help(?:\/.*)?|legal\/.*)$/;
+
+/** Where Ruken opens: the pages that first ask someone to agree to the Terms. Settings, signing out, help and the Terms themselves never do. */
+const OPENS = /^\/(?:feed|g|search|inbox|me|make(?!\/github)|\[handle=at\])(?:\/|$)/;
 
 const SIGN_INS = /^\/(?:sign-in|sign-up|forgot-password)$/;
 
@@ -69,6 +72,7 @@ const identify: Handle = async ({ event, resolve }) => {
   locals.held = null;
   locals.waiting = null;
   locals.needsEmail = false;
+  locals.needsTerms = false;
   locals.young = null;
   locals.choiceOf = null;
   const cookie = cookies.get(cookiePolicy(locals.root.auth.baseURL).sessionCookieName);
@@ -171,12 +175,14 @@ async function whoAsks(event: RequestEvent): Promise<string[]> {
   else if (locals.root.adultsOnly && identity.ageBand !== "adult")
     locals.young = { userId: identity.userId, sessionId: identity.sessionId };
   else {
-    const { membership, waiting, hasEmail, ...viewer } = identity;
+    const { membership, waiting, hasEmail, agreed, ...viewer } = identity;
     const person = { ...viewer, isMember: playsAll(locals.root, membership) };
     if (waiting && locals.root.inviteOnly) locals.waiting = person;
     else {
       locals.viewer = person;
       locals.needsEmail = !hasEmail && isOff(locals.root, "phone");
+      // Asked where Ruken is as people have it. The accounts of a preview or a test were never made by the sign-up form.
+      locals.needsTerms = !agreed && locals.root.hides.size > 0;
       // One that fails is tried again with their next page.
       if (waiting)
         await accountsOf(locals.root)
@@ -191,11 +197,16 @@ async function whoAsks(event: RequestEvent): Promise<string[]> {
 
 /**
  * The one page that someone held, too young or waiting is sent to, or null. Someone who joined with a phone number is asked for an email
- * when they open Ruken, while no code can reach that number. They can go on without one.
+ * when they open Ruken, while no code can reach that number. They can go on without one. Before that, whoever hasn't agreed to the Terms is
+ * asked to.
  */
 function sentTo({ isDataRequest, locals, route, url }: RequestEvent) {
   if (locals.held && !HELD_PAGES.test(route.id ?? "")) return "/held";
   if (locals.young && !HELD_PAGES.test(route.id ?? "")) return "/locked";
+  if (locals.needsTerms && !isDataRequest && OPENS.test(route.id ?? "")) {
+    const next = url.pathname + url.search;
+    return "/agree" + (next === "/feed" ? "" : "?next=" + encodeURIComponent(next));
+  }
   if (locals.needsEmail && route.id === "/feed" && !url.search && !isDataRequest) return "/settings/email";
   // Signing in or up again would only bring someone who waits back here. A step says they are still filling in their account.
   return locals.waiting && SIGN_INS.test(route.id ?? "") && !url.searchParams.has("step") ? "/waiting" : null;
@@ -374,6 +385,7 @@ const serve: Handle = async ({ event, resolve }) => {
       get language() {
         return english ? "en" : root.language;
       },
+      hides: root.hides,
     },
     () => {
       // Don't instrument a provider call, its arguments or the return, even when a provider throws.

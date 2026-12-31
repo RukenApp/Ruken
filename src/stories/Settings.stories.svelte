@@ -22,7 +22,7 @@
   const FriendsSee = await friendsSeeScreen();
   const TextsWeSend = await textsScreen();
   const PlayerEmails = await emailsScreen();
-  const emails = { on: { playtest: true, wishlist: true }, email: "da•••@example.com" };
+  const emails = { on: { playtest: true, wishlist: true, follow: true }, email: "da•••@example.com" };
   const texts = pickTextWords(),
     allTexts = { playtest: true, answer: true, extra: true, wishlist: true },
     noTexts = { playtest: false, answer: false, extra: false, wishlist: false };
@@ -442,7 +442,7 @@
 <Story asChild name="smail failed">
   <AppShell>
     <PlayerEmails
-      choices={{ ...emails, on: { playtest: true, wishlist: false } }}
+      choices={{ ...emails, on: { playtest: true, wishlist: false, follow: true } }}
       initial="failed"
       onback={visit}
       onclose={visit}

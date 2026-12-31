@@ -25,7 +25,8 @@
 <style>
   :global(.rk-plans) {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    /* One below another where a plan's name would not fit on a line, as with larger text. */
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
     gap: var(--space-2);
   }
   :global(.rk-plan) {

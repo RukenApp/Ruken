@@ -1,6 +1,5 @@
 Terms
 Changed on December 31, 2026
-This is a draft. A lawyer has not checked it yet. It says how Ruken works today, and it will change before Ruken's public launch.
 The short version
 One account per person. Sign in with your email and a password. Keep your code to yourself: Ruken never asks for it.
 Games run in your browser. Your saves stay with your account. A game can be taken down; if it is, your saves are kept.
@@ -14,20 +13,21 @@ Ruken is a place to find and play games in your browser.
 Watching is free. Anyone can watch the feed without an account.
 You need an account to play. It's free until Ruken launches.
 Makers put their games on Ruken. Each maker has a page with their games and links.
+These rules cover ruken.io and the command line tool. The code other people wrote for them has its own licenses, on the Licenses page.
+Licenses
 Who can join
 You must be 18 or older to make an account, wherever you live.
 Sign-up is open in the United States, Canada, Australia, New Zealand and Japan.
 One person, one account. Use an email that's yours.
 If you're under 18 and already have an account, it's locked until you turn 18. You can still sign in to download your details or delete your account.
-Before your first 18+ game, Didit checks your age.
 Your account
 Keep your password to yourself. What happens on your account is up to you.
-You can change your password, or delete your account, at any time from You.
+You can change your password, or delete your account, at any time in Settings.
 What it costs
 Ruken is free until it launches. You don't give a card or payment method to join.
 Games on Ruken
 Makers make the games, not Ruken. A person at Ruken checks each game before it goes on Ruken.
-Games made for adults are shown only to adults.
+Games made for adults (18+) aren't on Ruken for now.
 A game plays apart from Ruken. It never gets your sign-in or your account.
 A maker can take their game off Ruken at any time, so a game you like may go away.
 What no game may have
@@ -39,14 +39,27 @@ Play fair
 Don't try to break into Ruken, or into anyone's account.
 Don't use Ruken to break the law or to hurt anyone.
 Don't put anything on Ruken that you don't have the right to share.
+Don't use Ruken if US sanctions law says we can't serve you.
 What you post
-What you post on Ruken is yours. Ruken may take down anything that breaks these terms.
+What you post on Ruken is yours. You let us keep it, copy it and show it to run Ruken, for free, until it's deleted. Only post what you made or may share. We may take down anything that breaks these terms.
+Copied work
+If something here copies your work, send us a notice from the Copied work page. We take it down quickly. We close the accounts of people who keep putting up what isn't theirs.
+Copied work
+If we pause or close your account
+We can pause or close an account that breaks these rules. We tell you why, unless the law or someone's safety stops us. You can ask us to look again. You can delete your account at any time.
 If you make games
 Before you send your first game, you agree to the maker agreement. It says what you let Ruken do with your game and how makers are paid. Where this page and the agreement differ, the agreement wins.
-Waiting for a lawyer
-These parts aren't written yet: refunds, what Ruken answers for if something goes wrong, which law applies, and how a disagreement is settled. They'll be here before Ruken's public launch.
-Changes
-When Ruken changes how it works, this page changes too, and so does the date at the top.
-How the feed works
 Read the maker agreement
+If something goes wrong
+We work hard to keep Ruken running, but we offer it “as is”. We can't promise it will always work, or that every game will work on your device.
+If we owe you money for a problem, the most we owe is what you paid us in the 12 months before it, or $100 if that's more. We don't owe for things nobody could have expected.
+None of this limits what we owe for harm we caused on purpose or by being very careless, or any right your law says can't be taken away. In Australia and New Zealand, you keep your consumer guarantees.
+If we disagree
+Write to us first. We both give it 30 days to put it right before going to court.
+The law of Illinois, in the US, applies, and its courts decide. You can use a small claims court where you live. If you're a consumer outside the US, you keep the rights your own law gives you, and you can go to court there.
+Contact
+hello@ruken.io
+Changes
+When a change matters to you, we email you at least 30 days before it starts, and ask you to agree the next time you open Ruken. If you don't agree, you can delete your account. We change the date at the top for every change.
+How the feed works
 Read what we keep about you

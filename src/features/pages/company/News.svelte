@@ -89,7 +89,7 @@
       column-gap: 1.25rem;
     }
   }
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     a {
       grid-template-columns: minmax(0, 1fr);
     }

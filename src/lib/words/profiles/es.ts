@@ -34,6 +34,7 @@ export const words = {
     photoBad: "Ese archivo no parece una imagen. Guárdalo como JPEG o PNG e inténtalo de nuevo.",
     taken: "Esa ya está en uso. Elige otra.",
     address: "Usa de 3 a 30 letras, números, puntos o guiones.",
+    ourname: "Ese nombre parece de Ruken. Elige otro.",
     name: "Usa de 1 a 40 caracteres.",
     line: "Usa hasta 100 caracteres.",
     theme: "Elige uno de los colores que aparecen.",
@@ -180,6 +181,9 @@ export const words = {
     withdraw: "Retirar mi denuncia",
     change: "Cambiar denuncia",
     reasons: {
+      child_harm: "Daño a un menor",
+      private_picture: "Una imagen privada compartida sin permiso",
+      danger: "Alguien podría salir herido",
       sexual: "No es apta para niños",
       hateful: "Es cruel o incita al odio",
       copied: "Se hace pasar por otra persona",

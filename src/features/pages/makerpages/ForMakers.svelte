@@ -100,7 +100,7 @@
     border: var(--thin-line) solid var(--site-line);
     border-radius: var(--radius-small);
   }
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     ul {
       gap: var(--space-1) 1.25rem;
       font-size: 1.4375rem;

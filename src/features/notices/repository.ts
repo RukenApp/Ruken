@@ -9,6 +9,7 @@ import { visibleAges } from "../games/games.ts";
 import { apartSql } from "../people/people.ts";
 import { untilSql } from "../playtest/playtest.ts";
 import { NOTICE_KINDS, quietKinds, SOON, type NoticeChoices, type NoticeKind } from "./kinds.ts";
+import type { Stop } from "./stop.ts";
 import { PLAYER_KINDS, type PlayerChoices, type PlayerKind } from "./player-kinds.ts";
 
 const { sql } = Prisma;
@@ -236,13 +237,21 @@ export async function unclaimNews({ userId, soon, daily, until, was }: Due) {
 // The same for players: the playtests they get into and the games on their wishlist.
 
 /** What someone picked, or null for someone with no address we may write to. */
-export async function playerNoticesOf(userId: string): Promise<PlayerChoices | null> {
+export async function playerNoticesOf(
+  userId: string,
+  { follows, early }: { follows: boolean; early: boolean },
+): Promise<PlayerChoices | null> {
   const user = await prisma().user.findUnique({
     where: { id: userId },
-    select: { email: true, emailVerified: true, playerNotices: { select: { playtest: true, wishlist: true } } },
+    select: {
+      email: true,
+      emailVerified: true,
+      playerNotices: { select: { playtest: true, wishlist: true, follow: true } },
+    },
   });
-  if (!user?.emailVerified) return null;
-  return { on: user.playerNotices ?? { playtest: true, wishlist: true }, email: maskedEmail(user.email) };
+  if (!user?.emailVerified || !(follows || early)) return null;
+  const { follow, ...soon } = user.playerNotices ?? { playtest: true, wishlist: true, follow: true };
+  return { on: { ...(early && soon), ...(follows && { follow }) }, email: maskedEmail(user.email) };
 }
 
 export async function pickPlayerNotice(
@@ -294,12 +303,18 @@ export interface PlayerDue {
 }
 
 /**
- * Everyone who got into a playtest, or whose wishlist game came out, since they were last told, whoever waited longest first. Each is about
- * a game they may see and still can play, and is from nobody they blocked or muted.
+ * Everyone who got into a playtest, or whose wishlist game came out, or who follows a maker with a new game, since they were last told,
+ * whoever waited longest first. A game on their wishlist by a maker they follow is told once. `follows` is null while that kind is shut, and
+ * its `since` is the first day it tells of. Each is about a game they may see and still can play, and is from nobody they blocked or muted.
  */
 export async function duePlayerNews(
   since: Date | null,
-  { opensAt, clock = systemClock }: { opensAt: Date | null; clock?: Clock },
+  {
+    opensAt,
+    early = true,
+    follows,
+    clock = systemClock,
+  }: { opensAt: Date | null; early?: boolean; follows: { since: Date | null } | null; clock?: Clock },
 ): Promise<PlayerDue[]> {
   const now = new Date(clock.epochMs()),
     { oldest, until } = tellable(since, clock);
@@ -313,23 +328,29 @@ export async function duePlayerNews(
   const rows = await prisma().$queryRaw<Row[]>(sql`
     WITH happened(person, kind, game, at) AS (
       SELECT p."userId", 'playtest', p."gameId", p."decidedAt" FROM "Playtester" p JOIN "Game" g ON g.id = p."gameId"
-      WHERE p.state = 'in' AND p.via IN ('ask', 'invite') AND ${untilSql(now, opensAt)}
+      WHERE ${early} AND p.state = 'in' AND p.via IN ('ask', 'invite') AND ${untilSql(now, opensAt)}
       UNION ALL
-      SELECT l."userId", 'wishlist', g.id, g."releasedAt" FROM "Wishlist" l JOIN "Game" g ON g.id = l."gameId" WHERE g."releasedAt" > l."addedAt"
+      SELECT l."userId", 'wishlist', g.id, g."releasedAt" FROM "Wishlist" l JOIN "Game" g ON g.id = l."gameId" WHERE ${early} AND g."releasedAt" > l."addedAt"
         AND NOT EXISTS (SELECT 1 FROM "GameOut" o WHERE o."gameId" = g.id AND o.at > l."addedAt" AND o.at < g."releasedAt")
+      UNION ALL
+      SELECT f."followerId", 'follow', g.id, g."releasedAt" FROM "MakerFollow" f JOIN "Game" g ON g."makerUserId" = f."makerId"
+      WHERE ${!!follows} AND g."releasedAt" > f."followedAt" AND g."releasedAt" > ${follows?.since ?? new Date(0)}
+        AND NOT EXISTS (SELECT 1 FROM "GameOut" o WHERE o."gameId" = g.id AND o.at < g."releasedAt")
     )
     SELECT u.id AS "userId", u.email, u.language, n."toldAt", n."changedAt", h.kind, g.name AS game, g.slug
     FROM happened h JOIN "User" u ON u.id = h.person LEFT JOIN "PlayerNotices" n ON n."userId" = u.id
     JOIN "Game" g ON g.id = h.game JOIN "User" m ON m.id = g."makerUserId"
     WHERE h.at > ${oldest} AND h.at <= ${until} AND h.at > coalesce(n."toldAt", 'epoch') AND ${reachable(now)}
-      AND CASE h.kind WHEN 'playtest' THEN coalesce(n.playtest, true) ELSE coalesce(n.wishlist, true) END
+      AND CASE h.kind WHEN 'playtest' THEN coalesce(n.playtest, true) WHEN 'wishlist' THEN coalesce(n.wishlist, true)
+        ELSE coalesce(n.follow, true) END
       AND g.state = 'live' AND g."ageRating" IN (${Prisma.join(visibleAges({ ageBand: "adult" }))})
       AND m.status = 'active' AND m.id <> u.id AND ${apartSql(sql`u.id`, sql`m.id`, true)}
     ORDER BY min(h.at) OVER (PARTITION BY u.id), u.id, array_position(${[...PLAYER_KINDS]}::text[], h.kind), g.name, g.slug`);
   const people = new Map<string, PlayerDue>();
   for (const { userId, email, language, toldAt, changedAt, ...news } of rows) {
     const one = people.get(userId) ?? { userId, email, language, news: [], until, was: { toldAt, changedAt } };
-    one.news.push(news);
+    // The wishlist comes first, so its line is the one that stays.
+    if (news.kind !== "follow" || !one.news.some(({ slug }) => slug === news.slug)) one.news.push(news);
     people.set(userId, one);
   }
   return [...people.values()];
@@ -358,3 +379,24 @@ export async function claimPlayerNews({ userId, email, until, was }: PlayerDue, 
 export async function unclaimPlayerNews({ userId, until, was }: PlayerDue) {
   await prisma().playerNotices.updateMany({ where: { userId, toldAt: until }, data: { toldAt: was.toldAt } });
 }
+
+/** Turns off every email of one side, for whoever has the link from one. Pressed again, or for an account that is gone, it changes nothing. */
+export async function stopNews({ userId, side }: Stop, clock: Clock = systemClock) {
+  await prisma().$transaction(async tx => {
+    // Held, so the row can't come back after a deletion took it.
+    const [here] = await tx.$queryRaw<
+      object[]
+    >`SELECT 1 FROM "User" WHERE id = ${userId} AND status <> 'deleted' FOR SHARE`;
+    if (!here) return;
+    const changedAt = new Date(clock.epochMs());
+    if (side === "player") {
+      const off = { ...allOff(PLAYER_KINDS), changedAt };
+      await tx.playerNotices.upsert({ where: { userId }, create: { userId, ...off }, update: off });
+    } else {
+      const off = { ...allOff(NOTICE_KINDS), changedAt };
+      await tx.makerNotices.upsert({ where: { userId }, create: { userId, ...off }, update: off });
+    }
+  });
+}
+const allOff = <Kind extends string>(kinds: readonly Kind[]) =>
+  Object.fromEntries(kinds.map(kind => [kind, false])) as Record<Kind, false>;

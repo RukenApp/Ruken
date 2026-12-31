@@ -1,3 +1,4 @@
+import { offNow } from "../../lib/hidden.ts";
 import { systemClock, type Clock } from "../../lib/clock.ts";
 import { inAsked } from "../../lib/words/asked.ts";
 import { pickEditionWords } from "../../lib/words/editions/index.ts";
@@ -102,7 +103,7 @@ export function editionsOf(owner: MakerGame, clock: Clock = systemClock) {
       return byCode(await editionRows(owner.id), code);
     },
     /** Whether its maker may have a version for grown-ups. */
-    mayBeAdults: grown(owner),
+    mayBeAdults: grown(owner) && !offNow("adults"),
     add: (input: Record<string, unknown>) =>
       own(async (store, game, rows) => {
         if (rows.length >= EDITIONS_MAX) throw new GameError(w.wrong.many);
@@ -111,6 +112,7 @@ export function editionsOf(owner: MakerGame, clock: Clock = systemClock) {
           { adults } = input;
         if (typeof adults !== "boolean") throw new GameError(w.wrong.who);
         if (adults && !grown(game)) throw new GameError(w.wrong.adult);
+        if (adults && offNow("adults")) throw new GameError(content.notNow);
         const code = codeFor(name, rows);
         await store.add({ code, name, line: said, adults }, at());
         return { code };
@@ -148,6 +150,7 @@ export function editionsOf(owner: MakerGame, clock: Clock = systemClock) {
         if (!isNewer(row)) throw new GameError(w.wrong.nothing);
         const { ageRating } = contentFrom(row.contentAnswers, row.contentNote ?? "");
         if (row.adults && !grown(game)) throw new GameError(content.adult);
+        if (row.adults && offNow("adults")) throw new GameError(content.notNow);
         if (ageRating !== row.ageRating) throw new GameError(w.wrong.ages, 400, "ages");
         // Which websites files may use is fixed as they come, so what a person checks is what runs.
         if (row.newPull && row.newPull.connectHosts.join() !== sitesOf(game).join())

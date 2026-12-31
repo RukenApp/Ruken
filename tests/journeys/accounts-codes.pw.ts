@@ -6,6 +6,7 @@ import { plugInPad } from "../support/pad.ts";
 import { openApp } from "../support/phone.ts";
 import { waitForState } from "../support/wait.ts";
 import { words } from "../../src/lib/words/en.ts";
+import { words as settingsWords } from "../../src/lib/words/settings/en.ts";
 import { words as parents } from "../../src/lib/words/parents/en.ts";
 
 // Getting in when something goes wrong on the way, and with one hand alone.
@@ -263,7 +264,7 @@ test("a parent says no, the teen hears it, and only another parent can be asked"
     await button(w.title.parent).click();
     await field(page, w.parentPhone).fill(parent);
     await button(w.parent).click();
-    await expect(page.getByText(words.settings.parent.waiting)).toBeVisible();
+    await expect(page.getByText(settingsWords.parent.waiting)).toBeVisible();
 
     const link = (await text(parent)).body.match(/\/parent\/[\w-]+$/)[0];
     await openApp(theirs, link);
@@ -284,8 +285,8 @@ test("a parent says no, the teen hears it, and only another parent can be asked"
     await openApp(page, "/inbox");
     await expect(page.getByRole("listitem").filter({ hasText: "Your parent said no" })).toHaveCount(1);
     await openApp(page, "/settings/feed");
-    await expect(page.getByText(words.settings.parent.no)).toBeVisible();
-    await button(words.settings.again).click();
+    await expect(page.getByText(settingsWords.parent.no)).toBeVisible();
+    await button(settingsWords.again).click();
     // Whoever said no gets no more texts from this teen, and the card never says that this is why.
     await field(page, w.parentPhone).fill(parent);
     await button(w.parent).click();
@@ -293,7 +294,7 @@ test("a parent says no, the teen hears it, and only another parent can be asked"
     expect((await text(parent)).body).toContain(link);
     await field(page, w.parentPhone).fill(phoneOf(info, "830"));
     await button(w.parent).click();
-    await expect(page.getByText(words.settings.parent.waiting)).toBeVisible();
+    await expect(page.getByText(settingsWords.parent.waiting)).toBeVisible();
     await openApp(theirs, link);
     await waitForState(card, "nope");
   } finally {

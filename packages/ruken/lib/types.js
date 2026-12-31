@@ -5,6 +5,7 @@
  * @property {Record<string, string | undefined>} env
  * @property {typeof fetch} fetch
  * @property {(line: string) => void} out Where answers go.
+ * @property {(body: unknown) => void} [answered] Hears each thing Ruken answered, for a script that asked for JSON.
  * @property {(line: string) => void} err Where words about progress and problems go.
  * @property {(text: string) => void} raw Text with no new line, for the moving line.
  * @property {boolean} interactive Whether a person is watching a terminal.

@@ -1,3 +1,4 @@
+import { offNow } from "../../lib/hidden.ts";
 import type { FileStore } from "../../lib/files/store.ts";
 import { readLook } from "./look.ts";
 import { PICTURE_MAX_BYTES, storePicture } from "./pictures.ts";
@@ -294,6 +295,7 @@ function whole(game: MakerGame, clock: Clock, live: boolean, all = !live) {
   if (content && isOtherRating(game, content)) throw new GameError(w.unfinished, 400, "whats-in");
   if ((content ?? preview).ageRating === "age_18" && !isAdultOn(game.adultOn, clock))
     throw new GameError(words.content.adult);
+  if ((content ?? preview).ageRating === "age_18" && offNow("adults")) throw new GameError(words.content.notNow);
   if (game.toFix.length) throw new GameError(w.fix);
   return { ...content, ...facts };
 }
@@ -605,6 +607,12 @@ export function createGames(
     freeSlug: (slug: string) => freeSlug(slug, repository.taken),
     hasAgreed: (userId: string) => hasAgreed(repository, userId),
     recordAgreement: (userId: string) => recordAgreement(repository, clock, userId),
+    /** Keeps that a game's maker said it is theirs to send. It changes nothing in the game, so a page that is open still shows the newest. */
+    sayMine: (slug: string, userId: string) =>
+      own(slug, userId, async (store, game) => {
+        forOwner(game);
+        if (!game.mineAt) await store.save(game.id, { mineAt: now(clock) });
+      }),
     async createGame(userId: string, name: string, requested?: string) {
       name = text(name).trim();
       const slug = await address(repository, name, requested);

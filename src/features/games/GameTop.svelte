@@ -32,7 +32,7 @@
   import { onMount, type Snippet } from "svelte";
   import { cssTimeMs } from "../../lib/ui/css-time.ts";
   import { pickGamePageWords } from "../../lib/words/gamepage/index.ts";
-  import { pickMakerWords } from "../../lib/words/maker/index.ts";
+  import { pickKindWords } from "../../lib/words/kinds/index.ts";
   import Button from "../../lib/ui/Button.svelte";
   import FollowButton from "../../lib/ui/FollowButton.svelte";
   import IconButton from "../../lib/ui/IconButton.svelte";
@@ -96,7 +96,7 @@
   const score = $derived((page.data.reviews as { score: { mean: number | null; count: number } } | null)?.score);
   const reviews = pickReviewWords(words.locale);
   const copy = pickGamePageWords(words.locale);
-  const kinds: Record<string, string> = pickMakerWords(words.locale).questions.kinds;
+  const kinds: Record<string, string> = pickKindWords(words.locale);
   const format = makeFormat({ language: words.locale, timeZone: "America/Chicago" });
   const month = new Intl.DateTimeFormat(words.locale, { month: "short", year: "numeric", timeZone: "America/Chicago" });
   const updated = $derived(
@@ -604,7 +604,7 @@
       padding-inline: var(--space-5);
     }
   }
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     .word {
       display: none;
     }
@@ -660,7 +660,7 @@
     }
   }
   /* With Play and the wishlist both there, a sideways phone has room for one row only, so Repost and Share are pictures. */
-  @media (max-height: 31.25rem) and (orientation: landscape) {
+  @media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
     .actions:has(> :global(.round)) .word {
       display: none;
     }

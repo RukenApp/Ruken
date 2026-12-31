@@ -125,7 +125,7 @@
       min-height: var(--target-small);
     }
   }
-  @media (max-height: 20rem) and (orientation: landscape) {
+  @media (max-height: 20rem) and (min-width: 30rem) and (orientation: landscape) {
     span {
       width: var(--face-small);
       height: var(--face-small);

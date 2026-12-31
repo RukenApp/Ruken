@@ -1,157 +1,230 @@
 [
   {
-    "parts": ["name"],
+    "parts": [
+      "name"
+    ],
     "code": "rude",
     "staff": "It's rude."
   },
   {
-    "parts": ["name"],
+    "parts": [
+      "name"
+    ],
     "code": "not_this_game",
     "staff": "It's not this game's."
   },
   {
-    "parts": ["one_line"],
+    "parts": [
+      "one_line"
+    ],
     "code": "rude",
     "staff": "It's rude."
   },
   {
-    "parts": ["one_line"],
+    "parts": [
+      "one_line"
+    ],
     "code": "not_this_game",
     "staff": "It's not this game's."
   },
   {
-    "parts": ["files"],
+    "parts": [
+      "files"
+    ],
     "code": "wont_start",
     "staff": "It doesn't start."
   },
   {
-    "parts": ["files"],
+    "parts": [
+      "files"
+    ],
     "code": "breaks",
     "staff": "It stops working."
   },
   {
-    "parts": ["files"],
+    "parts": [
+      "files"
+    ],
     "code": "past_limit",
     "staff": "It goes past what we allow."
   },
   {
-    "parts": ["files"],
+    "parts": [
+      "files"
+    ],
     "code": "pornography",
     "staff": "It's pornography."
   },
   {
-    "parts": ["files"],
+    "parts": [
+      "files"
+    ],
     "code": "gambling",
     "staff": "Gambling isn't allowed on Ruken."
   },
   {
-    "parts": ["files"],
+    "parts": [
+      "files"
+    ],
     "code": "ads",
     "staff": "It has ads."
   },
   {
-    "parts": ["files"],
+    "parts": [
+      "files"
+    ],
     "code": "not_good_enough",
     "staff": "It isn't good enough yet.",
     "asks": true
   },
   {
-    "parts": ["plays_on"],
+    "parts": [
+      "files"
+    ],
+    "code": "someone_elses",
+    "staff": "It uses someone else's work.",
+    "asks": true
+  },
+  {
+    "parts": [
+      "plays_on"
+    ],
     "code": "needs_keyboard",
     "staff": "It needs a keyboard."
   },
   {
-    "parts": ["upright_video", "wide_video"],
+    "parts": [
+      "upright_video",
+      "wide_video"
+    ],
     "code": "sideways",
     "staff": "It's sideways."
   },
   {
-    "parts": ["upright_video", "wide_video"],
+    "parts": [
+      "upright_video",
+      "wide_video"
+    ],
     "code": "not_this_game",
     "staff": "It's not from this game."
   },
   {
-    "parts": ["upright_video", "wide_video"],
+    "parts": [
+      "upright_video",
+      "wide_video"
+    ],
     "code": "too_dark",
     "staff": "It's too dark to see."
   },
   {
-    "parts": ["age_rating"],
+    "parts": [
+      "age_rating"
+    ],
     "code": "wrong_age",
     "staff": "The age is wrong."
   },
   {
-    "parts": ["other_websites"],
+    "parts": [
+      "other_websites"
+    ],
     "code": "not_listed",
     "staff": "It uses a website it didn't list."
   },
   {
-    "parts": ["about"],
+    "parts": [
+      "about"
+    ],
     "code": "rude",
     "staff": "It's rude."
   },
   {
-    "parts": ["about"],
+    "parts": [
+      "about"
+    ],
     "code": "not_this_game",
     "staff": "It's not about this game."
   },
   {
-    "parts": ["about"],
+    "parts": [
+      "about"
+    ],
     "code": "ads",
     "staff": "It has links or ads."
   },
   {
-    "parts": ["kind"],
+    "parts": [
+      "kind"
+    ],
     "code": "wrong_kind",
     "staff": "It's not that kind of game."
   },
   {
-    "parts": ["kind"],
+    "parts": [
+      "kind"
+    ],
     "code": "wrong_tags",
     "staff": "Some don't fit the game."
   },
   {
-    "parts": ["facts"],
+    "parts": [
+      "facts"
+    ],
     "code": "languages",
     "staff": "It isn't in every language picked."
   },
   {
-    "parts": ["pictures"],
+    "parts": [
+      "pictures"
+    ],
     "code": "not_this_game",
     "staff": "They don't show the game."
   },
   {
-    "parts": ["pictures"],
+    "parts": [
+      "pictures"
+    ],
     "code": "not_allowed",
     "staff": "Something in them isn't allowed."
   },
   {
-    "parts": ["facts"],
+    "parts": [
+      "facts"
+    ],
     "code": "players",
     "staff": "It doesn't play that way."
   },
   {
-    "parts": ["facts"],
+    "parts": [
+      "facts"
+    ],
     "code": "flashing_lights",
     "staff": "It has flashing lights."
   },
   {
-    "parts": ["facts"],
+    "parts": [
+      "facts"
+    ],
     "code": "wrong_facts",
     "staff": "Something picked isn't true."
   },
   {
-    "parts": ["release"],
+    "parts": [
+      "release"
+    ],
     "code": "wrong_day",
     "staff": "The day is wrong."
   },
   {
-    "parts": ["updates"],
+    "parts": [
+      "updates"
+    ],
     "code": "not_this_game",
     "staff": "It's not about this game."
   },
   {
-    "parts": ["page_look"],
+    "parts": [
+      "page_look"
+    ],
     "code": "not_allowed",
     "staff": "The banner isn't allowed."
   }

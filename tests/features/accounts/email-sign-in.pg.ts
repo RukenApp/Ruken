@@ -54,7 +54,7 @@ afterAll(async () => {
 });
 
 const address = "192.0.2.8",
-  password = "abcdefgh";
+  password = "fernmoss";
 const form = () => ({
   country: "US",
   region: null,
@@ -279,7 +279,7 @@ it("adds an email to a phone account and a phone to an email account, and tells 
   await settled();
   expect([mailer.last(email)?.subject, texter.last(phone)?.body]).toEqual([
     "Your Ruken email changed",
-    expect.stringContaining("email changed"),
+    expect.stringMatching(/email changed\. If this wasn't you, visit \S+\/contact for help/),
   ]);
   expect(await service.signIn(email, password, address)).toBeString();
   for (const name of [next, phone]) expect(await service.signIn(name, password, address)).toBeArray();
@@ -386,6 +386,9 @@ it("says every code and note in the language the person picked, whoever's page a
     expect(await service.forgot(phone, address)).toBe("sent");
     await settled();
     expect(codes.at(-1)).toBe("zz");
+    // Whoever asked to delete it, its owner hears of it in time to keep it.
+    expect(await service.requestDeletion(id, null)).toHaveProperty("purgeAfter");
+    expect(await heard()).toEqual(["zz deleting", "zz deleting"]);
   } finally {
     spoken.splice(1);
   }

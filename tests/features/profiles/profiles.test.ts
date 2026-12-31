@@ -7,7 +7,7 @@ import { socialSiteOf } from "../../../src/features/profiles/social.ts";
 import { isPhotoKey, photoKeyFor, photoProblem, PHOTO_MAX_BYTES } from "../../../src/features/profiles/photo.ts";
 import previews from "../../../src/stories/wada-editor.json";
 import { contrast, offeredThemes, pageLook, themes } from "../../../src/features/profiles/themes.ts";
-import { readPageReport } from "../../../src/features/profiles/page-reports.ts";
+import { readPageDownReason, readPageReport } from "../../../src/features/profiles/page-reports.ts";
 import icons from "../../../src/features/profiles/library/social-icons.json";
 import sample from "../../../src/stories/wada-2.json";
 
@@ -109,9 +109,26 @@ it("checks all three signatures, key shape and the five MB boundary", () => {
 });
 
 it("accepts only page reasons and at most 500 characters of plain text", () => {
-  for (const reason of ["sexual", "hateful", "scam", "copied", "other"] as const)
+  for (const reason of [
+    "child_harm",
+    "private_picture",
+    "danger",
+    "sexual",
+    "hateful",
+    "scam",
+    "copied",
+    "other",
+  ] as const)
     expect(readPageReport({ reason, note: "  " })).toEqual({ reason, note: null });
   expect(readPageReport({ reason: "other", note: "🌿".repeat(500) })).toBeTruthy();
   for (const note of [1, "\0", "a".repeat(501)]) expect(readPageReport({ reason: "other", note })).toBeNull();
   expect(readPageReport({ reason: "broken" })).toBeNull();
+  // The owner of a page is never told that somebody said it harms a child, so staff can't pick that for them.
+  expect(["child_harm", "private_picture", "danger", "broken"].map(readPageDownReason)).toEqual([
+    null,
+    null,
+    null,
+    null,
+  ]);
+  expect(readPageDownReason("copied")).toBe("copied");
 });

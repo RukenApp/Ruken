@@ -8,6 +8,7 @@
   import Switch from "../../lib/ui/Switch.svelte";
   import SwitchList from "../../lib/ui/SwitchList.svelte";
   import { getWords } from "../../lib/ui/words.ts";
+  import { pickSettingsWords } from "../../lib/words/settings/index.ts";
   import { hides } from "../../lib/ui/hides.ts";
   import { consentCookie, consentValue, readConsent } from "../shell/consent.ts";
   import { forgetEvents } from "../shell/forget-events.ts";
@@ -77,7 +78,7 @@
   let moving = $state(true);
   onMount(() => (moving = moves()));
   const words = getWords();
-  const w = words.settings;
+  const w = pickSettingsWords(words.locale);
   const date = $derived(
     new Intl.DateTimeFormat(words.locale, { day: "numeric", month: "long", timeZone: "America/Chicago" }).format(
       settings.date,
@@ -331,7 +332,7 @@
     padding: 0 var(--space-2);
     line-height: var(--line-tight);
   }
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     .out {
       grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
     }
@@ -350,7 +351,7 @@
       border-top: 0;
     }
   }
-  @media (orientation: landscape) and (max-height: 31.25rem) {
+  @media (min-width: 30rem) and (orientation: landscape) and (max-height: 31.25rem) {
     .rows {
       grid-template-columns: repeat(3, minmax(0, 1fr));
     }

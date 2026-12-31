@@ -69,7 +69,7 @@
           <Icon name="play" filled />{w.play}
         </LinkButton>
       {/if}
-      <p class="quiet">{words.gamePage.controls}: {plays}</p>
+      <p class="quiet">{w.playsWith(plays)}</p>
       {#if !signedIn}<p class="quiet">{terms}</p>{/if}
     </div>
     {#if why}
@@ -164,7 +164,7 @@
     background: var(--felt-deep);
   }
 
-  @media (orientation: landscape) {
+  @media (min-width: 30rem) and (orientation: landscape) {
     .game {
       grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
     }
@@ -191,7 +191,9 @@
     }
   }
   /* A phone or a short window: who made it goes beside the name, or on one line under it, so Play is on the first screen. */
-  @media (max-width: 37.5rem) and (orientation: portrait), (max-height: 41.25rem) and (orientation: landscape) {
+  @media (max-width: 37.5rem) and (orientation: portrait),
+    (max-width: 29.99rem),
+    (max-height: 41.25rem) and (min-width: 30rem) and (orientation: landscape) {
     h2 {
       margin-bottom: var(--space-2);
       font-size: 1.625rem;
@@ -221,7 +223,7 @@
       font-size: 1.1875rem;
     }
   }
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     .stills {
       display: none;
     }

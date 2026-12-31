@@ -278,7 +278,7 @@
     }
   }
   /* Sideways: the stars and the friend on the left, the words on the right, and one row of buttons under them. */
-  @media (max-height: 31.25rem) and (orientation: landscape) {
+  @media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
     .page .foot {
       position: static;
     }

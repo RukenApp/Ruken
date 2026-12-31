@@ -2,6 +2,7 @@
   import { defineMeta } from "@storybook/sveltekit";
   import PublicFrame from "../features/pages/frame/PublicFrame.svelte";
   import Terms from "../routes/(public)/terms/+page.svelte";
+  import Rules from "../routes/(public)/rules/+page.svelte";
   import Privacy from "../routes/(public)/privacy/+page.svelte";
   import Cookies from "../routes/(public)/cookies/+page.svelte";
   import MakerAgreement from "../routes/(public)/legal/maker-agreement/+page.svelte";
@@ -11,6 +12,9 @@
 </script>
 
 <Story asChild name="Terms"><main><PublicFrame path="/terms" signedIn={false}><Terms /></PublicFrame></main></Story>
+<Story asChild name="House rules">
+  <main><PublicFrame path="/rules" signedIn={false}><Rules /></PublicFrame></main>
+</Story>
 <Story asChild name="Privacy">
   <main>
     <PublicFrame path="/privacy" signedIn={false}>

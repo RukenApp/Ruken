@@ -6,6 +6,7 @@
   import Row from "../../lib/ui/Row.svelte";
   import Skeleton from "../../lib/ui/Skeleton.svelte";
   import { getWords } from "../../lib/ui/words.ts";
+  import { pickSettingsWords } from "../../lib/words/settings/index.ts";
   import { hides } from "../../lib/ui/hides.ts";
   import { pickStoreWords } from "../../lib/words/store/index.ts";
   import PrivateLine from "./PrivateLine.svelte";
@@ -13,8 +14,9 @@
 
   let { load, recent, count, maker, owned, visit = navigate }: Home & { visit?: (path: string) => void } = $props();
   const w = words(),
-    settings = getWords(),
-    { own } = pickStoreWords(settings.locale);
+    { locale } = getWords(),
+    settings = pickSettingsWords(locale),
+    { own } = pickStoreWords(locale);
 </script>
 
 <section data-you="home" data-state={load ?? (count ? "ready" : "empty")}>
@@ -54,7 +56,7 @@
           onclick={() => visit("/me/owned")}
         />
       {/if}
-      {#if !hides("taste")}<Row title={settings.settings.feed} onclick={() => visit("/me/feed")} />{/if}
+      {#if !hides("taste")}<Row title={settings.feed} onclick={() => visit("/me/feed")} />{/if}
       {#if !hides("friends")}<Row title={w.lists.sent} onclick={() => visit("/me/sent")} />{/if}
       {#if maker}<Row title={w.mine} onclick={() => visit("/make")} />{/if}
     </div>
@@ -129,7 +131,7 @@
     background: var(--pay);
   }
   /* Two tiles are narrow on a phone: the picture alone carries the press there. */
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     a {
       aspect-ratio: 1;
     }

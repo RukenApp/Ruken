@@ -8,6 +8,7 @@ import {
   ROOMS,
   roomsOf,
   type Power,
+  type Room,
   type Subject,
   type Tick,
 } from "../../../src/features/staff/jobs.ts";
@@ -137,7 +138,7 @@ it("lists the rooms each job may open, and what a tick adds", () => {
     own = ["first_week", "practice", "how", "record"];
   const seen = {
     owner: Object.keys(ROOMS),
-    lead: Object.keys(ROOMS).filter(room => room !== "owner" && room !== "child_safety"),
+    lead: Object.keys(ROOMS).filter(room => ROOMS[room as Room] !== "owner"),
     checker: [desk, "find", "games", "money_held", "reports", "held", "safety", "ai", ...own],
     help: [desk, "find", "help", ...own],
     money: [desk, "find", "help", "money", "money_held", ...own],

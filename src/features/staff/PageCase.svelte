@@ -18,7 +18,7 @@
   import ReportRows from "./ReportRows.svelte";
   import StaffPage from "./StaffPage.svelte";
   import type { PutUp } from "./rooms/child-safety.browser.ts";
-  import { choicesOf, pageReasons, visit, type ReportedPage } from "./views.ts";
+  import { choicesOf, pageDownReasons, pageReasons, visit, type ReportedPage } from "./views.ts";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
 
   type Phase = "rest" | "asking" | "saving" | "failed" | "done" | "changed";
@@ -158,7 +158,7 @@
         title={down ? w.downing : w.leaving}
         lines={[down ? w.downLine : w.leaveLine]}
         go={down ? w.down : w.leave}
-        reasons={down ? choicesOf(reasons) : undefined}
+        reasons={down ? choicesOf(pageDownReasons(locale)) : undefined}
         busyWord={saving ? shell.saving : undefined}
         problem={phase === "failed" ? staff.failed : undefined}
         onclose={close}

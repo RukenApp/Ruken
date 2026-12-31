@@ -342,7 +342,7 @@
     gap: var(--space-2);
   }
   /* On a phone, longer words for the two moves go under the switch. */
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     .section:not(:lang(en)) {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }

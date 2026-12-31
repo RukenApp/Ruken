@@ -1,4 +1,5 @@
 import { expect, it, spyOn } from "bun:test";
+import { COMMANDS } from "../../../packages/ruken/cli.js";
 import { load as answer } from "../../../src/routes/(public)/help/[article=article]/+page.ts";
 import { load as frame } from "../../../src/routes/(public)/help/+layout.server.ts";
 import {
@@ -8,9 +9,11 @@ import {
   featured,
   topics,
   topicOf,
+  typed,
 } from "../../../src/features/pages/help/articles.ts";
 import { finalFrom, paydayOf, toMonth } from "../../../src/features/money/calendar.ts";
 import { rulesFor } from "../../../src/features/money/rules.ts";
+import { guideLines, KIT_LINE } from "../../../src/features/studio/kit-lines.ts";
 import { search } from "../../../src/features/pages/help/search.ts";
 import { safeFromPath } from "../../../src/features/shell/back.ts";
 import { words } from "../../../src/lib/words/help/en.ts";
@@ -18,14 +21,14 @@ import { ids as articleIds, match as article } from "../../../src/params/article
 import { ids as topicIds, match as topic } from "../../../src/params/topic.ts";
 import { params } from "../../../src/params/index.ts";
 
-it("registers exactly the public answers and four topics", async () => {
+it("registers exactly the public answers and five topics", async () => {
   // `mpaid` is no public answer until somebody can be paid.
   const all: string[] = [...articlesOf(), "mpaid"].sort(),
     registered: string[] = [...articleIds].sort();
   expect(registered).toEqual(all);
   expect(Object.keys(words.answers).sort()).toEqual(all);
   expect(topicIds).toEqual(topics);
-  expect(topics).toEqual(["signing-in", "playing", "buying", "making"]);
+  expect(topics).toEqual(["signing-in", "playing", "safety", "buying", "making"]);
   expect(featured.length).toBeLessThanOrEqual(5);
   for (const id of articlesOf()) {
     expect(article(id)).toBe(true);
@@ -53,6 +56,42 @@ it("searches titles and first lines only, without sending a request", () => {
   } finally {
     calls.mockRestore();
   }
+});
+
+it("answers what people ask when something is wrong", () => {
+  const found = (query: string) => search(query, words);
+  expect(found("report")).toEqual(["report-something"]);
+  expect(found("block")).toEqual(["block-someone"]);
+  expect(found("warning")).toEqual(["got-a-warning"]);
+  expect(found("delete my account")).toEqual(["delete-my-account"]);
+  expect(found("invite")).toEqual(["get-into-ruken"]);
+});
+
+// A person looks for the very words on the button.
+it("names each button in the safety answers as it is written on the button, in every language", async () => {
+  type Named = Record<string, string>;
+  for (const language of ["en", "es", "pt-BR", "ja", "ko", "zh-Hans", "fr", "ru"]) {
+    const from = async (folder: string) => (await import(`../../../src/lib/words/${folder}${language}.ts`)).words;
+    const [help, app, actions, people, invites, settings] = await Promise.all(
+      ["help/", "", "actions/", "people/", "invites/", "settings/"].map(from),
+    );
+    const said = (id: string) => (help.answers[id].lines as string[]).join(" ");
+    const menu = people.menu as Named;
+    for (const label of [actions.taste.report, app.playCard.problem, menu.more, menu.report, app.report.send])
+      expect(said("report-something")).toContain(label);
+    for (const label of [menu.more, menu.block, menu.mute, people.list.title])
+      expect(said("block-someone")).toContain(label);
+    expect(said("delete-my-account")).toContain(settings.delete);
+    expect(said("get-into-ruken")).toContain(invites.join);
+    for (const id of ["got-a-warning", "account-paused"]) expect(said(id)).toContain(app.appeal.title);
+  }
+});
+
+it("shows the kit lines that Studio shows, and commands the command line knows", () => {
+  for (const [, line] of guideLines({}).pause) expect(typed["ruken-kit"]).toContain(line);
+  expect(typed["ruken-kit"]).toContain(KIT_LINE);
+  const known = COMMANDS.map(({ name }) => name);
+  for (const [, name] of typed.terminal!.matchAll(/^npx @ruken\/cli (\S+)/gm)) expect(known).toContain(name!);
 });
 
 it("links back to the topic or guide on this site", () => {
@@ -97,7 +136,8 @@ it("says when a maker is paid only where somebody can be", async () => {
 it("keeps private contacts and deferred answers out of public Help", () => {
   const open = { ...words.answers, mpaid: undefined };
   // Ask Ruken has its own card, which the page shows only once the help chat is open.
-  expect(JSON.stringify({ ...words, ask: undefined, answers: open })).not.toMatch(
+  // The command line has an answer of its own, and its name holds the only @.
+  expect(JSON.stringify({ ...words, ask: undefined, answers: open }).replaceAll("npx @ruken/cli", "")).not.toMatch(
     /@|\d{3}[) -]+\d{3}-\d{4}|npx @?ruken|inbox|ask ruken|text help|did this help|refund|extras|when do i get paid|cancel my membership/i,
   );
 });

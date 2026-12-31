@@ -5,7 +5,7 @@ import { player, playing, screen } from "../support/playing.ts";
 import { completeGame, studio } from "../support/studio.ts";
 import { waitForState } from "../support/wait.ts";
 import { words as app } from "../../src/lib/words/en.ts";
-import { words as maker } from "../../src/lib/words/maker/en.ts";
+import { words as gamePage } from "../../src/lib/words/gamepage/en.ts";
 import { words as w } from "../../src/lib/words/tries/en.ts";
 
 const DAY = 86_400_000;
@@ -127,8 +127,8 @@ test("a playtester plays the newest files by the link, and anyone else can ask t
     await waitForState(other.locator("[data-playtest]"), "asked");
     await expect(card).toBeHidden();
     // They read it once: neither taking the ask back nor a reload brings it up again.
-    await button(other, maker.playtestNotes.stop).press("Enter");
-    await other.getByRole("dialog").getByRole("button", { name: maker.playtestNotes.stop, exact: true }).click();
+    await button(other, gamePage.playtestNotes.stop).press("Enter");
+    await other.getByRole("dialog").getByRole("button", { name: gamePage.playtestNotes.stop, exact: true }).click();
     await waitForState(other.locator("[data-playtest]"), "can-ask");
     await expect(other.getByRole("dialog")).toHaveCount(0);
     await other.reload();
@@ -140,7 +140,7 @@ test("a playtester plays the newest files by the link, and anyone else can ask t
     await expect(other.getByRole("heading", { level: 1 })).toBeVisible();
     await expect(card).toHaveCount(0);
     await openApp(other, "/g/" + slug);
-    await button(other, maker.playtestNotes.ask).click();
+    await button(other, gamePage.playtestNotes.ask).click();
     await waitForState(other.locator("[data-playtest]"), "asked");
 
     await db.playtester.updateMany({ where: { gameId }, data: { state: "in", decidedAt: new Date() } });
@@ -169,7 +169,7 @@ test("a playtester plays the newest files by the link, and anyone else can ask t
     await other.goto("/try/" + token);
     await expect(other).toHaveURL("/sign-in?next=" + encodeURIComponent("/try/" + token));
     await waitForState(pageRoot(other), "ready");
-    await expect(other.getByText(maker.playtestNotes.ask)).toHaveCount(0);
+    await expect(other.getByText(gamePage.playtestNotes.ask)).toHaveCount(0);
   } finally {
     await db.playtester.deleteMany({ where: { game: { slug } } });
     await someone.cleanup();

@@ -241,6 +241,7 @@ const ADDRESSES: Record<
     tick: "money",
     press: { answer: "Because." },
   },
+  "/staff/numbers": owner,
   "/staff/letters": leads,
   "/staff/letters/[id=id]": { params: { id: LETTER }, ...leads },
   "/api/staff/letters/[id=id]": { params: { id: LETTER }, ...leads, press: { outcome: "answered", words: "Yes." } },

@@ -18,6 +18,8 @@ export async function detailsOf(db: AccountDatabase, id: string) {
       ...waysIn,
       paperEmail: true,
       waitingSince: true,
+      termsVersion: true,
+      termsAgreedAt: true,
       adultOn: true,
       countryCode: true,
       regionCode: true,
@@ -82,7 +84,9 @@ export async function detailsOf(db: AccountDatabase, id: string) {
       playerStats: { select: { best: true, at: true, signal: { select: { code: true, game } } } },
       membershipPayments: { select: { plan: true, paidAt: true } },
       membershipCharges: { select: { cents: true, paidAt: true } },
-      games: { select: { name: true, slug: true, oneLine: true, about: true, state: true, createdAt: true } },
+      games: {
+        select: { name: true, slug: true, oneLine: true, about: true, state: true, createdAt: true, mineAt: true },
+      },
       gameChanges: { select: { what: true, subject: true, at: true, game } },
       studioActs: {
         select: { what: true, on: true, at: true, game, maker: person, studio: { select: { user: person } } },

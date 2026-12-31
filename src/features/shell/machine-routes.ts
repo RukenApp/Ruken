@@ -9,5 +9,6 @@ const inside = new Set(["/studio/money/pay/done", "/studio/money/pay/test-form"]
 export const machineRoute = (routeId: string) =>
   routeId === "/studio/creator/streams/back/[place=place]" ||
   routeId === "/studio/creator/streams/fake/[page]" ||
+  routeId === "/[x+2e]well-known/change-password" ||
   inside.has(routeId) ||
   consentRoute(routeId) === "machine";

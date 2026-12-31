@@ -107,7 +107,7 @@
     min-width: 0;
     overflow-wrap: anywhere;
   }
-  @media (min-width: 43.75rem), (orientation: landscape) {
+  @media (min-width: 43.75rem), (min-width: 30rem) and (orientation: landscape) {
     .pair {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }

@@ -112,14 +112,14 @@
     border-radius: var(--radius-round);
     padding: var(--space-1);
   }
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     [data-senders] {
       top: 22%;
       left: 26%;
       --sender-size: var(--face-small);
     }
   }
-  @media (max-height: 31.25rem) and (orientation: landscape) {
+  @media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
     [data-senders] {
       top: 30%;
       left: 24%;
@@ -129,7 +129,7 @@
   :global([data-feed]:has(.toast)) [data-senders] {
     top: max(24%, calc(var(--toast-top) + var(--target-big) + var(--space-3)));
   }
-  @media (max-height: 31.25rem) and (orientation: landscape) {
+  @media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
     :global([data-feed]:has(.toast)) [data-senders] {
       top: 30%;
       left: var(--feed-edge);
@@ -155,7 +155,7 @@
   .steps {
     display: none;
   }
-  @media (max-height: 31.25rem) and (orientation: landscape) {
+  @media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
     .caption {
       width: min(var(--feed-side), 45%);
       max-width: calc(100% - var(--feed-side) - 2 * var(--feed-edge));

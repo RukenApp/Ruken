@@ -11,6 +11,7 @@ import { codesPausedFor, countWrongCode, hitPasswordChangeLimit } from "./auth-l
 import { clearSignInFailures, recordWrongPassword, reserveSignInAttempt } from "./sign-in-guards.ts";
 import { repository, type AccountDatabase } from "./repository.ts";
 import { type Viewer } from "./ports.ts";
+import { isEasyPassword } from "./easy-password.ts";
 import { countryOf, textsReach } from "./countries.ts";
 import { hashNumber, typedNumber, isMadeUpNumber } from "./phone.ts";
 import { isEmail, namesOf, signsInWith, typedEmail, type SignsInWith } from "./email.ts";
@@ -52,7 +53,9 @@ export function credentials({ db, clock, root, auth, limiter, send, codeFailure,
       root.runInBackground(async () => {
         try {
           const w = await messagesIn(language, root.language);
-          await sendNotice(root, to, said(w[what], baseURL, w.locale));
+          // Someone who lost the account to another person can't ask from inside it, so they write from the contact page.
+          const help = what === "passwordChanged" ? baseURL : baseURL + "/contact";
+          await sendNotice(root, to, said(w[what], help, w.locale));
         } catch {
           console.warn("Account change notice failed");
         }
@@ -238,6 +241,7 @@ export function credentials({ db, clock, root, auth, limiter, send, codeFailure,
     if (step !== "password" && !(step === "reset" && proved("reset"))) return { outcome: "expired" };
     const next = field("fresh");
     if (next.length < 8 || next.length > 128) return { outcome: "short" };
+    if (isEasyPassword(next)) return { outcome: "easy" };
     const password = await (await auth().$context).password.hash(next);
     if (!(await rows.replacePassword(viewer, names, hash, password))) return { outcome: "failed" };
     for (const name of namesOf(names)) {

@@ -122,7 +122,7 @@
   strong {
     font-size: var(--text-xl);
   }
-  @media (orientation: landscape) and (max-height: 31.25rem) {
+  @media (min-width: 30rem) and (orientation: landscape) and (max-height: 31.25rem) {
     form[method="post"] {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }

@@ -128,7 +128,7 @@
     box-shadow: 0 0 0 calc(var(--ring-width) * 3) var(--ring-glow);
   }
   [data-state="disabled"] {
-    opacity: 0.45;
+    opacity: 0.55;
     cursor: not-allowed;
   }
   [data-state="busy"] {

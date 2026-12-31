@@ -1337,6 +1337,46 @@ it("reads what needs an Owner's OK through the CLI and MCP, and says yes only to
   }
 });
 
+it("asks an Owner whose game it is before their first yes, and sends only a typed yes", async () => {
+  const sent: object[] = [];
+  const server = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    async fetch(request) {
+      if (request.method === "GET") return Response.json({ title: "Leo changed Moss Run", seen: null, lines: [] });
+      const body = (await request.json()) as { mine?: boolean };
+      sent.push(body);
+      return body.mine
+        ? Response.json({ said: "Sent Moss Run for a check." })
+        : Response.json({ problem: "Say it's yours.", mine: { ask: "Did you make this?" } }, { status: 400 });
+    },
+  });
+  const ok = { do: "ok", game: "moss-run", seen: null };
+  try {
+    expect(await cli(server.port!, "changes ok moss-run", "yes\n")).toContain("Sent Moss Run for a check.");
+    expect(sent.splice(0)).toEqual([ok, { ...ok, mine: true }]);
+    // A helper has nobody to ask, so nothing goes.
+    const reply = JSON.parse(
+      await cli(
+        server.port!,
+        "mcp",
+        JSON.stringify({
+          id: 1,
+          method: "tools/call",
+          params: { name: "ok_change", arguments: { game: "moss-run" } },
+        }) + "\n",
+      ),
+    ).result;
+    expect(reply).toMatchObject({
+      content: [{ text: expect.stringContaining("Only you can say yes, in a terminal") }],
+      isError: true,
+    });
+    expect(sent).toEqual([ok]);
+  } finally {
+    server.stop(true);
+  }
+});
+
 it("sees what Ruken emails about and turns one off through the CLI and MCP, with the same requests", async () => {
   const requests: string[] = [],
     path = "/api/v1/notices",

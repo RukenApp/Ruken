@@ -92,7 +92,10 @@ export const words = {
     seePaid: "了解制作者怎么获得收入",
     how: "怎样提交游戏",
     join: { title: "加入Ruken", detail: "用你的邮箱。免费。" },
-    add: { title: "添加你的游戏", detail: "打开工作室，连接GitHub，选择你的游戏文件。再添加玩游戏的片段。" },
+    add: {
+      title: "添加你的游戏",
+      detail: "打开工作室，添加你的游戏文件：可以用电脑上的.zip，也可以用GitHub上的项目。再添加玩游戏的片段。",
+    },
     try: { title: "先试玩，再提交", detail: "先自己在Ruken上玩一玩。然后按“提交审核”。" },
     /** The sentence from `looks` comes before this one. */
     wait: { title: "等待结果", detail: "工作室会显示下一次公布决定的日期。" },

@@ -1,12 +1,20 @@
 import { systemClock, type Clock } from "../../lib/clock.ts";
-import { isOff } from "../../lib/hidden.ts";
 import { MailError, mailFailureCode, onlyThisMail, type Mailer, type MailMessage } from "../../lib/server/mail.ts";
+import { stopEmailsKey } from "../../lib/server/keys.ts";
 import type { AppRoot } from "../../lib/server/root.ts";
 import { speak, spoken } from "../../lib/words/every.ts";
 import { pickNoticesWords } from "../../lib/words/notices/index.ts";
 import { pickPlayerNewsWords } from "../../lib/words/playernews/index.ts";
-import { NOTICES_SINCE, noticesOpen, PLAYER_EMAILS_SINCE, playerEmailsOpen } from "./gate.ts";
+import {
+  FOLLOW_EMAILS_SINCE,
+  playerNewsOpen,
+  NOTICES_SINCE,
+  noticesOpen,
+  PLAYER_EMAILS_SINCE,
+  playerEmailsOpen,
+} from "./gate.ts";
 import { NOTICE_KINDS } from "./kinds.ts";
+import { openStopToken, stopLinks, stopToken, type Side } from "./stop.ts";
 import { PLAYER_KINDS } from "./player-kinds.ts";
 import {
   claimNews,
@@ -55,9 +63,11 @@ async function languageFor(language: string | null) {
 export async function newsMail(
   site: string,
   { email, news, language }: Pick<Due, "email" | "news" | "language">,
+  token: string,
 ): Promise<MailMessage> {
   const to = await languageFor(language),
-    { mail } = pickNoticesWords(to);
+    { mail } = pickNoticesWords(to),
+    stop = stopLinks(site, token);
   return {
     to: email,
     subject: mail.subject,
@@ -65,9 +75,12 @@ export async function newsMail(
       mail.hello,
       ...news.map(one => `${mail.lines[one.kind](one.n, one.name)}\n${site}${pathOf(one)}`),
       `${mail.change}\n${site}/studio/notices`,
+      `${mail.stop}\n${stop.page}`,
     ].join("\n\n"),
+    stopAt: stop.call,
     look: {
       language: to,
+      stop: { label: mail.stop, href: stop.page },
       change: { label: mail.pick, href: `${site}/studio/notices` },
       things: news.map(one => ({
         line: mail.lines[one.kind](one.n, one.name),
@@ -81,20 +94,27 @@ export async function newsMail(
 export async function playerMail(
   site: string,
   { email, news, language }: Pick<PlayerDue, "email" | "news" | "language">,
+  token: string,
 ): Promise<MailMessage> {
   const to = await languageFor(language),
     { mail } = pickPlayerNewsWords(to),
+    stop = stopLinks(site, token),
     said = news.map(({ kind, game }) => mail[kind](game));
   const lines = news.map(({ slug }, nth) => `${said[nth]}\n${site}/g/${slug}`);
   const buttons = news.map(({ slug, game }) => ({ label: mail.open(game), href: `${site}/g/${slug}` }));
   return {
     to: email,
     subject: news.length === 1 ? said[0]! : mail.subject,
-    text: [...(news.length === 1 ? [] : [mail.hello]), ...lines, `${mail.change}\n${site}/settings/emails`].join(
-      "\n\n",
-    ),
+    text: [
+      ...(news.length === 1 ? [] : [mail.hello]),
+      ...lines,
+      `${mail.change}\n${site}/settings/emails`,
+      `${mail.stop}\n${stop.page}`,
+    ].join("\n\n"),
+    stopAt: stop.call,
     look: {
       language: to,
+      stop: { label: mail.stop, href: stop.page },
       change: { label: mail.pick, href: `${site}/settings/emails` },
       ...(news.length === 1
         ? { button: buttons[0] }
@@ -148,31 +168,48 @@ type Root = Pick<AppRoot, "auth" | "mailer" | "play"> & Partial<Pick<AppRoot, "h
 /** Previews tell everything, because nobody real is there. */
 const from = (root: Root, since: string | null) => (root.auth.production && since ? new Date(since) : null);
 
+const tokens = (root: Root) => {
+  const key = stopEmailsKey(root.auth.secret);
+  return ({ userId }: { userId: string }, side: Side) => stopToken({ userId, side }, key);
+};
+/** Whose emails a link stops, and which. Null when Ruken didn't make the link. */
+export const stopOf = (root: Pick<AppRoot, "auth">, token: string) =>
+  openStopToken(token, stopEmailsKey(root.auth.secret));
+
 /** Emails makers what happened to their games since they were last told. The hourly job calls it. */
 export async function sendNews(root: Root, clock: Clock = systemClock, since = NOTICES_SINCE): Promise<number> {
   if (!noticesOpen(root, since, clock)) return 0;
+  const tokenOf = tokens(root);
   return tell(
     "maker",
     root.mailer,
     await dueNews(from(root, since), clock, root.hides),
-    { claim: claimNews, unclaim: unclaimNews, mail: due => newsMail(root.play.siteOrigin, due) },
+    { claim: claimNews, unclaim: unclaimNews, mail: due => newsMail(root.play.siteOrigin, due, tokenOf(due, "maker")) },
     clock,
   );
 }
 
-/** Emails players about the playtests they got into and the wishlist games that came out. The same job calls it. */
+/** Emails players about the playtests they got into, the wishlist games that came out and new games from makers they follow. The same job calls it. */
 export async function sendPlayerNews(
   root: Root & Pick<AppRoot, "opensAt">,
   clock: Clock = systemClock,
   since = PLAYER_EMAILS_SINCE,
+  followsSince = FOLLOW_EMAILS_SINCE,
 ): Promise<number> {
-  if (!playerEmailsOpen(root, since, clock) || isOff(root, "early")) return 0;
+  const open = playerNewsOpen(root, followsSince, clock);
+  if (!playerEmailsOpen(root, since, clock) || !(open.early || open.follows)) return 0;
   await keepOuts(clock);
+  const follows = open.follows ? { since: from(root, followsSince) } : null;
+  const tokenOf = tokens(root);
   return tell(
     "player",
     root.mailer,
-    await duePlayerNews(from(root, since), { opensAt: root.opensAt, clock }),
-    { claim: claimPlayerNews, unclaim: unclaimPlayerNews, mail: due => playerMail(root.play.siteOrigin, due) },
+    await duePlayerNews(from(root, since), { opensAt: root.opensAt, early: open.early, follows, clock }),
+    {
+      claim: claimPlayerNews,
+      unclaim: unclaimPlayerNews,
+      mail: due => playerMail(root.play.siteOrigin, due, tokenOf(due, "player")),
+    },
     clock,
   );
 }

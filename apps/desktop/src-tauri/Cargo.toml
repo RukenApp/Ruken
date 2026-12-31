@@ -4,7 +4,7 @@ version = "0.1.1"
 edition = "2021"
 rust-version = "1.97"
 publish = false
-license-file = "../../../LICENSE.md"
+license = "FSL-1.1-ALv2"
 
 [lib]
 name = "ruken_desktop"

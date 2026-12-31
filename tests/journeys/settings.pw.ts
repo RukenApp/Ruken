@@ -4,6 +4,7 @@ import { settingsFixture } from "../support/settings.ts";
 import { openApp } from "../support/phone.ts";
 import { waitForState } from "../support/wait.ts";
 import { words } from "../../src/lib/words/en.ts";
+import { words as settingsWords } from "../../src/lib/words/settings/en.ts";
 
 test("Settings updates name, handle, phone with old-number notice, password, language, and cookies", async ({
   page,
@@ -13,7 +14,7 @@ test("Settings updates name, handle, phone with old-number notice, password, lan
     info,
     "415",
   );
-  const w = words.settings,
+  const w = settingsWords,
     a = words.gettingIn;
   const next = phone.replace("+1415", "+1416");
   const handle = "river" + phone.slice(-2);

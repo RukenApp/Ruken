@@ -27,7 +27,8 @@ export interface HeldReview {
 export interface DayStore {
   alreadySent(day: Date): Promise<boolean>;
   due(day: Date): Promise<HeldReview[]>;
-  lock(id: string): Promise<ReviewSnapshot | null>;
+  /** `adults` says whether it would be an 18+ game once let in. */
+  lock(id: string): Promise<(ReviewSnapshot & { adults: boolean }) | null>;
   apply(id: string, decision: Decision): Promise<string[]>;
   recordOutcome(reviewId: string, result: "applied" | "lapsed"): Promise<void>;
   recordDay(day: Date, seats: number): Promise<void>;

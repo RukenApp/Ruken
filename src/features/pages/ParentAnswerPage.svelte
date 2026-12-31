@@ -135,12 +135,12 @@
       padding-top: calc(2 * var(--space-3));
     }
   }
-  @media (orientation: landscape) {
+  @media (min-width: 30rem) and (orientation: landscape) {
     .parent {
       padding-top: calc(4 * var(--space-3));
     }
   }
-  @media (max-height: 31.25rem) and (orientation: landscape) {
+  @media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
     .parent {
       padding-top: var(--space-3);
     }
@@ -216,7 +216,7 @@
       grid-template-columns: 1fr;
     }
   }
-  @media (max-height: 31.25rem) and (orientation: landscape) {
+  @media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
     section {
       width: min(100%, var(--card-width-sideways));
       padding: var(--space-2) var(--space-5);

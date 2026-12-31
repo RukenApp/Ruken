@@ -19,6 +19,7 @@
   import { getWords } from "../../lib/ui/words.ts";
   import AppShell from "../../lib/ui/AppShell.svelte";
   import MenuBar from "../../lib/ui/MenuBar.svelte";
+  import { menuFirst } from "../../lib/ui/menu-first.svelte.ts";
   import TopRow from "../../lib/ui/TopRow.svelte";
   import Tabs from "../../lib/ui/Tabs.svelte";
   import IconButton from "../../lib/ui/IconButton.svelte";
@@ -61,6 +62,7 @@
   const words = getWords(),
     w = words.feed;
   const frame = getContext<FrameContext>(FRAME);
+  const atFirst = menuFirst();
   const first = untrack(() => (tab === "fresh" ? data.first : null));
   const signedIn = $derived(data.signedIn ?? page.data.signedIn);
   const finite = $derived(tab !== "fresh" && signedIn);
@@ -644,6 +646,15 @@
     data-state={feedState}
     data-sound-cue={$sound.cue ? "on" : "off"}
   >
+    {#snippet menu()}
+      <MenuBar
+        current="feed"
+        overClip
+        inboxNew={data.inboxNew ?? page.data.inboxNew ?? 0}
+        onpick={place => (place === "feed" ? choose("fresh") : press(place))}
+      />
+    {/snippet}
+    {#if atFirst.now}{@render menu()}{/if}
     <TopRow overClip left={item ? volume : undefined}>
       {#snippet center()}{#if tabs.length > 1}
           <Tabs {tabs} bind:value={picked} manual label={w.feeds} overClip onchange={choose} />
@@ -663,6 +674,8 @@
             <FeedPager
               covered={covered || watching}
               onclip={openGame}
+              onlike={() => item && !item.marks.liked && press("like", true)}
+              onhold={() => press("more")}
               bind:this={pager}
               {items}
               bind:index={() => (finite ? tabIndex : index), changeIndex}
@@ -696,13 +709,7 @@
         <div class="out"><FeedEnd {tab} {signin} {make} /></div>
       {/if}
     </main>
-    <MenuBar
-      current="feed"
-      overClip
-      inboxNew={data.inboxNew ?? page.data.inboxNew ?? 0}
-      onsearch={search}
-      onpick={place => (place === "feed" ? choose("fresh") : press(place))}
-    />
+    {#if !atFirst.now}{@render menu()}{/if}
     {#snippet feedback()}
       {#if notice}
         {#key notice}<Toast stays={!!preview} {...notice} place="top" ongone={() => (notice = undefined)} />{/key}
@@ -754,7 +761,7 @@
 </AppShell>
 
 <style>
-  @media (orientation: portrait) and (max-width: 37.5rem) {
+  @media (orientation: portrait) and (max-width: 37.5rem), (max-width: 29.99rem) {
     .feed {
       --clip-middle: 35%;
     }
@@ -782,7 +789,8 @@
     width: var(--feed-round);
     height: var(--feed-round);
   }
-  @media (max-height: 31.25rem) and (orientation: landscape), (min-width: 68.75rem) and (min-height: 37.5rem) {
+  @media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape),
+    (min-width: 68.75rem) and (min-height: 37.5rem) {
     .out {
       padding-bottom: var(--space-2);
     }

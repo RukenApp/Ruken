@@ -33,6 +33,8 @@ export interface MailLook {
   small?: string;
   /** Where to change what comes. */
   change?: MailButton;
+  /** Where to stop them all, without signing in. */
+  stop?: MailButton;
 }
 
 const SYSTEM = "'Schibsted Grotesk',-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif",
@@ -44,7 +46,7 @@ const escaped = (text: string) => text.replace(/[&<>"']/g, mark => `&#${String(m
 export function mailHtml(
   site: string,
   title: string,
-  { language, lines = [], code, button, things = [], small, change }: MailLook,
+  { language, lines = [], code, button, things = [], small, change, stop }: MailLook,
 ): string {
   const said = (text: string) =>
     text
@@ -77,7 +79,7 @@ export function mailHtml(
     things.map(({ line, button: next }) => box(p(line, `600 18px/1.35 ${SYSTEM}`) + pressed(next))).join("") +
     (button ? pressed(button) : "") +
     (small ? `<p style="margin:18px 0 0;font:400 15px/1.45 ${SYSTEM};color:${t.soft}">${said(small)}</p>` : "") +
-    `<p style="margin:32px 0 0;padding:18px 0 0;border-top:1px solid ${t.raised};font:400 14px/1.45 ${SYSTEM};color:${t.soft}">${change ? link(change) + " · " : ""}${link({ label: new URL(site).host, href: site })}</p>` +
+    `<p style="margin:32px 0 0;padding:18px 0 0;border-top:1px solid ${t.raised};font:400 14px/1.45 ${SYSTEM};color:${t.soft}">${[stop, change].map(one => (one ? link(one) + " · " : "")).join("")}${link({ label: new URL(site).host, href: site })}</p>` +
     `</td></tr></table></td></tr></table></body></html>`
   );
 }

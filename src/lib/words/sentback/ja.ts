@@ -12,15 +12,17 @@ export const words = {
         `このひとこと紹介は、ゲームの内容と違います。「${name}」がどんなゲームかを書いてください。`,
     },
     files: {
-      wont_start: "ゲームが起動しませんでした。GitHubで直して、もう一度送ってください。",
-      breaks: "遊んでいる途中でゲームが動かなくなりました。GitHubで直して、もう一度送ってください。",
-      past_limit: "ゲームの容量がRukenの上限を超えています。GitHubでファイルを減らして、もう一度送ってください。",
+      wont_start: "ゲームが起動しませんでした。直して、もう一度送ってください。",
+      breaks: "遊んでいる途中でゲームが動かなくなりました。直して、もう一度送ってください。",
+      past_limit: "ゲームの容量がRukenの上限を超えています。ファイルを減らして、もう一度送ってください。",
       pornography: "Rukenではポルノを受け付けていません。",
       gambling: "Rukenではギャンブルは認められていません。",
-      ads: "Rukenのゲームには広告を入れられません。GitHubで広告を取り除いて、もう一度送ってください。",
+      ads: "Rukenのゲームには広告を入れられません。広告を取り除いて、もう一度送ってください。",
       // Staff's own words follow.
       not_good_enough: (name: string) =>
         `「${name}」は動きますが、Rukenで公開するにはまだ十分な出来ではありません。まずここを変えてください：`,
+      someone_elses: (name: string) =>
+        `「${name}」に、ほかの人の作品が使われています。取り除くか、許可を得てから、もう一度送ってください。見つかったもの：`,
     },
     plays_on: {
       needs_keyboard: (name: string) =>

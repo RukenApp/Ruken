@@ -1,4 +1,5 @@
 import { systemClock } from "../../lib/clock.ts";
+import { offNow } from "../../lib/hidden.ts";
 import { editsAs, isTheirs, type Viewer } from "../accounts/accounts.browser.ts";
 
 export interface PlayViewer {
@@ -69,6 +70,11 @@ function filesFor({ testPullId, testSentBack }: PlayGame, live: string | null, o
 const isTooYoung = ({ ageRating }: PlayGame, viewer: PlayViewer | null) =>
   (ageRating === "age_18" && viewer?.ageBand !== "adult") || (ageRating === "age_16" && viewer?.ageBand === "under16");
 
+/** While 18+ games are held back, only who makes one opens it, and nobody's face is checked. */
+const isHeld = ({ ageRating }: PlayGame) => ageRating === "age_18" && offNow("adults");
+const needsFace = (game: PlayGame, viewer: PlayViewer) =>
+  game.ageRating === "age_18" && !isHeld(game) && !viewer.ageVerified;
+
 export function mayPlay(
   game: PlayGame | null,
   viewer: PlayViewer | null,
@@ -89,9 +95,9 @@ export function mayPlay(
   if (tries && pullId !== live) game = { ...game, ageRating: stricter(game.ageRating, game.heldAgeRating ?? null) };
   const early = basis === "own_game" || basis === "staff" || viewer?.isPlaytester;
   if (game.releasedAt && game.releasedAt > now && !early) return { refused: "not-out" };
-  if (isTooYoung(game, viewer)) return { refused: "missing" };
+  if (isTooYoung(game, viewer) || (isHeld(game) && basis !== "own_game")) return { refused: "missing" };
   if (!viewer) return { refused: "sign-in" };
-  if (game.ageRating === "age_18" && !viewer.ageVerified) return { refused: "age-check" };
+  if (needsFace(game, viewer)) return { refused: "age-check" };
   if (!basis) return { refused: "join" };
   if (pullId !== game.livePullId) game = { ...game, connectHosts: game.waitingHosts ?? [] };
   return { basis, userId: viewer.userId, game, pullId };

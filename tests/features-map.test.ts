@@ -1,4 +1,4 @@
-// The feature map (docs/superpowers/features.md; spec slice 1, criterion 16): one line per journey, each naming its
+// The feature map (docs/features.md; spec slice 1, criterion 16): one line per journey, each naming its
 // test as `path` › `test title`. This fails when a line names a test that does not exist, or a journey test is on no
 // line, so the map and the journeys cannot drift apart.
 import { describe, expect, it } from "bun:test";
@@ -6,7 +6,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path/posix";
 import { slashed } from "../scripts/paths.ts";
 
-const MAP = "docs/superpowers/features.md";
+const MAP = "docs/features.md";
 const JOURNEYS = "tests/journeys";
 
 /** Each journey line's test: the file and the test's title, written `path` › `title`. */

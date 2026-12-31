@@ -1,7 +1,9 @@
-// Ruken as ruken.io shows it (docs/superpowers/smaller-ruken.md). Every other journey sees the hidden features too.
+// Ruken as ruken.io shows it (docs/smaller-ruken.md). Every other journey sees the hidden features too.
 import { expect, test, type Page } from "@playwright/test";
 import { AS_LIVE_COOKIE } from "../../src/lib/hidden.ts";
 import { words } from "../../src/lib/words/en.ts";
+import { TERMS_VERSION } from "../../src/features/accounts/terms.ts";
+import { words as agreeWords } from "../../src/lib/words/agree/en.ts";
 import { words as emailWords } from "../../src/lib/words/email/en.ts";
 import { accountFixture, somewhereElse } from "../support/accounts.ts";
 import { layoutProblems } from "../support/layout.ts";
@@ -38,6 +40,15 @@ test("on ruken.io someone joins and signs in with an email, and nothing asks for
     await pick(page, words.field.day, "14");
     await pick(page, words.field.year, "1990");
     await pick(page, new RegExp("^" + emailWords.live), "United States");
+    // The line above the button names it, and both pages open from it.
+    const agrees = page.getByText("By pressing " + by.text);
+    await expect(agrees).toHaveText(`By pressing ${by.text}, you agree to the Terms, and you've read Privacy.`);
+    await expect(agrees.getByRole("link")).toHaveText([w.termsLink, w.privacy]);
+    // Both are read at once, as the card may still be sliding up.
+    const press = (await button(by.text).elementHandle())!;
+    expect(
+      await agrees.evaluate((line, b) => line.getBoundingClientRect().bottom <= b.getBoundingClientRect().top, press),
+    ).toBe(true);
     await button(by.text).click();
     await state("code", "waiting");
     await field(page, emailWords.code.label).fill(await readCode(email));
@@ -49,7 +60,11 @@ test("on ruken.io someone joins and signs in with an email, and nothing asks for
     await pick(page, /^State/, "Texas");
     await button(w.done).click();
     await expect(page).toHaveURL("/search?q=orbit");
-    expect(await db.user.findUniqueOrThrow({ where: { email } })).toMatchObject({ phoneNumber: null });
+    expect(await db.user.findUniqueOrThrow({ where: { email } })).toMatchObject({
+      phoneNumber: null,
+      termsVersion: TERMS_VERSION,
+      termsAgreedAt: expect.any(Date),
+    });
 
     await page.context().clearCookies({ name: "rk_session" });
     await openApp(page, "/sign-in?next=%2Ffeed");
@@ -60,6 +75,37 @@ test("on ruken.io someone joins and signs in with an email, and nothing asks for
   } finally {
     await db.makerPage.deleteMany({ where: { user: { email } } });
     await db.user.deleteMany({ where: { email } });
+    await cleanup();
+  }
+});
+
+test("on ruken.io a closed country is told so, and no address is kept", async ({ page }, info) => {
+  const { db, phone, button, state, cleanup } = accountFixture(page, info, "843");
+  const email = `reed${phone.slice(1)}@example.com`;
+  try {
+    await openApp(page, "/sign-up");
+    await field(page, words.field.email).fill(email);
+    await pick(page, new RegExp("^" + emailWords.live), "Singapore");
+    await button(by.text).click();
+    await state("nocountry", "country-closed");
+    await expect(button(w.tell)).toHaveCount(0);
+    await expect(button(w.clips)).toHaveCount(1);
+    expect(await layoutProblems(page)).toEqual([]);
+    const asked = await page.evaluate(
+      body =>
+        fetch("/api/accounts/country-waitlist", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body,
+        }).then(answer => answer.status),
+      JSON.stringify({ countryCode: "SG", email }),
+    );
+    expect(asked).toBe(404);
+    expect(await db.countryWaitlist.count({ where: { email } })).toBe(0);
+    await button(w.clips).click();
+    await expect(page.getByRole("dialog", { name: w.title.nocountry })).toHaveCount(0);
+  } finally {
+    await db.countryWaitlist.deleteMany({ where: { email } });
     await cleanup();
   }
 });
@@ -93,6 +139,9 @@ test("on ruken.io someone who joined with a phone gets in with it, adds an email
     await field(page, words.field.email).fill(email);
     await field(page, w.password).fill(password);
     await button(w.signIn).click();
+    // They joined before the Terms were finished, so Ruken opens on the question.
+    await expect(page).toHaveURL(/\/agree$/);
+    await page.getByRole("button", { name: agreeWords.yes }).click();
     await expect(page).toHaveURL(/\/feed$/);
   } finally {
     await finish();
@@ -104,7 +153,22 @@ test("on ruken.io a hidden page leads to the nearest one that is there, and ever
 }, info) => {
   const { db, id, finish } = await settingsFixture(page, info, "842");
   try {
-    // Ruken opens on the ask for an email for someone who has only a phone number, and goes on without one.
+    // Someone who joined before the Terms were finished is asked to agree, once.
+    // Settings and the Terms open without a yes, and any other page asks first and comes back to it after.
+    for (const path of ["/settings", "/terms"]) {
+      await openApp(page, path);
+      await expect(page).toHaveURL(new RegExp(path + "$"));
+    }
+    await openApp(page, "/search?q=orbit");
+    await expect(page).toHaveURL("/agree?next=%2Fsearch%3Fq%3Dorbit");
+    expect(await layoutProblems(page)).toEqual([]);
+    await page.getByRole("button", { name: agreeWords.yes }).click();
+    await expect(page).toHaveURL("/search?q=orbit");
+    await openApp(page, "/feed");
+    // Then Ruken opens on the ask for an email for someone who has only a phone number, and goes on without one.
+    await expect(page).toHaveURL(/\/settings\/email$/);
+    expect(await db.user.findUniqueOrThrow({ where: { id } })).toMatchObject({ termsVersion: TERMS_VERSION });
+    await openApp(page, "/agree");
     await openApp(page, "/feed");
     await expect(page).toHaveURL(/\/settings\/email$/);
     await openApp(page, "/me");
@@ -124,6 +188,7 @@ test("on ruken.io a hidden page leads to the nearest one that is there, and ever
       await expect(page).toHaveURL(new RegExp(to.replaceAll("/", "\\/") + "$"));
     }
     expect((await page.request.get("/api/games/test-orbit-hop/talks")).status()).toBe(404);
+    const links = new Map<string, string>();
     for (const path of [
       "/feed",
       "/g/test-orbit-hop",
@@ -132,11 +197,24 @@ test("on ruken.io a hidden page leads to the nearest one that is there, and ever
       "/inbox",
       "/search",
       "/help",
+      "/help/topic/safety",
+      "/help/topic/making",
+      "/rules",
       "/for-makers",
     ]) {
       await openApp(page, path);
       expect(await layoutProblems(page), path).toEqual([]);
+      for (const link of await page.locator('a[href^="/"]').evaluateAll(all => all.map(a => a.getAttribute("href")!)))
+        links.set(link.split("#")[0]!, path);
     }
+    // Nothing left in sight leads to something hidden, or to nothing.
+    for (const [link, from] of links) {
+      const answer = await page.request.get(link, { maxRedirects: 0 });
+      expect(answer.status(), `${link}, on ${from}`).toBe(200);
+    }
+    // Playtests and wishlists are hidden, so the one email left to pick is about makers they follow.
+    await openApp(page, "/settings/emails");
+    await expect(page.getByRole("switch")).toHaveCount(1);
     await openApp(page, "/feed");
     await expect(page.getByRole("tab")).toHaveCount(0);
     // Where the buttons are in a row, each round one is level with the next and has its word or count under it.

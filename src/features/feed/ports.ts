@@ -107,6 +107,12 @@ export const media = (key: string) => `/media/${key}`;
 // The view contract stays independent of the server search and game repositories.
 export type FoundMember = Pick<Maker, "handle" | "name"> & { photo: string | null; following: boolean };
 
+/** What Search shows before anything is typed. `kinds` are the words themselves, as a search finds them. */
+export interface Browse {
+  games: Found["games"];
+  kinds: string[];
+}
+
 export interface Found {
   members: FoundMember[];
   memberState: "none" | "ready" | "limited" | "signed-out";

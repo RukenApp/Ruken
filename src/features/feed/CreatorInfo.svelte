@@ -222,7 +222,9 @@
     white-space: normal;
     overflow-wrap: anywhere;
   }
-  @media (max-width: 37.5rem) and (orientation: portrait), (max-height: 31.25rem) and (orientation: landscape) {
+  @media (max-width: 37.5rem) and (orientation: portrait),
+    (max-width: 29.99rem),
+    (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
     .info .pair :global(.play),
     .info .pair :global(.button) {
       padding-inline: var(--space-3);
@@ -250,7 +252,7 @@
       font-size: var(--text-lg);
     }
   }
-  @media (orientation: landscape) and (max-height: 31.25rem) {
+  @media (min-width: 30rem) and (orientation: landscape) and (max-height: 31.25rem) {
     p {
       display: none;
     }

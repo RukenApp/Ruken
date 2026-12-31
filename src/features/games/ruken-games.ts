@@ -1,9 +1,9 @@
-import { pickMakerWords, type MakerWordsShape } from "../../lib/words/maker/index.ts";
+import { pickKindWords, type KindWords } from "../../lib/words/kinds/index.ts";
 
 // The eight games Ruken makes itself. Always free, and not part of what makers are paid from. The names are the owner's
 // working names. Home shows a game that isn't out as coming soon, with the drawing named after its `id`.
 
-type Kind = keyof MakerWordsShape["questions"]["kinds"];
+type Kind = keyof KindWords;
 /** `out` is the game's short name on Ruken, added once it is out. Nothing reads it yet. */
 type RukenGame = { id: string; name: string; kinds: readonly Kind[]; out?: string };
 
@@ -28,7 +28,7 @@ export interface RukenGameTile {
 
 /** The eight games as Home draws them. The server makes them, so Home never loads the makers' words. */
 export function rukenGameTiles(wanted: string | readonly string[]): RukenGameTile[] {
-  const names = pickMakerWords(wanted).questions.kinds;
+  const names = pickKindWords(wanted);
   const games: readonly (RukenGame & { id: RukenGameId })[] = rukenGames;
   return games.map(({ id, name, kinds }) => ({ id, name, kinds: kinds.map(kind => names[kind]) }));
 }

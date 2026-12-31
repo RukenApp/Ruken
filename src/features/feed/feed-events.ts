@@ -7,7 +7,8 @@ export function feedEvents(capture: FrameContext["capture"]) {
     playing(id: string) {
       if (viewed.has(id)) return;
       viewed.add(id);
-      capture("clip viewed", id);
+      // Never which one: what somebody watched is not for another company to hold.
+      capture("clip viewed", "clip");
     },
     sent(count: number) {
       capture("sent", String(count));

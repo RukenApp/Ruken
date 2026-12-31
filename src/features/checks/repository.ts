@@ -26,6 +26,7 @@ import {
   type Hand,
   type MakerGame,
   type StillOpen,
+  isUrgent,
 } from "../games/games.ts";
 import {
   actionLimit,
@@ -204,7 +205,7 @@ async function reportCases(db: Tx, userId: string) {
   const where = { reports: { some: {} } };
   const about = await db.game.findMany({
     where,
-    select: { id: true, makerUserId: true, reports: { select: { userId: true, madeAt: true } } },
+    select: { id: true, makerUserId: true, reports: { select: { userId: true, madeAt: true, reason: true } } },
   });
   const games = await db.game.findMany({
     where: { ...where, id: { in: about.map(({ id }) => id) } },
@@ -217,6 +218,7 @@ async function reportCases(db: Tx, userId: string) {
       game,
       own: ownOf({ writer: makerUserId, reporters: reports.map(report => report.userId) }, selves),
       ...waitingSince(reports),
+      urgent: isUrgent(reports),
     };
   });
 }
@@ -665,8 +667,11 @@ export function checksRepository(clock: Clock, db = prisma()) {
     const games = gamesRepository(db, tx);
     return {
       async lock(id: string) {
-        const [game] = await tx.$queryRaw<ReviewSnapshot[]>`SELECT id, state::text, "pendingPullId",
-          "pendingSince", "livePullId", "changedAt" FROM "Game" WHERE id = ${id} FOR UPDATE`;
+        const [game] = await tx.$queryRaw<
+          (ReviewSnapshot & { adults: boolean })[]
+        >`SELECT id, state::text, "pendingPullId",
+          "pendingSince", "livePullId", "changedAt", COALESCE("heldAgeRating", "ageRating") IS NOT DISTINCT FROM 'age_18' AS adults
+          FROM "Game" WHERE id = ${id} FOR UPDATE`;
         return game ?? null;
       },
       async reportCase(slug: string, id: string) {

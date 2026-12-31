@@ -440,7 +440,7 @@
   .film :global(.clip) {
     min-height: 0;
   }
-  @media (orientation: landscape) and (max-height: 31.25rem) {
+  @media (min-width: 30rem) and (orientation: landscape) and (max-height: 31.25rem) {
     .preview {
       grid-template-columns: 5rem minmax(0, 1fr);
     }

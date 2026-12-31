@@ -2,7 +2,7 @@
 // words here. These hold every name the server keeps to a word, and what the owner ruled about how the words read.
 import { expect, it } from "bun:test";
 import { words as en } from "../../../src/lib/words/en.ts";
-import { pageReasons } from "../../../src/features/staff/views.ts";
+import { pageDownReasons, pageReasons } from "../../../src/features/staff/views.ts";
 import { pickProfileWords } from "../../../src/lib/words/profiles/index.ts";
 import { pickStaffWords } from "../../../src/lib/words/staff/index.ts";
 
@@ -59,6 +59,7 @@ it("has a word for every name the server keeps", () => {
     "letters",
     "money",
     "money_held",
+    "numbers",
     "owner",
     "people",
     "practice",
@@ -191,8 +192,10 @@ it("stays out of the words every page loads", () => {
 // Its reporter picks one, staff pick one, and its owner is told one, so all three name the same thing.
 it("says each reason about a page the same to its reporter, to staff and to its owner", () => {
   const { pageReport, takenDown } = pickProfileWords(),
-    staff = pageReasons("en");
-  expect(staff).toMatchObject(pageReport.reasons);
+    staff = pageDownReasons("en");
+  expect(pageReasons("en")).toMatchObject(pageReport.reasons);
+  // What can't wait is a reason to report a page, and its owner is never told that one was given.
+  expect(Object.keys(pageReasons("en")).slice(0, 3)).toEqual(["child_harm", "private_picture", "danger"]);
   expect(Object.keys(staff)).toEqual(Object.keys(takenDown.reasons));
   expect(
     Object.keys(staff).map(reason => [staff[reason], takenDown.reasons[reason as keyof typeof takenDown.reasons]]),

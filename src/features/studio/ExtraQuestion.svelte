@@ -267,7 +267,7 @@
     max-width: 20rem;
     aspect-ratio: 16/10;
   }
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     .stack :global(.prices) {
       grid-template-columns: repeat(3, minmax(0, 1fr));
     }

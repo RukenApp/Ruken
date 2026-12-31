@@ -13,7 +13,7 @@ it("reserves every fixed address beside a game", () => {
   expect(match("agreement")).toBe(false);
 });
 
-it("shows the full version four deal unchanged", () => {
-  const deal = readFileSync("src/features/games/library/maker-agreement-v4.txt", "utf8");
+it("shows the full version five deal unchanged", () => {
+  const deal = readFileSync("src/features/games/library/maker-agreement-v5.txt", "utf8");
   expect(pickMakerWords().studio.points.join("\n")).toBe(deal.trim());
 });

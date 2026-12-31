@@ -35,7 +35,7 @@ const input = {
   region: null,
   phone: "+13125550149",
   birthDate: { year: 2000, month: 3, day: 4 },
-  password: "abcdefgh",
+  password: "fernmoss",
   browser: newBrowserValue(),
   address,
 };
@@ -91,7 +91,7 @@ it("refuses the same when a request skips the page, and gives that browser no co
     step: "signup",
     country: "CA",
     phone: "5145550114",
-    password: "abcdefgh",
+    password: "fernmoss",
     year: String(year),
     month: String(month),
     day: String(day),
@@ -237,6 +237,19 @@ it("a verified reset signs in from the real address even after its fifth guess",
   if (!code) throw new Error("No reset code");
   expect(await service.signIn(phone, "newpassword", address, code)).toBeArray();
   expect((await db.session.findFirstOrThrow({ where: { userId: id } })).ipAddress).toBe(address);
+});
+
+it("takes no easy password and no name that sounds like Ruken's own", async () => {
+  expect(await service.beginSignUp({ ...input, password: "Password1" })).toBe("easy");
+  // The code isn't used up, so they can pick another password with it.
+  expect(await service.signIn(input.phone, "iloveyou1", address, "123456")).toBe("easy");
+  const db = database.prisma;
+  const { id } = await db.user.create({ data: { name: "Moss", email: "moss@example.test" } });
+  expect(await service.saveName(id, "Ruken Support", "moss")).toEqual({ status: "ourname" });
+  expect(await service.saveName(id, "Moss", "moss")).toEqual({ status: "saved" });
+  // Whoever has such a name already can still change their address.
+  await db.makerPage.update({ where: { userId: id }, data: { name: "Ruken" } });
+  expect(await service.saveName(id, "Ruken", "moss.two")).toEqual({ status: "saved" });
 });
 
 it("requires the same browser and a code, accepts eight characters and narrows the kept session", async () => {

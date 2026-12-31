@@ -2,6 +2,7 @@
   import { defineMeta } from "@storybook/sveltekit";
   import About from "../features/pages/company/About.svelte";
   import { colourCodes } from "../features/pages/company/colours.ts";
+  import Licenses from "../features/pages/company/Licenses.svelte";
   import News from "../features/pages/company/News.svelte";
   import NewsPost from "../features/pages/company/NewsPost.svelte";
   import Press from "../features/pages/company/Press.svelte";
@@ -42,6 +43,9 @@
 </Story>
 <Story asChild name="Press, later">
   <main><PublicFrame path="/press" signedIn={false}><Press {colours} aiFirst /></PublicFrame></main>
+</Story>
+<Story asChild name="Licenses">
+  <main><PublicFrame path="/licenses" signedIn={false}><Licenses /></PublicFrame></main>
 </Story>
 
 <Story asChild name="PageTop, with a day" tags={["display"]}>

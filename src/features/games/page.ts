@@ -1,3 +1,4 @@
+import { offNow } from "../../lib/hidden.ts";
 import type { Viewer } from "../accounts/accounts.browser.ts";
 
 export type Age = "age_3" | "age_7" | "age_12" | "age_16" | "age_18";
@@ -61,10 +62,11 @@ export type GameScreen =
   | { state: "gone"; name: string; maker: string; removed: boolean }
   | { state: "loading" | "offline" | "missing" };
 
+/** The ages of the games someone may see. While 18+ games are held back, nobody sees one. */
 export function visibleAges(viewer: Pick<Viewer, "ageBand"> | null): Age[] {
   const ages: Age[] = ["age_3", "age_7", "age_12"];
   if (viewer?.ageBand !== "under16") ages.push("age_16");
-  if (viewer?.ageBand === "adult") ages.push("age_18");
+  if (viewer?.ageBand === "adult" && !offNow("adults")) ages.push("age_18");
   return ages;
 }
 

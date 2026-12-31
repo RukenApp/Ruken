@@ -279,19 +279,19 @@
     text-underline-offset: var(--space-1);
   }
 
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     .body {
       padding-top: var(--space-5);
     }
   }
   /* The cookie card reaches the foot's links on a phone, and on a tablet in a language with longer words, so the foot can be scrolled
      clear of it. */
-  @media (max-width: 62.49rem), (max-height: 31.25rem) and (orientation: landscape) {
+  @media (max-width: 62.49rem), (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
     footer {
       padding-bottom: calc(var(--notice-room) + var(--space-6));
     }
   }
-  @media (max-width: 62.49rem) and (max-height: 31.25rem) and (orientation: landscape) {
+  @media (max-width: 62.49rem) and (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
     .body {
       padding-top: var(--space-5);
     }

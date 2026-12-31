@@ -891,7 +891,7 @@
       box-shadow: 0 0 0 var(--space-1) var(--pg-bg);
     }
   }
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     .banner {
       height: calc(var(--target) * 2);
     }
@@ -916,7 +916,7 @@
     }
   }
   /* Sideways and on a computer the two stand side by side. The menu is at the top left, or down the left edge. */
-  @media (max-height: 31.25rem) and (orientation: landscape) {
+  @media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
     .maker {
       max-width: none;
       padding-bottom: var(--space-4);

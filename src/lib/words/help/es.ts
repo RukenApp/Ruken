@@ -19,8 +19,14 @@ export const words = {
   none: "No encontramos nada con eso",
   reset: "Volver a los temas",
   more: "Más sobre esto",
-  topics: { "signing-in": "Iniciar sesión", playing: "Jugar", buying: "Compras y membresía", making: "Crear juegos" },
-  pay: "Fechas de pago en el acuerdo de autor",
+  topics: {
+    "signing-in": "Iniciar sesión",
+    playing: "Jugar",
+    buying: "Compras y membresía",
+    making: "Crear juegos",
+    safety: "Tu seguridad",
+  },
+  pay: "Ver cómo cobran los autores",
   home: "Ir a Ayuda",
   missing: "No encontramos esa respuesta",
   moved: "Puede que haya cambiado de lugar. Busca en Ayuda o elige un tema.",
@@ -87,7 +93,57 @@ export const words = {
         "Por ahora no puedes usar tu cuenta. Abre Ruken para ver el motivo y el día en que termina la pausa.",
         "Ese día se abre sola otra vez. No tienes que hacer nada.",
         "Lo que hiciste se queda donde está.",
+        "¿Crees que nos equivocamos? Toca Pídenos otra revisión.",
       ],
+    },
+    "get-into-ruken": {
+      title: "¿Cómo entro en Ruken?",
+      lines: [
+        "Ruken está en beta privada, así que necesitas una invitación para crear una cuenta.",
+        "Toca Unirme a la lista de espera y deja tus datos. Te enviamos una invitación cuando te toque.",
+        "¿Tienes una invitación? Abre su enlace y regístrate ahí.",
+        "Mientras esperas, puedes ver los clips del feed.",
+      ],
+      action: { href: "/sign-up", label: "Unirme a la lista de espera" },
+    },
+    "report-something": {
+      title: "¿Cómo denuncio algo?",
+      lines: [
+        "Un juego: abre su página y toca Denunciar este juego. Mientras juegas, abre el menú y toca Informar de un problema.",
+        "Una página: ábrela, toca Más y luego Denunciar esta página.",
+        "Elige qué está mal y toca Enviar denuncia.",
+        "Nunca le decimos a nadie quién hizo una denuncia.",
+        "¿No tienes cuenta? También puedes escribirnos con el botón de abajo.",
+      ],
+      note: "Si alguien está en peligro ahora mismo, llama primero al número de emergencias de tu país.",
+      action: { href: "/contact", label: "Contacta con Ruken" },
+    },
+    "block-someone": {
+      title: "¿Cómo bloqueo o silencio a alguien?",
+      lines: [
+        "Abre su página y toca Más.",
+        "Toca Bloquear, o Silenciar si solo quieres ver menos de esa persona. No se le avisa.",
+        "Para deshacerlo, abre Ajustes y luego Personas.",
+      ],
+    },
+    "got-a-warning": {
+      title: "Recibí una advertencia",
+      lines: [
+        "Una advertencia significa que algo que publicaste rompió las reglas de la casa. Nuestro aviso dice qué y por qué.",
+        "Todavía no hay nada en pausa. La próxima vez, tu cuenta queda en pausa 7 días, y después 30. Luego se puede cerrar para siempre.",
+        "Cada una deja de contar después de un año.",
+        "¿Crees que nos equivocamos? Toca Pídenos otra revisión en el aviso. Puedes hacerlo una vez.",
+      ],
+      action: { href: "/rules", label: "Leer las reglas de la casa" },
+    },
+    "delete-my-account": {
+      title: "¿Cómo elimino mi cuenta?",
+      lines: [
+        "Abre Ajustes y toca Eliminar mi cuenta.",
+        "Tienes 14 días para cambiar de opinión. Inicia sesión antes de que terminen para conservarla.",
+        "Después, tu cuenta desaparece para siempre y no podemos recuperarla.",
+      ],
+      action: settings,
     },
     astart: {
       title: "Un juego no empieza",
@@ -157,6 +213,29 @@ export const words = {
       lines: ["GitHub es un sitio web gratis que guarda los archivos de tu juego. Ruken copia tu juego desde ahí."],
       action: { href: "https://github.com/new", label: "Crear un repositorio en GitHub" },
     },
+    "ruken-kit": {
+      title: "Pausa y silencia tu juego con Ruken",
+      lines: [
+        "El kit de Ruken es un script pequeño. Le dice a tu juego cuándo parar y cuándo quitar el sonido.",
+        "Pon la primera línea de abajo en index.html, antes del script de tu juego.",
+        "Pon las otras líneas en tu juego y completa lo que lo para y lo que quita el sonido.",
+        "Abre Estudio y luego tu juego. En Primero pruébalo, toca Jugarlo. Pon la pausa: tu juego debería pararse.",
+      ],
+      note: "Tu juego funciona aunque el kit no cargue.",
+      action: studio,
+    },
+    terminal: {
+      title: "Envía tu juego desde una terminal",
+      lines: [
+        "Instala Node 22 o una versión más nueva desde nodejs.org. Es gratis.",
+        "Ejecuta la primera línea de abajo. Se abre tu navegador. Pulsa Sí una sola vez.",
+        "Ejecuta la segunda línea con el nombre de tu juego. Te responde con su dirección en Ruken.",
+        "Ejecuta la tercera línea con esa dirección y tu propio archivo .zip. index.html debe estar directamente en él.",
+        "Ejecuta npx @ruken/cli help all para ver todo lo demás que puedes hacer desde una terminal.",
+      ],
+      note: "Puedes quitarle el acceso a una computadora cuando quieras en ruken.io/me/computers.",
+      action: studio,
+    },
     "record-screen": { title: "Graba tu pantalla", lines: [record, ...clips] },
     // The engines' own menu names stay in English.
     "web-game": {
@@ -222,9 +301,9 @@ export const words = {
     title: "¿Hecho con un motor de juegos?",
     then: "Después ponlo en Ruken",
     ship: [
-      "Pon en GitHub todo lo que hay en esa carpeta. El sitio web de GitHub acepta archivos de hasta 25 MB. Para uno más grande, usa GitHub Desktop.",
-      "En Estudio, elige tu proyecto. En ¿Qué carpeta? escribe la carpeta que tiene index.html dentro.",
-      "Presiona Copiar mi juego. Luego, en Primero pruébalo, presiona Jugarlo.",
+      "Haz un .zip con todo lo que hay en esa carpeta, con index.html en la carpeta principal.",
+      "En Estudio, cuando pregunte dónde están los archivos de tu juego, elige En mi computadora. Luego elige el .zip. ¿Tu juego está en GitHub? Elige En GitHub, luego tu proyecto y la carpeta que tiene index.html dentro.",
+      "En Primero pruébalo, presiona Jugarlo.",
     ],
     /** Unreal's files are too big for GitHub. */
     zip: [
@@ -250,7 +329,7 @@ export const words = {
         "Comprueba que la carpeta Build también esté, junto a index.html.",
       ],
       gamemaker: [
-        "Envía lo que había dentro del zip, no el zip.",
+        "Revisa que index.html esté en la carpeta principal de tu .zip, no dentro de otra carpeta.",
         "No uses show_message. Su ventana no se abre en Ruken.",
       ],
       bevy: [
@@ -280,7 +359,7 @@ export const words = {
         "Los juegos que están empatados cambian de lugar de un día a otro.",
         "Cuando ya viste todos los juegos, el feed vuelve a empezar. Mientras Ruken tenga uno solo, termina después de ese.",
         "Los juegos hechos para adultos no están en el feed.",
-        "Para autores. Puedes agregar más de un clip por juego. Si la gente mira tu clip pero no toca Jugar, te lo diremos.",
+        "Para autores. Puedes agregar más de un clip por juego. Si la gente mira tu clip pero no toca Jugar, te lo diremos. Números, en Estudio, muestra qué clip consigue que más personas jueguen.",
         "Lo que nos guardamos. No compartimos los números exactos para que nadie pueda hacer trampa con el feed.",
       ],
     },
@@ -300,21 +379,21 @@ export const words = {
   copied: "Copiado. Pégalo en tu asistente de IA.",
   manual: "Si no puedes copiarlo, abre Leer el mensaje, selecciona el texto y cópialo a mano.",
   intro:
-    "¿Usas un asistente de IA para programar? Copia esto y pégalo ahí. Prepara tu juego y lo pone en GitHub. Después te dice qué te falta hacer en Ruken.",
+    "¿Usas un asistente de IA para programar? Copia esto y pégalo ahí. Prepara tu juego para enviarlo. Después te dice qué te falta hacer en Ruken.",
   prompt: [
-    "Ayúdame a poner mi juego en Ruken (ruken.io). Ruken es un sitio web donde la gente encuentra juegos web y los juega. Copia un juego desde GitHub y lo ejecuta en un navegador web, en teléfonos y en computadoras.",
-    "Prepara mi juego y ponlo en GitHub. No cambies cómo se juega. Pregúntame antes de eliminar algo o de publicarlo.",
+    "Ayúdame a poner mi juego en Ruken (ruken.io). Ruken es un sitio web donde la gente encuentra juegos web y los juega. Recibe un juego en un archivo .zip o desde GitHub, y lo ejecuta en un navegador web, en teléfonos y en computadoras.",
+    "Prepara mi juego para enviarlo. No cambies cómo se juega. Pregúntame antes de eliminar algo o de publicarlo.",
     "Haz que el juego funcione en un navegador web, empezando desde un archivo llamado index.html. Si se hizo con un motor de juegos, expórtalo para la web (HTML5 o WebGL).",
     "Haz que funcione en un teléfono (táctil, con una pantalla más alta que ancha) y en una computadora (mouse y teclado, con una pantalla más ancha que alta). Debe ajustarse a la ventana en cualquier tamaño.",
     "Pon index.html en el primer nivel de la carpeta del juego. Usa rutas relativas como game.js. Usa solo archivos reales, sin enlaces ni Git LFS. Dime qué sitios web usa el juego, para scripts, fuentes o cualquier otra cosa.",
-    "Pon el juego en GitHub, en su propio repositorio. Luego dime el nombre del repositorio, su rama y la carpeta que contiene index.html.",
+    "Haz un .zip del juego con index.html en la carpeta principal. Si el juego ya está en GitHub, mejor dime el nombre del repositorio, su rama y la carpeta que contiene index.html.",
     "Ayúdame a grabar clips de mi juego. " + clips.join(" ") + " " + maker.questions.pictures,
     "Cuando termines, dime cómo acabar en un navegador. Iniciar sesión en ruken.io, abrir Estudio en ruken.io/make, presionar Agregar un juego, responder las preguntas, probar el juego, leer el acuerdo de autor y presionar Enviar a revisión.",
   ].join("\n\n"),
   need: "Lo que necesitas",
   needs: [
     "Tu juego, funcionando en un navegador web. Empieza desde un archivo llamado index.html.",
-    "Tu juego en GitHub.",
+    "Tu juego en un archivo .zip, o en GitHub.",
     "Un clip de alguien jugando tu juego. Los clips verticales son para teléfonos y los horizontales, para computadoras.",
     maker.questions.pictures,
     ...clips,
@@ -331,7 +410,7 @@ export const words = {
       title: "2. Agrega tu juego",
       lines: [
         "Abre Estudio. Ponle un nombre a tu estudio y presiona Agregar un juego.",
-        "Ponle a tu juego un nombre y una línea que lo describa. Presiona Conectar GitHub, elige tu proyecto y dile a Ruken qué rama y qué carpeta tienen index.html. Presiona Copiar mi juego.",
+        "Ponle a tu juego un nombre y una línea que lo describa. Luego agrega sus archivos. ¿Están en tu computadora? Elige un .zip con index.html en la carpeta principal. ¿Están en GitHub? Conéctalo, elige tu proyecto y dile a Ruken qué rama y qué carpeta tienen index.html.",
         "Agrega clips e imágenes, cuenta a los jugadores de qué trata tu juego y elige de qué tipo es. Di cómo se juega, qué sitios web usa y qué contiene. Ningún juego puede tener pornografía, apuestas ni anuncios.",
       ],
     },

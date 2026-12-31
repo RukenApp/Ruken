@@ -8,6 +8,12 @@ export const words = {
     button: "ログイン",
     body: (site: string) => `Ruken: 参加できるようになりました。ログインして遊びましょう: ${site}/sign-in`,
   },
+  onList: {
+    subject: "Rukenの順番待ちに登録しました",
+    button: "クリップを見る",
+    body: (site: string) =>
+      `順番待ちに登録しました。少しずつご案内しています。順番が来たらメールでお知らせします。お待ちの間も、すべてのクリップを見られます：${site}/feed`,
+  },
   already: {
     subject: "Rukenのアカウントはすでにあります",
     button: "ログイン",
@@ -19,6 +25,12 @@ export const words = {
     button: "新しいパスワードを決める",
     body: (site: string) =>
       `Ruken: パスワードが変更され、すべての端末からログアウトしました。心当たりがない場合は、新しいパスワードを決めてください：${site}/forgot-password`,
+  },
+  deleting: {
+    subject: "Rukenのアカウントが削除されます",
+    button: "アカウントを残す",
+    body: (site: string) =>
+      `Ruken: 14日後にアカウントが削除されます。残したい場合や心当たりがない場合は、それまでにログインしてください：${site}/sign-in`,
   },
   signInPaused: {
     subject: "Rukenへのログインを一時停止しました",

@@ -1,17 +1,20 @@
 import { guides } from "../../../lib/guides.ts";
 import type { Hidden } from "../../../lib/hidden.ts";
 
-export const topics = ["signing-in", "playing", "buying", "making"] as const;
+export const topics = ["signing-in", "playing", "safety", "buying", "making"] as const;
 export type Topic = (typeof topics)[number];
 
 export const byTopic = {
-  "signing-in": ["acode", "aforgot", "atries", "anewnum", "anemail", "account-paused"],
+  "signing-in": ["acode", "aforgot", "get-into-ruken", "atries", "anewnum", "anemail"],
   playing: ["astart", "apad", "how-the-feed-works"],
+  safety: ["report-something", "block-someone", "got-a-warning", "account-paused", "delete-my-account"],
   buying: ["what-does-ruken-cost"],
   making: [
     "get-your-game-on-ruken",
     "github",
     "record-screen",
+    "ruken-kit",
+    "terminal",
     "mblack",
     "msent",
     "why-we-check-games",
@@ -48,10 +51,20 @@ export const related = (article: Article, topic: Topic) =>
       ? (["get-your-game-on-ruken"] as const)
       : (["get-your-game-on-ruken", "github"] as const)
     : byTopic[topic].filter(id => id !== article && !isGuide(id));
+/** What an answer has somebody type or paste, the same in every language. The kit's lines are the ones Studio shows. */
+export const typed: Partial<Record<Article, string>> = {
+  "ruken-kit": `<script src="https://ruken.io/kit.js"></script>
+
+window.ruken?.onpause(paused => { /* stop your game, or let it go on */ });
+window.ruken?.onmute(muted => { /* turn your sound off, or on again */ });`,
+  terminal: `npx @ruken/cli sign-in
+npx @ruken/cli new "Moon Run"
+npx @ruken/cli files moon-run moon.zip`,
+};
 /** The answers that are open everywhere: the site map's. */
 export const articlesOf = (off = none) =>
   [...new Set<Article>(Object.values(byTopic).flat())].filter(id => isOpen(id, false, off));
-export const featured: Article[] = ["acode", "astart", "get-your-game-on-ruken", "github", "record-screen"];
+export const featured: Article[] = ["acode", "get-into-ruken", "astart", "report-something", "get-your-game-on-ruken"];
 export const changed: Partial<Record<Article, string>> = { "how-the-feed-works": "2026-12-19T12:00:00Z" };
 
 export function topicOf(article: Article, from: string | null): Topic {

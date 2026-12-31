@@ -9,6 +9,7 @@
   import Switch from "../../lib/ui/Switch.svelte";
   import SwitchList from "../../lib/ui/SwitchList.svelte";
   import { getWords } from "../../lib/ui/words.ts";
+  import { pickSettingsWords } from "../../lib/words/settings/index.ts";
   import { deleteChip, fresh, learning, undo } from "../actions/actions.browser.ts";
   import type { Settings } from "../accounts/accounts.browser.ts";
   import PrivateLine from "./PrivateLine.svelte";
@@ -35,6 +36,7 @@
   } = $props();
   const w = words(),
     ui = getWords(),
+    settings = pickSettingsWords(ui.locale),
     save = saves();
   const locked = $derived(parent !== null && parent !== "yes");
   let enabled = $state(untrack(() => personal));
@@ -109,7 +111,7 @@
   open
   onlanguage={() => (language = true)}
   look={started ? "done" : "solid"}
-  title={started ? w.started : ui.settings.feed}
+  title={started ? w.started : settings.feed}
   {onback}
   {onclose}
 >
@@ -121,21 +123,21 @@
       <p>{w.parent}</p>
       <div class="locked" aria-live="polite">
         <SwitchList>
-          <Switch state="locked" title={ui.settings.learn} checked={false} line={ui.settings.parent[parent]} />
+          <Switch state="locked" title={settings.learn} checked={false} line={settings.parent[parent]} />
         </SwitchList>
       </div>
       <Button onclick={() => visit("/settings/feed")}>
-        {parent === "waiting" ? ui.settings.cancel : parent === "no" ? ui.settings.again : ui.gettingIn.title.parent}
+        {parent === "waiting" ? settings.cancel : parent === "no" ? settings.again : ui.gettingIn.title.parent}
       </Button>
     {:else}
       <p>{w.about}</p>
       <div inert={busy && !switchSave}>
         <SwitchList>
           <Switch
-            title={ui.settings.learn}
+            title={settings.learn}
             bind:checked={enabled}
             state={phase === "failed" && switchSave ? "failed" : busy && switchSave ? "saving" : "rest"}
-            line={parent === "yes" ? ui.settings.parent.yes : enabled ? w.on : w.off}
+            line={parent === "yes" ? settings.parent.yes : enabled ? w.on : w.off}
             onchange={learn}
           />
         </SwitchList>

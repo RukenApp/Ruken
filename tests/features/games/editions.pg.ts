@@ -1,5 +1,6 @@
 // The versions of a game that players pick from: made and sent through the addresses Studio uses, looked at by staff, picked and
 // played by the people they are for and by nobody else, on a real database.
+import { answering } from "../../../src/lib/server/answering.ts";
 import { afterAll, beforeAll, expect, it, setDefaultTimeout } from "bun:test";
 import { seed } from "../../../scripts/seed-preview.ts";
 import { purgeDueAccounts } from "../../../src/features/accounts/deletion.ts";
@@ -295,6 +296,11 @@ it("goes to a person, who plays it and lets it in, and only grown-ups who showed
         .status,
     ).toBe(204);
     expect(await row("uncensored-version")).toMatchObject({ state: "waiting", version });
+    // While 18+ games are held back, a yes to one is refused.
+    const held = <T>(work: () => T) => answering({ language: "en", hides: new Set(["adults"]) }, work);
+    await expect(held(() => answer("uncensored-version", { decision: "accepted" }))).rejects.toThrow(
+      "18+ games for now",
+    );
     await answer("uncensored-version", { decision: "accepted" });
     expect(
       (await call(change, { method: "PATCH", edition: "uncensored-version", body: { content: grown, note: "" } }))

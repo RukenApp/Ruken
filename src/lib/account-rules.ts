@@ -1,5 +1,5 @@
 // Shared by the account checks and the public explanation of their limits.
-// While `ADULTS_ONLY` is on, as it is on ruken.io, ADULT_AGE stands in for both youngest ages (docs/superpowers/adults-only.md).
+// While `ADULTS_ONLY` is on, as it is on ruken.io, ADULT_AGE stands in for both youngest ages (docs/adults-only.md).
 export const MIN_AGE = 13;
 /** Quebec asks for an older age to make an account (owner 2026-12-23). */
 export const MIN_AGE_QUEBEC = 14;

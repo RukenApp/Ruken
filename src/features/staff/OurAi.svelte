@@ -494,7 +494,7 @@
     scroll-margin-bottom: calc(var(--toast-bottom) + 2 * var(--target));
   }
   /* A sideways phone has little room between the two, so the message sits right at the foot. */
-  @media (max-height: 31.25rem) and (orientation: landscape) {
+  @media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
     :global(body:has([data-staff-room="ai"])) {
       --toast-bottom: var(--space-3);
     }

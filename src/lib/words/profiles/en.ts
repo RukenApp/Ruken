@@ -29,6 +29,7 @@ export const words = {
     photoBad: "That file doesn't look like a picture. Save it as a JPEG or PNG and try again.",
     taken: "That one is taken. Pick another.",
     address: "Use 3 to 30 letters, numbers, dots or hyphens.",
+    ourname: "That name looks like Ruken's own. Pick another.",
     name: "Use 1 to 40 characters.",
     line: "Use up to 100 characters.",
     theme: "Pick one of the colours shown.",
@@ -170,6 +171,9 @@ export const words = {
     withdraw: "Take it back",
     change: "Change report",
     reasons: {
+      child_harm: "Harm to a child",
+      private_picture: "A private picture shared without a yes",
+      danger: "Someone could get hurt",
       sexual: "It's not OK for kids",
       hateful: "It's mean or hateful",
       copied: "It's pretending to be someone else",

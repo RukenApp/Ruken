@@ -277,7 +277,7 @@
     grid-column: 1 / -1;
   }
   /* On a phone the ways to pay show without scrolling, also where Keep playing stands under them. */
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     .buy:has(.first) {
       gap: var(--space-2);
     }

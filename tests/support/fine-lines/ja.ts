@@ -22,7 +22,12 @@ export const fine: Fine = {
   "helpers:cli.role": { "has English in it": "--role edit and --role numbers are typed as they are" },
   "helpers:cli.noKey": { "has English in it": "ruken keys is a command to type as it is" },
   "helpchat:ai": { "left in English": "AI is what Japanese calls it too" },
+  "messages:onList.body": {
+    "has English in it: feed": "It is the end of the page's address, /feed",
+    "word list's word for \\bfeeds": "It is the end of the page's address, /feed",
+  },
   "messages:letIn.body": { "has English in it": "it is the end of the link, /sign-in" },
+  "messages:deleting.body": { "has English in it": "it is the end of the link, /sign-in" },
   "messages:already.body": { "has English in it": "it is the end of the link, /sign-in" },
   "messages:passwordChanged.body": { "has English in it": "it is the end of the link, /forgot-password" },
   "messages:signInPaused.body": { "has English in it": "it is the end of the link, /forgot-password" },
@@ -73,6 +78,7 @@ export const fine: Fine = {
   "moneypages:statement.file.name": {
     "left in English": "a file's name, in plain letters so that every computer can save it",
   },
+  "help:answers.terminal.lines.0": { "has English in it": "nodejs.org is an address" },
   "help:answers.mblack.lines.2": { "has English in it": "/game.js is an example of a file's name" },
   "help:answers.web-game.lines.0": { "has English in it": "npm run build is typed as it is" },
   "help:answers.web-game.lines.1": { "has English in it": "dist is the folder's name" },
@@ -105,4 +111,5 @@ export const fine: Fine = {
   "help:recording.1.devices.1.lines.1": {
     "has English in it": "Shift and Command are what a Mac's keys say, in Japan too",
   },
+  "legal:privacy.texts.title": { "left in English": "SMS is what Japanese calls a text message" },
 };

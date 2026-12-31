@@ -146,7 +146,7 @@
     text-decoration: none;
     white-space: nowrap;
   }
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     .top {
       gap: var(--space-2);
       padding-inline: var(--space-3);
@@ -171,7 +171,7 @@
     }
   }
   /* The smaller size goes on what is in the row: the frame works out the menu's width from the row's own. */
-  @media (max-height: 31.25rem) and (orientation: landscape) {
+  @media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
     .top {
       padding: var(--space-2) var(--space-3);
     }

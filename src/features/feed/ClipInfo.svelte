@@ -198,7 +198,7 @@
       font-size: var(--text-lg);
     }
   }
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     .title {
       flex-direction: column;
       align-items: start;
@@ -221,12 +221,12 @@
       margin-top: 0;
     }
   }
-  @media (orientation: landscape) and (max-height: 31.25rem) {
+  @media (min-width: 30rem) and (orientation: landscape) and (max-height: 31.25rem) {
     p {
       display: none;
     }
   }
-  @media (orientation: landscape) and (max-height: 22rem) {
+  @media (min-width: 30rem) and (orientation: landscape) and (max-height: 22rem) {
     .info :global(.play) {
       min-height: var(--target-small);
     }

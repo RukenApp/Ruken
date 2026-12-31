@@ -138,7 +138,7 @@
   .search {
     display: none;
   }
-  @media (max-width: 37.5rem) and (orientation: portrait), (max-height: 45rem) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem), (max-height: 45rem) {
     .menu {
       bottom: var(--space-3);
     }
@@ -155,7 +155,7 @@
       min-height: var(--target-small);
     }
   }
-  @media (max-height: 31.25rem) and (orientation: landscape) {
+  @media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
     .menu {
       left: var(--feed-edge);
       top: calc(var(--feed-top) + var(--window-top));

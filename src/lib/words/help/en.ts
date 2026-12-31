@@ -23,8 +23,9 @@ export const words = {
     playing: "Playing games",
     buying: "Buying and membership",
     making: "Making games",
+    safety: "Staying safe",
   },
-  pay: "Pay dates in the maker agreement",
+  pay: "See how makers are paid",
   home: "Go to Help",
   missing: "We couldn't find that answer",
   moved: "It may have moved. Search Help or pick a topic.",
@@ -84,7 +85,57 @@ export const words = {
         "You can't use your account for now. Open Ruken to see why, and the day it ends.",
         "It opens again by itself on that day. You don't have to do anything.",
         "What you made stays where it is.",
+        "Think we got it wrong? Press Ask us to look again.",
       ],
+    },
+    "get-into-ruken": {
+      title: "How do I get into Ruken?",
+      lines: [
+        "Ruken is in private beta, so you need an invite to make an account.",
+        "Press Join the wait list and leave your details. We send you an invite when it's your turn.",
+        "Got an invite? Open its link and sign up there.",
+        "You can watch the clips in the feed while you wait.",
+      ],
+      action: { href: "/sign-up", label: "Join the wait list" },
+    },
+    "report-something": {
+      title: "How do I report something?",
+      lines: [
+        "For a game: open its page and choose Report this game. While you play, open the menu and choose Report a problem.",
+        "For a page: open it, press More, then Report this page.",
+        "Pick what's wrong, then press Send report.",
+        "We never tell anyone who made a report.",
+        "No account? You can still write to us, with the button below.",
+      ],
+      note: "If someone is in danger right now, call your local emergency number first.",
+      action: { href: "/contact", label: "Contact Ruken" },
+    },
+    "block-someone": {
+      title: "How do I block or mute someone?",
+      lines: [
+        "Open their page and press More.",
+        "Press Block, or Mute if you only want to see less of them. They aren't told.",
+        "To undo it, open Settings, then People.",
+      ],
+    },
+    "got-a-warning": {
+      title: "I got a warning",
+      lines: [
+        "A warning means something you put up broke the house rules. Our notice says what and why.",
+        "Nothing is paused yet. The next time, your account is paused for 7 days, then for 30. After that, it can be closed for good.",
+        "Each one stops counting after a year.",
+        "Think we got it wrong? Press Ask us to look again on the notice. You can do that once.",
+      ],
+      action: { href: "/rules", label: "Read the house rules" },
+    },
+    "delete-my-account": {
+      title: "How do I delete my account?",
+      lines: [
+        "Open Settings and choose Delete my account.",
+        "You have 14 days to change your mind. Sign in again before then to keep it.",
+        "After that, your account is gone for good, and we can't bring it back.",
+      ],
+      action: settings,
     },
     astart: {
       title: "A game won't start",
@@ -154,6 +205,29 @@ export const words = {
       lines: ["GitHub is a free website that keeps your game's files. Ruken copies your game from there."],
       action: { href: "https://github.com/new", label: "Make a repository on GitHub" },
     },
+    "ruken-kit": {
+      title: "Pause and mute your game with Ruken",
+      lines: [
+        "The Ruken kit is a small script. It tells your game when to stop and when to turn its sound off.",
+        "Put the first line below in index.html, before your game's own script.",
+        "Put the other lines in your game, and fill in what stops it and what turns its sound off.",
+        "Open Studio, then your game. Under Try it first, tap Play it. Pause, and your game should stop.",
+      ],
+      note: "Your game still runs if the kit can't load.",
+      action: studio,
+    },
+    terminal: {
+      title: "Send your game from a terminal",
+      lines: [
+        "Install Node 22 or newer from nodejs.org. It's free.",
+        "Run the first line below. Your browser opens. Press Yes there, once.",
+        "Run the second line with your game's name. It answers with your game's address on Ruken.",
+        "Run the third line with that address and your own .zip file. index.html must be at the top of it.",
+        "For everything else a terminal can do, run npx @ruken/cli help all.",
+      ],
+      note: "You can take a computer's access away any time, at ruken.io/me/computers.",
+      action: studio,
+    },
     "record-screen": { title: "Record your screen", lines: [record, ...clips] },
     // What each engine needs was read in its makers' own pages in December 2026.
     "web-game": {
@@ -219,9 +293,9 @@ export const words = {
     title: "Made with a game engine?",
     then: "Then put it on Ruken",
     ship: [
-      "Put everything in that folder on GitHub. GitHub's website takes files up to 25 MB. For a bigger one, use GitHub Desktop.",
-      "In Studio, choose your project. Under Which folder? write the folder that has index.html in it.",
-      "Press Copy my game. Then, under Try it first, press Play it.",
+      "Make a .zip of everything in that folder, with index.html at the top of it.",
+      "In Studio, when it asks where your game's files are, choose On my computer. Then pick the .zip. Is your game on GitHub? Choose On GitHub instead, then your project and the folder that has index.html in it.",
+      "Under Try it first, press Play it.",
     ],
     /** Unreal's files are too big for GitHub. */
     zip: [
@@ -247,7 +321,7 @@ export const words = {
         "Check the Build folder came along with index.html.",
       ],
       gamemaker: [
-        "Send what was inside the zip, not the zip.",
+        "Check index.html is at the top of your .zip, not inside another folder.",
         "Don't use show_message. Its box doesn't open on Ruken.",
       ],
       bevy: [
@@ -277,7 +351,7 @@ export const words = {
         "Games that are level swap places from day to day.",
         "When you have seen every game, the feed goes round again. While Ruken has only one, it ends after that one.",
         "Games made for adults aren't in the feed.",
-        "For makers. You can add more than one clip for a game. If people watch your clip but don't tap Play, we'll tell you.",
+        "For makers. You can add more than one clip for a game. If people watch your clip but don't tap Play, we'll tell you. Numbers in Studio shows which clip gets the most people playing.",
         "What we keep to ourselves. We keep the exact numbers to ourselves so the feed can't be cheated.",
       ],
     },
@@ -297,21 +371,21 @@ export const words = {
   copied: "Copied. Paste it into your AI helper.",
   manual: "If you can't copy it, open Read the prompt, then select the words and copy them yourself.",
   intro:
-    "Use an AI coding helper? Copy this and paste it in. It gets your game ready and puts it on GitHub. Then it tells you what's left to do on Ruken.",
+    "Use an AI coding helper? Copy this and paste it in. It gets your game ready to send. Then it tells you what's left to do on Ruken.",
   prompt: [
-    "Help me put my game on Ruken (ruken.io). Ruken is a website where people find web games and play them. It copies a game from GitHub and runs it in a web browser, on phones and on computers.",
-    "Please get my game ready and onto GitHub. Don't change how the game plays. Ask me before you delete anything or publish it.",
+    "Help me put my game on Ruken (ruken.io). Ruken is a website where people find web games and play them. It takes a game as a .zip file or from GitHub, and runs it in a web browser, on phones and on computers.",
+    "Please get my game ready to send. Don't change how the game plays. Ask me before you delete anything or publish it.",
     "Make the game run in a web browser, starting from a file called index.html. If it was made with a game engine, export it for the web (HTML5 or WebGL).",
     "Make it work on a phone (touch, a screen taller than wide) and on a computer (mouse and keyboard, a screen wider than tall). It should fit the window at any size.",
     "Put index.html at the top of the game folder. Use relative paths like game.js. Use real files only, without links or Git LFS. Tell me which websites the game uses, for scripts, fonts or anything else.",
-    "Put the game on GitHub in its own repository. Then tell me the repository's name, its branch, and the folder that holds index.html.",
+    "Make a .zip of the game with index.html at the top of it. If the game is already on GitHub, tell me the repository's name, its branch, and the folder that holds index.html instead.",
     "Help me record clips of my game. " + clips.join(" ") + " " + maker.questions.pictures,
     "When you're done, tell me how to finish in a browser. Sign in at ruken.io, open Studio at ruken.io/make, press Add a game, answer the questions, try the game, read the maker deal and press Send for a check.",
   ].join("\n\n"),
   need: "What you need",
   needs: [
     "Your game, running in a web browser. It starts from a file called index.html.",
-    "Your game on GitHub.",
+    "Your game in a .zip file, or on GitHub.",
     "A clip of your game being played. Upright clips are for phones and wide ones are for computers.",
     maker.questions.pictures,
     ...clips,
@@ -326,7 +400,7 @@ export const words = {
       title: "2. Add your game",
       lines: [
         "Open Studio. Give your studio a name and press Add a game.",
-        "Give your game a name and one line about it. Press Connect GitHub, choose your project and tell Ruken which branch and folder hold index.html. Press Copy my game.",
+        "Give your game a name and one line about it. Then add its files. On your computer? Pick a .zip with index.html at the top. On GitHub? Connect it, choose your project and tell Ruken which branch and folder hold index.html.",
         "Add clips and pictures, tell players about your game and pick what kind it is. Say how to play, what websites it uses and what's in it. No game may have pornography, gambling or ads.",
       ],
     },

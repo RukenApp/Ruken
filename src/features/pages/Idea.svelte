@@ -90,7 +90,7 @@
       padding: 2.25rem 0;
     }
   }
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     section {
       grid-template-columns: minmax(0, 1fr);
       padding: 2rem 0;
@@ -102,7 +102,7 @@
       font-size: 1.125rem;
     }
   }
-  @media (max-height: 31.25rem) and (orientation: landscape) {
+  @media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
     h2 {
       font-size: 1.625rem;
     }

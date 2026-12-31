@@ -460,6 +460,7 @@ it("lets a suspended person delete their account and keep it, and the suspension
     clock: { epochMs: () => Date.now() },
     auth: { baseURL: origin, secret: "test", production: false },
     placeOf: () => ({ country: null }),
+    runInBackground: () => {},
   };
   /** What Kit throws: a redirect's address, or an error's status. */
   const run = async (action: (event: never) => unknown, locals: object, from = origin) => {

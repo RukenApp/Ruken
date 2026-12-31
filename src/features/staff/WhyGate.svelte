@@ -10,6 +10,7 @@
   import Tile from "../../lib/ui/Tile.svelte";
   import { timedFetch } from "../../lib/machines/budget.ts";
   import { getWords } from "../../lib/ui/words.ts";
+  import { pickSettingsWords } from "../../lib/words/settings/index.ts";
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
   import { send } from "../actions/actions.browser.ts";
   import LanguagePicker from "../shell/LanguagePicker.svelte";
@@ -44,6 +45,7 @@
     asking?: boolean;
   } = $props();
   const members = getWords(),
+    settings = pickSettingsWords(members.locale),
     words = pickStaffWords(members.locale),
     w = words.details;
   const first = untrack(() => sample);
@@ -125,8 +127,8 @@
         <p>{w.signsIn}</p>
         {#each details.places as { id, device, place, at } (id)}
           <Row
-            title={place || members.settings.unknown}
-            line={members.settings.device[device] + " · " + waited(at, now, members.locale)}
+            title={place || settings.unknown}
+            line={settings.device[device] + " · " + waited(at, now, members.locale)}
           />
         {:else}<p class="hint">{w.noPlaces}</p>{/each}
       </div>

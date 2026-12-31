@@ -3,6 +3,7 @@ import { settingsFixture } from "../../support/settings.ts";
 import { openApp } from "../../support/phone.ts";
 import { waitForState } from "../../support/wait.ts";
 import { checkClear } from "../inbox/check-page.ts";
+import { MAKER_AGREEMENT_VERSION } from "../../../src/features/games/agreement.ts";
 
 type Person = Awaited<ReturnType<typeof someone>>;
 async function someone(page: Page, info: TestInfo, area: string, name: string) {
@@ -41,7 +42,7 @@ async function studioOf(owner: Person, other: Person) {
       { userId: other.id, role: "numbers" as const },
     ].map(row => ({ ...row, studioId: id, joinedAt: at, working: true })),
   });
-  await db.makerAgreement.create({ data: { userId: id, version: "4", acceptedAt: at } });
+  await db.makerAgreement.create({ data: { userId: id, version: MAKER_AGREEMENT_VERSION, acceptedAt: at } });
   const letters = Array.from(
     crypto.getRandomValues(new Uint8Array(10)),
     byte => "abcdefghijklmnopqrstuvwxyz"[byte % 26],

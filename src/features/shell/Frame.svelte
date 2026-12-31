@@ -14,6 +14,7 @@
   import AppShell from "../../lib/ui/AppShell.svelte";
   import GamepadHelpCard from "../../lib/ui/GamepadHelpCard.svelte";
   import MenuBar from "../../lib/ui/MenuBar.svelte";
+  import { menuFirst } from "../../lib/ui/menu-first.svelte.ts";
   import NoConnectionCard from "../../lib/ui/NoConnectionCard.svelte";
   import TopRow from "../../lib/ui/TopRow.svelte";
   import { getWords } from "../../lib/ui/words.ts";
@@ -39,6 +40,7 @@
   }: { children: Snippet; account?: Snippet; signingIn?: boolean } = $props();
 
   const words = getWords();
+  const atFirst = menuFirst();
 
   // Try again asks the app itself: any answer at all, even a failing one, means the network is back.
   const watch = startConnection(signal =>
@@ -253,6 +255,7 @@
   <div class="content" inert={started && signingIn}>
     {#if fullBleed}{@render children()}{:else}
       <AppShell look="solid">
+        {#if menu && atFirst.now}{@render bar()}{/if}
         {#if topRow}<TopRow
             {title}
             onlanguage={() => (language = true)}
@@ -268,21 +271,7 @@
           {/if}
         </main>
         {#if menu}
-          <MenuBar
-            {current}
-            inboxNew={page.data.inboxNew ?? 0}
-            onsearch={() => goto(resolve("/search"))}
-            onpick={(place, button) => {
-              if (place === "studio") void goto(resolve("/studio"));
-              else if (place === "inbox") void goto(resolve("/inbox"));
-              else if (place !== "you") void goto(resolve("/feed"));
-              else if (page.data.signedIn) void goto(resolve("/me"));
-              else {
-                opener = button;
-                ask = true;
-              }
-            }}
-          />
+          {#if !atFirst.now}{@render bar()}{/if}
           {#if ask}<SignInAskCard
               bind:open={ask}
               onclose={closeAsk}
@@ -297,6 +286,23 @@
   <LanguagePicker bind:open={language} />
   {#if started && account}{@render account()}{/if}
 </div>
+{#snippet bar()}
+  <MenuBar
+    {current}
+    inboxNew={page.data.inboxNew ?? 0}
+    onsearch={() => goto(resolve("/search"))}
+    onpick={(place, button) => {
+      if (place === "studio") void goto(resolve("/studio"));
+      else if (place === "inbox") void goto(resolve("/inbox"));
+      else if (place !== "you") void goto(resolve("/feed"));
+      else if (page.data.signedIn) void goto(resolve("/me"));
+      else {
+        opener = button;
+        ask = true;
+      }
+    }}
+  />
+{/snippet}
 
 <style>
   .content {
@@ -339,7 +345,7 @@
     overflow-y: auto;
   }
   /* A landscape phone has the menu at the top left, where the top row starts: the top row starts after it. */
-  @media (max-height: 31.25rem) and (orientation: landscape) {
+  @media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
     .page {
       --menu-clear: var(--space-3);
     }
