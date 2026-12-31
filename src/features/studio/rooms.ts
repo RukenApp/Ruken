@@ -44,6 +44,7 @@ export interface Summary {
 export interface AskRow {
   id: string;
   by: string | null;
+  /** The photo of whoever the row names. */ photo: string | null;
   slug: string;
   game: string;
   first: boolean;

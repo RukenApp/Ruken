@@ -1,7 +1,7 @@
 // A maker's history as its team reads it: every change to their games, the newest first, with who joined the team between them.
 import { historyRows } from "./repository.ts";
 import { systemClock } from "../../lib/clock.ts";
-import { isAdultOn } from "../accounts/accounts.ts";
+import { faceOf } from "../accounts/accounts.ts";
 import { hasUndo, undoneAtOnce } from "./history.ts";
 import type { Actor, ChangeKind, HistoryList } from "./history-rows.ts";
 import { lookIn } from "./look.ts";
@@ -12,6 +12,7 @@ export const HISTORY_PAGE = 40;
 type Who = {
   id: string;
   name: string;
+  status: string;
   adultOn: Date | null;
   makerPage: { name: string; photoKey: string | null; listed: boolean } | null;
 } | null;
@@ -19,11 +20,7 @@ const actor = (person: Who, me: string): Actor | null =>
   person && {
     name: person.makerPage?.name ?? person.name,
     me: person.id === me,
-    // Only a grown-up's photo is shown, and only while their page is up.
-    photo:
-      person.makerPage?.listed && person.makerPage.photoKey && isAdultOn(person.adultOn, systemClock)
-        ? "/media/" + person.makerPage.photoKey
-        : null,
+    photo: faceOf(person, systemClock),
   };
 
 /** A page's look as colours and a font, so a reader's page needs none of the sets. */

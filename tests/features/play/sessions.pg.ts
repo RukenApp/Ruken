@@ -145,6 +145,31 @@ it("reuses only the same player's live pull with four hours left and hashes ever
   });
 });
 
+it("gives the cards over a game its maker's photo as it is now, only while others may see it", async () => {
+  await request(async () => {
+    const { makerUserId } = await db.game.findUniqueOrThrow({ where: { slug: game.slug } }),
+      { photoKey, listed } = await db.makerPage.findUniqueOrThrow({ where: { userId: makerUserId } }),
+      { adultOn } = await db.user.findUniqueOrThrow({ where: { id: makerUserId } });
+    const photo = async () => (await playRepository().gameBySlug(game.slug))!.preview.makerPhoto,
+      page = (data: object) => db.makerPage.update({ where: { userId: makerUserId }, data }),
+      person = (data: object) => db.user.update({ where: { id: makerUserId }, data });
+    await person({ adultOn: new Date("2000-01-01") });
+    await page({ photoKey: null, listed: true });
+    expect(await photo()).toBeNull();
+    for (const key of ["photos/00000000000000a1.png", "photos/00000000000000a2.png"]) {
+      await page({ photoKey: key });
+      expect(await photo()).toBe("/media/" + key);
+    }
+    await page({ listed: false });
+    expect(await photo()).toBeNull();
+    await page({ listed: true });
+    await person({ status: "pending_deletion" });
+    expect(await photo()).toBeNull();
+    await person({ status: "active", adultOn });
+    await page({ photoKey, listed });
+  });
+});
+
 it("says in the pass that an Unreal game runs on threads, and only for the files that hold its engine", async () => {
   await request(async () => {
     const clock = new TestClock("2030-02-01T00:00:00Z"),

@@ -50,6 +50,7 @@ export * from "./accounts.browser.ts";
 export { textCountryOpenThenForget } from "./opening-text.ts";
 export { fitText, messagesIn } from "./text-words.ts";
 export { saidReason } from "./standing.ts";
+export { FACE, faceOf } from "./face.ts";
 export { tellLetIn } from "./let-in.ts";
 export { tellOwner } from "./tell-owner.ts";
 export {

@@ -294,6 +294,7 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 ## The maker page (slice 4)
 
 - Edit the page one question at a time. `tests/journeys/page-editor.pw.ts` › `a maker changes the address, name, one line, photo, colours, and links one question at a time`
+- A new photo shows on the page, the game's page, and the cards over a game while it loads and is paused, and the next one takes its place: `tests/journeys/studio/photo-everywhere.pw.ts` › `a maker's new photo shows everywhere others see their name, and the next one takes its place`. The feed someone comes back to has it too: `tests/journeys/studio/photo-everywhere.pw.ts` › `the feed that comes back after another page has each maker's photo as it is now`. When a photo shows, and that every picture of a person is given one: `tests/features/accounts/face.test.ts`
 - Take the page down and put it back. `tests/journeys/page-editor.pw.ts` › `a maker takes the page down so others get the missing page and puts it back`
 - A maker's page shows games, links, and social icons in its colours: `tests/journeys/maker-page.pw.ts` › `a maker page shows the photo, game tiles, links, and social icons in its theme and counts a link tap`
 - Report this page: `tests/journeys/maker-page.pw.ts` › `a member reports a page, changes the report, and takes it back`

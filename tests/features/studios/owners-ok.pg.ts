@@ -215,7 +215,20 @@ it("keeps what they change from players until an Owner said yes to that very ver
 
     clock.advance(1000);
     await leos().askOwner(slug, fern);
-    expect(await edit("mia", false)).toMatchObject([{ by: "leo", game: { slug }, award: null, back: null }]);
+    const faces = { leo: "photos/00000000000000b1.png", mia: "photos/00000000000000b2.png" };
+    for (const [userId, photoKey] of Object.entries(faces))
+      await db.makerPage.upsert({
+        where: { userId },
+        create: { userId, name: userId, handle: userId + "-face", photoKey },
+        update: { photoKey, listed: true },
+      });
+    expect(await edit("mia", false)).toMatchObject([
+      { by: "leo", photo: "/media/" + faces.leo, game: { slug }, award: null, back: null },
+    ]);
+    // Someone who asked to have their account deleted shows no photo while that waits.
+    await db.user.update({ where: { id: "leo" }, data: { status: "pending_deletion" } });
+    expect(await edit("mia", false)).toMatchObject([{ by: "leo", photo: null }]);
+    await db.user.update({ where: { id: "leo" }, data: { status: "active" } });
     expect([await edit("leo", true), await edit("joe", true)]).toEqual([[], []]);
     await expect(leos().sendBackAsk(slug, fern, "No")).rejects.toMatchObject({ status: 403 });
     for (const words of ["  ", "x".repeat(301), 7])
@@ -224,7 +237,9 @@ it("keeps what they change from players until an Owner said yes to that very ver
     await expect(mias().sendBackAsk(slug, fern, "Again")).rejects.toMatchObject({ status: 409 });
     expect(await edit("mia", false)).toEqual([]);
     expect(await edit("joe", true)).toEqual([]);
-    expect(await edit("leo", true)).toMatchObject([{ back: { by: "mia", words: "Say it's windy." } }]);
+    expect(await edit("leo", true)).toMatchObject([
+      { photo: "/media/" + faces.mia, back: { by: "mia", words: "Say it's windy." } },
+    ]);
 
     await save(leos(), "about", { about: "Leo's windy words about moss." });
     await leos().askOwner(slug, fern);

@@ -161,7 +161,7 @@
       <h2>{game.name}</h2>
     </header>
     <div class="body controls">
-      <div class="maker"><Face name={game.maker} size="small" />{game.maker}</div>
+      <div class="maker"><Face name={game.maker} src={game.makerPhoto ?? undefined} size="small" />{game.maker}</div>
       {#if ready || canFull}
         <div class="pair">
           {#if ready}

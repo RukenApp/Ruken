@@ -163,7 +163,14 @@
     request?.abort();
     request = undefined;
     fresh = null;
-    list = { ...append(emptyList<FeedClip>(), { clips: saved.items, next: saved.next }), end: saved.end };
+    // A maker can have changed their photo since. The page that just came has the one they have now, for those on it.
+    const faces = new Map(first?.clips.map(({ maker }) => [maker?.handle, maker?.photo ?? null]));
+    const clips = saved.items.map(clip => {
+      const { maker } = clip,
+        photo = maker && faces.get(maker.handle);
+      return maker && photo !== undefined ? { ...clip, maker: { ...maker, photo } } : clip;
+    });
+    list = { ...append(emptyList<FeedClip>(), { clips, next: saved.next }), end: saved.end };
     machine = loader.create("ready");
     index = Math.min(Math.max(0, saved.index), saved.items.length - 1);
     held = takeFrame();
