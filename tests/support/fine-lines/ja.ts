@@ -25,6 +25,7 @@ export const fine: Fine = {
   "messages:letIn.body": { "has English in it": "it is the end of the link, /sign-in" },
   "messages:already.body": { "has English in it": "it is the end of the link, /sign-in" },
   "messages:passwordChanged.body": { "has English in it": "it is the end of the link, /forgot-password" },
+  "messages:newSignIn.body": { "has English in it": "it is the end of the link, /forgot-password" },
   "messages:signInPaused.body": { "has English in it": "it is the end of the link, /forgot-password" },
   "maker:numbers.time": {
     "has a number English doesn't": '1人あたり is "per player", literally per one person',

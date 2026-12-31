@@ -20,6 +20,13 @@ export const words = {
     body: (site: string) =>
       `Ruken: tienes una contraseña nueva y cerramos todas tus sesiones. ¿Fue otra persona? Elige otra: ${site}/forgot-password`,
   },
+  newSignIn: {
+    subject: "Nuevo inicio de sesión en tu Ruken",
+    button: "Elegir otra contraseña",
+    device: { phone: "Teléfono", tablet: "Tableta", computer: "Computadora" },
+    body: (site: string, where: string) =>
+      `Ruken: nuevo inicio de sesión en tu cuenta (${where}). ¿No fuiste tú? Elige otra contraseña: ${site}/forgot-password`,
+  },
   signInPaused: {
     subject: "El acceso a Ruken está en pausa",
     button: "Elegir otra contraseña",

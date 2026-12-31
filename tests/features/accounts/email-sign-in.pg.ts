@@ -251,6 +251,38 @@ it("emails a code for a forgotten password, lifts the pause, and tells the inbox
   expect(await service.signIn(email, "newpassword", address)).toBeArray();
 });
 
+it("emails about a sign-in on a kind of device, or in a country, where they weren't signed in", async () => {
+  const { id, email } = await join(),
+    { prisma } = database;
+  const signIn = async (agent: string, country: string, regionCode: string | null = null) => {
+    mailer = createFakeMailer();
+    await prisma.rateLimit.deleteMany();
+    const request = new Request("http://localhost:5173/", { headers: { "user-agent": agent } }),
+      from = Object.assign(Object.create(root), { placeOf: () => ({ country, regionCode, city: null }) });
+    expect(await accountsOf(from, prisma, clock, request).signIn(email, password, address)).toBeArray();
+    await settled();
+    return mailer.last(email);
+  };
+  const iphone = "Mozilla/5.0 (iPhone) Mobile",
+    mac = "Mozilla/5.0 (Macintosh)";
+  // Whoever just joined is told nothing.
+  expect(await signIn(iphone, "US", "TX")).toBeNull();
+  const before = new Date(Date.now() - 86400000);
+  await prisma.user.update({
+    where: { id },
+    data: { createdAt: before, accounts: { updateMany: { where: {}, data: { updatedAt: before } } } },
+  });
+  expect(await signIn(iphone, "US", "TX")).toBeNull();
+  // A trip inside the country is still the same.
+  expect(await signIn(iphone, "US", "CA")).toBeNull();
+  expect(await signIn(mac, "US", "TX")).toEqual({
+    subject: "New sign-in to your Ruken",
+    body: "New sign-in to your account (Computer, TX, US). Not you? Choose a new password: http://localhost:5173/forgot-password",
+  });
+  expect(await signIn(mac, "US", "TX")).toBeNull();
+  expect((await signIn(iphone, "FR"))?.body).toContain("(Phone, FR)");
+});
+
 it("adds an email to a phone account and a phone to an email account, and tells both", async () => {
   const { id, email } = await join(),
     phone = "+13125550102",

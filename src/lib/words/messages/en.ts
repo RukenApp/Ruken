@@ -20,6 +20,14 @@ export const words = {
     body: (site: string) =>
       `Ruken: your password was changed and we signed you out everywhere. Not you? Choose a new one: ${site}/forgot-password`,
   },
+  /** By email only, after a sign-in on a kind of device, or in a country, where they were not signed in. `where` is both. */
+  newSignIn: {
+    subject: "New sign-in to your Ruken",
+    button: "Choose a new password",
+    device: { phone: "Phone", tablet: "Tablet", computer: "Computer" },
+    body: (site: string, where: string) =>
+      `Ruken: new sign-in to your account (${where}). Not you? Choose a new password: ${site}/forgot-password`,
+  },
   signInPaused: {
     subject: "Sign-in to Ruken is paused",
     button: "Choose a new password",

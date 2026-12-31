@@ -71,8 +71,8 @@ describe("a mail that is only words", () => {
 describe.each(languages)("the account mails in %s", file => {
   it("each have a button and lose none of their words", async () => {
     const w = await wordsOf(file);
-    for (const kind of ["already", "passwordChanged", "signInPaused"] as const) {
-      const { lines, button } = lookOf(w[kind].subject, w[kind].body(SITE), w[kind].button);
+    for (const kind of ["already", "passwordChanged", "newSignIn", "signInPaused"] as const) {
+      const { lines, button } = lookOf(w[kind].subject, w[kind].body(SITE, "Phone, TX, US"), w[kind].button);
       expect(button).toEqual({
         label: w[kind].button,
         href: `${SITE}${kind === "already" ? "/sign-in" : "/forgot-password"}`,
@@ -84,7 +84,7 @@ describe.each(languages)("the account mails in %s", file => {
       { label: w.parent.button, href: `${SITE}/parent/x` },
     );
     for (const kind of ["phoneChanged", "emailChanged"] as const) {
-      const look = lookOf(w[kind].subject, w[kind].body(SITE));
+      const look = lookOf(w[kind].subject, w[kind].body(SITE, "Phone, TX, US"));
       expect(look.button).toBeUndefined();
       expect(look.lines![0]).toContain(SITE);
     }

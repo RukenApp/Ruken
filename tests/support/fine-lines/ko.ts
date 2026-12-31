@@ -38,6 +38,7 @@ export const fine: Fine = {
   "messages:letIn.body": { "has English in it": "The end of the link, /sign-in" },
   "messages:already.body": { "has English in it": "The end of the link, /sign-in" },
   "messages:passwordChanged.body": { "has English in it": "The end of the link, /forgot-password" },
+  "messages:newSignIn.body": { "has English in it": "The end of the link, /forgot-password" },
   "messages:signInPaused.body": { "has English in it": "The end of the link, /forgot-password" },
   "notices:cli.pick": typed("The word off"),
   "helpchat:ai": { "left in English": "AI is what Korean calls it too" },

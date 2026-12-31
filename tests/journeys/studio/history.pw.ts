@@ -236,6 +236,7 @@ test("a key made on the site changes a game for its studio, shows in History, an
     await page.getByLabel("What's it for?").fill("Build computer");
     await expect(page.getByRole("radio", { name: /^Can edit/ })).toBeChecked();
     await checkClear(page);
+    await page.getByLabel("Your password").and(page.locator("input")).fill(mia.password);
     await mia.button("Make the key").click();
     await waitForState(room, "made");
     const key = await room.locator("[data-made] code").textContent();
@@ -288,10 +289,11 @@ test("a computer is let in to edit a studio's games and nothing else", async ({ 
     const { code, deviceSecret } = await (
       await request.post("/api/v1/sign-in/start", { data: { name: "Mia's laptop" } })
     ).json();
-    await openApp(page, "/me/link?code=" + code);
+    await typeCode(page, code);
     await expect(page.getByRole("radio", { name: /^Everything you can do/ })).toBeChecked();
     await page.getByRole("radio", { name: /^Can edit/ }).click();
     await checkClear(page);
+    await page.getByLabel("Your password").and(page.locator("input")).fill(mia.password);
     await mia.button("Yes").click();
     await expect(mia.button("See your keys")).toBeVisible();
     const { key } = await (await request.post("/api/v1/sign-in/finish", { data: { code, deviceSecret } })).json(),

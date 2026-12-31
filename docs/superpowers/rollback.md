@@ -152,8 +152,8 @@ neonctl is signed in on the owner's computer, and cloud sessions cannot reach Po
    npx neonctl branches restore "$PRODUCTION_BRANCH" "^self@$RESTORE_UTC" --preserve-under-name "${PRODUCTION_BRANCH}_before_restore" --project-id "$NEON_PROJECT_ID"
    ```
 
-5. Copy the `ChildSafetyCase` rows that the backup branch has and the restored one doesn't into the restored one, and count both again. Only then add both cron triggers back.
+5. Copy the `ChildSafetyCase` rows that the backup branch has and the restored one doesn't into the restored one, and count both again. Only then add the cron trigger `0 * * * *` back.
 6. Check: `/health` on the workers.dev address says ok, and the next deploy's own `prisma migrate status` step finds nothing unexpected. If code was rolled back too, its `rollback` job's `/health` check is that check.
-7. Once the restore is confirmed good, the backup branch can be deleted; until then it is the way back from the restore itself.
+7. Once the restore is confirmed good, add the cron trigger `17 9 * * *` back, as from then on files that only the backup branch knows are deleted. Money and accounts that are due to be deleted wait until then too. After that the backup branch can be deleted; until then it is the way back from the restore itself.
 
 The preview branch (`preview`, schema only) holds only test data and is never restored: the next preview run migrates and seeds it again (`pnpm seed:preview`, idempotent).

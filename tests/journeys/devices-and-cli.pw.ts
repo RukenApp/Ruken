@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { settingsFixture } from "../support/settings.ts";
+import { settingsFixture, typeCode } from "../support/settings.ts";
 import { openApp } from "../support/phone.ts";
 import { words as computers } from "../../src/lib/words/computers/en.ts";
 import { words } from "../../src/lib/words/en.ts";
@@ -8,7 +8,7 @@ test("Where you're signed in manages browser sessions and CLI computers approved
   page,
   request,
 }, info) => {
-  const { db, id, sessionId, button, another, finish } = await settingsFixture(page, info, "617");
+  const { db, id, sessionId, password, button, another, finish } = await settingsFixture(page, info, "617");
   const w = words.settings,
     link = computers;
   try {
@@ -16,17 +16,23 @@ test("Where you're signed in manages browser sessions and CLI computers approved
     await another("iPad");
     const start = await request.post("/api/v1/sign-in/start", { data: { name: "Studio laptop" } });
     expect(start.status()).toBe(200);
-    const { link: url, code, deviceSecret } = await start.json();
-    const away = await request.get(url, { maxRedirects: 0 });
+    const { code, deviceSecret } = await start.json();
+    // A link with a code in it could come from whoever wants to be let in, so it never brings the code along.
+    const away = await request.get("/me/link?code=" + code, { maxRedirects: 0 });
     expect(away.status()).toBe(303);
-    expect(new URL(away.headers().location!, url).searchParams.get("next")).toBe("/me/link?code=" + code);
-    await openApp(page, "/me/link");
-    const entry = page.getByRole("textbox", { name: link.code });
-    await entry.fill(code);
-    await entry.press("Enter");
-    await expect(page).toHaveURL("/me/link?code=" + code);
+    expect(away.headers().location).toBe("/sign-in?next=/me/link");
+    await openApp(page, "/me/link?code=" + code);
+    await expect(page.getByRole("textbox", { name: link.code })).toHaveValue("");
+    await expect(page.getByText(link.named("Studio laptop"))).toBeHidden();
+    await typeCode(page, code);
     await expect(page.getByText(code)).toBeVisible();
     await expect(page.getByText(link.named("Studio laptop"))).toBeVisible();
+    const mine = page.getByLabel(words.gettingIn.yourPassword).and(page.locator("input"));
+    await mine.fill("notright");
+    await button(link.yes).click();
+    await expect(page.getByText(words.gettingIn.wrongpw)).toBeVisible();
+    expect(await db.computerSignIn.count({ where: { code, answeredAt: { not: null } } })).toBe(0);
+    await mine.fill(password);
     await button(link.yes).click();
     await expect(page.getByText(link.done)).toBeVisible();
     const result = await request.post("/api/v1/sign-in/finish", { data: { code, deviceSecret } });

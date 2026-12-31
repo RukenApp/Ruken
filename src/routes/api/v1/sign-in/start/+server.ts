@@ -17,8 +17,8 @@ export const POST: RequestHandler = api(async ({ locals, request, url, getClient
   return Response.json({
     code: started.code,
     deviceSecret: started.deviceSecret,
-    // Where the maker presses Yes, with the code already in it.
-    link: `${url.origin}/me/link?code=${started.code}`,
+    // Where the maker types the code and presses Yes. The code is never in it: a link with one could come from anybody.
+    link: `${url.origin}/me/link`,
     secondsLeft: Math.round((started.expiresAt.getTime() - service.clock.epochMs()) / 1000),
     wait: COMPUTER_WORDS.slowDown,
   });

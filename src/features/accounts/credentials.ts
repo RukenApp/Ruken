@@ -246,5 +246,14 @@ export function credentials({ db, clock, root, auth, limiter, send, codeFailure,
     notice(proofs, "passwordChanged");
     return { outcome: "saved" };
   }
-  return Object.assign(change, { pay });
+  /**
+   * Asked before something a borrowed or forgotten screen must not do: letting a computer in, making a key, deleting the account. It has
+   * every limit a sign-in has.
+   */
+  async function isThem(who: Who, address: string, password: unknown) {
+    const proofs = await proofsOf(who);
+    if (!proofs || proofs === "gone") return "failed";
+    return (await wrongPassword(proofs, typeof password === "string" ? password : "", address)) ?? "ok";
+  }
+  return Object.assign(change, { pay, isThem });
 }
