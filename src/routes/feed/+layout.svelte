@@ -3,10 +3,10 @@
   import { FeedScreen, type FirstPage } from "../../features/feed/feed.browser.ts";
   import type { LayoutProps } from "./$types";
   let { children }: LayoutProps = $props();
-  let feed: FeedScreen;
+  let feed = $state.raw<FeedScreen>();
   export const snapshot = {
-    capture: () => feed.capture(),
-    restore: (saved?: ReturnType<FeedScreen["capture"]>) => feed.restore(saved),
+    capture: () => feed?.capture(),
+    restore: (saved?: ReturnType<FeedScreen["capture"]>) => feed?.restore(saved),
   };
 </script>
 
