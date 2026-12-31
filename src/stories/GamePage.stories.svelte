@@ -15,6 +15,7 @@
   import { loadPostReport } from "../features/actions/actions.browser.ts";
   import Button from "../lib/ui/Button.svelte";
   import { pickGamePageWords } from "../lib/words/gamepage/index.ts";
+  import AsLive from "./AsLive.svelte";
   import Toast from "../lib/ui/Toast.svelte";
   import PageColours from "../lib/ui/PageColours.svelte";
   import { words as copy } from "../lib/words/actions/en.ts";
@@ -72,6 +73,18 @@
     ],
     versions: [],
     more: [{ name: "Moss Runner", slug: "moss-runner", poster }],
+  };
+  /** A small game: no line of its own, no tags, nobody counted yet and no other game by its maker. */
+  const plain: GamePage = {
+    ...game,
+    line: "",
+    tags: [],
+    also: [],
+    why: [],
+    week: null,
+    media: [game.media[0]!, { ...game.media[0]!, label: "Second clip" }],
+    updates: [],
+    more: [],
   };
   import sets from "./game-sets.json";
   const look = { set: 263, order: [0, 1, 2, 3], font: "young" as const };
@@ -150,6 +163,24 @@
 </Story>
 <Story asChild name="GamePageScreen hidden players">
   <GamePageScreen game={{ ...game, week: null }} handle="pixelfern" onback={() => {}} />
+</Story>
+<Story asChild name="GamePageScreen as live own">
+  <AsLive><GamePageScreen game={plain} own handle="pixelfern" onback={() => {}} /></AsLive>
+</Story>
+<Story asChild name="GamePageScreen as live long words">
+  <AsLive>
+    <GamePageScreen
+      game={{ ...game, about: Array(12).fill(game.about).join("\n\n") }}
+      handle="pixelfern"
+      onback={() => {}}
+    />
+  </AsLive>
+</Story>
+<Story asChild name="GamePageScreen as live one picture">
+  <AsLive><GamePageScreen game={{ ...plain, media: game.media.slice(1, 2) }} onback={() => {}} /></AsLive>
+</Story>
+<Story asChild name="GamePageScreen as live no pictures">
+  <AsLive><GamePageScreen game={{ ...plain, media: [] }} own onback={() => {}} /></AsLive>
 </Story>
 <Story asChild name="GamePageScreen get help">
   <GamePageScreen game={{ ...game, signedIn: true }} onback={() => {}}>
