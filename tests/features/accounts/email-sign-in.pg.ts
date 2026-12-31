@@ -283,6 +283,12 @@ it("emails about a sign-in on a kind of device, or in a country, where they were
   expect((await signIn(iphone, "FR"))?.body).toContain("(Phone, FR)");
 });
 
+it("answers a forgotten password the same for an email no account uses, and mails nobody", async () => {
+  expect(await service.forgot("nobody@example.com", address)).toBe("sent");
+  await settled();
+  expect(mailer.last("nobody@example.com")).toBeNull();
+});
+
 it("adds an email to a phone account and a phone to an email account, and tells both", async () => {
   const { id, email } = await join(),
     phone = "+13125550102",
