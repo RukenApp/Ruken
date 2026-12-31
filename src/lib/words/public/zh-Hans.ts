@@ -23,6 +23,9 @@ export const words = {
     terms: "服务条款",
     privacy: "隐私政策",
     cookies: "Cookie",
+    contact: "联系我们",
+    copyright: "作品被盗用",
+    access: "残障人士使用 Ruken",
     agreement: "制作者协议",
   },
   join: {

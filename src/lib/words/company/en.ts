@@ -1,6 +1,6 @@
 // About, News and the Press kit (docs/mockups/player/public.html). Each sentence is true today: section 7 of the public
 // pages spec says what each waits for.
-import { ADULT_AGE, MIN_AGE, MIN_AGE_QUEBEC, YOUNGER_PLACES } from "../../account-rules.ts";
+import { ADULT_AGE } from "../../account-rules.ts";
 
 const plays = "A person plays every game before it goes out.";
 const floorFifty = "Floor Fifty: racers bouncing up platforms over a city at dusk";
@@ -21,7 +21,7 @@ export const words = {
     headline: "What is Ruken?",
     intro: `Ruken is a place to find quick, fun games and play them right in your browser. ${plays}`,
     anyone: "You don't have to be a gamer.",
-    ages: `Ruken is for people ${MIN_AGE} and up, or ${MIN_AGE_QUEBEC} and up in Quebec. Outside ${YOUNGER_PLACES}, it's for people ${ADULT_AGE} and up.`,
+    ages: `Ruken is for people ${ADULT_AGE} and up.`,
     short:
       "Short, good games for the bus, the couch or your break. Watch a few seconds first. Play the ones you like. Five minutes or an hour, and stop any time.",
     /** The sentence from `looks` comes before `getsIn`. */
@@ -58,7 +58,6 @@ export const words = {
         main: "Make your page",
         text: [
           "Everyone on Ruken now has a page, with your name, a picture and one line about you. You can take yours down any time.",
-          "If you're under 18, your page is for friends only. Others see just your name, address, counts and Follow. Nobody else, even a friend, sees your picture.",
           "Follow someone who follows you back and you're friends. Friends can send each other games. They can also see what you're playing, and you can turn that off in Settings.",
           "You can mute, restrict or block anyone. We never tell them.",
         ],

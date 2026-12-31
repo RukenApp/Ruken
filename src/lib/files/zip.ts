@@ -1,8 +1,8 @@
 // Reads the files out of a .zip wherever it is kept, by asking for ranges of it, so a whole game is never held in memory.
 // It opens what every zip program makes by default: files stored as they are or deflated, under 4 GB, with no password.
 
-import { Readable } from "node:stream";
 import { createInflateRaw } from "node:zlib";
+import { unpacked } from "./unpack.ts";
 
 /** Something with a size that can be read from any place in it. */
 export interface Ranged {
@@ -98,52 +98,6 @@ function packed(source: Ranged, start: number, end: number, size: number): Reada
   });
 }
 
-/**
- * Unpacks what a file is packed as. Bytes that aren't are the .zip's fault, and one that can't be read right now isn't.
- * Node's inflater waits until what it gave has been taken. The Worker's own `DecompressionStream` doesn't: a small .zip of
- * zeros would come out whole, at a thousand times its size, before anyone had read a byte of it.
- */
-function inflated(raw: ReadableStream<Bytes>): ReadableStream<Bytes> {
-  let lost: { error: unknown } | undefined;
-  const from = raw.getReader(),
-    inflater = createInflateRaw();
-  async function* pieces() {
-    try {
-      for (;;) {
-        const { done, value } = await from.read();
-        if (done) return;
-        yield value;
-      }
-    } catch (error) {
-      lost = { error };
-      throw error;
-    }
-  }
-  const source = Readable.from(pieces(), { highWaterMark: 1 });
-  source.on("error", error => inflater.destroy(error));
-  const out = source.pipe(inflater)[Symbol.asyncIterator]() as AsyncIterator<Bytes>;
-  return new ReadableStream<Bytes>(
-    {
-      async pull(controller) {
-        let next;
-        try {
-          next = await out.next();
-        } catch {
-          throw lost ? lost.error : broken();
-        }
-        if (next.done) controller.close();
-        else controller.enqueue(new Uint8Array(next.value));
-      },
-      async cancel(reason) {
-        source.destroy();
-        inflater.destroy();
-        await from.cancel(reason).catch(() => {});
-      },
-    },
-    { highWaterMark: 0 },
-  );
-}
-
 /** Lets through exactly `size` bytes, so a small .zip can't unpack into more than it said. */
 function exactly(size: number) {
   let left = size;
@@ -217,7 +171,7 @@ export async function zipEntries(source: Ranged): Promise<ZipEntry[]> {
         starts.find(one => one > start)!,
         packedSize,
       );
-      return (method ? inflated(raw) : raw).pipeThrough(exactly(size));
+      return (method ? unpacked(raw, createInflateRaw(), broken) : raw).pipeThrough(exactly(size));
     },
   }));
 }

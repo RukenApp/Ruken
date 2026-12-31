@@ -126,6 +126,8 @@ export interface AppRoot extends Root {
   opensAt: Date | null;
   /** New accounts need the Owner's invite. On for the private beta, by the `INVITE_ONLY` variable in wrangler.jsonc. */
   inviteOnly: boolean;
+  /** Nobody under 18 can join, and an account of theirs is locked. On by the `ADULTS_ONLY` variable in wrangler.jsonc. */
+  adultsOnly: boolean;
   texter: Texter;
   /** What proves a call is Twilio's, and which of our numbers it is about. Without the token no call is believed. */
   texts: { signingToken: string; services: Record<TextLine, string> };
@@ -181,6 +183,7 @@ interface Env {
   ENCODER?: DurableObjectNamespace<ClipEncoder>;
   RUKEN_OPENS_AT?: string;
   INVITE_ONLY?: string;
+  ADULTS_ONLY?: string;
   BETTER_AUTH_SECRET?: string;
   BETTER_AUTH_URL?: string;
   JOBS_SECRET?: string;
@@ -368,6 +371,7 @@ export function rootOf(
       ...keysFrom(secret),
       opensAt: opensAt(env),
       inviteOnly: env.INVITE_ONLY === "yes",
+      adultsOnly: env.ADULTS_ONLY === "yes",
       auth: { production, baseURL: env.BETTER_AUTH_URL || origin, secret },
       language: "en",
       placeOf,

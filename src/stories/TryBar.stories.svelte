@@ -10,6 +10,7 @@
       maker: "Pixel Fern",
       slug: "moss-runner",
       id: "moss",
+      controls: ["gamepad", "touch"],
       clips: [{ src: wide, shape: "wide" as const, poster: "" }],
     },
     frameUrl: "",

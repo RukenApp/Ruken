@@ -174,7 +174,7 @@ it("knows for every line a press writes whether it is a call to look over", () =
   // person's answer, and that answer is the call. Money that goes, a fix and a closed month take two people, held money waits for two
   // more, and an answer to the bank or to a maker, a check of a month, or what Ruken keeps back from its own cash-out, moves none.
   // Only the Owner sees what is locked, so nobody looks over a lock.
-  // A help chat decides nothing about an account: whatever it leads to is a press of its own.
+  // A help chat and an answer to a message decide nothing about an account: whatever they lead to is a press of its own.
   const others = [
     /^sign_in/,
     /^staff\./,
@@ -188,6 +188,7 @@ it("knows for every line a press writes whether it is a call to look over", () =
     /^(?:game|listing)\.look$/,
     /^report\.take$/,
     /^chat\./,
+    /^letter\./,
     /^child_safety\./,
     /^refund\.ask$/,
     /^(?:month|dispute|money|hold|question|cash_out)\./,

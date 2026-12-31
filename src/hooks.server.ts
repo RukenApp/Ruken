@@ -17,8 +17,9 @@ import { machineRoute } from "./features/shell/machine-routes.ts";
 import { CONSENT_COOKIE, readConsent } from "./features/shell/consent.ts";
 import { environmentOf, cacheHandles, sentryOptions } from "./features/shell/errors.ts";
 import { withinLimit } from "./features/shell/body-limit.ts";
-import { httpsAddress, isPublicHost, publicAddress, unlisted } from "./features/shell/host.ts";
+import { atBackDoor, httpsAddress, isPublicHost, publicAddress, unlisted } from "./features/shell/host.ts";
 import { copyLanguage, LANGUAGE_COOKIE, languageHere, languageOfRequest } from "./features/shell/languages.ts";
+import { pagePolicy, SAFE_HEADERS } from "./features/shell/page-policy.ts";
 import { speak, spoken } from "./lib/words/every.ts";
 import { oldAddress } from "./features/shell/old-addresses.ts";
 import { telemetryOf } from "./features/shell/telemetry.ts";
@@ -30,16 +31,18 @@ import { rootOf } from "./lib/server/root.ts";
 const startSentry = cacheHandles(errors => initCloudflareSentryHandle(sentryOptions(errors)));
 const watchRequest = sentryHandle();
 
-/** What a suspended person can still open: why they are out, Help, the legal pages and the way out. A route's id
- *  starts with its group, such as (public), which the address leaves out. */
-const HELD_PAGES = /^(?:\/\([^/]+\))?\/(?:held|sign-out|terms|privacy|cookies|help(?:\/.*)?|legal\/.*)$/;
+/** What a suspended person can still open: why they are out, Help, writing to Ruken, the legal pages and the way out. So can someone too
+ *  young. A route's id starts with its group, such as (public), which the address leaves out. */
+const HELD_PAGES =
+  /^(?:\/\([^/]+\))?\/(?:held|locked(?:\/details)?|sign-out|terms|privacy|cookies|copyright|accessibility|contact(?:\/.*)?|help(?:\/.*)?|legal\/.*)$/;
 
 const SIGN_INS = /^\/(?:sign-in|sign-up|forgot-password)$/;
 
 const identify: Handle = async ({ event, resolve }) => {
   const { locals, cookies, url, request } = event;
   // Publicly cached search files must never refresh a session or set a cookie.
-  if (event.route.id === "/robots.txt" || event.route.id === "/sitemap.xml") return resolve(event);
+  if (["/robots.txt", "/sitemap.xml", "/.well-known/security.txt"].includes(event.route.id ?? ""))
+    return resolve(event);
   const studio = /^\/(api\/)?make(?:\/|$)/.test(url.pathname);
   if (studio && !["GET", "HEAD", "OPTIONS"].includes(request.method) && request.headers.get("origin") !== url.origin)
     return new Response(null, { status: 403, headers: { "cache-control": "no-store" } });
@@ -52,6 +55,7 @@ const identify: Handle = async ({ event, resolve }) => {
   locals.pendingDeletion = null;
   locals.held = null;
   locals.waiting = null;
+  locals.young = null;
   locals.choiceOf = null;
   const cookie = cookies.get(cookiePolicy(locals.root.auth.baseURL).sessionCookieName);
   // A fan clip plays in many pieces. At an address that is still good for this reader, none of them asks the database anything, not even who they are.
@@ -108,7 +112,7 @@ function takeConsent({ cookies, locals, url }: RequestEvent, page: boolean) {
     });
 }
 
-/** Puts whoever is signed in where they belong: in, or as someone who leaves, is held, or waits. Answers the cookies that keep them signed in. */
+/** Puts whoever is signed in where they belong: in, or as someone who leaves, is held, is too young, or waits. Answers the cookies that keep them signed in. */
 async function whoAsks(event: RequestEvent): Promise<string[]> {
   const { locals, cookies, url, request } = event,
     session = await accountsOf(locals.root).session(request.headers);
@@ -118,6 +122,8 @@ async function whoAsks(event: RequestEvent): Promise<string[]> {
   await followLanguage(event, identity.userId, language);
   if (identity.purgeAfter) locals.pendingDeletion = identity;
   else if (identity.held) locals.held = identity;
+  else if (locals.root.adultsOnly && identity.ageBand !== "adult")
+    locals.young = { userId: identity.userId, sessionId: identity.sessionId };
   else {
     const { membership, waiting, ...viewer } = identity;
     const person = { ...viewer, isMember: premiumAccess(membership, systemClock.epochMs()) };
@@ -136,9 +142,10 @@ async function whoAsks(event: RequestEvent): Promise<string[]> {
   return session.setCookies;
 }
 
-/** The one page that someone held or waiting is sent to, or null. */
+/** The one page that someone held, too young or waiting is sent to, or null. */
 function sentTo({ locals, route, url }: RequestEvent) {
   if (locals.held && !HELD_PAGES.test(route.id ?? "")) return "/held";
+  if (locals.young && !HELD_PAGES.test(route.id ?? "")) return "/locked";
   // Signing in or up again would only bring someone who waits back here. A step says they are still filling in their account.
   return locals.waiting && SIGN_INS.test(route.id ?? "") && !url.searchParams.has("step") ? "/waiting" : null;
 }
@@ -249,6 +256,15 @@ export const handle: Handle = async ({ event, resolve }) => {
     response.headers.set("x-robots-tag", "noindex");
   if ((trip || /^\/studio\/creator(?:\/|$)/.test(id ?? event.url.pathname)) && !response.headers.has("cache-control"))
     response.headers.set("cache-control", "private, no-store");
+  // Kit's half of the rules is on every page it draws. An answer with rules of its own keeps those.
+  const rules = response.headers.get("content-security-policy");
+  if (rules?.includes("'nonce-")) {
+    const { play, services } = event.locals.root;
+    const more = pagePolicy({ games: play.gameAddressPattern, sentryDsn: services.sentryDsn });
+    response.headers.set("content-security-policy", `${rules}; ${more}`);
+  }
+  for (const [name, value] of Object.entries(SAFE_HEADERS))
+    if (!response.headers.has(name)) response.headers.set(name, value);
   if (isPublicHost(event.url.hostname) && event.url.protocol === "https:")
     response.headers.set("strict-transport-security", "max-age=31536000");
   return response;
@@ -262,6 +278,7 @@ const serve: Handle = async ({ event, resolve }) => {
   const { root, client, afterAnswer } = rootOf(event.url.origin, environmentOf(event.url.hostname) === "production");
   const location = publicAddress(event.url, event.request.method, event.route.id, root.play.siteOrigin);
   if (location) return moved(location);
+  if (atBackDoor(event.url, event.route.id, root.play.siteOrigin)) return new Response(null, { status: 404 });
   const request = withinLimit(event.request, event.route.id);
   if (request instanceof Response) return request;
   Object.assign(event, { request });

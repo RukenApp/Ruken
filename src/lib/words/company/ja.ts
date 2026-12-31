@@ -1,4 +1,4 @@
-import { ADULT_AGE, MIN_AGE, MIN_AGE_QUEBEC } from "../../account-rules.ts";
+import { ADULT_AGE } from "../../account-rules.ts";
 import type { CompanyWordsShape } from "./shape.ts";
 
 const plays = "すべてのゲームを、公開前に人が遊んで確認します。";
@@ -19,8 +19,7 @@ export const words = {
     headline: "Rukenとは？",
     intro: `Rukenは、すぐに遊べる楽しいゲームを見つけて、ブラウザでそのまま遊べる場所です。${plays}`,
     anyone: "ゲーマーでなくても大丈夫。",
-    // Where younger people may join is YOUNGER_PLACES in account-rules.ts, which is in English.
-    ages: `Rukenは${MIN_AGE}歳以上（ケベック州では${MIN_AGE_QUEBEC}歳以上）の方が対象です。アメリカとカナダ以外では、${ADULT_AGE}歳以上の方が対象です。`,
+    ages: `Rukenは${ADULT_AGE}歳以上の方が対象です。`,
     short:
       "バスでも、ソファでも、休憩中でも遊べる、短くて良いゲーム。まず数秒見て、気に入ったものを遊びましょう。5分でも1時間でも、いつでもやめられます。",
     picky: "厳選する理由",
@@ -55,7 +54,6 @@ export const words = {
         main: "自分のページを作る",
         text: [
           "Rukenの全員がページを持てるようになりました。名前、画像、ひとこと自己紹介を載せられます。自分のページはいつでも非公開にできます。",
-          "18歳未満の方のページは、フレンド限定です。ほかの人に見えるのは、名前、アドレス、数、「フォロー」だけです。画像は、フレンドを含め、ほかの誰にも見えません。",
           "お互いにフォローすると、フレンドになれます。フレンド同士はゲームを送り合えます。今遊んでいるゲームもフレンドに見えますが、「設定」でオフにできます。",
           "どの相手でも、ミュート、制限、ブロックできます。相手に知らせることはありません。",
         ],

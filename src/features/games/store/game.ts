@@ -209,6 +209,7 @@ export function gameStore(db: Prisma.TransactionClient, hand?: Hand): GameStore 
       const games = await db.game.findMany({ where: { slug: { in: candidates } }, select: { slug: true } });
       return games.map(game => game.slug);
     },
+    gameCount: makerUserId => db.game.count({ where: { makerUserId, state: { not: "thrown_away" } } }),
     async create(data) {
       const [made] = await db.game.createManyAndReturn({
         data: [data],

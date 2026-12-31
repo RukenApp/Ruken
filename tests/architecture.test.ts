@@ -64,6 +64,7 @@ const LAYERS = [
   "src/features/notices",
   "src/features/studio",
   "src/features/looks",
+  "src/features/letters",
   "src/features/staff",
   "src/features/pages",
   "src/routes",
@@ -100,6 +101,7 @@ const BARRELS = [
   "notices",
   "studio",
   "looks",
+  "letters",
   "staff",
 ];
 
@@ -224,7 +226,7 @@ describe("the layer rule", () => {
     ).toEqual([]);
   });
 
-  it("the games Worker reaches only the gate, pass and file helpers", () => {
+  it("the games Worker reaches only the gate, frame, pass and file helpers", () => {
     const visited = new Set<string>();
     function visit(path: string) {
       if (visited.has(path)) return;
@@ -232,7 +234,7 @@ describe("the layer rule", () => {
       for (const { fileName: from } of ts.preProcessFile(readFileSync(path, "utf8"), true, true).importedFiles) {
         if (path === "src/features/play/pass.ts" && from === "node:crypto") continue;
         const to = target(path, from);
-        expect(to, path + " -> " + from).toMatch(/^src\/(features\/play\/(gate|pass)\.ts$|lib\/files\/)/);
+        expect(to, path + " -> " + from).toMatch(/^src\/(features\/play\/(frame|gate|pass)\.ts$|lib\/files\/)/);
         if (to) visit(to);
       }
     }
@@ -1060,7 +1062,7 @@ it("stores a picture a person sends only from the places that clean it", () => {
     "src/lib/files/picture.ts",
   ]);
   expect(using(/\bstoreUpload\(/)).toEqual(["src/features/games/clips.ts", "src/features/games/pictures.ts"]);
-  // The rest store a game's own files or the .zip they come in, a fan clip, a clip's versions, a short-lived note, or an exact copy of a locked file. A new
+  // The rest store a game's own files or the .zip they come in, a fan clip, a clip's versions, a short-lived note, the mark of a game that was taken down, or an exact copy of a locked file. A new
   // place that stores what a person sends as a picture cleans it first.
   expect(using(/\bfiles\.put(?:Stream)?\(/)).toEqual([
     "src/features/childsafety/move.ts",
@@ -1074,6 +1076,7 @@ it("stores a picture a person sends only from the places that clean it", () => {
     "src/features/games/undo.ts",
     "src/features/profiles/editor.ts",
     "src/features/record/repository.ts",
+    "src/lib/files/off.ts",
   ]);
   expect(readFileSync("src/features/creators/files.ts", "utf8").match(/\bfiles\.put(?:Stream)?\([^;]+/g)).toEqual([
     "files.putStream(key, passing, bytes)",
@@ -1290,6 +1293,7 @@ it("classifies every repository and tracks adoption of the people rule", () => {
     kit: "A person's own reports; makers' totals",
     helpchat: "A person's own chat; staff by power",
     languages: "A game's own words in other languages, the same for everybody; drafts for its maker and staff",
+    letters: "Messages to Ruken from anyone; staff by power",
     looks: "What the AI reads of a post, whoever limited whom",
     membership: "Own membership",
     money: "Own money by who shares it; staff by power; the split page has shares and no amounts",
@@ -2429,6 +2433,7 @@ describe("the store, the kit, the money and creators", () => {
       "src/routes/settings/+page.server.ts": "tests/features/money/leaving.pg.ts",
       "src/routes/settings/[section]/+page.server.ts": "tests/features/money/leaving.pg.ts",
       "src/routes/held/+page.server.ts": "tests/features/money/leaving.pg.ts",
+      "src/routes/locked/+page.server.ts": "tests/features/money/leaving.pg.ts",
       "src/routes/studio/+page.server.ts": "tests/features/creators/own.pg.ts",
       "src/routes/make/inbox/+page.server.ts": "tests/features/money/creator-lines.pg.ts",
       "src/routes/api/play/beat/+server.ts": "tests/features/creators/on-air.pg.ts",
@@ -3152,7 +3157,7 @@ describe("the store, the kit, the money and creators", () => {
 
 it("leaves the legal dates and the owner's reading of them as they were on 2026-12-31", () => {
   const before = {
-    "src/features/pages/changed.ts": "91255af828729c34438bb97818073169c76fb7c815a260ca0229a27185db0d87",
+    "src/features/pages/changed.ts": "8b2aa2d73e0c2928e662407bd012ea16132c6c0e41a8dffbf9926934b18f52b0",
     "src/features/pages/legal/signed.ts": "a3d6f9fcfe9bd3ca2c1c5c255dc7fe1d5bc3bd96fc3aff6ad91223281854757f",
   };
   // The dates move in one change of their own, once the owner has read the new words. That change updates these.

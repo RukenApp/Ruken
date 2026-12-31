@@ -1,7 +1,5 @@
 import {
   ADULT_AGE,
-  MIN_AGE,
-  MIN_AGE_QUEBEC,
   YOUNGER_PLACES,
   CODE_LIFETIME_MS,
   DELETION_WAIT_DAYS,
@@ -46,11 +44,12 @@ export const words = {
     who: {
       title: "Who can join",
       bullets: [
-        `You must be ${MIN_AGE} or older to make an account, or ${MIN_AGE_QUEBEC} or older in Quebec. Outside ${YOUNGER_PLACES}, you must be ${ADULT_AGE} or older.`,
+        // The owner said yes to every line about 18 on 2026-12-31.
+        `You must be ${ADULT_AGE} or older to make an account, wherever you live.`,
         openIn,
         `Outside ${YOUNGER_PLACES}, you join with an email.`,
         "One person, one account. Use a phone number or email that's yours.",
-        `If you're under ${ADULT_AGE}, you don't see games made for adults.`,
+        `If you're under ${ADULT_AGE} and already have an account, it's locked until you turn ${ADULT_AGE}. You can still sign in to download your details or delete your account.`,
         `Before your first ${ADULT_AGE}+ game, Didit checks your age.`,
       ],
     },
@@ -144,6 +143,8 @@ export const words = {
         "Questions to a maker. When you ask a maker for help, the maker's team can read your question and what you write after it. Ruken staff read it only if you or the maker reports a message. Then they see that message and the ones before it. We delete it when you delete your account. People in Japan can't send or get these.",
         "You can report anyone's page. We keep which page, your reason, any words you wrote and when. Only staff read the report. You can choose to mute the person once the report goes through.",
         "Reports. When you report something, we keep a note of what we decided for 90 days so we can tell you. We never tell anyone who made a report.",
+        // The owner said yes to this on 2026-12-31.
+        "Messages to Ruken. If you write to us from the Contact page, we keep what you typed, your email, your language, when it came, what we did and our answer. Some forms also ask for your name, address or phone number, and we keep those too. Staff read it. A notice about copied work can be shown to the person who put the work up, and an answer to a notice goes to the person who sent it. We delete it a year after we answer. If it's about a private picture, copied work, or police and courts, we delete it 3 years after.",
         "When Ruken acts. If we send a game back, take something down, give a warning or pause an account, we keep what we did, when and why. Staff can also write notes about an account. We keep these after an account is deleted. They name the account by a code, and we hide phone numbers, emails and birth dates that staff type in notes about an account.",
         "If we tell you about something we decided, the message stays in your inbox for 90 days. If you ask us to look again, we delete your words with your account. If you asked for a studio, they go when the studio is deleted.",
         "If we close an account for good, we keep a scrambled copy of its phone number and email, so they can't be used to join again. We keep it after the account is deleted.",
@@ -177,13 +178,13 @@ export const words = {
     notices: {
       keep: "If you make games, we email you when something happens with them or your studio, like a question, a review, a sale, someone joining your team or news from Ruken. You pick what we send in your Studio. We keep what you picked and when, and when we last sent you news. We delete all of it with your account.",
       resend:
-        "Resend sends our emails: codes, notes about your account, news about games you make or your studio, and a teen's ask to their parent.",
+        "Resend sends our emails: codes, notes about your account, answers when you write to us, and news about games you make or your studio.",
     },
     // The owner's own yes, word for word (2026-12-29). The page has them from the day of `PLAYER_EMAILS_SINCE`.
     playerEmails: {
       keep: "If you're 18 or older and have an email on your account, we email you when you get into a playtest or a game on your wishlist comes out. You can turn either off in Settings. We keep what you picked and when, and when we last sent you this news. We delete all of it with your account.",
       resend:
-        "Resend sends our emails: codes, notes about your account, news about your playtests and wishlist, news about games you make or your studio, and a teen's ask to their parent.",
+        "Resend sends our emails: codes, notes about your account, answers when you write to us, news about your playtests and wishlist, and news about games you make or your studio.",
     },
     // Not read by the owner yet. The page has these only where someone can be paid, which is nowhere real.
     paid: [
@@ -200,12 +201,12 @@ export const words = {
     },
     age: {
       title: "Age checks",
-      text: `Before your first ${ADULT_AGE}+ game, Didit checks your age with your face, and asks for an ID only if it can't tell. We keep the answer and the day you turn ${ADULT_AGE}, never the picture or ID. For a younger player's feed, Twilio texts a parent to ask for their yes.`,
+      text: `Before your first ${ADULT_AGE}+ game, Didit checks your age with your face, and asks for an ID only if it can't tell. We keep the answer and the day you turn ${ADULT_AGE}, never the picture or ID.`,
     },
     texts: {
       title: "Texts",
       bullets: [
-        "Twilio sends our texts. We only text codes, notes about your account, and a teen's ask to their parent.",
+        "Twilio sends our texts. We only text codes and notes about your account.",
         "Reply STOP to stop texts, or HELP for help. Message and data rates may apply.",
         "We keep a note that a text went out and when. That note doesn't hold your number.",
         openIn,
@@ -231,10 +232,8 @@ export const words = {
     feed: {
       title: "Your feed",
       bullets: [
-        `If you're ${ADULT_AGE} or older, or a parent said yes, and signed in, you can tell your feed what you want more of and less of: from a game in the feed, from Your feed in your account, or by answering "Good pick?". We keep what you chose, and when.`,
+        'If you\'re signed in, you can tell your feed what you want more of and less of: from a game in the feed, from Your feed in your account, or by answering "Good pick?". We keep what you chose, and when.',
         "You see all of it on Your feed, and you can take any of it off. Start over forgets all of it. Turning off Learn from what I do keeps nothing new, and turning it back on starts fresh.",
-        `If you're under ${ADULT_AGE}, your feed doesn't learn from what you do until a parent says yes.`,
-        "To ask, you type your first name and a parent's phone number or email, and we send your parent a link. We keep a scrambled copy of their number or email, never the real one, and we don't keep your name. We keep their answer and when they gave it. A yes holds until your parent turns it off.",
         "It's gone when you delete your account.",
       ],
     },
@@ -297,7 +296,7 @@ export const words = {
         "Neon keeps our database.",
         "Didit checks ages.",
         "Twilio sends our texts and checks phone numbers.",
-        "Resend sends our emails: codes, notes about your account, and a teen's ask to their parent.",
+        "Resend sends our emails: codes, notes about your account, and answers when you write to us.",
         "GitHub lets Ruken read the repositories makers pick. Its computers also make the nightly copy of our database.",
         "Sentry helps us find errors.",
         "PostHog counts visits in the EU.",
@@ -327,11 +326,11 @@ export const words = {
     under: {
       title: `Under ${ADULT_AGE}`,
       bullets: [
-        `Ruken is for people ${MIN_AGE} and up, or ${MIN_AGE_QUEBEC} and up in Quebec. If you're younger than that, you can't make an account. Outside ${YOUNGER_PLACES}, it's for people ${ADULT_AGE} and up.`,
+        `Ruken is for people ${ADULT_AGE} and up. If you're younger, you can't make an account.`,
+        `If you're under ${ADULT_AGE} and already have an account, it's locked until you turn ${ADULT_AGE}. We keep what's on it. You can still sign in to download your details or delete your account.`,
+        "If you asked a parent about your feed before, we keep a scrambled copy of their number or email, their answer and when they gave it, until you delete your account.",
         `If you're under ${ADULT_AGE}, or we don't know your age, you don't see games made for adults.`,
-        "We keep the same details about you as about anyone else, and your asks for a parent's yes, and nothing more.",
         `If you're under ${ADULT_AGE}, your page is for friends only. Others see just your name, address, counts and Follow. Nobody else, even a friend, sees your picture, banner or links. Only signed-in members can find you in Search, and only by your whole address.`,
-        "When you join, we ask you to use a nickname, not your full name.",
       ],
     },
     delete: {

@@ -15,8 +15,9 @@ export interface R2Bucket {
     options?: { customMetadata: Record<string, string> },
   ): Promise<unknown>;
   delete(key: string | string[]): Promise<void>;
-  list(options: { prefix: string; cursor?: string; limit?: number }): Promise<{
-    objects: { key: string }[];
+  list(options: { prefix: string; cursor?: string; limit?: number; delimiter?: string }): Promise<{
+    objects: { key: string; size: number; uploaded: Date }[];
+    delimitedPrefixes: string[];
     truncated: boolean;
     cursor?: string;
   }>;
@@ -51,6 +52,22 @@ export function r2FileStore(bucket: R2Bucket, options: { wait?: (ms: number) => 
   const wait = options.wait ?? pause;
   const put = (key: string, body: Uint8Array | ReadableStream<Uint8Array>, of?: string) =>
     of === undefined ? bucket.put(key, body) : bucket.put(key, body, { customMetadata: { of } });
+
+  /** R2 lists a page at a time, at most 1000 keys. */
+  async function* pages(prefix: string, delimiter?: string) {
+    checkFolderPrefix(prefix);
+    let cursor: string | undefined;
+    do {
+      // exactOptionalPropertyTypes: the first page has no cursor to pass, not an undefined one.
+      const page = await bucket.list({
+        prefix,
+        ...(delimiter !== undefined && { delimiter }),
+        ...(cursor !== undefined && { cursor }),
+      });
+      yield page;
+      cursor = page.truncated ? page.cursor : undefined;
+    } while (cursor !== undefined);
+  }
 
   return {
     async head(key) {
@@ -87,18 +104,13 @@ export function r2FileStore(bucket: R2Bucket, options: { wait?: (ms: number) => 
       await bucket.delete(key);
     },
     async deleteAll(prefix) {
-      checkFolderPrefix(prefix);
       let gone = 0;
-      let cursor: string | undefined;
-      // R2 lists a page at a time (at most 1000 keys) and deletes up to 1000 keys in one call, so a page is one delete.
-      do {
-        // exactOptionalPropertyTypes: the first page has no cursor to pass, not an undefined one.
-        const page = await bucket.list(cursor === undefined ? { prefix } : { prefix, cursor });
-        const keys = page.objects.map(object => object.key);
+      // It deletes up to 1000 keys in one call, so a page is one delete.
+      for await (const { objects } of pages(prefix)) {
+        const keys = objects.map(object => object.key);
         if (keys.length > 0) await bucket.delete(keys);
         gone += keys.length;
-        cursor = page.truncated ? page.cursor : undefined;
-      } while (cursor !== undefined);
+      }
       return gone;
     },
     async hasAny(prefix) {
@@ -106,15 +118,24 @@ export function r2FileStore(bucket: R2Bucket, options: { wait?: (ms: number) => 
       return (await bucket.list({ prefix, limit: 1 })).objects.length > 0;
     },
     async list(prefix) {
-      checkFolderPrefix(prefix);
       const keys: string[] = [];
-      let cursor: string | undefined;
-      do {
-        const page = await bucket.list(cursor === undefined ? { prefix } : { prefix, cursor });
-        keys.push(...page.objects.map(object => object.key));
-        cursor = page.truncated ? page.cursor : undefined;
-      } while (cursor !== undefined);
+      for await (const { objects } of pages(prefix)) keys.push(...objects.map(object => object.key));
       return keys;
+    },
+    async folders(prefix) {
+      const found: string[] = [];
+      for await (const { delimitedPrefixes } of pages(prefix, "/")) found.push(...delimitedPrefixes);
+      return found;
+    },
+    async measure(prefix) {
+      let bytes = 0,
+        newest: number | null = null;
+      for await (const { objects } of pages(prefix))
+        for (const { size, uploaded } of objects) {
+          bytes += size;
+          newest = Math.max(newest ?? 0, uploaded.getTime());
+        }
+      return { bytes, newest };
     },
   };
 }

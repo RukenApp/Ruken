@@ -35,6 +35,8 @@
     about: "Guide your flying saucer through the falling stars. Can you catch ten in a row?",
     age: "age_7",
     marks: [],
+    why: ["Fighting", "Rude words", "A few jokes only grown-ups get."],
+    also: ["Subtitles", "Flashing lights"],
     tags: ["Arcade", "Relaxing"],
     controls: ["gamepad", "touch", "keyboard_mouse"],
     players: ["Single player"],
@@ -114,6 +116,9 @@
   </GamePageScreen>
 {/snippet}
 <Story asChild name="GamePageScreen in Arabic"><GamePageScreen game={arabic} /></Story>
+<Story asChild name="GamePageScreen needs a gamepad">
+  <GamePageScreen game={{ ...game, controls: ["gamepad"], released: null, players: [], also: [], why: [] }} />
+</Story>
 <Story asChild name="Fans live">{@render fanPage({ ...fans, live })}</Story>
 <Story asChild name="Fans live maker">{@render fanPage({ ...fans, live, mine: true })}</Story>
 <Story asChild name="Streams alone">{@render fanPage({ ...fans, live, kind: "streams", clips: [] })}</Story>

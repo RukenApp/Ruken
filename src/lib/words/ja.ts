@@ -324,6 +324,7 @@ export const words = {
   },
   gameLoading: {
     gettingReady: "準備しています",
+    slow: "まだ準備しています。大きなゲームは、初回だけ時間がかかります。",
     back: "戻る",
     tell: "制作者に知らせる",
     failed: (name: string) => `「${name}」を読み込めませんでした`,

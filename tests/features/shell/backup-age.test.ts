@@ -1,11 +1,16 @@
 // The hourly report misses a second copy that is late (src/features/shell/backup-age.ts).
-import { beforeEach, expect, it, spyOn } from "bun:test";
+import { afterAll, beforeEach, expect, it, spyOn } from "bun:test";
 import * as sentry from "@sentry/sveltekit";
 import { missLateCopies } from "../../../src/features/shell/backup-age.ts";
 import { TestClock } from "../../support/test-clock.ts";
 
 const report = spyOn(sentry, "captureException").mockReturnValue("");
-spyOn(console, "error").mockImplementation(() => {});
+const line = spyOn(console, "error").mockImplementation(() => {});
+// All test files run in one process, so what is quiet here is heard again after.
+afterAll(() => {
+  report.mockRestore();
+  line.mockRestore();
+});
 beforeEach(() => {
   report.mockClear();
 });

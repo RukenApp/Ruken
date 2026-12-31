@@ -360,6 +360,7 @@ export const words = {
   },
   gameLoading: {
     gettingReady: "Готовим игру",
+    slow: "Ещё готовим. Большие игры в первый раз загружаются дольше.",
     back: "Назад",
     tell: "Сообщить автору",
     failed: name => `Игра «${name}» не загрузилась`,

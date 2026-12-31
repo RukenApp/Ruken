@@ -1,13 +1,9 @@
 # A playable preview of a pull request with the label `preview`, and again with each push to it (kit v15: Default stack and
-# release, Fast CI). Cloudflare's GitHub app is not
-# connected, so this workflow uploads the pull request's head to the `ruken-preview` Worker as a version with the alias
-# pr-<number>. Once the app exists (a wrangler.jsonc at the root, slice 1), the version is the app itself
-# (cloudflare/preview/app.wrangler.jsonc) with the component catalogue at /catalogue/; before upload, the Neon `preview`
-# branch is migrated and, once there is a `seed:preview` script, seeded with test data. Before the app, it serves the
-# catalogue as static files once there is a package.json, and the placeholder page in cloudflare/preview/ before that.
-# It never touches the real site, its database or its secrets. The link goes atop the pull request's text, as one
-# comment updated by each push, as a "View deployment" button (environment preview-pr-<number>) and in the run summary.
-# CI does not wait on it. A forked pull request gets no secrets, so it gets no preview and is told so.
+# release, Fast CI), in two halves. This half runs the pull
+# request's own code: it builds the app and the component catalogue, migrates the Neon `preview` branch, seeds it with test data
+# and hands on what it built. It never holds a Cloudflare key, as whatever runs here could take it (a new package, for one). The
+# other half, preview-publish.yml, holds the key and runs none of the pull request's code.
+# A forked pull request gets no secrets, so it gets no preview. CI does not wait on it.
 name: Preview
 
 on:
@@ -16,93 +12,50 @@ on:
 
 permissions:
   contents: read
-  pull-requests: write
-  deployments: write
 
 jobs:
   preview:
-    name: preview link
+    name: preview build
     # Each one wakes the preview database, whose free hours the live one needs too, so it is made only when it is asked for.
-    if: contains(github.event.pull_request.labels.*.name, 'preview') && (github.event.action != 'labeled' || github.event.label.name == 'preview')
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository
+      && contains(github.event.pull_request.labels.*.name, 'preview')
+      && (github.event.action != 'labeled' || github.event.label.name == 'preview')
     concurrency:
       group: preview-${{ github.event.pull_request.number }}
       cancel-in-progress: true
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    environment:
-      name: preview-pr-${{ github.event.pull_request.number }}
-      url: ${{ steps.upload.outputs.url }}
-    env:
-      NUMBER: ${{ github.event.pull_request.number }}
-      MARKER: "<!-- preview-link -->"
-      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Can this preview be made?
-        id: ready
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PREVIEW_TOKEN }}
-          HAS_PREVIEW_DB: ${{ secrets.PREVIEW_DIRECT_DATABASE_URL != '' }}
-        run: |
-          why=""
-          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
-            why="no preview key (CLOUDFLARE_PREVIEW_TOKEN is not set, or this is a forked pull request)"
-          elif [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
-            why="no CLOUDFLARE_ACCOUNT_ID variable on this repository (the owner's setup step)"
-          elif [ -f wrangler.jsonc ] && [ "$HAS_PREVIEW_DB" != "true" ]; then
-            why="no PREVIEW_DIRECT_DATABASE_URL secret, so the preview database cannot be migrated (the owner's setup step)"
-          fi
-          echo "why=$why" >> "$GITHUB_OUTPUT"
-          if [ -z "$why" ]; then echo "make=true" >> "$GITHUB_OUTPUT"; else echo "make=false" >> "$GITHUB_OUTPUT"; fi
-          echo "Preview: ${why:-will be made}"
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
-        if: steps.ready.outputs.make == 'true'
         with:
           node-version: 24
+      # `pnpm build` makes the app (.svelte-kit/cloudflare) and the catalogue (storybook-static).
       - name: Build what the preview shows
-        id: build
-        if: steps.ready.outputs.make == 'true'
         run: |
           set -euo pipefail
           site=cloudflare/preview/site
-          mkdir -p "$site"
-          config=cloudflare/preview/wrangler.jsonc
-          app=false
-          if [ -f wrangler.jsonc ]; then
-            # `pnpm build` makes the app (.svelte-kit/cloudflare) and the catalogue (storybook-static).
-            corepack enable
-            pnpm install --frozen-lockfile
-            pnpm build
-            cp -R .svelte-kit/cloudflare/. "$site/"
-            mkdir -p cloudflare/preview/site/catalogue/
-            cp -R storybook-static/. cloudflare/preview/site/catalogue/
-            # The adapter's own worker files are code, never static files anyone can download.
-            # The adapter's file may not end in a newline, so this starts with one.
-            printf '\n_worker.js\n_routes.json\n' >> "$site/.assetsignore"
-            config=cloudflare/preview/app.wrangler.jsonc
-            app=true
-            echo "Preview: the app, with the component catalogue at /catalogue/."
-          elif [ -f package.json ]; then
-            corepack enable
-            pnpm install --frozen-lockfile
-            pnpm build
-            cp -R storybook-static/. "$site/"
-            echo "Preview: the component catalogue."
-          else
-            echo "Preview: no package.json yet, the placeholder page."
-          fi
-          echo "config=$config" >> "$GITHUB_OUTPUT"
-          echo "app=$app" >> "$GITHUB_OUTPUT"
+          mkdir -p "$site/catalogue/"
+          corepack enable
+          pnpm install --frozen-lockfile
+          pnpm build
+          cp -R .svelte-kit/cloudflare/. "$site/"
+          cp -R storybook-static/. "$site/catalogue/"
+          # The adapter's own worker files are code, never static files anyone can download.
+          # The adapter's file may not end in a newline, so this starts with one.
+          printf '\n_worker.js\n_routes.json\n' >> "$site/.assetsignore"
+          # The Worker as one file and its modules, so the other half has nothing to build.
+          pnpm exec wrangler versions upload --config cloudflare/preview/app.wrangler.jsonc --dry-run --outdir preview/worker
+          rm -f preview/worker/*.map
+          mv "$site" preview/site
       # Only the Neon `preview` branch (no real data), never production. Migrations first, then the seed, which is
-      # idempotent, so every push runs both. The address is given to this one step only. The seed also puts the test
-      # kit's sample clips into the preview bucket (ruken-preview-games), so it gets the preview key, as the upload does.
+      # idempotent, so every push runs both. The address is given to this one step only.
       - name: Migrate and seed the preview database
-        if: steps.ready.outputs.make == 'true' && steps.build.outputs.app == 'true'
         env:
           DIRECT_DATABASE_URL: ${{ secrets.PREVIEW_DIRECT_DATABASE_URL }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PREVIEW_TOKEN }}
         run: |
           set -euo pipefail
           if [ -z "$DIRECT_DATABASE_URL" ]; then
@@ -121,68 +74,10 @@ jobs:
           else
             echo "No seed:preview script yet: the preview has no test data."
           fi
-      - name: Deploy the preview games Worker
-        if: steps.ready.outputs.make == 'true' && steps.build.outputs.app == 'true'
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PREVIEW_TOKEN }}
-        run: pnpm exec wrangler deploy --config cloudflare/games/preview.wrangler.jsonc
-      - name: Upload the preview version
-        id: upload
-        if: steps.ready.outputs.make == 'true'
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PREVIEW_TOKEN }}
-          SHA: ${{ github.event.pull_request.head.sha }}
-          CONFIG: ${{ steps.build.outputs.config }}
-        run: |
-          set -euo pipefail
-          printf 'PREVIEW_LABEL=Pull request %s at %s\n' "$NUMBER" "${SHA:0:7}" > "$RUNNER_TEMP/preview.env"
-          # The app's own wrangler (its lockfile's) once it has one; before, the latest 4.x.
-          if [ -x node_modules/.bin/wrangler ]; then wrangler=(pnpm exec wrangler); else wrangler=(npx -y wrangler@4); fi
-          "${wrangler[@]}" versions upload --config "$CONFIG" \
-            --preview-alias "pr-$NUMBER" --secrets-file "$RUNNER_TEMP/preview.env" \
-            --message "PR #$NUMBER at $SHA" 2>&1 | tee upload.log
-          url=$(grep -oE "https://pr-$NUMBER-ruken-preview\.[a-z0-9-]+\.workers\.dev" upload.log | head -n 1)
-          if [ -z "$url" ]; then
-            echo "::error::The upload finished but printed no pr-$NUMBER address."; exit 1
-          fi
-          echo "url=$url" >> "$GITHUB_OUTPUT"
-      - name: Put the link where people look
-        if: always()
-        env:
-          # Only this step talks to GitHub, so the build step (the pull request's own code) never holds the token.
-          GH_TOKEN: ${{ github.token }}
-          URL: ${{ steps.upload.outputs.url }}
-          WHY: ${{ steps.ready.outputs.why }}
-          SHA: ${{ github.event.pull_request.head.sha }}
-        run: |
-          set -euo pipefail
-          if [ -n "$URL" ]; then
-            line="**Preview:** $URL (at ${SHA:0:7}) $MARKER"
-          elif [ -n "$WHY" ]; then
-            line="**Preview:** not made: $WHY. $MARKER"
-          else
-            line="**Preview:** the upload failed at ${SHA:0:7}; see the Preview run. $MARKER"
-          fi
-          echo "$line" >> "$GITHUB_STEP_SUMMARY"
-          # One comment, updated by each push.
-          id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments?per_page=100" \
-            --jq "[.[] | select(.body | contains(\"$MARKER\"))][0].id // empty")
-          if [ -n "$id" ]; then
-            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -f body="$line" --silent
-          else
-            gh api "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments" -f body="$line" --silent
-          fi
-          # The first line of the body, below the attribution lines, replacing only its own line.
-          body=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$NUMBER" --jq .body)
-          new=$(LINE="$line" MARKER="$MARKER" node -e '
-            const body = require("fs").readFileSync(0, "utf8");
-            const { LINE, MARKER } = process.env;
-            const lines = body.split("\n").filter((l) => !l.includes(MARKER));
-            let at = 0;
-            while (at < lines.length && (lines[at].startsWith("<!-- claude-projects-attribution") || lines[at].startsWith("_Requested by"))) at++;
-            lines.splice(at, 0, LINE);
-            process.stdout.write(lines.join("\n"));
-          ' <<< "$body")
-          if [ "$new" != "$body" ]; then
-            gh api -X PATCH "repos/$GITHUB_REPOSITORY/pulls/$NUMBER" -f body="$new" --silent
-          fi
+      - name: Hand on what was built
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: preview
+          path: preview
+          include-hidden-files: true
+          retention-days: 1

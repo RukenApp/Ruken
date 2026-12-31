@@ -4,6 +4,7 @@ import {
   createSearch,
   escapeLike,
   matchRank,
+  nearMiss,
   plainWords,
   SEARCH_LONGEST,
   SEARCH_MAX,
@@ -63,7 +64,31 @@ describe("how well words match", () => {
   });
 });
 
+describe("a typing slip", () => {
+  it("counts the slips in a word or two, and swapped letters as one", () => {
+    expect(nearMiss("floor fifty", "flor fifty")).toBe(1);
+    expect(nearMiss("floor fifty", "floro")).toBe(1);
+    expect(nearMiss("floor fifty", "fiffty")).toBe(1);
+    expect(nearMiss("floor fifty", "floorfifty")).toBe(0);
+    expect(nearMiss("floor fifty", "flourfivty")).toBe(2);
+  });
+  it("needs four letters, allows a second slip from seven on, and leaves other words alone", () => {
+    expect(nearMiss("floor fifty", "flr")).toBeNull();
+    expect(nearMiss("floor fifty", "flaur")).toBeNull();
+    expect(nearMiss("floor fifty", "zebra")).toBeNull();
+    expect(nearMiss("go", "gone")).toBeNull();
+  });
+});
+
 describe("search", () => {
+  it("finds a game or a maker despite a slip, and only when nothing has the words as typed", async () => {
+    const { search } = searchOver([game("floor", "Floor Fifty"), game("flora", "Flora"), game("moss", "Moss")]);
+    expect((await search.find("flor fifty")).games.map(item => item.slug)).toEqual(["floor"]);
+    expect((await search.find("flora")).games.map(item => item.slug)).toEqual(["flora"]);
+    expect((await search.find("nihgt owl")).makers.map(item => item.handle)).toEqual(["night-owl"]);
+    expect((await search.find("xylophone")).games).toEqual([]);
+  });
+
   it("finds a game by its name, whatever the case or accents", async () => {
     const { search } = searchOver([game("cafe", "Café Rush"), game("other", "Other")]);
     const found = await search.find("cafe");

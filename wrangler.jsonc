@@ -43,7 +43,8 @@
       "r2_buckets": [{ "binding": "GAME_FILES", "bucket_name": "ruken-games" }],
       "media": { "binding": "MEDIA" },
       // The private beta: a new account needs the Owner's invite, or waits (docs/superpowers/private-beta.md). Without this line anyone can join.
-      "vars": { "INVITE_ONLY": "yes" },
+      // 18 and over, everywhere, for now (docs/superpowers/adults-only.md). Without it people from 13 can join in the US and Canada.
+      "vars": { "INVITE_ONLY": "yes", "ADULTS_ONLY": "yes" },
       // `ruken-private`, built from the private repo, which puts the feed in order over Workers RPC.
       // `ruken-backup` (cloudflare/backup/) keeps the second copies. The hourly report asks it how old they are.
       "services": [

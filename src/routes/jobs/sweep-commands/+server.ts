@@ -3,7 +3,7 @@ import { forgetOldSignInTries } from "../../../features/accounts/accounts.ts";
 import { empty, noStore, sweepCommands } from "../../../features/actions/actions.ts";
 import { clearCases, mendReturns, settleCases } from "../../../features/childsafety/childsafety.ts";
 import { dropOldUploads } from "../../../features/gamefiles/gamefiles.ts";
-import { HISTORY_DAYS, sweepHistory } from "../../../features/games/games.ts";
+import { HISTORY_DAYS, keepOff, sweepHistory } from "../../../features/games/games.ts";
 import { finishRefunds, refundsOf } from "../../../features/membership/membership.ts";
 import { forgetAsks } from "../../../features/money/money.ts";
 import { systemClock } from "../../../lib/clock.ts";
@@ -20,6 +20,10 @@ export const POST: RequestHandler = async ({ request, locals }) => {
   // The parts of a .zip that nobody finished sending. The next hour tries again.
   await dropOldUploads(locals.root.files).catch(error =>
     alarm(`uploads:drop ${error instanceof Error ? error.name : typeof error}`),
+  );
+  // Each game that staff took down has its mark, and no other game does. The next hour tries again.
+  await keepOff(locals.root.files).catch(error =>
+    console.error("game:off", error instanceof Error ? error.name : typeof error),
   );
   const removed = await sweepCommands();
   await forgetOldSignInTries();

@@ -139,3 +139,9 @@ export const gameCards: import("../ports.ts").ReadGameCards = async (viewer, ids
     ]),
   );
 };
+
+/** The public ids of the games that staff took down. */
+export const takenDown = async () =>
+  (await prisma().game.findMany({ where: { state: "taken_down" }, select: { publicId: true } })).map(
+    ({ publicId }) => publicId,
+  );

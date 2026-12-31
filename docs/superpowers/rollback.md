@@ -45,6 +45,7 @@ An older version ignores what newer tables say, and the tables stay. **Fix forwa
 
 | Back past | What the older version does |
 |---|---|
+| Letters from /contact (`contact_letters`) | Has no such page, shows staff none and reminds nobody of the days left. The letters stay, so answer what is due before the days run out |
 | The private beta (#390, live since December 30, 2026, 17:55 UTC) | Has invites switched off, so **anyone can join**. A version's settings go back with it, `INVITE_ONLY` too. Fix forward, or turn off joining in Set up first if that version knows the switch |
 | Emails about playtests and wishlists (`player_notices`) | Sends none of them, and ignores what people picked. Once the newer version is back, news from the last two days still goes |
 | Versions players pick from (`slice4b_editions`) | Shows and plays only the one for everyone, and nobody can answer a version that waits. It doesn't know which files are a version's, so for a game that isn't out yet it can take a version's as the game's newest and send those for a check, grown-ups ones too. **Before going back**, count them: `SELECT count(*) FROM "GamePull" p JOIN "Game" g ON g.id = p."gameId" WHERE p."editionId" IS NOT NULL AND g.state <> 'live'`. If it isn't 0, fix forward, or let in no game until the newer version is back. The rollback file for the table refuses while there is a version |
@@ -209,14 +210,14 @@ neonctl is signed in on the owner's computer, and cloud sessions cannot reach Po
 
 1. Pick the moment, in UTC, just before the bad change (the deploy's run time, or the migration's time in `_prisma_migrations`).
 2. Find the production branch's name: `npx neonctl branches list --project-id "$NEON_PROJECT_ID"`.
-3. **Pause the hourly job first.** In Cloudflare, open **Workers & Pages**, **ruken**, **Settings**, and delete the cron trigger `0 * * * *`. Don't deploy until step 5 is done: a deploy puts it back. The job deletes each copy of locked words that no child-safety case points to, and the restored database doesn't have the cases that came after `RESTORE_UTC`. Those copies are evidence, and nothing can bring them back.
+3. **Pause the jobs first.** In Cloudflare, open **Workers & Pages**, **ruken**, **Settings**, and delete the cron triggers `0 * * * *` and `17 9 * * *`. Don't deploy until step 5 is done: a deploy puts it back. The daily job deletes files of games that the database knows nothing of, so after a restore that is every copy which came after `RESTORE_UTC`. The hourly one deletes each copy of locked words that no child-safety case points to, and the restored database doesn't have the cases that came after `RESTORE_UTC`. Those copies are evidence, and nothing can bring them back.
 4. Set `PRODUCTION_BRANCH` and `RESTORE_UTC` (ISO UTC ending in Z) from steps 1 and 2. Restore in place, keeping the current state as a backup branch:
 
    ```sh
    npx neonctl branches restore "$PRODUCTION_BRANCH" "^self@$RESTORE_UTC" --preserve-under-name "${PRODUCTION_BRANCH}_before_restore" --project-id "$NEON_PROJECT_ID"
    ```
 
-5. Copy the `ChildSafetyCase` rows that the backup branch has and the restored one doesn't into the restored one, and count both again. Only then add the cron trigger `0 * * * *` back.
+5. Copy the `ChildSafetyCase` rows that the backup branch has and the restored one doesn't into the restored one, and count both again. Only then add both cron triggers back.
 6. Check: `/health` on the workers.dev address says ok, and the next deploy's own `prisma migrate status` step finds nothing unexpected. If code was rolled back too, its `rollback` job's `/health` check is that check.
 7. Once the restore is confirmed good, the backup branch can be deleted; until then it is the way back from the restore itself.
 
