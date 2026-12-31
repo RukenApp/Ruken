@@ -180,6 +180,7 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 - `tests/journeys/accounts-email.pw.ts` › `a closed country takes an email to tell, and China points to email`
 - `tests/journeys/accounts-email.pw.ts` › `an adult in Australia joins with an email, and someone of 17 can't`. New Zealand and Japan work the same: `tests/features/accounts/accounts.pg.ts`
 - `tests/stories/getting-in.pw.ts` › `someone from the United States signs in with their phone number while in Australia`
+- While `ADULTS_ONLY` is `yes` ([how it works](adults-only.md)), sign-up asks for 18 everywhere, and an account of someone under 18 opens one page, where they can download their details or delete it: `tests/features/accounts/adults-only.pg.ts` and `tests/stories/adults-only.pw.ts`. The rules for younger people above hold without it
 - While `INVITE_ONLY` is `yes` (`private-beta.md`), an invite link lets someone straight in and whoever joins without one waits for the Owner: `tests/journeys/private-beta.pw.ts` › `the Owner's link lets someone in, and someone without one waits until the Owner lets them in`
 - The Owner turns a link off and it lets nobody else in: `tests/journeys/private-beta.pw.ts` › `a link the Owner turned off lets nobody else in`
 - Someone who waits can delete their account and bring it back: `tests/journeys/private-beta.pw.ts` › `someone on the wait list deletes their account, changes their mind, and still waits`

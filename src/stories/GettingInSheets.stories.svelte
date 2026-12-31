@@ -103,6 +103,10 @@
 <Story asChild name="signup invite used up">
   <Stage clip><GettingInSheets start="signup" inviteOnly invite="old" /></Stage>
 </Story>
+<Story asChild name="signup adults only"><Stage clip><GettingInSheets start="signup" adultsOnly /></Stage></Story>
+<Story asChild name="signup adults only in canada">
+  <Stage clip><GettingInSheets start="signup" adultsOnly country="CA" /></Stage>
+</Story>
 <Story asChild name="signin while invite only"><Stage clip><GettingInSheets start="signin" inviteOnly /></Stage></Story>
 <Story asChild name="signup canada">
   <Stage clip><GettingInSheets start="signup" country="CA" sample={{ ...filled, state: "blank" }} /></Stage>

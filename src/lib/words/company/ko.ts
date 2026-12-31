@@ -1,4 +1,4 @@
-import { ADULT_AGE, MIN_AGE, MIN_AGE_QUEBEC } from "../../account-rules.ts";
+import { ADULT_AGE } from "../../account-rules.ts";
 import type { CompanyWordsShape } from "./shape.ts";
 
 const plays = "모든 게임은 공개하기 전에 사람이 플레이해 봐요.";
@@ -20,7 +20,7 @@ export const words = {
     headline: "Ruken이란?",
     intro: `Ruken은 짧고 재미있는 게임을 찾아 브라우저에서 바로 플레이하는 곳이에요. ${plays}`,
     anyone: "게임을 잘 몰라도 괜찮아요.",
-    ages: `Ruken은 ${MIN_AGE}세 이상, 퀘벡에서는 ${MIN_AGE_QUEBEC}세 이상이 쓸 수 있어요. 미국과 캐나다 밖에서는 ${ADULT_AGE}세 이상이 쓸 수 있어요.`,
+    ages: `Ruken은 ${ADULT_AGE}세 이상이 쓸 수 있어요.`,
     short:
       "버스에서, 소파에서, 쉬는 시간에 하기 좋은 짧고 좋은 게임이에요. 먼저 몇 초만 보고, 마음에 드는 게임을 해 보세요. 5분이든 한 시간이든, 언제든 멈출 수 있어요.",
     /** The sentence from `looks` comes before `getsIn`. */
@@ -57,7 +57,6 @@ export const words = {
         main: "내 페이지 만들기",
         text: [
           "이제 Ruken의 모든 사람에게 이름, 사진, 한 줄 소개가 있는 페이지가 생겼어요. 내 페이지는 언제든 내릴 수 있어요.",
-          "18세 미만이라면 페이지는 친구만 볼 수 있어요. 다른 사람에게는 이름, 주소, 숫자, 팔로우 버튼만 보여요. 사진은 친구를 포함해 아무도 볼 수 없어요.",
           "나를 팔로우하는 사람을 팔로우하면 친구가 돼요. 친구끼리는 게임을 보낼 수 있어요. 지금 무엇을 플레이하는지도 볼 수 있는데, 설정에서 끌 수 있어요.",
           "누구든 뮤트하거나, 제한하거나, 차단할 수 있어요. 상대에게는 절대 알리지 않아요.",
         ],

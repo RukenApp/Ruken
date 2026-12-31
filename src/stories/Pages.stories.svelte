@@ -1,5 +1,6 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
+  import LockedPage from "../features/pages/LockedPage.svelte";
   import WaitingPage from "../features/pages/WaitingPage.svelte";
   import PrivateBeta from "./PrivateBeta.svelte";
   import OpeningScreen from "../features/shell/OpeningScreen.svelte";
@@ -161,6 +162,8 @@
 <Story asChild name="WaitingPage, by phone and no name yet">
   <WaitingPage name={null} byEmail={false} date={new Date("2027-01-12T18:00Z")} />
 </Story>
+<Story asChild name="LockedPage"><LockedPage {leaving} opens={new Date("2028-03-01")} /></Story>
+<Story asChild name="LockedPage, age not known"><LockedPage {leaving} opens={null} /></Story>
 <Story asChild name="HeldPage, paused">
   <HeldPage {leaving} until={new Date("2026-12-29T18:00Z")} reason="scam" onhelp={() => {}} />
 </Story>

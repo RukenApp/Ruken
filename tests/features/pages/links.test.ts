@@ -46,9 +46,13 @@ test("every public page link has a destination, including Help's matched routes"
           : path.startsWith("/news/") && story(id)
             ? "/news/[story=story]"
             : path;
-    // A file to keep, which is an address and not a page.
+    // Files to keep, which are addresses and not pages.
     if (path === "/apps/get/" || route === "/(public)/apps/get/[file]") {
       expect(existsSync("src/routes/(public)/apps/get/[file]/+server.ts")).toBe(true);
+      continue;
+    }
+    if (path === "/locked/details") {
+      expect(existsSync("src/routes/locked/details/+server.ts")).toBe(true);
       continue;
     }
     expect(
