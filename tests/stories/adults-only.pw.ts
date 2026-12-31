@@ -1,4 +1,4 @@
-// While Ruken is 18+ (docs/superpowers/adults-only.md): what the sign-up card asks, and the one page of someone younger.
+// While Ruken is 18+ (docs/adults-only.md): what the sign-up card asks, and the one page of someone younger.
 import { expect, test, type Page } from "@playwright/test";
 import { words } from "../../src/lib/words/en.ts";
 import { words as locked } from "../../src/lib/words/locked/en.ts";

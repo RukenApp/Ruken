@@ -15,7 +15,7 @@ import type { FileStore } from "../files/store.ts";
 
 import { createFakeTexter, createTwilioTexter, offTexter, watchedTexter, type Texter, type TextLine } from "./text.ts";
 import { createFakeMailer, createResendMailer, watchedMailer, type Mailer } from "./mail.ts";
-import { bannedPhoneKey, lookKey, staffSealKey, stopEmailsKey } from "./keys.ts";
+import { bannedPhoneKey, lookKey, staffSealKey } from "./keys.ts";
 import { createFakeDecisions, createOffDecisions, type Decisions } from "./ai-decisions.ts";
 import { createFakeWriter, createOffWriter, type Writer } from "./ai-writer.ts";
 import { createFakePictureChecker, createOffPictureChecker, type PictureChecker } from "./picture-check.ts";
@@ -168,8 +168,6 @@ export interface AppRoot extends Root {
    * is null, nobody can lock a post.
    */
   looks: { readonly saidKey: Uint8Array<ArrayBuffer>; readonly postLockSince: string | null };
-  /** The key that signs the address that stops our news emails. Reading it throws when the Worker has no auth secret. */
-  stops: { readonly key: Uint8Array<ArrayBuffer> };
   runInBackground(task: () => Promise<void>): void;
 }
 
@@ -339,11 +337,6 @@ const keysFrom = (secret: string) => ({
       return lookKey(secret);
     },
     postLockSince: POST_LOCK_SINCE,
-  },
-  stops: {
-    get key() {
-      return stopEmailsKey(secret);
-    },
   },
 });
 

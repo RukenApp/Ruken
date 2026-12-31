@@ -22,6 +22,8 @@ export const words = {
       ads: "Les jeux sur Ruken ne peuvent pas avoir de pub. Enlève-la, puis renvoie ton jeu.",
       not_good_enough: (name: string) =>
         `${name} marche, mais n'est pas encore assez bon pour Ruken. Change d'abord ceci :`,
+      someone_elses: (name: string) =>
+        `${name} utilise le travail de quelqu'un d'autre. Retire-le ou obtiens la permission, puis renvoie-le. Voici ce qu'on a vu :`,
     },
     plays_on: {
       needs_keyboard: (name: string) =>

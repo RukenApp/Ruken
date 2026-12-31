@@ -7,7 +7,6 @@
   import { pickLegalWords } from "../../../lib/words/legal/index.ts";
   import { getWords } from "../../../lib/ui/words.ts";
   import { makeFormat } from "../../../lib/words/format.ts";
-  import { LAWYER_READ } from "../../../features/pages/legal/signed.ts";
 
   const words = pickLegalWords(getWords().locale);
   const copy = words.terms;
@@ -21,6 +20,5 @@
   {changed}
   short={copy.short}
   parts={termsSections(words)}
-  draft={LAWYER_READ ? undefined : copy.draft}
   intro={copy.intro}
 />

@@ -16,6 +16,12 @@ export const savePick = (kind: NoticeKind, on: boolean) => save("/api/notices", 
 /** The same for what a player is emailed. */
 export const savePlayerPick = (kind: PlayerKind, on: boolean) => save("/api/notices/player", kind, on);
 
+/** Turns off every email like the one the link came in. Throws when it didn't save. */
+export async function stopEmails(token: string) {
+  const response = await send("/api/notices/stop", { method: "POST", body: { token } }, timedFetch);
+  if (!response.ok) throw new Error("Not saved");
+}
+
 export interface PlayerEmailsProps {
   choices: PlayerChoices;
   onback: () => void;

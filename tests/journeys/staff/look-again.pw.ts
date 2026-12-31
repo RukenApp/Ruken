@@ -9,6 +9,7 @@ import { passStaffDoor, takeOffStaff } from "../../support/staff.ts";
 import { completeGame, studio } from "../../support/studio.ts";
 import { pageHasSettled, waitForState } from "../../support/wait.ts";
 import { checkPage } from "../inbox/check-page.ts";
+import { MAKER_AGREEMENT_VERSION } from "../../../src/features/games/agreement.ts";
 
 test("a different person looks again", async ({ page }, info) => {
   const staff = await settingsFixture(page, info, "914"),
@@ -140,7 +141,7 @@ test("a maker asks once about a sent-back game", async ({ page }, info) => {
   try {
     const { base: home, pull } = await completeGame(page, fixture, false),
       where = { id: pull.gameId };
-    await db.makerAgreement.create({ data: { userId: id, version: "4", acceptedAt: new Date() } });
+    await db.makerAgreement.create({ data: { userId: id, version: MAKER_AGREEMENT_VERSION, acceptedAt: new Date() } });
     // The page before a send is what writes down that the clip is ready.
     await openApp(page, home + "/check");
     await waitForState(page.locator("#check"), "ready");

@@ -21,6 +21,8 @@ export const words = {
       ads: "Ruken의 게임에는 광고가 있으면 안 돼요. 광고를 뺀 다음 다시 보내 주세요.",
       not_good_enough: (name: string) =>
         `${name}: 작동은 하지만 아직 Ruken에 올리기에는 부족해요. 먼저 이것을 바꿔 주세요:`,
+      someone_elses: (name: string) =>
+        `${name}에 다른 사람의 작품이 쓰였어요. 빼거나 허락을 받은 다음 다시 보내 주세요. 저희가 본 것:`,
     },
     plays_on: {
       needs_keyboard: (name: string) =>

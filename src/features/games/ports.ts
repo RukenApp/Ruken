@@ -23,6 +23,7 @@ export interface MakerGame extends Answers, Held {
   pullProblem: string | null;
   pendingSince: Date | null;
   changedAt: Date | null;
+  /** When its maker said they made it, or may use everything in it. */ mineAt: Date | null;
   releasedAt: Date | null;
   ageRating: Age | null;
   contentMarks: Mark[];
@@ -64,6 +65,7 @@ export type Changes = Omit<ReturnType<typeof mergedAnswers>, "contentAnswers" | 
     pullProblem?: string | null;
     changedAt?: Date | null;
     acceptedSeenAt?: Date | null;
+    mineAt?: Date;
     playtestAsking?: boolean;
     showsPlayerCount?: boolean;
     toFix?: Part[];

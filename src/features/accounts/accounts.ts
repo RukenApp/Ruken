@@ -270,6 +270,7 @@ export function accountsOf(root: Root, db = database(), clock = systemClock, req
     },
     sessions: rows.sessions,
     saveLanguage: rows.saveLanguage,
+    agreeToTerms: rows.agreeToTerms,
     learnerOf: rows.learnerOf,
     saveName: (userId: string, typed: string, handle: string) => rows.saveName(userId, typed, handle, root.looker),
     savePlace: (id: string, country: string, region: string | null) => rows.savePlace(id, country, region, secret),

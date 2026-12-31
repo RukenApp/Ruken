@@ -40,6 +40,7 @@ export const words = {
     change: "选择我们给你发哪些邮件：",
     look: "查看",
     pick: "选择我们给你发哪些邮件",
+    stop: "不再接收这类邮件",
   },
   cli: {
     noEmail: "请先在 ruken.io 的“设置”里添加邮箱。",

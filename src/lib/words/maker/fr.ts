@@ -96,30 +96,6 @@ export const words = {
     failed: "Ça n'a pas marché. Réessaie.",
     confirm: (name: string) => "Laisser " + name + " en ligne et fermer ces signalements ?",
   },
-  deal: [
-    { number: 1, title: "Ton jeu reste à toi.", body: "Tu le gardes, et tu peux le retirer de Ruken quand tu veux." },
-    { number: 2, title: "On vérifie chaque jeu et chaque changement", body: "avant que les joueurs le voient." },
-    {
-      number: 3,
-      title: "Tu gardes 70 % de chaque vente d'un extra.",
-      body: "Les frais de carte et les taxes sont retirés d'abord.",
-    },
-    {
-      number: 4,
-      title: "On te paie quand les membres jouent.",
-      body: "La moitié de chaque abonnement va dans une cagnotte, partagée selon le temps que les membres passent sur chaque jeu.",
-    },
-    {
-      number: 5,
-      title: "Les joueurs ne peuvent pas se faire rembourser un extra,",
-      body: "il doit donc marcher comme tu le dis.",
-    },
-    {
-      number: 6,
-      title: "On peut retirer un jeu",
-      body: "s'il ne respecte pas les règles. On te dit toujours pourquoi.",
-    },
-  ],
   studio: {
     title: "Studio",
     maker: "Studio d'auteur",
@@ -218,14 +194,23 @@ export const words = {
     after: "Dès qu'on l'a vérifié.",
     wish: "D'ici là, les joueurs peuvent l'ajouter à leur liste de souhaits.",
     deal: "Le contrat des auteurs",
-    once: "Presque fini · premier jeu seulement",
+    once: "Presque fini",
     agree: "Je suis d'accord",
+    theirs: {
+      ask: "As-tu fait ce jeu, ou as-tu le droit d'utiliser tout ce qu'il contient ?",
+      yes: "Oui, je l'ai fait ou j'en ai le droit.",
+      needed: "Avant de l'envoyer, dis que tu as fait ce jeu ou que tu as le droit d'utiliser tout ce qu'il contient.",
+    },
     read: "Lire tout le contrat",
     points: [
       "Ton jeu reste à toi. Tu le gardes, et tu peux le retirer de Ruken quand tu veux.",
+      "Tu autorises Ruken à garder ton jeu, à le faire tourner pour les joueurs et à montrer son nom, ses images et ses clips sur Ruken et dans des publications sur Ruken. C'est gratuit, valable partout, et ça s'arrête quand tu retires le jeu. Les publications déjà sorties peuvent rester.",
+      "Tu promets d'avoir fait tout ce qu'il y a dans ton jeu, ou d'avoir le droit de l'utiliser : le code, les dessins, la musique, les noms et les visages. Si ce n'est pas vrai et que quelqu'un s'en prend à Ruken à cause de ça, tu nous aides à régler le problème et tu paies ce que ça nous coûte, dans la limite du raisonnable.",
+      "Si quelqu'un dit que ton jeu copie le sien, on peut le retirer le temps de vérifier. On te prévient, et tu peux répondre.",
       "On vérifie chaque jeu et chaque changement avant que les joueurs le voient.",
       "Tu gardes 70 % de chaque vente d'un extra. Les frais de carte et les taxes sont retirés d'abord.",
       "On te paie quand les membres jouent. La moitié de chaque abonnement va dans une cagnotte, partagée selon le temps que les membres passent sur chaque jeu.",
+      "Rien n'est encore vendu sur Ruken, donc rien n'est encore payé. On te demandera d'accepter à nouveau avant la première vente.",
       "Les joueurs ne peuvent pas se faire rembourser un extra, il doit donc marcher comme tu le dis.",
       "On peut retirer un jeu s'il ne respecte pas les règles. On te dit toujours pourquoi.",
     ],
@@ -761,6 +746,7 @@ export const words = {
     explicit: "On n'accepte pas les jeux qui montrent du sexe en détail. Choisis une autre réponse pour continuer.",
     gambling: "On n'accepte pas les jeux où l'on mise de l'argent réel. Choisis une autre réponse pour continuer.",
     adult: "Il faut avoir 18 ans ou plus pour envoyer un jeu 18+.",
+    notNow: "Pour l'instant, Ruken n'accepte pas les jeux 18+. On garde ici ce que tu as fait.",
   },
   inFeed: {
     title: "Dans le fil",

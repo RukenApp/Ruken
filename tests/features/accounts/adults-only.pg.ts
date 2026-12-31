@@ -9,7 +9,7 @@ import { TestClock } from "../../support/test-clock.ts";
 import { address as databaseAddress } from "../../support/worker.ts";
 import { startTestDatabase, type TestDatabase } from "./database.ts";
 
-// While Ruken is 18+ (docs/superpowers/adults-only.md): nobody younger joins anywhere, and an account of theirs is locked, never deleted.
+// While Ruken is 18+ (docs/adults-only.md): nobody younger joins anywhere, and an account of theirs is locked, never deleted.
 const clock = new TestClock(new Date().toISOString()),
   secret = "ruken-synthetic-preview-accounts-only",
   origin = "http://localhost:4173",

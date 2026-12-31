@@ -118,6 +118,7 @@
           {#if phase === "failed" || phase === "offline"}
             <FieldError text={phase === "offline" ? w.joinOffline : w.joinFailed} />
           {/if}
+          <div class="legal"><Note><TermsLine button={w.free} /></Note></div>
           <Button
             data-pad-first=""
             onclick={join}
@@ -129,7 +130,6 @@
           <Button variant="quiet" state={phase === "joining" ? "disabled" : "rest"} onclick={onback}>{w.notNow}</Button>
         </div>
         {#if from}<Note>{from.pays}</Note>{/if}
-        <div class="legal"><Note><TermsLine /></Note></div>
       </Tile>
       <WhatYouGet />
     {/if}

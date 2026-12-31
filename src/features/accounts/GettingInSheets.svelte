@@ -117,6 +117,8 @@
   let toEmail = $state(false);
   /** Phone sign-in is off, so every card asks for an email. Only signing in still takes a number, from someone who joined with one. */
   const mailOnly = hides("phone");
+  /** Whether someone from a country that isn't open can leave an address. Without it the card only leads back to the clips. */
+  const tells = !hides("waiting");
   const ways = [
     { value: "phone", label: e.ways.phone },
     { value: "email", label: e.ways.email },
@@ -365,7 +367,7 @@
     if (sheet === "signin" && reason === "locked" && !shut) turn("forgot");
     else if (sheet === "signup" && reason === "taken") turn("signin");
     else if (sheet === "forgot" && reason === "nophone") turn("signup");
-    else if (sheet === "young" || reason === "told") close();
+    else if (sheet === "young" || reason === "told" || (sheet === "nocountry" && !tells)) close();
     else if (sheet === "parentsent" && !resend) ondone?.(waits);
     else if (sheet === "signup" && !selected.open) turn("nocountry");
     else if (sheet === "signup" && way === "phone" && selected.emailOnly) useEmail();
@@ -502,7 +504,7 @@
       newpw: w.save,
       code: words.code.check,
       young: w.clips,
-      nocountry: reason === "told" ? w.clips : w.tell,
+      nocountry: reason === "told" || !tells ? w.clips : w.tell,
     }[sheet],
   );
   const disabled = $derived(
@@ -735,6 +737,7 @@
           class:paired={sheet === "parent" || reason === "locked"}
           inert={busy}
         >
+          {#if sheet === "signup" && reason !== "taken"}<p><TermsLine button={primary} /></p>{/if}
           {#if checking && codeState === "tooOld"}
             <Button wide onclick={() => submit(true)} state={wait ? "disabled" : "rest"}>{words.code.resend}</Button>
           {:else}
@@ -767,13 +770,13 @@
               <a class="about" href={resolve("/(public)/about")}>{words.settings.about}</a>
             {/if}
           {:else if sheet === "signup"}
-            <p><TermsLine /></p>
             {#if reason !== "taken"}<Button variant="link" onclick={() => turn("signin")}>{w.swap}</Button>{/if}
           {:else if sheet === "forgot"}<Button variant="link" onclick={() => turn("signin")}>{w.back}</Button>
           {:else if sheet === "parent"}<Button variant="quiet" onclick={() => ondone?.(waits)}>{w.skip}</Button>
           {:else if checking || sheet === "parentsent" || (sheet === "nocountry" && reason !== "told")}
             <div class="pair">
-              {#if sheet === "nocountry"}<Button variant="quiet" onclick={close}>{w.clips}</Button>
+              {#if sheet === "nocountry"}
+                {#if tells}<Button variant="quiet" onclick={close}>{w.clips}</Button>{/if}
               {:else if codeState !== "tooOld"}
                 <Button variant="quiet" state={wait || busy ? "disabled" : "rest"} onclick={() => submit(true)}>
                   {wait ? words.code.wait(wait) : words.code.again}
@@ -1020,12 +1023,11 @@
       row-gap: var(--space-1);
     }
     .paired > :global(:first-child),
-    .joining > :global(:first-child) {
+    .joining > :global(button:first-child) {
       grid-column: 1;
     }
     .joining p {
       grid-column: 1 / -1;
-      grid-row: 2;
       font-size: var(--text-xs);
     }
     .buttons :global(.link) {

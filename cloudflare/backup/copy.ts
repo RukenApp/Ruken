@@ -1,5 +1,5 @@
 // The second copy of the games, clips and pictures in `ruken-games`. A copy of what is there now is under `files/`. What was
-// deleted or replaced since moves to `was/<day>/`, which the bucket's own rule empties after 12 days (docs/superpowers/rollback.md).
+// deleted or replaced since moves to `was/<day>/`, which the bucket's own rule empties after 12 days (docs/rollback.md).
 //
 // What was locked away because it could harm a child is evidence, and only one copy may be left. So nothing under `locked/` is
 // copied, and a copy that was made before it was locked is deleted at once, never kept with what was deleted. The same goes for

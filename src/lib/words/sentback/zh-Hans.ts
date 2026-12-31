@@ -19,6 +19,8 @@ export const words = {
       gambling: "Ruken不允许赌博。",
       ads: "Ruken上的游戏不能有广告。请去掉广告，然后重新提交。",
       not_good_enough: (name: string) => `《${name}》可以运行，但对Ruken来说还不够好。请先改这一点：`,
+      someone_elses: (name: string) =>
+        `《${name}》使用了别人的作品。请先移除，或获得许可，然后重新提交。我们看到的是：`,
     },
     plays_on: {
       needs_keyboard: (name: string) => `《${name}》需要键盘。请添加触屏操作，或从操作方式里去掉触屏。`,

@@ -13,6 +13,7 @@ const show = new Set([
   "/contact/[kind=contact]",
   "/copyright",
   "/accessibility",
+  "/licenses",
   "/help",
   "/help/[...missing]",
   "/help/topic/[topic=topic]",
@@ -73,6 +74,7 @@ const show = new Set([
   "/sign-up",
   "/forgot-password",
   "/sign-out",
+  "/agree",
 ]);
 
 export function consentRoute(routeId: string): "show" | "defer" | "machine" | undefined {
@@ -85,6 +87,7 @@ export function consentRoute(routeId: string): "show" | "defer" | "machine" | un
     id === "/privacy" ||
     id === "/play/[slug]" ||
     id === "/try/[token]" ||
+    id === "/stop-emails/[token]" ||
     id.startsWith("/parent/")
   )
     return "defer";
@@ -96,7 +99,6 @@ export function consentRoute(routeId: string): "show" | "defer" | "machine" | un
     id === "/p/[token]" ||
     id === "/i/[token]" ||
     id === "/errors-check" ||
-    id === "/stop-emails" ||
     /^\/(health|(?:api|apps\/get|jobs|webhooks|media)\/)/.test(id)
   )
     return "machine";

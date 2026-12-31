@@ -2,6 +2,7 @@ import cloudflareAdapter from "@sveltejs/adapter-cloudflare";
 import { sveltekit } from "@sveltejs/kit/vite";
 import { execFileSync } from "node:child_process";
 import { defineConfig } from "vite";
+import { siteLicenses } from "./scripts/licenses.ts";
 
 // The app's version is the commit it is built from: every error report names it as its release (spec slice 1,
 // criterion 10), and SvelteKit uses it to notice a new deploy. Inside a CI job container git may refuse a checkout
@@ -50,6 +51,8 @@ export default defineConfig({
         },
       },
     }),
+    // What the Licenses page links to, made from what this build gives a browser.
+    siteLicenses(),
   ],
   // A feature's `.browser.ts` only names what its pages may use. Said here, so a page downloads what it takes from one, not
   // all of it: the feed brought the search page along.

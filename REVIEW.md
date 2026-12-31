@@ -4,7 +4,7 @@ Read this guide from `main`. Read the requested outcome and inspect the current 
 
 ## Evidence
 
-Check acceptance criteria, affected callers and journey coverage in the [feature map](docs/superpowers/features.md).
+Check acceptance criteria, affected callers and journey coverage in the [feature map](docs/features.md).
 
 - Checks show which commands passed for this revision.
 - Review judges whether the change solves the problem and what could break.
@@ -15,7 +15,7 @@ Check acceptance criteria, affected callers and journey coverage in the [feature
 
 - Block incorrect behavior, security or privacy failures, data loss, broken accessibility and missing coverage for material risks.
 - Broken behavior, standing rules or tests are **Important** and block merging. Only Important findings block.
-- Queue **Minor** polish in the [plan](docs/superpowers/plan.md), note **Nits** for the next edit and
+- List **Minor** polish in the pull request, note **Nits** for the next edit and
   track **Pre-existing** bugs separately as follow-ups.
 - Report each finding in this format.
 

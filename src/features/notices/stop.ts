@@ -1,31 +1,34 @@
+// The link in each email of news that stops them all, for someone who isn't signed in. It says whose they are and which, signed by
+// Ruken, and works for as long as the account does: the law gives every email's link at least 30 days.
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-/** The two kinds of news email. Each can be stopped by itself, from the mail app, without signing in (RFC 8058). */
-export const NEWS_LISTS = ["maker", "player"] as const;
-export type NewsList = (typeof NEWS_LISTS)[number];
-
-/** Where each kind is picked by hand. */
-export const PICKED_AT = { maker: "/studio/notices", player: "/settings/emails" } as const satisfies Record<
-  NewsList,
-  string
->;
-
-const seal = (key: Uint8Array, list: NewsList, userId: string) =>
-  createHmac("sha256", key).update(`${list}:${userId}`).digest("base64url");
-
-/** The address a mail app presses for its reader. It works for that one kind of email and that one account, and can only turn emails off. */
-export function stopAddress(site: string, key: Uint8Array, list: NewsList, userId: string): string {
-  return `${site}/stop-emails?${new URLSearchParams({ list, who: userId, ok: seal(key, list, userId) })}`;
+/** News about playtests and wishlists, or about games they make. */
+export const SIDES = ["player", "maker"] as const;
+export type Side = (typeof SIDES)[number];
+export interface Stop {
+  userId: string;
+  side: Side;
 }
 
-export const listOf = (url: URL) => NEWS_LISTS.find(one => one === url.searchParams.get("list")) ?? null;
+const signed = (said: string, key: Uint8Array) => createHmac("sha256", key).update(said).digest();
 
-/** Who wants which emails stopped, or null when Ruken didn't make the address. */
-export function readStop(url: URL, key: Uint8Array): { list: NewsList; userId: string } | null {
-  const list = listOf(url),
-    userId = url.searchParams.get("who"),
-    ok = Buffer.from(url.searchParams.get("ok") ?? "");
-  if (!list || !userId) return null;
-  const good = Buffer.from(seal(key, list, userId));
-  return ok.length === good.length && timingSafeEqual(ok, good) ? { list, userId } : null;
+export function stopToken({ userId, side }: Stop, key: Uint8Array) {
+  const said = Buffer.from(`${side}:${userId}`).toString("base64url");
+  return `${said}.${signed(said, key).toString("base64url")}`;
 }
+
+export function openStopToken(token: string, key: Uint8Array): Stop | null {
+  const [said, signature, more] = token.split(".");
+  if (!said || !signature || more !== undefined) return null;
+  const right = signed(said, key),
+    given = Buffer.from(signature, "base64url");
+  if (given.length !== right.length || !timingSafeEqual(given, right)) return null;
+  const [, side, userId] = /^(player|maker):(.+)$/.exec(Buffer.from(said, "base64url").toString()) ?? [];
+  return side && userId ? { side: side as Side, userId } : null;
+}
+
+/** Where a person opens it, which asks first, and where a mail app calls, which stops them at once. */
+export const stopLinks = (site: string, token: string) => ({
+  page: `${site}/stop-emails/${token}`,
+  call: `${site}/webhooks/stop-emails/${token}`,
+});

@@ -19,6 +19,8 @@ export const words = {
       ads: "Os jogos no Ruken não podem ter anúncios. Tire-os e envie de novo.",
       not_good_enough: (name: string) =>
         `${name} funciona, mas ainda não é bom o bastante para o Ruken. Mude isto primeiro:`,
+      someone_elses: (name: string) =>
+        `${name} usa o trabalho de outra pessoa. Tire isso ou consiga permissão e depois envie de novo. Foi isto que vimos:`,
     },
     plays_on: {
       needs_keyboard: (name: string) =>

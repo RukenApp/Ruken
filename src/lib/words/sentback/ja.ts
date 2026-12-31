@@ -21,6 +21,8 @@ export const words = {
       // Staff's own words follow.
       not_good_enough: (name: string) =>
         `「${name}」は動きますが、Rukenで公開するにはまだ十分な出来ではありません。まずここを変えてください：`,
+      someone_elses: (name: string) =>
+        `「${name}」に、ほかの人の作品が使われています。取り除くか、許可を得てから、もう一度送ってください。見つかったもの：`,
     },
     plays_on: {
       needs_keyboard: (name: string) =>

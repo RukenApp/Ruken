@@ -27,6 +27,7 @@ export const words = {
     contact: "Contacto",
     copyright: "Obras copiadas",
     access: "Usar Ruken con una discapacidad",
+    licenses: "Licencias",
     agreement: "Acuerdo de autor",
   },
   join: {

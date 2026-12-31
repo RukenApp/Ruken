@@ -22,7 +22,7 @@ it("installs the tarball outside the workspace and runs npx @ruken/cli --help", 
       expect(JSON.parse(tools).result.tools).toContainEqual(expect.objectContaining({ name }));
     expect(help).toContain("npx @ruken/cli video <game> upright|wide <file>");
     const installed = join(cwd, "node_modules", "@ruken", "cli");
-    expect(readFileSync(join(installed, "LICENSE.md"), "utf8")).toBe(readFileSync("LICENSE.md", "utf8"));
+    expect(readFileSync(join(installed, "LICENSE"), "utf8")).toBe(readFileSync("packages/ruken/LICENSE", "utf8"));
     const shut =
       /fan[ _-]?clips?|twitch|kick\.com|live[ _-]?streams?|\bstreams\b|streams?[_-](?:list|unlink)|creator[s]?[ _-]?(?:pool|earnings|pay)|money[ /_-]creators/i;
     for (const entry of readdirSync(installed, { recursive: true, withFileTypes: true })) {

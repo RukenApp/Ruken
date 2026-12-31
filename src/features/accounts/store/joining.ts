@@ -6,6 +6,7 @@ import type { ComputerDeps } from "../computer-keys.ts";
 import { isEmail, namesOf } from "../email.ts";
 import type { PendingSignUp } from "../pending-sign-up.ts";
 import { hashNumber } from "../phone.ts";
+import { agreedAt } from "../terms.ts";
 import type { AccountDatabase } from "./rows.ts";
 import { clearSignInFailures } from "./sign-in.ts";
 
@@ -140,6 +141,8 @@ export async function saveCredential(
       throw new Error("Account already exists");
     await tx.account.create({ data: { userId, providerId: "credential", accountId: userId, password: passwordHash } });
     await tx.user.updateMany({ where: { id: userId, adultOn: null }, data: { adultOn } });
+    // The button that sent the code names the Terms.
+    await tx.user.update({ where: { id: userId }, data: agreedAt(now) });
     await tx.user.updateMany({ where: { id: userId, phoneNumber: { not: null } }, data: { phoneConfirmedAt: now } });
     await dropPending(tx, numberHash);
     // Last, so that a link used by many is held for as short as can be. A place taken here is free again if the account isn't kept.

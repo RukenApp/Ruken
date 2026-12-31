@@ -72,11 +72,11 @@ it("classifies every page and endpoint, including server-only routes", () => {
   }
   expect(routes.has("/feed")).toBe(true);
   for (const id of routes) {
-    const expected = /^\/(privacy$|cookies$|parent\/|play\/|try\/)/.test(id)
+    const expected = /^\/(privacy$|cookies$|parent\/|play\/|try\/|stop-emails\/)/.test(id)
       ? "defer"
       : id === "/studio/creator/streams/back/[place=place]" ||
           id === "/studio/creator/streams/fake/[page]" ||
-          /^\/(api\/|apps\/get\/|locked\/details$|i\/|p\/|out\/|jobs\/|webhooks\/|health|make\/github(?:\/callback)?$|studio\/money\/pay\/(?:done|test-form)$|media\/|errors-check$|stop-emails$|robots\.txt$|sitemap\.xml$|\.well-known\/|\[x\+2e\]well-known\/)/.test(
+          /^\/(api\/|apps\/get\/|locked\/details$|i\/|p\/|out\/|jobs\/|webhooks\/|health|make\/github(?:\/callback)?$|studio\/money\/pay\/(?:done|test-form)$|media\/|errors-check$|robots\.txt$|sitemap\.xml$|\.well-known\/|\[x\+2e\]well-known\/)/.test(
             id,
           )
         ? "machine"

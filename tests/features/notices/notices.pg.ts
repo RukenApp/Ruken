@@ -45,12 +45,7 @@ const mailer = {
   },
 };
 const root = (production = false) =>
-  ({
-    mailer,
-    auth: { production, baseURL: origin, secret: "" },
-    play: { siteOrigin: origin },
-    stops: { key: new Uint8Array(32) },
-  }) as never;
+  ({ mailer, auth: { production, baseURL: origin, secret: "test" }, play: { siteOrigin: origin } }) as never;
 const run = () => sendNews(root(), clock);
 /** What each email said, without its first and last part, for the people of one test. */
 const told = (who: { email: string }) =>
@@ -59,7 +54,7 @@ const told = (who: { email: string }) =>
     .map(({ text }) =>
       text
         .split("\n\n")
-        .slice(1, -1)
+        .slice(1, -2)
         .map(part => part.split("\n")[0]),
     );
 

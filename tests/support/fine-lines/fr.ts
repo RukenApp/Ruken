@@ -14,12 +14,12 @@ export const fine: Fine = {
   "inbox:care.canada": {
     "leaves out CONNECT": "Jeunesse, J'écoute answers in French to the word PARLER (jeunessejecoute.ca, 2026-12-29)",
   },
-  "joining:total": word,
   "public:menu.contact": word,
   "site:foot.contact": word,
   "contact:kinds.private-picture.young": {
     "has English in it: message Take It Down": "message is French, and Take It Down is a service's name",
   },
+  "joining:total": word,
   ":buy.total": word,
   ":gettingIn.province": word,
   ":chat.label": word,
@@ -71,4 +71,10 @@ export const fine: Fine = {
     "has English in it": "the name of Unity's own setting",
     "word list's word": "Player Settings is the name of a Unity menu",
   },
+  "legal:terms.contactLink": word,
+  "legal:privacy.contactLink": word,
+  "legal:privacy.cookiesLink": word,
+  "legal:storage.signup.duration": word,
+  "legal:storage.welcome.duration": word,
+  "legal:cookiePage.title": word,
 };

@@ -1,3 +1,4 @@
+import { answering } from "../../../src/lib/server/answering.ts";
 import { afterAll, beforeAll, expect, it } from "bun:test";
 import { POST as answers } from "../../../src/routes/api/make/[game]/answers/+server.ts";
 import { POST as sendGame } from "../../../src/routes/api/make/[game]/send/+server.ts";
@@ -261,10 +262,11 @@ it("runs all nine saves, checks missing answers and v4, and rejects a stale appr
     await save("whats-in", { contentAnswers: adult });
     await expect(send()).rejects.toMatchObject({ question: "when" });
     await save("when", { release: null });
+    await expect(answering({ language: "en", hides: new Set(["adults"]) }, send)).rejects.toThrow("18+ games for now");
     await db.user.update({ where: { id: userId }, data: { adultOn: null } });
     await expect(send()).rejects.toThrow("18 or older");
     await save("whats-in", { contentAnswers: { ...none, drugs: "drugs" } });
-    await db.makerAgreement.create({ data: { userId, version: "3", acceptedAt: new Date(0) } });
+    await db.makerAgreement.create({ data: { userId, version: "4", acceptedAt: new Date(0) } });
     await expect(send()).rejects.toThrow("maker agreement");
     await games.recordAgreement(userId);
     await games.recordAgreement(userId);

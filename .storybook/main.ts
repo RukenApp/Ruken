@@ -16,7 +16,8 @@ const config: StorybookConfig = {
   viteFinal: config => ({
     ...config,
     plugins: [
-      ...(config.plugins ?? []),
+      // The catalogue is never given out, so it lists no licenses.
+      ...(config.plugins ?? []).filter(one => !(one && "name" in one && one.name === "ruken-licenses")),
       {
         // Every words file can say itself in the long language or a real one, so a story's own words do too, whichever way it got them.
         name: "long-words",

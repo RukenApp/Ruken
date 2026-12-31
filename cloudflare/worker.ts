@@ -53,15 +53,16 @@ interface Env {
   JOBS_SECRET?: string;
 }
 
-/** Called by machines, with a form and no origin. */
-const UNSENT_ORIGIN = new Set(["/webhooks/twilio", "/stop-emails"]);
-
 export default {
   async fetch(request: Request, env: Env, ctx: unknown): Promise<Response> {
     const { origin, pathname } = new URL(request.url);
-    // Kit refuses a form without our own origin, and Twilio sends its calls as forms with none. So do mail apps when their reader
-    // presses Unsubscribe. Those routes believe only a call that Twilio signed and an address that we signed, and read no cookie.
-    if (UNSENT_ORIGIN.has(pathname) && !request.headers.has("origin")) {
+    // Kit refuses a form without our own origin, and Twilio sends its calls as forms with none. That route believes only a call
+    // that Twilio signed, and reads no cookie.
+    // So does a mail app that stops the news for someone, and there the address itself carries what Ruken signed.
+    if (
+      (pathname === "/webhooks/twilio" || pathname.startsWith("/webhooks/stop-emails/")) &&
+      !request.headers.has("origin")
+    ) {
       request = new Request(request);
       request.headers.set("origin", origin);
       request.headers.delete("cookie");

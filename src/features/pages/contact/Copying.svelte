@@ -4,8 +4,10 @@
   import { pickContactWords } from "../../../lib/words/contact/index.ts";
   import Idea from "../Idea.svelte";
   import PageTop from "../PageTop.svelte";
+  import EmailLink from "./EmailLink.svelte";
 
-  const w = pickContactWords(getWords().locale).copyright;
+  const words = pickContactWords(getWords().locale),
+    w = words.copyright;
 </script>
 
 <div data-state="ready">
@@ -20,6 +22,7 @@
   <div>
     {#each w.parts as { title, text } (title)}<Idea {title} {text} />{/each}
   </div>
+  <p>{words.email} <EmailLink /></p>
 </div>
 
 <style>

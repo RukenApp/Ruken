@@ -457,11 +457,13 @@ it("sends an Owner's .zip with someone else's change only from where an Owner se
     await expect(sendVersion({ root } as App.Locals, await ofGame(mias()))).rejects.toMatchObject({ status: 409 });
     const before = (await ofGame(mias())).changedAt;
     await save(mias(), "websites", { connectHosts: ["far.test"] });
-    await expect(sendGame(root, mias(), await ofGame(mias()), before, true)).rejects.toMatchObject({ status: 409 });
+    await expect(
+      sendGame(root, mias(), await ofGame(mias()), before, { asked: true, mine: true }),
+    ).rejects.toMatchObject({ status: 409 });
     expect(await row()).toMatchObject({ pendingSince: null });
     // New websites need a new copy of the same files. It goes in one step with the yes, which is to what the Owner saw.
     const game = await ofGame(mias());
-    await sendGame(root, mias(), game, game.changedAt, true);
+    await sendGame(root, mias(), game, game.changedAt, { asked: true, mine: true });
     const sent = await db.game.findUniqueOrThrow({ where: { id }, include: { pendingPull: true } });
     expect(sent).toMatchObject({
       pendingSince: expect.any(Date),
@@ -639,7 +641,8 @@ it("takes a yes only to someone else's work, as it was on the screen", () =>
   inside(async () => {
     await save(mias(), "about", { about: "Mia's own." });
     const root = { files } as never,
-      yes = async (seen: Date | null) => sendGame(root, mias(), await ofGame(mias()), seen, true);
+      yes = async (seen: Date | null) =>
+        sendGame(root, mias(), await ofGame(mias()), seen, { asked: true, mine: true });
     const gone = { status: 409, message: "Nothing here needs an Owner's OK now." };
     await expect(yes((await ofGame(mias())).changedAt)).rejects.toMatchObject(gone);
     await save(leos(), "about", { about: "Second thoughts." });

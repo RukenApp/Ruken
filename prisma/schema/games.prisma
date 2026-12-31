@@ -145,6 +145,8 @@ model Game {
   /// When the maker saw the Accepted screen for this game. Null until they do; the decision days migration sets it for
   /// every game accepted before it, so only a game made live by a decision day shows that screen.
   acceptedSeenAt DateTime?    @db.Timestamptz
+  /// When the maker said they made the game, or may use everything in it. Asked before it is first sent. Null for one from before that.
+  mineAt        DateTime?     @db.Timestamptz
   createdAt     DateTime      @default(now()) @db.Timestamptz
   updatedAt     DateTime      @updatedAt @db.Timestamptz
 

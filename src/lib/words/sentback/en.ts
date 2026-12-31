@@ -18,6 +18,7 @@ export const words = {
       gambling: "Gambling isn't allowed on Ruken.",
       ads: "Games on Ruken can't have ads. Take them out, then send it again.",
       not_good_enough: (name: string) => `${name} works, but it isn't good enough for Ruken yet. Change this first:`,
+      someone_elses: (name: string) => `${name} uses someone else's work. Take it out, or get permission. We saw:`,
     },
     plays_on: {
       needs_keyboard: (name: string) =>

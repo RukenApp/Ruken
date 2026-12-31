@@ -124,4 +124,35 @@ export const words = {
     computer: { line: "Le fil, sur un ordinateur", alt: "Le fil sur un ordinateur, avec Floor Fifty à l'écran" },
     phone: { line: "Le fil, sur un téléphone", alt: "Le fil sur un téléphone, avec Floor Fifty à l'écran" },
   },
+  licenses: {
+    title: "Licences - Ruken",
+    description: "Le code, les polices et les icônes faits par d'autres que Ruken utilise, et leurs licences.",
+    headline: "Fait avec le travail des autres",
+    intro:
+      "Ruken est fait avec du code, des polices et des icônes que d'autres partagent. Merci à tous. Voici leurs noms et leurs licences.",
+    site: {
+      title: "Sur le site",
+      text: "Ce que ton navigateur télécharge quand tu ouvres Ruken.",
+      way: "Lire la liste du site",
+    },
+    computer: {
+      title: "Dans l'appli pour ordinateur",
+      text: "Ce que contient Ruken pour Windows, Mac et Linux.",
+      way: "Lire la liste de l'appli pour ordinateur",
+    },
+    phone: {
+      title: "Dans l'appli Android",
+      text: "Ce que contient Ruken pour les téléphones Android.",
+      way: "Lire la liste de l'appli Android",
+    },
+    code: {
+      title: "Le code de Ruken",
+      text: "La plus grande partie est sur GitHub, et tout le monde peut la lire. La licence qui s'y trouve dit ce que tu peux en faire.",
+      way: "Voir le code sur GitHub",
+    },
+    names: {
+      title: "Noms et logos",
+      text: "Les noms et logos d'autres entreprises que tu vois sur Ruken leur appartiennent. Les voir ici ne veut pas dire qu'elles travaillent avec nous.",
+    },
+  },
 } as const satisfies CompanyWordsShape;

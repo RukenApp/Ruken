@@ -20,6 +20,7 @@ const pathsWithout = (off: (what: Hidden) => boolean) => [
   ...KINDS.map(kind => "/contact/" + kind),
   "/copyright",
   "/accessibility",
+  "/licenses",
   "/terms",
   "/privacy",
   "/cookies",

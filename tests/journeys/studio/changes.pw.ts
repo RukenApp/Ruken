@@ -5,6 +5,8 @@ import { completeGame, studio } from "../../support/studio.ts";
 import { waitForState } from "../../support/wait.ts";
 import { checkPage } from "../inbox/check-page.ts";
 import { member } from "../inbox/member.ts";
+import { words as makerWords } from "../../../src/lib/words/maker/en.ts";
+import { MAKER_AGREEMENT_VERSION } from "../../../src/features/games/agreement.ts";
 
 type Studio = Awaited<ReturnType<typeof studio>>;
 type Game = Awaited<ReturnType<typeof completeGame>>;
@@ -39,7 +41,7 @@ test("a maker lists a website the machine found in their files, then sends the g
     const { base, link } = await completeGame(page, fixture, false),
       files = page.locator("[data-files]"),
       report = page.locator("#autocheck");
-    await db.makerAgreement.create({ data: { userId: id, version: "4", acceptedAt: new Date() } });
+    await db.makerAgreement.create({ data: { userId: id, version: MAKER_AGREEMENT_VERSION, acceptedAt: new Date() } });
     // Another project takes the place of the copied one. Its page names a website that the maker didn't list.
     await openApp(page, base + "/files?onechange&check");
     await waitForState(files, "copied");
@@ -65,6 +67,7 @@ test("a maker lists a website the machine found in their files, then sends the g
     await waitForState(report, "clean");
     await expect(report).toContainText("Uses only websites you listed");
     await link("Check it, then send").click();
+    await page.getByRole("checkbox", { name: makerWords.studio.theirs.yes }).check();
     await button("Send for a check").click();
     await waitForState(page.locator("#live"), "waiting");
     const game = await db.game.findUniqueOrThrow({ where: { slug }, include: { pendingPull: true } });

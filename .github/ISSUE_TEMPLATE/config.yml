@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: A security problem
+    url: https://ruken.io/contact/security
+    about: Tell us privately. Please don't open an issue.
+  - name: An account, a game or a person on ruken.io
+    url: https://ruken.io/contact
+    about: Write to us. You don't need an account, and it isn't public.

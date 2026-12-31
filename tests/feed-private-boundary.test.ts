@@ -1,4 +1,4 @@
-// The feed's ranking is private (docs/superpowers/specs/2026-11-22-private-feed-ranking-design.md, C5): this public
+// The feed's ranking is private: this public
 // repository may name only the three feed settings the app itself acts on (`learned`, `teenPersonal`, `windowDays`).
 // It fails if any file the app is built from names another feed setting or switch, the private ranker's `signals/`
 // folder, or the private Worker's settings secret. The names below are already public, in the learned feed spec merged in

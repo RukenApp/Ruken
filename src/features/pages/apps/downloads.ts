@@ -1,5 +1,5 @@
 // The files Get the apps gives out, before any app store has them. A file is listed only once that very file has been built and run on the
-// kind of device it is for (docs/superpowers/app-downloads.md), and a device with none is told to use its browser. The files are in R2.
+// kind of device it is for (docs/app-downloads.md), and a device with none is told to use its browser. The files are in R2.
 
 export const SYSTEMS = ["mac", "windows", "linux", "android", "iphone"] as const;
 export type System = (typeof SYSTEMS)[number];

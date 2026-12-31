@@ -11,6 +11,16 @@ export const words = {
   },
   failed: "保存できませんでした。Wi‑Fiやモバイル通信を確認して、もう一度お試しください。",
   count: (on: number) => (on === 0 ? "オフ" : `${on}件オン`),
+  stop: {
+    title: "このメールを停止しますか？",
+    player: "ゲームやフォロー中の制作者についてのお知らせメールを送らないようにします。",
+    maker: "あなたのゲームとスタジオについてのメールを送らないようにします。",
+    still: "コードとアカウントについてのお知らせは、これからも届きます。",
+    press: "このメールを停止する",
+    done: "停止しました",
+    line: "これについてのメールはもう送りません。",
+    back: "一部をオンに戻す",
+  },
   mail: {
     subject: "Rukenからゲームのお知らせ",
     playtest: (game: string) => `「${game}」のテストプレイに参加できます`,
@@ -20,5 +30,6 @@ export const words = {
     change: "メールで受け取るものを選ぶには：",
     open: (game: string) => `「${game}」を開く`,
     pick: "メールで受け取るものを選ぶ",
+    stop: "このメールを停止する",
   },
 } satisfies PlayerNewsWords;

@@ -3,6 +3,7 @@ import type { RequestEvent } from "@sveltejs/kit";
 import { accountsOf, COMPUTER_WORDS, scopedTeams, teamsOf, validHandle } from "../../../features/accounts/accounts.ts";
 import { GameError, isCode, slugProblem, uploadBytes, checkedLength } from "../../../features/games/games.ts";
 import { actingAt, handOf, historyOpen, keyMay } from "../../../features/studios/studios.ts";
+import { pickMakerWords } from "../../../lib/words/maker/index.ts";
 import { pickStudiosWords } from "../../../lib/words/studios/index.ts";
 import { pickHelperWords } from "../../../lib/words/helpers/index.ts";
 import { pickSellingWords } from "../../../lib/words/selling/index.ts";
@@ -78,6 +79,22 @@ export function problem(status: number, words: string): Response {
 
 export function gameProblem(error: GameError, detail: object = {}) {
   return Response.json({ problem: error.message, ...detail }, { status: error.status });
+}
+
+/**
+ * What an answer adds when a game's maker must first say it is theirs. The command line asks them, and sends their yes. One from before the
+ * question shows only the words, so those say what to do.
+ */
+export function mineProblem(error: GameError) {
+  const { ask, needed } = pickMakerWords("en").studio.theirs;
+  if (error.message !== needed) return null;
+  return Response.json(
+    {
+      problem: needed + " Do it on ruken.io/make, or get the newest command line: npx @ruken/cli@latest",
+      mine: { ask },
+    },
+    { status: error.status },
+  );
 }
 
 export async function countUpload({ service, userId }: Awaited<ReturnType<typeof maker>>) {

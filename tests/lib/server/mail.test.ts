@@ -38,21 +38,17 @@ describe("createResendMailer", () => {
     });
   });
 
-  it("lets a mail app offer one-press unsubscribe on news, and on nothing else", async () => {
+  it("lets a mail app stop news with one press, and says nothing of it in a mail that isn't news", async () => {
     const fakeFetch = answer(200);
     const mailer = createResendMailer({ apiKey: "k", from: "f", allowlist: undefined, fetch: fakeFetch });
-    await mailer.send({ ...message, stop: "https://ruken.io/stop-emails?who=1" });
+    const headers = () => (JSON.parse(fakeFetch.mock.calls.at(-1)![1]!.body as string) as { headers?: object }).headers;
+    await mailer.send({ ...message, stopAt: "https://ruken.io/webhooks/stop-emails/a.b" });
+    expect(headers()).toEqual({
+      "List-Unsubscribe": "<https://ruken.io/webhooks/stop-emails/a.b>",
+      "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+    });
     await mailer.send(message);
-    const said = fakeFetch.mock.calls.map(
-      ([, init]) => (JSON.parse(init?.body as string) as { headers?: object }).headers,
-    );
-    expect(said).toEqual([
-      {
-        "List-Unsubscribe": "<https://ruken.io/stop-emails?who=1>",
-        "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
-      },
-      undefined,
-    ]);
+    expect(headers()).toBeUndefined();
   });
 
   it("posts to the address it is given instead of Resend's, for the journeys' stand-in", async () => {

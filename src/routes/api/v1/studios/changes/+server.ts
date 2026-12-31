@@ -4,6 +4,7 @@ import {
   asksFor,
   askedOf,
   clearedHeld,
+  GameError,
   gamesBy,
   mediaToOk,
   ownGameOr404,
@@ -17,7 +18,7 @@ import { pickChangesWords } from "../../../../../lib/words/changes/index.ts";
 import { pickMakerWords } from "../../../../../lib/words/maker/index.ts";
 import { pickWords } from "../../../../../lib/words/index.ts";
 import { seenIn, sendGame } from "../../../send-game.server.ts";
-import { api, problem } from "../../api.server.ts";
+import { api, mineProblem, problem } from "../../api.server.ts";
 import { cli, person, pressBy, working } from "../studios-call.server.ts";
 
 const w = pickChangesWords("en");
@@ -104,11 +105,17 @@ export const GET = api(async event => {
 export const POST = api(async event => {
   const { userId, studio, hand } = await hands(event);
   if (!hand || hand.edits) return problem(403, w.wrong.owner);
-  const { do: what, game: slug, seen, words, achievement, language } = await pressBy(event, userId),
+  const { do: what, game: slug, seen, mine, words, achievement, language } = await pressBy(event, userId),
     { games, game } = await gameOf(hand, studio, slug),
     at = seenIn(seen);
   if (what === "ok" && at !== undefined) {
-    await sendGame(event.locals.root, games, game, at, true);
+    try {
+      await sendGame(event.locals.root, games, game, at, { asked: true, mine });
+    } catch (error) {
+      const whose = error instanceof GameError && mineProblem(error);
+      if (whose) return whose;
+      throw error;
+    }
     return Response.json({ said: w.cli.ok(game.name) });
   }
   if (what !== "send-back") return problem(400, pickMakerWords("en").questions.invalid);

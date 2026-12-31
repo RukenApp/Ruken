@@ -59,6 +59,7 @@ describe("cloudflare/worker.ts", () => {
     await send("/webhooks/twilio", { origin: "https://evil.test" });
     await send("/webhooks/twilio/more");
     await send("/sign-out", { cookie: "session=1" });
+    await send("/webhooks/stop-emails/said.signed", { cookie: "session=1" });
     const [first, ...others] = appFetch.mock.calls.map(([request]) => request);
     expect([
       first!.headers.get("origin"),
@@ -66,28 +67,13 @@ describe("cloudflare/worker.ts", () => {
       first!.headers.get("x-twilio-signature"),
       await first!.text(),
     ]).toEqual(["https://ruken.io", null, "signed", "Body=STOP"]);
-    expect(others.map(({ headers }) => headers.get("origin"))).toEqual(["https://evil.test", null, null]);
-  });
-
-  it("lets a mail app's own unsubscribe press through, which is a form with no origin, and none from another site", async () => {
-    appFetch.mockClear();
-    const send = (headers: Record<string, string>) =>
-      worker.default.fetch(
-        new Request("https://ruken.io/stop-emails?list=maker&who=1&ok=2", {
-          method: "POST",
-          body: "List-Unsubscribe=One-Click",
-          headers: { "content-type": "application/x-www-form-urlencoded", ...headers },
-        }),
-        {},
-        {},
-      );
-    await send({ cookie: "session=1" });
-    await send({ origin: "https://evil.test" });
-    const said = appFetch.mock.calls.map(([{ headers }]) => [headers.get("origin"), headers.get("cookie")]);
-    expect(said).toEqual([
-      ["https://ruken.io", null],
-      ["https://evil.test", null],
+    expect(others.map(({ headers }) => headers.get("origin"))).toEqual([
+      "https://evil.test",
+      null,
+      null,
+      "https://ruken.io",
     ]);
+    expect(others.at(-1)!.headers.get("cookie")).toBeNull();
   });
 
   it("does the books and then the account purge at 09:17 UTC, and the purge still runs when the books fail", async () => {

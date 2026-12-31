@@ -1,5 +1,5 @@
 import { expect, it } from "bun:test";
-import { newsMail, playerMail, readPick, readPlayerPick } from "../../../src/features/notices/service.ts";
+import { newsMail, playerMail, readPick, readPlayerPick, stopOf } from "../../../src/features/notices/service.ts";
 import {
   FOLLOW_EMAILS_SINCE,
   followEmailsOpen,
@@ -11,6 +11,8 @@ import {
 import { PRIVACY_CHANGED } from "../../../src/features/pages/changed.ts";
 import { OWNER_READ } from "../../../src/features/pages/legal/signed.ts";
 import { privacyParts } from "../../../src/features/pages/long-read.ts";
+import { stopEmailsKey } from "../../../src/lib/server/keys.ts";
+import { stopLinks, stopToken } from "../../../src/features/notices/stop.ts";
 import { spoken } from "../../../src/lib/words/every.ts";
 import { addWords } from "../../../src/lib/words/languages.ts";
 import { words } from "../../../src/lib/words/notices/en.ts";
@@ -96,11 +98,15 @@ it("writes in the language the maker picked", async () => {
   addWords({ "./notices/zz.ts": { ...words, locale: "zz", mail: { ...words.mail, subject: "zz news" } } });
   try {
     const mail = (language: string | null) =>
-      newsMail("https://ruken.io", {
-        email: "mia@example.com",
-        language,
-        news: [{ maker: null, name: "Moss Runner", slug: "moss-runner", kind: "help", n: 1 }],
-      });
+      newsMail(
+        "https://ruken.io",
+        {
+          email: "mia@example.com",
+          language,
+          news: [{ maker: null, name: "Moss Runner", slug: "moss-runner", kind: "help", n: 1 }],
+        },
+        "token",
+      );
     expect([(await mail("zz")).subject, (await mail(null)).subject, (await mail("qq")).subject]).toEqual([
       "zz news",
       words.mail.subject,
@@ -126,21 +132,25 @@ it("takes one kind, on or off, and nothing else", () => {
 it("writes how much is new, each with where to look, and how to stop it", async () => {
   const game = { maker: null, name: "Moss Runner", slug: "moss-runner" },
     studio = { maker: "fern", name: "Pixel Fern", slug: null };
-  const { to, subject, text, look } = await newsMail("https://ruken.io", {
-    email: "mia@example.com",
-    language: null,
-    news: [
-      { ...game, kind: "help", n: 1 },
-      { ...studio, kind: "reports", n: 2 },
-      { ...game, kind: "checks", n: 1 },
-      { ...studio, kind: "checks", n: 1 },
-      { ...game, maker: "fern", kind: "oks", n: 1 },
-      { ...game, kind: "reviews", n: 3 },
-      { ...game, kind: "sales", n: 1 },
-      { ...studio, kind: "team", n: 1 },
-      { ...game, kind: "talks", n: 1 },
-    ],
-  });
+  const { to, subject, text, look } = await newsMail(
+    "https://ruken.io",
+    {
+      email: "mia@example.com",
+      language: null,
+      news: [
+        { ...game, kind: "help", n: 1 },
+        { ...studio, kind: "reports", n: 2 },
+        { ...game, kind: "checks", n: 1 },
+        { ...studio, kind: "checks", n: 1 },
+        { ...game, maker: "fern", kind: "oks", n: 1 },
+        { ...game, kind: "reviews", n: 3 },
+        { ...game, kind: "sales", n: 1 },
+        { ...studio, kind: "team", n: 1 },
+        { ...game, kind: "talks", n: 1 },
+      ],
+    },
+    "token",
+  );
   expect([to, subject]).toEqual(["mia@example.com", "News from your Ruken Studio"]);
   expect(text.split("\n\n")).toEqual([
     "Here's what's new.",
@@ -154,9 +164,10 @@ it("writes how much is new, each with where to look, and how to stop it", async 
     "1 person joined Pixel Fern.\nhttps://ruken.io/studio/team/fern",
     "Moss Runner has 1 new talk.\nhttps://ruken.io/make/moss-runner/talks",
     "To pick what we email you:\nhttps://ruken.io/studio/notices",
+    "Stop these emails\nhttps://ruken.io/stop-emails/token",
   ]);
   // The drawn mail tells the same things and leads to the same places.
-  expect(look!.things!.map(({ line, button }) => `${line}\n${button.href}`)).toEqual(text.split("\n\n").slice(1, -1));
+  expect(look!.things!.map(({ line, button }) => `${line}\n${button.href}`)).toEqual(text.split("\n\n").slice(1, -2));
   expect(look!.change).toEqual({ label: "Pick what we email you", href: "https://ruken.io/studio/notices" });
 });
 
@@ -164,19 +175,27 @@ it("tells a player one thing in the subject, or several under one subject, each 
   const one = { kind: "playtest", game: "Floor Fifty", slug: "floor-fifty" } as const,
     other = { kind: "wishlist", game: "Moss Runner", slug: "moss-runner" } as const;
   const mail = (...news: Parameters<typeof playerMail>[1]["news"]) =>
-    playerMail("https://ruken.io", { email: "mia@example.com", language: null, news });
+    playerMail("https://ruken.io", { email: "mia@example.com", language: null, news }, "token");
+  const stop = { label: "Stop these emails", href: "https://ruken.io/stop-emails/token" };
   const change = { label: "Pick what we email you", href: "https://ruken.io/settings/emails" };
   expect(await mail(one)).toEqual({
     to: "mia@example.com",
     subject: "You're in the Floor Fifty playtest",
-    text: "You're in the Floor Fifty playtest\nhttps://ruken.io/g/floor-fifty\n\nTo pick what we email you:\nhttps://ruken.io/settings/emails",
-    look: { language: "en", change, button: { label: "Open Floor Fifty", href: "https://ruken.io/g/floor-fifty" } },
+    text: "You're in the Floor Fifty playtest\nhttps://ruken.io/g/floor-fifty\n\nTo pick what we email you:\nhttps://ruken.io/settings/emails\n\nStop these emails\nhttps://ruken.io/stop-emails/token",
+    stopAt: "https://ruken.io/webhooks/stop-emails/token",
+    look: {
+      language: "en",
+      stop,
+      change,
+      button: { label: "Open Floor Fifty", href: "https://ruken.io/g/floor-fifty" },
+    },
   });
   const both = await mail(one, other);
   expect([both.subject, both.look]).toEqual([
     "News about your games on Ruken",
     {
       language: "en",
+      stop,
       change,
       things: [
         {
@@ -190,7 +209,7 @@ it("tells a player one thing in the subject, or several under one subject, each 
       ],
     },
   ]);
-  expect(both.text.split("\n\n")).toHaveLength(4);
+  expect(both.text.split("\n\n")).toHaveLength(5);
 });
 
 it("takes one of a player's two kinds, on or off, and nothing else", () => {
@@ -202,4 +221,25 @@ it("takes one of a player's two kinds, on or off, and nothing else", () => {
     { kind: "playtest", on: true, zone: "UTC" },
   ])
     expect(readPlayerPick(bad), JSON.stringify(bad)).toBeNull();
+});
+
+it("knows whose emails its own link stops, and believes no other", () => {
+  const root = { auth: { production: false, baseURL: "", secret: "one" } },
+    token = stopToken({ userId: "mia", side: "maker" }, stopEmailsKey("one"));
+  expect(stopOf(root, token)).toEqual({ userId: "mia", side: "maker" });
+  const [said, signature] = token.split(".");
+  const someone = Buffer.from("maker:noah").toString("base64url");
+  for (const bad of [
+    "",
+    "mia",
+    said!,
+    `${said}.`,
+    `${someone}.${signature}`,
+    `${said}.${signature}.x`,
+    `${token}x`.slice(1),
+  ])
+    expect(stopOf(root, bad), bad).toBeNull();
+  expect(stopOf(root, stopToken({ userId: "mia", side: "maker" }, stopEmailsKey("two")))).toBeNull();
+  expect(() => stopOf({ auth: { ...root.auth, secret: "" } }, token)).toThrow();
+  expect(stopLinks("https://ruken.io", token).page).toMatch(/^https:\/\/ruken\.io\/stop-emails\/[\w.-]+$/);
 });

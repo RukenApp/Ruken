@@ -1,4 +1,4 @@
-# ruken
+# @ruken/cli
 
 Ruken from your computer. Sign in once, then find games, join in and send your own from a terminal.
 
@@ -236,3 +236,7 @@ You must run `npx @ruken/cli agree <game>`, `npx @ruken/cli throw-away <game>` a
 `npx @ruken/cli page take-down` yourself. The tools `take_off` and
 `delete_left_files` require `confirm` to match `game` exactly, and
 `retire_achievement` and `stop_signal` require it to match `code`.
+
+## License
+
+[MIT](LICENSE). Its source is in [RukenApp/Ruken](https://github.com/RukenApp/Ruken/tree/main/packages/ruken).

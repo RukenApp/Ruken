@@ -106,6 +106,12 @@ const REASONS: [GamePart, string, string, string][] = [
     "{name} works, but it isn't good enough for Ruken yet. Change this first:",
   ],
   [
+    "files",
+    "someone_elses",
+    "It uses someone else's work.",
+    "{name} uses someone else's work. Take it out, or get permission. We saw:",
+  ],
+  [
     "plays_on",
     "needs_keyboard",
     "It needs a keyboard.",

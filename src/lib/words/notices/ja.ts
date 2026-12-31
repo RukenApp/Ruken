@@ -40,6 +40,7 @@ export const words = {
     change: "メールで受け取るものを選ぶには：",
     look: "見る",
     pick: "メールで受け取るものを選ぶ",
+    stop: "このメールを停止する",
   },
   cli: {
     noEmail: "先に、ruken.io の「設定」でメールアドレスを追加してください。",

@@ -43,6 +43,7 @@ export const words = {
     change: "이메일로 받을 소식 고르기:",
     look: "보기",
     pick: "이메일로 받을 소식 고르기",
+    stop: "이 이메일 그만 받기",
   },
   cli: {
     noEmail: "먼저 ruken.io 설정에서 이메일을 추가해 주세요.",
