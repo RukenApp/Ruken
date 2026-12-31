@@ -1,7 +1,7 @@
 <!-- Instagram Reels share sheet. Mount at the Share tap. -->
 <script lang="ts">
   import { onMount, untrack } from "svelte";
-  import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
+  import { timedFetch, WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
   import { startCommand } from "../../lib/machines/command.ts";
   import ShareCard from "../../lib/ui/ShareCard.svelte";
   import { getWords } from "../../lib/ui/words.ts";
@@ -54,7 +54,7 @@
     controller = request;
     const timer = setTimeout(() => request.abort(), WAIT_BUDGET_MS);
     try {
-      const response = await fetch("/api/friends", { signal: request.signal });
+      const response = await timedFetch("/api/friends", { signal: request.signal });
       const data = response.ok && (await response.json());
       if (!Array.isArray(data.friends)) throw new Error();
       friends = data.friends;

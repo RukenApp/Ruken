@@ -21,6 +21,7 @@
   import { dialedNumber } from "./getting-in.ts";
   import { COUNTRIES, countriesIn, countryName, textsReach } from "./countries.ts";
   import { validHandle } from "./handle.ts";
+  import { timedFetch } from "../../lib/machines/budget.ts";
 
   type Edit = "name" | "phone" | "email" | "password" | "feed";
   type Step = Edit | "current" | "forgot" | "check" | "reset" | "confirm" | "ask";
@@ -205,7 +206,7 @@
   }
 
   async function askParent(cancel: boolean) {
-    const response = await fetch("/api/accounts/parent-ask", {
+    const response = await timedFetch("/api/accounts/parent-ask", {
       method: cancel ? "DELETE" : "POST",
       headers: { "content-type": "application/json" },
       body: cancel

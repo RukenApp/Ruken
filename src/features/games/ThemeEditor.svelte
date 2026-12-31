@@ -19,6 +19,7 @@
   import { fonts, preview, original, type Editor, type Look } from "./game-theme.ts";
   import type { GamePage } from "./page.ts";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
+  import { timedFetch } from "../../lib/machines/budget.ts";
 
   let {
     game,
@@ -121,7 +122,7 @@
     now = file ? "adding" : "saving";
     const json = JSON.stringify(draft);
     try {
-      const response = await fetch("/api/make/" + game.slug + "/look" + (file ? "/banner" : ""), {
+      const response = await (file ? fetch : timedFetch)("/api/make/" + game.slug + "/look" + (file ? "/banner" : ""), {
         method: "POST",
         body: file ?? json,
         headers: file ? { "x-game-look": json } : { "content-type": "application/json" },

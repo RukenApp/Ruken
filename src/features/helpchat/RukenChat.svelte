@@ -16,6 +16,7 @@
   import { pickTalkWords } from "../../lib/words/talks/index.ts";
   import { destination, HelpReport, Refused, retryableSend } from "../gethelp/gethelp.browser.ts";
   import { WORDS_MOST, type Chat, type ChatMessage } from "./kinds.ts";
+  import { timedFetch } from "../../lib/machines/budget.ts";
 
   type Sample =
     "loading" | "writing" | "sending" | "not-sent" | "thinking" | "no-answer" | "report" | "reported" | "report-failed";
@@ -99,7 +100,7 @@
     const to = "/api/ruken/" + chat.id + "/answer";
     try {
       for (let tries = 0; tries < 20 && !gone; tries++) {
-        const { ok, status } = await fetch(to, { method: "POST" });
+        const { ok, status } = await timedFetch(to, { method: "POST" });
         if (!ok) break;
         if (status !== 202) {
           await onrefresh?.();

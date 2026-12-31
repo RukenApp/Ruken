@@ -1,5 +1,6 @@
 import type { CheckState } from "../../lib/machines/check.ts";
 import type { ContentAnswers, QuestionId } from "../games/games.browser.ts";
+import { fetchWithin } from "../../lib/machines/budget.ts";
 
 export interface GameRow {
   slug: string;
@@ -121,6 +122,9 @@ export function chips(words: Record<string, string>) {
   return Object.entries(words).map(([value, label]) => ({ value, label }));
 }
 
+/** A save here may ask GitHub or move files first, so it gets longer than a page does. A file takes as long as it takes. */
+const SAVE_MS = 30_000;
+
 export async function post<T>(
   path: string,
   input: unknown,
@@ -133,7 +137,8 @@ export async function post<T>(
     input instanceof Blob
       ? { body: input }
       : { body: JSON.stringify(input), headers: { "content-type": "application/json" } };
-  const response = await fetch(path, { method, ...sent, signal }).catch(() => null);
+  const ask = input instanceof Blob ? fetch : fetchWithin(SAVE_MS);
+  const response = await ask(path, { method, ...sent, signal }).catch(() => null);
   if (!response) throw new Error(fallback);
   if (response.status === 204) return undefined as T;
   const result = await response.json().catch(() => null);

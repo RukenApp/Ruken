@@ -8,6 +8,7 @@
   import { getWords } from "../../lib/ui/words.ts";
   import { pickCreatorsWords } from "../../lib/words/creators/index.ts";
   import type { Place } from "./ports.ts";
+  import { timedFetch } from "../../lib/machines/budget.ts";
 
   type Result = "linked" | "kept" | "said-no" | "stale" | "down" | "failed";
   type Channel = { name: string; gone: boolean };
@@ -86,7 +87,7 @@
     pending = request;
     const timer = setTimeout(() => request.abort(), 15_000);
     try {
-      const response = await fetch(api, {
+      const response = await timedFetch(api, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ place }),
@@ -125,7 +126,7 @@
     pending = request;
     const timer = setTimeout(() => request.abort(), 15_000);
     try {
-      const response = await fetch(`${api}/${place}`, { method: "DELETE", signal: request.signal });
+      const response = await timedFetch(`${api}/${place}`, { method: "DELETE", signal: request.signal });
       if (!response.ok) {
         failed = true;
         return;

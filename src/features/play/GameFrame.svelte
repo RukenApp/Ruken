@@ -3,7 +3,7 @@
   import { onMount } from "svelte";
   import { gameBridge, type GameCommand } from "./bridge.ts";
   import { GAME_FRAME_ALLOW, GAME_FRAME_SANDBOX } from "./frame.ts";
-  import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
+  import { timedFetch, WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
 
   let {
@@ -61,7 +61,7 @@
     if (loaded) return;
     // Browsers also fire load for error pages. Without a kit handshake check the entry on the gate.
     if (!ready) {
-      const response = await fetch(frameUrl, {
+      const response = await timedFetch(frameUrl, {
         method: "HEAD",
         cache: "no-store",
         credentials: "omit",
