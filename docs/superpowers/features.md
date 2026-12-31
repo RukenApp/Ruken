@@ -196,6 +196,7 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 - Everything a phone number does here, an email does too, with the same codes, limits, pauses and bans: `tests/features/accounts/email-sign-in.pg.ts`
 - `tests/journeys/accounts-email.pw.ts` › `a teen joins with an email, asks a parent by email, forgets the password and signs back in`
 - `tests/journeys/accounts-email.pw.ts` › `someone with a phone number adds an email in Settings, then signs in with it`
+- `tests/journeys/accounts-email.pw.ts` › `a right code whose answer was lost, joining or with a new password, still gets in on the next try`
 - `tests/journeys/accounts-email.pw.ts` › `a closed country takes an email to tell, and China points to email`
 - `tests/journeys/accounts-email.pw.ts` › `an adult in Australia joins with an email, and someone of 17 can't`. New Zealand and Japan work the same: `tests/features/accounts/accounts.pg.ts`
 - `tests/stories/getting-in.pw.ts` › `someone from the United States signs in with their phone number while in Australia`

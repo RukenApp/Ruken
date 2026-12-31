@@ -216,6 +216,8 @@
   let request: AbortController | undefined;
   /** The number a parent's text was asked for when no answer came. The text may have gone. */
   let unanswered = "";
+  /** No answer came to a code. It may have been right, which uses it up. */
+  let codeLost = false;
   const checking = $derived(sheet === "code" || sheet === "newpw");
   const busy = $derived(
     $formMachine === "sending" || $challenge === "checking" || ["checking", "sending", "saving"].includes(reason),
@@ -309,6 +311,7 @@
     wait = 0;
     reason = digits = "";
     tries = 0;
+    codeLost = false;
     formMachine = form.create();
     challenge = code.create();
     if (next === "parent" || next === "name") phone = email = "";
@@ -382,6 +385,22 @@
     if (formMachine.can("complete")) formMachine.send("complete");
     formMachine.send(formMachine.can("retry") ? "retry" : "send");
   }
+  const post = (step: Sheet, filled: Filled, signal: AbortSignal) =>
+    fetch(routeOf(step), {
+      method: "POST",
+      signal,
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(payloadOf(step, filled)),
+    });
+  /** The code can have done its work the time before, and then the password they just picked opens the account. */
+  async function usedBefore(heard: Outcome, step: Sheet, filled: Filled, signal: AbortSignal): Promise<Outcome> {
+    if (!codeLost || heard.outcome !== "old") return heard;
+    const opened = await outcomeOf(await post("signin", filled, signal), false);
+    if (opened.outcome !== "signed-in") return heard;
+    if (step !== "code") return opened;
+    // Whether they are an adult only words a button here: the server decides it.
+    return { ...opened, outcome: "verified", adult: adultsOnly || thisYear - Number(year) > ADULT_AGE };
+  }
   async function submit(resend = false) {
     if (busy || sample || (resend && wait) || leads(resend)) return;
     const filled: Filled = {
@@ -410,22 +429,20 @@
         const cancelled = await fetch("/api/accounts/parent-ask", { method: "DELETE", signal });
         if (!cancelled.ok) throw new Error();
       }
-      const response = await fetch(routeOf(step), {
-        method: "POST",
-        signal,
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(payloadOf(step, filled)),
-      });
+      const response = await post(step, filled, signal);
       // Signed out since this sheet opened, as when the answer that removed the account never came. The page then starts over.
       if (response.status === 401 && step === "about") return location.reload();
-      const result = await outcomeOf(response, number === unanswered);
+      const heard = await outcomeOf(response, number === unanswered);
+      const result = await usedBefore(heard, step, filled, signal);
       if (signal.aborted && !late) return;
       if (takes(result, verify)) follow(result, step, resend);
     } catch {
       if (signal.aborted && !late) return;
       if (step === "parent") unanswered = number;
-      if (verify) challenge = code.create();
-      else if (formMachine.can("offline")) formMachine.send(late ? "wrong" : "offline");
+      if (verify) {
+        challenge = code.create();
+        codeLost = true;
+      } else if (formMachine.can("offline")) formMachine.send(late ? "wrong" : "offline");
       reason = late ? "failed" : "noconn";
     } finally {
       clearTimeout(limit);
@@ -485,6 +502,7 @@
   function sentAgain() {
     digits = "";
     tries = 0;
+    codeLost = false;
     challenge = code.create();
     challenge.send("resend");
     formMachine = form.create();
