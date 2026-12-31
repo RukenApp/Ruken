@@ -5,6 +5,7 @@ import { completeGame, studio } from "../../support/studio.ts";
 import { waitForState } from "../../support/wait.ts";
 import { checkPage } from "../inbox/check-page.ts";
 import { member } from "../inbox/member.ts";
+import { words as makerWords } from "../../../src/lib/words/maker/en.ts";
 import { MAKER_AGREEMENT_VERSION } from "../../../src/features/games/agreement.ts";
 
 type Studio = Awaited<ReturnType<typeof studio>>;
@@ -66,6 +67,7 @@ test("a maker lists a website the machine found in their files, then sends the g
     await waitForState(report, "clean");
     await expect(report).toContainText("Talks only to websites you listed");
     await link("Check it, then send").click();
+    await page.getByRole("checkbox", { name: makerWords.studio.theirs.yes }).check();
     await button("Send for a check").click();
     await waitForState(page.locator("#live"), "waiting");
     const game = await db.game.findUniqueOrThrow({ where: { slug }, include: { pendingPull: true } });

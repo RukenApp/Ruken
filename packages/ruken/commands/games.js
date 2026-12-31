@@ -404,7 +404,14 @@ async function agree([name], ctx) {
 /** @param {string[]} args @param {Ctx} ctx */
 async function send([name], ctx) {
   const game = needGame(name);
-  const { status, body } = await ask(ctx, "POST", `/api/v1/games/${game}/send`);
+  const path = `/api/v1/games/${game}/send`;
+  let { status, body } = await ask(ctx, "POST", path);
+  // Ruken asks once whose game it is. Only a person's own yes counts: it is typed here, and nothing else can supply it.
+  if (typeof body?.mine?.ask === "string") {
+    if ((await ctx.prompt(words.typeMine(body.mine.ask))).trim().toLowerCase() !== "yes")
+      throw new Told(words.notMine(decodeURIComponent(game)));
+    ({ status, body } = await ask(ctx, "POST", path, { json: { mine: true } }));
+  }
   if (status >= 200 && status < 300) {
     ctx.out(words.sentForReview(body.name, body.game));
     return;

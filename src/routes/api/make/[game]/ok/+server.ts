@@ -14,9 +14,9 @@ import { signedIn } from "../../../../../lib/server/from-here.ts";
  */
 export const POST: RequestHandler = signedIn(async ({ request, locals, params }) => {
   return makerRequest(params.game, locals, async (games, game) => {
-    const { say, seen, words, award, language } = await bodyOf(request),
+    const { say, seen, mine, words, award, language } = await bodyOf(request),
       at = seenIn(seen);
-    if (say === "yes" && at !== undefined) return sendGame(locals.root, games, game, at, true);
+    if (say === "yes" && at !== undefined) return sendGame(locals.root, games, game, at, { asked: true, mine });
     if (say !== "back") throw new GameError(pickMakerWords(asked()).questions.invalid);
     if (language !== undefined && typeof language !== "string")
       throw new GameError(pickMakerWords(asked()).questions.invalid);

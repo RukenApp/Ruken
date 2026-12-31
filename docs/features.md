@@ -317,6 +317,7 @@ The [CLI and MCP tests](../tests/api/v1-cli.pg.ts) cover the same submission and
 - Clips and pictures go up, are measured, and are counted: `tests/journeys/studio-clips.pw.ts` › `clips of 15 to 60 seconds and three pictures go up, a long clip is refused, and the fifth is the most`
 - Stop, a lost connection and Remove: `tests/journeys/studio/uploads.pw.ts` › `a clip is stopped on its way, sent again after a lost connection, and removed`
 - The maker deal, the check, and Send for a check: `tests/journeys/studio-send.pw.ts` › `a maker agrees to the deal, tries the game, reads the machine's report, and sends it for a check`
+- Before the first send, Ruken asks once whether they made the game or may use everything in it, on the website and in the command line: the first of these, `tests/features/studios/owners-ok.pg.ts` and `tests/api/v1-cli.pg.ts`
 - A website that the machine found: `tests/journeys/studio/changes.pw.ts` › `a maker lists a website the machine found in their files, then sends the game`
 - A draft is thrown away: `tests/journeys/studio-send.pw.ts` › `a maker throws a draft away after its question`
 

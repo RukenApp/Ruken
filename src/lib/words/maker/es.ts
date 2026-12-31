@@ -95,30 +95,6 @@ export const words = {
     failed: "No funcionó. Inténtalo de nuevo.",
     confirm: (name: string) => `¿Dejar ${name} publicado y cerrar estas denuncias?`,
   },
-  deal: [
-    {
-      number: 1,
-      title: "El juego sigue siendo tuyo.",
-      body: "Lo conservas y puedes quitarlo de Ruken cuando quieras.",
-    },
-    { number: 2, title: "Revisamos cada juego y cada cambio", body: "antes de que los jugadores lo vean." },
-    {
-      number: 3,
-      title: "Te quedas con el 70% de cada venta de un extra.",
-      body: "Antes se descuentan las comisiones de la tarjeta y los impuestos.",
-    },
-    {
-      number: 4,
-      title: "Cobras cuando los miembros juegan.",
-      body: "La mitad de cada membresía va a un fondo, que se reparte según cuánto tiempo juegan los miembros a cada juego.",
-    },
-    {
-      number: 5,
-      title: "Los jugadores no reciben reembolsos por los extras,",
-      body: "así que deben funcionar como dices.",
-    },
-    { number: 6, title: "Podemos retirar un juego", body: "si incumple las reglas. Siempre te decimos por qué." },
-  ],
   studio: {
     title: "Estudio",
     maker: "Estudio de autor",
@@ -221,8 +197,13 @@ export const words = {
     after: "En cuanto lo hayamos revisado.",
     wish: "Hasta entonces, los jugadores pueden agregarlo a su lista de deseos.",
     deal: "El acuerdo de autor",
-    once: "Casi listo · solo en el primer juego",
+    once: "Casi listo",
     agree: "Acepto",
+    theirs: {
+      ask: "¿Hiciste esto tú, o tienes permiso para usar todo lo que contiene?",
+      yes: "Sí, lo hice yo o tengo permiso.",
+      needed: "Antes de enviarlo, di que hiciste este juego o que tienes permiso para usar todo lo que contiene.",
+    },
     read: "Leer el acuerdo completo",
     points: [
       "El juego sigue siendo tuyo. Lo conservas y puedes quitarlo de Ruken cuando quieras.",

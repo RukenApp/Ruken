@@ -1,8 +1,11 @@
+import { words as makerWords } from "../../src/lib/words/maker/en.ts";
 import { expect, test } from "@playwright/test";
 import { openApp } from "../support/phone.ts";
 import { playing } from "../support/playing.ts";
 import { completeGame, studio } from "../support/studio.ts";
 import { waitForState } from "../support/wait.ts";
+
+const words = makerWords.studio;
 
 test("a maker agrees to the deal, tries the game, reads the machine's report, and sends it for a check", async ({
   page,
@@ -26,6 +29,7 @@ test("a maker agrees to the deal, tries the game, reads the machine's report, an
     await waitForState(page.locator("#autocheck"), "clean");
     await expect(page.getByText("Talks only to websites you listed")).toBeVisible();
     await link("Check it, then send").click();
+    await page.getByRole("checkbox", { name: words.theirs.yes }).check();
     await button("Send for a check").click();
     await waitForState(page.locator("#live"), "waiting");
     await expect(page.locator("#live")).toContainText("Fridays at noon New York time");

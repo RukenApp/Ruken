@@ -4,7 +4,7 @@ export const agreement = {
   /** @param {string} version */
   heading: (version) => `Ruken maker agreement, version ${version}`,
   /** @param {number} number @param {string} title @param {string} body */
-  point: (number, title, body) => `${String(number)}. ${title} ${body}`,
+  point: (number, title, body) => `${String(number)}. ${title} ${body}`.trimEnd(),
   typeYes: "Type yes to agree, or anything else to stop:",
   notAgreed: "You did not agree, so nothing was saved.",
   /** @param {string | undefined} game */

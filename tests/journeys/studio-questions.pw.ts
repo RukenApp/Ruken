@@ -2,7 +2,10 @@ import { expect, test } from "@playwright/test";
 import { openApp, pageRoot } from "../support/phone.ts";
 import { studio } from "../support/studio.ts";
 import { waitForState } from "../support/wait.ts";
+import { words as makerWords } from "../../src/lib/words/maker/en.ts";
 import { MAKER_AGREEMENT_VERSION } from "../../src/features/games/agreement.ts";
+
+const words = makerWords.studio;
 
 test("a maker answers the nine questions with each rule refused in its own words and Finish later keeps every answer", async ({
   page,
@@ -130,6 +133,14 @@ test("a maker answers the nine questions with each rule refused in its own words
     await button("Save").click();
     await waitForState(page.locator("#check"), "ready");
     expect((await db.game.findUniqueOrThrow({ where: { slug } })).oneLine).toBe("Catch the frogs.");
+    // Ruken asks once whose game it is, and says so when that is skipped.
+    await expect(page.getByText(words.theirs.ask)).toBeVisible();
+    await button("Send for a check").click();
+    await expect(page.getByText(words.theirs.needed)).toBeVisible();
+    expect((await db.game.findUniqueOrThrow({ where: { slug } })).mineAt).toBeNull();
+    await page.getByRole("checkbox", { name: words.theirs.yes }).check();
+    await button("Send for a check").click();
+    await expect.poll(async () => (await db.game.findUniqueOrThrow({ where: { slug } })).mineAt).not.toBeNull();
   } finally {
     await finish();
   }

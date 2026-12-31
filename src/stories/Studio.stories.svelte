@@ -593,6 +593,18 @@
     report="clean"
   />
 </Story>
+<Story asChild name="check that asks whose game it is">
+  <CheckList
+    game={{ ...game, state: "draft", everLive: false, asksMine: true }}
+    {answers}
+    agreed
+    acceptance="12% of games get in."
+    report="clean"
+  />
+</Story>
+<Story asChild name="s-okchange that asks whose game it is">
+  <OkChange {...everything} game={{ ...everything.game, state: "draft", asksMine: true }} />
+</Story>
 <Story asChild name="autocheck">
   <MachineReport {game} report={{ fileCount: 25, totalBytes: 34000000, unlistedHosts: ["api.mossrunner.dev"] }} />
 </Story>

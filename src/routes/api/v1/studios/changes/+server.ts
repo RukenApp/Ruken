@@ -104,11 +104,11 @@ export const GET = api(async event => {
 export const POST = api(async event => {
   const { userId, studio, hand } = await hands(event);
   if (!hand || hand.edits) return problem(403, w.wrong.owner);
-  const { do: what, game: slug, seen, words, achievement, language } = await pressBy(event, userId),
+  const { do: what, game: slug, seen, mine, words, achievement, language } = await pressBy(event, userId),
     { games, game } = await gameOf(hand, studio, slug),
     at = seenIn(seen);
   if (what === "ok" && at !== undefined) {
-    await sendGame(event.locals.root, games, game, at, true);
+    await sendGame(event.locals.root, games, game, at, { asked: true, mine });
     return Response.json({ said: w.cli.ok(game.name) });
   }
   if (what !== "send-back") return problem(400, pickMakerWords("en").questions.invalid);

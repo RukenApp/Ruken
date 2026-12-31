@@ -1,6 +1,7 @@
 import { gameFilesOf } from "../../features/gamefiles/gamefiles.ts";
 import {
   askedOf,
+  asksMine,
   GameError,
   mustBeWhole,
   ownGameOr404,
@@ -9,21 +10,29 @@ import {
   type MakerGame,
 } from "../../features/games/games.ts";
 import { asked as theirs } from "../../lib/words/asked.ts";
+import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { pickChangesWords } from "../../lib/words/changes/index.ts";
 import { newGamesOpen } from "./new-games.server.ts";
+
+/** Stops a game nobody said is theirs. A press or a command that says so in the same go is kept. */
+export async function needsMine(games: Pick<ReturnType<typeof gamesBy>, "sayMine">, game: MakerGame, said: unknown) {
+  if (!asksMine(game)) return;
+  if (said !== true) throw new GameError(pickMakerWords(theirs()).studio.theirs.needed);
+  await games.sayMine(game.slug, game.makerUserId);
+}
 
 /**
  * Sends a game, or what changed in one that is live, for a check. From someone who can edit it goes to an Owner first. `seen` is when it last
  * changed as an Owner's page showed it, so nothing is sent that they didn't see: `send` asks again under the game's lock, and so does a copy
  * of its files, which starts from this very version. With `asked` it comes from
- * the page that shows what is new, the one place where an Owner sends someone else's work.
+ * the page that shows what is new, the one place where an Owner sends someone else's work. `mine` is true when they say the game is theirs.
  */
 export async function sendGame(
   root: App.Locals["root"],
   games: ReturnType<typeof gamesBy>,
   game: MakerGame,
   seen?: Date | null,
-  asked = false,
+  { asked = false, mine }: { asked?: boolean; mine?: unknown } = {},
 ) {
   const { slug, makerUserId: userId } = game,
     files = root?.files;
@@ -37,6 +46,7 @@ export async function sendGame(
     await games.mustLook(game);
     seen = game.changedAt;
   }
+  await needsMine(games, game, mine);
   if (!["draft", "sent_back", "taken_off", "live"].includes(game.state)) return games.sendForReview(slug, userId);
   // One that is off goes back with the files players had, as its own button does.
   if (game.state === "taken_off")

@@ -11,3 +11,7 @@ export const hasAgreed = (store: Pick<AgreementStore, "agreed">, userId: string)
   store.agreed(userId, MAKER_AGREEMENT_VERSION);
 export const recordAgreement = (store: AgreementStore, clock: Clock, userId: string) =>
   store.record(userId, MAKER_AGREEMENT_VERSION, new Date(clock.epochMs()));
+
+/** Whether a maker still has to say a game is theirs: before it first goes to a person, and never for one that is up. */
+export const asksMine = (game: { state: string; mineAt: Date | null }) =>
+  !game.mineAt && ["draft", "sent_back"].includes(game.state);

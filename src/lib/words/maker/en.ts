@@ -93,18 +93,6 @@ export const words = {
     failed: "That didn't work. Try again.",
     confirm: (name: string) => "Leave " + name + " up and close these reports?",
   },
-  deal: [
-    { number: 1, title: "It's still your game.", body: "You keep it, and you can take it off Ruken any time." },
-    { number: 2, title: "We check every game and every change", body: "before players see it." },
-    { number: 3, title: "You keep 70% of each sale of an extra.", body: "Card fees and tax come off first." },
-    {
-      number: 4,
-      title: "You get paid when members play.",
-      body: "Half of every membership goes into a pool, shared by how long members play each game.",
-    },
-    { number: 5, title: "Players can't get refunds on extras,", body: "so they must work as you say." },
-    { number: 6, title: "We can take a game off", body: "if it breaks the rules. We always tell you why." },
-  ],
   studio: {
     title: "Studio",
     maker: "Maker studio",
@@ -203,8 +191,13 @@ export const words = {
     after: "As soon as we've checked it.",
     wish: "Until then, players can add it to their wishlist.",
     deal: "The maker deal",
-    once: "Almost done · first game only",
+    once: "Almost done",
     agree: "I agree",
+    theirs: {
+      ask: "Did you make this, or have permission to use everything in it?",
+      yes: "Yes, I made it or have permission.",
+      needed: "Before you send it, say you made this game or have permission to use everything in it.",
+    },
     read: "Read the whole deal",
     points: [
       "It's still your game. You keep it, and you can take it off Ruken any time.",

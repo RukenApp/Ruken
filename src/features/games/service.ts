@@ -604,6 +604,12 @@ export function createGames(
     freeSlug: (slug: string) => freeSlug(slug, repository.taken),
     hasAgreed: (userId: string) => hasAgreed(repository, userId),
     recordAgreement: (userId: string) => recordAgreement(repository, clock, userId),
+    /** Keeps that a game's maker said it is theirs to send. It changes nothing in the game, so a page that is open still shows the newest. */
+    sayMine: (slug: string, userId: string) =>
+      own(slug, userId, async (store, game) => {
+        forOwner(game);
+        if (!game.mineAt) await store.save(game.id, { mineAt: now(clock) });
+      }),
     async createGame(userId: string, name: string, requested?: string) {
       name = text(name).trim();
       const slug = await address(repository, name, requested);

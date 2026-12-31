@@ -7,7 +7,11 @@ export const GET = api(async event => {
   return Response.json({
     version: MAKER_AGREEMENT_VERSION,
     updated: null,
-    points: pickMakerWords("en").deal,
+    // The very lines the Studio shows, each in two parts, so nobody agrees in a terminal to something else.
+    points: pickMakerWords("en").studio.points.map((point, i) => {
+      const [title] = /^.*?\.(?= |$)/.exec(point)!;
+      return { number: i + 1, title, body: point.slice(title.length).trim() };
+    }),
     agreed: await createGames().hasAgreed(userId),
   });
 });

@@ -94,26 +94,6 @@ export const words = {
     failed: "Não deu certo. Tente de novo.",
     confirm: (name: string) => `Deixar ${name} no ar e encerrar estas denúncias?`,
   },
-  deal: [
-    { number: 1, title: "O jogo continua sendo seu.", body: "Ele é seu, e você pode tirá-lo do Ruken quando quiser." },
-    { number: 2, title: "Analisamos cada jogo e cada mudança", body: "antes que os jogadores vejam." },
-    {
-      number: 3,
-      title: "Você fica com 70% de cada venda de um extra.",
-      body: "Antes, saem as taxas do cartão e os impostos.",
-    },
-    {
-      number: 4,
-      title: "Você recebe quando os membros jogam.",
-      body: "Metade de cada assinatura vai para um fundo, dividido pelo tempo que os membros passam em cada jogo.",
-    },
-    {
-      number: 5,
-      title: "Os jogadores não têm reembolso de extras,",
-      body: "então eles precisam funcionar como você diz.",
-    },
-    { number: 6, title: "Podemos tirar um jogo do ar", body: "se ele quebrar as regras. Sempre contamos o motivo." },
-  ],
   studio: {
     title: "Estúdio",
     maker: "Estúdio do autor",
@@ -216,8 +196,13 @@ export const words = {
     after: "Assim que terminarmos a análise.",
     wish: "Até lá, os jogadores podem colocar o jogo na lista de desejos.",
     deal: "O acordo do autor",
-    once: "Quase pronto · só no primeiro jogo",
+    once: "Quase pronto",
     agree: "Concordo",
+    theirs: {
+      ask: "Você fez isto, ou tem permissão para usar tudo o que há nele?",
+      yes: "Sim, eu fiz ou tenho permissão.",
+      needed: "Antes de enviar, diga que você fez este jogo ou que tem permissão para usar tudo o que há nele.",
+    },
     read: "Ler o acordo completo",
     points: [
       "O jogo continua sendo seu. Ele é seu, e você pode tirá-lo do Ruken quando quiser.",
