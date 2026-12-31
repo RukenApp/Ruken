@@ -9,8 +9,8 @@
   const { Story } = defineMeta({ title: "Pages/Contact" });
 </script>
 
-<Story asChild name="every way"><PublicStage path="/contact"><Contact signedIn={false} /></PublicStage></Story>
-<Story asChild name="every way, signed in"><PublicStage path="/contact"><Contact signedIn /></PublicStage></Story>
+<Story asChild name="every way"><PublicStage path="/contact"><Contact chat={false} /></PublicStage></Story>
+<Story asChild name="every way, signed in"><PublicStage path="/contact"><Contact chat /></PublicStage></Story>
 <Story asChild name="a private picture">
   <PublicStage path="/contact"><Write kind="private-picture" /></PublicStage>
 </Story>

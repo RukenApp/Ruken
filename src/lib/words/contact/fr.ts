@@ -53,8 +53,8 @@ export const words = {
       title: "Poser une question sur tes données",
       lines: [
         "Demande ce que nous gardons sur toi, une copie, une correction ou une suppression. Dis-nous laquelle.",
-        "Si tu as un compte, connecte-toi et appuie plutôt sur Demander à Ruken. C'est comme ça que nous savons que c'est toi.",
-        "Si tu ne peux pas te connecter, dis-le-nous ici. Nous n'envoyons, ne changeons et ne supprimons rien avant de savoir que le compte est à toi.",
+        "Si tu as un compte, écris son e-mail ci-dessous. Nous y envoyons un code et tu nous le renvoies. C'est comme ça que nous savons que c'est toi.",
+        "Nous n'envoyons, ne changeons et ne supprimons rien avant de savoir que le compte est à toi.",
       ],
       read: "Lire ce que nous gardons",
     },

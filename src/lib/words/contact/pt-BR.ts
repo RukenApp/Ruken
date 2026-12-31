@@ -49,8 +49,8 @@ export const words = {
       title: "Pergunte sobre seus dados",
       lines: [
         "Pergunte o que guardamos sobre você, receba uma cópia, ou peça para corrigir ou apagar. Diga qual dessas coisas você quer.",
-        "Se você tem uma conta, entre nela e toque em Pergunte ao Ruken. Assim sabemos que é você.",
-        "Se você não consegue entrar, conte aqui. Não enviamos, mudamos nem apagamos nada até saber que a conta é sua.",
+        "Se você tem uma conta, escreva o e-mail dela abaixo. Mandamos um código para lá e você manda de volta. Assim sabemos que é você.",
+        "Não enviamos, mudamos nem apagamos nada até saber que a conta é sua.",
       ],
       read: "Leia o que guardamos",
     },

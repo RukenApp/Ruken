@@ -956,9 +956,11 @@ export const words = {
         "Put it back 10 to 14 business days after this came, unless they show us they went to court. Answer here once you did.",
       ],
       privacy: [
-        "Anyone can type anyone's email here, so it doesn't show who they are. Ask them to sign in and write to us from their inbox. Do it from there.",
+        "Anyone can type anyone's email here, so it doesn't show who they are. Check that it's the email on the account.",
+        "Then pick Ask them something. Put six numbers you make up in it, and ask them to send those back. Only someone who reads that email can.",
+        "Do what they asked once a message comes with the same six numbers.",
         "They may ask to see, fix, delete or take away what we keep. The law gives us 30 days.",
-        "They can't sign in? Send, change and delete nothing yet. Tell the Owner.",
+        "A different email, or none on the account? Send, change and delete nothing. Tell the Owner.",
         "Send nothing about anyone else.",
       ],
       police: [

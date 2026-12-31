@@ -49,8 +49,8 @@ export const words = {
       title: "Ask about your details",
       lines: [
         "Ask what we keep about you, get a copy, have it fixed or have it deleted. Tell us which.",
-        "If you have an account, sign in and press Ask Ruken instead. That's how we know it's you.",
-        "If you can't sign in, tell us here. We don't send, change or delete anything until we know the account is yours.",
+        "If you have an account, write its email below. We send a code there, and you send it back, so we know it's you.",
+        "We don't send, change or delete anything until we know the account is yours.",
       ],
       read: "Read what we keep",
     },

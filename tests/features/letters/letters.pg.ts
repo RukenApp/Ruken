@@ -289,3 +289,13 @@ it("deletes an answered one after a year, or three for what a court can ask abou
     "othernull",
   ]);
 });
+
+it("offers the inbox only to someone signed in, and only where questions to Ruken are open", async () => {
+  const { load } = await import("../../../src/routes/(public)/contact/+page.server.ts");
+  const offers = (viewer: object | null, production: boolean) =>
+    load({ locals: { viewer, root: { ...root, auth: { ...root.auth, production } } } } as never);
+  expect(offers({ userId: "job-lead" }, false)).toEqual({ chat: true });
+  expect(offers(null, false)).toEqual({ chat: false });
+  // It isn't open on ruken.io yet (HELP_CHAT_SINCE).
+  expect(offers({ userId: "job-lead" }, true)).toEqual({ chat: false });
+});

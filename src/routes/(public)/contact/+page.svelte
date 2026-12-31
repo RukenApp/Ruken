@@ -10,4 +10,4 @@
 </script>
 
 <PageHead title={w.title} description={w.description} path="/contact" />
-<Contact signedIn={data.signedIn} />
+<Contact chat={data.chat} />

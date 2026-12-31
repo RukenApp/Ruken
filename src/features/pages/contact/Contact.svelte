@@ -10,7 +10,7 @@
   import LinkButton from "../LinkButton.svelte";
   import PageTop from "../PageTop.svelte";
 
-  let { signedIn }: { signedIn: boolean } = $props();
+  let { chat }: { /** They can ask from their own inbox. */ chat: boolean } = $props();
   const w = pickContactWords(getWords().locale);
   const icons: Record<Kind, IconName> = {
     "private-picture": "photo",
@@ -35,7 +35,7 @@
       </li>
     {/each}
   </ul>
-  {#if signedIn}
+  {#if chat}
     <section>
       <h2>{w.member.title}</h2>
       <p>{w.member.line}</p>
