@@ -225,6 +225,7 @@
     min-height: var(--target);
     padding: 0;
     border: 0;
+    background: none;
   }
   section :global(.rk-tab) {
     padding: 0;

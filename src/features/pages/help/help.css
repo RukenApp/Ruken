@@ -33,19 +33,9 @@
   text-decoration: none;
   cursor: pointer;
 }
-.help .rows {
-  background: var(--felt-raised);
-  border-radius: var(--radius-small);
-  padding-inline: var(--space-3);
-}
 .help .rows a {
+  padding-inline: var(--space-1) var(--space-3);
   color: var(--chalk);
-}
-.help .row {
-  border: 0;
-}
-.help .rows a + a {
-  border-top: var(--thin-line) solid var(--wash);
 }
 .help .action {
   justify-content: center;

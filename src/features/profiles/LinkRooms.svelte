@@ -151,9 +151,6 @@
     margin: 0;
     padding: 0 var(--space-2);
   }
-  section :global(.row) {
-    border: none;
-  }
   .controls {
     display: flex;
     align-items: center;

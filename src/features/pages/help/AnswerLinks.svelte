@@ -18,7 +18,7 @@
 <div class="rows">
   {#each ids as id (id)}
     {@const answer = w.answers[id]}
-    <a href={resolve(answerLink(id, from) as PathnameWithSearchOrHash)}>
+    <a class="rk-row" href={resolve(answerLink(id, from) as PathnameWithSearchOrHash)}>
       <Row title={answer.title} line={preview ? answer.lines[0] : undefined} /><Icon name="next" size="small" />
     </a>
   {/each}

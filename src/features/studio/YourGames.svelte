@@ -246,10 +246,7 @@
   }
   [data-working],
   [data-asks] {
-    gap: 0;
-  }
-  :is([data-working], [data-asks]) > :global(:first-child) {
-    border-top: 0;
+    gap: var(--space-2);
   }
   :is([data-working], [data-asks]) > :global(.row) {
     display: grid;

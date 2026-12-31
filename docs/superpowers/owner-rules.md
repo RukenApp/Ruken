@@ -58,6 +58,7 @@ Every instruction the owner gives, one dated line each, written in the turn it i
 - 2026-12-05 07:16 UTC: the feed shows when a game can be playtested.
 - 2026-12-05 07:16 UTC: a game page that the maker has not changed uses Ruken's default palette.
 - 2026-12-05 07:16 UTC: no glass look, including buttons on a solid background. Card 07:19 UTC: "Only on solid backgrounds": controls floating over a playing clip or game keep the glass.
+- 2026-12-31 19:55 UTC: "Use a solid button on solid backgrounds." A row someone presses is a solid button, in every list (`.rk-row` in tokens.css; the catalogue test checks it).
 - 2026-12-05 07:16 UTC: palettes are made only from combinations in A Dictionary of Color Combinations Vol. 1 (Sanzo Wada).
 - 2026-12-05 07:16 UTC: draw the full views of Write a review, All reviews, All talks and All achievements; Fable reviews the changes.
 - 2026-12-05 (card, before 07:02 UTC): cloud sessions open pull requests through the REST API (`gh api -X POST …/pulls`), with the hooks applying the same body, draft and open-limit checks as `gh pr create`.
