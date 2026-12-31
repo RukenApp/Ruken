@@ -210,10 +210,11 @@ export const words = {
     instead: "Se connecter plutôt",
     save: "Enregistrer et me connecter",
     next: "Suivant",
-    terms: "En t'inscrivant, tu acceptes nos pages",
+    terms: (button: string) => `En appuyant sur « ${button} », tu acceptes les `,
     termsLink: "Conditions",
-    and: "et",
+    and: " et tu dis avoir lu la page ",
     privacy: "Confidentialité",
+    agreed: "",
     hint: (age: number) =>
       `On t'enverra un code par SMS pour vérifier que c'est ton téléphone. Il faut avoir ${age} ans ou plus.`,
     sent: (phone: string) => `On a envoyé 6 chiffres au ${phone}.`,

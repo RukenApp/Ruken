@@ -2,6 +2,8 @@
 import { expect, test, type Page } from "@playwright/test";
 import { AS_LIVE_COOKIE } from "../../src/lib/hidden.ts";
 import { words } from "../../src/lib/words/en.ts";
+import { TERMS_VERSION } from "../../src/features/accounts/terms.ts";
+import { words as agreeWords } from "../../src/lib/words/agree/en.ts";
 import { words as emailWords } from "../../src/lib/words/email/en.ts";
 import { accountFixture, somewhereElse } from "../support/accounts.ts";
 import { layoutProblems } from "../support/layout.ts";
@@ -38,6 +40,11 @@ test("on ruken.io someone joins and signs in with an email, and nothing asks for
     await pick(page, words.field.day, "14");
     await pick(page, words.field.year, "1990");
     await pick(page, new RegExp("^" + emailWords.live), "United States");
+    // The line above the button names it, and both pages open from it.
+    const agrees = page.getByText("By pressing " + by.text);
+    await expect(agrees).toHaveText(`By pressing ${by.text}, you agree to the Terms, and you've read Privacy.`);
+    await expect(agrees.getByRole("link")).toHaveText([w.termsLink, w.privacy]);
+    expect((await agrees.boundingBox())!.y).toBeLessThan((await button(by.text).boundingBox())!.y);
     await button(by.text).click();
     await state("code", "waiting");
     await field(page, emailWords.code.label).fill(await readCode(email));
@@ -49,7 +56,11 @@ test("on ruken.io someone joins and signs in with an email, and nothing asks for
     await pick(page, /^State/, "Texas");
     await button(w.done).click();
     await expect(page).toHaveURL("/search?q=orbit");
-    expect(await db.user.findUniqueOrThrow({ where: { email } })).toMatchObject({ phoneNumber: null });
+    expect(await db.user.findUniqueOrThrow({ where: { email } })).toMatchObject({
+      phoneNumber: null,
+      termsVersion: TERMS_VERSION,
+      termsAgreedAt: expect.any(Date),
+    });
 
     await page.context().clearCookies({ name: "rk_session" });
     await openApp(page, "/sign-in?next=%2Ffeed");
@@ -93,6 +104,9 @@ test("on ruken.io someone who joined with a phone gets in with it, adds an email
     await field(page, words.field.email).fill(email);
     await field(page, w.password).fill(password);
     await button(w.signIn).click();
+    // They joined before the Terms were finished, so Ruken opens on the question.
+    await expect(page).toHaveURL(/\/agree$/);
+    await page.getByRole("button", { name: agreeWords.yes }).click();
     await expect(page).toHaveURL(/\/feed$/);
   } finally {
     await finish();
@@ -104,7 +118,15 @@ test("on ruken.io a hidden page leads to the nearest one that is there, and ever
 }, info) => {
   const { db, id, finish } = await settingsFixture(page, info, "842");
   try {
-    // Ruken opens on the ask for an email for someone who has only a phone number, and goes on without one.
+    // Someone who joined before the Terms were finished is asked to agree, once.
+    await openApp(page, "/feed");
+    await expect(page).toHaveURL(/\/agree$/);
+    expect(await layoutProblems(page)).toEqual([]);
+    await page.getByRole("button", { name: agreeWords.yes }).click();
+    // Then Ruken opens on the ask for an email for someone who has only a phone number, and goes on without one.
+    await expect(page).toHaveURL(/\/settings\/email$/);
+    expect(await db.user.findUniqueOrThrow({ where: { id } })).toMatchObject({ termsVersion: TERMS_VERSION });
+    await openApp(page, "/agree");
     await openApp(page, "/feed");
     await expect(page).toHaveURL(/\/settings\/email$/);
     await openApp(page, "/me");

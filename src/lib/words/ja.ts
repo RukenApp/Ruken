@@ -207,10 +207,11 @@ export const words = {
     save: "保存してログイン",
     next: "次へ",
     // Read on as "登録すると、次の内容に同意したことになります：利用規約とプライバシーポリシー".
-    terms: "登録すると、次の内容に同意したことになります：",
+    terms: (button: string) => `「${button}」を押すと、`,
     termsLink: "利用規約",
-    and: "と",
+    and: "に同意し、",
     privacy: "プライバシーポリシー",
+    agreed: "を読んだことになります",
     hint: (age: number) => `ご本人の電話か確認するため、コードをSMSで送ります。${age}歳以上の方が利用できます。`,
     sent: (phone: string) => `${phone}に6桁の数字を送りました。`,
     taken: "この番号のアカウントはすでにあります。",

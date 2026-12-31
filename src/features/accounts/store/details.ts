@@ -18,6 +18,8 @@ export async function detailsOf(db: AccountDatabase, id: string) {
       ...waysIn,
       paperEmail: true,
       waitingSince: true,
+      termsVersion: true,
+      termsAgreedAt: true,
       adultOn: true,
       countryCode: true,
       regionCode: true,

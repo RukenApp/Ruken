@@ -73,6 +73,7 @@ const show = new Set([
   "/sign-up",
   "/forgot-password",
   "/sign-out",
+  "/agree",
 ]);
 
 export function consentRoute(routeId: string): "show" | "defer" | "machine" | undefined {

@@ -10,6 +10,7 @@ import { RESERVED_HANDLES, suggestHandles, validHandle } from "../handle.ts";
 import type { Viewer } from "../ports.ts";
 import { sessionDetails } from "../session-label.ts";
 import { saidReason } from "../standing.ts";
+import { agreedAt, TERMS_VERSION } from "../terms.ts";
 import { dropHelperKeys } from "./helpers.ts";
 import { removeNewAccount } from "./joining.ts";
 import { birthdayOf, isTaken } from "./people.ts";
@@ -154,6 +155,7 @@ export function repository(db: AccountDatabase, clock: Clock) {
               emailVerified: true,
               language: true,
               waitingSince: true,
+              termsVersion: true,
               makerPage: { select: { handle: true } },
               staffAssignments: { take: 1, select: { id: true } },
               studios: teamRows(now),
@@ -191,6 +193,7 @@ export function repository(db: AccountDatabase, clock: Clock) {
         language: user.language,
         waiting: !!user.waitingSince,
         hasEmail: user.emailVerified,
+        agreed: user.termsVersion === TERMS_VERSION,
         name: user.name,
         handle: user.makerPage?.handle ?? null,
         ageBand: ageBand(user.adultOn, clock),
@@ -236,6 +239,13 @@ export function repository(db: AccountDatabase, clock: Clock) {
     },
 
     /** Keeps the language someone picked, also while they are suspended or leaving. `first` only where they never picked one. */
+    async agreeToTerms(id: string) {
+      await db.user.updateMany({
+        where: { id, status: "active", OR: [{ termsVersion: null }, { termsVersion: { not: TERMS_VERSION } }] },
+        data: agreedAt(new Date(clock.epochMs())),
+      });
+    },
+
     async saveLanguage(id: string, language: string, first = false) {
       return (
         (

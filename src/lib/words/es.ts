@@ -211,10 +211,11 @@ export const words = {
     instead: "Iniciar sesión",
     save: "Guardar e iniciar sesión",
     next: "Siguiente",
-    terms: "Al unirte aceptas los",
+    terms: (button: string) => `Al pulsar «${button}», aceptas los `,
     termsLink: "Términos",
-    and: "y la",
+    and: " y dices que has leído la ",
     privacy: "Política de privacidad",
+    agreed: "",
     hint: (age: number) =>
       `Te enviaremos un código por SMS para comprobar que es tu teléfono. Debes tener ${age} años o más.`,
     sent: (phone: string) => `Enviamos un código de 6 números a ${phone}.`,

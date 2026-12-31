@@ -10,6 +10,7 @@ What is hidden there, and how it comes back: [A smaller Ruken](smaller-ruken.md)
 - `tests/journeys/as-live.pw.ts` › `on ruken.io someone joins and signs in with an email, and nothing asks for a phone number`
 - `tests/journeys/as-live.pw.ts` › `on ruken.io someone who joined with a phone gets in with it, adds an email and signs in with that`
 - `tests/journeys/as-live.pw.ts` › `on ruken.io a hidden page leads to the nearest one that is there, and every page left fits`
+- Someone here before the Terms were finished is asked once to agree, then goes on: the last two of these, and `tests/features/shell/hidden.pg.ts`
 - `tests/features/shell/hidden-addresses.test.ts` checks every hidden address against the routes there are
 
 ## The frame (slice 1)

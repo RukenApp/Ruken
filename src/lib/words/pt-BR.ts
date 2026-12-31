@@ -214,10 +214,11 @@ export const words = {
     instead: "Entrar nessa conta",
     save: "Salvar e entrar",
     next: "Avançar",
-    terms: "Ao criar a conta, você concorda com os",
+    terms: (button: string) => `Ao tocar em "${button}", você concorda com os `,
     termsLink: "Termos",
-    and: "e com a",
+    and: " e diz que leu a página ",
     privacy: "Privacidade",
+    agreed: "",
     hint: (age: number) =>
       `Vamos mandar um código por SMS para conferir se o celular é seu. Você precisa ter ${age} anos ou mais.`,
     sent: (phone: string) => `Enviamos 6 números para ${phone}.`,

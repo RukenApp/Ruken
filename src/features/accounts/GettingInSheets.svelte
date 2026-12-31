@@ -730,6 +730,7 @@
           class:paired={sheet === "parent" || reason === "locked"}
           inert={busy}
         >
+          {#if sheet === "signup" && reason !== "taken"}<p><TermsLine button={primary} /></p>{/if}
           {#if checking && codeState === "tooOld"}
             <Button wide onclick={() => submit(true)} state={wait ? "disabled" : "rest"}>{words.code.resend}</Button>
           {:else}
@@ -762,7 +763,6 @@
               <a class="about" href={resolve("/(public)/about")}>{words.settings.about}</a>
             {/if}
           {:else if sheet === "signup"}
-            <p><TermsLine /></p>
             {#if reason !== "taken"}<Button variant="link" onclick={() => turn("signin")}>{w.swap}</Button>{/if}
           {:else if sheet === "forgot"}<Button variant="link" onclick={() => turn("signin")}>{w.back}</Button>
           {:else if sheet === "parent"}<Button variant="quiet" onclick={() => ondone?.(waits)}>{w.skip}</Button>
@@ -1014,12 +1014,11 @@
       row-gap: var(--space-1);
     }
     .paired > :global(:first-child),
-    .joining > :global(:first-child) {
+    .joining > :global(button:first-child) {
       grid-column: 1;
     }
     .joining p {
       grid-column: 1 / -1;
-      grid-row: 2;
       font-size: var(--text-xs);
     }
     .buttons :global(.link) {
