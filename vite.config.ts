@@ -52,7 +52,7 @@ export default defineConfig({
   // all of it: the feed brought the search page along.
   build: { rolldownOptions: { treeshake: { moduleSideEffects: [{ test: /\.browser\.ts$/, sideEffects: false }] } } },
   // Every page brings the frame. These parts of it, and what they stand on, travel in one file, not in a dozen: each file adds
-  // its own names and, for a card that is fetched later, a list of all that card needs. It takes about 3 KB off each first load.
+  // its own names and, for a card that is fetched later, a list of all that card needs. It takes about 9 KB off each first load.
   environments: {
     client: {
       build: {
@@ -62,7 +62,7 @@ export default defineConfig({
               groups: [
                 {
                   name: "frame",
-                  test: /\/src\/(?:lib\/ui\/(?:ahead|Later|SignInAskCard|GamepadHelpCard)|features\/shell\/LanguagePicker)\./,
+                  test: /\/src\/(?:lib\/ui\/(?:ahead|Later|SignInAskCard|GamepadHelpCard|Button|IconButton|LanguageButton|MessagePage|MenuBar|TopRow|Wordmark|ProgressBar|Switch|hides)|features\/shell\/(?:LanguagePicker|connection|consent|own-link))\./,
                 },
               ],
             },
