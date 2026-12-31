@@ -5,7 +5,7 @@
 import type { AnalyticsEvent } from "./analytics.ts";
 import { forgetAnalytics } from "./analytics-storage.ts";
 import type { Choices } from "./consent.ts";
-import { environmentOf, sentryOptions, type ErrorReports } from "./errors.ts";
+import { environmentOf, type ErrorReports } from "./errors.ts";
 
 /** What the server tells the page about the two services: the public addresses, never a secret. */
 export interface Telemetry {
@@ -61,11 +61,13 @@ export function startTelemetry(
       );
     }
   } else if (telemetry.errors.dsn && !errorsStarted) {
-    const start = Promise.all([loadErrors(), closing]).then(([sentry]) => {
-      if (errorsStarted !== start) return;
-      sentry.init(sentryOptions(telemetry.errors));
-      active = sentry;
-    });
+    const start = Promise.all([loadErrors(), import("./error-options.ts"), closing]).then(
+      ([sentry, { sentryOptions }]) => {
+        if (errorsStarted !== start) return;
+        sentry.init(sentryOptions(telemetry.errors));
+        active = sentry;
+      },
+    );
     errorsStarted = start;
     start.catch(() => {
       if (errorsStarted === start) errorsStarted = null;

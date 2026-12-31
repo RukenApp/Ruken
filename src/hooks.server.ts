@@ -1,7 +1,7 @@
 // After Kit resolves the route, the composition root builds the request's Root from the Worker's bindings, and the
 // request gets its own database connection, closed after its answer has gone (src/lib/server/db.ts). Sentry watches
 // requests that reach this hook (spec slice 1, criterion 10: the server's own errors, nothing from the device),
-// when the Worker has Sentry's address; each report names its environment and the commit (src/features/shell/errors.ts).
+// when the Worker has Sentry's address; each report names its environment and the commit (src/features/shell/error-options.ts).
 import { handleErrorWithSentry, initCloudflareSentryHandle, sentryHandle } from "@sentry/sveltekit";
 import type { Handle, HandleServerError } from "@sveltejs/kit/hooks";
 import { sequence } from "@sveltejs/kit/hooks";
@@ -14,7 +14,8 @@ import { actingAt, asStudio, historyOpen } from "./features/studios/studios.ts";
 import { playsAll } from "./features/membership/membership.ts";
 import { machineRoute } from "./features/shell/machine-routes.ts";
 import { CONSENT_COOKIE, readConsent } from "./features/shell/consent.ts";
-import { environmentOf, cacheHandles, sentryOptions } from "./features/shell/errors.ts";
+import { sentryOptions } from "./features/shell/error-options.ts";
+import { environmentOf, cacheHandles } from "./features/shell/errors.ts";
 import { hiddenAt, offLine } from "./features/shell/hidden-addresses.ts";
 import { httpsAddress, isPublicHost, publicAddress, unlisted } from "./features/shell/host.ts";
 import { copyLanguage, LANGUAGE_COOKIE, languageHere, languageOfRequest } from "./features/shell/languages.ts";

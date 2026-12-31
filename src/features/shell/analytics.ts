@@ -3,7 +3,7 @@
 // feature that makes them exists yet. PostHog comes in by a dynamic import, so it is never in the first load.
 import type { CaptureResult, PostHogConfig } from "posthog-js";
 import { session } from "./analytics-storage.ts";
-import { isOwnLink } from "./errors.ts";
+import { isOwnLink } from "./own-link.ts";
 export { forgetAnalytics, isPostHogName } from "./analytics-storage.ts";
 
 /** The owner's six events, in the funnel's order (clip, Play, played). */

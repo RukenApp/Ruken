@@ -27,7 +27,7 @@
   import { readConsent, type Choices } from "./consent.ts";
   import { SERVICES } from "./services.ts";
   import { hideVisits } from "./analytics-storage.ts";
-  import { isOwnLink } from "./errors.ts";
+  import { isOwnLink } from "./own-link.ts";
   import { capture, startTelemetry, type ServiceState, type Telemetry } from "./telemetry.ts";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
   import { movePages } from "./page-moves.ts";
