@@ -9,7 +9,10 @@
 # Order: check the migrations (`prisma migrate status`, then the database's own list; stop on drift, a failed
 # migration or a pending one older than the last applied), apply them (`prisma migrate deploy`), deploy
 # (`wrangler deploy --env production`, which also builds the encoder's image with Docker), then call /health until it
-# says ok or the wait budget ends. Deploy the games Worker only if /health passes and the route is set.
+# says ok or the wait budget ends. Deploy the games Worker only if /health passes and the route is set. Then open every
+# public page once (scripts/smoke.ts).
+#
+# While the repository variable DEPLOYS_PAUSED is `true`, a merge deploys nothing. A run by hand still does.
 # It does nothing until there is a wrangler.jsonc on main.
 #
 # Rolling back is by hand and never automatic (a migration may already have run):
@@ -70,6 +73,7 @@ jobs:
           EVENT: ${{ github.event_name }}
           RUN_SHA: ${{ github.event.workflow_run.head_sha }}
           ROLLBACK: ${{ inputs.rollback }}
+          PAUSED: ${{ vars.DEPLOYS_PAUSED }}
         run: |
           set -euo pipefail
           if [ "$EVENT" = "workflow_dispatch" ] && [ -n "${ROLLBACK:-}" ]; then
@@ -86,6 +90,10 @@ jobs:
             echo "deploy=false" >> "$GITHUB_OUTPUT"
             exit 0
           }
+          # Set after a rollback, or the next merge would put the version back that was just taken away.
+          if [ "${PAUSED:-}" = "true" ] && [ "$EVENT" = "workflow_run" ]; then
+            skip "deploys are paused (the repository variable DEPLOYS_PAUSED). A run by hand still deploys."
+          fi
           tip=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
           if [ "$EVENT" = "workflow_run" ] && [ "$tip" = "${RUN_SHA:-}" ]; then
             echo "The tip of main, $tip, whose CI run just passed."
@@ -289,6 +297,12 @@ jobs:
           host=${host%%/*}
           [ -n "$host" ] && echo "::add-mask::$host"
           pnpm exec wrangler deploy --config cloudflare/games/wrangler.jsonc --route "$GAMES_ROUTE"
+
+      # /health asks only the app and its database. A page that broke is told here, before people tell us.
+      - name: Check the pages
+        env:
+          URL: ${{ steps.deploy.outputs.url }}
+        run: node scripts/smoke.ts https://ruken.io --also "$URL"
 
       - name: How to roll back
         if: failure() && steps.deploy.outputs.shipped == 'true'
