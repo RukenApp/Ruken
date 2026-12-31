@@ -206,7 +206,7 @@
       padding-block: var(--space-2);
     }
   }
-  @media (max-height: 31.25rem) and (orientation: landscape) {
+  @media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
     .report:not(.solid) :global(.rk-choices) {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }

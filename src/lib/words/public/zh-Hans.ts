@@ -48,6 +48,7 @@ export const words = {
     today: "今日精选",
     pick: "我们的选择",
     by: (maker: string) => `制作者：${maker}`,
+    playsWith: (what: string) => `操作方式：${what}`,
     play: "开始玩",
     terms: "登录后即可玩。正式上线前免费，之后每月US$9.99。",
     clip: (game: string) => `《${game}》的游戏片段`,

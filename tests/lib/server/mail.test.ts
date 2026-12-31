@@ -38,6 +38,23 @@ describe("createResendMailer", () => {
     });
   });
 
+  it("lets a mail app offer one-press unsubscribe on news, and on nothing else", async () => {
+    const fakeFetch = answer(200);
+    const mailer = createResendMailer({ apiKey: "k", from: "f", allowlist: undefined, fetch: fakeFetch });
+    await mailer.send({ ...message, stop: "https://ruken.io/stop-emails?who=1" });
+    await mailer.send(message);
+    const said = fakeFetch.mock.calls.map(
+      ([, init]) => (JSON.parse(init?.body as string) as { headers?: object }).headers,
+    );
+    expect(said).toEqual([
+      {
+        "List-Unsubscribe": "<https://ruken.io/stop-emails?who=1>",
+        "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+      },
+      undefined,
+    ]);
+  });
+
   it("posts to the address it is given instead of Resend's, for the journeys' stand-in", async () => {
     const fakeFetch = answer(200);
     const mailer = createResendMailer({

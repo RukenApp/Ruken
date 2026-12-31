@@ -452,7 +452,7 @@
   .short {
     display: none;
   }
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     .long {
       display: none;
     }
@@ -619,7 +619,7 @@
     background: var(--done);
     border-radius: var(--radius-box);
   }
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     .metrics,
     .metrics:not(:lang(en)) {
       grid-template-columns: repeat(2, minmax(0, 1fr));

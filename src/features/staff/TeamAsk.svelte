@@ -158,7 +158,7 @@
   .choices {
     min-width: 0;
   }
-  @media (max-height: 31.25rem) and (orientation: landscape) {
+  @media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
     .typed :global(textarea) {
       height: calc(var(--field-height) * 1.25);
       min-height: 0;

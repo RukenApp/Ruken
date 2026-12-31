@@ -133,7 +133,7 @@
     padding: var(--space-2);
   }
   /* Two tiles are narrow on a phone: the picture alone carries the press there. */
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     a {
       aspect-ratio: 1;
     }

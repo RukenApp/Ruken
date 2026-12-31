@@ -324,7 +324,7 @@
     padding: 0 var(--space-2);
     line-height: var(--line-tight);
   }
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     .out {
       grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
     }
@@ -344,7 +344,7 @@
       border-top: 0;
     }
   }
-  @media (orientation: landscape) and (max-height: 31.25rem) {
+  @media (min-width: 30rem) and (orientation: landscape) and (max-height: 31.25rem) {
     .rows {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));

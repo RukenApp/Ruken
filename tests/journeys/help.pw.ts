@@ -111,7 +111,7 @@ test("the guide for each game engine says how to export, and leads back to the g
 test("How the feed works opens at its old address and says what Ruken never does", async ({ page }) => {
   await openApp(page, "/help/how-the-feed-works");
   await expect(heading(page, w.answers["how-the-feed-works"].title)).toBeVisible();
-  for (const line of w.feed[2].lines) await expect(page.getByText(line)).toBeVisible();
+  for (const line of w.feed[1].lines) await expect(page.getByText(line)).toBeVisible();
   await link(page, w.topics.playing).click();
   await expect(heading(page, w.topics.playing)).toBeVisible();
   await link(page, w.home).click();

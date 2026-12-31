@@ -19,3 +19,6 @@ export const bannedPhoneKey = (secret: string) => keyFrom(secret, "ruken-banned-
 
 /** The key for the fingerprints of what the checker was sent, so nobody can try words until one fits. */
 export const lookKey = (secret: string) => keyFrom(secret, "ruken-look-fingerprint");
+
+/** The key that signs the address a mail app presses to stop our news emails. */
+export const stopEmailsKey = (secret: string) => keyFrom(secret, "ruken-stop-emails");

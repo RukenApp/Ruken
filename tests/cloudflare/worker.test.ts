@@ -69,6 +69,27 @@ describe("cloudflare/worker.ts", () => {
     expect(others.map(({ headers }) => headers.get("origin"))).toEqual(["https://evil.test", null, null]);
   });
 
+  it("lets a mail app's own unsubscribe press through, which is a form with no origin, and none from another site", async () => {
+    appFetch.mockClear();
+    const send = (headers: Record<string, string>) =>
+      worker.default.fetch(
+        new Request("https://ruken.io/stop-emails?list=maker&who=1&ok=2", {
+          method: "POST",
+          body: "List-Unsubscribe=One-Click",
+          headers: { "content-type": "application/x-www-form-urlencoded", ...headers },
+        }),
+        {},
+        {},
+      );
+    await send({ cookie: "session=1" });
+    await send({ origin: "https://evil.test" });
+    const said = appFetch.mock.calls.map(([{ headers }]) => [headers.get("origin"), headers.get("cookie")]);
+    expect(said).toEqual([
+      ["https://ruken.io", null],
+      ["https://evil.test", null],
+    ]);
+  });
+
   it("does the books and then the account purge at 09:17 UTC, and the purge still runs when the books fail", async () => {
     appFetch.mockClear();
     const run = () => worker.default.scheduled({ cron: "17 9 * * *" }, { JOBS_SECRET: "example" }, {});

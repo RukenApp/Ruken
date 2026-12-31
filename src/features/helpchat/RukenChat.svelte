@@ -450,7 +450,7 @@
       font-size: var(--title-sm);
     }
   }
-  @media (max-height: 31.25rem) and (orientation: landscape) {
+  @media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
     .body {
       padding-bottom: var(--space-3);
     }

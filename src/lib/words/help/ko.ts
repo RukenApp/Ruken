@@ -217,6 +217,29 @@ export const words = {
       lines: ["GitHub는 게임 파일을 보관해 주는 무료 웹사이트예요. Ruken은 거기에서 게임을 복사해요."],
       action: { href: "https://github.com/new", label: "GitHub에서 저장소 만들기" },
     },
+    "ruken-kit": {
+      title: "Ruken에서 내 게임을 멈추고 소리 끄기",
+      lines: [
+        "Ruken 키트는 작은 스크립트예요. 언제 멈추고 언제 소리를 끌지 게임에 알려 줘요.",
+        "아래 첫 번째 줄을 index.html에서 게임 스크립트보다 앞에 넣으세요.",
+        "나머지 줄은 게임에 넣고, 게임을 멈추는 코드와 소리를 끄는 코드를 채우세요.",
+        "스튜디오에서 내 게임을 여세요. ‘먼저 해 보기’에서 ‘플레이하기’를 누르세요. 일시정지하면 게임이 멈춰야 해요.",
+      ],
+      note: "키트를 불러오지 못해도 게임은 돌아가요.",
+      action: studio,
+    },
+    terminal: {
+      title: "터미널에서 게임 보내기",
+      lines: [
+        "nodejs.org에서 Node 22 이상을 설치하세요. 무료예요.",
+        "아래 첫 번째 줄을 실행하세요. 브라우저가 열리면 ‘네’를 한 번만 누르세요.",
+        "두 번째 줄을 내 게임 이름으로 바꿔 실행하세요. Ruken에서 쓰는 게임 주소를 알려 줘요.",
+        "세 번째 줄을 그 주소와 내 .zip 파일로 바꿔 실행하세요. .zip 맨 위에 index.html 파일이 있어야 해요.",
+        "터미널에서 할 수 있는 다른 일은 npx @ruken/cli help all로 볼 수 있어요.",
+      ],
+      note: "컴퓨터의 접근은 ruken.io/me/computers에서 언제든 없앨 수 있어요.",
+      action: studio,
+    },
     "record-screen": { title: "화면 녹화하기", lines: [record, ...clips] },
     // What each engine needs was read in its makers' own pages in December 2026.
     "web-game": {

@@ -102,7 +102,7 @@
     width: var(--icon-small);
     height: var(--icon-small);
   }
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     .top {
       gap: var(--space-1);
     }

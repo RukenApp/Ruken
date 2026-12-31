@@ -240,6 +240,7 @@ const ADDRESSES: Record<
     tick: "money",
     press: { answer: "Because." },
   },
+  "/staff/numbers": owner,
   "/staff/owner": owner,
   "/api/staff/owner/away": {
     ...owner,

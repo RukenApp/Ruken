@@ -145,7 +145,7 @@
     font: var(--weight-strong) var(--text-md) / 1 var(--font-text);
     cursor: pointer;
   }
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     .box {
       min-height: var(--field-height-phone);
       font-size: var(--text-md);

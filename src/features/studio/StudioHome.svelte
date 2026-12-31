@@ -242,7 +242,7 @@
       grid-template-columns: minmax(0, 1fr);
     }
   }
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     .doors {
       gap: var(--space-3);
     }
@@ -271,7 +271,7 @@
       inset: var(--space-5) var(--space-4) auto auto;
     }
   }
-  @media (max-height: 31.25rem) and (orientation: landscape) {
+  @media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
     .doors:not(.one) .art {
       aspect-ratio: 21 / 9;
     }

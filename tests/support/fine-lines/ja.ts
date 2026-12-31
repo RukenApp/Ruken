@@ -78,6 +78,7 @@ export const fine: Fine = {
   "moneypages:statement.file.name": {
     "left in English": "a file's name, in plain letters so that every computer can save it",
   },
+  "help:answers.terminal.lines.0": { "has English in it": "nodejs.org is an address" },
   "help:answers.mblack.lines.2": { "has English in it": "/game.js is an example of a file's name" },
   "help:answers.web-game.lines.0": { "has English in it": "npm run build is typed as it is" },
   "help:answers.web-game.lines.1": { "has English in it": "dist is the folder's name" },

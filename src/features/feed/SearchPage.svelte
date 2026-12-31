@@ -328,7 +328,7 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: var(--space-3);
   }
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     .people :global(.follow .icon) {
       display: none;
     }
@@ -336,7 +336,7 @@
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
-  @media (max-height: 31.25rem) and (orientation: landscape) {
+  @media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
     .body:not(:has(.groups)) {
       padding-top: var(--space-3);
     }

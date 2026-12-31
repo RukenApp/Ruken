@@ -71,6 +71,7 @@ export const fine: Fine = {
   "selling:kit.lines.onmute": typed("muted and true are words in the maker's code"),
   "money:statement.file.name": file,
   "moneypages:statement.file.name": file,
+  "help:answers.terminal.lines.0": typed("nodejs.org is an address"),
   "help:answers.mblack.lines.2": typed("/game.js is an example of a file's name"),
   "help:answers.web-game.lines.0": typed("npm run build"),
   "help:answers.web-game.lines.1": typed("dist is a folder's name"),

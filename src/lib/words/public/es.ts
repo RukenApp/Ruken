@@ -48,6 +48,7 @@ export const words = {
     today: "Elegido para hoy",
     pick: "Nuestra elección",
     by: (maker: string) => `de ${maker}`,
+    playsWith: (what: string) => `Se juega con: ${what}`,
     play: "Jugar",
     terms: "Inicia sesión para jugar. Gratis hasta el lanzamiento; después, US$9.99 al mes.",
     clip: (game: string) => `Un clip que muestra cómo se juega ${game}`,

@@ -69,6 +69,7 @@ export const fine: Fine = {
     "left in English": "It is a file's name, in Latin letters so that every computer can open it",
   },
   "company:press.facts.first.text": { "left in English": "Floor Fifty is the name of a game" },
+  "help:answers.terminal.lines.0": { "has English in it": "nodejs.org is an address" },
   "help:answers.mblack.lines.2": { "English in it": "/game.js is an example of a file's name" },
   "help:answers.web-game.lines.0": { "English in it": "npm run build is typed as it stands" },
   "help:answers.web-game.lines.1": { "English in it": "dist is a folder's name" },

@@ -154,8 +154,8 @@
   --menu-on: rgb(255 255 255 / 0.18);
   --help-lit: #bfe3ff;
   --hint-wash: rgb(0 0 0 / 0.22);
-  --switch-off: rgb(255 255 255 / 0.2);
-  --field-edge: rgb(255 255 255 / 0.22);
+  --switch-off: rgb(255 255 255 / 0.45);
+  --field-edge: rgb(255 255 255 / 0.45);
   --wrong: #ffaa9b;
   --keys-bg: #0b2421;
   --key: #17433d;
@@ -326,7 +326,7 @@
     --title-studio: 3.4rem;
   }
 }
-@media (max-width: 37.5rem) and (orientation: portrait) {
+@media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
   :root {
     --viewer-thumb: 72px;
     --viewer-radius: 0;
@@ -338,7 +338,7 @@
     --title-accepted: 2.4rem;
   }
 }
-@media (max-height: 31.25rem) and (orientation: landscape) {
+@media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
   :root {
     --search-title: 1.4rem;
     --title-room: 2rem;
@@ -348,14 +348,14 @@
     --room-width: 820px;
   }
 }
-@media (max-width: 37.5rem) and (orientation: portrait) {
+@media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
   :root {
     --site-row: calc(64px + var(--window-top));
     --site-edge: 16px;
     --site-gap: 44px;
   }
 }
-@media (max-height: 31.25rem) and (orientation: landscape) {
+@media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
   :root {
     --site-row: calc(56px + var(--window-top));
     --site-edge: 24px;
@@ -506,7 +506,7 @@ body::before {
   --field-bg: initial;
   --field-ink: initial;
   --field-quiet: initial;
-  --field-edge: rgb(255 255 255 / 0.22);
+  --field-edge: rgb(255 255 255 / 0.45);
   --field-divide: initial;
   --field-on: initial;
 }
@@ -628,7 +628,7 @@ textarea.rk-field:focus-visible {
     --feed-rail-bottom: 14px;
   }
 }
-@media (max-width: 37.5rem) and (orientation: portrait) {
+@media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
   :root {
     --feed-edge: 12px;
     --feed-top: 14px;
@@ -650,7 +650,7 @@ textarea.rk-field:focus-visible {
     --feed-gap: 6px;
   }
 }
-@media (max-height: 31.25rem) and (orientation: landscape) {
+@media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
   :root {
     --feed-menu: calc(4 * var(--target-small) + 5 * var(--space-1));
     --feed-edge: 12px;
@@ -666,7 +666,7 @@ textarea.rk-field:focus-visible {
     --feed-title: 1.9rem;
   }
 }
-@media (orientation: landscape) and (max-height: 22rem) {
+@media (min-width: 30rem) and (orientation: landscape) and (max-height: 22rem) {
   :root {
     --feed-top: 8px;
     --feed-edge: 10px;
@@ -791,7 +791,7 @@ button.button.plain[data-edge][data-dragging="yes"] {
     0 10px 24px rgb(0 0 0 / 0.3);
 }
 
-@media (max-width: 37.5rem) and (orientation: portrait) {
+@media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
   :root {
     --play-action: 60px;
     --play-control: 52px;
@@ -799,11 +799,33 @@ button.button.plain[data-edge][data-dragging="yes"] {
     --play-action-text: 1.2rem;
   }
 }
-@media (max-height: 31.25rem) and (orientation: landscape) {
+@media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
   :root {
     --play-action: 52px;
     --play-control: 52px;
     --play-title: var(--title-sm);
     --play-action-text: 1.1rem;
+  }
+}
+
+/* A device set to more contrast or less see-through gets solid colours where Ruken has glass. */
+@media (prefers-contrast: more), (prefers-reduced-transparency: reduce) {
+  .rk-glass,
+  .rk-glass-heavy {
+    background: var(--felt-raised);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .rk-glass-pay {
+    background: var(--pay);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+/* With the device's own high contrast colours a background is gone, so what can be pressed or filled in gets a line. */
+@media (forced-colors: active) {
+  :where(button, a.button, a.rk-chip, .rk-field):not(:focus-visible) {
+    outline: var(--line) solid ButtonText;
+    outline-offset: calc(var(--line) * -1);
   }
 }

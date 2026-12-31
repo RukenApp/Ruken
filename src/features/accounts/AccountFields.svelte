@@ -442,7 +442,7 @@
   .locked :global(.track) {
     opacity: 0.5;
   }
-  @media (orientation: landscape) and (max-height: 31.25rem) {
+  @media (min-width: 30rem) and (orientation: landscape) and (max-height: 31.25rem) {
     .buttons:has(> :global(:nth-child(2))) {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }

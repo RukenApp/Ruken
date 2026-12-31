@@ -137,7 +137,8 @@
   .failed .round {
     box-shadow: inset 0 0 0 var(--line) var(--coral);
   }
-  @media (max-height: 31.25rem) and (orientation: landscape), (min-width: 68.75rem) and (min-height: 37.5rem) {
+  @media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape),
+    (min-width: 68.75rem) and (min-height: 37.5rem) {
     .rail {
       flex-direction: row;
       align-items: flex-end;
@@ -156,7 +157,7 @@
     width: var(--feed-round);
     height: var(--feed-round);
   }
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     .more {
       display: flex;
     }

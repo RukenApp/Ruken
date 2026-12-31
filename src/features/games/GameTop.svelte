@@ -602,7 +602,7 @@
       padding-inline: var(--space-5);
     }
   }
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     .word {
       display: none;
     }
@@ -658,7 +658,7 @@
     }
   }
   /* With Play and the wishlist both there, a sideways phone has room for one row only, so Repost and Share are pictures. */
-  @media (max-height: 31.25rem) and (orientation: landscape) {
+  @media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
     .actions:has(> :global(.round)) .word {
       display: none;
     }

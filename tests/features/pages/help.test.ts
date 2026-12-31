@@ -1,9 +1,19 @@
 import { expect, it, spyOn } from "bun:test";
+import { COMMANDS } from "../../../packages/ruken/cli.js";
 import { load as answer } from "../../../src/routes/(public)/help/[article=article]/+page.ts";
 import { load as frame } from "../../../src/routes/(public)/help/+layout.server.ts";
-import { articles, answerLink, byTopic, featured, topics, topicOf } from "../../../src/features/pages/help/articles.ts";
+import {
+  articles,
+  answerLink,
+  byTopic,
+  featured,
+  topics,
+  topicOf,
+  typed,
+} from "../../../src/features/pages/help/articles.ts";
 import { finalFrom, paydayOf, toMonth } from "../../../src/features/money/calendar.ts";
 import { rulesFor } from "../../../src/features/money/rules.ts";
+import { guideLines, KIT_LINE } from "../../../src/features/studio/kit-lines.ts";
 import { search } from "../../../src/features/pages/help/search.ts";
 import { safeFromPath } from "../../../src/features/shell/back.ts";
 import { words } from "../../../src/lib/words/help/en.ts";
@@ -77,6 +87,13 @@ it("names each button in the safety answers as it is written on the button, in e
   }
 });
 
+it("shows the kit lines that Studio shows, and commands the command line knows", () => {
+  for (const [, line] of guideLines({}).pause) expect(typed["ruken-kit"]).toContain(line);
+  expect(typed["ruken-kit"]).toContain(KIT_LINE);
+  const known = COMMANDS.map(({ name }) => name);
+  for (const [, name] of typed.terminal!.matchAll(/^npx @ruken\/cli (\S+)/gm)) expect(known).toContain(name!);
+});
+
 it("links back to the topic or guide on this site", () => {
   for (const from of [...topics, "get-your-game-on-ruken"] as const) {
     for (const id of from === "get-your-game-on-ruken" ? (["github", "record-screen"] as const) : byTopic[from]) {
@@ -119,7 +136,8 @@ it("says when a maker is paid only where somebody can be", async () => {
 it("keeps private contacts and deferred answers out of public Help", () => {
   const open = { ...words.answers, mpaid: undefined };
   // Ask Ruken has its own card, which the page shows only once the help chat is open.
-  expect(JSON.stringify({ ...words, ask: undefined, answers: open })).not.toMatch(
+  // The command line has an answer of its own, and its name holds the only @.
+  expect(JSON.stringify({ ...words, ask: undefined, answers: open }).replaceAll("npx @ruken/cli", "")).not.toMatch(
     /@|\d{3}[) -]+\d{3}-\d{4}|npx @?ruken|inbox|ask ruken|text help|did this help|refund|extras|when do i get paid|cancel my membership/i,
   );
 });

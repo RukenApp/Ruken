@@ -90,6 +90,7 @@ export function consentRoute(routeId: string): "show" | "defer" | "machine" | un
     id === "/p/[token]" ||
     id === "/i/[token]" ||
     id === "/errors-check" ||
+    id === "/stop-emails" ||
     /^\/(health|(?:api|apps\/get|jobs|webhooks|media)\/)/.test(id)
   )
     return "machine";

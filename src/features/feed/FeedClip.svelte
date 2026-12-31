@@ -166,7 +166,7 @@
       font-size: var(--text-sm);
     }
   }
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     .failure {
       margin-block: 0;
     }
@@ -186,7 +186,7 @@
       min-height: var(--target-small);
     }
   }
-  @media (max-height: 31.25rem) and (orientation: landscape) {
+  @media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
     .failure {
       --caption-end: min(
         50%,
@@ -202,7 +202,7 @@
       gap: var(--space-2);
     }
   }
-  @media (orientation: landscape) and (height < 22rem) {
+  @media (min-width: 30rem) and (orientation: landscape) and (height < 22rem) {
     p {
       display: none;
     }

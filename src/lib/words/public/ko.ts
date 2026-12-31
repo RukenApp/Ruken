@@ -47,6 +47,7 @@ export const words = {
     today: "오늘의 추천",
     pick: "Ruken의 추천",
     by: (maker: string) => `제작: ${maker}`,
+    playsWith: (what: string) => `조작 방법: ${what}`,
     play: "플레이",
     terms: "로그인하고 플레이하세요. 정식 출시 전까지 무료이고, 그 뒤로는 한 달에 $9.99예요.",
     clip: (game: string) => `${game} 플레이 클립`,

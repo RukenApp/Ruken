@@ -188,7 +188,7 @@
     grid-template-columns: minmax(0, 1fr);
     overflow-wrap: anywhere;
   }
-  @media (orientation: landscape) {
+  @media (min-width: 30rem) and (orientation: landscape) {
     main {
       grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
     }

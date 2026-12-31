@@ -122,7 +122,7 @@
     overflow: hidden;
     clip-path: inset(50%);
   }
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     .box {
       min-height: var(--field-height-phone);
     }

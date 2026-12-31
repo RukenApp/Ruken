@@ -7,6 +7,7 @@ import { pickPlayerNewsWords } from "../../lib/words/playernews/index.ts";
 import { NOTICES_SINCE, noticesOpen, PLAYER_EMAILS_SINCE, playerEmailsOpen } from "./gate.ts";
 import { NOTICE_KINDS } from "./kinds.ts";
 import { PLAYER_KINDS } from "./player-kinds.ts";
+import { stopAddress, type NewsList } from "./stop.ts";
 import {
   claimNews,
   claimPlayerNews,
@@ -143,7 +144,12 @@ async function tell<One>(
   return sent;
 }
 
-type Root = Pick<AppRoot, "auth" | "mailer" | "play">;
+type Root = Pick<AppRoot, "auth" | "mailer" | "play" | "stops">;
+/** The email with the address that stops this kind for them. */
+const withStop = async (root: Root, list: NewsList, userId: string, mail: Promise<MailMessage>) => ({
+  ...(await mail),
+  stop: stopAddress(root.play.siteOrigin, root.stops.key, list, userId),
+});
 /** Previews tell everything, because nobody real is there. */
 const from = (root: Root, since: string | null) => (root.auth.production && since ? new Date(since) : null);
 
@@ -154,7 +160,11 @@ export async function sendNews(root: Root, clock: Clock = systemClock, since = N
     "maker",
     root.mailer,
     await dueNews(from(root, since), clock),
-    { claim: claimNews, unclaim: unclaimNews, mail: due => newsMail(root.play.siteOrigin, due) },
+    {
+      claim: claimNews,
+      unclaim: unclaimNews,
+      mail: due => withStop(root, "maker", due.userId, newsMail(root.play.siteOrigin, due)),
+    },
     clock,
   );
 }
@@ -171,7 +181,11 @@ export async function sendPlayerNews(
     "player",
     root.mailer,
     await duePlayerNews(from(root, since), { opensAt: root.opensAt, clock }),
-    { claim: claimPlayerNews, unclaim: unclaimPlayerNews, mail: due => playerMail(root.play.siteOrigin, due) },
+    {
+      claim: claimPlayerNews,
+      unclaim: unclaimPlayerNews,
+      mail: due => withStop(root, "player", due.userId, playerMail(root.play.siteOrigin, due)),
+    },
     clock,
   );
 }

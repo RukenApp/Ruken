@@ -142,7 +142,7 @@
       left: calc(var(--site-menu) + var(--space-3));
     }
   }
-  @media (max-height: 31.25rem) and (orientation: landscape) {
+  @media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
     dialog {
       width: min(var(--card-width-sideways), 100% - var(--space-5));
     }
@@ -152,12 +152,12 @@
     }
   }
   /* On the shortest screens it is as wide as the page and lower, so the top row's buttons stay in reach. */
-  @media (max-height: 22rem) and (orientation: landscape) {
+  @media (max-height: 22rem) and (min-width: 30rem) and (orientation: landscape) {
     .beside {
       width: calc(100% - 2 * var(--space-3));
     }
   }
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     dialog {
       inset: auto 0 0;
       margin: 0;

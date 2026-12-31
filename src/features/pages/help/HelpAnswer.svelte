@@ -9,7 +9,7 @@
   import { makeFormat } from "../../../lib/words/format.ts";
   import AnswerLinks from "./AnswerLinks.svelte";
   import { aiLooksFirst } from "../check.ts";
-  import { changed, isGuide, isOpen, related as relatedTo, topicOf, type Article } from "./articles.ts";
+  import { changed, isGuide, isOpen, related as relatedTo, topicOf, typed, type Article } from "./articles.ts";
   import StillStuck from "./StillStuck.svelte";
   import "./help.css";
 
@@ -100,9 +100,12 @@
     <a href={resolve("/(public)/privacy")}>{w.privacy}</a>
   {:else}
     {@render steps(answer.lines)}
+    {@const code = article === "bevy" ? w.engines.command : typed[article]}
+    {#if code}
+      <pre><code>{code}</code></pre>
+      <div><CopyButton text={code} /></div>
+    {/if}
     {#if article === "bevy"}
-      <pre><code>{w.engines.command}</code></pre>
-      <div><CopyButton text={w.engines.command} /></div>
       <a href={w.engines.install.href} rel="external">{w.engines.install.label}</a>
     {:else if article === "unreal"}
       <a href={w.engines.epic.href} rel="external">{w.engines.epic.label}</a>

@@ -198,7 +198,7 @@
     --chalk: var(--pg-bg);
     --felt-raised: var(--pg-text);
   }
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     .with-clips > :global(* > .rk-tabs) {
       grid-template-columns: none;
       grid-auto-flow: column;
@@ -216,12 +216,12 @@
   .games {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     .games {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
-  @media (max-height: 31.25rem) and (orientation: landscape) {
+  @media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
     .games {
       grid-template-columns: repeat(3, minmax(0, 1fr));
     }

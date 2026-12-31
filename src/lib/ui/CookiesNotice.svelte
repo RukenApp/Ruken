@@ -156,7 +156,7 @@
     color: var(--sage);
     font: var(--weight-text) var(--text-sm) / 1.4 var(--font-text);
   }
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     .notice {
       padding: var(--space-4);
       gap: var(--space-2);
@@ -177,7 +177,7 @@
       line-height: var(--line-tight);
     }
   }
-  @media (max-height: 31.25rem) and (orientation: landscape) {
+  @media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
     .notice {
       width: min(100%, var(--card-width-sideways));
       padding: var(--space-3) var(--space-5);
@@ -244,7 +244,9 @@
     font-size: var(--text-md);
   }
   /* On a phone the first line starts beside the title, and Language is the globe alone. */
-  @media (max-width: 37.5rem) and (orientation: portrait), (max-height: 31.25rem) and (orientation: landscape) {
+  @media (max-width: 37.5rem) and (orientation: portrait),
+    (max-width: 29.99rem),
+    (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
     .beside {
       padding: var(--space-3);
       gap: var(--space-2);
@@ -291,7 +293,7 @@
       font-size: var(--text-sm);
     }
   }
-  @media (max-height: 22rem) and (orientation: landscape) {
+  @media (max-height: 22rem) and (min-width: 30rem) and (orientation: landscape) {
     .beside .switches {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }

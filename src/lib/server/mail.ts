@@ -10,6 +10,8 @@ export interface MailMessage {
   text: string;
   /** The same as Ruken draws it, under the subject. Left out, it's made from the words. */
   look?: MailLook;
+  /** For news: the address a mail app presses when its reader wants no more of it. */
+  stop?: string;
 }
 
 export interface Mailer {
@@ -87,6 +89,9 @@ export function createResendMailer(options: ResendMailerOptions): Mailer {
             message.subject,
             message.look ?? lookOf(message.subject, message.text),
           ),
+          ...(message.stop && {
+            headers: { "List-Unsubscribe": `<${message.stop}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" },
+          }),
         }),
       });
       if (!answer.ok)

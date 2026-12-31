@@ -46,6 +46,7 @@ export const words = {
     today: "今日のおすすめ",
     pick: "Rukenのおすすめ",
     by: (maker: string) => `制作：${maker}`,
+    playsWith: (what: string) => `操作方法：${what}`,
     play: "プレイ",
     terms: "遊ぶにはログインが必要です。正式公開までは無料、その後は月額$9.99です。",
     clip: (game: string) => `「${game}」を遊んでいるクリップ`,

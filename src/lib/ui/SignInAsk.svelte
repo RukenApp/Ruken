@@ -70,7 +70,7 @@
     display: grid;
     gap: var(--space-2);
   }
-  @media (orientation: landscape) and (max-height: 22rem) {
+  @media (min-width: 30rem) and (orientation: landscape) and (max-height: 22rem) {
     .pair {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }

@@ -52,7 +52,7 @@
     overflow: hidden;
   }
   /* A phone shows the pass, and the rest is one tap away. */
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     .extras {
       grid-template-columns: minmax(0, 1fr);
     }

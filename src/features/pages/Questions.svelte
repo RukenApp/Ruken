@@ -53,7 +53,7 @@
     font: var(--weight-text) var(--text-md) / var(--line-text) var(--font-text);
     text-wrap: pretty;
   }
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     p {
       padding-right: 0;
     }

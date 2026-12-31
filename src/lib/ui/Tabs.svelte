@@ -73,7 +73,7 @@
     cursor: pointer;
     white-space: nowrap;
   }
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     :global(.rk-tab) {
       padding: 0 var(--space-1);
       font-size: var(--text-sm);
@@ -103,13 +103,13 @@
     color: var(--felt-deep);
     text-shadow: none;
   }
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     :global(.rk-tabs.rk-glass .rk-tab) {
       font-size: var(--feed-tab-small);
       padding: 0 var(--space-1);
     }
   }
-  @media (max-height: 31.25rem) and (orientation: landscape),
+  @media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape),
     (orientation: landscape) and (max-width: 44rem),
     (min-width: 37.5625rem) and (max-width: 44rem) {
     :global(.rk-tabs.rk-glass .rk-tab) {

@@ -839,7 +839,7 @@
     background: var(--pay);
     opacity: 0.8;
   }
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     /* The globe alone shares the top row with the title, so the main button stays in view. */
     :global(dialog.card:has(:is([data-sheet="signin"], [data-sheet="signup"])) .top) {
       flex-wrap: nowrap;
@@ -898,7 +898,8 @@
       margin-bottom: var(--space-1);
     }
   }
-  @media (max-height: 35rem) and (orientation: portrait), (max-height: 31.25rem) and (orientation: landscape) {
+  @media (max-height: 35rem) and (orientation: portrait),
+    (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
     :global(dialog.card:has([data-sheet])) {
       --target: var(--target-small);
       --field-height-phone: var(--target-small);
@@ -924,7 +925,7 @@
       line-height: var(--line-tight);
     }
   }
-  @media (max-height: 31.25rem) and (orientation: landscape) {
+  @media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
     /* The switch sits in the top row, left of the round buttons, and each box shows its label so that pairs line up. */
     .way {
       position: absolute;
@@ -1010,7 +1011,7 @@
       grid-template-columns: 1fr;
     }
   }
-  @media (max-height: 22rem) and (orientation: landscape) {
+  @media (max-height: 22rem) and (min-width: 30rem) and (orientation: landscape) {
     :global(dialog.card:has(:is([data-sheet="signup"], [data-sheet="parent"]))) {
       padding-block: var(--space-1);
     }

@@ -318,7 +318,7 @@
     width: 100%;
     background: var(--pay);
   }
-  @media (max-height: 31.25rem) and (orientation: landscape) {
+  @media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
     .heading {
       padding-left: calc(4 * var(--target) + 5 * var(--space-1) + var(--space-3));
     }

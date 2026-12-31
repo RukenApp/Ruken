@@ -46,6 +46,7 @@ export const words = {
     today: "Picked for today",
     pick: "Our pick",
     by: (maker: string) => `by ${maker}`,
+    playsWith: (what: string) => `Plays with: ${what}`,
     play: "Play",
     terms: "Sign in to play. Free until launch, then $9.99 a month.",
     clip: (game: string) => `A clip of ${game} being played`,

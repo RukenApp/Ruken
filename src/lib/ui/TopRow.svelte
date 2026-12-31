@@ -103,7 +103,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     .top {
       gap: var(--space-2);
     }
@@ -142,7 +142,7 @@
     justify-self: end;
     gap: var(--space-2);
   }
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     .feed {
       grid-template-columns: var(--target-small) minmax(0, 1fr) var(--target-small);
       gap: var(--space-1);
@@ -166,12 +166,13 @@
       right: 0;
     }
   }
-  @media (max-height: 31.25rem) and (orientation: landscape), (min-width: 68.75rem) and (min-height: 37.5rem) {
+  @media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape),
+    (min-width: 68.75rem) and (min-height: 37.5rem) {
     .start :global(.wordmark) {
       display: none;
     }
   }
-  @media (max-height: 31.25rem) and (orientation: landscape) and (width < 48rem) {
+  @media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) and (width < 48rem) {
     .feed {
       grid-template-columns: var(--feed-menu) minmax(0, var(--feed-tabs)) 1fr;
     }

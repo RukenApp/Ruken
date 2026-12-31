@@ -195,6 +195,29 @@ export const words = {
       lines: ["GitHub是一个免费网站，可以存放你的游戏文件。Ruken会从那里复制你的游戏。"],
       action: { href: "https://github.com/new", label: "在GitHub上创建仓库" },
     },
+    "ruken-kit": {
+      title: "让Ruken暂停你的游戏、关掉声音",
+      lines: [
+        "Ruken工具包是一小段脚本。它会告诉你的游戏什么时候停下、什么时候关掉声音。",
+        "把下面第一行放进index.html，放在游戏自己的脚本之前。",
+        "把其他几行放进游戏，并补上让游戏停下和关掉声音的代码。",
+        "打开工作室，再打开你的游戏。在“先试一试”下面点“玩一玩”。按下暂停，游戏应该会停下。",
+      ],
+      note: "就算工具包没能加载，游戏也照样能运行。",
+      action: studio,
+    },
+    terminal: {
+      title: "从终端发送你的游戏",
+      lines: [
+        "从nodejs.org安装Node 22或更新的版本。它是免费的。",
+        "运行下面第一行。浏览器会打开，在那里按一次“是”。",
+        "把第二行换成你的游戏名称再运行。它会告诉你游戏在Ruken上的地址。",
+        "把第三行换成这个地址和你自己的.zip文件再运行。index.html要放在.zip的最上层。",
+        "运行npx @ruken/cli help all，看看在终端里还能做什么。",
+      ],
+      note: "你可以随时在ruken.io/me/computers取消某台电脑的权限。",
+      action: studio,
+    },
     "record-screen": { title: "录制屏幕", lines: [record, ...clips] },
     // What each engine needs was read in its makers' own pages in December 2026.
     "web-game": {

@@ -471,6 +471,7 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 - Help says how to report, block, delete an account, ask again after a warning and get in, with each button named as it is written: `tests/features/pages/help.test.ts` › `names each button in the safety answers as it is written on the button, in every language`
 - The house rules say what happens after breaking one, with the days an account is really paused for: `tests/features/pages/rules.test.ts` › `says the days and the year an account is really stopped for`
 - `tests/journeys/help.pw.ts` › `a word with no answer says so and leads back to the topics`
+- At 400% zoom no short word is broken and nothing runs off the side: `tests/journeys/zoomed.pw.ts` › `pages still read at 400% zoom`
 - `tests/journeys/help.pw.ts` › `every answer people ask for most is listed on the help page and opens`
 - `tests/journeys/help.pw.ts` › `the guide needs no account, and its how-tos come back to it`
 - `tests/journeys/help.pw.ts` › `the guide for each game engine says how to export, and leads back to the guide`
@@ -767,6 +768,7 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - A question about a room somebody can't open is told so before anything is sent, and what the AI is told is kept to the asker's rooms: `tests/features/staff/desk.pg.ts` and `tests/features/staff/ask-rooms.test.ts`. A lost or refused question can be asked again: `tests/stories/desk.pw.ts`.
 - `tests/journeys/staff/set-up.pw.ts` › `the owner sets away mode`
 - `tests/journeys/staff/owner-room.pw.ts` › `the owner gives someone a room, who then finds it, and takes it back`
+- The Owner's Numbers, how many people play Ruken, join it and come back: totals only, of rows it keeps already, without staff's plays or a maker's own: `tests/features/staff/numbers-room.pg.ts`.
 - `tests/journeys/staff/owner-room.pw.ts` › `the owner changes what our AI may cost in a month, and a Lead can't`
 - The Owner room is the Owner's alone: a Lead's ask for a higher AI limit, lost phones nobody else can reset, who does what, and each outside service as set up or not, never with its key. The Desk tells the Owner about staff sign-ins, lock-outs, anyone at 30 looks at personal details in an hour, and an account that waits over a day to be deleted because of what could harm a child: `tests/features/staff/owner.pg.ts`. A Lead's ask is held by `tests/features/staff/our-ai.pg.ts`, and giving a room by `tests/stories/owner.pw.ts`.
 - `tests/journeys/staff/set-up.pw.ts` › `a Lead turns the AI game checker off and on again`

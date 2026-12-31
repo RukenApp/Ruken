@@ -9,6 +9,7 @@ import { apartSql } from "../people/people.ts";
 import { untilSql } from "../playtest/playtest.ts";
 import { NOTICE_KINDS, SOON, type NoticeChoices, type NoticeKind } from "./kinds.ts";
 import { PLAYER_KINDS, type PlayerChoices, type PlayerKind } from "./player-kinds.ts";
+import type { NewsList } from "./stop.ts";
 
 const { sql } = Prisma;
 
@@ -280,6 +281,24 @@ export interface PlayerDue {
   news: PlayerNews[];
   until: Date;
   was: { toldAt: Date | null; changedAt: Date | null };
+}
+
+/** Turns off every email of one kind, for the button in a mail app. An account that is gone has none to stop. */
+export async function stopNews(
+  { list, userId }: { list: NewsList; userId: string },
+  clock: Clock = systemClock,
+): Promise<void> {
+  if (!(await prisma().user.count({ where: { id: userId } }))) return;
+  const changedAt = new Date(clock.epochMs());
+  const off = <Kind extends string>(kinds: readonly Kind[]) =>
+    Object.fromEntries(kinds.map(kind => [kind, false])) as Record<Kind, boolean>;
+  if (list === "maker") {
+    const picked = { ...off(NOTICE_KINDS), changedAt };
+    await prisma().makerNotices.upsert({ where: { userId }, create: { userId, ...picked }, update: picked });
+  } else {
+    const picked = { ...off(PLAYER_KINDS), changedAt };
+    await prisma().playerNotices.upsert({ where: { userId }, create: { userId, ...picked }, update: picked });
+  }
 }
 
 /**

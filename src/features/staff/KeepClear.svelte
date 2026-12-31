@@ -15,7 +15,7 @@
   }
   /* A sideways phone has little room between the two, so the message sits right at the foot. The second column is taller than
      the screen there, and one that sticks would keep its last buttons out of reach. */
-  @media (max-height: 31.25rem) and (orientation: landscape) {
+  @media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
     :global(body:has([data-keep-clear])) {
       --toast-bottom: var(--space-3);
     }

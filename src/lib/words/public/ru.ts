@@ -46,6 +46,7 @@ export const words = {
     today: "Выбрано на сегодня",
     pick: "Наш выбор",
     by: maker => `автор: ${maker}`,
+    playsWith: (what: string) => `Управление: ${what}`,
     play: "Играть",
     terms: "Войдите, чтобы играть. Бесплатно до запуска, а потом — 9,99 $ в месяц.",
     clip: game => `Клип: как играют в «${game}»`,

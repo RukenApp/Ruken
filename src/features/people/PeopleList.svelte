@@ -282,7 +282,7 @@
   #speople[data-state="failed"] :global(.button) {
     background: var(--pay);
   }
-  @media (orientation: landscape) and (max-height: 31.25rem) {
+  @media (min-width: 30rem) and (orientation: landscape) and (max-height: 31.25rem) {
     #speople[data-state="failed"] :global(.empty) {
       gap: var(--space-2);
       padding: var(--space-2);

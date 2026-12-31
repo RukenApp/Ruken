@@ -243,7 +243,8 @@
     place-items: center;
     padding: var(--feed-bottom) var(--space-3);
   }
-  @media (max-height: 31.25rem) and (orientation: landscape), (min-width: 68.75rem) and (min-height: 37.5rem) {
+  @media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape),
+    (min-width: 68.75rem) and (min-height: 37.5rem) {
     .last {
       padding-block: var(--target-big) var(--space-2);
     }

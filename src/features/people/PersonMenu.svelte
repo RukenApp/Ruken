@@ -141,7 +141,7 @@
     min-height: 0;
     overflow: auto;
   }
-  @media (max-height: 31.25rem) and (orientation: landscape) {
+  @media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
     #pmenu :global(.solid .body) {
       gap: 0;
     }

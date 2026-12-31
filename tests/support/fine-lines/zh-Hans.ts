@@ -96,6 +96,7 @@ export const fine: Fine = {
   "help:feed.0.lines.7": {
     "has English in it: Cookie": "Mainland sites call them Cookie, with no Chinese word in use",
   },
+  "help:answers.terminal.lines.0": { "has English in it": "nodejs.org is an address" },
   "help:answers.mblack.lines.2": { "has English in it: game": "/game.js is an example of a file's name" },
   "help:engines.fix.web-game.0": { "has English in it: game": "/game.js is an example of a file's name" },
   "help:answers.web-game.lines.0": { "has English in it: npm, run, build": "A command to type" },

@@ -343,7 +343,7 @@
     place-items: center;
   }
   /* On a phone the two buttons stay at the foot of the screen, as drawn. */
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     .two > .buttons {
       position: sticky;
       bottom: 0;

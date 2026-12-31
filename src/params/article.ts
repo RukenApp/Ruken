@@ -19,6 +19,8 @@ export const ids = [
   "get-your-game-on-ruken",
   "github",
   "record-screen",
+  "ruken-kit",
+  "terminal",
   "why-we-check-games",
   "mpaid",
   "web-game",

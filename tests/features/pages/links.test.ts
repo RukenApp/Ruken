@@ -63,7 +63,14 @@ test("public words contain no contact details or private hosts", () => {
     const text = sources(folder);
     expect(text).not.toMatch(/[\w.+-]+@[\w.-]+\.[a-z]+|(?:\d[ ()+.-]*){10}|GAME_ADDRESS_PATTERN|GAMES_ROUTE/i);
     for (const host of text.matchAll(/\b[\w.-]+\.(?:dev|io|com|net|games|app|org)\b/gi))
-      expect(["github.com", "itch.io", "ruken.io", "thebevyflock.github.io", "dev.epicgames.com"]).toContain(host[0]);
+      expect([
+        "github.com",
+        "itch.io",
+        "nodejs.org",
+        "ruken.io",
+        "thebevyflock.github.io",
+        "dev.epicgames.com",
+      ]).toContain(host[0]);
   }
 });
 

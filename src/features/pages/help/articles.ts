@@ -12,6 +12,8 @@ export const byTopic = {
     "get-your-game-on-ruken",
     "github",
     "record-screen",
+    "ruken-kit",
+    "terminal",
     "mblack",
     "msent",
     "why-we-check-games",
@@ -37,6 +39,16 @@ export const related = (article: Article, topic: Topic) =>
       ? (["get-your-game-on-ruken"] as const)
       : (["get-your-game-on-ruken", "github"] as const)
     : byTopic[topic].filter(id => id !== article && !isGuide(id));
+/** What an answer has somebody type or paste, the same in every language. The kit's lines are the ones Studio shows. */
+export const typed: Partial<Record<Article, string>> = {
+  "ruken-kit": `<script src="https://ruken.io/kit.js"></script>
+
+window.ruken?.onpause(paused => { /* stop your game, or let it go on */ });
+window.ruken?.onmute(muted => { /* turn your sound off, or on again */ });`,
+  terminal: `npx @ruken/cli sign-in
+npx @ruken/cli new "Moon Run"
+npx @ruken/cli files moon-run moon.zip`,
+};
 /** The answers that are open everywhere: the site map's. */
 export const articles = [...new Set<Article>(Object.values(byTopic).flat())].filter(id => isOpen(id, false));
 export const featured: Article[] = ["acode", "get-into-ruken", "astart", "report-something", "get-your-game-on-ruken"];

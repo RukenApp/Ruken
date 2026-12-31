@@ -108,4 +108,11 @@
   [aria-checked="true"] .thumb {
     left: 49%;
   }
+  /* With the device's own high contrast colours on and off would look the same, so the switch keeps Ruken's. */
+  @media (forced-colors: active) {
+    .track {
+      forced-color-adjust: none;
+      outline: var(--line) solid ButtonText;
+    }
+  }
 </style>

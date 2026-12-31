@@ -217,6 +217,29 @@ export const words = {
       lines: ["GitHubは、ゲームのファイルを保存できる無料のウェブサイトです。Rukenはそこからゲームをコピーします。"],
       action: { href: "https://github.com/new", label: "GitHubでリポジトリを作る" },
     },
+    "ruken-kit": {
+      title: "Rukenからゲームを一時停止・消音できるようにする",
+      lines: [
+        "Rukenキットは小さなスクリプトです。止まるタイミングと音を消すタイミングをゲームに伝えます。",
+        "下の1行目を、index.htmlの中の、ゲーム本体のスクリプトより前に入れます。",
+        "残りの行をゲームに入れて、ゲームを止める処理と音を消す処理を書きます。",
+        "スタジオで自分のゲームを開きます。「先に試す」の下にある「遊んでみる」をタップします。一時停止して、ゲームが止まるか確認します。",
+      ],
+      note: "キットを読み込めなくても、ゲームは動きます。",
+      action: studio,
+    },
+    terminal: {
+      title: "ターミナルからゲームを送る",
+      lines: [
+        "nodejs.orgからNode 22以降をインストールします。無料です。",
+        "下の1行目を実行します。ブラウザが開くので、一度だけ「はい」を押します。",
+        "2行目を自分のゲームの名前に変えて実行します。Rukenでのゲームのアドレスが返ってきます。",
+        "3行目をそのアドレスと自分の.zipファイルに変えて実行します。index.htmlは.zipのいちばん上に置きます。",
+        "ターミナルでほかにできることは、npx @ruken/cli help allで確認できます。",
+      ],
+      note: "パソコンの利用は、ruken.io/me/computersでいつでも取り消せます。",
+      action: studio,
+    },
     "record-screen": { title: "画面を録画する", lines: [record, ...clips] },
     // The engines' menus are named as the engines show them, in English.
     "web-game": {

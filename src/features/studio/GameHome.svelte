@@ -356,7 +356,7 @@
       width: 100%;
     }
   }
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     .studio .head .cover {
       justify-self: start;
       width: auto;
@@ -364,7 +364,7 @@
       height: 30vh;
     }
   }
-  @media (max-height: 31.25rem) and (orientation: landscape) {
+  @media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
     .head {
       grid-template-columns: auto minmax(0, 1fr);
     }

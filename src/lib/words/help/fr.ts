@@ -217,6 +217,29 @@ export const words = {
       lines: ["GitHub est un site gratuit qui garde les fichiers de ton jeu. Ruken copie ton jeu à partir de là."],
       action: { href: "https://github.com/new", label: "Créer un dépôt sur GitHub" },
     },
+    "ruken-kit": {
+      title: "Mettre ton jeu en pause et couper son son avec Ruken",
+      lines: [
+        "Le kit Ruken est un petit script. Il dit à ton jeu quand s'arrêter et quand couper le son.",
+        "Mets la première ligne ci-dessous dans index.html, avant le script de ton jeu.",
+        "Mets les autres lignes dans ton jeu, et complète ce qui l'arrête et ce qui coupe le son.",
+        "Ouvre le Studio, puis ton jeu. Sous « Essaie-le d'abord », appuie sur « Jouer ». Mets en pause : ton jeu devrait s'arrêter.",
+      ],
+      note: "Ton jeu marche même si le kit ne charge pas.",
+      action: studio,
+    },
+    terminal: {
+      title: "Envoyer ton jeu depuis un terminal",
+      lines: [
+        "Installe Node 22 ou plus récent depuis nodejs.org. C'est gratuit.",
+        "Lance la première ligne ci-dessous. Ton navigateur s'ouvre. Appuie sur « Oui », une seule fois.",
+        "Lance la deuxième ligne avec le nom de ton jeu. Elle te répond avec son adresse sur Ruken.",
+        "Lance la troisième ligne avec cette adresse et ton propre fichier .zip. index.html doit être à sa racine.",
+        "Lance npx @ruken/cli help all pour voir tout ce qu'un terminal peut faire d'autre.",
+      ],
+      note: "Tu peux retirer l'accès d'un ordinateur quand tu veux, sur ruken.io/me/computers.",
+      action: studio,
+    },
     "record-screen": { title: "Enregistre ton écran", lines: [record, ...clips] },
     // What each engine needs was read in its makers' own pages in December 2026.
     "web-game": {

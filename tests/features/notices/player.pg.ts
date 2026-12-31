@@ -42,7 +42,7 @@ const mailer = {
   },
 };
 const root = (production = false) =>
-  ({ mailer, opensAt: null, auth: { production, baseURL: origin, secret: "" }, play: { siteOrigin: origin } }) as never;
+  ({ mailer, opensAt: null, auth: { production, baseURL: origin, secret: "" }, play: { siteOrigin: origin }, stops: { key: new Uint8Array(32) } }) as never;
 const run = () => sendPlayerNews(root(), clock);
 const subjects = (who: { email: string }) => sent.filter(({ to }) => to === who.email).map(({ subject }) => subject);
 

@@ -48,6 +48,7 @@ export const ROOMS = {
   desk: "every_job",
   find: "look_up",
   owner: "owner",
+  numbers: "owner",
   child_safety: "owner",
   games: "to_check",
   help: "chats",
