@@ -158,53 +158,55 @@
     </p>
   </div>
   {#if owner}<Button wide onclick={() => show("invite")}>{t.invite}</Button>{/if}
-  {#each given as level (level)}
-    <section class="panel group" data-level={level} aria-labelledby="level-{level}">
-      <h2 id="level-{level}">{w.role[level]}</h2>
-      <p class="hint">{can(level)}</p>
-      <ul data-people>
-        {#each team.people.filter(({ role }) => role === level) as person (person.handle)}
-          <li>
-            {#if person.you}
-              <Row title={t.you(person.name)} line={seen(person.shown)}>
+  <div class="stack" data-people>
+    {#each given as level (level)}
+      <section class="panel group" data-level={level} aria-labelledby="level-{level}">
+        <h2 id="level-{level}">{w.role[level]}</h2>
+        <p class="hint">{can(level)}</p>
+        <ul>
+          {#each team.people.filter(({ role }) => role === level) as person (person.handle)}
+            <li>
+              {#if person.you}
+                <Row title={t.you(person.name)} line={seen(person.shown)}>
+                  {#snippet picture()}{@render face(person)}{/snippet}
+                </Row>
+                {#if person.young}<p class="hint young">{t.young}</p>
+                {:else}<Switch
+                    checked={person.shown}
+                    title={t.show}
+                    state={saving === "saving" ? "saving" : saving === "failed" ? "failed" : "rest"}
+                    onchange={shown}
+                  />{/if}
+              {:else if owner}
+                <Row title={person.name} line={seen(person.shown)} onclick={() => show("role", person)}>
+                  {#snippet picture()}{@render face(person)}{/snippet}
+                </Row>
+              {:else}
+                <Row title={person.name} line={seen(person.shown)}>
+                  {#snippet picture()}{@render face(person)}{/snippet}
+                </Row>
+              {/if}
+            </li>
+          {/each}
+          {#each team.asked.filter(({ role }) => role === level) as person (person.handle)}
+            <li class="asked">
+              <Row title={person.name} line={t.waiting(w.role[person.role])}>
                 {#snippet picture()}{@render face(person)}{/snippet}
               </Row>
-              {#if person.young}<p class="hint young">{t.young}</p>
-              {:else}<Switch
-                  checked={person.shown}
-                  title={t.show}
-                  state={saving === "saving" ? "saving" : saving === "failed" ? "failed" : "rest"}
-                  onchange={shown}
-                />{/if}
-            {:else if owner}
-              <Row title={person.name} line={seen(person.shown)} onclick={() => show("role", person)}>
-                {#snippet picture()}{@render face(person)}{/snippet}
-              </Row>
-            {:else}
-              <Row title={person.name} line={seen(person.shown)}>
-                {#snippet picture()}{@render face(person)}{/snippet}
-              </Row>
-            {/if}
-          </li>
-        {/each}
-        {#each team.asked.filter(({ role }) => role === level) as person (person.handle)}
-          <li class="asked">
-            <Row title={person.name} line={t.waiting(w.role[person.role])}>
-              {#snippet picture()}{@render face(person)}{/snippet}
-            </Row>
-            <Button
-              variant="quiet"
-              state={busy ? "disabled" : "rest"}
-              aria-label={t.takeBackOf(person.name)}
-              onclick={() => send({ do: "take-back", who: person.handle }, () => i.back(person.name))}
-            >
-              {t.takeBack}
-            </Button>
-          </li>
-        {/each}
-      </ul>
-    </section>
-  {/each}
+              <Button
+                variant="quiet"
+                state={busy ? "disabled" : "rest"}
+                aria-label={t.takeBackOf(person.name)}
+                onclick={() => send({ do: "take-back", who: person.handle }, () => i.back(person.name))}
+              >
+                {t.takeBack}
+              </Button>
+            </li>
+          {/each}
+        </ul>
+      </section>
+    {/each}
+  </div>
   {#if problem && !open}<FieldError text={said} />{/if}
   {#if uses && team.role !== "numbers"}<Row
       icon="clock"

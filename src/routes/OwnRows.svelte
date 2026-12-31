@@ -20,4 +20,8 @@
       }
     : undefined}
 />
-<Later bind:open={switching} load={() => import("../features/studios/UseAs.svelte")} {near} />
+<Later
+  bind:open={switching}
+  load={() => import("../features/studios/studios.browser.ts").then(studios => studios.useAs())}
+  {near}
+/>

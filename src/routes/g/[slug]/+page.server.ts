@@ -26,7 +26,10 @@ const apart = <T, U>(part: Promise<T>, instead: U): Promise<T | U> =>
 
 /** The feed that starts with this game, behind its page. */
 const feedBehind = async (slug: string, locals: App.Locals) =>
-  withBadges(await feedOf(locals.root).pageForSlug(slug, ...(await feedViewer(locals))), locals);
+  withBadges(
+    await feedOf(locals.root, undefined, locals.viewer?.personId).pageForSlug(slug, ...(await feedViewer(locals))),
+    locals,
+  );
 
 /** What people do on the page: their marks, reviews, talks and help. */
 async function partsOf(slug: string, locals: App.Locals) {

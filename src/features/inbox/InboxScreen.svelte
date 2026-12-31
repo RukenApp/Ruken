@@ -199,7 +199,11 @@
             <h2 id="inbox-{group.fresh ? 'new' : 'earlier'}">{group.title}</h2>
             <ul>
               {#each group.items as row (row.key)}
-                <InboxRow item={notice(row, inbox.asOf, w, own, ago)} fresh={group.fresh} follow={row.following == null ? undefined : follow?.(row)} />
+                <InboxRow
+                  item={notice(row, inbox.asOf, w, own, ago)}
+                  fresh={group.fresh}
+                  follow={row.following == null ? undefined : follow?.(row)}
+                />
               {/each}
             </ul>
           </section>

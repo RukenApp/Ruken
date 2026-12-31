@@ -98,19 +98,20 @@
     border-radius: var(--radius-tile);
     background: var(--pg-card);
   }
-  /* The button lies on the row, and is no part of its link. */
+  /* Two things to press beside each other, so the card round them is the solid one. */
   .follows {
-    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    padding-inline-end: var(--space-3);
+    border-radius: var(--radius-tile);
+    background: var(--row-bg, var(--pg-card));
   }
   .follows > a {
-    padding-inline-end: calc(var(--follow-back) + 2 * var(--space-3));
+    background: none;
   }
   .follows > :global(.button) {
-    position: absolute;
-    inset-block-start: 50%;
-    inset-inline-end: var(--space-3);
-    transform: translateY(-50%);
-    max-width: var(--follow-back);
+    max-width: 9.5rem;
     min-height: var(--target-small);
     padding: var(--space-2) var(--space-4);
     border-radius: var(--radius-field);
@@ -118,9 +119,6 @@
   }
   .follows > :global(.button.quiet) {
     background: var(--pg-bg);
-  }
-  li {
-    --follow-back: 9.5rem;
   }
   .care {
     display: grid;
@@ -203,6 +201,9 @@
     li :global(.value) {
       grid-column: 2;
       text-align: right;
+    }
+    .follows :global(.value) {
+      text-align: start;
     }
   }
 </style>

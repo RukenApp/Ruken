@@ -14,7 +14,7 @@ import {
   watchedOf,
   type PostCard,
 } from "../creators/creators.ts";
-import { apartOf } from "../people/people.ts";
+import { apartOf, askersOf } from "../people/people.ts";
 import { cleanLinkUrl, siteNameOf } from "./links.ts";
 import { bannerUrl } from "./banner.ts";
 import { ownPictures } from "./checks.ts";
@@ -50,8 +50,13 @@ type Audience = NonNullable<Awaited<ReturnType<ReturnType<typeof profileReposito
 function access(page: Audience, viewer: Visitor, clock: Clock) {
   const own = page.userId === viewer?.userId;
   const adult = isAdultOn(page.user.adultOn, clock);
+  // A studio has no friends, also when it follows back.
   const friend =
-    !!viewer && page.user.status === "active" && !!page.user.followers.length && !!page.user.follows.length;
+    !!viewer &&
+    !viewer.personId &&
+    page.user.status === "active" &&
+    !!page.user.followers.length &&
+    !!page.user.follows.length;
   const relation = own ? "self" : friend ? "friend" : "none";
   const privacy = !page.listed ? "hidden" : !adult && !own && !friend ? "friends" : "open";
   return { own, adult, relation, privacy } as const;
@@ -66,7 +71,7 @@ export async function openPageOf(
 ): Promise<string | null> {
   const page = await rows.audience(handle, viewer);
   if (!page || access(page, viewer, clock).privacy === "friends") return null;
-  const limits = await rows.relationTo(viewer?.userId ?? null, page.userId);
+  const limits = await limitsOf(rows, viewer, page.userId === viewer?.userId, page.userId);
   return limits.blocked || limits.blockedMe ? null : page.userId;
 }
 
@@ -273,7 +278,7 @@ async function postsOf(
 ): Promise<Pick<MakerPage, "fanClips" | "channels">> {
   const streams = adult && gate(reader, "streams", undefined, undefined, clock),
     uploads = gate(reader, "uploads", undefined, undefined, clock);
-  const asker = viewer && { ...viewer, apart: await apartOf(viewer.userId) };
+  const asker = viewer && { ...viewer, apart: await apartOf(askersOf(viewer)) };
   const cards = streams || (uploads && !own) ? await postsOfPerson(reader, asker, personId, clock) : [];
   const [fanClips, channels] = await Promise.all([
     uploads && clipsFor(reader, personId, viewer, friend, clock, cards),
@@ -292,7 +297,7 @@ export async function outgoing(
   if (!link || (viewer?.userId !== link.page.userId && !isAdultOn(link.page.user.adultOn, clock))) return null;
   // Asked after the address was read. One that isn't up opens for nobody, its owner included.
   if ((await rows.heldLinks([id])).size) return null;
-  const limits = await rows.relationTo(viewer?.userId ?? null, link.page.userId);
+  const limits = await limitsOf(rows, viewer, link.page.userId === viewer?.userId, link.page.userId);
   if (limits.blockedMe || limits.blocked) return null;
   const url = cleanLinkUrl(link.url);
   if (!url) return null;
@@ -341,7 +346,7 @@ export async function followsPage(
 ): Promise<FollowPage | null> {
   const page = await rows.audience(handle, viewer);
   if (!page || page.user.status !== "active" || access(page, viewer, clock).privacy === "friends") return null;
-  const limits = await rows.relationTo(viewer?.userId ?? null, page.userId);
+  const limits = await limitsOf(rows, viewer, page.userId === viewer?.userId, page.userId);
   if (limits.blocked || limits.blockedMe) return null;
   const list = await rows.follows(page.userId, viewer, tab, plainWords(q), after);
   const people = list.slice(0, 20).map(({ name, handle, photoKey, adultOn, following }) => ({

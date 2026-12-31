@@ -7,7 +7,8 @@ export const words: UsingWords = {
   you: "Toi",
   news: n => (n === 1 ? "1 nouveauté" : `${n} nouveautés`),
   start: "Créer un nouveau studio",
-  yours: "Tes jeux, tes sauvegardes et tes réglages restent à toi, quel que soit le compte que tu utilises.",
+  yours:
+    "Tes jeux, tes sauvegardes et tes réglages restent à toi, quel que soit le compte avec lequel tu utilises Ruken.",
   failed: "Ça n'a pas marché. Vérifie ton Wi-Fi ou tes données, puis réessaie.",
   gone: "Tu ne peux plus utiliser Ruken en tant que ce studio.",
   changed: {
@@ -15,6 +16,7 @@ export const words: UsingWords = {
     line: "Le compte avec lequel tu utilises Ruken a changé après son ouverture, donc rien n'a été enregistré.",
     go: "La recharger",
   },
+  team: "Seuls les Propriétaires et les personnes qui peuvent modifier voient ça.",
   followBack: "Suivre en retour",
   level: {
     owner: studio => `Tout : l'équipe, les prix, sa page et son nom, et utiliser Ruken en tant que ${studio}.`,

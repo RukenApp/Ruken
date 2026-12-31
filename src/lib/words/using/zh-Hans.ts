@@ -15,6 +15,7 @@ export const words: UsingWords = {
     line: "打开页面后，你使用Ruken的身份变了，所以什么都没有保存。",
     go: "重新加载",
   },
+  team: "只有所有者和可以编辑的人能看到这些。",
   followBack: "回关",
   level: {
     owner: studio => `全部权限：团队、价格、主页和名称，以及以${studio}的身份使用Ruken。`,

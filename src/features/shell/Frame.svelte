@@ -290,6 +290,7 @@
   <MenuBar
     {current}
     inboxNew={page.data.inboxNew ?? 0}
+    using={page.data.using}
     onsearch={() => goto(resolve("/search"))}
     onpick={(place, button) => {
       if (place === "studio") void goto(resolve("/studio"));

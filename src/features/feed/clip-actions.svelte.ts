@@ -29,7 +29,12 @@ function messages(locale: string) {
 
 // The same game can occur in multiple rounds, and one maker on several games.
 // Keep server-confirmed changes by target, independent of the pager's current position.
-export function clipActions(locale: string, failure: string, followed: () => void, /** The studio they press as. */ as: () => By) {
+export function clipActions(
+  locale: string,
+  failure: string,
+  followed: () => void,
+  /** The studio they press as. */ as: () => By,
+) {
   const changes = $state<Record<string, { on: boolean; count: number }>>({});
   const progress = $state<Record<string, Progress>>({});
   const commands = new SvelteMap<string, ReturnType<typeof startCommand>>();

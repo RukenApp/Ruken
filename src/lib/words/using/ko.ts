@@ -18,6 +18,7 @@ export const words: UsingWords = {
     line: "페이지를 연 뒤에 Ruken을 사용하는 계정이 바뀌어서 아무것도 저장되지 않았어요.",
     go: "다시 불러오기",
   },
+  team: "소유자와 편집할 수 있는 사람만 볼 수 있어요.",
   followBack: "맞팔로우",
   level: {
     owner: studio => `모든 것: 팀, 가격, 페이지와 이름, 그리고 ${studio} 계정으로 Ruken 사용하기.`,

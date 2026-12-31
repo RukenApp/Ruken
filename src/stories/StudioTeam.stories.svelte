@@ -173,6 +173,12 @@
   <TeamPage {...team} team={fern} sample={{ open: "role", who: "sam" }} />
 </Story>
 <Story asChild name="the team, where someone can edit"><TeamPage {...team} team={editors} edits /></Story>
+<Story asChild name="the team, where people use Ruken as the studio">
+  <TeamPage {...team} team={editors} edits uses />
+</Story>
+<Story asChild name="what someone can do where people use Ruken as the studio">
+  <TeamPage {...team} team={editors} edits uses sample={{ open: "role", who: "leo" }} />
+</Story>
 <Story asChild name="an invite to edit"><TeamPage {...team} team={editors} edits sample={{ open: "invite" }} /></Story>
 <Story asChild name="what someone who can edit can do">
   <TeamPage {...team} team={editors} edits sample={{ open: "role", who: "leo" }} />

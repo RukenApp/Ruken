@@ -128,7 +128,7 @@
   {#if mine}
     {#each ["library", "saved", "liked"] as const as tab (tab)}
       {#if mine[tab]}<div hidden={shown !== tab} data-person-tab={tab} data-state="ready">
-        {#if shown === tab}{@render mine[tab].list()}{/if}
+          {#if shown === tab}{@render mine[tab].list()}{/if}
         </div>{/if}
     {/each}
   {/if}

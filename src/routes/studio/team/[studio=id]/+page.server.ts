@@ -8,7 +8,8 @@ export const load: PageServerLoad = async event => {
   const { userId } = onTeams(event);
   event.depends("studio:team");
   const team = await teamView(userId, event.params.studio);
-  if (team) return { menu: false, team, edits: editorsOpen(event.locals.root), uses: usingOpen(event.locals.root), held: null };
+  if (team)
+    return { menu: false, team, edits: editorsOpen(event.locals.root), uses: usingOpen(event.locals.root), held: null };
   const held = await heldTeam(userId, event.params.studio);
   if (!held) error(404);
   return {

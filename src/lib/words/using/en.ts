@@ -15,6 +15,8 @@ export const words = {
     line: "Who you use Ruken as changed after you opened it, so nothing was saved.",
     go: "Load it again",
   },
+  /** On what a studio saved and liked. */
+  team: "Only Owners and people who can edit see this.",
   followBack: "Follow back",
   /** What each level on a studio's team can do. */
   level: {

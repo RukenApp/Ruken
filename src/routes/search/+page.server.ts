@@ -15,7 +15,7 @@ export const load: PageServerLoad = async ({ url, locals, setHeaders }) => {
   if (!query) {
     // Without either, the page still says what to type.
     const [browse, played] = await Promise.all([
-      browseFeed(viewer?.ageBand ?? null, viewer?.userId ?? null).catch(() => null),
+      browseFeed(viewer?.ageBand ?? null, viewer?.userId ?? null, viewer?.personId).catch(() => null),
       person ? lastPlayed(person, LAST_PLAYED).catch(() => []) : [],
     ]);
     return { ...pageAs(locals), query, longest, found: null, browse, played };
@@ -25,7 +25,13 @@ export const load: PageServerLoad = async ({ url, locals, setHeaders }) => {
       ...pageAs(locals),
       query,
       longest,
-      found: await searchFeed(query, viewer?.ageBand ?? null, viewer?.userId ?? null, locals.root.hides),
+      found: await searchFeed(
+        query,
+        viewer?.ageBand ?? null,
+        viewer?.userId ?? null,
+        locals.root.hides,
+        viewer?.personId,
+      ),
     };
   } catch {
     // A nonempty query with no answer is retryable. Never serialize database errors.

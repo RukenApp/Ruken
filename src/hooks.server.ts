@@ -102,9 +102,7 @@ const identify: Handle = async ({ event, resolve }) => {
     }
   const sent = page && sentTo(event);
   if (sent) return leadTo(sent, request, refreshed);
-  if (locals.viewer && usingOpen(locals.root)) locals.using = usingOf(locals.viewer);
-  const used = !!locals.using && actsAsUsed(event.route.id, request.method);
-  if (used) locals.root = { ...locals.root, hides: new Set([...locals.hides, ...NOT_AS_STUDIO]) };
+  const used = opensAsStudio(event);
   const off = switchedOff(event, page);
   if (off) return off;
   const staffAddress = staffRoute(event.route.id);
@@ -128,6 +126,14 @@ const identify: Handle = async ({ event, resolve }) => {
     response.headers.set("cache-control", "private, no-store");
   return response;
 };
+
+/** Finds the studio they use Ruken as, and whether this address is opened as it. One that is hides what a studio can't do. */
+function opensAsStudio({ locals, route, request }: RequestEvent) {
+  if (locals.viewer && usingOpen(locals.root)) locals.using = usingOf(locals.viewer);
+  if (!locals.using || !actsAsUsed(route.id, request.method)) return false;
+  locals.root = { ...locals.root, hides: new Set([...locals.hides, ...NOT_AS_STUDIO]) };
+  return true;
+}
 
 /**
  * What a feature that is off answers at its own addresses. A page leads to one that is there, and the command line gets a reason in words.

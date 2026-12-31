@@ -15,6 +15,7 @@ export const words: UsingWords = {
     line: "A conta com que você usa o Ruken mudou depois que você abriu a página, então nada foi salvo.",
     go: "Carregar de novo",
   },
+  team: "Só os admins e quem pode editar veem isto.",
   followBack: "Seguir de volta",
   level: {
     owner: studio => `Tudo: a equipe, os preços, a página e o nome, e usar o Ruken como ${studio}.`,

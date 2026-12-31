@@ -26,7 +26,15 @@ export async function detailsOf(db: AccountDatabase, id: string) {
       language: true,
       createdAt: true,
       feedPersonal: true,
-      sessions: { select: { createdAt: true, updatedAt: true, ipAddress: true, userAgent: true } },
+      sessions: {
+        select: {
+          createdAt: true,
+          updatedAt: true,
+          ipAddress: true,
+          userAgent: true,
+          using: { select: { user: person } },
+        },
+      },
       computerKeys: { select: { name: true, createdAt: true, lastUsedAt: true } },
       helperKeys: { select: { name: true, createdAt: true, lastUsedAt: true } },
       premiumMembership: { select: { state: true, isBetaFree: true, createdAt: true } },

@@ -15,6 +15,7 @@ export const words: UsingWords = {
     line: "ページを開いたあとにRukenを使うアカウントが変わったため、何も保存されていません。",
     go: "もう一度読み込む",
   },
+  team: "これを見られるのは、オーナーと編集できる人だけです。",
   followBack: "フォローバック",
   level: {
     owner: studio => `すべて：チーム、価格、ページと名前、${studio}としてRukenを使うこと。`,

@@ -25,7 +25,9 @@
 
 <section>
   <header>
-    <h1>{#if onswitch}<NameButton name={name ?? w.title} onpress={onswitch} />{:else}{name ?? w.title}{/if}</h1>
+    <h1>
+      {#if onswitch}<NameButton name={name ?? w.title} onpress={onswitch} />{:else}{name ?? w.title}{/if}
+    </h1>
     <IconButton icon="gear" label={settings.feed.settings} onclick={() => visit("/settings")} />
   </header>
   <OwnLibrary {...home} {visit} />

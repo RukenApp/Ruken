@@ -3,7 +3,6 @@
      stands in the same spot over a clip (glass) and on a solid page. The lit place carries `aria-current`; the back triggers move along it
      (`data-pad-menubar`, owner 2026-12-06 00:34 UTC). Reference: Game Pass (the frame). -->
 <script lang="ts">
-  import { page } from "$app/state";
   import Dot from "./Dot.svelte";
   import Face from "./Face.svelte";
   import Icon from "./Icon.svelte";
@@ -19,12 +18,15 @@
     current,
     inboxNew = 0,
     overClip = false,
+    using,
     onpick,
     onsearch,
   }: {
     current?: Place;
     inboxNew?: number;
     overClip?: boolean;
+    /** The studio they use Ruken as, which stands in the place of You on every page. */
+    using?: { name: string; photo: string | null } | null;
     onpick?: (place: Place, button: HTMLButtonElement) => void;
     onsearch?: () => void;
   } = $props();
@@ -35,8 +37,6 @@
     { place: "inbox", icon: "bell" },
     { place: "you", icon: "you" },
   ];
-  /** The studio they use Ruken as, which stands in the place of You on every page. */
-  const using = $derived(page.data.using);
   const named = (place: Place) =>
     place === "inbox" && inboxNew > 0
       ? words.menu.inboxNew(inboxNew)
@@ -119,7 +119,7 @@
     --face-small: calc(var(--space-6) + var(--space-1));
     display: grid;
     justify-items: center;
-    gap: 2px;
+    gap: var(--space-1);
     max-width: var(--menu-item-narrow);
     font: var(--weight-strong) var(--text-xs) / var(--line-tight) var(--font-text);
   }
@@ -166,6 +166,10 @@
     .item {
       min-width: var(--target-small);
       min-height: var(--target-small);
+    }
+    /* Back stands right beside it, so there is room for the studio's photo alone. */
+    .as > span:last-child {
+      display: none;
     }
   }
   /* On a computer: one column down the left edge, with Ruken on top and Search among the places. It stands in the same spot on

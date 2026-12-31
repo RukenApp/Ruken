@@ -19,17 +19,19 @@ async function call(method: "GET" | "POST", status: number, input = "", signedIn
     headers: { origin: from, "content-type": "application/json" },
     body: method === "POST" ? input : undefined,
   });
+  const viewer = signedIn
+    ? {
+        userId: "one",
+        ageBand: "adult",
+        teams: [
+          { id: "fern", role: "owner", working: false },
+          { id: "frog", role: "numbers", working: true },
+        ],
+      }
+    : null;
   const locals = {
-    viewer: signedIn
-      ? {
-          userId: "one",
-          ageBand: "adult",
-          teams: [
-            { id: "fern", role: "owner", working: false },
-            { id: "frog", role: "numbers", working: true },
-          ],
-        }
-      : null,
+    viewer,
+    person: viewer,
     root: { opensAt: null, auth: { production: true } },
   };
   let writes = 0,

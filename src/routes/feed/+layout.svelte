@@ -10,9 +10,12 @@
   };
 </script>
 
-<FeedScreen
-  bind:this={feed}
-  data={page.data as FirstPage}
-  tab={page.route.id === "/feed/followed" ? "followed" : page.route.id === "/feed/your-turn" ? "your-turn" : "fresh"}
-/>
+<!-- Another account starts a feed of its own, so no heart or follow of the last one stays. -->
+{#key page.data.using?.id}
+  <FeedScreen
+    bind:this={feed}
+    data={page.data as FirstPage}
+    tab={page.route.id === "/feed/followed" ? "followed" : page.route.id === "/feed/your-turn" ? "your-turn" : "fresh"}
+  />
+{/key}
 {@render children()}

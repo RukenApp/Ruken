@@ -2,7 +2,7 @@ import type { UsingWords } from "./shape.ts";
 
 export const words: UsingWords = {
   locale: "ru",
-  title: "От чьего имени",
+  title: "Использовать Ruken от имени",
   open: name => `${name}. Сменить аккаунт для Ruken`,
   you: "Вы",
   news: n => `Новое: ${n}`,
@@ -15,6 +15,7 @@ export const words: UsingWords = {
     line: "После её открытия сменился аккаунт, от имени которого вы пользуетесь Ruken, поэтому ничего не сохранилось.",
     go: "Загрузить заново",
   },
+  team: "Это видят только владельцы и те, кто может редактировать.",
   followBack: "Отслеживать в ответ",
   level: {
     owner: studio => `Всё: команда, цены, страница и название, а также действия в Ruken от имени ${studio}.`,

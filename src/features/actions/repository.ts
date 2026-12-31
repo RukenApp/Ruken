@@ -550,6 +550,7 @@ export async function friendLikesOf(viewerId: string | null, gameIds: readonly s
           makerPage: { listed: true },
           followers: { some: { followerId: viewerId } },
           follows: { some: { makerId: viewerId } },
+          studio: null,
         },
       },
       select: {

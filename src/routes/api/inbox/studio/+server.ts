@@ -7,7 +7,7 @@ export const GET: RequestHandler = async ({ url, locals }) => {
   const query = studioQuery(url.searchParams);
   if (!query) return empty(400);
   const { userId } = locals.viewer;
-  const limit = await inboxLimit(userId, "read");
+  const limit = await inboxLimit(locals.viewer, "read");
   if (!limit.allowed) return empty(429, limit.retryAfterSeconds);
   return Response.json(
     await forMaker(userId, { ...query, hides: locals.root.hides, edits: locals.studio?.role === "edit" }),

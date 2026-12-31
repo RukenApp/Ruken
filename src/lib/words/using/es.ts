@@ -8,13 +8,14 @@ export const words: UsingWords = {
   news: n => (n === 1 ? "1 novedad" : `${n} novedades`),
   start: "Crear un estudio nuevo",
   yours: "Tus juegos, partidas guardadas y ajustes siguen siendo tuyos, uses Ruken como quien lo uses.",
-  failed: "No se pudo hacer. Revisa tu wifi o tus datos e inténtalo de nuevo.",
+  failed: "No se pudo hacer. Revisa tu Wi-Fi o tus datos e inténtalo de nuevo.",
   gone: "Ya no puedes usar Ruken como ese estudio.",
   changed: {
     title: "Esta página ya no está al día",
     line: "La cuenta con la que usas Ruken cambió después de abrirla, así que no se guardó nada.",
     go: "Cargarla de nuevo",
   },
+  team: "Solo lo ven los Titulares y quienes pueden editar.",
   followBack: "Seguir también",
   level: {
     owner: studio => `Todo: el equipo, los precios, su página y su nombre, y usar Ruken como ${studio}.`,

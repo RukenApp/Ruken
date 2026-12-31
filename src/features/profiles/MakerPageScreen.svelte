@@ -287,7 +287,10 @@
                 </div>{/if}
               {#if details?.checks?.photo?.state === "held"}<div data-check="held">{@render held()}</div>{/if}
               <h1>
-                {#if profile.own && onswitch}<NameButton name={profile.name} onpress={onswitch} />{:else}{profile.name}{/if}
+                {#if profile.own && onswitch}<NameButton
+                    name={profile.name}
+                    onpress={onswitch}
+                  />{:else}{profile.name}{/if}
               </h1>
               {#if handle}<span class="address">{"ruken.io/@" + handle}</span>{/if}
               <div class="acts">
@@ -477,6 +480,7 @@
       <MenuBar
         current={profile.own ? "you" : undefined}
         {inboxNew}
+        using={page.data.using}
         onsearch={() => goto(resolve("/search"))}
         onpick={go}
       />

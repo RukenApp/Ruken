@@ -9,10 +9,20 @@ import { PUT as followGame } from "../../../src/routes/api/games/[slug]/follow/+
 import { PUT as mark } from "../../../src/routes/api/games/[slug]/marks/[kind]/+server.ts";
 import { GET as inbox } from "../../../src/routes/api/inbox/+server.ts";
 import { POST as seen } from "../../../src/routes/api/inbox/seen/+server.ts";
-import { PUT as useAs } from "../../../src/routes/api/studios/use/+server.ts";
+import { GET as whom, PUT as useAs } from "../../../src/routes/api/studios/use/+server.ts";
+import { GET as did } from "../../../src/routes/api/make/did/+server.ts";
 import { PUT as workIn } from "../../../src/routes/api/studios/+server.ts";
 import { load as personPage } from "../../../src/routes/[handle=at]/+page.server.ts";
 import { leaveStudio, removeMember, setRole, sweepActs } from "../../../src/features/studios/studios.ts";
+import { load as search } from "../../../src/routes/search/+page.server.ts";
+import { load as feedPage } from "../../../src/routes/feed/+page.server.ts";
+import { load as followed } from "../../../src/routes/feed/followed/+page.server.ts";
+import { load as yourTurn } from "../../../src/routes/feed/your-turn/+page.server.ts";
+import { GET as studioInbox } from "../../../src/routes/api/inbox/studio/+server.ts";
+import { GET as moreFeed } from "../../../src/routes/api/feed/+server.ts";
+import { followsPage } from "../../../src/features/profiles/profiles.ts";
+import { feedOf } from "../../../src/features/feed/feed.ts";
+import type { DidList } from "../../../src/features/studio/history/did-rows.ts";
 import type { InboxPage } from "../../../src/features/inbox/inbox.browser.ts";
 
 const origin = "http://localhost:4173",
@@ -103,6 +113,8 @@ beforeAll(async () => {
 beforeEach(async () => {
   for (const table of [
     "studioAct",
+    "moderationNotice",
+    "gameChange",
     "makerFollow",
     "gameMark",
     "gameFollow",
@@ -143,14 +155,15 @@ type Press = {
   method?: string;
   params?: Record<string, string>;
   body?: object;
+  query?: string;
   /** Which account the page that asks says it was opened as. */ as?: string;
   key?: string;
   from?: string;
 };
 /** One request of this device, through the hook and on to the address itself. */
 async function ask(device: string, id: string, run: Handler | null, press: Press = {}) {
-  const { method = "GET", params = {}, body, as, key, from = origin } = press;
-  const url = new URL(origin + id.replaceAll(/\[(\w+)(?:=\w+)?\]/g, (_, name: string) => params[name]!));
+  const { method = "GET", params = {}, body, query = "", as, key, from = origin } = press;
+  const url = new URL(origin + id.replaceAll(/\[(\w+)(?:=\w+)?\]/g, (_, name: string) => params[name]!) + query);
   const cookie = device + "." + createHmac("sha256", secret).update(device).digest("base64");
   let ran: App.Locals | undefined, data: unknown;
   const event = {
@@ -330,7 +343,7 @@ it("does nothing when the page was opened as another account", async () => {
 it("ends at once for someone let go, made less, or who left, and takes their name off", async () => {
   for (const end of [
     () => removeMember("mia", "fern", "leo"),
-    () => leaveStudio("leo", "fern"),
+    () => leaveStudio("leo", "fern", null),
     () => setRole("mia", "fern", "leo", "numbers"),
   ]) {
     await db.studioAct.deleteMany();
@@ -373,10 +386,9 @@ it("counts a studio's presses as its person's too, so nobody does more by having
     db.rateLimit.create({ data: { key: "api:actions:" + id, count: 300, lastRequest: BigInt(Date.now()) } });
   await use("mia", "fern");
   await like("mia", "moss-runner", true, { as: "fern" });
-  expect((await db.rateLimit.findMany({ where: { key: { startsWith: "api:actions:" } } })).map(row => row.key).sort()).toEqual([
-    "api:actions:fern",
-    "api:actions:mia",
-  ]);
+  expect(
+    (await db.rateLimit.findMany({ where: { key: { startsWith: "api:actions:" } } })).map(row => row.key).sort(),
+  ).toEqual(["api:actions:fern", "api:actions:mia"]);
   await db.rateLimit.deleteMany();
   await full("mia");
   expect((await like("mia", "moss-runner", false, { as: "fern" })).status).toBe(429);
@@ -489,4 +501,180 @@ it("forgets what the team did after a year", async () => {
   expect(await acts()).toHaveLength(1);
   await apart(() => sweepActs(new Date(Date.now() + 366 * day), 365));
   expect(await acts()).toHaveLength(0);
+});
+
+it("offers themselves and the studios they own or can edit, each with what is new in its inbox", async () => {
+  await follow("twackle", "fern");
+  const offered = async (device: string) => {
+    const { status, json } = await ask(device, "/api/studios/use", whom);
+    expect(status).toBe(200);
+    return (json as { accounts: { id: string | null; role: string | null; now: boolean; news: number }[] }).accounts;
+  };
+  await use("mia", "fern");
+  expect(await offered("mia")).toMatchObject([
+    { id: null, now: false, news: 0 },
+    { id: "fern", role: "owner", now: true, news: 1 },
+    { id: "moss", role: "owner", now: false, news: 0 },
+  ]);
+  expect(await offered("leo")).toMatchObject([
+    { id: null, now: true },
+    { id: "fern", role: "edit", now: false, news: 1 },
+  ]);
+  // Someone who only sees numbers has nobody to switch to.
+  expect(await offered("joan")).toMatchObject([{ id: null, now: true }]);
+});
+
+it("tells the Owners and the people who can edit what the team did, in one list by when, and nobody else", async () => {
+  const game = await db.game.findUniqueOrThrow({ where: { slug: "floor-fifty" } }),
+    minute = (n: number) => new Date(Date.now() - n * 60_000);
+  // 50 of each, turn about, so both run over the page.
+  for (let n = 0; n < 50; n++) {
+    await db.studioAct.create({
+      data: { studioId: "fern", byId: "leo", what: "like", on: true, gameId: game.id, at: minute(200 - 2 * n) },
+    });
+    await db.gameChange.create({
+      data: { gameId: game.id, what: "one_line", before: "a", after: "b", byId: "mia", at: minute(199 - 2 * n) },
+    });
+  }
+  const read = (device: string, query = "") => ask(device, "/api/make/did", did, { query: "?as=fern" + query });
+  for (const device of ["mia", "leo"]) {
+    const seen: string[] = [];
+    let at = Infinity,
+      next: string | null = "";
+    for (let page = 0; next !== null; page++) {
+      const { status, json } = await read(device, next && "&before=" + next);
+      expect(status, device).toBe(200);
+      const list = json as DidList;
+      expect(page).toBeLessThan(3);
+      for (const { at: when, act, change } of list.rows) {
+        expect(+new Date(when)).toBeLessThan(at);
+        at = +new Date(when);
+        seen.push(act ? "a" + act.id : "c" + change!.id);
+        expect((act ?? change)!.by).toMatchObject({ me: device === (act ? "leo" : "mia") });
+      }
+      next = list.more;
+    }
+    expect(new Set(seen).size).toBe(100);
+    expect(seen).toHaveLength(100);
+  }
+  for (const device of ["joan", "twackle"]) expect((await read(device)).json, device).toBeNull();
+  for (const before of ["", "1", "start", "0.0", "1.x"])
+    expect((await read("mia", "&before=" + before)).status).toBe(400);
+  // Someone let go loses it at once, and their name comes off.
+  await db.studioMember.deleteMany({ where: { userId: "leo" } });
+  expect((await read("leo")).json).toBeNull();
+});
+
+it("keeps whoever they blocked or muted, or who blocked them, out of search and the feed as a studio too", async () => {
+  type Page = {
+    found?: { games: { slug: string }[]; makers: { handle: string }[] };
+    browse?: { games: { slug: string }[] };
+  };
+  const slugs = (value: unknown) =>
+    [...JSON.stringify(value ?? null).matchAll(/"slug":"([^"]+)"/g)].map(([, slug]) => slug);
+  let next: string | null = null;
+  // The feed shows only games with a clip.
+  for (const { id, publicId } of await db.game.findMany())
+    for (const shape of ["upright", "wide"] as const)
+      await db.gameClip.create({
+        data: {
+          gameId: id,
+          shape,
+          key: `clips/${publicId}/${shape}-${"a".repeat(16)}.mp4`,
+          contentType: "video/mp4",
+          bytes: 1,
+          ladder: [360],
+          width: 360,
+          height: 640,
+          durationMs: 15_000,
+          encodedAt: new Date(),
+        },
+      });
+  const seenBy = async () => {
+    const find = async (q: string) => (await ask("mia", "/search", search, { query: "?q=" + q })).data as Page;
+    const other = await db.user.findUniqueOrThrow({ where: { id: "leo" }, include: { makerPage: true } });
+    const { first } = (await ask("mia", "/feed", feedPage)).data as { first: { next: string | null } };
+    next ??= first.next;
+    const viewer = { userId: "fern", personId: "mia", ageBand: "adult" } as never;
+    return {
+      maker: (await find("twackle")).found!.makers.map(({ handle }) => handle),
+      game: slugs((await find("moss")).found!.games),
+      browse: slugs(((await ask("mia", "/search", search)).data as Page).browse),
+      feed: slugs(first),
+      more: slugs((await ask("mia", "/api/feed", moreFeed, { query: "?after=" + next })).json),
+      behind: slugs(
+        await apart(() => feedOf(rootOf(), undefined, "mia").pageForSlug("floor-fifty", undefined, "fern", "adult")),
+      ),
+      followers: (await apart(() => followsPage(other.makerPage!.handle, viewer, "followers")))!.people.map(
+        p => p.handle,
+      ),
+    };
+  };
+  const rootOf = () => root as never;
+  const root = (await ask("mia", "/feed", null)).locals!.root;
+  await db.makerFollow.create({ data: { followerId: "twackle", makerId: "leo", followedAt: new Date() } });
+  await use("mia", "fern");
+  const all = await seenBy();
+  for (const [where, found] of Object.entries(all))
+    expect(found, where).toContain(where === "maker" || where === "followers" ? "twackle" : "moss-runner");
+  for (const [userId, otherId, kind] of [
+    ["twackle", "mia", "block"],
+    ["mia", "twackle", "block"],
+    ["mia", "twackle", "mute"],
+    ["twackle", "fern", "block"],
+  ] as const) {
+    await db.personLimit.deleteMany();
+    await db.personLimit.create({ data: { userId, otherId, kind, madeAt: new Date() } });
+    for (const [where, found] of Object.entries(await seenBy())) {
+      // A search for a game still finds what someone muted made, for everyone.
+      if (kind === "mute" && where === "game") continue;
+      expect(found, `${userId} ${kind}s ${otherId}: ${where}`).not.toContain("twackle");
+      expect(found, `${userId} ${kind}s ${otherId}: ${where}`).not.toContain("moss-runner");
+    }
+  }
+});
+
+it("has no friends, and shows nobody's friends' feed", async () => {
+  await db.makerFollow.create({ data: { followerId: "twackle", makerId: "fern", followedAt: new Date() } });
+  await db.user.update({ where: { id: "twackle" }, data: { adultOn: new Date(Date.now() + 400 * 864e5) } });
+  try {
+    await use("mia", "fern");
+    await follow("mia", "twackle", true, { as: "fern" });
+    const { data } = await ask("mia", "/[handle=at]", personPage, { params: { handle: "@twackle" } });
+    expect((data as { profile: object }).profile).toMatchObject({ relation: "none", privacy: "friends" });
+    for (const [id, run] of [
+      ["/feed/followed", followed],
+      ["/feed/your-turn", yourTurn],
+    ] as const)
+      await expect(ask("mia", id, run)).rejects.toMatchObject({ status: 303, location: "/feed" });
+  } finally {
+    await db.user.update({ where: { id: "twackle" }, data: { adultOn: new Date("2020-01-01") } });
+  }
+});
+
+it("counts reading the inbox on the person first, so one of the team never uses up the studio's reads", async () => {
+  await use("mia", "fern");
+  await use("leo", "fern");
+  const read = (device: string) => ask(device, "/api/inbox", inbox, { as: "fern" });
+  await read("mia");
+  const row = await db.rateLimit.findMany({ where: { key: { startsWith: "api:inbox:read:" } } });
+  expect(row.map(({ key }) => key).toSorted()).toEqual(["api:inbox:read:fern", "api:inbox:read:mia"]);
+  await db.rateLimit.updateMany({ where: { key: "api:inbox:read:mia" }, data: { count: 120 } });
+  expect((await read("mia")).status).toBe(429);
+  expect((await read("leo")).status).toBe(200);
+  expect((await db.rateLimit.findUniqueOrThrow({ where: { key: "api:inbox:read:fern" } })).count).toBe(2);
+  // The Studio's own inbox counts the same way.
+  const work = (device: string) => ask(device, "/api/inbox/studio", studioInbox, { query: "?as=fern" });
+  expect((await work("mia")).status).toBe(429);
+  expect((await work("leo")).status).toBe(200);
+  expect((await db.rateLimit.findUniqueOrThrow({ where: { key: "api:inbox:read:fern" } })).count).toBe(3);
+});
+
+it("says in the download which studio each phone or computer uses", async () => {
+  await use("mia", "fern");
+  const { detailsOf } = await import("../../../src/features/accounts/store/details.ts");
+  const { sessions } = (await apart(() => detailsOf(db as never, "mia"))) as never as {
+    sessions: { using: { user: { makerPage: { handle: string } } } | null }[];
+  };
+  expect(sessions.map(({ using }) => using?.user.makerPage.handle ?? null).toSorted()).toEqual(["fern", null]);
 });

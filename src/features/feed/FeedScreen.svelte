@@ -157,10 +157,17 @@
       }
       return { ...clip, marks, maker, wishlisted, playing: undefined, post };
     });
-    return { index: Math.min(index, clips.length - 1), items: clips, next: list.next, end: list.end, signedIn };
+    return {
+      index: Math.min(index, clips.length - 1),
+      items: clips,
+      next: list.next,
+      end: list.end,
+      signedIn,
+      as: page.data.using?.id,
+    };
   }
   export function restore(saved?: ReturnType<typeof capture>) {
-    if (!saved?.items.length || signedIn !== saved.signedIn) return;
+    if (!saved?.items.length || signedIn !== saved.signedIn || page.data.using?.id !== saved.as) return;
     // A first page still on its way is not for this list.
     request?.abort();
     request = undefined;
@@ -254,13 +261,16 @@
   const search = () => go(resolve("/search"));
   async function go(path: string, options?: Parameters<typeof goto>[1]) {
     const mine = stay();
+    let moved: string | undefined;
     try {
       // Kit keeps an answer nobody went to, and a request that is stuck, for the next time the page is asked for.
       // Invalidating throws that away. This matches no load, so none runs again, and `true` keeps the page's state.
       if (asked.includes(path)) await invalidate(() => false, true);
       if (mine !== moves) return;
       asked.push(path);
-      await preloadData(path);
+      const found = await preloadData(path);
+      // They switched account in another tab, and this one has no such feed. The page is still the last account's, so all of it is read again.
+      if (found.type === "redirect" && path.startsWith("/feed")) moved = found.location;
     } catch {
       if (mine === moves) stay();
     }
@@ -268,7 +278,7 @@
     if (item) sound.leave();
     if (path.startsWith("/feed")) landing = mine;
     // eslint-disable-next-line svelte/no-navigation-without-resolve -- every caller resolves its path
-    await goto(path, options);
+    await goto(moved ?? path, moved ? { ...options, invalidateAll: true } : options);
     if (landing === mine) landing = 0;
   }
   function openGame() {
@@ -651,6 +661,7 @@
         current="feed"
         overClip
         inboxNew={data.inboxNew ?? page.data.inboxNew ?? 0}
+        using={page.data.using}
         onpick={place => (place === "feed" ? choose("fresh") : press(place))}
       />
     {/snippet}

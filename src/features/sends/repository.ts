@@ -19,15 +19,18 @@ export async function friendsOf(userId: string, clock = systemClock) {
     JOIN "User" u ON u.id = a."makerId"
     JOIN "MakerPage" p ON p."userId" = u.id
     WHERE a."followerId" = ${userId} AND u.id <> ${userId} AND u.status = 'active' AND p.listed
+      AND NOT EXISTS (SELECT 1 FROM "Studio" s WHERE s."userId" = u.id)
       AND ${apartSql(userId, Prisma.sql`u.id`)}
     ORDER BY GREATEST(a."followedAt", b."followedAt") DESC, p.handle LIMIT 200`);
   return rows.map(row => friendFace(row, clock));
 }
 
+/** Their friends: people who follow them back. A studio is nobody's friend. */
 function mutual(userId: string) {
   return {
     ...notApart(userId),
     status: "active" as const,
+    studio: null,
     id: { not: userId },
     followers: { some: { followerId: userId } },
     follows: { some: { makerId: userId } },

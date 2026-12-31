@@ -36,7 +36,7 @@
       data.following,
       (id, on) => followMaker(handle, id, on),
       words.unfollowed(name),
-      page.data.using && words.as.follow(page.data.using.name),
+      page.data.using ? words.as.follow(page.data.using.name) : undefined,
     );
     return { commands, follow };
   });
@@ -48,10 +48,10 @@
 
 {#snippet library()}{#if data.own?.home}<OwnLibrary {...data.own.home} />{/if}{/snippet}
 {#snippet saved()}{#if data.own}<div class="list">
-      <PrivateLine /><MarkGrid tall tab="saved" {...data.own.saved} />
+      <PrivateLine studio={!!page.data.using} /><MarkGrid tall tab="saved" {...data.own.saved} />
     </div>{/if}{/snippet}
 {#snippet liked()}{#if data.own}<div class="list">
-      <PrivateLine /><MarkGrid tall tab="liked" {...data.own.liked} />
+      <PrivateLine studio={!!page.data.using} /><MarkGrid tall tab="liked" {...data.own.liked} />
     </div>{/if}{/snippet}
 
 <PageHead
@@ -91,7 +91,11 @@
     </MakerPageScreen>
   </PageColours>
 {/key}
-<Later bind:open={switching} load={() => import("../features/studios/UseAs.svelte")} {near} />
+<Later
+  bind:open={switching}
+  load={() => import("../features/studios/studios.browser.ts").then(studios => studios.useAs())}
+  {near}
+/>
 
 <style>
   .list {

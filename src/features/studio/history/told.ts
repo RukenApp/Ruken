@@ -73,13 +73,7 @@ export const titleOf = (row: HistoryRow, w: HistoryWords) => together(whoOf(row,
 export const joinedTitle = ({ by }: Joined, w: HistoryWords) => together(nameOf(by, w), w.did.joined);
 
 /** What stands under a line: the game when its title leaves that out, a price, who said yes and when. */
-export function lineOf(
-  row: HistoryRow,
-  now: number,
-  w: HistoryWords,
-  locale: string,
-  when = w.ago(now - +row.at),
-) {
+export function lineOf(row: HistoryRow, now: number, w: HistoryWords, locale: string, when = w.ago(now - +row.at)) {
   const { what, before, after, game, okBy } = row,
     price =
       what === "extra" && onlyPrice(row)

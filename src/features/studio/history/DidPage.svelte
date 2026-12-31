@@ -2,6 +2,7 @@
 <script lang="ts">
   import { onMount, untrack } from "svelte";
   import { resolve } from "$app/paths";
+  import type { PathnameWithSearchOrHash } from "$app/types";
   import EmptyState from "../../../lib/ui/EmptyState.svelte";
   import Face from "../../../lib/ui/Face.svelte";
   import Icon from "../../../lib/ui/Icon.svelte";
@@ -13,7 +14,7 @@
   import { pickUsingWords } from "../../../lib/words/using/index.ts";
   import type { Act } from "../../studios/studios.browser.ts";
   import RoomTop from "../../shell/RoomTop.svelte";
-  import type { DidList, DidRow } from "./did.ts";
+  import type { DidList, DidRow } from "./did-rows.ts";
   import { lineOf, titleOf } from "./told.ts";
   import "../studio.css";
 
@@ -102,8 +103,10 @@
             <li data-act={act ? act.what : "change"}>
               <Row
                 title={act ? said(act) : titleOf(change!, h)}
-                line={act ? `${w.as(name)} · ${time.format(at)}` : lineOf(change!, now, h, words.locale, time.format(at))}
-                href={act?.href ? resolve(act.href as "/") : undefined}
+                line={act
+                  ? `${w.as(name)} · ${time.format(at)}`
+                  : lineOf(change!, now, h, words.locale, time.format(at))}
+                href={act?.href ? resolve(act.href as PathnameWithSearchOrHash) : undefined}
               >
                 {#snippet picture()}<Face name={by?.name ?? w.left} src={by?.photo ?? undefined} />{/snippet}
               </Row>
@@ -124,7 +127,7 @@
 </section>
 
 <style>
-  h2 {
+  .group > h2 {
     color: var(--sage);
     font: var(--weight-strong) var(--text-md) / var(--line-tight) var(--font-text);
   }

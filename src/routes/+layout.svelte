@@ -74,7 +74,7 @@
         {@render children()}
         {#snippet account()}
           {#if outdated}
-            {#await import("../features/studios/OutdatedCard.svelte") then card}<card.default
+            {#await import("../features/studios/studios.browser.ts").then( studios => studios.outdatedCard() ) then card}<card.default
                 bind:open={outdated}
               />{/await}
           {/if}

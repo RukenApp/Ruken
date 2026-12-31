@@ -1,6 +1,7 @@
 import { apartOf, apartSql, restrictedSql } from "../people/people.ts";
 import { visibleReplySql } from "../talks/talks.ts";
 import { chicagoDayOf, systemClock, type Clock } from "../../lib/clock.ts";
+import type { Viewer } from "../accounts/accounts.ts";
 import type { Hidden } from "../../lib/hidden.ts";
 import { prisma } from "../../lib/server/db.ts";
 import { Prisma } from "../../lib/server/generated/prisma/client.ts";
@@ -38,11 +39,17 @@ export const inboxOptions = ({ opensAt, auth, hides }: Pick<AppRoot, "opensAt" |
   hides,
 });
 
-export function inboxLimit(userId: string, action: "read" | "seen" | "alerts", clock = systemClock) {
-  return createRateLimiter(prisma(), clock).hit(`api:inbox:${action}:${userId}`, {
-    max: action === "read" ? 120 : 30,
-    windowMs: 60_000,
-  });
+/** Someone who uses a studio counts themselves first, so they read no more by having studios, and use up no more of the team's. */
+export async function inboxLimit(
+  { userId, personId }: Pick<Viewer, "userId" | "personId">,
+  action: "read" | "seen" | "alerts",
+  clock = systemClock,
+) {
+  const limiter = createRateLimiter(prisma(), clock),
+    hit = (id: string) =>
+      limiter.hit(`api:inbox:${action}:${id}`, { max: action === "read" ? 120 : 30, windowMs: 60_000 });
+  const own = await hit(personId ?? userId);
+  return own.allowed && personId ? hit(userId) : own;
 }
 
 async function creatorRows(
@@ -344,7 +351,7 @@ export async function setAlert({ userId }: Player, id: string, kind: AlertKind, 
       id,
       kind: "alert",
       fingerprint: await fingerprint("alert", { kind, on }),
-      limit: () => inboxLimit(userId, "alerts", clock),
+      limit: () => inboxLimit({ userId }, "alerts", clock),
     },
     async (tx, changedAt) => {
       // Database defaults supply the other choices on the first write.

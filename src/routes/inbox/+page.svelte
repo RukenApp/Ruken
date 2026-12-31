@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import { goto, invalidate } from "$app/navigation";
   import { resolve } from "$app/paths";
   import {
@@ -27,9 +28,11 @@
       });
   });
   const words = pickActionWords(getWords().locale);
-  // One for each person, whatever row they are on, and all anew when the page is another account's.
+  const account = $derived(data.using?.id);
+  // One for each person, whatever row they are on, and all anew when the page is another account's. Reading the count again keeps them.
   const following = $derived.by(() => {
-    const using = data.using,
+    void account;
+    const using = untrack(() => data.using),
       commands = pageCommands("/inbox", true, words.failed, using),
       // eslint-disable-next-line svelte/prefer-svelte-reactivity -- Only a place to keep what each row made.
       people = new Map<string, ReturnType<typeof commands.toggle>>();

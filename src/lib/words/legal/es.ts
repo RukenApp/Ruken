@@ -188,6 +188,10 @@ export const words = {
       "Cuando tú o tu equipo cambian un juego, guardamos qué cambió, cuándo y quién lo hizo. Si se hizo con una clave creada para un asistente o un script, también guardamos el nombre de la clave. Si enviamos archivos nuevos desde GitHub por ellos, guardamos eso. De los textos, las respuestas, los precios, los colores y el origen de los archivos, también guardamos lo que había antes. Guardamos quién lo envió a revisión, cuándo lo recibieron los jugadores, si lo revisamos y, si se deshizo, cuándo y quién. Cada cambio se queda hasta un año. En un estudio, sus Titulares y las personas que pueden editar ven los cambios y quién los hizo. Cuando dejas un equipo, tu nombre y los de tus claves se quitan de los cambios de allí.",
       "Si creas una clave para un asistente de IA o un script, guardamos su nombre, una copia codificada de la clave, para qué juegos es, qué puede hacer, y cuándo se creó y se usó por última vez. Lo eliminamos cuando quitas la clave, cambias tu contraseña, dejas ese equipo o eliminas tu cuenta. El nombre de la clave se queda en los cambios que hizo hasta un año, o hasta que dejes ese equipo. Si nos pides enviar versiones nuevas desde GitHub, guardamos quién lo activó y cuándo, la versión más nueva que vimos y cuándo miramos. Lo eliminamos cuando se desactiva.",
     ],
+    using: [
+      "Si usas Ruken como un estudio, guardamos lo que sigues, marcas con me gusta o guardas, lo que deshaces y cuándo, hasta un año. Sus Titulares y las personas que pueden editar pueden ver que fuiste tú. Cuando dejas el equipo, tu nombre se quita de ello.",
+      "Guardamos qué estudio usas en cada teléfono o computadora, hasta que vuelvas a tu cuenta o cierres sesión.",
+    ],
     notices: {
       keep: "Si haces juegos, te enviamos un email cuando pasa algo con ellos o con tu estudio, como una pregunta, una reseña, una venta, alguien que se une a tu equipo o noticias de Ruken. Tú eliges qué te enviamos en tu Estudio. Guardamos qué elegiste y cuándo, y cuándo te enviamos noticias por última vez. Eliminamos todo eso con tu cuenta.",
       resend:

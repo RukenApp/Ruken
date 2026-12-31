@@ -2,16 +2,9 @@
 // its games, in one list by when it was.
 import { historyOf } from "../../games/games.ts";
 import { actsOf } from "../../studios/studios.ts";
-import type { HistoryRow } from "../../games/games.browser.ts";
-import type { Act } from "../../studios/studios.browser.ts";
+import type { DidList } from "./did-rows.ts";
 
 export const DID_PAGE = 40;
-export type DidRow = { at: Date } & ({ act: Act; change: null } | { act: null; change: HistoryRow });
-export interface DidList {
-  rows: DidRow[];
-  /** Where the next ones start, or null at the end. */
-  more: string | null;
-}
 
 /** How far a reader is in each of the two: after which one, from the start (`undefined`), or past its last (null). */
 type Place = { act?: number | null; change?: number | null };

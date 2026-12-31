@@ -188,6 +188,10 @@ export const words = {
       "Quando você ou sua equipe muda um jogo, guardamos o que mudou, quando e quem fez. Se foi feito com uma chave criada para um assistente ou um script, guardamos também o nome da chave. Se enviamos arquivos novos do GitHub por eles, guardamos isso. De textos, respostas, preços, cores e da origem dos arquivos, também guardamos o que havia antes. Guardamos quem enviou para análise, quando os jogadores receberam, se conferimos e, se foi desfeito, quando e por quem. Cada mudança fica por até um ano. Em um estúdio, os Admins e quem pode editar veem as mudanças e quem fez. Quando você sai de uma equipe, seu nome e os nomes das suas chaves saem das mudanças de lá.",
       "Se você cria uma chave para um assistente de IA ou um script, guardamos o nome dela, uma cópia embaralhada da chave, para quais jogos ela serve, o que pode fazer, e quando foi criada e usada pela última vez. Excluímos isso quando você remove a chave, muda sua senha, sai dessa equipe ou exclui sua conta. O nome da chave fica nas mudanças que ela fez por até um ano, ou até você sair dessa equipe. Se você pede para enviarmos versões novas do GitHub, guardamos quem ligou isso e quando, a versão mais nova que vimos e quando olhamos. Excluímos isso quando é desligado.",
     ],
+    using: [
+      "Se você usa o Ruken como um estúdio, guardamos o que você segue, curte ou salva, o que desfaz e quando, por até um ano. Os Admins e as pessoas que podem editar podem ver que foi você. Quando você sai da equipe, seu nome sai disso.",
+      "Guardamos qual estúdio você está usando em cada celular ou computador, até você voltar para a sua conta ou sair dela.",
+    ],
     notices: {
       keep: "Se você faz jogos, mandamos um e-mail quando algo acontece com eles ou com seu estúdio, como uma pergunta, uma avaliação, uma venda, alguém entrando na sua equipe ou novidades do Ruken. Você escolhe o que mandamos no seu Estúdio. Guardamos o que você escolheu e quando, e quando mandamos novidades pela última vez. Excluímos tudo isso com sua conta.",
       resend:

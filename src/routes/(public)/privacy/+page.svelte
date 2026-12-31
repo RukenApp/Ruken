@@ -21,6 +21,7 @@
       deeper: boolean;
       notices: boolean;
       playerEmails: boolean;
+      asStudio: boolean;
     };
   } = $props();
 

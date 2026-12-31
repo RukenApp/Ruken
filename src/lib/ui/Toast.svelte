@@ -27,7 +27,10 @@
     stays?: boolean;
     /** At the bottom, unless a card or a keyboard holds the bottom (components.md section 10). */
     place?: "bottom" | "top";
-    /** The studio they did it as: its photo stands where the tick is. */ by?: { name: string; photo: string | null } | null;
+    /** The studio they did it as: its photo stands where the tick is. */ by?: {
+      name: string;
+      photo: string | null;
+    } | null;
     onundo?: () => void;
     onretry?: () => void;
     ongone?: () => void;

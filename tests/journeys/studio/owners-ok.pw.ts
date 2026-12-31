@@ -156,7 +156,7 @@ test("someone who can edit changes a game page, and nothing goes for a check unt
     await checkClear(page);
     await mia.button("Save").click();
     await expect(page.getByText("Leo can edit now")).toBeVisible();
-    await expect(page.locator("[data-people]")).toContainText("Can edit");
+    await expect(page.locator("[data-level=edit]")).toContainText("Leo");
 
     // Leo opens the game, where an Owner's rooms aren't, and changes what it is about.
     await openApp(leo.page, "/make");
