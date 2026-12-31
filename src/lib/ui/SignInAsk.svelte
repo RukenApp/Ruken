@@ -52,8 +52,10 @@
       </Button>
     {:else}
       <div class="pair">
-        <Button wide onclick={onsignin}>{words.common.signIn}</Button>
-        <Button wide variant="quiet" onclick={onmake}>{beta?.join ?? words.signInAsk.make}</Button>
+        <!-- While Ruken is invite only most people here have no account, so the way to one comes first. -->
+        {#if beta}<Button wide onclick={onmake}>{beta.join}</Button>{/if}
+        <Button wide variant={beta ? "quiet" : undefined} onclick={onsignin}>{words.common.signIn}</Button>
+        {#if !beta}<Button wide variant="quiet" onclick={onmake}>{words.signInAsk.make}</Button>{/if}
       </div>
     {/if}
   {/snippet}

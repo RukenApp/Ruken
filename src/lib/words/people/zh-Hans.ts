@@ -3,7 +3,6 @@ import type { PeopleWordsShape } from "./shape.ts";
 
 const retry = "重试";
 const connection = "请检查Wi‑Fi或移动数据，然后重试。";
-const restrictLine = "对方给你的回复只有对方自己能看到。";
 
 export const words = {
   locale: "zh-Hans",
@@ -13,14 +12,12 @@ export const words = {
     report: "举报这个页面",
     mute: "屏蔽",
     unmute: "取消屏蔽",
-    restrict: "限制",
     unrestrict: "取消限制",
     block: "拉黑",
     unblock: "取消拉黑",
     memberMute: "隐藏对方的转发和评价。我们不会告诉对方。",
     makerMute: "在你的推荐里隐藏对方的片段。你拥有的游戏仍然可以玩。",
     unrestrictLine: "对方给你的回复会重新对所有人显示。",
-    restrictLine,
     memberBlock: "对方不能查看你的页面，也找不到你。",
     makerBlock: "隐藏对方的游戏并取消关注。你拥有的游戏仍然可以玩。",
     muteToo: (name: string) => `同时屏蔽${name}`,
@@ -34,9 +31,6 @@ export const words = {
     blockLine: "对方不能查看你的页面、找到你或回复你。",
     blockHint: "我们不会告诉对方。你可以随时在“设置”的“用户”里取消拉黑。",
     maker: "对方的游戏会从搜索和你的推荐里消失，你也会取消关注对方。你拥有的游戏和附加内容仍然可以从你的游戏库里玩。",
-    restrict: (name: string) => `限制${name}？`,
-    restricting: "正在限制",
-    restrictLine: "对方在你的评价和讨论里的回复只有对方自己能看到。你仍然可以查看对方的页面。我们不会告诉对方。",
     cancel: "取消",
     retry,
   },
@@ -45,7 +39,6 @@ export const words = {
     muted: (name: string) => `已屏蔽${name}。`,
     unmuted: "对方的转发和评价会重新显示。",
     makerUnmuted: "对方的片段会重新显示。",
-    restricted: (name: string) => `已限制${name}。${restrictLine}`,
     unrestricted: (name: string) => `已取消限制${name}。`,
     blocked: (name: string) => `已拉黑${name}。`,
     unblocked: (name: string) => `已取消拉黑${name}`,
@@ -58,7 +51,7 @@ export const words = {
     restricted: "已限制",
     count: (n: number) => (n === 0 ? "没有人" : `${n}人`),
     empty: "这里没有人",
-    hint: "你拉黑、屏蔽或限制的人会显示在这里。",
+    hint: "你拉黑或屏蔽的人会显示在这里。",
     failed: "这个列表没有加载出来",
     connection,
     retry,

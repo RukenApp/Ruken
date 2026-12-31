@@ -1,6 +1,7 @@
 <!-- Why a maker would put a game on Ruken, and how (public.html #makers): one calm column. Reference: Linktree. -->
 <script lang="ts">
   import { getWords } from "../../../lib/ui/words.ts";
+  import { hides } from "../../../lib/ui/hides.ts";
   import { pickMakerPagesWords } from "../../../lib/words/makerpages/index.ts";
   import { aiLooksFirst } from "../check.ts";
   import Close from "../Close.svelte";
@@ -40,7 +41,7 @@
     </Idea>
     <Idea title={w.tools} text={w.anyTools}>
       <ul>
-        {#each w.engines as engine (engine)}<li>{engine}</li>{/each}
+        {#each w.engines.filter(one => one !== "Unreal" || !hides("unreal")) as engine (engine)}<li>{engine}</li>{/each}
       </ul>
     </Idea>
     <Idea title={w.yours} text={w.keep} />
@@ -51,11 +52,11 @@
       </div>
       <p class="quiet">{w.pictures}</p>
     </Idea>
-    <Idea title={w.paid} way={{ label: w.seePaid, href: "/how-makers-are-paid" }}>
-      <Ticks lines={w.ways} />
-      <p>{w.fees}</p>
-      {#if fans}<p>{w.fan}</p>{/if}
-    </Idea>
+    {#if !hides("store")}<Idea title={w.paid} way={{ label: w.seePaid, href: "/how-makers-are-paid" }}>
+        <Ticks lines={w.ways} />
+        <p>{w.fees}</p>
+        {#if fans}<p>{w.fan}</p>{/if}
+      </Idea>{/if}
     <Idea title={w.how}><Steps {steps} /></Idea>
   </div>
   <Close title={w.close} ways={start} />

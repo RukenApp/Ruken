@@ -3,8 +3,10 @@
   import { RadioGroup } from "bits-ui";
   import Icon from "../../lib/ui/Icon.svelte";
   import { getWords } from "../../lib/ui/words.ts";
+  import { pickJoiningWords } from "../../lib/words/joining/index.ts";
   import { gapIn } from "../../lib/words/together.ts";
-  const { join: w, locale } = getWords();
+  const { locale } = getWords(),
+    w = pickJoiningWords(locale);
 </script>
 
 <RadioGroup.Root value="monthly" loop={false} class="rk-plans" aria-label={w.pick} data-state="monthly">

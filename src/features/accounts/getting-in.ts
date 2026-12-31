@@ -92,6 +92,7 @@ export interface Outcome {
   told?: boolean;
   says?: string;
   waits?: boolean;
+  addsEmail?: boolean;
   removed?: boolean;
   adult?: boolean;
   suggestions?: string[];

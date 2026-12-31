@@ -8,11 +8,17 @@ import { sentBy } from "../sends/sends.ts";
 import { ownedExtras } from "../store/store.ts";
 import { markedPosts } from "../creators/creators.ts";
 
-export async function library(viewer: Player, opensAt: Date | null, now = new Date(systemClock.epochMs())) {
+/** `early` is whether wishlists and playtests are there. */
+export async function library(
+  viewer: Player,
+  opensAt: Date | null,
+  now = new Date(systemClock.epochMs()),
+  early = true,
+) {
   const [history, wishes, playtests] = await Promise.all([
     playedBy(viewer.userId),
-    wishlistOf(viewer),
-    playtestsOf(viewer, opensAt, now),
+    early ? wishlistOf(viewer) : [],
+    early ? playtestsOf(viewer, opensAt, now) : [],
   ]);
   const ids = [...history.map(row => row.gameId), ...wishes.map(row => row.game.id), ...playtests.map(row => row.id)];
   const cards = await gameCards(viewer, [...new Set(ids)], true);
@@ -71,9 +77,9 @@ export async function ownedRow(viewer: Player, buying: boolean) {
   return mine && { count: mine.rows.length || (mine.older ? null : 0) };
 }
 
-export async function home(viewer: Player, opensAt: Date | null) {
+export async function home(viewer: Player, opensAt: Date | null, early = true) {
   const [{ played, wishlist, playtests }, games] = await Promise.all([
-    library(viewer, opensAt),
+    library(viewer, opensAt, undefined, early),
     makerGameCount(viewer.userId),
   ]);
   const recent = played.filter(game => game.slug).slice(0, 6);

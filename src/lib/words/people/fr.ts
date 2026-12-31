@@ -4,7 +4,6 @@ import type { PeopleWordsShape } from "./shape.ts";
 const counts = countsIn("fr");
 const retry = "Réessayer";
 const connection = "Vérifie ton Wi-Fi ou tes données mobiles, puis réessaie.";
-const restrictLine = "Ses réponses à tes messages ne s'affichent que pour cette personne.";
 
 export const words = {
   locale: "fr",
@@ -14,14 +13,12 @@ export const words = {
     report: "Signaler cette page",
     mute: "Masquer",
     unmute: "Ne plus masquer",
-    restrict: "Restreindre",
     unrestrict: "Ne plus restreindre",
     block: "Bloquer",
     unblock: "Débloquer",
     memberMute: "Masque ses reposts et ses avis. Cette personne n'est pas prévenue.",
     makerMute: "Masque ses clips dans ton fil. Les jeux que tu as marchent toujours.",
     unrestrictLine: "Ses réponses à tes messages s'affichent à nouveau pour tout le monde.",
-    restrictLine,
     memberBlock: "Cette personne ne peut ni voir ta page ni te trouver.",
     makerBlock: "Masque ses jeux, et tu ne suis plus ce compte. Les jeux que tu as marchent toujours.",
     muteToo: (name: string) => "Masquer aussi " + name,
@@ -36,10 +33,6 @@ export const words = {
     blockHint: "Elle n'est pas prévenue. Débloque-la quand tu veux dans Réglages, Personnes.",
     maker:
       "Ses jeux disparaissent de la recherche et de ton fil, et tu ne suis plus ce compte. Les jeux et les extras que tu as marchent toujours depuis ta bibliothèque.",
-    restrict: (name: string) => "Restreindre " + name + " ?",
-    restricting: "Restriction",
-    restrictLine:
-      "Ses réponses à tes avis et à tes discussions ne s'affichent que pour cette personne. Tu peux toujours voir sa page. Elle n'est pas prévenue.",
     cancel: "Annuler",
     retry,
   },
@@ -48,7 +41,6 @@ export const words = {
     muted: (name: string) => "Tu masques " + name + ".",
     unmuted: "Ses reposts et ses avis s'affichent à nouveau.",
     makerUnmuted: "Ses clips s'affichent à nouveau.",
-    restricted: (name: string) => "Tu restreins " + name + ". " + restrictLine,
     unrestricted: (name: string) => "Tu ne restreins plus " + name + ".",
     blocked: (name: string) => "Tu bloques " + name + ".",
     unblocked: (name: string) => "Tu ne bloques plus " + name,
@@ -61,7 +53,7 @@ export const words = {
     restricted: "Restreintes",
     count: (n: number) => (n === 0 ? "Personne" : counts(n, { one: "# personne", other: "# personnes" })),
     empty: "Personne ici",
-    hint: "Les personnes que tu bloques, masques ou restreins s'affichent ici.",
+    hint: "Les personnes que tu bloques ou masques s'affichent ici.",
     failed: "Cette liste ne s'est pas chargée",
     connection,
     retry,

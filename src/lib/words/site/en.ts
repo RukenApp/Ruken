@@ -128,6 +128,6 @@ export const words = {
     privacy: "Privacy",
     cookies: "Cookies",
     contact: "Contact",
-    closing: "Ruken, 2026. Texts come from Ruken only. We never ask for your code.",
+    closing: "Ruken, 2026. We never ask for your code.",
   },
 } as const;

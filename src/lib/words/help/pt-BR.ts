@@ -1,5 +1,5 @@
 import { words as maker } from "../maker/pt-BR.ts";
-import { words as app } from "../pt-BR.ts";
+import { words as joining } from "../joining/pt-BR.ts";
 import type { HelpWordsShape } from "./shape.ts";
 
 // Names of buttons and rooms here are the ones ../pt-BR.ts and ../maker/pt-BR.ts show. Menus of iPhone, Mac and Windows are as Brazil sees them.
@@ -42,7 +42,7 @@ export const words = {
     acode: {
       title: "Não recebi meu código",
       lines: [
-        "Confira se o número de celular ou o e-mail está certo.",
+        "Confira se o e-mail está certo.",
         "Se mandamos por e-mail, olhe no spam ou no lixo eletrônico.",
         "Toque em Enviar de novo.",
       ],
@@ -53,7 +53,7 @@ export const words = {
       title: "Esqueci minha senha",
       lines: [
         "Em Entrar, toque em Esqueceu sua senha?",
-        "Digite seu número de celular ou e-mail, e enviamos um código.",
+        "Digite seu e-mail, e enviamos um código.",
         "Digite o código e escolha uma senha nova.",
       ],
       note: code,
@@ -61,10 +61,7 @@ export const words = {
     },
     atries: {
       title: "Apareceu “Muitas tentativas”",
-      lines: [
-        "Espere um pouco e tente de novo.",
-        "Confira se o número de celular ou o e-mail está certo antes de pedir um código.",
-      ],
+      lines: ["Espere um pouco e tente de novo.", "Confira se o e-mail está certo antes de pedir um código."],
       note: "Isso protege sua conta de quem tenta adivinhar.",
       action: signIn,
     },
@@ -83,9 +80,9 @@ export const words = {
       lines: [
         "Abra Ajustes e depois E-mail.",
         "Digite sua senha, depois seu e-mail e o código que enviamos para ele.",
-        "A partir daí, entre com seu número de celular ou seu e-mail.",
+        "A partir daí, entre com seu e-mail.",
       ],
-      note: "Criou a conta com seu e-mail? Adicione seu número de celular do mesmo jeito.",
+      note: "Criou a conta com um número de celular? Em Entrar, toque primeiro em Criei a conta com um número de celular. Depois adicione seu e-mail.",
       action: settings,
     },
     "account-paused": {
@@ -165,8 +162,8 @@ export const words = {
     },
     "what-does-ruken-cost": {
       title: "Quanto custa o Ruken?",
-      lines: [app.join.beta, app.join.price],
-      action: { href: "/join", label: app.join.title },
+      lines: [joining.beta, joining.price],
+      action: { href: "/join", label: joining.title },
     },
     mblack: {
       title: "Meu jogo mostra uma tela preta",
@@ -211,7 +208,6 @@ export const words = {
     "how-the-feed-works": {
       title: "Como o feed funciona",
       lines: ["É assim que o Ruken escolhe os jogos que você vê."],
-      action: { href: "/cookies", label: "Abrir Cookies" },
     },
     "get-your-game-on-ruken": { title: "Coloque seu jogo no Ruken", lines: [first], action: studio },
     github: {
@@ -358,15 +354,13 @@ export const words = {
     {
       title: "Como funciona hoje",
       lines: [
-        "Seu feed é seu. Se você disser sim, ele aprende com o que você joga e assiste. Sem um sim, ou quando não podemos escolher jogos para você, todo mundo vê o mesmo feed.",
+        "Todo mundo vê o mesmo feed.",
         "Todo jogo novo tem um começo justo. Os jogos novos ficam perto do topo para serem vistos. Os bons jogos sobem porque as pessoas os jogam.",
         "Só conta jogar de verdade. O jogo está na sua tela, e você está usando. Um jogo esquecido em uma aba escondida não soma nada.",
         "Um autor jogando o próprio jogo não soma nada. A equipe do Ruken jogando também não.",
         "Jogos que estão empatados trocam de lugar de um dia para o outro.",
-        "O feed nunca acaba. Quando você já viu todos os jogos, ele recomeça.",
+        "Quando você já viu todos os jogos, o feed recomeça. Enquanto o Ruken tiver só um, ele acaba depois desse.",
         "Jogos feitos para adultos não aparecem no feed.",
-        "Quem manda nele é você. Toque em Ver mais ou menos jogos assim em um clipe. Em Você, abra Seu feed para mudar o que ele aprende. Em Ajustes, abra Cookies para escolher, em separado, se podemos aprender do que você gosta e se podemos ver o que quebra.",
-        "Nada antes de você dizer sim.",
         "Para autores. Você pode adicionar mais de um clipe por jogo. Se as pessoas assistem ao seu clipe mas não tocam em Jogar, nós avisamos. Números, no Estúdio, mostra qual clipe faz mais pessoas jogarem.",
         "O que guardamos só para nós. Não contamos os números exatos, para que ninguém possa trapacear no feed.",
       ],
@@ -411,7 +405,7 @@ export const words = {
     {
       title: "1. Entre para o Ruken",
       lines: [
-        "Crie sua conta no Ruken com seu número de celular ou e-mail. Enviamos um código para confirmar que é você. Já tem conta? Entre.",
+        "Crie sua conta no Ruken com seu e-mail. Enviamos um código para confirmar que é você. Já tem conta? Entre.",
       ],
     },
     {
@@ -420,7 +414,6 @@ export const words = {
         "Abra o Estúdio. Dê um nome ao seu estúdio e aperte Adicionar um jogo.",
         "Dê ao seu jogo um nome e uma linha sobre ele. Depois, adicione os arquivos. Estão no seu computador? Escolha um .zip com o index.html na pasta principal. Estão no GitHub? Conecte, escolha seu projeto e diga ao Ruken qual branch e qual pasta têm o index.html.",
         "Adicione clipes e imagens, conte aos jogadores sobre seu jogo e escolha de que tipo ele é. Diga como se joga, quais sites ele usa e o que há nele. Nenhum jogo pode ter pornografia, jogos de azar ou anúncios.",
-        "Escolha quando as pessoas podem jogar. Para deixar amigos experimentarem antes, abra Testadores no seu jogo e convide-os.",
       ],
     },
     {

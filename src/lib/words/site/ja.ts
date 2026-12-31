@@ -129,6 +129,6 @@ export const words = {
     privacy: "プライバシー",
     cookies: "クッキー",
     contact: "お問い合わせ",
-    closing: "Ruken, 2026. SMSの送信元はRukenだけです。コードをお聞きすることは決してありません。",
+    closing: "Ruken, 2026. コードをお聞きすることは決してありません。",
   },
 } satisfies SiteWordsShape;

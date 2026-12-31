@@ -1,4 +1,5 @@
-<!-- Game Pass opening screen. Both states ship in the HTML so retry works even if hydration never starts. -->
+<!-- Game Pass opening screen, drawn whole in Ruken's own apps. In a browser the page the server drew is there to read already,
+     so all that shows over it is a thin line along the top, until it can be pressed or has failed. Both states ship in the HTML so retry works even if hydration never starts. -->
 <script lang="ts">
   import Button from "../../lib/ui/Button.svelte";
   import ProgressBar from "../../lib/ui/ProgressBar.svelte";
@@ -20,6 +21,7 @@
 
 <section
   class="opening rk-solid"
+  class:live={!state}
   data-opening={WAIT_BUDGET_MS}
   data-state={state ?? "opening"}
   aria-label={words.opening.label}
@@ -36,7 +38,7 @@
   {/if}
   {#if state !== "opening"}
     <div class="failed" role="alert">
-      <h1>{words.opening.failed}</h1>
+      <p class="title">{words.opening.failed}</p>
       <p>{words.opening.retry}</p>
       <Button wide data-pad-first="" onclick={onretry}>{words.common.tryAgain}</Button>
     </div>
@@ -92,15 +94,12 @@
     background: var(--felt-raised);
     border-radius: var(--radius-card);
   }
-  h1,
   p {
     margin: 0;
-  }
-  h1 {
-    font: var(--weight-text) var(--title-md) / var(--line-tight) var(--font-display);
-  }
-  p {
     font-size: var(--text-md);
+  }
+  .title {
+    font: var(--weight-text) var(--title-md) / var(--line-tight) var(--font-display);
   }
   [data-state="opening"] .failed,
   [data-state="failed"] .mark {
@@ -111,7 +110,7 @@
       padding: var(--space-5) var(--space-4);
       gap: var(--space-3);
     }
-    h1 {
+    .title {
       font-size: var(--text-xl);
     }
   }
@@ -121,9 +120,32 @@
       padding: var(--space-4) var(--space-5);
       gap: var(--space-2);
     }
-    h1 {
+    .title {
       font-size: var(--title-sm);
     }
+  }
+  :global(html:not([data-app])) .live[data-state="opening"] {
+    inset: 0 0 auto;
+    display: block;
+    justify-items: normal;
+    background: none;
+    pointer-events: none;
+  }
+  :global(html:not([data-app])) .live[data-state="opening"] .mark {
+    display: block;
+    justify-items: normal;
+  }
+  :global(html:not([data-app])) .live[data-state="opening"] .name {
+    display: none;
+  }
+  :global(html:not([data-app])) .live[data-state="opening"] .progress {
+    width: 100%;
+    margin-top: var(--window-top);
+  }
+  :global(html:not([data-app])) .live[data-state="opening"] :global(.bar) {
+    height: var(--space-1);
+    border-radius: var(--radius-none);
+    background: none;
   }
   @media (scripting: none) {
     .opening {

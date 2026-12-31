@@ -4,11 +4,13 @@ import { sessionLabel } from "./session-label.ts";
 import type { Settings } from "./settings.ts";
 import { isSignInPausedFor } from "./sign-in-guards.ts";
 import { systemClock } from "../../lib/clock.ts";
+import { isOff } from "../../lib/hidden.ts";
 import type { AppRoot as Root } from "../../lib/server/root.ts";
 import { createRateLimiter, placeOf } from "../../lib/server/rate-limit.ts";
 import { bannedPhoneKey } from "../../lib/server/keys.ts";
 import { isMadeUpNumber } from "../../lib/server/text.ts";
 import {
+  accountBy,
   birthdayOf,
   database,
   detailsOf,
@@ -136,6 +138,7 @@ export function accountsOf(root: Root, db = database(), clock = systemClock, req
       mailer: root.mailer,
       cookies: cookiePolicy(baseURL),
       runInBackground: root.runInBackground,
+      emailOnly: isOff(root, "phone"),
       resetGoes: way => {
         resetWent = way;
       },
@@ -230,6 +233,8 @@ export function accountsOf(root: Root, db = database(), clock = systemClock, req
    * What the form says somebody signs in with, written one way: the address when it has one, else the number. Null when it can't be
    * one. From here on both are called `number`: every limit, code and pause below holds for either (auth.ts).
    */
+  /** Phone sign-in is off: nobody joins with a number, and none gets a text. Someone who has one can still sign in with it and their password. */
+  const emailOnly = isOff(root, "phone");
   const nameOf = ({ country, phone, email }: { country: string; phone: string; email?: string }) =>
     email ? typedEmail(email, production) : typedNumber(country, phone);
   return {
@@ -251,6 +256,8 @@ export function accountsOf(root: Root, db = database(), clock = systemClock, req
     playerOf: rows.playerOf,
     async settings(id: string, consent: Settings["consent"], country: string | null, date?: Date): Promise<Settings> {
       const { refused, ...summary } = await rows.settings(id);
+      // Their codes go to their email then, so Settings speaks of that one.
+      if (emailOnly && summary.email) summary.ending = "";
       const state = summary.teen ? await this.parents().stateOf(id) : "none";
       return {
         ...summary,
@@ -276,6 +283,12 @@ export function accountsOf(root: Root, db = database(), clock = systemClock, req
     joinWithInvite: (userId: string, invite: string) => joinWithInvite(db, userId, invite),
     /** Lets someone in who still waits when Ruken opens to all, so that they aren't shut out if it is invite only again. */
     comeIn: (userId: string) => db.$transaction(tx => stopWaiting(tx, userId)),
+    /** They joined with a phone number, which gets no codes now, and have no email here yet. */
+    needsEmail: async (number: string) => {
+      if (!emailOnly || isEmail(number)) return false;
+      const user = await accountBy(db, number);
+      return !!user && !signsInWith(user).email;
+    },
     /** Signed in, but waiting to be let in, which is only while Ruken is invite only. */
     waits: async (number: string) => root.inviteOnly && (await isWaiting(db, number)),
     async beginSignUp(input: {
@@ -295,7 +308,7 @@ export function accountsOf(root: Root, db = database(), clock = systemClock, req
       const age = ageCheck(input.birthDate, clock, root.adultsOnly ? ADULT_AGE : minAgeIn(input.country, input.region));
       if (age.kind === "invalid" || age.kind === "too-young") return age.kind;
       const number = nameOf(input);
-      if (!number || (!production && !isEmail(number) && !isMadeUpNumber(number))) return "bad-phone";
+      if (!number || (!isEmail(number) && (emailOnly || (!production && !isMadeUpNumber(number))))) return "bad-phone";
       if (!input.browser || input.password.length < 8 || input.password.length > 128) return "invalid";
       if (isEasyPassword(input.password)) return "easy";
       // New addresses are free to make and numbers are not, so one place gets fewer goes at them in a day.
@@ -337,6 +350,7 @@ export function accountsOf(root: Root, db = database(), clock = systemClock, req
       const typed = email ? typedEmail(email, production) : null;
       if (
         !entry ||
+        (emailOnly && !email) ||
         (email
           ? !typed
           : !/^\+[1-9]\d{7,14}$/.test(phone) ||
@@ -353,6 +367,7 @@ export function accountsOf(root: Root, db = database(), clock = systemClock, req
       createParentAsks({
         db,
         clock,
+        emailOnly,
         texting: () => ({ secret, texter: root.texter, mailer: root.mailer, production, language: root.language }),
         teenPersonal: () => teenPersonal,
         limits: () => readParentAskLimits(root.parentAsks.limits, console.warn),

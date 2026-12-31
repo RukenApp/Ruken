@@ -10,6 +10,7 @@
   import SignInAskCard from "../../lib/ui/SignInAskCard.svelte";
   import Tile from "../../lib/ui/Tile.svelte";
   import { getWords } from "../../lib/ui/words.ts";
+  import { pickJoiningWords } from "../../lib/words/joining/index.ts";
   import GameLink, { type Game } from "./GameLink.svelte";
   import GameWall, { type WallClip } from "./GameWall.svelte";
   import JoinFrame from "./JoinFrame.svelte";
@@ -43,7 +44,8 @@
     } | null;
     sample?: "joining" | "failed" | "offline";
   } = $props();
-  const { join: w, settings } = getWords();
+  const { settings, locale } = getWords(),
+    w = pickJoiningWords(locale);
   /** The maker stays in the address while someone signs in. */
   const here = $derived((from ? "/join/@" + from.handle : "/join") + "?next=" + encodeURIComponent(next));
   let ask = $state(untrack(() => asking));

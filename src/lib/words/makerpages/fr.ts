@@ -102,7 +102,7 @@ export const words = {
     fan: "Amène un fan, et pendant ses 12 premiers mois, la moitié de sa part pour les auteurs est à toi, quels que soient les jeux auxquels il joue.",
     seePaid: "Voir comment on paie les auteurs",
     how: "Comment envoyer un jeu",
-    join: { title: "Rejoins Ruken", detail: "Avec ton numéro de téléphone ou ton e-mail. C'est gratuit." },
+    join: { title: "Rejoins Ruken", detail: "Avec ton e-mail. C'est gratuit." },
     add: {
       title: "Ajoute ton jeu",
       detail:

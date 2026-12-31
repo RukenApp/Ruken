@@ -1,7 +1,9 @@
 import { systemClock, type Clock } from "../../lib/clock.ts";
+import { isOff, type Hidden } from "../../lib/hidden.ts";
 
 interface Root {
   auth: { production: boolean };
+  hides?: ReadonlySet<Hidden>;
 }
 
 /**
@@ -28,3 +30,9 @@ export const FOLLOW_EMAILS_SINCE: string | null = "2026-12-31";
 
 export const followEmailsOpen = (root: Root, since: string | null = FOLLOW_EMAILS_SINCE, clock: Clock = systemClock) =>
   noticesOpen(root, since, clock);
+
+/** Which news a player is told of here: playtests and wishlists only while games that aren't out yet are in sight (src/lib/hidden.ts). */
+export const playerNewsOpen = (root: Root, since?: string | null, clock?: Clock) => ({
+  follows: followEmailsOpen(root, since, clock),
+  early: !isOff(root, "early"),
+});

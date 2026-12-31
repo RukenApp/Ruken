@@ -184,7 +184,7 @@
   .person > :global(* > .rk-tabs .rk-tab) {
     min-height: var(--target);
   }
-  /* The picked list is white here (profile.html .seg). The switch above keeps the dark look and its tick. */
+  /* The picked list is white here (profile.html .seg). */
   .person > :global(* > .rk-tabs .rk-tab[data-state="active"]) {
     background: var(--chalk);
     color: var(--felt-deep);
@@ -199,12 +199,13 @@
     --felt-raised: var(--pg-text);
   }
   @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
+    /* A creator has up to six lists. One that doesn't fit goes to a second row. */
     .with-clips > :global(* > .rk-tabs) {
-      grid-template-columns: none;
-      grid-auto-flow: column;
-      grid-auto-columns: auto;
+      display: flex;
+      flex-wrap: wrap;
     }
     .with-clips > :global(* > .rk-tabs .rk-tab) {
+      flex: 1 1 auto;
       padding-inline: var(--space-1);
       font-size: var(--text-xs);
     }

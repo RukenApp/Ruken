@@ -5,6 +5,7 @@
   import CopyButton from "../../../lib/ui/CopyButton.svelte";
   import Icon from "../../../lib/ui/Icon.svelte";
   import { getWords } from "../../../lib/ui/words.ts";
+  import { hides } from "../../../lib/ui/hides.ts";
   import { pickHelpWords } from "../../../lib/words/help/index.ts";
   import { makeFormat } from "../../../lib/words/format.ts";
   import AnswerLinks from "./AnswerLinks.svelte";
@@ -24,7 +25,9 @@
   const topic = $derived(topicOf(article, from));
   const related = $derived(
     relatedTo(article, topic).filter(
-      id => isOpen(id, pays) && !(article === "get-your-game-on-ruken" && (id === "github" || id === "record-screen")),
+      id =>
+        isOpen(id, pays, hides) &&
+        !(article === "get-your-game-on-ruken" && (id === "github" || id === "record-screen")),
     ),
   );
   const answer = $derived(w.answers[article]);
@@ -66,7 +69,7 @@
     </ul>
     <AnswerLinks ids={["github", "record-screen"]} from={article} />
     <h2>{w.engines.title}</h2>
-    <AnswerLinks ids={Object.values(guides)} from={article} />
+    <AnswerLinks ids={Object.values(guides).filter(id => isOpen(id, pays, hides))} from={article} />
     <h2>{w.steps}</h2>
     {#each w.guide as step (step.title)}
       {@const part = aiFirst && step === w.guide[3] ? w.aiFirst : step}

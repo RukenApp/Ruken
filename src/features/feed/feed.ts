@@ -2,6 +2,7 @@ import { hasUnseen, yourTurn } from "../sends/sends.ts";
 import { followedAmong, followedMakerIds, marksOf, friendLikesOf, markCounts } from "../actions/actions.ts";
 import { playingNow, pulseOpen } from "../play/play.ts";
 export { earlyButtons } from "./repository.ts";
+import { isOff, type Hidden } from "../../lib/hidden.ts";
 import type { ListAge } from "./list-age.ts";
 import { createSearch } from "./search.ts";
 import { systemClock } from "../../lib/clock.ts";
@@ -49,15 +50,20 @@ function rankerOf(root: Root): Ranker | null {
 const kept: PlaysKept = {};
 
 /** `reader`: whose browser gets the files of fan clips. A page that has no posts needs none. */
-export function feedOf(root: Root & Parameters<typeof playingNow>[0], reader?: FileReader) {
+export function feedOf(
+  root: Root & Parameters<typeof playingNow>[0] & { hides?: ReadonlySet<Hidden> },
+  reader?: FileReader,
+) {
+  const friends = !isOff(root, "friends");
   return createFeedService({
     ...feedRepository(systemClock, () => pulseOpen(root)),
-    hasUnseen,
+    // Nothing of a feature that is off is read for a clip.
+    ...(isOff(root, "early") && { soonGames: async () => [] }),
+    ...(friends && { hasUnseen, friendLikesOf }),
     yourTurn,
     followedAmong,
     followedMakerIds,
     marksOf,
-    friendLikesOf,
     markCounts,
     playingNow: () => playingNow(root),
     posts: feedPosts(root, reader, systemClock),
@@ -71,13 +77,23 @@ export function feedOf(root: Root & Parameters<typeof playingNow>[0], reader?: F
   });
 }
 
-export { askingOf, readFeedPublic } from "./feed-public.ts";
+export { askingOf, CROWD, readFeedPublic } from "./feed-public.ts";
 export { SEARCH_LONGEST } from "./search.ts";
 
 export function browseFeed(ageBand: ListAge = null, viewerId: string | null = null) {
   return createSearch({ ...feedRepository(), followed: followedAmong, media }).browse(ageBand, viewerId);
 }
 
-export function searchFeed(query: string, ageBand: ListAge = null, viewerId: string | null = null) {
-  return createSearch({ ...feedRepository(), followed: followedAmong, media }).find(query, ageBand, viewerId);
+export function searchFeed(
+  query: string,
+  ageBand: ListAge = null,
+  viewerId: string | null = null,
+  hides: ReadonlySet<Hidden> = new Set(),
+) {
+  const members = hides.has("friends") ? { members: null } : {};
+  return createSearch({ ...feedRepository(), ...members, followed: followedAmong, media }).find(
+    query,
+    ageBand,
+    viewerId,
+  );
 }

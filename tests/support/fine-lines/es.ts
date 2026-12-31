@@ -10,7 +10,7 @@ export const fine: Fine = {
   "reviews:no": { "left in English": "Spanish says No too" },
   "maker:studio.no": { "left in English": "Spanish says No too" },
   "maker:playtest.no": { "left in English": "Spanish says No too" },
-  ":join.total": { "left in English": "Spanish says Total too" },
+  "joining:total": { "left in English": "Spanish says Total too" },
   ":buy.total": { "left in English": "Spanish says Total too" },
   ":cardForm.applePay": { "left in English": "a brand's own name" },
   ":cardForm.googlePay": { "left in English": "a brand's own name" },

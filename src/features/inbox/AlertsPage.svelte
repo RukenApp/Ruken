@@ -5,6 +5,7 @@
   import Spinner from "../../lib/ui/Spinner.svelte";
   import Switch from "../../lib/ui/Switch.svelte";
   import { getWords } from "../../lib/ui/words.ts";
+  import { hides } from "../../lib/ui/hides.ts";
   import { pickInboxWords } from "../../lib/words/inbox/index.ts";
   import { saveAlert } from "./alerts.browser.ts";
 
@@ -31,7 +32,12 @@
     updates: w.updatesHint,
     likes: undefined,
   };
-  const kinds = Object.keys(hints) as AlertKind[];
+  /** Nobody can answer them while there are no reviews, talks and questions. */
+  const answers = !(["reviews", "talks", "help"] as const).every(hides);
+  const liked = !(["reviews", "talks"] as const).every(hides);
+  const kinds = (Object.keys(hints) as AlertKind[]).filter(kind =>
+    kind === "answers" ? answers : kind === "playtests" || kind === "wishlist" ? !hides("early") : true,
+  );
   let choices = $state(untrack(() => ({ ...alerts })));
   let states = $state(untrack(() => ({ ...initial })));
 
@@ -63,7 +69,11 @@
     <div class="card rk-solid">
       {#each kinds as kind (kind)}
         <div class="row" data-alert={kind} data-state={states[kind] ?? "ready"} aria-busy={states[kind] === "saving"}>
-          <Switch title={w[kind]} line={hints[kind]} bind:checked={() => choices[kind], on => change(kind, on)} />
+          <Switch
+            title={kind === "likes" && !liked ? w.followers : w[kind]}
+            line={hints[kind]}
+            bind:checked={() => choices[kind], on => change(kind, on)}
+          />
           {#if states[kind] === "saving"}<div class="busy"><Spinner /></div>{/if}
           <div class="error" role="status">{states[kind] === "failed" ? w.failed : ""}</div>
         </div>

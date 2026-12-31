@@ -6,7 +6,7 @@ import type { PageServerLoad } from "./$types";
 const LAST_PLAYED = 4;
 
 export const load: PageServerLoad = async ({ url, locals, setHeaders }) => {
-  setHeaders({ "cache-control": "no-store" });
+  setHeaders({ "cache-control": "no-store", "x-robots-tag": "noindex" });
   const query = (url.searchParams.get("q") ?? "").slice(0, SEARCH_LONGEST).trim();
   const longest = SEARCH_LONGEST;
   const viewer = locals.viewer;
@@ -22,7 +22,7 @@ export const load: PageServerLoad = async ({ url, locals, setHeaders }) => {
     return {
       query,
       longest,
-      found: await searchFeed(query, viewer?.ageBand ?? null, viewer?.userId ?? null),
+      found: await searchFeed(query, viewer?.ageBand ?? null, viewer?.userId ?? null, locals.root.hides),
     };
   } catch {
     // A nonempty query with no answer is retryable. Never serialize database errors.

@@ -73,7 +73,6 @@ for (const story of stories) {
       const states = new Map([
         ["pmenu open", "rest"],
         ["person member menu", "rest"],
-        ["person restrict", "asking"],
         ["person block", "asking"],
         ["person maker block", "asking"],
         ["person block long", "asking"],

@@ -90,9 +90,6 @@ export const fine: Fine = {
   "money:statement.file.name": { "has English in it: ruken, csv": "The name of a file and its ending" },
   "moneypages:statement.file.name": { "has English in it: ruken, csv": "The name of a file and its ending" },
   "you:inMonth": { "left in English": "Chinese puts no word before a month that stands by itself: 12月" },
-  "help:answers.how-the-feed-works.action.label": {
-    "has English in it: Cookie": "Mainland sites call them Cookie, with no Chinese word in use",
-  },
   "help:feed.0.lines.7": {
     "has English in it: Cookie": "Mainland sites call them Cookie, with no Chinese word in use",
   },

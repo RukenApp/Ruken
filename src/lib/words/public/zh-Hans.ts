@@ -36,7 +36,7 @@ export const words = {
     signIn: "登录",
   },
   back: "回到推荐",
-  closing: "Ruken，2026。短信只会由Ruken发送。我们绝不会向你索要验证码。",
+  closing: "Ruken，2026。我们绝不会向你索要验证码。",
 
   // Home. Every line here is held to the spec's list of what is true today (2026-12-22-public-pages-design.md, part 7).
   home: {
@@ -53,7 +53,7 @@ export const words = {
     by: (maker: string) => `制作者：${maker}`,
     playsWith: (what: string) => `操作方式：${what}`,
     play: "开始玩",
-    terms: "登录后即可玩。正式上线前免费，之后每月US$9.99。",
+    terms: "登录后即可玩。正式上线前免费。",
     clip: (game: string) => `《${game}》的游戏片段`,
     playClip: "播放片段",
     whyTitle: "我们为什么选它",

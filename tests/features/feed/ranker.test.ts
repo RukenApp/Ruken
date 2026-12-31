@@ -99,7 +99,9 @@ describe("the open ranker gives the feed #329 shipped (old against new)", () => 
             clip.maker?.handle ?? null,
           ]),
         ).toEqual(want.clips);
-        expect(page.next).toBe(want.next === null ? null : `o.${want.next}`);
+        // Since 2026-12-31 a feed of one game with one clip ends after it, where #329 went round.
+        const ends = want.next === null || world.name === "w1";
+        expect(page.next).toBe(ends ? null : `o.${want.next}`);
         if (page.next === null) break;
         page = await service.page(page.next);
       }

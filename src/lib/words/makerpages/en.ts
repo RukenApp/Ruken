@@ -97,7 +97,7 @@ export const words = {
     fan: "Bring a fan, and for their first 12 months half of their makers' share is yours, whatever they play.",
     seePaid: "See how makers are paid",
     how: "How to send a game in",
-    join: { title: "Join Ruken", detail: "With your phone number or email. It's free." },
+    join: { title: "Join Ruken", detail: "With your email. It's free." },
     add: {
       title: "Add your game",
       detail:

@@ -6,7 +6,7 @@ import { pickNoticesWords } from "../../lib/words/notices/index.ts";
 import { pickPlayerNewsWords } from "../../lib/words/playernews/index.ts";
 import {
   FOLLOW_EMAILS_SINCE,
-  followEmailsOpen,
+  playerNewsOpen,
   NOTICES_SINCE,
   noticesOpen,
   PLAYER_EMAILS_SINCE,
@@ -151,7 +151,7 @@ async function tell<One>(
   return sent;
 }
 
-type Root = Pick<AppRoot, "auth" | "mailer" | "play" | "stops">;
+type Root = Pick<AppRoot, "auth" | "mailer" | "play" | "stops"> & Partial<Pick<AppRoot, "hides">>;
 /** The email with the address that stops this kind for them. */
 const withStop = async (root: Root, list: NewsList, userId: string, mail: Promise<MailMessage>) => ({
   ...(await mail),
@@ -166,7 +166,7 @@ export async function sendNews(root: Root, clock: Clock = systemClock, since = N
   return tell(
     "maker",
     root.mailer,
-    await dueNews(from(root, since), clock),
+    await dueNews(from(root, since), clock, root.hides),
     {
       claim: claimNews,
       unclaim: unclaimNews,
@@ -183,13 +183,14 @@ export async function sendPlayerNews(
   since = PLAYER_EMAILS_SINCE,
   followsSince = FOLLOW_EMAILS_SINCE,
 ): Promise<number> {
-  if (!playerEmailsOpen(root, since, clock)) return 0;
+  const open = playerNewsOpen(root, followsSince, clock);
+  if (!playerEmailsOpen(root, since, clock) || !(open.early || open.follows)) return 0;
   await keepOuts(clock);
-  const follows = followEmailsOpen(root, followsSince, clock) ? { since: from(root, followsSince) } : null;
+  const follows = open.follows ? { since: from(root, followsSince) } : null;
   return tell(
     "player",
     root.mailer,
-    await duePlayerNews(from(root, since), { opensAt: root.opensAt, follows, clock }),
+    await duePlayerNews(from(root, since), { opensAt: root.opensAt, early: open.early, follows, clock }),
     {
       claim: claimPlayerNews,
       unclaim: unclaimPlayerNews,

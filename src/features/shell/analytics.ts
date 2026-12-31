@@ -4,6 +4,7 @@
 import type { CaptureResult, PostHogConfig } from "posthog-js";
 import { POSTHOG_HOST } from "./analytics-host.ts";
 import { session } from "./analytics-storage.ts";
+import { isOwnLink } from "./own-link.ts";
 export { forgetAnalytics, isPostHogName } from "./analytics-storage.ts";
 
 /** The owner's six events, in the funnel's order (clip, Play, played). */
@@ -69,6 +70,22 @@ export function posthogOptions(): Partial<PostHogConfig> {
     before_send: withoutAddresses,
     person_profiles: "identified_only",
   };
+}
+
+const VISITS = "https://static.cloudflareinsights.com/beacon.min.js";
+
+/**
+ * Starts Cloudflare's visit counter: the page, the one before it, the kind of device and how fast it loaded, with no cookie. Called only
+ * once the person has said yes. Cloudflare must not put the counter in pages by itself (its automatic setup for ruken.io stays off), or
+ * it would run before the yes. A second yes on the same page only gives the token back.
+ *
+ * It sends the whole path of the page and of the one before, so it never runs on somebody's own link, or on the page opened from one.
+ */
+export function startVisits(token: string, page = location.pathname, before = document.referrer): void {
+  if (!token || session.ownLink || isOwnLink(page) || isOwnLink(before)) return;
+  window.__cfBeacon = { token };
+  if (document.querySelector(`script[src="${VISITS}"]`)) return;
+  document.head.append(Object.assign(document.createElement("script"), { type: "module", src: VISITS }));
 }
 
 /** Starts PostHog with the project's key. Called only once the person has said yes. */

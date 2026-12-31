@@ -44,7 +44,12 @@
       "media": { "binding": "MEDIA" },
       // The private beta: a new account needs the Owner's invite, or waits (docs/superpowers/private-beta.md). Without this line anyone can join.
       // 18 and over, everywhere, for now (docs/superpowers/adults-only.md). Without it people from 13 can join in the US and Canada.
-      "vars": { "INVITE_ONLY": "yes", "ADULTS_ONLY": "yes" },
+      // The visits token is the public name of ruken.io in Cloudflare's visit counter, which starts only after a yes (src/features/shell/analytics.ts).
+      "vars": {
+        "INVITE_ONLY": "yes",
+        "ADULTS_ONLY": "yes",
+        "PUBLIC_VISITS_TOKEN": "78a38684c6b746adb7712ecd7456b5ce",
+      },
       // `ruken-private`, built from the private repo, which puts the feed in order over Workers RPC.
       // `ruken-backup` (cloudflare/backup/) keeps the second copies. The hourly report asks it how old they are.
       "services": [

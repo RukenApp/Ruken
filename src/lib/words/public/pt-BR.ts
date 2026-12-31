@@ -35,7 +35,7 @@ export const words = {
     signIn: "Entrar",
   },
   back: "Voltar ao feed",
-  closing: "Ruken, 2026. Os SMS vêm só do Ruken. Nunca pedimos seu código.",
+  closing: "Ruken, 2026. Nunca pedimos seu código.",
 
   // Home. Every line here is held to the spec's list of what is true today (2026-12-22-public-pages-design.md, part 7).
   home: {
@@ -52,7 +52,7 @@ export const words = {
     by: (maker: string) => `de ${maker}`,
     playsWith: (what: string) => `Joga com: ${what}`,
     play: "Jogar",
-    terms: "Entre para jogar. Grátis até o lançamento; depois, US$ 9,99 por mês.",
+    terms: "Entre para jogar. Grátis até o lançamento.",
     clip: (game: string) => `Um clipe de alguém jogando ${game}`,
     playClip: "Ver o clipe",
     whyTitle: "Por que escolhemos",

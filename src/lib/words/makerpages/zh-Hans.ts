@@ -91,7 +91,7 @@ export const words = {
     fan: "带来一位粉丝，对方最初的12个月里，无论玩什么，会员费中归制作者的部分有一半给你。",
     seePaid: "了解制作者怎么获得收入",
     how: "怎样提交游戏",
-    join: { title: "加入Ruken", detail: "用你的手机号码或邮箱。免费。" },
+    join: { title: "加入Ruken", detail: "用你的邮箱。免费。" },
     add: {
       title: "添加你的游戏",
       detail: "打开工作室，添加你的游戏文件：可以用电脑上的.zip，也可以用GitHub上的项目。再添加玩游戏的片段。",

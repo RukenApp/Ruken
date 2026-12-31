@@ -99,7 +99,7 @@ export const words = {
     fan: "팬을 데려오면 처음 12개월 동안, 그 팬이 무엇을 플레이하든 그 팬 요금에서 나오는 제작자 몫의 절반이 내 것이에요.",
     seePaid: "제작자가 돈을 받는 방식 보기",
     how: "게임을 보내는 방법",
-    join: { title: "Ruken에 가입하세요", detail: "전화번호나 이메일로 가입해요. 무료예요." },
+    join: { title: "Ruken에 가입하세요", detail: "이메일로 가입해요. 무료예요." },
     add: {
       title: "게임을 추가하세요",
       detail:

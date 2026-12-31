@@ -10,6 +10,7 @@ import {
 import { sendPlayerNews } from "../../../src/features/notices/service.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import { MailError, type MailMessage } from "../../../src/lib/server/mail.ts";
+import type { Hidden } from "../../../src/lib/hidden.ts";
 import { PUT } from "../../../src/routes/api/notices/player/+server.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
 import { TestClock } from "../../support/test-clock.ts";
@@ -41,16 +42,17 @@ const mailer = {
     return Promise.resolve(true);
   },
 };
-const root = (production = false) =>
+const root = (production = false, hides?: ReadonlySet<Hidden>) =>
   ({
     mailer,
+    hides,
     opensAt: null,
     auth: { production, baseURL: origin, secret: "" },
     play: { siteOrigin: origin },
     stops: { key: new Uint8Array(32) },
   }) as never;
 const run = () => sendPlayerNews(root(), clock);
-const noticesOf = (id: string) => playerNoticesOf(id, { follows: true });
+const noticesOf = (id: string) => playerNoticesOf(id, { follows: true, early: true });
 const follow = (makerId: string, followerId: string, followedAt = ago(9000)) =>
   db().makerFollow.create({ data: { makerId, followerId, followedAt } });
 const subjects = (who: { email: string }) => sent.filter(({ to }) => to === who.email).map(({ subject }) => subject);
@@ -122,7 +124,12 @@ const wish = (gameId: string, userId: string, addedAt = ago(9000)) =>
 function press(
   user: { id: string } | null,
   body: object,
-  { from = origin, ageBand = "adult", id = crypto.randomUUID() } = {},
+  {
+    from = origin,
+    ageBand = "adult",
+    id = crypto.randomUUID(),
+    hides,
+  }: { from?: string; ageBand?: string; id?: string; hides?: ReadonlySet<Hidden> } = {},
 ) {
   const url = new URL("/api/notices/player", origin);
   const request = new Request(url, {
@@ -133,7 +140,7 @@ function press(
   return PUT({
     request,
     url,
-    locals: { viewer: user && { userId: user.id, ageBand }, root: { auth: { production: false } } },
+    locals: { viewer: user && { userId: user.id, ageBand }, root: { auth: { production: false }, hides } },
   } as never);
 }
 
@@ -143,7 +150,10 @@ it("starts with every kind on, saves each switch, and says nothing to someone wi
       email = who.email.slice(0, 2) + "•••@example.com";
     expect(await noticesOf(who.id)).toEqual({ on: { playtest: true, wishlist: true, follow: true }, email });
     // A kind that is still shut isn't offered.
-    expect((await playerNoticesOf(who.id, { follows: false }))?.on).toEqual({ playtest: true, wishlist: true });
+    expect((await playerNoticesOf(who.id, { follows: false, early: true }))?.on).toEqual({
+      playtest: true,
+      wishlist: true,
+    });
     const id = crypto.randomUUID();
     for (let i = 0; i < 2; i++) {
       const answer = await press(who, { kind: "wishlist", on: false }, { id });
@@ -240,6 +250,24 @@ it("tells nobody on ruken.io about a followed maker until that is open, and then
     expect(await sendPlayerNews(root(true), clock, "2026-12-01", null)).toBe(0);
     expect(await sendPlayerNews(root(true), clock, "2026-12-01", "2026-12-11")).toBe(0);
     expect(await sendPlayerNews(root(true), clock, "2026-12-01", "2026-12-10")).toBe(1);
+  }));
+
+it("tells only of followed makers while playtests and wishlists are out of sight, and offers only that switch", () =>
+  inside(async () => {
+    const hides = new Set<Hidden>(["early"]),
+      [mia, wisher, tester] = await Promise.all([person(), person(), person()]),
+      moss = await game("Moss Runner", { releasedAt: ago(20) }),
+      floor = await game("Floor Fifty");
+    await follow(moss.makerUserId, mia.id);
+    await wish(moss.id, wisher.id);
+    await letIn(floor.id, tester.id);
+    expect(await sendPlayerNews(root(true, hides), clock, "2026-12-01", null)).toBe(0);
+    expect(await sendPlayerNews(root(false, hides), clock)).toBe(1);
+    expect([mia, wisher, tester].map(subjects)).toEqual([["New from a maker you follow: Moss Runner"], [], []]);
+    expect((await playerNoticesOf(mia.id, { follows: true, early: false }))?.on).toEqual({ follow: true });
+    expect(await playerNoticesOf(mia.id, { follows: false, early: false })).toBeNull();
+    expect((await press(mia, { kind: "wishlist", on: false }, { hides })).status).toBe(400);
+    expect((await press(mia, { kind: "follow", on: false }, { hides })).status).toBe(200);
   }));
 
 it("loses no news when Ruken's own sender is refused, and skips an address that is", () =>

@@ -13,6 +13,7 @@
   import Row from "../../lib/ui/Row.svelte";
   import Tabs from "../../lib/ui/Tabs.svelte";
   import { getWords } from "../../lib/ui/words.ts";
+  import { hides } from "../../lib/ui/hides.ts";
   import { undo, wishlist as changeWish } from "../actions/actions.browser.ts";
   import PrivateLine from "./PrivateLine.svelte";
   import { saves, visit, words } from "./controls.svelte.ts";
@@ -73,7 +74,9 @@
   }
   const wishes = $derived(wishlist.filter(game => !removed.includes(game.slug)));
   const empty = $derived(!{ played, wishlist: wishes, playtests }[tab].length);
-  const tabs = Object.entries(w.tabs).map(([value, label]) => ({ value, label }));
+  const tabs = Object.entries(w.tabs)
+    .filter(([value]) => value === "played" || !hides("early"))
+    .map(([value, label]) => ({ value, label }));
   let zone = $state("UTC");
   onMount(() => {
     zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -98,7 +101,7 @@
 <Card open onlanguage={() => (language = true)} look="solid" title={w.library} onclose={() => visit("/me")}>
   <section bind:this={section} data-you="library" data-state={load ?? (empty ? "empty" : "ready")} data-tab={tab}>
     <PrivateLine />
-    <Tabs manual {tabs} label={w.library} bind:value={tab} />
+    {#if tabs.length > 1}<Tabs manual {tabs} label={w.library} bind:value={tab} />{/if}
     {#if load === "loading"}
       <Skeleton />
     {:else if load === "failed"}
