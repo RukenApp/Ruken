@@ -272,7 +272,7 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 - Animations, on or off for this device: `tests/journeys/moves.pw.ts` › `Animations in Settings turns every move off on this device, and on again`
 - One page follows another with a move: `tests/journeys/moves.pw.ts` › `a page moves in from the side it lies on, and one that asks for less motion stays still`
 - Back pressed while a page still comes in goes back with a move too: `tests/journeys/moves.pw.ts` › `Back pressed while a page still comes in moves the page back`
-- The opening screen shows when someone opens Ruken, never from one of its pages to the next, and a page that is a card comes with its card: `tests/journeys/moves.pw.ts`, once with animations on and once with them off
+- The opening screen shows when someone opens one of Ruken's apps, never from one of its pages to the next, and a page that is a card comes with its card: `tests/journeys/moves.pw.ts`, once with animations on and once with them off
 - `tests/journeys/moves.pw.ts` › `a page whose script never comes still offers Try again, from inside Ruken too`
 - `tests/journeys/moves.pw.ts` › `the page that goes stays whole until the next one is over it`
 - The menu stays in one spot from the feed to every page that has it: `tests/journeys/moves.pw.ts` › `the menu keeps its shape and place between the feed and the other pages`

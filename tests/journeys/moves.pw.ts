@@ -137,7 +137,8 @@ async function holdScript(page: Page) {
 for (const motion of ["on", "off"])
   test(`Ruken shows itself opening once, not between its pages, with animations ${motion}`, async ({ page }, info) => {
     const account = await settingsFixture(page, info, motion === "on" ? "260" : "261");
-    const opening = page.locator("[data-opening]");
+    // The opening screen's own word. In a browser only its thin line ever shows (home.pw.ts), so this is one of Ruken's apps.
+    const opening = page.locator("[data-opening] .name");
     /** A whole new page: what it says is there before its script is, and the opening screen isn't. */
     const next = async (press: () => Promise<unknown>, address: string, there: string) => {
       const letGo = await holdScript(page);
@@ -149,7 +150,10 @@ for (const motion of ["on", "off"])
     };
     const settings = "dialog.card h2.title";
     try {
-      await page.addInitScript(choice => localStorage.setItem("rk_motion", choice), motion);
+      await page.addInitScript(choice => {
+        localStorage.setItem("rk_motion", choice);
+        Object.assign(window, { rukenApp: Object.freeze({ kind: "phone", system: "android", version: "9.0.0" }) });
+      }, motion);
       await presetConsent(page);
       const letGo = await holdScript(page);
       await page.goto("/me", { waitUntil: "commit" });
@@ -177,7 +181,7 @@ test("a page whose script never comes still offers Try again, from inside Ruken 
   // Come to from a page of ours, with nothing loaded before: WebKit reloads a page with the scripts it has in memory, which nothing can hold.
   await page.goto("/search", { waitUntil: "commit", referer: info.project.use.baseURL + "/feed" });
   expect(await page.evaluate(() => document.documentElement.hasAttribute("data-inside"))).toBe(true);
-  await expect(page.locator("[data-opening]")).toBeHidden();
+  await expect(page.locator("[data-opening] .name")).toBeHidden();
   // It waits one whole budget before it says so.
   await lookAgain(() => expect(page.locator('[data-opening][data-state="failed"]')).toBeVisible());
   await letGo();

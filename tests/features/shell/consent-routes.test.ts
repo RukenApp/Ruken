@@ -150,11 +150,13 @@ it("only analytics, the video and Animations settings and a delete still owed to
   )
     // Video quality and Animations are explicit device preferences, like language, independent of analytics consent.
     // A delete that didn't finish is remembered only until it has.
+    // What the Worker shares between visitors is kept at Cloudflare and never on a device.
     .toEqual([
       "app.html",
       "features/shell/analytics-storage.ts",
       "features/shell/forget-events.ts",
       "lib/files/video-quality.ts",
+      "lib/server/shared-answer.ts",
       "lib/ui/moves.ts",
     ]);
 });
