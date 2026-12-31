@@ -13,7 +13,7 @@
   import { pagesIn, REPLY_LONGEST, type LetterView } from "./rooms/letters.browser.ts";
   import { pressTeam } from "./rooms/people.browser.ts";
   import StaffPage from "./StaffPage.svelte";
-  import { momentOf } from "./views.ts";
+  import { dueLine, momentOf } from "./views.ts";
 
   let {
     view: read,
@@ -22,7 +22,7 @@
   }: {
     view: LetterView;
     onback?: () => void;
-    /** For the catalogue. */ sample?: { outcome?: Outcome; says?: string; untold?: true };
+    /** For the catalogue. */ sample?: { outcome?: Outcome | "asked"; says?: string };
   } = $props();
   const { locale } = getWords(),
     words = pickStaffWords(locale),
@@ -30,17 +30,16 @@
     start = untrack(() => sample);
   /** What the answer to an outcome starts with, where everyone is told the same. */
   const startOf = (outcome: string) => {
-    const said = outcome && w.outcomes[outcome as Outcome];
+    const said = outcome && outcome !== "asked" && w.outcomes[outcome as Outcome];
     return said && "start" in said ? said.start : "";
   };
   let now = $state<LetterView>();
   const view = $derived(now ?? read);
   const outcomes = $derived(outcomesOf(view.kind));
-  let outcome = $state<string>(start?.outcome ?? untrack(() => (outcomes.length === 1 ? outcomes[0]! : ""))),
+  let outcome = $state<string>(start?.outcome ?? ""),
     typed = $state(untrack(() => startOf(outcome))),
     saving = $state(false),
-    says = $state(start?.says ?? ""),
-    untold = $state(!!start?.untold);
+    says = $state(start?.says ?? "");
   /** The words a choice begins with, until somebody writes their own. */
   let begun = untrack(() => typed);
   let receipt = "",
@@ -72,9 +71,12 @@
     const body = { outcome, words: typed.trim() };
     // The same answer sent again is the same press. A changed one is a new one.
     if (sent !== JSON.stringify(body)) [receipt, sent] = [crypto.randomUUID(), JSON.stringify(body)];
-    const done = await pressTeam<LetterView & { told: boolean }>("letters/" + view.id, "PUT", receipt, body, words);
+    const done = await pressTeam<LetterView>("letters/" + view.id, "PUT", receipt, body, words);
     saving = false;
-    if (done.now) [now, untold] = [done.now, !done.now.told];
+    if (done.now) {
+      now = done.now;
+      outcome = typed = begun = "";
+    }
     says = done.says ?? "";
   }
 </script>
@@ -89,7 +91,7 @@
   <h1 class="name">{w.kinds[view.kind]}</h1>
   {#if view.dueAt && !view.answeredAt}
     <p class="due" class:late={Date.parse(view.dueAt) < view.now}>
-      {Date.parse(view.dueAt) < view.now ? w.late : w.due(momentOf(view.dueAt, locale))}
+      {dueLine({ kind: view.kind, dueAt: view.dueAt }, view.now, locale, w)}
     </p>
   {/if}
   <Tile title={w.wrote}>
@@ -109,26 +111,34 @@
     <Tile title={w.outcomes[view.outcome].did}>
       <p>{momentOf(view.answeredAt, locale)}</p>
       <p class="wrote">{view.answer}</p>
-      {#if untold}<FieldError text={w.untold(view.email)} />{/if}
+      {#if !view.told}<FieldError text={w.untold(view.email)} />{/if}
     </Tile>
   {:else}
+    {#if view.askedAt}
+      <Tile title={w.asked}>
+        <p>{momentOf(view.askedAt, locale)}</p>
+        <p class="wrote">{view.asked}</p>
+        {#if !view.told}<FieldError text={w.untold(view.email)} />{/if}
+      </Tile>
+    {/if}
     <Tile title={w.todo}>
       <ol>
         {#each w.steps[view.kind] as step (step)}<li>{step}</li>{/each}
       </ol>
     </Tile>
     <Tile title={w.reply}>
-      {#if outcomes.length > 1}
-        <div inert={saving}>
-          <ChoiceList
-            label={w.reply}
-            choices={outcomes.map(value => ({ value, title: w.outcomes[value].did }))}
-            bind:value={() => outcome, pick}
-          />
-        </div>
-      {/if}
+      <div inert={saving}>
+        <ChoiceList
+          label={w.reply}
+          choices={[
+            { value: "asked", title: w.ask },
+            ...outcomes.map(value => ({ value, title: w.outcomes[value].did })),
+          ]}
+          bind:value={() => outcome, pick}
+        />
+      </div>
       <TextArea
-        label={w.answer}
+        label={outcome === "asked" ? w.question : w.answer}
         hint={w.answerLine(language)}
         rows={6}
         most={REPLY_LONGEST}
@@ -142,7 +152,7 @@
         busyWord={words.shell.saving}
         onclick={answer}
       >
-        {w.send}
+        {outcome === "asked" ? w.sendAsk : w.send}
       </Button>
     </Tile>
   {/if}

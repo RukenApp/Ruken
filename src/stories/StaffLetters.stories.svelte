@@ -34,6 +34,9 @@
     phone: null,
     signed: true,
     answer: null,
+    asked: null,
+    askedAt: null,
+    told: true,
   };
   const copied: LetterView = {
     ...view,
@@ -70,7 +73,20 @@
     sample={{ outcome: "left", says: "That didn't go through. Nothing changed. Try again." }}
   />
 </Story>
+<Story asChild name="Letters asked">
+  <LetterPage
+    {onback}
+    view={{ ...view, asked: "Which clip is it? Please send its address.", askedAt: "2026-12-22T17:00:00Z" }}
+    sample={{ outcome: "asked" }}
+  />
+</Story>
+<Story asChild name="Letters put it back">
+  <LetterPage
+    {onback}
+    view={{ ...view, kind: "put-back", dueAt: "2027-01-11T15:00:00Z", words: "I drew it myself." }}
+  />
+</Story>
 <Story asChild name="Letters answered"><LetterPage {onback} view={{ ...view, ...closed }} /></Story>
 <Story asChild name="Letters answered, email didn't go">
-  <LetterPage {onback} view={{ ...view, ...closed }} sample={{ untold: true }} />
+  <LetterPage {onback} view={{ ...view, ...closed, told: false }} />
 </Story>

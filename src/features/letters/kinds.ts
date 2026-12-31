@@ -50,7 +50,8 @@ export function faults(kind: Kind, typed: Typed, sworn: readonly string[]): (Fie
     ...swears.filter(oath => !sworn.includes(oath)),
   ];
 }
-const looksLikeEmail = (typed: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(typed.trim());
+const looksLikeEmail = (typed: string) =>
+  /^[^\s@<>()[\],;:"\\]+@[^\s@<>()[\],;:"\\]+\.[^\s@<>()[\],;:"\\]+$/.test(typed.trim());
 
 export interface NewLetter {
   kind: Kind;
@@ -66,7 +67,9 @@ export function readLetter({ kind, sworn = [], ...rest }: Record<string, unknown
   for (const [name, value] of Object.entries(rest)) {
     const field = asks.find(one => one === name);
     if (!field || typeof value !== "string" || value.length > FIELDS[field]) return null;
-    if (value.trim()) typed[field] = value.trim();
+    // The database takes no NUL.
+    const said = value.replaceAll("\0", "").trim();
+    if (said) typed[field] = said;
   }
   if (faults(kind, typed, sworn as string[]).length || sworn.length !== swears.length) return null;
   return { kind, typed, sworn: [...swears] };
@@ -74,6 +77,19 @@ export function readLetter({ kind, sworn = [], ...rest }: Record<string, unknown
 
 /** How long a private picture may stay up once somebody asked: the law's 48 hours. */
 export const PICTURE_HOURS = 48;
+
+/** The most business days something wrongly taken down may stay down after its answer came: the law's 14. A holiday only makes the real day later. */
+export const PUT_BACK_DAYS = 14;
+export function dueOf(kind: Kind, at: Date): Date | null {
+  if (kind === "private-picture") return new Date(at.getTime() + PICTURE_HOURS * 3_600_000);
+  if (kind !== "put-back") return null;
+  const day = new Date(at);
+  for (let left = PUT_BACK_DAYS; left > 0;) {
+    day.setUTCDate(day.getUTCDate() + 1);
+    if (day.getUTCDay() % 6) left--;
+  }
+  return day;
+}
 
 /** What can come of one: what was up came down, what was down went back, it stays as it was, or there was only something to answer. */
 export const OUTCOMES = ["took_down", "put_back", "left", "answered"] as const;

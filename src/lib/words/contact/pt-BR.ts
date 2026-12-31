@@ -49,7 +49,8 @@ export const words = {
       title: "Pergunte sobre seus dados",
       lines: [
         "Pergunte o que guardamos sobre você, receba uma cópia, ou peça para corrigir ou apagar. Diga qual dessas coisas você quer.",
-        "Se você tem uma conta, escreva do e-mail dela ou informe o telefone dela, para sabermos que é sua.",
+        "Se você tem uma conta, entre nela e toque em Pergunte ao Ruken. Assim sabemos que é você.",
+        "Se você não consegue entrar, conte aqui. Não enviamos, mudamos nem apagamos nada até saber que a conta é sua.",
       ],
       read: "Leia o que guardamos",
     },
@@ -112,9 +113,10 @@ export const words = {
     no_yes: "Acredito de boa-fé que foi publicado sem a permissão dessa pessoa.",
     not_allowed: "Acredito de boa-fé que nem o dono, nem quem o representa, nem a lei permitem este uso da obra.",
     truth: "Este aviso está correto e, sob pena de perjúrio, a obra é minha ou posso agir em nome do dono.",
-    mistake: "Sob pena de perjúrio, acredito de boa-fé que foi tirado do ar por engano.",
+    mistake:
+      "Sob pena de perjúrio, acredito de boa-fé que foi tirado do ar por engano ou porque foi confundido com outra coisa.",
     court:
-      "Aceito o tribunal federal do lugar onde moro, ou qualquer tribunal onde o Ruken possa ser encontrado se eu moro fora dos Estados Unidos, e vou receber os papéis legais da pessoa que mandou o aviso.",
+      "Aceito o tribunal federal do lugar onde moro, ou qualquer tribunal onde o Ruken possa ser encontrado se eu moro fora dos Estados Unidos, e vou receber os papéis legais da pessoa que mandou o aviso ou de quem age por ela.",
   },
   keeps: "Usamos o que você manda só para resolver o assunto.",
   keepsLink: "Leia o que guardamos",
@@ -141,6 +143,8 @@ export const words = {
       "Uma pessoa analisa e, se a imagem íntima for real, ela sai do ar em até 48 horas. Vamos avisar por e-mail quando terminarmos.",
     soon: "Uma pessoa do Ruken lê e responde por aqui. Se você não escreveu para nós, não precisa fazer nada.",
     answer: "O Ruken respondeu à sua mensagem",
+    asks: "O Ruken tem uma pergunta sobre a sua mensagem",
+    back: (number: string) => `Para responder, escreva para nós em ruken.io/contact e diga o seu número, ${number}.`,
     about: (number: string) => `Isto é sobre a sua mensagem ${number}.`,
   },
   copyright: {

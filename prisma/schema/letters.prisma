@@ -16,9 +16,9 @@ model Letter {
   words      String?
   details    Json
   at         DateTime  @db.Timestamptz
-  /// Only a private picture has one, 48 hours on.
+  /// A private picture has one, 48 hours on, and so does something to put back, 14 business days on.
   dueAt      DateTime? @db.Timestamptz
-  /// When the Owners were emailed about it, and again when half of its time was gone.
+  /// When the Owners were emailed about it, and when they last were again as its time ran out.
   toldAt     DateTime? @db.Timestamptz
   remindedAt DateTime? @db.Timestamptz
   answeredAt DateTime? @db.Timestamptz
@@ -26,6 +26,11 @@ model Letter {
   answeredById String?
   outcome    String?
   answer     String?
+  /// The last thing staff asked the writer, while it still waits.
+  asked      String?
+  askedAt    DateTime? @db.Timestamptz
+  /// When the email with the last answer or question went. Null while it hasn't.
+  emailedAt  DateTime? @db.Timestamptz
 
   @@index([answeredAt, at])
 }

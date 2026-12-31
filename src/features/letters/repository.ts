@@ -1,8 +1,9 @@
+import { isDeepStrictEqual } from "node:util";
 import { systemClock } from "../../lib/clock.ts";
 import { prisma } from "../../lib/server/db.ts";
 import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
-import { LONG_KEPT, PICTURE_HOURS, YEARS_KEPT, type Kind, type NewLetter, type Outcome } from "./kinds.ts";
+import { dueOf, LONG_KEPT, YEARS_KEPT, type Kind, type NewLetter, type Outcome } from "./kinds.ts";
 
 type Tx = Prisma.TransactionClient;
 const HOUR = 3_600_000,
@@ -17,7 +18,7 @@ const signsOf = (from: string, size: number) =>
   Array.from(crypto.getRandomValues(new Uint32Array(size)), n => from[n % from.length]).join("");
 const newId = () => signsOf(LETTERS, 1) + signsOf(SIGNS, 23);
 
-/** Keeps one. The same one sent again is the one there is. */
+/** Keeps one. The same one sent again is the one there is. Null when its receipt was another message's. */
 export async function keepLetter({ kind, typed, sworn }: NewLetter, sentAs: string, language: string) {
   const at = new Date(systemClock.epochMs()),
     { name, email, where, words, ...more } = typed;
@@ -32,11 +33,21 @@ export async function keepLetter({ kind, typed, sworn }: NewLetter, sentAs: stri
     words,
     details: { ...more, sworn },
     at,
-    dueAt: kind === "private-picture" ? new Date(at.getTime() + PICTURE_HOURS * HOUR) : null,
+    dueAt: dueOf(kind, at),
   };
   const { count } = await prisma().letter.createMany({ data: [row], skipDuplicates: true });
-  const { id } = await prisma().letter.findUniqueOrThrow({ where: { sentAs }, select: { id: true } });
-  return { id, fresh: count > 0 };
+  const kept = await prisma().letter.findUniqueOrThrow({ where: { sentAs } });
+  const said = (one: Omit<typeof kept, "id" | "at">) =>
+    [one.kind, one.name ?? null, one.email, one.where ?? null, one.words ?? null, one.details] as const;
+  if (
+    !count &&
+    !isDeepStrictEqual(
+      said(kept),
+      said({ ...kept, ...row, name: name ?? null, where: where ?? null, words: words ?? null }),
+    )
+  )
+    return null;
+  return { id: kept.id, fresh: count > 0 };
 }
 
 /** What waits: first those with a time to keep, the nearest first, then the oldest. */
@@ -61,24 +72,34 @@ export const letterWith = (id: string) => prisma().letter.findUnique({ where: { 
 export async function answerLetter(tx: Tx, at: Date, byId: string, id: string, outcome: Outcome, answer: string) {
   const { count } = await tx.letter.updateMany({
     where: { id, answeredAt: null },
-    data: { answeredAt: at, answeredById: byId, outcome, answer },
+    data: { answeredAt: at, answeredById: byId, outcome, answer, emailedAt: null },
   });
-  return count
-    ? tx.letter.findUniqueOrThrow({ where: { id }, select: { kind: true, email: true, language: true } })
-    : null;
+  return count ? tx.letter.findUniqueOrThrow({ where: { id }, select: { kind: true } }) : null;
 }
 
-/** Those the Owner hasn't been emailed about, and the private pictures with half of their time gone. */
+/** Keeps what staff asked its writer. It still waits. Null when it was answered already. */
+export async function askWriter(tx: Tx, at: Date, id: string, asked: string) {
+  const { count } = await tx.letter.updateMany({
+    where: { id, answeredAt: null },
+    data: { asked, askedAt: at, emailedAt: null },
+  });
+  return count ? tx.letter.findUniqueOrThrow({ where: { id }, select: { kind: true } }) : null;
+}
+export const markEmailed = (id: string) =>
+  prisma().letter.updateMany({ where: { id }, data: { emailedAt: new Date(systemClock.epochMs()) } });
+
+/** Those the Owner hasn't been emailed about, and the ones with a time to keep that is a day away or over, twice a day until they are answered. */
 export const untold = () =>
   prisma().letter.findMany({ where: { answeredAt: null, toldAt: null }, select: { id: true, kind: true } });
-export const halfGone = (now: Date) =>
+export const running = (now: Date) =>
   prisma().letter.findMany({
     where: {
       answeredAt: null,
-      remindedAt: null,
-      dueAt: { lt: new Date(now.getTime() + (PICTURE_HOURS / 2) * HOUR) },
+      dueAt: { lt: new Date(now.getTime() + 24 * HOUR) },
+      // An hourly job starts a little early or late.
+      OR: [{ remindedAt: null }, { remindedAt: { lt: new Date(now.getTime() - 11.5 * HOUR) } }],
     },
-    select: { id: true },
+    select: { id: true, kind: true, dueAt: true },
   });
 export const markTold = (ids: string[], at: Date) =>
   prisma().letter.updateMany({ where: { id: { in: ids } }, data: { toldAt: at } });

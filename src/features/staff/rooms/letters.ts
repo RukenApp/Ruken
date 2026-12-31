@@ -39,7 +39,23 @@ export async function letterList(): Promise<LetterList> {
 export async function letterPage(id: string): Promise<LetterView> {
   const found = await letterWith(id);
   if (!found) throw new GameError("", 404);
-  const { kind, name, email, language, where, words, details, at, dueAt, answeredAt, outcome, answer } = found,
+  const {
+      kind,
+      name,
+      email,
+      language,
+      where,
+      words,
+      details,
+      at,
+      dueAt,
+      answeredAt,
+      outcome,
+      answer,
+      asked,
+      askedAt,
+      emailedAt,
+    } = found,
     more = details as { work?: string; address?: string; phone?: string; sworn?: string[] };
   return {
     id,
@@ -60,10 +76,13 @@ export async function letterPage(id: string): Promise<LetterView> {
     phone: more.phone ?? null,
     signed: !!more.sworn?.length,
     answer,
+    asked,
+    askedAt: day(askedAt),
+    told: !!emailedAt || !(answeredAt ?? askedAt),
   };
 }
 
-/** Closes one with what was done, and emails the writer what the person here wrote. `told` is whether that email went. */
+/** Closes one with what was done, or asks the writer something and leaves it open. Either is emailed to them as the person here wrote it. */
 export const pressLetter: PressRun = async (
   { staff, userId },
   { outcome, words, ...rest },
@@ -74,7 +93,7 @@ export const pressLetter: PressRun = async (
   if (Object.keys(rest).length || !answer || answer.length > REPLY_LONGEST) return empty(400);
   const found = await letterWith(id);
   if (!found) return empty(404);
-  const did = outcomesOf(found.kind as Kind).find(one => one === outcome);
+  const did = outcome === "asked" ? outcome : outcomesOf(found.kind as Kind).find(one => one === outcome);
   if (!did) return empty(400);
   const kind = "staff-letter",
     refuse = (): never => {
@@ -96,6 +115,6 @@ export const pressLetter: PressRun = async (
   );
   if (!response.ok) return response;
   // Only the press that answered it sends the email, never the same one sent again.
-  const told = !isMine || (await sendAnswer(root, { to: found.email, language: found.language, id, answer }));
-  return (await stillHere(staff)) ? Response.json({ ...(await letterPage(id)), told }) : empty(404);
+  if (isMine) await sendAnswer(root, { to: found.email, language: found.language, id, answer, asks: did === "asked" });
+  return (await stillHere(staff)) ? Response.json(await letterPage(id)) : empty(404);
 };

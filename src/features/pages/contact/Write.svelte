@@ -64,8 +64,9 @@
     form = $state<HTMLFormElement>(),
     done = $state<HTMLElement>();
   const wrong = $derived(tried ? faults(kind, now(), sworn) : []);
-  /** One message has one receipt however often it is sent, so a second press can't make a second message. */
-  let receipt = "";
+  /** One message has one receipt however often it is sent, so a second press can't make a second message. Changed words are a new one. */
+  let receipt = "",
+    sent = "";
 
   const text = $derived(w.kinds[kind]);
   const labelOf = (field: Field) =>
@@ -96,9 +97,10 @@
       return giveFocus(form?.querySelector<HTMLElement>('[aria-invalid="true"]'));
     }
     going = "sending";
-    receipt ||= crypto.randomUUID();
+    const body = { kind, sworn, ...now() };
+    if (sent !== JSON.stringify(body)) [receipt, sent] = [crypto.randomUUID(), JSON.stringify(body)];
     try {
-      const response = await send("/api/contact", { method: "POST", id: receipt, body: { kind, sworn, ...now() } });
+      const response = await send("/api/contact", { method: "POST", id: receipt, body });
       if (response.status === 429) return void (going = "limited");
       if (!response.ok) throw new Error();
       ({ number } = (await response.json()) as { number: string });

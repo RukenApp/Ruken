@@ -906,7 +906,9 @@ export const words = {
     answered: "Answered",
     came: (age: string) => `came ${age}`,
     due: (when: string) => `Has to be down by ${when}`,
+    back: (when: string) => `Has to be back up by ${when}`,
     late: "The 48 hours are over. Do it now.",
+    lateBack: "It should be back up by now. Do it now.",
     kinds: {
       "private-picture": "A private picture",
       copying: "Copied work",
@@ -940,7 +942,7 @@ export const words = {
         "Is the person in it under 18, or could they be? Don't take it down here. Lock it as child safety, and tell the Owner now.",
         "To take it down, press Report on it, then decide it in Reports.",
         "Look for copies of it on Ruken, and take those down too.",
-        "If you can't find it, ask them where it is. The 48 hours still run.",
+        "If you can't find it, pick Ask them something and ask where it is. The 48 hours still run.",
       ],
       copying: [
         "Check it says what's theirs, where it is on Ruken and how to reach them.",
@@ -954,8 +956,9 @@ export const words = {
         "Put it back 10 to 14 business days after this came, unless they show us they went to court. Answer here once you did.",
       ],
       privacy: [
-        "Check it's them: the email here has to be the one on the account. If it isn't, ask them to write from that one.",
+        "Anyone can type anyone's email here, so it doesn't show who they are. Ask them to sign in and write to us from their inbox. Do it from there.",
         "They may ask to see, fix, delete or take away what we keep. The law gives us 30 days.",
+        "They can't sign in? Send, change and delete nothing yet. Tell the Owner.",
         "Send nothing about anyone else.",
       ],
       police: [
@@ -970,7 +973,11 @@ export const words = {
       ],
       other: ["Read it and answer it."],
     },
-    reply: "Answer and close it",
+    asked: "You asked them",
+    ask: "Ask them something",
+    question: "Your question",
+    sendAsk: "Send and leave it open",
+    reply: "Answer it",
     outcomes: {
       took_down: {
         did: "Taken down",
@@ -983,7 +990,7 @@ export const words = {
     answer: "Your answer",
     answerLine: (language: string) => `We email this to them as you wrote it. They used Ruken in ${language}.`,
     send: "Send and close",
-    untold: (email: string) => `It's closed, but our email didn't go. Write to them yourself at ${email}.`,
+    untold: (email: string) => `Our email didn't go. Write to them yourself at ${email}.`,
   },
   childSafety: {
     line: "Anything that could harm a child is locked and kept here. Only you can open it. You report it to the national tip line.",

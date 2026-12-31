@@ -95,7 +95,7 @@ export { keyPlays, placeWarning, placeWords, WORDS as COMPUTER_WORDS } from "./c
 export { MAX_HELPER_KEYS, scopedTeams, type HelperKeyRow, type Scope } from "./helper-keys.ts";
 export { newBrowserValue, PENDING_MS } from "./pending-sign-up.ts";
 export { ageBand, isAdultOn, isOldEnough } from "./age.ts";
-export { maskedEmail } from "./email.ts";
+export { inboxOf, maskedEmail } from "./email.ts";
 export { setBirthDate, isKnownAdult } from "./birthday.ts";
 export { typedNumber, shownAs } from "./phone.ts";
 export type { ParentChoice, ParentPage } from "./parent-asks.ts";

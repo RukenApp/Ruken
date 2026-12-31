@@ -49,7 +49,8 @@ export const words = {
       title: "Ask about your details",
       lines: [
         "Ask what we keep about you, get a copy, have it fixed or have it deleted. Tell us which.",
-        "If you have an account, write from its email or give us its phone number, so we know it's yours.",
+        "If you have an account, sign in and press Ask Ruken instead. That's how we know it's you.",
+        "If you can't sign in, tell us here. We don't send, change or delete anything until we know the account is yours.",
       ],
       read: "Read what we keep",
     },
@@ -114,9 +115,10 @@ export const words = {
     no_yes: "I honestly believe it was put up without that person's yes.",
     not_allowed: "I honestly believe the owner, their agent and the law don't allow this use of the work.",
     truth: "This notice is right, and under penalty of perjury, I own the work or I may act for its owner.",
-    mistake: "Under penalty of perjury, I honestly believe it was taken down by mistake.",
+    mistake:
+      "Under penalty of perjury, I honestly believe it was taken down by mistake, or because it was mixed up with something else.",
     court:
-      "I agree to the federal court where I live, or any court where Ruken can be found if I live outside the US, and I'll take legal papers from the person who sent the notice.",
+      "I agree to the federal court where I live, or any court where Ruken can be found if I live outside the US, and I'll take legal papers from the person who sent the notice, or from someone acting for them.",
   },
   keeps: "We use what you send only to deal with it.",
   keepsLink: "Read what we keep",
@@ -142,6 +144,8 @@ export const words = {
       "A person looks at it, and a real private picture is down within 48 hours. We'll email you when we're done.",
     soon: "A person at Ruken reads it and answers you here. If you didn't write to us, you don't have to do anything.",
     answer: "Ruken answered your message",
+    asks: "Ruken has a question about your message",
+    back: (number: string) => `To answer, write to us at ruken.io/contact and say your number, ${number}.`,
     about: (number: string) => `This is about your message ${number}.`,
   },
   copyright: {

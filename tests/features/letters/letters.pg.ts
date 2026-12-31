@@ -147,6 +147,9 @@ it("keeps one message however often it is sent with the same receipt", async () 
   expect(await (await write(question, { key })).json()).toEqual(first);
   expect(await db.letter.count()).toBe(1);
   expect(sent).toHaveLength(2);
+  // Other words with that receipt are not that message, and the writer has to hear so.
+  expect((await write({ ...question, words: "And delete it." }, { key })).status).toBe(409);
+  expect(await db.letter.count()).toBe(1);
 });
 
 it("takes nothing from another site, nothing broken, and only so much from one place", async () => {
@@ -154,15 +157,19 @@ it("takes nothing from another site, nothing broken, and only so much from one p
   expect((await write({ ...picture, sworn: [] })).status).toBe(400);
   expect((await write(question, { key: "once" })).status).toBe(400);
   expect(await db.letter.count()).toBe(0);
-  for (let i = 0; i < 10; i++) expect((await write(question)).status).toBe(200);
+  expect((await write({ ...question, email: "x<sam@example.test>" })).status).toBe(400);
+  for (let i = 0; i < 10; i++)
+    expect((await write({ ...question, email: i % 2 ? "sam@example.test" : `sam+${i}@example.test` })).status).toBe(
+      200,
+    );
   const over = await write(question);
   expect([over.status, Number(over.headers.get("retry-after")) > 0]).toEqual([429, true]);
   expect((await write(question, { place: "198.51.100.7" })).status).toBe(200);
   // One address hears of three a day, so nobody can fill a mailbox with it.
-  expect(sent.filter(({ to }) => to === "sam@example.test")).toHaveLength(3);
+  expect(sent.filter(({ to }) => to.startsWith("sam"))).toHaveLength(3);
 });
 
-it("tells the Owner again each hour until the email goes, and once when half of the 48 hours is gone", async () => {
+it("tells the Owner again each hour until the email goes, and twice a day once a day is left of the 48 hours", async () => {
   works = false;
   await write(picture);
   sent = [];
@@ -176,6 +183,12 @@ it("tells the Owner again each hour until the email goes, and once when half of 
   await hour();
   await hour();
   expect(sent.map(({ subject }) => subject).slice(2)).toEqual(["A private picture still waits"]);
+  await db.letter.updateMany({
+    data: { dueAt: new Date(Date.now() - HOUR), remindedAt: new Date(Date.now() - 12 * HOUR) },
+  });
+  await hour();
+  expect(sent.at(-1)!.text).toContain("are over");
+  expect(sent).toHaveLength(4);
 });
 
 it("tells the Owner once of something locked for child safety", async () => {
@@ -229,7 +242,24 @@ it("says when the answer's email didn't go", async () => {
   await write(question);
   const { id } = (await db.letter.findFirst())!;
   works = false;
-  expect(await (await answer(id, { outcome: "answered", words: "Here it is." })).json()).toMatchObject({ told: false });
+  const key = crypto.randomUUID(),
+    body = { outcome: "answered", words: "Here it is." };
+  expect(await (await answer(id, body, { key })).json()).toMatchObject({ told: false });
+  // Sent again it still says so, as nothing went.
+  works = true;
+  expect(await (await answer(id, body, { key })).json()).toMatchObject({ told: false });
+});
+
+it("asks the writer something and leaves it open, with its time still running", async () => {
+  await write(picture);
+  const { id, dueAt } = (await db.letter.findFirst())!;
+  sent = [];
+  const open = (await (await answer(id, { outcome: "asked", words: "Which clip is it?" })).json()) as LetterView;
+  expect(open).toMatchObject({ asked: "Which clip is it?", answeredAt: null, dueAt: dueAt!.toISOString(), told: true });
+  expect(sent).toMatchObject([{ to: "sam@example.test", subject: "Ruken tiene una pregunta sobre tu mensaje" }]);
+  expect(sent[0]!.text).toContain(open.number);
+  expect((await list()).rows).toMatchObject([{ id, answeredAt: null }]);
+  expect((await answer(id, { outcome: "took_down", words: "We took it down." })).status).toBe(200);
 });
 
 it("deletes an answered one after a year, or three for what a court can ask about, and never one that waits", async () => {

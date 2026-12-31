@@ -9,7 +9,7 @@
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
   import type { LetterList, LetterRow } from "./rooms/letters.browser.ts";
   import StaffPage from "./StaffPage.svelte";
-  import { momentOf, waited } from "./views.ts";
+  import { dueLine, waited } from "./views.ts";
 
   let { view, onback }: { view: LetterList; onback?: () => void } = $props();
   const { locale } = getWords(),
@@ -17,13 +17,12 @@
     w = words.letters;
   const waits = $derived(view.rows.filter(({ answeredAt }) => !answeredAt)),
     answered = $derived(view.rows.filter(({ answeredAt }) => answeredAt));
-  const said = ({ at, dueAt, answeredAt, outcome }: LetterRow) =>
+  const said = ({ kind, at, dueAt, answeredAt, outcome }: LetterRow) =>
     answeredAt && outcome
       ? `${w.outcomes[outcome].did} · ${waited(answeredAt, view.now, locale)}`
-      : [
-          w.came(waited(at, view.now, locale)),
-          ...(dueAt ? [Date.parse(dueAt) < view.now ? w.late : w.due(momentOf(dueAt, locale))] : []),
-        ].join(" · ");
+      : [w.came(waited(at, view.now, locale)), ...(dueAt ? [dueLine({ kind, dueAt }, view.now, locale, w)] : [])].join(
+          " · ",
+        );
 </script>
 
 <StaffPage

@@ -4,9 +4,18 @@ import { placeOf, type RateLimitResult, type RateLimitRule } from "../../lib/ser
 import { mailFailureCode } from "../../lib/server/mail.ts";
 import { speak } from "../../lib/words/every.ts";
 import { pickContactWords } from "../../lib/words/contact/index.ts";
-import { tellOwner } from "../accounts/accounts.ts";
+import { inboxOf, tellOwner } from "../accounts/accounts.ts";
 import { safetyRows } from "../childsafety/childsafety.ts";
-import { forgetLetters, halfGone, keepLetter, limiter, markReminded, markTold, untold } from "./repository.ts";
+import {
+  forgetLetters,
+  keepLetter,
+  limiter,
+  markEmailed,
+  markReminded,
+  markTold,
+  running,
+  untold,
+} from "./repository.ts";
 import type { NewLetter } from "./kinds.ts";
 import { numberOf } from "./number.ts";
 
@@ -28,18 +37,20 @@ const hashed = async (text: string) =>
     .toString("hex")
     .slice(0, 32);
 
-/** Keeps a message from anyone and answers its number, or how long to wait. */
+/** Keeps a message from anyone and answers its number, or how long to wait. Null when the receipt was another message's. */
 export async function takeLetter(
   root: Root,
   letter: NewLetter,
   sentAs: string,
   address: string,
-): Promise<{ number: string } | { limited: number }> {
+): Promise<{ number: string } | { limited: number } | null> {
   for (const { name, rule } of PLACE) {
     const room: RateLimitResult = await limiter().hit(`api:letter:${name}:${await hashed(placeOf(address))}`, rule);
     if (!room.allowed) return { limited: room.retryAfterSeconds };
   }
-  const { id, fresh } = await keepLetter(letter, sentAs, root.language),
+  const kept = await keepLetter(letter, sentAs, root.language);
+  if (!kept) return null;
+  const { id, fresh } = kept,
     number = numberOf(id);
   if (fresh)
     root.runInBackground(async () => {
@@ -52,7 +63,7 @@ export async function takeLetter(
 /** Tells the writer that it arrived. It holds nothing they typed, as the address may be somebody else's. */
 async function sayItCame({ mailer, language }: Root, { kind, typed }: NewLetter, number: string) {
   const to = typed.email!;
-  if (!(await limiter().hit("api:letter:to:" + (await hashed(to.toLowerCase())), TO_ONE)).allowed) return;
+  if (!(await limiter().hit("api:letter:to:" + (await hashed(inboxOf(to.toLowerCase()))), TO_ONE)).allowed) return;
   if (!(await limiter().hit("api:letter:mails", TO_ALL)).allowed) return;
   await speak(language);
   const { mail, locale } = pickContactWords(language),
@@ -62,16 +73,23 @@ async function sayItCame({ mailer, language }: Root, { kind, typed }: NewLetter,
     .catch((error: unknown) => console.warn("Letter email failed", mailFailureCode(error)));
 }
 
-/** The answer, as a person at Ruken wrote it. False when it didn't go. */
+/** The answer, or a question to the writer, as a person at Ruken wrote it. False when it didn't go. */
 export async function sendAnswer(
   { mailer }: Pick<AppRoot, "mailer">,
-  { to, language, id, answer }: { to: string; language: string; id: string; answer: string },
+  { to, language, id, answer, asks }: { to: string; language: string; id: string; answer: string; asks: boolean },
 ): Promise<boolean> {
   await speak(language);
   const { mail, locale } = pickContactWords(language),
-    lines = [mail.about(numberOf(id)), ...answer.split(/\n{2,}/)];
+    lines = [mail.about(numberOf(id)), ...answer.split(/\n{2,}/), ...(asks ? [mail.back(numberOf(id))] : [])];
   try {
-    return await mailer.send({ to, subject: mail.answer, text: lines.join("\n\n"), look: { lines, language: locale } });
+    const went = await mailer.send({
+      to,
+      subject: asks ? mail.asks : mail.answer,
+      text: lines.join("\n\n"),
+      look: { lines, language: locale },
+    });
+    if (went) await markEmailed(id);
+    return went;
   } catch (error) {
     console.warn("Letter answer failed", mailFailureCode(error));
     return false;
@@ -97,18 +115,20 @@ async function tellOfLetters(root: Pick<AppRoot, "auth" | "mailer">) {
     );
 }
 
-async function remindOfPictures(root: Pick<AppRoot, "auth" | "mailer">, now: Date) {
-  const late = await halfGone(now);
+async function remindOfDue(root: Pick<AppRoot, "auth" | "mailer">, now: Date) {
+  const due = await running(now),
+    pictures = due.filter(({ kind }) => kind === "private-picture"),
+    over = (pictures.length ? pictures : due).some(({ dueAt }) => dueAt! < now);
   if (
-    late.length &&
+    due.length &&
     (await tellOwner(root, {
-      subject: "A private picture still waits",
-      line: "Half of the 48 hours the law gives Ruken is gone. It's in Letters, in the staff rooms:",
+      subject: pictures.length ? "A private picture still waits" : "Something still has to go back up",
+      line: `${pictures.length ? "The 48 hours the law gives Ruken are" : "The time the law gives Ruken to put it back is"} ${over ? "over" : "nearly over"}. It's in Letters, in the staff rooms:`,
       path: "/staff/letters",
     }))
   )
     await markReminded(
-      late.map(({ id }) => id),
+      due.map(({ id }) => id),
       now,
     );
 }
@@ -132,7 +152,7 @@ export async function letterHour(root: Pick<AppRoot, "auth" | "mailer">) {
   const now = new Date(systemClock.epochMs());
   for (const run of [
     () => tellOfLetters(root),
-    () => remindOfPictures(root, now),
+    () => remindOfDue(root, now),
     () => tellOfLocks(root, now),
     () => forgetLetters(now),
   ])

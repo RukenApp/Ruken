@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import {
+  dueOf,
   faults,
   KINDS,
   numberOf,
@@ -95,8 +96,17 @@ it("links only to pages of ours", () => {
       "See https://ruken.io/g/moss, ruken.io/@sam. Also https://ruken.io.evil.test/g/x and evilruken.io/g/y and ruken.io/g/moss",
     ),
   ).toEqual(["/g/moss", "/@sam"]);
+  // A browser reads the start of this one as another site.
+  expect(pagesIn("ruken.io//evil.test/login and https://ruken.io//evil.test")).toEqual([]);
   expect(pagesIn(null)).toEqual([]);
 });
 it("opens a page for every kind and no other", () => {
   expect([...ids]).toEqual([...KINDS]);
+});
+
+it("gives a private picture 48 hours, and something to put back 14 business days", () => {
+  const friday = new Date("2027-01-01T15:00:00Z");
+  expect(dueOf("private-picture", friday)).toEqual(new Date("2027-01-03T15:00:00Z"));
+  expect(dueOf("put-back", friday)).toEqual(new Date("2027-01-21T15:00:00Z"));
+  expect(dueOf("copying", friday)).toBeNull();
 });

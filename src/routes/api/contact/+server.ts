@@ -12,8 +12,15 @@ export const POST: RequestHandler = fromHere(async ({ request, locals, getClient
   if (fields instanceof Response) return fields;
   const letter = readLetter(fields);
   if (!letter) return empty(400);
-  return keyed(request, async id => {
+  let other = false;
+  const response = await keyed(request, async id => {
     const taken = await takeLetter(locals.root, letter, id, getClientAddress());
+    if (!taken) {
+      other = true;
+      return { result: {} };
+    }
     return "limited" in taken ? taken : { result: taken };
   });
+  // Its receipt was another message's, so this one wasn't kept.
+  return other ? empty(409) : response;
 });
