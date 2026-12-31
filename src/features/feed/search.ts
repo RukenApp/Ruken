@@ -16,13 +16,16 @@ type SearchDeps = Pick<FeedRepository, "liveGames" | "makersOf"> & {
   discovery?: (viewerId: string | null, ids: string[]) => Promise<{ allowed: Set<string>; muted: ReadonlySet<string> }>;
   /** Which of these makers the viewer follows. */
   followed?(viewerId: string, makerIds: string[]): Promise<ReadonlySet<string>>;
-  members(
-    viewerId: string,
-    wanted: string,
-    address: string,
-    omit: string[],
-    muted: string[],
-  ): Promise<Candidate[] | null>;
+  /** Null while nobody looks for players here. */
+  members:
+    | ((
+        viewerId: string,
+        wanted: string,
+        address: string,
+        omit: string[],
+        muted: string[],
+      ) => Promise<Candidate[] | null>)
+    | null;
   media(key: string): string;
 };
 
@@ -57,6 +60,47 @@ export function matchRank(text: string, wanted: string): number | null {
   if (text.includes(` ${wanted}`)) return 1;
   if (text.includes(wanted)) return 2;
   return null;
+}
+
+/** The fewest letters a search has before a slip in it is forgiven, and before a second one is. */
+const ONE_SLIP = 4,
+  TWO_SLIPS = 7;
+
+/** How many letters typed wrong, left out, added or swapped stand between `wanted` and the start of `text`. */
+function slips(text: string[], wanted: string[]): number {
+  let before: number[] = [],
+    row = Array.from({ length: text.length + 1 }, (_, at) => at);
+  for (let i = 1; i <= wanted.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= text.length; j++) {
+      const same = wanted[i - 1] === text[j - 1];
+      const swapped = i > 1 && j > 1 && wanted[i - 1] === text[j - 2] && wanted[i - 2] === text[j - 1];
+      next[j] = Math.min(
+        row[j]! + 1,
+        next[j - 1]! + 1,
+        row[j - 1]! + (same ? 0 : 1),
+        swapped ? before[j - 2]! + 1 : Infinity,
+      );
+    }
+    before = row;
+    row = next;
+  }
+  // What is still to be typed is no slip.
+  return Math.min(...row);
+}
+
+/**
+ * How many typing slips `wanted` is from `text` or from a word in it (both plain words), or null when it is too short to
+ * tell or too far off. Spaces don't count, so "floorfifty" is "floor fifty".
+ */
+export function nearMiss(text: string, wanted: string): number | null {
+  const typed = [...wanted.replaceAll(" ", "")];
+  if (typed.length < ONE_SLIP) return null;
+  const words = text.split(" ");
+  const least = Math.min(
+    ...words.map((_, at) => slips([...words.slice(at).join("")].slice(0, typed.length + 2), typed)),
+  );
+  return least <= (typed.length < TWO_SLIPS ? 1 : 2) ? least : null;
 }
 
 /** The best of several ranks, or null when none matched. */
@@ -106,53 +150,63 @@ export function createSearch(deps: SearchDeps) {
         ? new Map<string, Maker>()
         : await deps.makersOf([...new Set(games.map(game => game.makerUserId))]);
 
-    const foundGames = games.flatMap(game => {
-      const maker = makers.get(game.makerUserId);
-      // A game's name counts first; its line and its maker's name find it too, after the games whose name matched.
-      const byName = matchRank(plainWords(game.name), wanted);
-      const byLine = matchRank(plainWords(game.oneLine), wanted);
-      const byMaker = maker && matchRank(plainWords(maker.name), wanted);
-      const rank =
-        byName ??
-        (byLine !== null ? byLine + 3 : isKind(game.kinds, wanted) ? 6 : byMaker == null ? null : byMaker + 7);
-      if (rank === null) return [];
-      return [
-        {
-          rank,
-          item: {
-            slug: game.slug,
-            name: game.name,
-            oneLine: game.oneLine,
-            maker: maker?.name ?? null,
-            still: deps.media(ladderFolderOf(game.clip.key) + "poster.jpg"),
+    const gamesBy = (match: typeof matchRank) =>
+      games.flatMap(game => {
+        const maker = makers.get(game.makerUserId);
+        // A game's name counts first; its line and its maker's name find it too, after the games whose name matched.
+        const byName = match(plainWords(game.name), wanted);
+        const byLine = matchRank(plainWords(game.oneLine), wanted);
+        const byMaker = maker && matchRank(plainWords(maker.name), wanted);
+        const rank =
+          byName ??
+          (byLine !== null ? byLine + 3 : isKind(game.kinds, wanted) ? 6 : byMaker == null ? null : byMaker + 7);
+        if (rank === null) return [];
+        return [
+          {
+            rank,
+            item: {
+              slug: game.slug,
+              name: game.name,
+              oneLine: game.oneLine,
+              maker: maker?.name ?? null,
+              still: deps.media(ladderFolderOf(game.clip.key) + "poster.jpg"),
+            },
           },
-        },
-      ];
-    });
+        ];
+      });
 
     // An unlisted maker's address is the missing page, so they are no maker row and their address finds nothing; their
     // games still show, found by the maker's name too.
-    const foundMakers = [...makers].flatMap(([id, maker]) => {
-      if (scope?.muted.has(id) || !maker.listed) return [];
-      const rank = best([
-        matchRank(plainWords(maker.name), wanted),
-        matchRank(plainWords(maker.handle), wanted.replace(/^@/, "")),
-      ]);
-      if (rank === null) return [];
-      return [
-        {
-          rank,
-          item: {
-            id,
-            handle: maker.handle,
-            name: maker.name,
-            photo: maker.photoKey === null ? null : deps.media(maker.photoKey),
-            games: games.filter(game => game.makerUserId === id).length,
+    const makersBy = (match: typeof matchRank) =>
+      [...makers].flatMap(([id, maker]) => {
+        if (scope?.muted.has(id) || !maker.listed) return [];
+        const rank = best([
+          match(plainWords(maker.name), wanted),
+          match(plainWords(maker.handle), wanted.replace(/^@/, "")),
+        ]);
+        if (rank === null) return [];
+        return [
+          {
+            rank,
+            item: {
+              id,
+              handle: maker.handle,
+              name: maker.name,
+              photo: maker.photoKey === null ? null : deps.media(maker.photoKey),
+              games: games.filter(game => game.makerUserId === id).length,
+            },
           },
-        },
-      ];
-    });
+        ];
+      });
 
+    let foundGames = gamesBy(matchRank),
+      foundMakers = makersBy(matchRank);
+    // A slip is forgiven only when nothing has the words as they were typed. A game forgives none in its maker's name:
+    // an unlisted maker's address is one slip from it.
+    if (!foundGames.length && !foundMakers.length) {
+      foundGames = gamesBy(nearMiss);
+      foundMakers = makersBy(nearMiss);
+    }
     result.games = inOrder(foundGames);
     const listed = inOrder(foundMakers);
     const followed =
@@ -166,7 +220,7 @@ export function createSearch(deps: SearchDeps) {
       id === viewerId ? maker : { ...maker, following: followed?.has(id) ?? false },
     );
     const term = wanted.replace(/^@/, "");
-    if ([...wanted].length < 2) return result;
+    if (!deps.members || [...wanted].length < 2) return result;
     if (!viewerId) return { ...result, memberState: "signed-out" };
 
     // An accent-folded prefix can find an adult, but it is not a child's whole address.

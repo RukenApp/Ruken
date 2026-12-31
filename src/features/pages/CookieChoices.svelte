@@ -55,7 +55,7 @@
     now = state;
     if (state === "done") {
       const turnedOff = saved.analytics && !shown.analytics;
-      saved = { ...shown };
+      saved = readConsent(undefined, document.cookie);
       startTelemetry(saved, page.data.telemetry as Telemetry, tell);
       if (saved.analytics) forgetting = "rest";
       else if (turnedOff) void forget();

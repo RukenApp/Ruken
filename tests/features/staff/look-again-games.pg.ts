@@ -3,7 +3,7 @@ import { GAMES, seed, STUDIO_GAMES } from "../../../scripts/seed-preview.ts";
 import { purgeDueAccounts } from "../../../src/features/accounts/deletion.ts";
 import { leavers } from "../../../src/features/money/store/leaving.ts";
 import { createChecks } from "../../../src/features/checks/checks.ts";
-import { createGames } from "../../../src/features/games/games.ts";
+import { createGames, keepOff } from "../../../src/features/games/games.ts";
 import { revision } from "../../../src/features/staff/case.ts";
 import { rolesOf } from "../../../src/features/staff/jobs.ts";
 import type { LookView } from "../../../src/features/staff/staff.browser.ts";
@@ -298,8 +298,16 @@ it("answers an ask about a new game on the day the next decision goes out", asyn
 });
 
 it("asks once about a game that was taken down, and a different person puts it back", async () => {
-  const before = await gameOf(live.id);
+  const before = await gameOf(live.id),
+    mark = "off/" + live.publicId,
+    marks = () => root.files.list("off/");
   expect(await takeDown("theo")).toBe(200);
+  expect(await marks()).toEqual([mark]);
+  // The hourly job mends a mark that never got through, and one that a game no longer needs.
+  await root.files.delete(mark);
+  await root.files.put("off/zzzzzzzzzz", new Uint8Array([1]));
+  await inside(() => keepOff(root.files));
+  expect(await marks()).toEqual([mark]);
   expect(await standing(live.slug)).toBe("open");
   expect(await ask(live.slug)).toEqual([200, null]);
   expect([await standing(live.slug), (await ask(live.slug))[0], (await gameOf(live.id)).state]).toEqual([
@@ -321,6 +329,7 @@ it("asks once about a game that was taken down, and a different person puts it b
   expect(await answer("theo", id, "change")).toBe(404);
 
   expect(await answer("rae", id, "change")).toBe(200);
+  expect(await marks()).toEqual([]);
   expect(await gameOf(live.id)).toMatchObject({
     state: "live",
     stateReason: null,

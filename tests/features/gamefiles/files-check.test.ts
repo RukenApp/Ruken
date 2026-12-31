@@ -195,7 +195,7 @@ describe("why a game's files were refused, read later by someone else", () => {
       noFolder: "zz no folder",
       noIndex: "zz no index",
       ...Object.fromEntries(
-        (["link", "lfs", "name", "count", "size", "total", "slash"] as const).map(which => [
+        (["link", "lfs", "name", "count", "size", "total", "slash", "program", "room"] as const).map(which => [
           which,
           (...said: string[]) => ["zz", which, ...said].join("|"),
         ]),
@@ -217,6 +217,7 @@ describe("why a game's files were refused, read later by someone else", () => {
     [[...tiny, file("50 MB.bin", 1_234_000_000)], INDEX, "zz|size|50 MB.bin|1.234 MB|50 MB"],
     [Array.from({ length: 30 }, (_, n) => file(n + ".js", 40_000_000)), INDEX, "zz|total|1.200 MB|500 MB"],
     [tiny, '<script src="/js/main.js"></script>', "zz|slash|/js/main.js"],
+    [[...tiny, file("get/Setup.EXE")], INDEX, "zz|program|get/Setup.EXE"],
   ])("is kept in English, and said in their language", (entries, index, said) => {
     const english = check(entries, index),
       german = answering({ language: "de" }, () => check(entries, index));
@@ -231,4 +232,21 @@ describe("why a game's files were refused, read later by someone else", () => {
       ["zz none", "An older sentence."],
     );
   });
+});
+
+it("refuses programs for a computer or a phone, and lets in what games really bring", () => {
+  for (const path of ["a.exe", "a.msi", "win/run.EXE", "a.apk", "a.dmg", "lib/a.jar", "a.scr"])
+    expect(check([...tiny, file(path)], INDEX), path).toMatchObject({ ok: false });
+  for (const path of [
+    "_framework/System.dll",
+    "build.sh",
+    "gradlew.bat",
+    "a.ps1",
+    "game.pck",
+    "a.wasm",
+    "exe",
+    "exe.js",
+    "play.com/a.js",
+  ])
+    expect(check([...tiny, file(path)], INDEX), path).toMatchObject({ ok: true });
 });

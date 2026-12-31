@@ -22,6 +22,9 @@ export const words = {
     terms: "이용약관",
     privacy: "개인정보",
     cookies: "쿠키",
+    contact: "문의하기",
+    copyright: "무단으로 복사된 작품",
+    access: "장애가 있는 분을 위한 Ruken",
     agreement: "제작자 계약",
   },
   join: {
@@ -31,7 +34,7 @@ export const words = {
     signIn: "로그인",
   },
   back: "피드로 돌아가기",
-  closing: "Ruken, 2026. Ruken 문자는 Ruken만 보내요. 인증번호를 절대 물어보지 않아요.",
+  closing: "Ruken, 2026. 인증번호를 절대 물어보지 않아요.",
 
   // Every line here is held to the spec's list of what is true today (2026-12-22-public-pages-design.md, part 7).
   home: {
@@ -47,7 +50,7 @@ export const words = {
     pick: "Ruken의 추천",
     by: (maker: string) => `제작: ${maker}`,
     play: "플레이",
-    terms: "로그인하고 플레이하세요. 정식 출시 전까지 무료이고, 그 뒤로는 한 달에 $9.99예요.",
+    terms: "로그인하고 플레이하세요. 정식 출시 전까지 무료예요.",
     clip: (game: string) => `${game} 플레이 클립`,
     playClip: "클립 재생",
     whyTitle: "추천하는 이유",

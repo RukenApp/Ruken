@@ -5,6 +5,7 @@
   import LanguageButton from "../../../lib/ui/LanguageButton.svelte";
   import Wordmark from "../../../lib/ui/Wordmark.svelte";
   import { getWords } from "../../../lib/ui/words.ts";
+  import { pickJoiningWords } from "../../../lib/words/joining/index.ts";
   import { pickSiteWords } from "../../../lib/words/site/index.ts";
   import { together } from "../../../lib/words/together.ts";
   import LanguagePicker from "../../shell/LanguagePicker.svelte";
@@ -39,7 +40,7 @@
       <div class="plate">
         <h1 elementtiming="hero">{w.headline}<br />{w.anywhere}</h1>
         <p>{w.intro}</p>
-        <p>{together(w.download, words.join.beta)}</p>
+        <p>{together(w.download, pickJoiningWords(words.locale).beta)}</p>
       </div>
       <a class="primary" id="start" data-pad-first="" href={resolve("/feed")}><Icon name="play" />{foot.play}</a>
       <a class="news" href={resolve("/(public)/help/[article=article]", { article: "get-your-game-on-ruken" })}>

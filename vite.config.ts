@@ -23,6 +23,29 @@ export default defineConfig({
       router: { resolution: "server" },
       paths: { relative: false },
       version: { name: commit() },
+      // A page runs its own scripts and no other. Each answer has a new number, and only a script that carries it runs. hooks.server.ts
+      // adds what goes by the Worker's settings (src/features/shell/page-policy.ts).
+      csp: {
+        mode: "nonce",
+        directives: {
+          "default-src": ["self"],
+          "script-src": [
+            "self",
+            // Svelte writes this one line on a picture or a frame that the server drew, so its loading is noticed: `this.__e=event`.
+            "unsafe-hashes",
+            "sha256-7dQwUgLau1NFCCGjfn9FsYptB6ZtWxJin6VohGIu20I=",
+            // Cloudflare's visitor counter.
+            "https://static.cloudflareinsights.com",
+          ],
+          "style-src": ["self", "unsafe-inline"],
+          "img-src": ["self", "data:", "blob:"],
+          "media-src": ["self", "blob:"],
+          "object-src": ["none"],
+          "base-uri": ["self"],
+          "form-action": ["self"],
+          "frame-ancestors": ["none"],
+        },
+      },
     }),
   ],
   // A feature's `.browser.ts` only names what its pages may use. Said here, so a page downloads what it takes from one, not

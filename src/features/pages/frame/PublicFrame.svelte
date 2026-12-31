@@ -8,6 +8,7 @@
   import RoomList from "../../../lib/ui/RoomList.svelte";
   import Wordmark from "../../../lib/ui/Wordmark.svelte";
   import { getWords } from "../../../lib/ui/words.ts";
+  import { hides } from "../../../lib/ui/hides.ts";
   import { page } from "$app/state";
   import { pickPublicWords } from "../../../lib/words/public/index.ts";
   import { FRAME, type FrameContext } from "../../shell/connection.ts";
@@ -21,7 +22,7 @@
     next,
     signedIn,
     children,
-    menu = publicMenu(w),
+    menu = publicMenu(w, !hides("apps")),
     sample,
   }: {
     /** The page's own address. */
@@ -52,6 +53,7 @@
   // Not named `foot`: Wrangler's bundler lifts the snippet of that name over it, and the page fails on the server.
   const smallPrint = $derived([
     { label: w.menu.help, href: "/help" },
+    { label: w.menu.contact, href: "/contact" },
     { label: w.menu.terms, href: "/terms" },
     { label: w.menu.privacy, href: "/privacy" },
     { label: w.menu.cookies, href: "/cookies" },

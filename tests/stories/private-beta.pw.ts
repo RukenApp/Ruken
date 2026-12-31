@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { words } from "../../src/lib/words/en.ts";
 import { words as email } from "../../src/lib/words/email/en.ts";
 import { words as invites } from "../../src/lib/words/invites/en.ts";
+import { words as site } from "../../src/lib/words/public/en.ts";
 import { storyHasSettled, storyPath } from "./support/story.ts";
 
 const PHONE = [360, 640] as const,
@@ -86,6 +87,24 @@ test("the opening screen and both tops of a public page say Private beta, and on
   }
   await open(page, "pages-home--picked-today", PHONE);
   await expect(label).toHaveCount(0);
+});
+
+test("Home's main button joins the wait list, or opens the feed for someone who is on it, and Play is no dead end", async ({
+  page,
+}) => {
+  const pick = page.locator("[data-pick]"),
+    main = pick.locator("[data-pad-first]");
+  for (const size of [PHONE, SIDEWAYS, COMPUTER]) {
+    await open(page, "pages-home--private-beta", size);
+    await expect(main).toHaveText(invites.join);
+    await expect(main).toHaveAttribute("href", /^\/sign-up\?next=%2Fplay%2F/);
+    await expect(pick.getByRole("link", { name: site.home.watch })).toHaveAttribute("href", "/feed");
+    await expect(pick.getByRole("link", { name: site.home.play, exact: true })).toHaveCount(0);
+  }
+  await open(page, "pages-home--private-beta-on-the-wait-list", PHONE);
+  await expect(main).toHaveText(site.home.watch);
+  await expect(main).toHaveAttribute("href", "/feed");
+  await expect(pick.getByRole("link", { name: invites.join })).toHaveCount(0);
 });
 
 test("only someone who can be emailed is promised a message", async ({ page }) => {

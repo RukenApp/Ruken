@@ -191,7 +191,7 @@ it("reads each repository method in one statement and serves signed-out pages", 
       runInBackground: () => {},
       feedPublic: "",
       privateFeed: () => (bound ? privateFeed : null),
-      services: { sentryDsn: "", posthogKey: "" },
+      services: { sentryDsn: "", posthogKey: "", visitsToken: "" },
       askDatabase: async () => {},
     };
     const service = feedOf(root);
@@ -286,7 +286,7 @@ it("never names the makers' switches while that is shut, so the feed works with 
         },
         feedPublic: "",
         privateFeed: () => null,
-        services: { sentryDsn: "", posthogKey: "" },
+        services: { sentryDsn: "", posthogKey: "", visitsToken: "" },
         askDatabase: async () => {},
       };
       if (PULSE_SINCE === null) {
@@ -316,7 +316,7 @@ it("Your turn groups the seeded senders and never lists a game Fresh cannot show
       runInBackground: () => {},
       feedPublic: "",
       privateFeed: () => null,
-      services: { sentryDsn: "", posthogKey: "" },
+      services: { sentryDsn: "", posthogKey: "", visitsToken: "" },
       askDatabase: async () => {},
     });
     await client.$transaction(tx =>

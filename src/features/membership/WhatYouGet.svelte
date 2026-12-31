@@ -2,7 +2,8 @@
 <script lang="ts">
   import Icon from "../../lib/ui/Icon.svelte";
   import { getWords } from "../../lib/ui/words.ts";
-  const w = getWords().join;
+  import { pickJoiningWords } from "../../lib/words/joining/index.ts";
+  const w = pickJoiningWords(getWords().locale);
   const icons = ["games", "noads", "devices"] as const;
 </script>
 

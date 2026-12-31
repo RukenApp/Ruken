@@ -1,5 +1,6 @@
 import { createSign } from "node:crypto";
 import { systemClock, type Clock } from "../../lib/clock.ts";
+import { WAIT_BUDGET_MS, waitBudget } from "../../lib/machines/budget.ts";
 import type { AppRoot } from "../../lib/server/root.ts";
 import { inAsked } from "../../lib/words/asked.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
@@ -75,9 +76,15 @@ async function json(response: Response): Promise<unknown> {
 }
 
 function realGitHub(settings: Settings, clock: Clock, send: Send): GitHub & GitHubConnect {
-  async function request(url: string, token?: string, body?: object) {
+  /** The time is for the answer to begin and, but for a game's files, to end: those are as big as the game. */
+  async function request(url: string, token?: string, body?: object, files = false) {
+    const late = new AbortController(),
+      limit = setTimeout(() => {
+        late.abort();
+      }, WAIT_BUDGET_MS);
     try {
       return await send(url, {
+        signal: files ? late.signal : waitBudget(),
         method: body ? "POST" : "GET",
         redirect: "manual",
         headers: {
@@ -90,6 +97,8 @@ function realGitHub(settings: Settings, clock: Clock, send: Send): GitHub & GitH
       });
     } catch {
       throw unavailable();
+    } finally {
+      clearTimeout(limit);
     }
   }
 
@@ -203,11 +212,11 @@ function realGitHub(settings: Settings, clock: Clock, send: Send): GitHub & GitH
     async tarball(repo, sha, expected) {
       if (!/^[a-f0-9]{40}$/.test(sha)) throw unavailable();
       const token = await tokenFor(repo, expected);
-      let response = await request(api + "/repos/" + repo + "/tarball/" + sha, token);
+      let response = await request(api + "/repos/" + repo + "/tarball/" + sha, token, undefined, true);
       if (response.status === 302) {
         const location = URL.parse(response.headers.get("location") ?? "");
         if (location?.origin !== "https://codeload.github.com") throw unavailable();
-        response = await request(location.href);
+        response = await request(location.href, undefined, undefined, true);
       }
       if (!response.ok || !response.body) throw unavailable();
       return response.body;

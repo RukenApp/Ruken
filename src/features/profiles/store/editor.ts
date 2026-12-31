@@ -35,7 +35,13 @@ export function editorRepository(userId: string, db = prisma(), clock = systemCl
         where: { userId },
         include: {
           links: { orderBy: [...orderBy] },
-          user: { select: { _count: { select: { games: { where: { state: "live" } } } } } },
+          user: {
+            select: {
+              _count: { select: { games: { where: { state: "live" } } } },
+              games: { take: 1, select: { id: true } },
+              studio: { select: { userId: true } },
+            },
+          },
         },
       });
       const held = await heldLinks(
@@ -46,6 +52,7 @@ export function editorRepository(userId: string, db = prisma(), clock = systemCl
         ...page,
         links: page.links.map(link => ({ ...link, check: held.get(link.id) ?? null })),
         maker: user._count.games > 0,
+        makes: user.games.length > 0 || !!user.studio,
         ...(await extras(db, page.id)),
         fresh: await newPictures(db, userId),
         hid: await labelsHid(userId, db),

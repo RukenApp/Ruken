@@ -20,7 +20,7 @@ export const words = {
     line: (text: string, time: string) => `${text} · ${time}`,
     answer: "답하기",
     empty: "새 소식이 없어요",
-    emptyHint: "검토 결과, 신고, 리뷰가 여기에 표시돼요.",
+    emptyHint: "내 게임과 신고에 대한 Ruken의 답변이 여기에 표시돼요.",
     nomatch: "‘전체’를 누르면 스튜디오 알림함의 나머지를 볼 수 있어요.",
     failed: "스튜디오 알림함을 불러오지 못했어요.",
     moneyFailed: "수익에 관한 소식 일부를 불러오지 못했어요.",
@@ -124,6 +124,7 @@ export const words = {
     done: "완료",
     page: "사진이나 한 줄 소개를 추가해 보세요.",
     optional: "처음 두 단계는 안 해도 돼요.",
+    pageLine: "한 줄 소개를 추가해 보세요.",
     first: "먼저 스튜디오를 만들어요",
     called: "스튜디오 이름이 뭔가요?",
     own: "혼자인가요? 내 이름을 쓰면 돼요.",
@@ -435,8 +436,8 @@ export const words = {
     copied: "복사했어요. 잘 시작돼요.",
     refused: "복사하지 못했어요",
     retry: "다시 시도",
-    listed: "목록에 적은 웹사이트에만 연결돼요",
-    unlisted: "목록에 없는 웹사이트에 연결돼요",
+    listed: "목록에 적은 웹사이트만 써요",
+    unlisted: "목록에 없는 웹사이트를 써요",
     add: "추가하기",
     mismatch: (hosts: string) => `인터넷 없이 플레이할 수 있다고 했지만 파일에 ${hosts} 주소가 있어요.`,
     flagged: "검사에서 발견된 문제",
@@ -451,6 +452,10 @@ export const words = {
     size: (path: string, size: string, limit: string) =>
       `${path} 크기가 ${size}예요. Ruken은 파일 하나에 ${limit}까지 받을 수 있어요.`,
     total: (size: string, limit: string) => `게임 파일을 모두 합치면 ${size}예요. Ruken은 ${limit}까지 받을 수 있어요.`,
+    program: (path: string) =>
+      `${path}: 컴퓨터나 휴대폰용 프로그램이에요. Ruken 게임은 브라우저에서 실행되기 때문에 쓸 수 없어요. 빼고 다시 시도해 주세요.`,
+    room: (limit: string) =>
+      `게임이 Ruken에서 쓸 수 있는 공간 ${limit}를 모두 차지하고 있어요. 필요 없는 게임을 삭제하거나 도움말에서 공간을 더 요청해 주세요.`,
     slash: (path: string) =>
       `index.html 파일이 슬래시로 시작하는 ${path} 파일을 불러와요. 앞의 슬래시를 지우고 이렇게 써 주세요: ${path.slice(1)}. Ruken에서는 게임이 자기 폴더 안에 있어요.`,
   },
@@ -666,6 +671,7 @@ export const words = {
     changed: "본 뒤에 내용이 바뀌었어요. 다시 살펴봐 주세요.",
     locked: "지금은 바꿀 수 없어요.",
     unfinished: "먼저 모든 질문에 답해 주세요.",
+    tooMany: (n: number) => `게임이 ${n}개 있고, 지금은 이게 최대예요. 필요 없는 게임을 먼저 삭제해 주세요.`,
     noPull: "먼저 게임 파일을 추가해 주세요.",
     refusedPull: "먼저 게임 파일을 고쳐 주세요.",
     noClip: "클립을 하나 이상 추가해 주세요.",

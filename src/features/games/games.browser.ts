@@ -12,6 +12,7 @@ export * from "./fields.ts";
 export * from "./codes.ts";
 export * from "./content.ts";
 export * from "./kinds.ts";
+export * from "./plays-with.ts";
 export { rukenGameTiles } from "./ruken-games.ts";
 export * from "./held.ts";
 export * from "./live-send.ts";

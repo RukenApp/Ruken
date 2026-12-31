@@ -22,7 +22,7 @@ export const words = {
     line: (text: string, time: string) => `${text} · ${time}`,
     answer: "Répondre",
     empty: "Rien de nouveau",
-    emptyHint: "Les vérifications, les signalements et les avis s'affichent ici.",
+    emptyHint: "Nos réponses sur tes jeux et tes signalements s'affichent ici.",
     nomatch: "Choisis « Tout » pour voir le reste de ta boîte du Studio.",
     failed: "Ta boîte du Studio ne s'est pas chargée.",
     moneyFailed: "Certaines nouvelles sur ton argent ne se sont pas chargées.",
@@ -135,6 +135,7 @@ export const words = {
     done: "Fait",
     page: "Ajoute une photo ou une ligne sur toi.",
     optional: "Les deux premières étapes sont facultatives.",
+    pageLine: "Ajoute une ligne sur toi.",
     first: "D'abord, ton studio",
     called: "Comment s'appelle ton studio ?",
     own: "Tu travailles en solo ? Mets ton propre nom.",
@@ -463,8 +464,8 @@ export const words = {
     copied: "C'est copié. Il démarre.",
     refused: "On n'a pas pu le copier",
     retry: "Réessayer",
-    listed: "Ne communique qu'avec les sites web que tu as indiqués",
-    unlisted: "Il communique avec un site web que tu n'as pas indiqué",
+    listed: "N'utilise que les sites web que tu as indiqués",
+    unlisted: "Il utilise un site web que tu n'as pas indiqué",
     add: "Ajouter",
     mismatch: (hosts: string) => `Annoncé comme jouable sans internet, mais ses fichiers citent ${hosts}.`,
     flagged: "Signalé par l'analyse",
@@ -481,6 +482,10 @@ export const words = {
       `${path} fait ${size}. Ruken accepte des fichiers de ${limit} au plus.`,
     total: (size: string, limit: string) =>
       `Les fichiers de ton jeu font ${size} en tout. Ruken accepte ${limit} au plus.`,
+    program: (path: string) =>
+      `${path} est un programme pour ordinateur ou téléphone. Un jeu sur Ruken tourne dans le navigateur et ne peut pas s'en servir. Enlève-le et réessaie.`,
+    room: (limit: string) =>
+      `Tes jeux prennent toute la place que tu as sur Ruken, soit ${limit}. Supprime un jeu dont tu n'as pas besoin, ou demande-nous plus de place dans l'Aide.`,
     slash: (path: string) =>
       `index.html demande ${path}, avec une barre oblique au début. Enlève-la pour obtenir ${path.slice(1)}. Sur Ruken, ton jeu est dans son propre dossier.`,
   },
@@ -707,6 +712,8 @@ export const words = {
     changed: "Ça a changé depuis que tu as regardé. Regarde à nouveau.",
     locked: "Impossible de modifier ça pour le moment.",
     unfinished: "Réponds d'abord à toutes les questions.",
+    tooMany: (n: number) =>
+      `Tu as ${n} jeux, et c'est le maximum pour l'instant. Supprime d'abord un jeu dont tu n'as pas besoin.`,
     noPull: "Ajoute d'abord les fichiers de ton jeu.",
     refusedPull: "Il faut d'abord corriger les fichiers de ton jeu.",
     noClip: "Ajoute au moins un clip.",

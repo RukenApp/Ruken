@@ -19,6 +19,12 @@ const claims: PassClaims = {
 const pass = makePass(claims, SECRET);
 
 const RAN_OUT = "This game's link has run out. Go back and press Play again.";
+const KIT = "https://ruken.io/kit.js";
+/** What a page of a game may do, with the servers its maker listed. */
+const policy = (servers = "") =>
+  `default-src 'self' 'unsafe-inline' 'unsafe-eval' blob: data: ${KIT} ${SITE}/kit.js${servers}; ` +
+  `connect-src 'self' blob: data:${servers}; frame-src 'self' blob: data:; object-src 'none'; base-uri 'self'; ` +
+  `form-action 'none'; sandbox allow-scripts allow-same-origin allow-pointer-lock; frame-ancestors ${SITE}`;
 const PAGE = "<html>page</html>";
 const MAIN = "console.log(1);";
 const CLIP_KEY = "clips/aaaaaaaaaa/upright-0123456789abcdef.mp4";
@@ -50,13 +56,14 @@ function get(
   path: string,
   options: {
     host?: string;
+    scheme?: string;
     nowMs?: number;
     method?: string;
     headers?: Record<string, string>;
     pathHost?: string;
   } = {},
 ): Promise<Response> {
-  const request = new Request(`http://${options.host ?? "g-aaaaaaaaaa.games.test"}${path}`, {
+  const request = new Request(`${options.scheme ?? "https"}://${options.host ?? "g-aaaaaaaaaa.games.test"}${path}`, {
     method: options.method ?? "GET",
     headers: options.headers ?? {},
   });
@@ -110,12 +117,51 @@ describe("a game's files", () => {
   // The pass says which servers the game may reach; the browser enforces it.
   it("lets the game reach its own files and the servers in its pass, and nothing else", async () => {
     expect((await get(`/${pass}/`)).headers.get("content-security-policy")).toBe(
-      "frame-ancestors https://ruken.test; connect-src 'self' blob: data: https://api.example.com wss://api.example.com",
+      policy(" https://api.example.com wss://api.example.com"),
+    );
+    // A script has no frame of its own to hold.
+    expect((await get(`/${pass}/main.js`)).headers.get("content-security-policy")).toBe(
+      policy(" https://api.example.com wss://api.example.com").replace(/sandbox [^;]*; /, ""),
     );
     const none = makePass({ ...claims, connect: [] }, SECRET);
-    expect((await get(`/${none}/`)).headers.get("content-security-policy")).toBe(
-      "frame-ancestors https://ruken.test; connect-src 'self' blob: data:",
-    );
+    expect((await get(`/${none}/`)).headers.get("content-security-policy")).toBe(policy());
+  });
+
+  it("opens in its frame on Ruken, and not as a page of its own", async () => {
+    for (const path of ["", "index.html", "main.js"]) {
+      const response = await get(`/${pass}/${path}`, { headers: { "sec-fetch-dest": "document" } });
+      expect(response.status).toBe(403);
+      expect(await response.text()).toBe("This game opens on Ruken. Go to ruken.io and press Play.");
+    }
+    expect(files.reads).toEqual([]);
+    expect((await get(`/${pass}/`, { headers: { "sec-fetch-dest": "iframe" } })).status).toBe(200);
+  });
+
+  it("stops at once for a game that staff took down, even for a file the browser has, and comes back with it", async () => {
+    const etag = (await get(`/${pass}/`)).headers.get("etag")!;
+    await files.put("off/aaaaaaaaaa", new Uint8Array([1]));
+    for (const [path, options] of [
+      ["", {}],
+      ["", { headers: { "if-none-match": etag } }],
+      ["", { method: "HEAD" }],
+      ["main.js", { headers: { range: "bytes=0-1" } }],
+    ] as const) {
+      const response = await get(`/${pass}/${path}`, options);
+      expect(response.status).toBe(410);
+      expect(response.headers.get("cache-control")).toBe("no-store");
+      expect(await response.text()).toBe("This game isn't on Ruken any more.");
+    }
+    await files.delete("off/aaaaaaaaaa");
+    expect((await get(`/${pass}/`)).status).toBe(200);
+  });
+
+  it("asks again about a page each time, so a kept one can't open a game that was taken down", async () => {
+    expect((await get(`/${pass}/`)).headers.get("cache-control")).toBe("private, no-cache");
+  });
+
+  it("refuses a name too long for any file", async () => {
+    expect((await get(`/${pass}/${"a".repeat(901)}`)).status).toBe(400);
+    expect((await get(`/${pass}/${"a".repeat(900)}`)).status).toBe(404);
   });
 
   it("keeps a file in the browser only as long as its pass works", async () => {
@@ -236,7 +282,7 @@ describe("a game's files", () => {
     expect(response.status).toBe(200);
     expect(response.headers.get("content-length")).toBe(String(MAIN.length));
     expect(await response.text()).toBe("");
-    expect(files.reads).toEqual(["files/aaaaaaaaaa/p1/main.js"]);
+    expect(files.reads).toEqual(["off/aaaaaaaaaa", "files/aaaaaaaaaa/p1/main.js"]);
   });
 });
 
@@ -255,7 +301,7 @@ describe("a game that runs on threads", () => {
       expect((await get(`/${threads}/${path}`)).headers.get(ISOLATION)).toBe("isolate-and-credentialless");
       const other = (await get(`/${pass}/${path}`)).headers;
       expect(other.get(ISOLATION)).toBeNull();
-      expect(other.get("cache-control")).toBe("private, max-age=3600");
+      expect(other.get("cache-control")).toBe(path ? "private, max-age=3600" : "private, no-cache");
     }
   });
 
@@ -333,6 +379,17 @@ describe("the gate as a whole", () => {
       expect(withCookie.status).toBe(plain.status);
       expect(await withCookie.text()).toBe(await plain.text());
     }
+  });
+
+  it("sends an address without https on to the one with it, and tells browsers to go there", async () => {
+    const response = await get(`/${pass}/main.js?v=2`, { scheme: "http" });
+    expect(response.status).toBe(308);
+    expect(response.headers.get("location")).toBe(`https://g-aaaaaaaaaa.games.test/${pass}/main.js?v=2`);
+    expect(files.reads).toEqual([]);
+    expect((await get(`/${pass}/`)).headers.get("strict-transport-security")).toBe("max-age=31536000");
+    // This computer itself has no https.
+    const local = { scheme: "http", host: "localhost:4178", pathHost: "localhost:4178" };
+    expect((await get(`/g-aaaaaaaaaa/${pass}/`, local)).status).toBe(200);
   });
 
   it("refuses a POST", async () => {

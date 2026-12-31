@@ -16,6 +16,7 @@ import {
   type Media,
   visibleAges,
 } from "../page.ts";
+import { contentTopics } from "../content.ts";
 import type { MakerGame } from "../ports.ts";
 import { openEditions } from "./editions.ts";
 import { clip, folder, words } from "./rows.ts";
@@ -78,6 +79,9 @@ export async function gamePage(slug: string, viewer: Viewer | null, clock: Clock
       releasedAt: true,
       ageRating: true,
       contentMarks: true,
+      contentAnswers: true,
+      contentNote: true,
+      goodToKnow: true,
       controls: true,
       playerModes: true,
       languages: true,
@@ -160,6 +164,7 @@ export async function gamePage(slug: string, viewer: Viewer | null, clock: Clock
     maker,
     age,
     marks: game.contentMarks,
+    why: [...contentTopics(game.contentAnswers), game.contentNote].filter(said => !!said) as string[],
     signedIn: !!viewer,
     look: gameLook(game.look),
     banner: game.bannerKey && "/media/" + game.bannerKey,
@@ -169,6 +174,7 @@ export async function gamePage(slug: string, viewer: Viewer | null, clock: Clock
     line: game.about && game.about !== game.oneLine ? game.oneLine : null,
     about: [...(game.about ?? game.oneLine ?? "")].slice(0, 280).join(""),
     controls: game.controls,
+    also: game.goodToKnow.map(code => words.studio.good[code as keyof typeof words.studio.good] ?? code),
     players: game.playerModes.map(
       code => words.questions.playerModes[code as keyof typeof words.questions.playerModes] ?? code,
     ),

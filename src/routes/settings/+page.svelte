@@ -14,6 +14,7 @@
   import Spinner from "../../lib/ui/Spinner.svelte";
   import { giveLostFocus } from "../../lib/ui/give-focus.ts";
   import { getWords } from "../../lib/ui/words.ts";
+  import { hides } from "../../lib/ui/hides.ts";
   import type { PageProps } from "./$types";
   let { data }: PageProps = $props();
   const words = getWords();
@@ -67,11 +68,11 @@
         gamesLabel={data.games ? studio.mine : studio.add}
         {visit}
         {fromPeople}
-        membershipLabel={membership.title}
+        membershipLabel={hides("store") ? undefined : membership.title}
         membershipValue={data.free ? membership.now : undefined}
         peopleLabel={list.title}
         peopleValue={list.count(data.settings.people ?? 0)}
-        friendsLabel={pickPeopleWords(data.languages).friendsSee.title}
+        friendsLabel={hides("friends") ? undefined : pickPeopleWords(data.languages).friendsSee.title}
         textsLabel={data.texts ? texts.title : undefined}
         textsValue={data.texts ? texts.count(onOf(data.texts.on)) : undefined}
         emailsLabel={data.emails ? emails.title : undefined}

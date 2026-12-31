@@ -164,6 +164,109 @@ test("a curator checks flagged files and sends back three parts with different r
   }
 });
 
+test("a curator who hasn't played a changed game is sent to play it, then lets it in for players", async ({
+  page,
+  browser,
+}, info) => {
+  const { id, slug, name, db, userId, close } = await fixture(page, info, "curator"),
+    at = new Date(),
+    game = { where: { id } },
+    before = "Catch the wave.",
+    after = "Catch the biggest wave.";
+  // The files are the ones players have already. Only what its maker wrote is new.
+  await db.game.update({
+    ...game,
+    data: {
+      state: "live",
+      livePullId: slug,
+      releasedAt: new Date("2026-01-01"),
+      pendingSince: at,
+      changedAt: at,
+      heldAnswers: { one_line: after },
+    },
+  });
+  const { publicId } = await db.game.findUniqueOrThrow(game),
+    visitor = await browser.newPage({ baseURL: info.project.use.baseURL!, viewport: page.viewportSize() });
+  let opens = false;
+  await page.route(`http://localhost:${GAMES_PORT}/g-${publicId}/**`, route =>
+    opens
+      ? route.fulfill({
+          contentType: "text/html",
+          headers: { "access-control-allow-origin": "*" },
+          body: `<!doctype html><html lang="en"><title>Waves</title><p>Surf.</p></html>`,
+        })
+      : route.fulfill({ status: 500, body: "" }),
+  );
+  const staff = page.locator(".staff"),
+    session = page.locator(".session"),
+    card = page.getByRole("dialog"),
+    button = (called: string) => page.getByRole("button", { name: called, exact: true }),
+    inCard = (called: string) => card.getByRole("button", { name: called, exact: true }),
+    row = page.getByRole("button", { name: new RegExp(name) });
+  const look = "**/api/staff/games/" + slug;
+  try {
+    await openApp(visitor, "/g/" + slug);
+    await expect(visitor.getByText(before).first()).toBeVisible();
+    await openApp(page, "/staff/games");
+    await row.click();
+    await waitForState(staff, "ready");
+
+    // Nothing asks them to let in what they haven't played. The card takes them to the game instead.
+    await button("Let it in").click();
+    await expect(card).toContainText("Play it yourself first. A person plays everything that gets in.");
+    await expect(inCard("Let it in")).toHaveCount(0);
+    // One that can't be opened says so where they land, and doesn't count as played.
+    await page.route(look, route =>
+      route.fulfill({ status: 503, json: { says: "We can't open this game right now." } }),
+    );
+    await inCard("Play it yourself").click();
+    await expect(page.getByRole("alert")).toHaveText("We can't open this game right now.");
+    await expect(page.getByRole("alert")).toBeInViewport();
+    await expect(button("Play it yourself")).toBeFocused();
+    await page.unroute(look);
+
+    opens = true;
+    await button("Let it in").click();
+    await inCard("Play it yourself").click();
+    await waitForState(session, "ready");
+    await expect(session.locator("iframe").contentFrame().getByText("Surf.")).toBeVisible();
+    await button("Stop playing").click();
+    await expect(session).toHaveCount(0);
+    expect(await db.game.findUniqueOrThrow(game)).toMatchObject({ oneLine: before, pendingPullId: slug });
+
+    // It stays played when they come back to it later.
+    await openApp(page, "/staff/games/" + slug);
+    await waitForState(staff, "ready");
+    await button("Let it in").click();
+    await expect(card).toContainText("Sure?");
+    // A press that fails says so in a box of its own, and the next one works.
+    await page.route(look, route => route.abort());
+    await inCard("Let it in").click();
+    await expect(card.getByRole("alert")).toBeVisible();
+    await page.unroute(look);
+    await inCard("Let it in").click();
+    await waitForState(staff, "decided");
+    await expect(staff.getByRole("status")).toHaveText(`${name}'s new version is live.`);
+    await expect(staff.getByRole("status")).toBeFocused();
+
+    // It left the queue, a person's name is on the call, and players read the new line.
+    await button("To check").click();
+    await expect(page).toHaveURL("/staff/games");
+    await expect(page.locator('[data-staff-room="games"]')).toHaveAttribute("data-state", /^(ready|empty)$/);
+    await expect(row).toHaveCount(0);
+    expect(await db.gameReview.findMany({ where: { gameId: id } })).toMatchObject([
+      { decision: "accepted", staffUserId: userId },
+    ]);
+    await openApp(visitor, "/g/" + slug);
+    await expect(visitor.getByText(after).first()).toBeVisible();
+  } finally {
+    await visitor.close();
+    // A new line can't be held for a game that is thrown away.
+    await db.$executeRaw`UPDATE "Game" SET "heldAnswers" = NULL WHERE id = ${id}`;
+    await close();
+  }
+});
+
 test("a moderator sees anonymous reports and takes the game down for players", async ({ page }, info) => {
   const { id, slug, name, db, close } = await fixture(page, info, "moderator");
   try {

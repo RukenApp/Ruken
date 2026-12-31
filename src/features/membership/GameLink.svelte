@@ -8,8 +8,9 @@
   import { Button } from "bits-ui";
   import Icon from "../../lib/ui/Icon.svelte";
   import { getWords } from "../../lib/ui/words.ts";
+  import { pickJoiningWords } from "../../lib/words/joining/index.ts";
   let { game, onclick }: { game: Game; onclick?: (event: MouseEvent) => void } = $props();
-  const w = getWords().join;
+  const w = pickJoiningWords(getWords().locale);
 </script>
 
 <Button.Root class="rk-launch" {onclick} data-pad-first="" href={game ? (game.href ?? "/play/" + game.slug) : "/feed"}>

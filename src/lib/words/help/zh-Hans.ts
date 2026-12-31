@@ -1,5 +1,5 @@
 import { words as maker } from "../maker/zh-Hans.ts";
-import { words as app } from "../zh-Hans.ts";
+import { words as joining } from "../joining/zh-Hans.ts";
 import type { HelpWordsShape } from "./shape.ts";
 
 const clips = [maker.studio.play, maker.media.clipsFull, maker.media.types, maker.media.videoSize, maker.media.rules];
@@ -34,23 +34,19 @@ export const words = {
   answers: {
     acode: {
       title: "我没有收到验证码",
-      lines: ["检查手机号码或邮箱是否正确。", "如果我们发的是邮件，请看看垃圾邮件文件夹。", "点“重新发送”。"],
+      lines: ["检查邮箱是否正确。", "如果我们发的是邮件，请看看垃圾邮件文件夹。", "点“重新发送”。"],
       note: code,
       action: signIn,
     },
     aforgot: {
       title: "我忘记了密码",
-      lines: [
-        "在登录页面，点“忘记密码？”。",
-        "输入你的手机号码或邮箱，我们会给你发送验证码。",
-        "输入验证码，然后设置新密码。",
-      ],
+      lines: ["在登录页面，点“忘记密码？”。", "输入你的邮箱，我们会给你发送验证码。", "输入验证码，然后设置新密码。"],
       note: code,
       action: signIn,
     },
     atries: {
       title: "提示尝试次数太多",
-      lines: ["请稍等一会儿再试。", "发送验证码之前，先检查手机号码或邮箱是否正确。"],
+      lines: ["请稍等一会儿再试。", "发送验证码之前，先检查邮箱是否正确。"],
       note: "这样可以防止有人猜你的密码，保护你的账号安全。",
       action: signIn,
     },
@@ -69,9 +65,9 @@ export const words = {
       lines: [
         "打开“设置”，然后打开“邮箱”。",
         "输入你的密码，再输入邮箱和我们发到邮箱的验证码。",
-        "从那时起，手机号码和邮箱都可以用来登录。",
+        "从那时起，用邮箱登录。",
       ],
-      note: "当初是用邮箱加入的？用同样的方法添加手机号码。",
+      note: "当初是用手机号码加入的？先在登录页面点“我是用手机号码加入的”，然后添加你的邮箱。",
       action: settings,
     },
     "account-paused": {
@@ -97,8 +93,8 @@ export const words = {
     },
     "what-does-ruken-cost": {
       title: "Ruken要多少钱？",
-      lines: [app.join.beta, app.join.price],
-      action: { href: "/join", label: app.join.title },
+      lines: [joining.beta, joining.price],
+      action: { href: "/join", label: joining.title },
     },
     mblack: {
       title: "我的游戏黑屏",
@@ -139,7 +135,6 @@ export const words = {
     "how-the-feed-works": {
       title: "推荐是怎样运作的",
       lines: ["Ruken就是这样挑选你看到的游戏的。"],
-      action: { href: "/cookies", label: "打开Cookie" },
     },
     "get-your-game-on-ruken": { title: "把你的游戏放到Ruken上", lines: [first], action: studio },
     github: {
@@ -259,20 +254,17 @@ export const words = {
     {
       title: "现在是怎样运作的",
       lines: [
-        "你的推荐属于你自己。如果你同意，它会从你玩的和看的内容中了解你的喜好。如果你没有同意，或我们无法为你挑选游戏，所有人看到的推荐都一样。",
+        "所有人看到的推荐都一样。",
         "每款新游戏都有公平的起点。新游戏会排在靠前的位置，让大家看到。好游戏因为有人玩而上升。",
         "只有真正在玩才算数。游戏在你的屏幕上，而且你正在操作。留在隐藏标签页里的游戏不会增加任何分量。",
         "制作者玩自己的游戏，不会增加任何分量。Ruken的工作人员玩也一样。",
         "不相上下的游戏，每天会互换位置。",
-        "推荐没有尽头。看完所有游戏后，会从头再来一轮。",
+        "看完所有游戏后，推荐会从头再来一轮。Ruken只有一款游戏时，看完它就结束。",
         "推荐里没有面向成年人的游戏。",
-        "它由你掌控。在片段上点“多看或少看这类”。在“我”页面打开“你的推荐”，可以调整它了解的内容。在“设置”里打开“Cookie”，可以分别选择是否让我们了解你喜欢什么，以及是否让我们看到哪里出了问题。",
-        "在你同意之前，它不会了解你的任何喜好。",
         "写给制作者。你可以为一款游戏添加多个片段。如果有人看了你的片段却没有点“开始玩”，我们会告诉你。",
         "我们不公开的内容。我们不公开具体数值，这样就没有人能在推荐上作弊。",
       ],
     },
-    { title: "即将推出", lines: ["对于制作者，我们会展示哪个片段吸引最多人开始玩。"] },
     {
       title: "我们绝不会做的事",
       lines: [
@@ -294,7 +286,7 @@ export const words = {
     "请把我的游戏准备好，并放到GitHub上。不要改变游戏的玩法。删除任何内容或公开发布之前，请先问我。",
     "让游戏能在网页浏览器里运行，并从名为index.html的文件启动。如果它是用游戏引擎做的，请导出网页版（HTML5或WebGL）。",
     "让它在手机上（触屏，屏幕高大于宽）和电脑上（鼠标和键盘，屏幕宽大于高）都能用。无论窗口多大，它都应该适应窗口。",
-    "把index.html放在游戏文件夹的最上层。使用game.js这样的相对路径。只使用真实的文件，不要使用链接或Git LFS。告诉我游戏会连接哪些网站。",
+    "把index.html放在游戏文件夹的最上层。使用game.js这样的相对路径。只使用真实的文件，不要使用链接或Git LFS。告诉我游戏会使用哪些网站，包括脚本、字体或其他内容。",
     "把游戏放到GitHub上它自己的仓库里。然后告诉我仓库的名称、分支，以及含有index.html的文件夹。",
     `帮我录制游戏的片段。${clips.join("")}${maker.questions.pictures}`,
     "完成后，告诉我怎样在浏览器里做完剩下的步骤：在ruken.io登录，在ruken.io/make打开工作室，按“添加游戏”，回答问题，试玩游戏，阅读制作者协议，然后按“提交审核”。",
@@ -311,7 +303,7 @@ export const words = {
   guide: [
     {
       title: "1. 加入Ruken",
-      lines: ["用手机号码或邮箱加入Ruken。我们会发送验证码，确认是你本人。已经加入了？请登录。"],
+      lines: ["用邮箱加入Ruken。我们会发送验证码，确认是你本人。已经加入了？请登录。"],
     },
     {
       title: "2. 添加你的游戏",
@@ -319,7 +311,6 @@ export const words = {
         "打开工作室。给你的工作室起个名字，然后按“添加游戏”。",
         "给游戏起个名字，再写一句话介绍它。按“连接GitHub”，选择你的项目，并告诉Ruken，index.html在哪个分支和文件夹里。按“复制我的游戏”。",
         "添加片段和图片，向玩家介绍你的游戏，并选择类型。说明怎么玩、使用哪些网站，以及游戏里有什么内容。任何游戏都不能有色情、赌博或广告内容。",
-        "选择什么时候开放给玩家。想让好友提前试玩，请在你的游戏里打开“测试者”，邀请他们。",
       ],
     },
     {

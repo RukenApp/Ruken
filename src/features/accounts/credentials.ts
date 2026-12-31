@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import type { Clock } from "../../lib/clock.ts";
+import { isOff } from "../../lib/hidden.ts";
 import type { AppRoot } from "../../lib/server/root.ts";
 import { bannedPhoneKey } from "../../lib/server/keys.ts";
 import type { RateLimiter } from "../../lib/server/rate-limit.ts";
@@ -171,7 +172,7 @@ export function credentials({ db, clock, root, auth, limiter, send, codeFailure,
   function nameIn(field: (key: string) => string) {
     if (field("email")) return typedEmail(field("email"), production) ?? "shortph";
     const country = countryOf(field("country"));
-    if (!country || !textsReach(country)) return "shutph";
+    if (isOff(root, "phone") || !country || !textsReach(country)) return "shutph";
     const next = typedNumber(field("country"), field("phone"));
     return next && (production || isMadeUpNumber(next)) ? next : "shortph";
   }

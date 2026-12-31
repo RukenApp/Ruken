@@ -6,7 +6,7 @@
   let { data, initial, startWriting }: { data: Summary; initial: "open" | "reviews"; startWriting?: boolean } =
     $props();
   const noop = () => {};
-  const game = { id: "orbit", slug: "orbit-hop", name: "Orbit Hop", maker: "Pixel Fern", clips: [] };
+  const game = { id: "orbit", slug: "orbit-hop", name: "Orbit Hop", maker: "Pixel Fern", controls: [], clips: [] };
   setContext("play-reviews", { body: glance, line: () => "3.7 · 3 reviews", short: () => "3.7 · 3" });
 </script>
 

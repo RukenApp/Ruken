@@ -1,17 +1,19 @@
 // What the browser starts after the person's yes (spec slice 1, criteria 9 and 10): Sentry after "Finds what breaks",
-// PostHog after "Shows what people like", each from the consent record and nothing else. Both come in by a dynamic
+// PostHog and Cloudflare's visit counter after "Shows what people like", each from the consent record and nothing else. Both come in by a dynamic
 // import, so neither is in the first load and a person who never says yes never downloads either. Turning a choice
 // off stops that service at once and removes what PostHog kept in the browser when analytics is off.
 import type { AnalyticsEvent } from "./analytics.ts";
 import { forgetAnalytics } from "./analytics-storage.ts";
 import type { Choices } from "./consent.ts";
-import { environmentOf, sentryOptions, type ErrorReports } from "./errors.ts";
+import { environmentOf, type ErrorReports } from "./errors.ts";
 
 /** What the server tells the page about the two services: the public addresses, never a secret. */
 export interface Telemetry {
   errors: ErrorReports;
   /** PostHog's project key (a public key); empty when this Worker has none. */
   analyticsKey: string;
+  /** The site token of Cloudflare's visit counter (public too); empty everywhere but ruken.io, so no test page is counted. */
+  visitsToken: string;
 }
 
 /** Where each service is: off (no yes, or no address), starting (its code is coming in), on, or failed to start. */
@@ -59,11 +61,13 @@ export function startTelemetry(
       );
     }
   } else if (telemetry.errors.dsn && !errorsStarted) {
-    const start = Promise.all([loadErrors(), closing]).then(([sentry]) => {
-      if (errorsStarted !== start) return;
-      sentry.init(sentryOptions(telemetry.errors));
-      active = sentry;
-    });
+    const start = Promise.all([loadErrors(), import("./error-options.ts"), closing]).then(
+      ([sentry, { sentryOptions }]) => {
+        if (errorsStarted !== start) return;
+        sentry.init(sentryOptions(telemetry.errors));
+        active = sentry;
+      },
+    );
     errorsStarted = start;
     start.catch(() => {
       if (errorsStarted === start) errorsStarted = null;
@@ -73,11 +77,14 @@ export function startTelemetry(
     forgetAnalytics();
     analyticsStarted = null;
   } else if (!analyticsStarted) {
-    const start: AnalyticsStart = import("./analytics.ts").then(async ({ startAnalytics, recordEvent }) => {
-      if (analyticsStarted !== start) return;
-      await startAnalytics(telemetry.analyticsKey, loadAnalytics);
-      return recordEvent;
-    });
+    const start: AnalyticsStart = import("./analytics.ts").then(
+      async ({ startAnalytics, startVisits, recordEvent }) => {
+        if (analyticsStarted !== start) return;
+        if (choices.visits) startVisits(telemetry.visitsToken);
+        await startAnalytics(telemetry.analyticsKey, loadAnalytics);
+        return recordEvent;
+      },
+    );
     analyticsStarted = start;
     start.catch(() => {
       if (analyticsStarted === start) analyticsStarted = null;
@@ -104,13 +111,14 @@ export function reportError(error: unknown): void {
 
 /** What the page is told, from the Worker's settings, the address it was asked on and the commit it was built from. */
 export function telemetryOf(
-  services: { sentryDsn: string; posthogKey: string },
+  services: { sentryDsn: string; posthogKey: string; visitsToken: string },
   hostname: string,
   release: string,
 ): Telemetry {
   return {
     errors: { dsn: services.sentryDsn, environment: environmentOf(hostname), release },
     analyticsKey: services.posthogKey,
+    visitsToken: services.visitsToken,
   };
 }
 

@@ -1,7 +1,8 @@
-import type { ids } from "../../../params/story.ts";
+import type { Hidden } from "../../../lib/hidden.ts";
+import { ids } from "../../../params/story.ts";
 import type { MenuLink } from "../frame/menu.ts";
 
-export { ids as newestFirst } from "../../../params/story.ts";
+export { ids as newestFirst };
 export type PostId = (typeof ids)[number];
 
 interface Post {
@@ -18,6 +19,10 @@ export const posts: Readonly<Record<PostId, Post>> = {
   open: { on: "2026-12-20", main: "/feed", more: "/how-we-choose", pictured: true },
   studio: { on: "2026-12-20", main: "/make", more: "/help/get-your-game-on-ruken" },
 };
+
+/** What there is to read, newest first. The post about friends goes while they are out of sight. */
+export const postsOf = (off: (what: Hidden) => boolean = () => false) =>
+  ids.filter(id => id !== "friends" || !off("friends"));
 
 /** A post's day, written the reader's way, and the same day wherever they are. */
 export function dayOf(id: PostId, language: string): string {

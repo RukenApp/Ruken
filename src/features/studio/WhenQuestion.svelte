@@ -6,6 +6,7 @@
   import Chips from "../../lib/ui/Chips.svelte";
   import TimePicker from "../../lib/ui/TimePicker.svelte";
   import { getWords } from "../../lib/ui/words.ts";
+  import { hides } from "../../lib/ui/hides.ts";
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
 
   let { today, release = $bindable() }: { today: string; release: string | null } = $props();
@@ -27,13 +28,16 @@
   });
 </script>
 
-<div class="group">
-  {#each [{ value: "now", title: q.now, line: w.after }, { value: "day", title: w.day, line: w.wish }] as option (option.value)}
-    <Button variant="quiet" aria-pressed={mode === option.value} onclick={() => (mode = option.value)}>
-      <span>{option.title}<small>{option.line}</small></span>
-    </Button>
-  {/each}
-</div>
+{#if hides("early") && !start}<p>{w.after}</p>
+{:else}<div class="group">
+    {#each [{ value: "now", title: q.now, line: w.after }, { value: "day", title: w.day, line: hides("early") ? undefined : w.wish }] as option (option.value)}
+      <Button variant="quiet" aria-pressed={mode === option.value} onclick={() => (mode = option.value)}>
+        <span>
+          {option.title}{#if option.line}<small>{option.line}</small>{/if}
+        </span>
+      </Button>
+    {/each}
+  </div>{/if}
 {#if mode === "day"}
   <Calendar label={w.day} bind:shown bind:from={day} first={today} />
   <div class="group">

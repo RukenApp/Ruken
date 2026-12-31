@@ -3,6 +3,15 @@
 One line per journey: what a person does, and the test that proves it, written `file` › `test title`
 (`tests/features-map.test.ts` fails when a line names a test that does not exist, or a journey test is on no line).
 
+## Ruken as ruken.io shows it
+
+What is hidden there, and how it comes back: [A smaller Ruken](smaller-ruken.md).
+
+- `tests/journeys/as-live.pw.ts` › `on ruken.io someone joins and signs in with an email, and nothing asks for a phone number`
+- `tests/journeys/as-live.pw.ts` › `on ruken.io someone who joined with a phone gets in with it, adds an email and signs in with that`
+- `tests/journeys/as-live.pw.ts` › `on ruken.io a hidden page leads to the nearest one that is there, and every page left fits`
+- `tests/features/shell/hidden-addresses.test.ts` checks every hidden address against the routes there are
+
 ## The frame (slice 1)
 
 - `tests/journeys/frame.pw.ts` › `the frame opens Fresh with the top row, tabs and menu`
@@ -32,6 +41,11 @@ One line per journey: what a person does, and the test that proves it, written `
 - A wrong address says so, keeps its 404 and goes to the feed: `tests/journeys/not-found.pw.ts` › `a wrong address says there is nothing here, keeps its 404, and goes to the feed`
 - `tests/journeys/not-found.pw.ts` › `a wrong address keeps a member in the app, with its menu`
 - `tests/journeys/not-found.pw.ts` › `a form sent to a wrong address gets a 404 too`
+- Signed in while the database has trouble, a page says it didn't load, in Ruken's look, and Try again brings it back: `tests/journeys/no-account.pw.ts` › `signed in while the database is down, a page says it didn't load and Try again brings it back`
+- `tests/journeys/no-account.pw.ts` › `signed in while the database never answers, a page says it didn't load and Try again brings it back`
+- `tests/journeys/no-account.pw.ts` › `signed in while the database is down, the page speaks their language`
+- `tests/journeys/no-account.pw.ts` › `signed in while the database is down, what needs no account still answers, and signing out works`
+- The page for when nothing else can be drawn has the app's words and colours: `tests/features/shell/trouble.test.ts` › `says what the app's own page says, in its colours, and asks for no other file`
 
 ## Words per language (slice 1)
 
@@ -88,6 +102,7 @@ One line per journey: what a person does, and the test that proves it, written `
 - Browser errors after "Finds what breaks": `tests/journeys/site/telemetry.pw.ts` › `with Finds what breaks on, a broken page reaches Sentry with its environment and release`
 - Sentry's code lost on the way, the page still works: `tests/journeys/site/telemetry.pw.ts` › `when Sentry's code cannot come in, the page still works and says errors failed to start`
 - Worker errors, always: `tests/journeys/site/telemetry.pw.ts` › `an error in a route on the Worker reaches Sentry with its environment and release`
+- The timed jobs say that they ran and which failed, so an hour without them is noticed: `tests/journeys/site/telemetry.pw.ts` › `the hourly jobs' run reaches Sentry with its schedule, and each job that failed with it`
 
 ## Preview seed and rollback (slice 1)
 
@@ -200,6 +215,8 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 - Returning visitors can change their choices on Cookies — `tests/journeys/consent-notice.pw.ts` › `a direct Cookies visit can replace V1 HttpOnly consent`
 - Search files and machine requests leave consent alone — `tests/journeys/consent-notice.pw.ts` › `only page visits with stale consent expire the cookie`
 - An older yes to "Shows what people like" is asked about once more, from the day that switch speaks of games: `tests/journeys/consent-notice.pw.ts` › `an older yes to Shows what people like is asked about once more when that switch speaks of games`. Until it is answered it counts for screens and not for games, and that day is the one the live words use: `tests/features/shell/consent.test.ts` and `tests/features/kit/covered.test.ts`. In Settings it starts off: the story `scook older yes`, checked by `tests/stories/looks.pw.ts`.
+- The notice is one small card everywhere, with No thanks and Yes the same size and Choose for the two switches. It never shows with a sign-in sheet: `tests/journeys/consent-notice.pw.ts` › `Yes and No thanks each answer in one press, and a browser that keeps no cookies can still say no`
+- Cloudflare's visit counter starts with "Shows what people like" and stops with it: `tests/features/shell/analytics.test.ts` › `comes only with a token, once, and sends nothing after a no`. Cloudflare's automatic setup for ruken.io must stay off, or it counts before the yes.
 - An older no stays a no: `tests/journeys/consent-notice.pw.ts` › `an older no to Shows what people like is never asked about again`
 - A teen asks a parent by texted link and the parent says yes or turns it off: `tests/journeys/parent-yes.pw.ts` › `a teen texts a parent link, the parent says yes to unlock the learned feed, and Change to no turns it off`
 
@@ -233,6 +250,8 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 
 - Signed-out Play returns through Join free to the running game in `tests/journeys/join-and-play.pw.ts` › `tapping Play signed out signs in, joins for $0 without a payment method, and launches the game`
 - A game plays in a cross-origin sandboxed frame with the R tab, the Play card, Start over, and Report a problem: `tests/journeys/play.pw.ts` › `a game loads in a cross-origin sandboxed iframe with draggable R tab, Play card, restart, and problem report`
+- A game's page opens only in Ruken's frame, loads nothing from an address its maker didn't list, and can't turn the frame into another page: `tests/journeys/safe-pages.pw.ts` › `a game opens only in its frame, brings in nothing from elsewhere, and can't become another page`
+- Ruken's own pages say what they may load: `tests/journeys/safe-pages.pw.ts` › `Ruken's own pages load all they need under their own rules, and run no script that isn't theirs`
 - The gamepad keyboard comes up on the Play card: `tests/journeys/play.pw.ts` › `someone with a gamepad pauses a game and types what is wrong with it`
 - The loading screens recover from slow, failed, and offline states: `tests/journeys/play-edges.pw.ts` › `game loading handles failure, retry, Tell the maker, and offline play without losing the game`
 - `tests/journeys/play-edges.pw.ts` › `Tell the maker can be pressed again when it didn't send, and Go back leaves the game that won't load`
@@ -242,6 +261,8 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 - Full screen: `tests/journeys/play-edges.pw.ts` › `a game takes the whole screen and gives it back`
 - A Play link that goes nowhere: `tests/journeys/play-edges.pw.ts` › `Play for a game that isn't there or is off Ruken says so, and leads on`
 - Time played, and Keep playing: `tests/journeys/play-edges.pw.ts` › `time in a game counts only while someone plays, and brings it to Keep playing`
+- A game that needs a gamepad: `tests/journeys/play-edges.pw.ts` › `a game that needs a gamepad asks for one first, and starts by itself once it is there`
+- A big game that is slow to come: `tests/journeys/play-edges.pw.ts` › `a big game that is still loading isn't called broken while its files are there`
 - Postgres covers concurrent beta joins, retries, inactive accounts, existing memberships, access past the period end and dormant webhook deduplication in `tests/features/membership/membership.pg.ts`. Provider checks and rollback are rehearsed in `tests/scripts/beta-membership-migration.pg.ts`.
 
 ## Settings, deletion, and the CLI (slice 3)
@@ -386,6 +407,7 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 - A game to check opens with its picture, Play it yourself and the call. What players see and its files come after: `tests/stories/staff-names.pw.ts`
 - `tests/journeys/staff-review.pw.ts` › `staff addresses answer 404 to members, makers, and signed-out visitors`
 - `tests/journeys/staff-review.pw.ts` › `a curator checks flagged files and sends back three parts with different reasons`
+- `tests/journeys/staff-review.pw.ts` › `a curator who hasn't played a changed game is sent to play it, then lets it in for players`
 - `tests/journeys/staff-review.pw.ts` › `a moderator sees anonymous reports and takes the game down for players`
 - `tests/journeys/game-page.pw.ts` › `a player reports a game, changes the reason and takes back the report`
 - `tests/journeys/game-page-edges.pw.ts` › `a report on a game that doesn't send keeps what was written and sends once on the next press`
@@ -486,6 +508,10 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 - `tests/journeys/site/address.pw.ts` › `a maker's old address without the @ opens their page`
 - `tests/journeys/site/address.pw.ts` › `robots and the sitemap answer, and a preview is kept out of search`
 - `tests/journeys/public-pages.pw.ts` › `every address in the sitemap opens as itself, with a name of its own`
+- A shared game link shows its picture, name and one line: `tests/journeys/shared-links.pw.ts` › `a shared game shows its picture, its name and its one line`
+- A shared person's page names them: `tests/journeys/shared-links.pw.ts` › `a shared person's page says who it is`
+- A sign-in sheet names its tab: `tests/journeys/shared-links.pw.ts` › `a sign-in sheet names the tab`
+- On the web the page the server drew shows while the script comes, and the apps keep the opening screen: `tests/journeys/home.pw.ts` › `the feed shows what the server drew under a thin line until its script comes, and Ruken's own apps show the whole opening screen`
 - `tests/journeys/site/address.pw.ts` › `each page to read has its own name, and a link to it shows a card with its picture`
 - `tests/journeys/site/smoke.pw.ts` › `the cutover smoke checks pass on the local build`
 
@@ -557,7 +583,7 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 - `tests/journeys/people/editor.pw.ts` › `a member adds a banner`
 - `tests/journeys/people/editor.pw.ts` › `a member arranges and hides sections`
 
-### G. Block, mute, restrict and report
+### G. Block, mute and report, and restrictions made before
 
 - `tests/journeys/people/mute.pw.ts` › `muting hides their posts and can be undone`
 - `tests/journeys/people/restrict.pw.ts` › `a restricted reply shows only to its writer`
@@ -1321,7 +1347,10 @@ The gates are shut in production. The journeys use preview games, channels and m
 - `tests/journeys/home.pw.ts` › `every link on Home, in its menu and in its foot goes somewhere`
 - `tests/journeys/home.pw.ts` › `Home still fits a phone with words at twice their size`
 - `tests/journeys/home.pw.ts` › `a new visitor is tracked by nothing until they choose`
-- `tests/journeys/home.pw.ts` › `Home is there to read and press before its script comes`. No public page waits behind the opening screen.
+- `tests/journeys/home.pw.ts` › `Home is there to read and press before its script comes`. No page on the site waits behind the opening screen: the others show what the server drew under a thin line until they can be pressed. Ruken's own apps keep the whole screen.
+- `tests/stories/private-beta.pw.ts` › `Home's main button joins the wait list, or opens the feed for someone who is on it, and Play is no dead end`
+- What a shared link to a game or a person shows, and each tab's name: `tests/journeys/shared-links.pw.ts`
+- A feed with one game and one clip shows it once and ends: `tests/features/feed/service.test.ts` › `with one game, shows it once and ends`
 - `tests/journeys/site/landing-budget.pw.ts` › `Home on a phone stays under 105 KiB of script and 400 KB in all, and shows its headline and poster within 2.5 seconds on 4G`
 - `tests/journeys/site/landing-budget.pw.ts` › `Home on a computer stays under 600 KB with the maker's pictures, and nothing moves as it loads`
 - The game Home shows in the journeys: `tests/support/home-game.ts`.
@@ -1405,6 +1434,15 @@ Built and shut: `HELP_CHAT_SINCE` in `src/features/helpchat/gate.ts` is null, so
 - Staff take a help chat, hand it on, close it and open it again: `tests/journeys/staff/help-chats.pw.ts` › `a chat is taken, handed to Money, closed and opened again, and the person who asked can tell`
 - Each state of the chat, the Help room and the Ask Ruken card at the four layouts: the stories `HelpChat`, `Staff` (Chats and Chat) and `Pages/Help`, checked by the catalogue.
 - Not here yet: handing a question for a studio on to Ruken with what was said, and an editor for saved answers.
+
+## Writing to Ruken without an account
+
+`/contact` is for anyone, signed in or not. A private picture and copied work ask for what US law lists; a picture has to be down 48 hours after its message.
+
+- A private picture, from the foot of the front page to the staff's answer: `tests/journeys/contact.pw.ts` › `someone without an account reports a private picture, and staff answer it`
+- Copied work: `tests/journeys/contact.pw.ts` › `copied work leads to its notice, which says what it needs by keys alone`
+- The other ways to write, `/accessibility` and `/.well-known/security.txt`: `tests/journeys/contact.pw.ts` › `every way to write fits, and so does the page about using Ruken with a disability`
+- What each kind needs, how many one place may send, the emails to the writer and the Owner, and when a message is deleted: `tests/features/letters/`
 
 ## The computer app (slice 12b)
 

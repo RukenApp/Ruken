@@ -1,5 +1,5 @@
 import { captureException } from "@sentry/sveltekit";
-import { inboxPage, noStore, type InboxFilter } from "../../features/inbox/inbox.ts";
+import { inboxOptions, inboxPage, noStore, type InboxFilter } from "../../features/inbox/inbox.ts";
 import { languageOfRequest } from "../../features/shell/languages.ts";
 import { pickInboxWords } from "../../lib/words/inbox/index.ts";
 import type { PageServerLoad } from "./$types";
@@ -13,7 +13,7 @@ export const load: PageServerLoad = async ({ locals, url, setHeaders, request, c
   const common = { title, menu: true, topRow: false, filter, inbox: null };
   if (!locals.viewer) return { ...common, state: "signedout" as const };
   try {
-    const options = { opensAt: locals.root.opensAt, production: locals.root.auth.production };
+    const options = inboxOptions(locals.root);
     const inbox = await inboxPage(locals.viewer, options, filter);
     if (inbox.rows.length) return { ...common, inbox, state: "ready" as const };
     const unmatched = filter !== "everything" && (await inboxPage(locals.viewer, options)).rows.length > 0;

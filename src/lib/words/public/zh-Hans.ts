@@ -23,6 +23,9 @@ export const words = {
     terms: "服务条款",
     privacy: "隐私政策",
     cookies: "Cookie",
+    contact: "联系我们",
+    copyright: "作品被盗用",
+    access: "残障人士使用 Ruken",
     agreement: "制作者协议",
   },
   join: {
@@ -32,7 +35,7 @@ export const words = {
     signIn: "登录",
   },
   back: "回到推荐",
-  closing: "Ruken，2026。短信只会由Ruken发送。我们绝不会向你索要验证码。",
+  closing: "Ruken，2026。我们绝不会向你索要验证码。",
 
   // Home. Every line here is held to the spec's list of what is true today (2026-12-22-public-pages-design.md, part 7).
   home: {
@@ -48,7 +51,7 @@ export const words = {
     pick: "我们的选择",
     by: (maker: string) => `制作者：${maker}`,
     play: "开始玩",
-    terms: "登录后即可玩。正式上线前免费，之后每月US$9.99。",
+    terms: "登录后即可玩。正式上线前免费。",
     clip: (game: string) => `《${game}》的游戏片段`,
     playClip: "播放片段",
     whyTitle: "我们为什么选它",

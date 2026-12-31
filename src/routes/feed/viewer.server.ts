@@ -1,11 +1,14 @@
 import type { Cookies } from "@sveltejs/kit";
 import { accountsOf, cookiePolicy } from "../../features/accounts/accounts.ts";
+import { isOff } from "../../lib/hidden.ts";
 import { playtests } from "../../features/playtest/playtest.ts";
-import { type FeedPage, earlyButtons, askingOf, readFeedPublic } from "../../features/feed/feed.ts";
+import { type FeedPage, CROWD, earlyButtons, askingOf, readFeedPublic } from "../../features/feed/feed.ts";
 
 // Identity for marks and age limits is independent of permission to personalize.
 export async function feedViewer({ root, viewer, consent }: App.Locals) {
   const userId = viewer?.userId ?? null;
+  // Without a way to say more or less of something, the feed learns from nobody, and everyone gets the same one.
+  if (isOff(root, "taste")) return [CROWD, userId, viewer?.ageBand ?? null] as const;
   const asking = await askingOf(
     readFeedPublic(root.feedPublic, line => console.warn(line)),
     { userId, consented: consent.analytics },

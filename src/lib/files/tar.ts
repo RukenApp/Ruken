@@ -1,5 +1,8 @@
 // Reads the files out of a `.tar.gz` as it streams past, so a game's files can be checked and stored without the
-// whole download being held in memory. It imports nothing, so both Workers can bundle it.
+// whole download being held in memory.
+
+import { createGunzip } from "node:zlib";
+import { unpacked } from "./unpack.ts";
 
 /** One thing in the archive. `bytes` reads its content, once, if the caller wants it; otherwise it is skipped. */
 export interface TarEntry {
@@ -127,7 +130,7 @@ const paddingAfter = (size: number): number => (BLOCK - (size % BLOCK)) % BLOCK;
  * one is read, so it is never held in memory.
  */
 export async function* tarEntries(gzipped: ReadableStream<Uint8Array<ArrayBuffer>>): AsyncGenerator<TarEntry> {
-  const input = new ByteReader(gzipped.pipeThrough(new DecompressionStream("gzip")));
+  const input = new ByteReader(unpacked(gzipped, createGunzip(), cause => new Error(ENDED_EARLY, { cause })));
   try {
     let longPath: string | null = null;
     for (;;) {

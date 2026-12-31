@@ -91,6 +91,7 @@ const snapshot = {
 const effective = { OR: [{ goesOutOn: null }, { outcome: { result: "applied" as const } }] };
 const standing = {
   ...snapshot,
+  publicId: true,
   name: true,
   slug: true,
   reviews: {
@@ -364,6 +365,10 @@ async function answering(tx: Tx, by: Decider, id: string, seen: number) {
   return { ...held, press };
 }
 
+/** When what waits in a game was sent in or last changed. A person plays it as it was then. */
+export const sentOrChanged = ({ pendingSince, changedAt }: { pendingSince: Date | null; changedAt: Date | null }) =>
+  new Date(Math.max(Number(pendingSince), Number(changedAt)));
+
 const pullToPlay = { select: { id: true, connectHosts: true } } as const;
 const playable = {
   publicId: true,
@@ -566,6 +571,16 @@ async function waitingListing(
       stop,
     },
   };
+}
+
+/** Whether this person played an extra, an achievement or a version that waits, from its own page since it was sent. */
+async function playedListing(db: Tx, actorId: string, id: string) {
+  const find = { where: { id }, select: { gameId: true, sentAt: true } } as const;
+  const sent =
+    (await db.extraDraft.findUnique(find)) ??
+    (await db.achievementDraft.findUnique(find)) ??
+    (await db.gameEdition.findUnique(find));
+  return !!sent?.sentAt && playedBy(db, actorId, sent.sentAt, sent.gameId, id);
 }
 
 /** Every extra, achievement, language and version that waits for a check, the oldest first. One that was sent is whole. */
@@ -805,6 +820,10 @@ export function checksRepository(clock: Clock, db = prisma()) {
         }),
       ),
     waitingListings: () => waitingListings(db),
+    /** Whether this person opened the game to play it since it was sent in or last changed, which a yes needs. */
+    played: (actorId: string, game: { id: string; pendingSince: Date | null; changedAt: Date | null }) =>
+      playedBy(db, actorId, sentOrChanged(game), game.id),
+    playedListing: (actorId: string, id: string) => playedListing(db, actorId, id),
     waitingListing: (id: string) => waitingListing(db, id, chicagoDayOf(clock.epochMs())),
     /**
      * A pass to play the game with what waits in it, made with its line, on the version its checker looks at. The line is about

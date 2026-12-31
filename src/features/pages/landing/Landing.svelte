@@ -3,6 +3,7 @@
   import { resolve } from "$app/paths";
   import { page } from "$app/state";
   import { getWords } from "../../../lib/ui/words.ts";
+  import { pickJoiningWords } from "../../../lib/words/joining/index.ts";
   import { pickSiteWords } from "../../../lib/words/site/index.ts";
   import PageHead from "../PageHead.svelte";
   import SiteFoot from "../SiteFoot.svelte";
@@ -18,7 +19,8 @@
   let { posters, signedIn, rate }: { posters: Poster[]; signedIn: boolean; rate?: number } = $props();
   // Vite resolves the asset against the preview host in the browser. Keep the same canonical image after hydration.
   const preview = new URL(playing, "https://ruken.io/").pathname;
-  const { locale, join } = getWords();
+  const { locale } = getWords(),
+    join = pickJoiningWords(locale);
   const { landing: w, foot } = pickSiteWords(locale);
 </script>
 

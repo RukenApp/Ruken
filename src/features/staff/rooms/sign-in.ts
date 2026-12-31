@@ -2,7 +2,7 @@ import type { Cookies } from "@sveltejs/kit";
 import { STAFF_SESSION_SECONDS } from "../../../lib/account-rules.ts";
 import { systemClock } from "../../../lib/clock.ts";
 import type { AppRoot as Root } from "../../../lib/server/root.ts";
-import { accountsOf, cookiePolicy, typedNumber } from "../../accounts/accounts.ts";
+import { accountsOf, cookiePolicy } from "../../accounts/accounts.ts";
 import { accessRows } from "../store/access.ts";
 import { toBase32 } from "../totp.ts";
 import type { Door } from "./sign-in.browser.ts";
@@ -86,17 +86,19 @@ export function staffDoor(root: Root, clock = systemClock) {
       viewer: Member | null;
       country: string;
       phone: string;
+      email?: string;
       password: string;
       address: string;
       request: Request;
     }) {
-      const { viewer, country, phone, password, address, request } = typed;
-      const known = viewer && !phone && (await rows.isStaffAccount(viewer.userId));
-      const number = known ? await rows.numberOf(viewer.userId) : typedNumber(country, phone);
+      const { viewer, country, phone, email = "", password, address, request } = typed;
+      const accounts = accountsOf(root, undefined, clock, request);
+      const known = viewer && !phone && !email && (await rows.isStaffAccount(viewer.userId));
+      const number = known ? await rows.nameOf(viewer.userId) : accounts.nameOf({ country, phone, email });
       if (!number) return "badphone";
       const fits = password.length > 0 && password.length <= 128;
-      const tried = (await rows.hasStaffNumber(number)) && fits ? password : crypto.randomUUID();
-      const answer = await accountsOf(root, undefined, clock, request).signIn(number, tried, address);
+      const tried = (await rows.hasStaffName(number)) && fits ? password : crypto.randomUUID();
+      const answer = await accounts.signIn(number, tried, address);
       if (typeof answer !== "string" || answer === "wrongpw") return answer;
       // The members' lock is an hour on the number and not this door's own, so it reads as too many tries.
       return answer === "many" || answer === "locked" ? "many" : "failed";

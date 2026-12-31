@@ -1,6 +1,8 @@
 import { matchesEtag, parseRange } from "../../lib/files/byte-range.ts";
 import { servedTypeFor } from "../../lib/files/content-types.ts";
+import { isOff } from "../../lib/files/off.ts";
 import type { FileStore } from "../../lib/files/store.ts";
+import { GAME_FRAME_SANDBOX } from "./frame.ts";
 import { checkPass } from "./pass.ts";
 
 export interface GateDeps {
@@ -15,6 +17,8 @@ export interface GateDeps {
 
 // The words a person may see, inside the game's frame under Ruken's bar. One line each, saying what to do.
 const RUN_OUT = "This game's link has run out. Go back and press Play again.";
+const NOT_HERE = "This game opens on Ruken. Go to ruken.io and press Play.";
+const TAKEN_DOWN = "This game isn't on Ruken any more.";
 const NOT_FOUND = "Not found.";
 const UNREADABLE = "We could not read that address.";
 const NOT_ALLOWED = "Not allowed.";
@@ -23,10 +27,38 @@ const NOT_ALLOWED = "Not allowed.";
 const GAME_HOST = /^g-([a-z2-7]{10})$/;
 /** On the one free address a game is the first folder: `/g-<id>/`, and what follows is the game's own path. */
 const GAME_FOLDER = /^\/g-([a-z2-7]{10})\/(.*)$/;
+const LOCAL = /^(?:.+\.)?localhost$|^127\.0\.0\.1$/;
 /** What a game may ask the browser for. It asks for nothing that reaches a person or their machine. */
 const PERMISSIONS =
   "gamepad=(self), fullscreen=(self), autoplay=(self), clipboard-write=(self), web-share=(self), " +
   "camera=(), microphone=(), geolocation=(), payment=(), usb=()";
+
+/** The kit's address, as every maker is told to write it. */
+const KIT = "https://ruken.io/kit.js";
+/** The storage refuses a longer name (1,024 bytes, with the folder in front). No game's file has one. */
+const LONGEST_NAME = 900;
+
+/**
+ * What a game's page may do, whatever its own code says. It runs its own scripts, the kit, and what it makes itself (`blob:` and `data:`,
+ * which engines read their sounds, pictures and workers through), and what comes from the websites its maker listed, which staff saw. The
+ * browser loads and asks for nothing from any other, so a game can't bring in code that nobody checked. `sandbox` is the
+ * frame's own list again: it holds even when someone opens the address outside the frame.
+ */
+function policy(connect: readonly string[], siteOrigin: string, script: boolean): string {
+  const listed = connect.map(host => ` https://${host} wss://${host}`).join("");
+  const kit = siteOrigin === "'none'" || KIT.startsWith(siteOrigin + "/") ? KIT : `${KIT} ${siteOrigin}/kit.js`;
+  return [
+    `default-src 'self' 'unsafe-inline' 'unsafe-eval' blob: data: ${kit}${listed}`,
+    `connect-src 'self' blob: data:${listed}`,
+    "frame-src 'self' blob: data:",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'none'",
+    // For pages. A worker is made from a script, and has no frame to hold.
+    ...(script ? [] : [`sandbox ${GAME_FRAME_SANDBOX}`]),
+    `frame-ancestors ${siteOrigin}`,
+  ].join("; ");
+}
 
 /** The headers every answer has. `referrer-policy` keeps a pass in an address from being sent on to a third site. */
 function commonHeaders(): Headers {
@@ -34,6 +66,8 @@ function commonHeaders(): Headers {
     "x-content-type-options": "nosniff",
     "referrer-policy": "no-referrer",
     "x-robots-tag": "noindex",
+    // A browser goes by this over https alone.
+    "strict-transport-security": "max-age=31536000",
   });
 }
 
@@ -127,13 +161,13 @@ async function serveFile(
  * game (`<pass>/<file>`), and `folder` is what an address that sends the browser on must put back in front of it:
  * nothing on a game's own name, `/g-<id>` on the one free address.
  */
-function serveGameFile(
+async function serveGameFile(
   request: Request,
   path: string,
   game: string,
   folder: string,
   deps: GateDeps,
-): Promise<Response> | Response {
+): Promise<Response> {
   // `/<pass>/<path>`: the pass is the first folder, so every file a game asks for by a relative address carries it.
   const slash = path.indexOf("/");
   const given = slash === -1 ? path : path.slice(0, slash);
@@ -145,20 +179,19 @@ function serveGameFile(
   const name = rest === "" ? "index.html" : normalizePath(rest);
   if (name === null) return plain(400, UNREADABLE, deps);
 
-  const connect = claims.connect.map(host => ` https://${host} wss://${host}`).join("");
   const headers = commonHeaders();
-  // Only Ruken's page may frame the game, and the game's scripts may connect to its own files, to what the browser
-  // makes itself (`blob:` and `data:`, which engines read their sounds and pictures through) and to the servers its
-  // maker listed: the browser refuses any other connection.
+  const { contentType } = servedTypeFor(name);
   headers.set(
     "content-security-policy",
-    `frame-ancestors ${deps.siteOrigin}; connect-src 'self' blob: data:${connect}`,
+    policy(claims.connect, deps.siteOrigin, contentType.startsWith("text/javascript")),
   );
   headers.set("cross-origin-resource-policy", "same-origin");
   headers.set("permissions-policy", PERMISSIONS);
-  // The browser keeps a file for exactly as long as its address works, and never past it.
+  // The browser keeps a file for exactly as long as its address works, and never past it. It asks again about a page each time, so a
+  // game that was taken down doesn't open from what the browser kept.
   const secondsLeft = Math.max(0, Math.floor((claims.expiresAtMs - deps.nowMs) / 1000));
-  headers.set("cache-control", `private, max-age=${String(secondsLeft)}`);
+  const isPage = contentType.startsWith("text/html");
+  headers.set("cache-control", isPage ? "private, no-cache" : `private, max-age=${String(secondsLeft)}`);
   if (claims.threads) {
     // A browser gives threads only to a page set apart from every other site. This header does that for the game alone, so
     // Ruken's own page, its sign-in and its payments stay as they are. `credentialless` still lets in what the game loads
@@ -167,7 +200,14 @@ function serveGameFile(
     // Unreal reads parts of its files by their place in them, so nothing on the way may pack them.
     headers.append("cache-control", "no-transform");
   }
-  return serveFile(request, deps, `files/${claims.game}/${claims.pull}/${name}`, headers, claims.threads);
+  // Both are asked at once, so a game opens as fast as before.
+  const [off, answer] = await Promise.all([
+    isOff(deps.files, claims.game),
+    serveFile(request, deps, `files/${claims.game}/${claims.pull}/${name}`, headers, claims.threads),
+  ]);
+  if (!off) return answer;
+  await answer.body?.cancel();
+  return plain(410, TAKEN_DOWN, deps);
 }
 
 /** Local and preview URLs put the game in the first folder. */
@@ -184,9 +224,16 @@ export async function handleGameRequest(request: Request, deps: GateDeps): Promi
   if (request.method !== "GET" && request.method !== "HEAD") {
     return plain(405, NOT_ALLOWED, deps, { allow: "GET, HEAD" });
   }
+  // A pass in an address must not travel in the open. Only this computer itself is asked without https.
+  if (url.protocol === "http:" && !LOCAL.test(url.hostname)) {
+    url.protocol = "https:";
+    return plain(308, "", deps, { location: url.href });
+  }
   if (url.pathname === "/__ruken/health") return plain(200, "ok", deps);
   if (url.pathname === "/robots.txt") return plain(200, "User-agent: *\nDisallow: /\n", deps);
 
+  // A game opens in its frame on Ruken and nowhere else. Browsers say when a person opens an address as a page of its own.
+  if (request.headers.get("sec-fetch-dest") === "document") return plain(403, NOT_HERE, deps);
   if (!deps.passSecret.trim() || deps.siteOrigin === url.origin) return plain(403, RUN_OUT, deps);
   if (deps.pathHost !== undefined && url.host === deps.pathHost) return handlePathRequest(request, url, deps);
 
@@ -200,7 +247,7 @@ export async function handleGameRequest(request: Request, deps: GateDeps): Promi
  * Decodes the path inside a game once and refuses anything that could name a file outside it or a different
  * file than it seems to: `..` and `.` segments, empty segments (`//`), backslashes, NUL, and an encoded `/` or
  * `\` (which would otherwise become a separator after decoding). Returns null for a refused path, "" for the
- * game's own folder.
+ * game's own folder. A name too long for any file is refused too.
  */
 function normalizePath(raw: string): string | null {
   if (/%2f|%5c/i.test(raw)) return null;
@@ -216,5 +263,6 @@ function normalizePath(raw: string): string | null {
   if (segments.some(segment => segment === "" || segment === "." || segment === "..")) return null;
   // A game's files are stored under their composed (NFC) Unicode name, so a name typed with a combining accent
   // still finds its file.
-  return decoded.normalize("NFC");
+  const name = decoded.normalize("NFC");
+  return new TextEncoder().encode(name).length > LONGEST_NAME ? null : name;
 }

@@ -10,6 +10,9 @@ export const words = {
   emailOnly: "Só e-mail",
   texts: "Os SMS muitas vezes não chegam na China.",
   useEmail: "Usar e-mail",
+  byPhone: "Criei a conta com um número de celular",
+  phoneWrong:
+    "Essa senha não confere. Tente de novo. Esqueceu? Por enquanto não podemos enviar códigos por SMS, então use o e-mail que você adicionou.",
   /** The getting-in cards for someone who picked Email. What isn't here reads the same. */
   gettingIn: {
     title: { code: "Digite o código que mandamos por e-mail", parentsent: "Mandamos um e-mail ao seu responsável" },
@@ -39,8 +42,9 @@ export const words = {
   },
   settings: {
     why: "Para que ninguém mais possa adicionar um e-mail.",
+    whyNow: "De agora em diante, você entra no Ruken com seu e-mail. Digite sua senha e depois adicione seu e-mail.",
     whyChange: "Para que ninguém mais possa mudar seu e-mail.",
-    none: "Adicione seu e-mail e depois entre com o celular ou o e-mail.",
+    none: "Adicione seu e-mail e depois entre com ele.",
     now: (email: string) => `Seu e-mail atual é ${email}. Digite o novo.`,
     field: "Seu e-mail",
     check: "Vamos mandar um código por e-mail para conferir se é seu.",
@@ -55,7 +59,7 @@ export const words = {
     whyNoPhone: "Para que ninguém mais possa adicionar um número de celular.",
     addedPhone: "Número de celular adicionado",
     addedLine: {
-      phone: (email: string) => `Agora você pode entrar com seu número de celular ou com ${email}.`,
+      phone: (email: string) => `Agora você pode entrar com ${email}.`,
       email: (phone: string) => `Agora você pode entrar com seu e-mail ou com ${phone}.`,
     },
   },
