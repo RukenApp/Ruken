@@ -4,6 +4,7 @@
   import Button from "../../lib/ui/Button.svelte";
   import Face from "../../lib/ui/Face.svelte";
   import Icon from "../../lib/ui/Icon.svelte";
+  import PageColours from "../../lib/ui/PageColours.svelte";
   import Row from "../../lib/ui/Row.svelte";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickProfileWords } from "../../lib/words/profiles/index.ts";
@@ -20,7 +21,8 @@
   const { pageEditor: w, checks: c, hid } = pickProfileWords(locale);
   /** What a row or this page is called. A studio isn't "you". */
   const title = $derived(profile.studio ? w.studio.title : w.title);
-  const named = (id: keyof typeof w.rooms) => (id === "about" && profile.studio ? w.studio.about : w.rooms[id]);
+  const named = (id: keyof typeof w.rooms) =>
+    profile.studio && (id === "name" || id === "about") ? w.studio[id] : w.rooms[id];
   const news = (kind: "photo" | "banner") => {
     const check = profile.checks[kind];
     return check ? (check.state === "held" ? c.held : c.refused[kind]) : undefined;
@@ -71,6 +73,7 @@
                 ? profile.hid.line
                 : null}
         <a
+          class="rk-row"
           data-check={check}
           href={resolve(kept(`/make/page/${room.id}`))}
           aria-label={check ? together(common.sentence(named(room.id)), room.line) : named(room.id)}
@@ -78,6 +81,17 @@
           {#if room.id === "photo" && profile.photo}
             <Row title={w.rooms.photo} line={room.line}>
               {#snippet picture()}<Face src={profile.photo ?? undefined} name={profile.name} />{/snippet}
+            </Row>
+          {:else if room.id === "banner" && profile.banner}
+            <!-- All of it, since a square cut from the middle of a wide picture can show nothing of it. -->
+            <Row title={w.rooms.banner} icon={room.icon} line={room.line}>
+              {#snippet below()}<img class="wide" src={profile.banner} alt="" />{/snippet}
+            </Row>
+          {:else if room.id === "colours"}
+            <Row title={w.rooms.colours} line={room.line}>
+              {#snippet picture()}
+                <PageColours look={profile.look}><span class="colours"><span></span></span></PageColours>
+              {/snippet}
             </Row>
           {:else}
             <Row title={named(room.id)} icon={room.icon} line={room.line} />
@@ -95,13 +109,18 @@
 </EditorForm>
 
 <style>
-  nav,
+  nav {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+  }
+  nav a.rk-row {
+    margin: 0;
+    padding-inline: var(--space-1) var(--space-3);
+  }
   .banner {
     border-radius: var(--radius-small);
     background: var(--felt-raised);
-    padding: 0 var(--space-3);
-  }
-  .banner {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -120,8 +139,32 @@
   a :global(.row) {
     min-width: 0;
   }
-  a:first-child :global(.row) {
-    border: none;
+  nav a.rk-row :global(.below) {
+    padding: 0;
+    background: none;
+  }
+  .wide {
+    display: block;
+    width: calc(var(--target-big) * 3.5);
+    max-width: 100%;
+    aspect-ratio: 3;
+    object-fit: cover;
+    border-radius: var(--radius-box);
+  }
+  /* Their page's own colours: its button on its ground, as on a sample in the Colours room. */
+  .colours {
+    display: grid;
+    place-items: center;
+    width: var(--face);
+    height: var(--face);
+    border-radius: var(--radius-box);
+    background: var(--pg-bg);
+  }
+  .colours span {
+    width: var(--space-5);
+    height: var(--space-5);
+    border-radius: var(--radius-round);
+    background: var(--pg-main);
   }
   .see,
   .take {

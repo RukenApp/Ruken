@@ -11,10 +11,13 @@
 .studio.studios .row {
   display: flex;
   gap: var(--space-3);
+}
+.studio.studios div.row {
   padding-inline: 0;
   border-top: 0;
 }
-.studios li + li {
+.studios li + li:not(:has(> .rk-row)) {
+  margin-top: var(--space-2);
   border-top: var(--thin-line) solid var(--wash);
 }
 .studio.studios .panel .button.quiet {

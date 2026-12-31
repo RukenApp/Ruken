@@ -20,8 +20,13 @@ test("a member adds a banner", async ({ page }, info) => {
     await editor.locator('input[type="file"]').setInputFiles("tests/support/sample-game/0.jpg");
     await editor.getByRole("button", { name: "Bigger" }).click();
     await waitForState(editor.locator(".crop"), "bigger");
+    const preview = editor.getByRole("img", { name: "Your page" }).locator(".banner img");
+    await expect(preview).toHaveCSS("transform", "matrix(1.25, 0, 0, 1.25, 0, 0)");
     await editor.getByRole("button", { name: "Use this" }).click();
     await waitForState(editor, "saved");
+    await editor.getByRole("link", { name: "Back" }).click();
+    const row = editor.getByRole("link", { name: "Banner" });
+    await expect(row.locator('img[src^="/media/pages/banners/"]')).toBeVisible();
     await openApp(page, path);
     const banner = page.locator('img[src^="/media/pages/banners/"]');
     await expect(banner).toBeVisible();

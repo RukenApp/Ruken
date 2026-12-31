@@ -121,7 +121,7 @@ test("someone starts a studio and asks a friend on, who sees its numbers and not
     await mia.button("Start the studio").click();
     const games = page.locator("#gamesempty");
     await waitForState(games, "empty");
-    await expect(games).toContainText("Owner · team, helpers and history");
+    await expect(games).toContainText("Owner · name, team, helpers and history");
     await clearOfMenu(page);
     await checkPage(page);
     const { studioId } = await mia.db.studioMember.findFirstOrThrow({ where: { userId: mia.id } });
@@ -251,6 +251,7 @@ test("an Owner finds their studio's name and address in its rooms and changes bo
       heading = page.getByRole("heading", { level: 1 });
     await expect(heading).toHaveText("The studio's page");
     await checkPage(page);
+    await expect(page).toHaveTitle("The studio's page - Ruken");
     await editor.getByRole("link", { name: "Name", exact: true }).click();
     await expect(heading).toHaveText("What's the studio called?");
     await editor.getByRole("textbox").fill("SNEK " + letters);
@@ -265,11 +266,85 @@ test("an Owner finds their studio's name and address in its rooms and changes bo
     expect(await pageOf(studioId)).toEqual({ name: "SNEK " + letters, handle: address });
     expect(await pageOf(mia.id)).toEqual({ name: "Mia", handle: mia.handle });
 
+    // Their own page is found the same way.
+    await openApp(page, "/make/studio?as=me");
+    await page.getByRole("link", { name: `Name, address and page ruken.io/@${mia.handle}` }).click();
+    await expect(heading).toHaveText("Your page");
+
     await openApp(page, "/@" + address);
     await expect(heading).toHaveText("SNEK " + letters);
     expect((await page.request.get("/@" + old)).status()).toBe(404);
   } finally {
     await finish(mia);
+  }
+});
+
+test("You shows each studio someone is on, with its page one press away, and the page's editor for an Owner", async ({
+  page,
+}, info) => {
+  const mia = await someone(page, info, "604", "Mia"),
+    leo = await other(page, info, "610", "Leo");
+  const own = (person: Person) => person.page.locator('[data-you="home"]'),
+    studiosOn = (person: Person) => own(person).getByRole("list", { name: "Your studios" }).getByRole("listitem");
+  try {
+    await openApp(page, "/me");
+    await expect(own(mia)).toBeVisible();
+    await expect(own(mia).getByText("Your studios")).toHaveCount(0);
+
+    const fern = await studioOf(mia, "Pixel Fern"),
+      frog = await studioOf(leo, "Frog Friends");
+    // The second is Leo's, and she only sees its numbers.
+    await mia.db.studioMember.create({
+      data: { studioId: frog, userId: mia.id, role: "numbers", joinedAt: new Date() },
+    });
+    const { handle } = await mia.db.makerPage.findUniqueOrThrow({ where: { userId: fern } });
+    await openApp(page, "/me");
+    await expect(studiosOn(mia)).toHaveCount(2);
+    await expect(studiosOn(mia).nth(0)).toContainText("Pixel Fern");
+    await expect(studiosOn(mia).nth(1)).toContainText("Frog Friends");
+    await expect(studiosOn(mia).nth(1).getByRole("link")).toHaveCount(1);
+    await checkPage(page);
+    // Someone who can edit its games still can't edit its page. Their own address shows the same as You.
+    await mia.db.studioMember.updateMany({ where: { studioId: frog, userId: mia.id }, data: { edits: true } });
+    await openApp(page, "/@" + mia.handle);
+    await expect(studiosOn(mia)).toHaveCount(2);
+    await expect(studiosOn(mia).nth(1).getByRole("link")).toHaveCount(1);
+
+    await studiosOn(mia).getByRole("link", { name: "Edit page, Pixel Fern" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("The studio's page");
+    await expect(page.locator("[data-editor]")).toContainText("Pixel Fern");
+    await openApp(page, "/me");
+    await studiosOn(mia)
+      .getByRole("link", { name: /^Pixel Fern/ })
+      .click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Pixel Fern");
+    await expect(page).toHaveURL("/@" + handle);
+    // Her studios are hers to see: not on the page others get, nor in what it loads.
+    for (const path of ["/@" + mia.handle, `/@${mia.handle}/__data.json`])
+      expect(await (await leo.page.request.get(path)).text(), path).not.toContain(handle);
+
+    // Its page is down: there is nothing to open, and she can still change it.
+    await mia.db.makerPage.update({ where: { userId: fern }, data: { listed: false } });
+    // And Ruken paused the other, so it isn't here at all.
+    const at = new Date();
+    await mia.db.accountHold.create({
+      data: {
+        userId: frog,
+        kind: "days",
+        reason: "copied",
+        fromAt: at,
+        until: new Date(at.getTime() + 7 * 864e5),
+        madeById: leo.id,
+      },
+    });
+    await openApp(page, "/me");
+    await expect(studiosOn(mia)).toHaveCount(1);
+    await expect(studiosOn(mia)).toContainText("Its page is down.");
+    await expect(studiosOn(mia).getByRole("link")).toHaveCount(1);
+    await expect(studiosOn(mia).getByRole("link")).toHaveAccessibleName("Edit page, Pixel Fern");
+  } finally {
+    await mia.db.accountHold.deleteMany({ where: { madeById: leo.id } });
+    await finish(mia, leo);
   }
 });
 
@@ -299,7 +374,7 @@ test("the only Owner of a studio says who takes over, or closes it for good", as
     const closed = await studioOf(mia, "Frog Friends"),
       slug = await gameOf(mia, closed);
     await openApp(page, "/make");
-    await page.getByRole("link", { name: "Frog Friends Owner · team, helpers and history" }).click();
+    await page.getByRole("link", { name: "Frog Friends Owner · name, team, helpers and history" }).click();
     await page.getByRole("link", { name: /^Team/ }).click();
     await mia.button("Leave Frog Friends").click();
     await page.getByRole("radio", { name: /Take the games off Ruken/ }).click();
@@ -483,7 +558,7 @@ test("an Owner of a studio Ruken paused hears why and asks for another look, and
     await checkPage(leo.page);
     await mia.db.accountHold.updateMany({ where: { userId: fern }, data: { liftedAt: new Date() } });
     await openApp(page, "/make");
-    await expect(page.getByRole("link", { name: "Pixel Fern Owner · team, helpers and history" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Pixel Fern Owner · name, team, helpers and history" })).toBeVisible();
   } finally {
     // Staff would find these in their list, in other journeys.
     await mia.db.appeal.deleteMany({ where: { userId: fern } });
@@ -521,7 +596,7 @@ test("a maker moves a game they already have into their studio, and players find
     await waitForState(games, "ready");
     await expect(games).toContainText("Moss Runner");
     await expect(games).not.toContainText("Fog");
-    await expect(page.getByRole("link", { name: "Pixel Fern Owner · team, helpers and history" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Pixel Fern Owner · name, team, helpers and history" })).toBeVisible();
     await clearOfMenu(page);
     await checkPage(page);
     expect(

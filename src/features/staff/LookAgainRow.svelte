@@ -19,14 +19,3 @@
     href={LOOK_AGAIN}
   />
 </div>
-
-<style>
-  div {
-    border-radius: var(--radius-field);
-    background: var(--felt-raised);
-    padding-inline: var(--space-2);
-  }
-  div :global(.row) {
-    border-top: 0;
-  }
-</style>

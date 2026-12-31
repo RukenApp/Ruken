@@ -208,10 +208,17 @@ test("an Owner sees in History what someone changed, looks at it and undoes it, 
         })
       ).status(),
     ).toBe(403);
+    // The name and the address are an Owner's to change.
+    const renames = leo.page.getByRole("link", { name: /^Name, address and page/ });
+    await openApp(leo.page, "/make/studio");
+    await expect(leo.page.getByRole("link", { name: /^History/ })).toHaveCount(1);
+    await expect(renames).toHaveCount(0);
     // Only seeing numbers, there is no way in.
     await db.studioMember.updateMany({ where: { userId: leo.id }, data: { edits: false } });
     await openApp(leo.page, "/make/studio");
+    await expect(leo.page.getByRole("link", { name: /^Team/ })).toHaveCount(1);
     await expect(leo.page.getByRole("link", { name: /^History/ })).toHaveCount(0);
+    await expect(renames).toHaveCount(0);
     await leo.page.goto("/make/studio/history");
     await expect(leo.page).toHaveURL(/\/make$/);
   } finally {

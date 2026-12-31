@@ -469,6 +469,18 @@ body::before {
   background: none;
 }
 
+/* A row someone presses is a solid button, never glass or a bare line (owner, 2026-12-31). It takes the colour a button
+   has on a page; a panel has that colour itself, so it names the page's as `--row-bg`. Rows stand a little apart. */
+.rk-row {
+  border: 0;
+  border-radius: var(--radius-field);
+  background: var(--row-bg, var(--pg-card));
+}
+.rk-row + .rk-row,
+:where(li + li) > .rk-row:first-child {
+  margin-top: var(--space-2);
+}
+
 /* The focus ring (components.md section 8, FocusRing): one thick white ring with a pale blue glow, for keys and the
    gamepad only, never for a tap. On a solid card it is a plain white line that hugs the thing (owner, 2026-12-05). */
 :focus {
@@ -515,6 +527,7 @@ body::before {
   --field-edge: rgb(255 255 255 / 0.45);
   --field-divide: initial;
   --field-on: initial;
+  --row-bg: initial;
 }
 .rk-light-fields {
   --field-bg: rgb(255 255 255 / 0.94);

@@ -17,6 +17,7 @@
     name: "Pixel Fern",
     oneLine: "Small games for short breaks.",
     themeId: 2,
+    look: themes.find(({ id }) => id === 2)?.look ?? null,
     photo,
     views: 127,
     listed: true,
@@ -84,7 +85,9 @@
 <Story asChild name="name"><PageRoom {profile} room="name" /></Story>
 <Story asChild name="about"><PageRoom {profile} room="about" /></Story>
 <Story asChild name="photo CropBox"><PageRoom {profile} room="photo" /></Story>
-<Story asChild name="colours Wada"><PageRoom {profile} room="colours" {themes} /></Story>
+<Story asChild name="colours Wada">
+  <PageRoom {profile} room="colours" {themes} game={{ slug: "star-quest", name: "Star Quest", poster: photo }} />
+</Story>
 <Story asChild name="links"><LinkRooms links={profile.links} /></Story>
 <Story asChild name="links being checked and refused">
   <LinkRooms

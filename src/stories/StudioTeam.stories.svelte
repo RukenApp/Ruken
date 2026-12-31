@@ -52,12 +52,23 @@
     ],
   };
   const rows = [
-    { id: null, handle: "mia", name: "Mia", photo: null, role: null, games: 1, now: false, paused: false },
+    {
+      id: null,
+      handle: "mia",
+      name: "Mia",
+      photo: null,
+      listed: true,
+      role: null,
+      games: 1,
+      now: false,
+      paused: false,
+    },
     {
       id: fern.id,
       handle: "pixelfern",
       name: "Pixel Fern",
       photo: null,
+      listed: true,
       role: "owner" as const,
       games: 4,
       now: true,
@@ -68,6 +79,7 @@
       handle: "frogfriends",
       name: "Frog Friends",
       photo: null,
+      listed: true,
       role: "numbers" as const,
       games: 2,
       now: false,

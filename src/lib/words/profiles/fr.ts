@@ -91,7 +91,9 @@ export const words = {
     address: (handle: string) => `ruken.io/@${handle}`,
     studio: {
       title: "La page du studio",
+      name: "Nom",
       about: "À propos du studio",
+      unlisted: "Sa page est retirée.",
       questions: { name: "Comment s'appelle le studio ?", about: "Présente le studio en une ligne" },
     },
     oldAddress:
