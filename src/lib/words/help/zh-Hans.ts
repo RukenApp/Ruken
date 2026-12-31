@@ -20,7 +20,7 @@ export const words = {
   reset: "返回主题",
   more: "更多相关内容",
   topics: { "signing-in": "登录", playing: "玩游戏", buying: "购买和会员", making: "制作游戏", safety: "安全使用" },
-  pay: "制作者协议里的付款日期",
+  pay: "了解制作者怎么获得收入",
   home: "前往帮助",
   missing: "我们找不到这个答案",
   moved: "它可能换了位置。请搜索帮助，或选择一个主题。",

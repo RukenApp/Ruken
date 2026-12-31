@@ -142,7 +142,7 @@ test("every link on Help goes somewhere", async ({ page }) => {
       await link(page, w.topics[topic]).click();
       await expect(heading(page, w.topics[topic])).toBeVisible();
     }
-    if (topic === "making") await expect(link(page, w.pay)).toHaveAttribute("href", "/legal/maker-agreement");
+    if (topic === "making") await expect(link(page, w.pay)).toHaveAttribute("href", "/how-makers-are-paid");
     await openApp(page, "/help");
   }
   // The foot's own link to Help leads to the page this is on.

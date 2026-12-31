@@ -25,7 +25,7 @@ export const words = {
     making: "Making games",
     safety: "Staying safe",
   },
-  pay: "Pay dates in the maker agreement",
+  pay: "See how makers are paid",
   home: "Go to Help",
   missing: "We couldn't find that answer",
   moved: "It may have moved. Search Help or pick a topic.",

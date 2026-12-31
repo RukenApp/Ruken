@@ -26,7 +26,7 @@ export const words = {
     making: "Crear juegos",
     safety: "Tu seguridad",
   },
-  pay: "Fechas de pago en el acuerdo de autor",
+  pay: "Ver cómo cobran los autores",
   home: "Ir a Ayuda",
   missing: "No encontramos esa respuesta",
   moved: "Puede que haya cambiado de lugar. Busca en Ayuda o elige un tema.",
