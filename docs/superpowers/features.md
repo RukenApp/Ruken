@@ -242,6 +242,8 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 - Full screen: `tests/journeys/play-edges.pw.ts` › `a game takes the whole screen and gives it back`
 - A Play link that goes nowhere: `tests/journeys/play-edges.pw.ts` › `Play for a game that isn't there or is off Ruken says so, and leads on`
 - Time played, and Keep playing: `tests/journeys/play-edges.pw.ts` › `time in a game counts only while someone plays, and brings it to Keep playing`
+- A game that needs a gamepad: `tests/journeys/play-edges.pw.ts` › `a game that needs a gamepad asks for one first, and starts by itself once it is there`
+- A big game that is slow to come: `tests/journeys/play-edges.pw.ts` › `a big game that is still loading isn't called broken while its files are there`
 - Postgres covers concurrent beta joins, retries, inactive accounts, existing memberships, access past the period end and dormant webhook deduplication in `tests/features/membership/membership.pg.ts`. Provider checks and rollback are rehearsed in `tests/scripts/beta-membership-migration.pg.ts`.
 
 ## Settings, deletion, and the CLI (slice 3)

@@ -1,5 +1,8 @@
 import { expect, test } from "@playwright/test";
+import { WAIT_BUDGET_MS } from "../../src/lib/machines/budget.ts";
+import { words as needs } from "../../src/lib/words/browser/en.ts";
 import { words } from "../../src/lib/words/en.ts";
+import { words as gamePage } from "../../src/lib/words/gamepage/en.ts";
 import { BEAT_EVERY_MS } from "../../src/lib/play-beat.ts";
 import { openApp, pageRoot, presetConsent, tabKey } from "../support/phone.ts";
 import { GAMES_PORT } from "../support/games-gate.ts";
@@ -237,6 +240,56 @@ test("time in a game counts only while someone plays, and brings it to Keep play
     await openApp(page, "/me");
     await expect(page.getByRole("link", { name: /Orbit Hop/ })).toHaveAttribute("href", "/play/test-orbit-hop");
   } finally {
+    await member.cleanup();
+  }
+});
+
+test("a game that needs a gamepad asks for one first, and starts by itself once it is there", async ({ page }) => {
+  const member = await player(page);
+  const card = page.getByRole("dialog", { name: needs.pad("Test Bloom") });
+  try {
+    await openApp(page, "/g/test-bloom");
+    await expect(page.getByText(gamePage.needsPad)).toBeVisible();
+    await openApp(page, "/play/test-bloom");
+    await waitForState(screen(page), "needs-pad");
+    await expect(card.getByText(needs.connect)).toBeVisible();
+    await expect(card.getByText(needs.computer)).toHaveCount(0);
+    await expect(screen(page).locator("iframe")).toHaveCount(0);
+    await page.evaluate(() => dispatchEvent(new Event("gamepadconnected")));
+    await playing(page);
+    await openApp(page, "/play/test-bloom");
+    await card.getByRole("button", { name: needs.anyway, exact: true }).click();
+    await playing(page);
+    await openApp(page, "/play/test-bloom");
+    await card.getByRole("button", { name: words.gameLoading.back, exact: true }).click();
+    await expect(page).toHaveURL("/g/test-bloom");
+  } finally {
+    await member.cleanup();
+  }
+});
+
+test("a big game that is still loading isn't called broken while its files are there", async ({ page }) => {
+  const member = await player(page);
+  const stalled = Promise.withResolvers<void>();
+  try {
+    await page.route("http://localhost:" + GAMES_PORT + "/g-*/**", async route => {
+      if (route.request().method() === "GET") await stalled.promise;
+      await route.continue();
+    });
+    await page.clock.install();
+    await presetConsent(page);
+    await page.goto("/play/test-orbit-hop", { waitUntil: "domcontentloaded" });
+    // The server draws this state too, and only the page's own clock counts.
+    await waitForState(pageRoot(page), "ready");
+    await waitForState(screen(page), "getting-ready");
+    await page.clock.runFor(WAIT_BUDGET_MS);
+    await expect(page.getByText(words.gameLoading.slow)).toBeVisible();
+    await waitForState(screen(page), "getting-ready");
+    stalled.resolve();
+    await page.clock.resume();
+    await playing(page);
+  } finally {
+    stalled.resolve();
     await member.cleanup();
   }
 });

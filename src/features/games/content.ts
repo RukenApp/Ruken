@@ -44,6 +44,12 @@ export function contentMarks(age: Age, answers: ContentAnswers): Mark[] {
   return marks.length ? marks : ["none"];
 }
 
+/** What is in a game, each by its name, from answers as they are kept: null before there are any. */
+export const contentTopics = (answers: unknown) => {
+  const said = (answers ?? {}) as Partial<ContentAnswers>;
+  return topics.filter(topic => said[topic] && said[topic] !== "none").map(topic => words.content.topics[topic]);
+};
+
 /** Whether a rating that waits says something else than the answers about what's in the game do. */
 export const isOtherRating = (
   { heldAgeRating, heldContentMarks }: Pick<Held, "heldAgeRating" | "heldContentMarks">,

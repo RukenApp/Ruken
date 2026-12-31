@@ -963,7 +963,8 @@ async function seedGame(db: PrismaClient, game: (typeof games)[number]) {
     pendingPullId: waiting ? pullId : null,
     pendingSince: waiting ? START : null,
     toFix: state === "sent_back" ? FIXES.map(fix => fix.part) : [],
-    controls: ["gamepad", "touch", "keyboard_mouse"],
+    // One game plays with a gamepad only, for the card that asks for one.
+    controls: id === "seed-game-bloom" ? ["gamepad"] : ["gamepad", "touch", "keyboard_mouse"],
     about: draft
       ? null
       : `${oneLine} In this preview, guide your saucer under falling stars and try to catch ten in a row.`,
