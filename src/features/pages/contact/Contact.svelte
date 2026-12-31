@@ -81,7 +81,4 @@
     padding: 0;
     list-style: none;
   }
-  li + li {
-    border-top: var(--thin-line) solid var(--site-line);
-  }
 </style>

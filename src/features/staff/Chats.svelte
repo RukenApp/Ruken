@@ -44,7 +44,7 @@
   />
   {#if view.rows.length}
     {#if view.list !== "answered"}<small>{w.order}</small>{/if}
-    <div class="rows" data-chats={view.list}>
+    <div data-chats={view.list}>
       {#each view.rows as row (row.id)}
         <Row
           icon={row.why === "money" ? "coin" : row.why === "danger" ? "heart" : row.why === "report" ? "flag" : "chat"}
@@ -60,14 +60,3 @@
     {#if view.list === "mine"}<Button variant="quiet" onclick={() => show("nobody")}>{w.see}</Button>{/if}
   {/if}
 </StaffPage>
-
-<style>
-  .rows {
-    padding-inline: var(--space-2);
-    border-radius: var(--radius-field);
-    background: var(--felt-raised);
-  }
-  .rows :global(.row:first-child) {
-    border-top: 0;
-  }
-</style>

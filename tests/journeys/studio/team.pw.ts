@@ -251,6 +251,7 @@ test("an Owner finds their studio's name and address in its rooms and changes bo
       heading = page.getByRole("heading", { level: 1 });
     await expect(heading).toHaveText("The studio's page");
     await checkPage(page);
+    await expect(page).toHaveTitle("The studio's page - Ruken");
     await editor.getByRole("link", { name: "Name", exact: true }).click();
     await expect(heading).toHaveText("What's the studio called?");
     await editor.getByRole("textbox").fill("SNEK " + letters);

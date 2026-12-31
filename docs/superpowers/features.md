@@ -295,6 +295,8 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 
 - Edit the page one question at a time. `tests/journeys/page-editor.pw.ts` › `a maker changes the address, name, one line, photo, colours, and links one question at a time`
 - Take the page down and put it back. `tests/journeys/page-editor.pw.ts` › `a maker takes the page down so others get the missing page and puts it back`
+- See the page while picking its colours, photo or banner, before saving. `tests/journeys/page-editor.pw.ts` › `a maker sees the page while picking its look, and a key's place stays clear of it`
+- The browser tab says the page it is on. `tests/journeys/page-editor.pw.ts` › `a page that names its own tab doesn't leave that name on the next one`
 - A maker's page shows games, links, and social icons in its colours: `tests/journeys/maker-page.pw.ts` › `a maker page shows the photo, game tiles, links, and social icons in its theme and counts a link tap`
 - Report this page: `tests/journeys/maker-page.pw.ts` › `a member reports a page, changes the report, and takes it back`
 
@@ -571,7 +573,7 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 
 ### F. Banners and sections
 
-- `tests/journeys/people/editor.pw.ts` › `a member adds a banner`
+- A banner shows in its row and in the page's preview: `tests/journeys/people/editor.pw.ts` › `a member adds a banner`
 - `tests/journeys/people/editor.pw.ts` › `a member arranges and hides sections`
 
 ### G. Block, mute and report, and restrictions made before

@@ -150,7 +150,7 @@
           {#if lastPay}{@render lastPay(date)}{:else}<strong>{w.goes(date)}</strong>{gapIn(words.locale)}{w.until}{/if}
         </div>
       {:else if kept}<p role="status">{w.kept}</p>{/if}
-      <div class="rows">
+      <div class="rows" class:still={settings.deleting}>
         <Row title={w.name} value={settings.name} onclick={navigate("/settings/name")} />
         {#if !hides("phone")}<Row
             title={w.phone}
@@ -192,7 +192,7 @@
       {#if movesWords}
         <div class="rows moves"><Switch {...movesWords} bind:checked={moving} onchange={keepMoves} /></div>
       {/if}
-      <div class="rows">
+      <div class="rows" class:still={settings.deleting}>
         <Row title={w.help} onclick={navigate("/help")} />
         <Row title={w.about} onclick={navigate("/about")} />
         <Row title={w.terms} onclick={navigate("/terms")} />
@@ -269,13 +269,20 @@
     display: grid;
     gap: var(--space-3);
   }
-  .rows,
+  .rows.moves,
+  .rows.still,
   .banner {
     background: var(--felt-raised);
     border-radius: var(--radius-box);
   }
   .rows {
-    overflow: hidden;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+  }
+  /* While the account is going, its rows open nothing: one box that only tells. */
+  .rows.still {
+    gap: 0;
   }
   .rows.moves {
     display: block;
@@ -283,8 +290,8 @@
   }
   .rows :global(.row) {
     min-height: var(--row-dense);
+    margin: 0;
     padding: var(--space-2) var(--space-4);
-    border-radius: var(--radius-none);
   }
   .rows :global(.value) {
     flex: 0 1 auto;
@@ -298,9 +305,6 @@
   .rows :global(.title) {
     overflow-wrap: break-word;
     line-height: var(--line-tight);
-  }
-  .rows > :global(.row:first-child) {
-    border-top: 0;
   }
   .rows > div {
     display: contents;
@@ -338,7 +342,6 @@
   /* More rows show at once: two in a line on a computer, three on a sideways phone, which leaves out the values. */
   @media (min-width: 68.75rem) and (min-height: 37.5rem) {
     .rows {
-      display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
     .rows :global(.row) {
@@ -349,7 +352,6 @@
   }
   @media (orientation: landscape) and (max-height: 31.25rem) {
     .rows {
-      display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
     }
     .rows :global(.row) {
