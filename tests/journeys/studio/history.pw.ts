@@ -1,5 +1,5 @@
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
-import { settingsFixture } from "../../support/settings.ts";
+import { settingsFixture, typeCode } from "../../support/settings.ts";
 import { openApp } from "../../support/phone.ts";
 import { waitForState } from "../../support/wait.ts";
 import { checkClear } from "../inbox/check-page.ts";

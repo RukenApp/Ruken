@@ -4,7 +4,7 @@ import { notTheCode, somewhereElse } from "../support/accounts.ts";
 import { handOn, type Hand } from "../support/hands.ts";
 import { plugInPad } from "../support/pad.ts";
 import { openApp } from "../support/phone.ts";
-import { settingsFixture } from "../support/settings.ts";
+import { settingsFixture, typeCode } from "../support/settings.ts";
 import { putOnStaff, takeOffStaff } from "../support/staff.ts";
 import { pageHasSettled, waitForState } from "../support/wait.ts";
 import { checkPage } from "./inbox/check-page.ts";

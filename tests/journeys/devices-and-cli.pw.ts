@@ -31,7 +31,7 @@ test("Where you're signed in manages browser sessions and CLI computers approved
     await mine.fill("notright");
     await button(link.yes).click();
     await expect(page.getByText(words.gettingIn.wrongpw)).toBeVisible();
-    expect(await db.computerSignIn.count({ where: { code, answeredAt: { not: null } } })).toBe(0);
+    expect(await db.computerSignIn.count({ where: { code, answer: { not: null } } })).toBe(0);
     await mine.fill(password);
     await button(link.yes).click();
     await expect(page.getByText(link.done)).toBeVisible();
