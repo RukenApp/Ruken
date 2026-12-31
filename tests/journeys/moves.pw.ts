@@ -172,10 +172,11 @@ for (const motion of ["on", "off"])
     }
   });
 
-test("a page whose script never comes still offers Try again, from inside Ruken too", async ({ page }) => {
-  await openApp(page, "/search");
+test("a page whose script never comes still offers Try again, from inside Ruken too", async ({ page }, info) => {
   const letGo = await holdScript(page);
-  await page.reload({ waitUntil: "commit" });
+  // Come to from a page of ours, with nothing loaded before: WebKit reloads a page with the scripts it has in memory, which nothing can hold.
+  await page.goto("/search", { waitUntil: "commit", referer: info.project.use.baseURL + "/feed" });
+  expect(await page.evaluate(() => document.documentElement.hasAttribute("data-inside"))).toBe(true);
   await expect(page.locator("[data-opening]")).toBeHidden();
   // It waits one whole budget before it says so.
   await lookAgain(() => expect(page.locator('[data-opening][data-state="failed"]')).toBeVisible());
