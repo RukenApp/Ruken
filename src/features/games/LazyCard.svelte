@@ -5,6 +5,7 @@
   import Card from "../../lib/ui/Card.svelte";
   import Spinner from "../../lib/ui/Spinner.svelte";
   import { getWords } from "../../lib/ui/words.ts";
+  import { tryAgain } from "../../lib/ui/try-again.ts";
 
   let {
     load,
@@ -24,7 +25,7 @@
   {:catch}
     <Card open {title} {onclose}>
       <p role="alert">{words.buy.loadFailedLine}</p>
-      <Button wide onclick={() => tries++}>{words.common.tryAgain}</Button>
+      <Button wide onclick={() => tryAgain(() => tries++)}>{words.common.tryAgain}</Button>
     </Card>
   {/await}
 {/key}

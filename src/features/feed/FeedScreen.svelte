@@ -243,11 +243,13 @@
   let picked = $derived(tab);
   function stay() {
     picked = tab;
+    frame.onTheWay();
     return ++moves;
   }
   const asked: string[] = [];
   async function go(path: string, options?: Parameters<typeof goto>[1]) {
     const mine = stay();
+    frame.onTheWay(path);
     try {
       // Kit keeps an answer nobody went to, and a request that is stuck, for the next time the page is asked for.
       // Invalidating throws that away. This matches no load, so none runs again, and `true` keeps the page's state.
@@ -256,7 +258,10 @@
       asked.push(path);
       await preloadData(path);
     } catch {
-      if (mine === moves) stay();
+      if (mine === moves) {
+        stay();
+        frame.lost(path);
+      }
     }
     if (mine !== moves) return;
     if (item) sound.leave();
@@ -315,7 +320,7 @@
     if (item?.post && !extra) return;
     if (!leavesTab(kind, signedIn)) stay();
     const does = pressOf(kind, { signedIn, item, turn: !!turn });
-    if (typeof does === "object" && "go" in does) return void go(resolve(does.go));
+    if (typeof does === "object" && "go" in does) return go(resolve(does.go));
     if (does === "game") return openGame();
     if (!share && !taste && !watching) opener = pressedButton();
     if (does === "watch") {
@@ -403,8 +408,9 @@
   function choose(value: string) {
     const next = TABS.find(t => t.key === value);
     if (!next || (next.key === tab && page.url.pathname === next.href)) return stay();
-    void go(resolve(next.href), { reset: false });
+    const going = go(resolve(next.href), { reset: false });
     picked = next.key;
+    return going;
   }
   // The tab list says nothing when the lit tab is pressed. That one stops whatever is on its way, and a stuck tab goes
   // out here, so the same press asks for it again.

@@ -6,6 +6,7 @@
   import { GamePageScreen } from "../../../../features/games/games.browser.ts";
   import { loadBuyFlow, StorePage } from "../../../../features/store/store.browser.ts";
   import Button from "../../../../lib/ui/Button.svelte";
+  import { tryAgain } from "../../../../lib/ui/try-again.ts";
   import Card from "../../../../lib/ui/Card.svelte";
   import { giveFocus } from "../../../../lib/ui/give-focus.ts";
   import { getWords } from "../../../../lib/ui/words.ts";
@@ -71,7 +72,7 @@
           {:catch}
             <Card open title={words.buy.loadFailed} onclose={close}>
               <p role="alert" data-state="failed">{words.buy.loadFailedLine}</p>
-              {#snippet actions()}<Button wide onclick={() => (flow = loadBuyFlow())}>
+              {#snippet actions()}<Button wide onclick={() => tryAgain(() => (flow = loadBuyFlow()))}>
                   {words.common.tryAgain}
                 </Button>{/snippet}
             </Card>

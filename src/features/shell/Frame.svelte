@@ -19,8 +19,9 @@
   import { getWords } from "../../lib/ui/words.ts";
   import { watchInputWay } from "../../lib/pad/input-way.ts";
   import { startPad } from "../../lib/pad/pad-focus.ts";
-  import { FRAME, startConnection, type ConnectionState } from "./connection.ts";
+  import { FRAME, startConnection, type ConnectionState, type FrameContext } from "./connection.ts";
   import ConsentDialog from "./ConsentDialog.svelte";
+  import OnTheWay from "./OnTheWay.svelte";
   import OpeningScreen from "./OpeningScreen.svelte";
   import LanguagePicker from "./LanguagePicker.svelte";
   import { consentRoute } from "./consent-routes.ts";
@@ -72,13 +73,16 @@
     (page.status === 404 && (page.route.id?.startsWith("/g/") || page.route.id === "/play/[slug]")) ||
       (page.status === 200 && page.data.fullBleed === true),
   );
-  setContext(FRAME, {
+  let way = $state<OnTheWay>();
+  setContext<FrameContext>(FRAME, {
     get now() {
       return now;
     },
     back,
     retry: () => watch.retry(),
     language: () => (language = true),
+    onTheWay: path => way?.ask(path),
+    lost: path => way?.miss(path),
     capture,
   });
   // A page's load can leave out either row. The public pages leave out both and draw a frame of their own.
@@ -251,10 +255,10 @@
             inboxNew={page.data.inboxNew ?? 0}
             onsearch={() => goto(resolve("/search"))}
             onpick={(place, button) => {
-              if (place === "studio") void goto(resolve("/studio"));
-              else if (place === "inbox") void goto(resolve("/inbox"));
-              else if (place !== "you") void goto(resolve("/feed"));
-              else if (page.data.signedIn) void goto(resolve("/me"));
+              if (place === "studio") return goto(resolve("/studio"));
+              else if (place === "inbox") return goto(resolve("/inbox"));
+              else if (place !== "you") return goto(resolve("/feed"));
+              else if (page.data.signedIn) return goto(resolve("/me"));
               else {
                 opener = button;
                 ask = true;
@@ -272,6 +276,7 @@
     {/if}
     <GamepadHelpCard jobs={padJobs} />
   </div>
+  <OnTheWay bind:this={way} />
   <LanguagePicker bind:open={language} />
   {#if started && !notice && account}{@render account()}{/if}
   {#if notice && !publicPage}{@render consent()}{/if}

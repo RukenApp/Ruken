@@ -67,5 +67,9 @@ export interface FrameContext {
   retry(): void;
   /** Opens the app's language card. */
   language(): void;
+  /** A page was asked for that Kit doesn't know of yet. No path: whatever was asked for is off. */
+  onTheWay(path?: string): void;
+  /** That page couldn't be asked for. */
+  lost(path: string): void;
   capture(event: "clip viewed" | "Play tapped" | "followed" | "sent", id: string): void;
 }
