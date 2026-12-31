@@ -72,8 +72,8 @@ it("names each button in the safety answers as it is written on the button, in e
   type Named = Record<string, string>;
   for (const language of ["en", "es", "pt-BR", "ja", "ko", "zh-Hans", "fr", "ru"]) {
     const from = async (folder: string) => (await import(`../../../src/lib/words/${folder}${language}.ts`)).words;
-    const [help, app, actions, people, invites] = await Promise.all(
-      ["help/", "", "actions/", "people/", "invites/"].map(from),
+    const [help, app, actions, people, invites, settings] = await Promise.all(
+      ["help/", "", "actions/", "people/", "invites/", "settings/"].map(from),
     );
     const said = (id: string) => (help.answers[id].lines as string[]).join(" ");
     const menu = people.menu as Named;
@@ -81,7 +81,7 @@ it("names each button in the safety answers as it is written on the button, in e
       expect(said("report-something")).toContain(label);
     for (const label of [menu.more, menu.block, menu.mute, people.list.title])
       expect(said("block-someone")).toContain(label);
-    expect(said("delete-my-account")).toContain(app.settings.delete);
+    expect(said("delete-my-account")).toContain(settings.delete);
     expect(said("get-into-ruken")).toContain(invites.join);
     for (const id of ["got-a-warning", "account-paused"]) expect(said(id)).toContain(app.appeal.title);
   }

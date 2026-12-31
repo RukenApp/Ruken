@@ -16,6 +16,7 @@
   import TwoWays from "../../lib/ui/TwoWays.svelte";
   import { hides } from "../../lib/ui/hides.ts";
   import { getWords } from "../../lib/ui/words.ts";
+  import { pickSettingsWords } from "../../lib/words/settings/index.ts";
   import { pickEmailWords } from "../../lib/words/email/index.ts";
   import { pickYouWords } from "../../lib/words/you/index.ts";
   import { change, type Settings } from "./settings.ts";
@@ -41,7 +42,7 @@
     onlanguage: () => void;
   } = $props();
   const words = getWords(),
-    w = words.settings,
+    w = pickSettingsWords(words.locale),
     a = words.gettingIn,
     e = pickEmailWords(words.locale),
     feed = pickYouWords(words.locale);

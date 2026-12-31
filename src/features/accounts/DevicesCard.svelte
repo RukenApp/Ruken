@@ -7,6 +7,7 @@
   import TextField from "../../lib/ui/TextField.svelte";
   import FieldError from "../../lib/ui/FieldError.svelte";
   import { getWords } from "../../lib/ui/words.ts";
+  import { pickSettingsWords } from "../../lib/words/settings/index.ts";
   import { change, type Devices } from "./settings.ts";
 
   let {
@@ -21,7 +22,7 @@
     onlanguage: () => void;
   } = $props();
   const words = getWords();
-  const w = words.settings;
+  const w = pickSettingsWords(words.locale);
   // In the time where they are: a time read as somebody else's clock makes their own sign-in look like a stranger's.
   const date = new Intl.DateTimeFormat(words.locale, {
     year: "numeric",

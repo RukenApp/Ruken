@@ -4,6 +4,7 @@ import { settingsFixture } from "../support/settings.ts";
 import { openApp } from "../support/phone.ts";
 import { waitForState } from "../support/wait.ts";
 import { words } from "../../src/lib/words/en.ts";
+import { words as settingsWords } from "../../src/lib/words/settings/en.ts";
 import { words as emailWords } from "../../src/lib/words/email/en.ts";
 import { words as newsWords } from "../../src/lib/words/playernews/en.ts";
 
@@ -105,7 +106,7 @@ test("someone with a phone number adds an email in Settings, then signs in with 
     .filter({ hasText: words.field.email, hasNotText: newsWords.title });
   try {
     await openApp(page, "/settings");
-    await expect(row).toContainText(words.settings.add);
+    await expect(row).toContainText(settingsWords.add);
     await row.click();
     await expect(page.getByText(mail.why)).toBeVisible();
     await field(page, w.yourPassword).fill(password);

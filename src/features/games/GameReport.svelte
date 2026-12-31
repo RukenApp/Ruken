@@ -13,7 +13,7 @@
   import { onDestroy, onMount } from "svelte";
   import { resolve } from "$app/paths";
   import { waitOrLeave } from "../../lib/machines/budget.ts";
-  import { pickMakerWords } from "../../lib/words/maker/index.ts";
+  import { pickGamePageWords } from "../../lib/words/gamepage/index.ts";
   import { getWords } from "../../lib/ui/words.ts";
   import Button from "../../lib/ui/Button.svelte";
   import Card from "../../lib/ui/Card.svelte";
@@ -35,7 +35,7 @@
     onsignin: () => void;
   } = $props();
   const words = getWords(),
-    r = pickMakerWords(words.locale).gameReport;
+    r = pickGamePageWords(words.locale).gameReport;
   const labels = words.moderation.reasons;
   const codes = Object.keys(labels) as Reason[];
   const reasons = codes.filter(code => code !== "other").map(code => labels[code]);

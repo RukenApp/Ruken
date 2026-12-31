@@ -32,7 +32,7 @@
   import { onMount, type Snippet } from "svelte";
   import { cssTimeMs } from "../../lib/ui/css-time.ts";
   import { pickGamePageWords } from "../../lib/words/gamepage/index.ts";
-  import { pickMakerWords } from "../../lib/words/maker/index.ts";
+  import { pickKindWords } from "../../lib/words/kinds/index.ts";
   import Button from "../../lib/ui/Button.svelte";
   import FollowButton from "../../lib/ui/FollowButton.svelte";
   import IconButton from "../../lib/ui/IconButton.svelte";
@@ -96,7 +96,7 @@
   const score = $derived((page.data.reviews as { score: { mean: number | null; count: number } } | null)?.score);
   const reviews = pickReviewWords(words.locale);
   const copy = pickGamePageWords(words.locale);
-  const kinds: Record<string, string> = pickMakerWords(words.locale).questions.kinds;
+  const kinds: Record<string, string> = pickKindWords(words.locale);
   const format = makeFormat({ language: words.locale, timeZone: "America/Chicago" });
   const month = new Intl.DateTimeFormat(words.locale, { month: "short", year: "numeric", timeZone: "America/Chicago" });
   const updated = $derived(

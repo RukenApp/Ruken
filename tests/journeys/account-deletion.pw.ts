@@ -3,6 +3,7 @@ import { settingsFixture } from "../support/settings.ts";
 import { openApp } from "../support/phone.ts";
 import { waitForState } from "../support/wait.ts";
 import { words } from "../../src/lib/words/en.ts";
+import { words as settingsWords } from "../../src/lib/words/settings/en.ts";
 
 test("Delete my account starts the 14-day wait, a sign-in keeps the account, and the purge hands live games to Ruken", async ({
   page,
@@ -13,7 +14,7 @@ test("Delete my account starts the 14-day wait, a sign-in keeps the account, and
     info,
     "212",
   );
-  const w = words.settings,
+  const w = settingsWords,
     a = words.gettingIn;
   const gameId = crypto.randomUUID();
   const day = 86400000;

@@ -1,4 +1,4 @@
-import { pickMakerWords } from "../../lib/words/maker/index.ts";
+import { pickKindWords } from "../../lib/words/kinds/index.ts";
 import { systemClock } from "../../lib/clock.ts";
 import { chipsOf, markedGames, wishlistOf, type Player } from "../actions/actions.ts";
 import { gameCards, makerGameCount } from "../games/games.ts";
@@ -116,7 +116,7 @@ export async function list(
 }
 
 export async function preferences(viewer: Player, languages: string[] = []) {
-  const labels: Record<string, string> = pickMakerWords(languages).questions.kinds;
+  const labels: Record<string, string> = pickKindWords(languages);
   return (await chipsOf(viewer)).flatMap(({ id, direction, kind, value, game, maker }) => {
     const name = kind === "game" ? game?.name : kind === "maker" ? maker?.makerPage?.name : (labels[value] ?? value);
     return name ? [{ id, name, direction }] : [];

@@ -18,6 +18,7 @@
   import TwoWays from "../../lib/ui/TwoWays.svelte";
   import { hides } from "../../lib/ui/hides.ts";
   import { getWords } from "../../lib/ui/words.ts";
+  import { pickSettingsWords } from "../../lib/words/settings/index.ts";
   import { pickEmailWords } from "../../lib/words/email/index.ts";
   import { pickInviteWords } from "../../lib/words/invites/index.ts";
   import { together } from "../../lib/words/together.ts";
@@ -767,7 +768,7 @@
               {#if mailOnly}<Button variant="link" onclick={way === "email" ? usePhone : useEmail}>
                   {way === "email" ? e.byPhone : e.useEmail}
                 </Button>{/if}
-              <a class="about" href={resolve("/(public)/about")}>{words.settings.about}</a>
+              <a class="about" href={resolve("/(public)/about")}>{pickSettingsWords(words.locale).about}</a>
             {/if}
           {:else if sheet === "signup"}
             {#if reason !== "taken"}<Button variant="link" onclick={() => turn("signin")}>{w.swap}</Button>{/if}

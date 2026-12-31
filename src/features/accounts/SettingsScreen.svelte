@@ -8,6 +8,7 @@
   import Switch from "../../lib/ui/Switch.svelte";
   import SwitchList from "../../lib/ui/SwitchList.svelte";
   import { getWords } from "../../lib/ui/words.ts";
+  import { pickSettingsWords } from "../../lib/words/settings/index.ts";
   import { hides } from "../../lib/ui/hides.ts";
   import { consentCookie, consentValue, readConsent } from "../shell/consent.ts";
   import { forgetEvents } from "../shell/forget-events.ts";
@@ -77,7 +78,7 @@
   let moving = $state(true);
   onMount(() => (moving = moves()));
   const words = getWords();
-  const w = words.settings;
+  const w = pickSettingsWords(words.locale);
   const date = $derived(
     new Intl.DateTimeFormat(words.locale, { day: "numeric", month: "long", timeZone: "America/Chicago" }).format(
       settings.date,

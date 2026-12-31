@@ -5,6 +5,7 @@
   import Button from "../../../lib/ui/Button.svelte";
   import Icon from "../../../lib/ui/Icon.svelte";
   import { getWords } from "../../../lib/ui/words.ts";
+  import { pickSettingsWords } from "../../../lib/words/settings/index.ts";
   import { hides } from "../../../lib/ui/hides.ts";
   import { pickHelpWords } from "../../../lib/words/help/index.ts";
   import AnswerLinks from "./AnswerLinks.svelte";
@@ -13,7 +14,7 @@
   import StillStuck from "./StillStuck.svelte";
   import "./help.css";
 
-  const about = getWords().settings.about;
+  const about = pickSettingsWords(getWords().locale).about;
   const w = pickHelpWords(getWords().locale);
   const icons = { "signing-in": "phone", playing: "play", safety: "flag", buying: "bag", making: "code" } as const;
   let {

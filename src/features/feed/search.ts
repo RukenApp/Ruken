@@ -1,7 +1,7 @@
 import { canList, type ListAge } from "./list-age.ts";
 import { ladderFolderOf } from "../games/games.ts";
 import { asked } from "../../lib/words/asked.ts";
-import { pickMakerWords } from "../../lib/words/maker/index.ts";
+import { pickKindWords } from "../../lib/words/kinds/index.ts";
 import type { Browse, FeedRepository, Found, ListedGame, Maker } from "./ports.ts";
 
 // Search, from the feed's top bar: the games on the feed and the makers who made them, found by what a person types.
@@ -125,7 +125,7 @@ function inOrder<T extends { name: string; slug: string } | { name: string; hand
 
 /** Whether `wanted` is the whole word for one of these genres or moods, as the game page's chips and Studio say it, or the English one. */
 function isKind(kinds: readonly string[] = [], wanted: string) {
-  const said: Record<string, string>[] = [asked(), "en"].map(language => pickMakerWords(language).questions.kinds);
+  const said: Record<string, string>[] = [asked(), "en"].map(language => pickKindWords(language));
   return kinds.some(kind => said.some(words => plainWords(words[kind] ?? kind) === wanted));
 }
 
@@ -165,7 +165,7 @@ export function createSearch(deps: SearchDeps) {
       .sort((a, b) => b.liveSince.getTime() - a.liveSince.getTime() || a.slug.localeCompare(b.slug, "en"));
     const many = new Map<string, number>();
     for (const kind of shown.flatMap(game => game.kinds ?? [])) many.set(kind, (many.get(kind) ?? 0) + 1);
-    const said: Record<string, string> = pickMakerWords(asked()).questions.kinds;
+    const said: Record<string, string> = pickKindWords(asked());
     return {
       games: shown.slice(0, BROWSE_MAX).map(game => tile(game, makers.get(game.makerUserId))),
       // With one game there is nothing to pick between.

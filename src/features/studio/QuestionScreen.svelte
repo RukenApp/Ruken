@@ -11,6 +11,7 @@
   import { giveLostFocus } from "../../lib/ui/give-focus.ts";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
+  import { pickKindWords } from "../../lib/words/kinds/index.ts";
   import { ageFrom, counterOf, QUESTIONS, questionBefore, type QuestionId } from "../games/games.browser.ts";
   import { answerFor, answers, chips, fileAnswer, post, type Initial, type Project } from "./answers.ts";
   import NameQuestion from "./NameQuestion.svelte";
@@ -197,7 +198,7 @@
       />
     {:else if question === "kind"}
       <p>{w.kinds}</p>
-      <Chips many label={q.kind} chips={chips(q.kinds)} bind:value={form.kind} />
+      <Chips many label={q.kind} chips={chips(pickKindWords(getWords().locale))} bind:value={form.kind} />
     {:else if question === "facts"}
       <FactsQuestion bind:form />
     {:else if question === "whats-in"}
