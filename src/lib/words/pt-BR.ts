@@ -222,6 +222,7 @@ export const words = {
     sent: "Enviamos o que deu errado, então você não precisa digitar nada.",
   },
   common: {
+    central: "horário central dos EUA",
     back: "Voltar",
     close: "Fechar",
     done: "Pronto",
