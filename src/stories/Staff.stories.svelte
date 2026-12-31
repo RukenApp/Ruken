@@ -11,7 +11,9 @@
     type ReportedPost,
     ToCheck,
     CaseScreen,
+    LanguagesCase,
     ListingCase,
+    type Languages,
     type Listing,
     ReportsList,
     ReportCase,
@@ -200,6 +202,37 @@
         },
       ],
     },
+  };
+  const languages: Languages = {
+    game: listed.game,
+    maker: listed.maker,
+    own: null,
+    languages: [
+      { id: "l".repeat(24), code: "ar", version: 1, ...arabic.asked } as Languages["languages"][number],
+      {
+        id: "j".repeat(24),
+        code: "ja",
+        version: 2,
+        name: "Japanese (日本語)",
+        lines: [
+          { from: "Hop across the pond.", to: "池を飛び越えよう。", was: "池を渡ろう。" },
+          { from: "Party hats", to: "パーティー帽子", was: null },
+        ],
+      },
+      {
+        id: "r".repeat(24),
+        code: "ru",
+        version: 1,
+        name: "Russian (Русский)",
+        lines: [{ from: "Hop across the pond.", to: "Перепрыгните через пруд.", was: null }],
+      },
+    ],
+  };
+  const japaneseToo = {
+    ...queue.listings[2]!,
+    id: "j".repeat(24),
+    name: "Japanese (日本語)",
+    since: "2026-12-17T17:01Z",
   };
   const view: Review = {
     slug: "hop-lab",
@@ -516,6 +549,17 @@
       asked: { name: "Arabic (العربية)", lines: [{ from: "Party hats", to: "قبعات الحفلة", was: "قبعات" }] },
     } as Listing}
   />
+</Story>
+<Story asChild name="LanguagesCase ready"><LanguagesCase onback={() => {}} view={languages} /></Story>
+<Story asChild name="LanguagesCase asking"><LanguagesCase onback={() => {}} view={languages} asking /></Story>
+<Story asChild name="LanguagesCase one">
+  <LanguagesCase onback={() => {}} view={{ ...languages, languages: languages.languages.slice(0, 1) }} />
+</Story>
+<Story asChild name="LanguagesCase own">
+  <LanguagesCase onback={() => {}} view={{ ...languages, own: "yours" }} />
+</Story>
+<Story asChild name="ToCheck languages together">
+  <ToCheck onback={() => {}} view={{ ...queue, waiting: [], listings: [...queue.listings, japaneseToo] }} />
 </Story>
 <Story asChild name="ListingCase version"><ListingCase onback={() => {}} view={version} /></Story>
 <Story asChild name="ListingCase version change">

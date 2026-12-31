@@ -4,7 +4,7 @@ import { pickStaffWords } from "../../lib/words/staff/index.ts";
 import type { StaffWords } from "../../lib/words/staff/shape.ts";
 import type { RecordLine } from "../record/record.browser.ts";
 import type { Own, Waiting } from "../actions/actions.browser.ts";
-import type { ListingToCheck, WaitingListing } from "../checks/checks.browser.ts";
+import type { LanguagesToCheck, ListingToCheck, WaitingListing } from "../checks/checks.browser.ts";
 import type { Part } from "../games/games.browser.ts";
 import type { Word } from "../looks/looks.browser.ts";
 import type { AiView, Seen } from "./finding.ts";
@@ -47,6 +47,8 @@ export type Listing = ListingToCheck &
     /** Whether this person played it since it was sent, which a yes needs. Nobody plays a language. */ played: boolean;
     /** What a machine found in the files of a version. */ findings?: string[];
   };
+/** The languages of one game that wait, read on one page. */
+export type Languages = LanguagesToCheck & { own: Own };
 /** One clip or picture that somebody is about to lock, for the card that asks. `go` locks it, and `back` is the card closed. */
 export interface LockAsk {
   about: string;

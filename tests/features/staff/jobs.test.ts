@@ -165,6 +165,7 @@ it("knows the room of every staff address", () => {
   for (const [address, room] of [
     ["/staff/accounts/[id=id]", "find"],
     ["/staff/games/[slug]", "games"],
+    ["/staff/games/[slug]/languages", "games"],
     ["/staff/store/[listing=id]", "games"],
     ["/staff/reports/page/[handle]", "reports"],
     ["/staff/people/[id=id]", "people"],
