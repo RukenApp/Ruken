@@ -2,7 +2,7 @@
      speaks the language the person's browser asks for (English when Ruken doesn't have it). -->
 <script lang="ts">
   import { page } from "$app/state";
-  import { goto } from "$app/navigation";
+  import { beforeNavigate, goto, onNavigate, type NavigationTarget } from "$app/navigation";
   import { resolve } from "$app/paths";
   import Toast from "../lib/ui/Toast.svelte";
   import type { Snippet } from "svelte";
@@ -24,12 +24,19 @@
   // svelte-ignore state_referenced_locally
   let spoken = $state(language);
   const words = $derived(pickWords(spoken));
+  const wordsAt = async (language: string, path: string) => {
+    if (language !== "en") await (await import("../lib/words/loading.ts")).loadWords(language, path);
+  };
+  // A page waits for its words. When they don't come, what only that page says is in English until it is loaded again. Kit skips the
+  // first of these for a second press and a redirect, so it is only a head start, and the second asks for the page that really opens.
+  const wordsOf = (to: NavigationTarget | null) =>
+    to?.route.id ? wordsAt(spoken, to.url.pathname).catch(() => {}) : undefined;
+  beforeNavigate(({ to }) => void wordsOf(to));
+  onNavigate(({ to }) => wordsOf(to));
   $effect(() => {
     const next = language;
     if (next === spoken) return;
-    void (
-      next === "en" ? Promise.resolve() : import("../lib/words/loading.ts").then(({ loadWords }) => loadWords(next))
-    ).then(
+    void wordsAt(next, page.url.pathname).then(
       () => {
         if (next !== language) return;
         document.documentElement.lang = next;

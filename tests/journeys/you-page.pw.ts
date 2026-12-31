@@ -33,7 +33,7 @@ test("the You page shows Keep playing with hours and the library's Played, Wishl
     expect(missing?.status()).toBe(404);
     await expect(page.getByText(words.notFound.title)).toBeVisible();
     await openApp(page, "/feed");
-    await page.getByRole("button", { name: "You", exact: true }).click();
+    await page.getByRole("link", { name: "You", exact: true }).click();
     await waitForState(page.locator('[data-you="home"]'), "ready");
     await expect(page.locator('[data-you="home"]').getByRole("link", { name: /Orbit Hop/ })).toContainText(
       "Played 2 hours",

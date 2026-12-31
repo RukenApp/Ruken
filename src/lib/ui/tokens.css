@@ -804,3 +804,28 @@ button.button.plain[data-edge][data-dragging="yes"] {
     --play-action-text: 1.1rem;
   }
 }
+
+/* Windows high contrast takes every fill away, so what a fill said is said with an edge, and what is picked with the system's own pair. */
+@media (forced-colors: active) {
+  button,
+  dialog,
+  .button,
+  .rk-field,
+  .rk-glass,
+  [role="switch"] {
+    border: var(--thin-line) solid ButtonBorder !important;
+  }
+  button:disabled {
+    border-color: GrayText !important;
+    color: GrayText !important;
+  }
+  [aria-selected="true"],
+  [aria-checked="true"],
+  [aria-pressed="true"],
+  [aria-current="page"],
+  .button.main:not(:disabled) {
+    forced-color-adjust: none;
+    background: Highlight !important;
+    color: HighlightText !important;
+  }
+}

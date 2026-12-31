@@ -115,7 +115,7 @@
 </Story>
 
 <Story asChild name="MessagePage, load failed">
-  <Stage><ErrorPage status={500} onhome={() => {}} /></Stage>
+  <Stage><ErrorPage status={500} onhome={() => {}} onretry={() => {}} /></Stage>
 </Story>
 
 <Story asChild name="Page missing, signed out">
@@ -128,7 +128,7 @@
 <Story asChild name="Page didn't load, signed out">
   <main>
     <PublicFrame path="/no-such-place" next="/feed" signedIn={false}>
-      <ErrorPage status={500} onhome={() => {}} />
+      <ErrorPage status={500} onhome={() => {}} onretry={() => {}} />
     </PublicFrame>
   </main>
 </Story>

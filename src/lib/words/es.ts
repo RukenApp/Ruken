@@ -729,6 +729,7 @@ export const words = {
   pageBroke: {
     title: "Esta página no cargó",
     line: "Algo falló de nuestro lado. Inténtalo de nuevo en un momento.",
+    script: "Ruken necesita JavaScript. Actívalo en tu navegador para ver y jugar.",
   },
   pad: {
     help: "Ayuda del control",

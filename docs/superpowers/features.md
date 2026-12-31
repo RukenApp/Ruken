@@ -162,6 +162,11 @@ What is hidden there, and how it comes back: [A smaller Ruken](smaller-ruken.md)
 - `tests/journeys/feed.pw.ts` › `the gamepad chooses Play first, closes the card and moves to Studio`
 - `tests/journeys/feed.pw.ts` › `tabs wait for Enter and search replacements leave Back inside Ruken`
 - `tests/journeys/feed.pw.ts` › `feed, account cards and search controls have no missing destination`
+- Like a clip with two taps, and open its game with one: `tests/journeys/feed-touch.pw.ts` › `two taps on a clip like it and stay in the feed, and one tap opens its game`
+- Pull the first clip down for a new feed: `tests/journeys/feed-touch.pw.ts` › `pulling the first clip down asks for the feed again, and a short pull doesn't`
+- Say whose fault it is when clips don't load: `tests/journeys/feed-touch.pw.ts` › `clips that Ruken itself couldn't send say so, without blaming the connection`
+- Leave a game's page with one Back after loading it again: `tests/journeys/feed-touch.pw.ts` › `a game's page loaded again takes one Back to leave, as it did before`
+- Press another button right after tapping a clip: `tests/journeys/feed-touch.pw.ts` › `a button pressed right after one tap on a clip wins over the game`
 - `tests/journeys/site/feed-budget.pw.ts` › `the phone feed stays under 125 KiB and starts within 2.5 seconds on 4G`
 - `tests/journeys/site/feed-budget.pw.ts` › `on a phone, a vertical finger swipe advances one clip and a sideways swipe opens Followed`
 - A swipe that starts on a game's name, Play or a side button scrolls too: `tests/journeys/site/feed-budget.pw.ts` › `on a phone, a swipe that starts on the caption, Play or a rail button moves the clips and presses nothing`
@@ -1295,6 +1300,7 @@ The gates are shut in production. The journeys use preview games, channels and m
 - The notes makers get come from the list staff choose from, and nothing untrue today is said: `tests/features/pages/makerpages.test.ts`.
 - The pay examples add up, and none rests on a payment fee: `tests/features/pages/money.test.ts`.
 - How we choose and For makers also stand ready for the day the AI looks first: `tests/stories/maker-pages.pw.ts`.
+- Open the guide for the tool a game is made with: `tests/journeys/maker-pages.pw.ts` › `each tool a game can be made with leads to how to send one in`
 - About, News and the Press kit: `src/features/pages/company/`, with their words in `src/lib/words/company/`. A post needs an id in `src/params/story.ts`, its day and links in `posts.ts`, and its words.
 - `tests/journeys/company.pw.ts` › `a stranger reads what Ruken is on About's own page, and goes to see the games`
 - `tests/journeys/company.pw.ts` › `a reader opens a post from News, and goes back to the list`
@@ -1316,6 +1322,9 @@ The gates are shut in production. The journeys use preview games, channels and m
 - `tests/journeys/public-pages.pw.ts` › `the menu goes from one public page to the next, and closes on the way`
 - `tests/journeys/public-pages.pw.ts` › `every page to read opens with the database down`
 - `tests/journeys/public-pages.pw.ts` › `a page to read has its words and its links`, with no script running
+- Say that the app needs JavaScript: `tests/journeys/public-pages.pw.ts` › `the app says that it needs JavaScript`
+- Go from place to place quickly in another language: `tests/journeys/words-on-the-way.pw.ts` › `a second place pressed before the first opens is in the person's language too`
+- See Help's name in your language in the tab: `tests/journeys/words-on-the-way.pw.ts` › `Help opened from another page is named in the person's language`
 - Who looks at a game first, in step 4 of the maker guide: `tests/features/pages/moved.test.ts`
 - Home, ruken.io's front page: `src/features/pages/home/`, on `src/routes/(public)/+page.svelte`. The page before it, `src/features/pages/landing/`, is in the catalogue only and goes in Unit 8.
 - `tests/journeys/home.pw.ts` › `a stranger reads what Ruken is, sees the game picked for today and presses Play`

@@ -117,7 +117,7 @@
     }
   }
   /* Other languages have longer words. Equal parts too, until one needs more of the row than its share, or a second row. Over a clip
-     the row stays one row, so a name of two words may take two lines. */
+     the row stays one row in every language, so on a narrow screen or with large letters a name of two words may take two lines. */
   :global(.rk-tabs:not(.rk-glass):not(:lang(en))) {
     display: flex;
     flex-wrap: wrap;
@@ -126,15 +126,14 @@
     flex: 1 1 0;
     min-width: min-content;
   }
-  :global(.rk-tabs.rk-glass:not(:lang(en))) {
+  :global(.rk-tabs.rk-glass) {
     grid-template-columns: repeat(var(--count), minmax(min-content, 1fr));
   }
-  :global(.rk-tabs.rk-glass .rk-tab:not(:lang(en))) {
-    min-width: 0;
+  :global(.rk-tabs.rk-glass .rk-tab) {
     padding-inline: var(--thin-line);
     white-space: normal;
   }
-  :global(.rk-tabs.rk-glass .rk-tab:not(:lang(en))) span {
+  :global(.rk-tabs.rk-glass .rk-tab) span {
     white-space: normal;
   }
 </style>

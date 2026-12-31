@@ -1,8 +1,9 @@
 <!-- Instagram Reels maker and caption, with Game Pass Play. -->
 <script lang="ts">
+  import { resolve } from "$app/paths";
   import { getWords } from "../../lib/ui/words.ts";
+  import { plainPress } from "../../lib/ui/plain-press.ts";
   import Icon from "../../lib/ui/Icon.svelte";
-  import Button from "../../lib/ui/Button.svelte";
   import Face from "../../lib/ui/Face.svelte";
   import FollowButton from "../../lib/ui/FollowButton.svelte";
   import PlayButton from "../../lib/ui/PlayButton.svelte";
@@ -18,7 +19,7 @@
     failed?: boolean;
     item: Pick<
       FeedClip,
-      "name" | "oneLine" | "maker" | "playtestBadge" | "soon" | "earlyPlay" | "wishlisted" | "playing"
+      "slug" | "name" | "oneLine" | "maker" | "playtestBadge" | "soon" | "earlyPlay" | "wishlisted" | "playing"
     > & { friends?: FeedClip["friends"]; pending?: Pending };
     press: (kind: string) => void;
   } = $props();
@@ -50,7 +51,7 @@
   {/if}
   <div class="title">
     <h1>
-      <Button variant="plain" onclick={() => press("game")}>
+      <a href={resolve("/g/[slug]", { slug: item.slug })} onclick={plainPress(() => press("game"))}>
         <span>{item.name}</span>{#if item.playtestBadge}<span
             class="badge"
             role="img"
@@ -59,7 +60,7 @@
           >
             <Icon name="pad" />
           </span>{/if}
-      </Button>
+      </a>
     </h1>
     {#if item.playing}<span
         role="img"
@@ -114,17 +115,19 @@
     -webkit-box-orient: vertical;
     white-space: normal;
   }
-  h1 :global(.button.plain) {
+  a {
     display: inline-flex;
     align-items: center;
-    padding: 0;
+    gap: var(--space-3);
     min-width: var(--target-small);
     min-height: var(--target-small);
     max-width: 100%;
     text-align: left;
     color: inherit;
-    text-shadow: inherit;
-    font: inherit;
+    text-decoration: none;
+  }
+  a:active {
+    transform: scale(var(--press-scale));
   }
   h1:has(:focus-visible) {
     overflow: visible;
@@ -134,11 +137,16 @@
     flex: none;
     color: var(--pay-light);
   }
+  /* Two lines before a name is cut: a narrow phone or large letters leave a long one no room on one. */
+  strong,
   h1 span:first-child {
-    display: block;
-    white-space: nowrap;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
+    white-space: normal;
     overflow: hidden;
-    text-overflow: ellipsis;
+    overflow-wrap: anywhere;
   }
   h1 {
     font: var(--weight-text) var(--feed-title)/1.05 var(--font-display);

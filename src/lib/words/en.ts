@@ -712,6 +712,7 @@ export const words = {
   pageBroke: {
     title: "This page didn't load",
     line: "Something broke on our side. Try again in a moment.",
+    script: "Ruken needs JavaScript. Turn it on in your browser to watch and play.",
   },
   pad: {
     help: "Gamepad help",

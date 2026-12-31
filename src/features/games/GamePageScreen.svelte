@@ -194,21 +194,25 @@
         <NoConnectionCard now={frame?.now === "on" ? "off" : frame?.now} onretry={() => frame?.retry()} />
       </div>
     {:else if game.state === "missing"}
-      <MessagePage
-        icon="search"
-        title={w.missing}
-        line={w.missingLine}
-        action={w.find}
-        onaction={() => visit?.("/search")}
-      />
+      <main class="whole">
+        <MessagePage
+          icon="search"
+          title={w.missing}
+          line={w.missingLine}
+          action={w.find}
+          onaction={() => visit?.("/search")}
+        />
+      </main>
     {:else if game.state === "gone"}
-      <MessagePage
-        icon="flag"
-        title={w.gone(game.name, game.removed)}
-        line={w.taken(game.maker, game.removed)}
-        action={words.feed.back}
-        onaction={() => visit?.("/feed")}
-      />
+      <main class="whole">
+        <MessagePage
+          icon="flag"
+          title={w.gone(game.name, game.removed)}
+          line={w.taken(game.maker, game.removed)}
+          action={words.feed.back}
+          onaction={() => visit?.("/feed")}
+        />
+      </main>
     {:else if game.state === "ready"}
       {#if inner}
         <main class="inner">
@@ -407,6 +411,9 @@
   }
   [data-themed="true"] main :global(.earned > strong) {
     color: var(--pg-text);
+  }
+  .whole {
+    display: contents;
   }
   .center,
   .screen :global(.page) {

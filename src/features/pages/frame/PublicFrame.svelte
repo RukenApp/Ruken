@@ -81,7 +81,13 @@
 </script>
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- The menu's own list holds full addresses, and links.test.ts checks each. -->
-<div class="frame rk-solid" data-public-frame data-state={open ? "open" : "closed"} {@attach clearFocus}>
+<div
+  class="frame rk-solid"
+  data-public-frame
+  data-state={open ? "open" : "closed"}
+  data-sveltekit-preload-data="tap"
+  {@attach clearFocus}
+>
   <a class="skip" href="#the-page" inert={open}>{w.skip}</a>
   <SiteTopRow home={front} beta={beta?.label} {signIn} menubar={!open} onlanguage={language}>
     {#snippet buttons()}<IconButton

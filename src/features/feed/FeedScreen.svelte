@@ -3,6 +3,7 @@
   // Counted across screens, because one tab's page can take the place of another while a newer press is on its way.
   let moves = 0;
   let landing = 0;
+  const DOUBLE_TAP_MS = 250;
 </script>
 
 <script lang="ts">
@@ -204,6 +205,8 @@
     const again = setTimeout(() => frame.retry(), 1000);
     return () => clearTimeout(again);
   });
+  /** Signing in, as a page of its own. Opened over the feed, the clip there keeps playing. */
+  const behindSheet = $derived(/^\/(sign-in|sign-up|forgot-password)$/.test(page.url.pathname));
   const link = $derived(page.url.origin + "/g/" + item?.slug);
   const feedState = $derived(
     offline
@@ -222,7 +225,7 @@
   function rememberOpener(event: MouseEvent) {
     // Safari leaves mouse-pressed buttons unfocused. Remember their actual target.
     if (!covered && event.target instanceof Element && !event.target.closest("dialog")) {
-      lastButton = event.target.closest("button");
+      lastButton = event.target.closest<HTMLElement>("button, a[href]");
       if (
         event.detail &&
         document.activeElement instanceof HTMLElement &&
@@ -245,6 +248,7 @@
   // answer, and each goes ahead only if nothing else has moved since.
   let picked = $derived(tab);
   function stay() {
+    untap();
     picked = tab;
     return ++moves;
   }
@@ -252,15 +256,22 @@
   const search = () => go(resolve("/search"));
   async function go(path: string, options?: Parameters<typeof goto>[1]) {
     const mine = stay();
+    notice = undefined;
     try {
       // Kit keeps an answer nobody went to, and a request that is stuck, for the next time the page is asked for.
       // Invalidating throws that away. This matches no load, so none runs again, and `true` keeps the page's state.
       if (asked.includes(path)) await invalidate(() => false, true);
       if (mine !== moves) return;
       asked.push(path);
-      await preloadData(path);
+      await Promise.race([
+        preloadData(path),
+        new Promise((_, late) => setTimeout(() => late(new Error("Too long")), WAIT_BUDGET_MS)),
+      ]);
     } catch {
-      if (mine === moves) stay();
+      if (mine !== moves) return;
+      stay();
+      notice = { kind: "failed", message: words.list.didntLoad, onretry: () => void go(path, options) };
+      return;
     }
     if (mine !== moves) return;
     if (item) sound.leave();
@@ -268,6 +279,34 @@
     // eslint-disable-next-line svelte/no-navigation-without-resolve -- every caller resolves its path
     await goto(path, options);
     if (landing === mine) landing = 0;
+  }
+  let tapped = 0;
+  let tappedPath = "";
+  /** Not every Safari says on the click what made it, so the press before it does. */
+  let finger = false;
+  /** Something else came before the game opened. Its page is asked for again next time, because a like or a follow may have changed it. */
+  function untap() {
+    if (!tapped) return;
+    clearTimeout(tapped);
+    tapped = 0;
+    asked.push(tappedPath);
+  }
+  /** A tap opens the game, and a second one right after likes it instead. The game's page is on its way while a finger may still tap again. */
+  function pressClip() {
+    if (!item || !finger) return openGame();
+    if (tapped) {
+      untap();
+      if (!item.marks.liked) press("like");
+      return;
+    }
+    const { slug } = item;
+    tappedPath = resolve("/g/[slug]", { slug });
+    if (!asked.includes(tappedPath)) void preloadData(tappedPath).catch(() => {});
+    tapped = window.setTimeout(() => {
+      if (item?.slug !== slug) return untap();
+      tapped = 0;
+      openGame();
+    }, DOUBLE_TAP_MS);
   }
   function openGame() {
     if (item) void go(resolve("/g/[slug]", { slug: item.slug }), { state: { fromClip: true } });
@@ -316,6 +355,7 @@
     task.tap();
   }
   function press(kind: string, replay = false) {
+    untap();
     if (item?.post && !extra) return;
     if (!leavesTab(kind, signedIn)) stay();
     const does = pressOf(kind, { signedIn, item, turn: !!turn });
@@ -334,6 +374,8 @@
       return;
     }
     if (item && does === "remove") return remove(item.slug);
+    // A short tick under the finger, on the phones that have one.
+    if (typeof does === "object") navigator.vibrate?.(10);
     if (item && typeof does === "object")
       return actions.tap(item, does.mark, replay, item.post ? extra?.mark : undefined);
     if (item && does === "play" && play(item)) return;
@@ -347,7 +389,7 @@
   }
   /** Where the focus goes back to when a card closes. */
   const pressedButton = () =>
-    document.activeElement instanceof HTMLElement && document.activeElement.closest("button")
+    document.activeElement instanceof HTMLElement && document.activeElement.closest("button, a[href]")
       ? document.activeElement
       : lastButton;
   /** Counts a play, and opens the game for someone signed in. False when they have to sign in first. */
@@ -465,12 +507,12 @@
   /** Goes to the button beside the one in focus, around the ends, or to the clip's main one. */
   function focusBeside(focus: Element | null, by: 1 | -1) {
     const buttons = [
-      ...document.querySelectorAll<HTMLElement>("main button,main a[href],header button,nav button"),
+      ...document.querySelectorAll<HTMLElement>("main button,main a[href],header button,nav button,nav a.item"),
     ].filter(b => b.offsetWidth && !b.closest("[inert], [role=tablist]"));
     const from = buttons.indexOf(focus as HTMLElement);
     const target =
       from < 0
-        ? document.querySelector<HTMLElement>("main [data-pad-first]")
+        ? (buttons.find(b => b.matches("main [data-pad-first]")) ?? buttons.at(by < 0 ? -1 : 0))
         : buttons[(from + by + buttons.length) % buttons.length];
     target?.focus({ preventScroll: true });
   }
@@ -485,9 +527,12 @@
     pager?.move(by);
   }
   let request: AbortController | undefined;
+  /** The server answered, and not with the feed, so nothing is wrong with the person's connection. */
+  let broke = $state(false);
   async function load(task: (signal: AbortSignal) => Promise<FeedPage | null | undefined>) {
     request?.abort();
     const mine = (request = new AbortController());
+    broke = false;
     // Reserve the rest of the shared budget for rendering the retry state.
     const timer = setTimeout(() => mine.abort(), WAIT_BUDGET_MS * 0.9);
     try {
@@ -496,6 +541,7 @@
         new Promise<null>(resolve => (mine.signal.onabort = () => resolve(null))),
       ]);
       if (request !== mine) return;
+      broke = result === undefined;
       if (!result) throw new Error();
       list = append(list, { ...result, clips: result.clips.filter(clip => !hidden.includes(clip.slug)) });
       if (result.postsSeed) fresh = result;
@@ -516,7 +562,7 @@
     machine.send(machine.state === "moreFailed" ? "retry" : "more");
     void load(async signal => {
       const response = await fetch("/api/feed?after=" + encodeURIComponent(list.next ?? ""), { signal });
-      return response.ok ? response.json() : null;
+      return response.ok ? response.json() : response.status < 500 ? null : undefined;
     });
   }
   async function refresh() {
@@ -588,6 +634,7 @@
     failed = bad;
   }
   onDestroy(() => {
+    clearTimeout(tapped);
     // Leaving drops what is on its way, but not a press newer than the tab that is taking this one's place.
     if (!landing || landing === moves) moves++;
     actions.leave();
@@ -612,6 +659,7 @@
   onkeydowncapture={event => {
     if (event.key === "Enter" || event.key === " ") pressLit(event);
   }}
+  onpointerdowncapture={event => (finger = event.pointerType === "touch")}
   onpopstate={stay}
   onkeydown={key}
   onwheel={swipe}
@@ -662,7 +710,9 @@
           {#key tab}
             <FeedPager
               covered={covered || watching}
-              onclip={openGame}
+              still={behindSheet}
+              onclip={pressClip}
+              onpull={tab === "fresh" && !offline ? again : undefined}
               bind:this={pager}
               {items}
               bind:index={() => (finite ? tabIndex : index), changeIndex}
@@ -675,7 +725,10 @@
               {:else if finite}<FeedEnd {tab} tabWords={data.tabWords} {empty} back={() => choose("fresh")} />
               {:else if $machine === "end"}<FeedEnd {again} />
               {:else if $machine === "failed" || $machine === "moreFailed"}
-                <FailedState onretry={$machine === "failed" ? again : more} />
+                <FailedState
+                  line={broke ? words.pageBroke.line : undefined}
+                  onretry={$machine === "failed" ? again : more}
+                />
               {:else}<Spinner />{/if}
               {#snippet controls()}
                 {#if items.length}<FeedOverlay

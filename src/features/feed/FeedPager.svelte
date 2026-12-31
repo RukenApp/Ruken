@@ -12,7 +12,9 @@
     items,
     index = $bindable(),
     covered,
+    still = false,
     onclip,
+    onpull,
     playing,
     held = $bindable(),
     failed = $bindable(),
@@ -22,7 +24,11 @@
     items: ListedItem<Item>[];
     index: number;
     covered: boolean;
+    /** The page is a sheet over the feed, so its pictures are enough and no clip is fetched. */
+    still?: boolean;
     onclip: () => void;
+    /** Asks for the feed again: a finger pulled the first clip down. */
+    onpull?: () => void;
     playing: (id: string) => void;
     /** The frame the current clip was left on. */
     held?: Held;
@@ -60,9 +66,12 @@
     tries = 3;
     settle();
   }
-  function takeOver() {
+  function takeOver(event: Event) {
     target = undefined;
+    if (onpull && index === 0 && "touches" in event) from = (event as TouchEvent).touches[0];
   }
+  /** Where a finger came down on the first clip. The browser keeps its own pull for the page, and here the pager is what scrolls. */
+  let from = $state.raw<Touch>();
   // Keep the snapped end panel at the first new clip. Leave an in-progress swipe alone.
   let previous = untrack(() => items.length);
   $effect(() => {
@@ -156,6 +165,11 @@
   onscroll={scroll}
   onfocusin={resume}
 >
+  {#if from && onpull}
+    {#await import("./PullDown.svelte") then pull}
+      <pull.default pager={() => pager} {from} {onpull} onend={() => (from = undefined)} />
+    {/await}
+  {/if}
   {#each items as item, i (item.entryKey)}
     <section
       data-id={item.id}
@@ -168,7 +182,7 @@
         <FeedClip
           {onclip}
           {item}
-          active={!covered && i === index}
+          active={!covered && !still && i === index}
           ahead={i === index + 1 && played === items[index]?.entryKey}
           next={() => move(1)}
           failure={bad => (failed = bad)}

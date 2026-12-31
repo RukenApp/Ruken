@@ -231,3 +231,22 @@ test("each maker page still fits a phone with words at twice their size", async 
     expect(await layoutProblems(page), path).toEqual([]);
   }
 });
+
+test("each tool a game can be made with leads to how to send one in", async ({ page }) => {
+  const guides = {
+    "Three.js": "web-game",
+    PixiJS: "web-game",
+    Godot: "godot",
+    Unity: "unity",
+    Unreal: "unreal",
+    GameMaker: "gamemaker",
+    Bevy: "bevy",
+  } as const;
+  expect(Object.keys(guides).sort()).toEqual([...w.makers.engines].sort());
+  for (const [tool, guide] of Object.entries(guides) as [string, keyof typeof help.answers][]) {
+    await openApp(page, MAKERS);
+    await link(page, tool).click();
+    await expect(heading(page, help.answers[guide].title)).toBeVisible();
+    await expect(page).toHaveURL("/help/" + guide);
+  }
+});

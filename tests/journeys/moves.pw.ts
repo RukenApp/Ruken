@@ -34,7 +34,7 @@ test("a page moves in from the side it lies on, and one that asks for less motio
     const wrong = await watchMoves(page);
     await openApp(page, "/me");
     test.skip(!(await canMove(page)), "this browser changes pages without a move");
-    await page.locator("nav.menu").getByRole("button", { name: words.menu.feed }).click();
+    await page.locator("nav.menu").getByRole("link", { name: words.menu.feed }).click();
     await expect(page).toHaveURL(/\/feed$/);
     await expect(html(page)).toHaveAttribute("data-going", "on");
     expect(await moved(page)).toBe(1);

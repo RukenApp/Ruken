@@ -116,6 +116,29 @@
       padding-inline: var(--space-3);
     }
   }
+  /* On the narrowest screens, and with large letters, the title has a row of its own under the buttons. */
+  @media (max-width: 26rem) {
+    .top[data-state="signed-out"]:not(.feed):has(.title) {
+      flex-wrap: wrap;
+      justify-content: end;
+    }
+    .top[data-state="signed-out"]:has(.title) > :global(.button) {
+      margin-left: auto;
+    }
+    .top[data-state="signed-out"]:has(.title) > .where {
+      order: 1;
+      flex-basis: 100%;
+    }
+    .top > :global(.button) {
+      white-space: nowrap;
+    }
+  }
+  /* A page zoomed in until it is this low has no room for a row that stays. */
+  @media (max-height: 18rem) {
+    .top:not(.feed) {
+      position: static;
+    }
+  }
   .feed {
     position: absolute;
     inset: calc(var(--feed-top) + var(--window-top)) var(--feed-edge) auto;
@@ -174,6 +197,18 @@
   @media (max-height: 31.25rem) and (orientation: landscape) and (width < 48rem) {
     .feed {
       grid-template-columns: var(--feed-menu) minmax(0, var(--feed-tabs)) 1fr;
+    }
+  }
+  /* Zoomed in until it is this narrow, the tabs take a row under the menu. */
+  @media (max-height: 31.25rem) and (orientation: landscape) and (max-width: 26rem) {
+    .feed {
+      grid-template-columns: 1fr auto;
+    }
+    .center {
+      grid-area: 2 / 1 / 3 / 3;
+    }
+    .end {
+      grid-area: 1 / 2 / 2 / 3;
     }
   }
   @media (min-width: 68.75rem) and (min-height: 37.5rem) {

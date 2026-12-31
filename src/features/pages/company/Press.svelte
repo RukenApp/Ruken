@@ -1,6 +1,7 @@
 <!-- What someone writing about Ruken needs (public.html #press): a paragraph to copy, facts, logos, colours and screens.
      Reference: Linktree. -->
 <script lang="ts">
+  import { page } from "$app/state";
   import CopyButton from "../../../lib/ui/CopyButton.svelte";
   import Icon from "../../../lib/ui/Icon.svelte";
   import { getWords } from "../../../lib/ui/words.ts";
@@ -23,7 +24,8 @@
   const facts = $derived([
     w.facts.name,
     w.facts.where,
-    { label: w.facts.since, text: dayOf("open", locale) },
+    // While Ruken is invite only it isn't open yet.
+    ...(page.data.beta ? [] : [{ label: w.facts.since, text: dayOf("open", locale) }]),
     w.facts.first,
     { label: w.facts.getsIn, text: aiFirst ? looks.ai : looks.person },
     w.facts.price,

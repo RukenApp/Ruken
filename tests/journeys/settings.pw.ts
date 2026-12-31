@@ -27,7 +27,7 @@ test("Settings updates name, handle, phone with old-number notice, password, lan
   try {
     await db.user.update({ where: { id }, data: { adultOn: new Date(Date.now() + 365 * 86400000) } });
     await openApp(page, "/feed");
-    await page.getByRole("button", { name: words.menu.you, exact: true }).click();
+    await page.getByRole("link", { name: words.menu.you, exact: true }).click();
     await waitForState(page.locator('[data-you="home"]'), "empty");
     await page.getByRole("button", { name: words.feed.settings, exact: true }).click();
     await row(w.name).click();
@@ -103,7 +103,7 @@ test("signed-out You in the shared frame restores focus for keys and clears it f
 }) => {
   // A staff address that isn't there keeps the app's own menu for a visitor.
   await openApp(page, "/staff/missing");
-  const you = page.getByRole("button", { name: words.menu.you, exact: true });
+  const you = page.getByRole("link", { name: words.menu.you, exact: true });
   const ask = page.getByRole("dialog", { name: words.signInAsk.title });
   await you.click();
   await expect(ask).toBeVisible();
@@ -120,7 +120,7 @@ test("signed-out You in the shared frame restores focus for keys and clears it f
 
 test("signed-out You in the feed continues to /me after sign-in", async ({ page }) => {
   await openApp(page, "/feed");
-  await page.getByRole("button", { name: words.menu.you, exact: true }).click();
+  await page.getByRole("link", { name: words.menu.you, exact: true }).click();
   await page.getByRole("button", { name: words.common.signIn, exact: true }).click();
   await waitForState(page.locator("[data-sheet]"), "blank");
   expect(new URL(page.url()).searchParams.get("next")).toBe("/me");

@@ -148,6 +148,7 @@
         {#if found?.memberState === "signed-out"}<p>{signIn}</p>{/if}
       </div>
     {:else if found}
+      <h1 class="aloud">{copy.title}</h1>
       <div class="groups">
         {#if found.games.length}
           <div>
@@ -155,7 +156,7 @@
             <div class="games">
               {#each found.games as game (game.slug)}
                 <GameTile href={"/g/" + game.slug} name={game.name} maker={game.maker ?? undefined}>
-                  {#snippet picture()}<img src={game.still} alt="" />{/snippet}
+                  {#snippet picture()}<img src={game.still} alt="" loading="lazy" />{/snippet}
                 </GameTile>
               {/each}
             </div>
@@ -206,6 +207,14 @@
 </section>
 
 <style>
+  .aloud {
+    position: absolute;
+    width: var(--thin-line);
+    height: var(--thin-line);
+    margin: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
   section {
     display: flex;
     flex-direction: column;

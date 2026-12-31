@@ -702,6 +702,7 @@ export const words = {
   pageBroke: {
     title: "ページを読み込めませんでした",
     line: "Ruken側で問題が起きました。少し待ってから、もう一度お試しください。",
+    script: "RukenにはJavaScriptが必要です。ブラウザでオンにすると、見たり遊んだりできます。",
   },
   pad: {
     help: "ゲームパッドのヘルプ",

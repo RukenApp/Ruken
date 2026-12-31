@@ -856,11 +856,7 @@
   :global(dialog.card:has([data-sheet]) .top) {
     flex: none;
   }
-  .buttons :global(.main:disabled) {
-    background: var(--pay);
-    opacity: 0.8;
-  }
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 26rem) {
     /* The globe alone shares the top row with the title, so the main button stays in view. */
     :global(dialog.card:has(:is([data-sheet="signin"], [data-sheet="signup"])) .top) {
       flex-wrap: nowrap;
@@ -888,14 +884,19 @@
       font-size: var(--text-xs);
     }
     .fields :global(.three) {
-      grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1.2fr);
-    }
-    /* "Day" is a longer word elsewhere. */
-    .fields :global(.three:not(:lang(en))) {
-      grid-template-columns: minmax(0, 1.5fr) minmax(max-content, 1fr) minmax(0, 1.2fr);
+      grid-template-columns: minmax(max-content, 1.6fr) minmax(max-content, 1fr) minmax(max-content, 1.2fr);
     }
     .fields :global(.three > :first-child) {
       grid-column: auto;
+    }
+    /* With large letters the month has its own row again. */
+    @media (max-width: 19rem) {
+      .fields :global(.three) {
+        grid-template-columns: minmax(max-content, 1fr) minmax(max-content, 1fr);
+      }
+      .fields :global(.three > :first-child) {
+        grid-column: 1 / -1;
+      }
     }
     .fields :global(.rk-pick) {
       padding-inline: var(--space-2);
@@ -945,7 +946,7 @@
       line-height: var(--line-tight);
     }
   }
-  @media (max-height: 31.25rem) and (orientation: landscape) {
+  @media (max-height: 31.25rem) and (orientation: landscape) and (min-width: 26.0625rem) {
     /* The switch sits in the top row, left of the round buttons, and each box shows its label so that pairs line up. */
     .way {
       position: absolute;
@@ -1031,7 +1032,7 @@
       grid-template-columns: 1fr;
     }
   }
-  @media (max-height: 22rem) and (orientation: landscape) {
+  @media (max-height: 22rem) and (orientation: landscape) and (min-width: 26.0625rem) {
     :global(dialog.card:has(:is([data-sheet="signup"], [data-sheet="parent"]))) {
       padding-block: var(--space-1);
     }

@@ -27,6 +27,7 @@
   <Stage clip>
     <ClipInfo
       item={{
+        slug: "orbit",
         name: "Orbit",
         playtestBadge: true,
         oneLine: "Hop from moon to moon.",

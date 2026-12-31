@@ -41,6 +41,8 @@
   } = $props();
   const note = $derived(why ?? (pick ? w.why[pick.slug] : undefined));
 
+  const box = $derived(signedIn ? undefined : page.data.beta?.box);
+
   const drawings = import.meta.glob<string>("./art/*-wide.svg", { eager: true, query: "?url", import: "default" });
 </script>
 
@@ -108,6 +110,17 @@
         <p>{line}</p>
       </div>{/each}
   </section>
+
+  <!-- Someone who read this far on a phone would have to go back up, or into the menu, for the way in. -->
+  {#if box}
+    <section class="getapps">
+      <div>
+        <h2>{box.title}</h2>
+        <p>{box.line}</p>
+      </div>
+      <LinkButton look="main" href={box.href}>{box.button}</LinkButton>
+    </section>
+  {/if}
 </div>
 
 <style>
@@ -161,7 +174,6 @@
   }
   .big {
     text-wrap: balance;
-    color: var(--pay-light);
     font: var(--weight-text) 1.625rem / 1.18 var(--font-display);
   }
   .go {

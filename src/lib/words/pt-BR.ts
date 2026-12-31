@@ -728,6 +728,7 @@ export const words = {
   pageBroke: {
     title: "Esta página não carregou",
     line: "Algo quebrou do nosso lado. Tente de novo daqui a pouco.",
+    script: "O Ruken precisa de JavaScript. Ative no seu navegador para assistir e jogar.",
   },
   pad: {
     help: "Ajuda do controle",

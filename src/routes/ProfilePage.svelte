@@ -8,6 +8,7 @@
   import { pickActionWords } from "../lib/words/actions/index.ts";
   import { pickYouWords } from "../lib/words/you/index.ts";
   import PageColours from "../lib/ui/PageColours.svelte";
+  import { makerFacts } from "../features/pages/json-ld.ts";
   import PageHead from "../features/pages/PageHead.svelte";
   import PageFeedback from "./PageFeedback.svelte";
   import { pageCommands } from "./page-actions.svelte.ts";
@@ -49,6 +50,7 @@
   path="/@{data.profile.handle}"
   image={data.profile.details?.banner ?? data.profile.details?.photo ?? data.profile.games[0]?.poster}
   alt={data.profile.name}
+  facts={makerFacts({ ...data.profile, line: data.profile.details?.oneLine })}
 />
 {#key data.profile.handle + data.initialList}
   <PageColours look={data.profile.look}>

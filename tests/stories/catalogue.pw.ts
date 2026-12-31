@@ -424,7 +424,7 @@ for (const story of stories) {
           }
           if (feedBadge || !story.name.endsWith("picked")) {
             const control = feedBadge
-              ? page.getByRole("button", { name: /Orbit/ })
+              ? page.getByRole("link", { name: /Orbit/ })
               : page.locator("[data-playtest] button");
             expect(await control.evaluate(el => el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(
               story.name.endsWith("can-ask") ? 56 : 48,

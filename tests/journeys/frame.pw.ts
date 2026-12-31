@@ -17,7 +17,7 @@ test("the frame opens Fresh with the top row, tabs and menu", async ({ page }) =
   await expect(page.getByRole("tab", { name: words.feed.tabs.fresh })).toHaveAttribute("aria-selected", "true");
   const menu = page.getByRole("navigation", { name: words.menu.label });
   await expect(menu).toBeVisible();
-  await expect(menu.getByRole("button", { name: words.menu.feed })).toHaveAttribute("aria-current", "page");
+  await expect(menu.getByRole("link", { name: words.menu.feed })).toHaveAttribute("aria-current", "page");
   await expect(page).toHaveTitle(words.wordmark.title);
 });
 
@@ -176,7 +176,7 @@ test("a card whose code doesn't come still answers the press", async ({ page }) 
 test("signed out, You goes to the sign-in page when its card can't come", async ({ page }) => {
   await openApp(page, "/staff/missing");
   await page.route(/\/_app\/immutable\/.+\.js$/, route => route.abort());
-  await page.getByRole("button", { name: words.menu.you, exact: true }).click();
+  await page.getByRole("link", { name: words.menu.you, exact: true }).click();
   await expect(page).toHaveURL(/\/sign-in\?next=(\/|%2F)me$/);
 });
 
