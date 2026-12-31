@@ -276,7 +276,7 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 - Deleting an account also deletes its number from "Tell me when" and its wrong password tries: `tests/features/accounts/purge.pg.ts`.
 - Changing your number deletes the old one from "Tell me when": `tests/features/accounts/accounts.pg.ts`.
 - Wrong password tries are forgotten a day after the last one, by the hourly sweep: `tests/features/accounts/sign-in-guards.pg.ts` › `forgets a number a day after its last wrong guess, and not a moment sooner`
-- The password is asked again before a computer is let in, a key is made or the account is deleted, and a code in an address lets nothing in: `tests/features/accounts/helper-keys.pg.ts`, `tests/api/v1-cli.pg.ts` and `tests/journeys/settings.pw.ts`.
+- The password is asked again before a computer is let in, a key is made or the account is deleted, and a code in an address lets nothing in: `tests/features/studios/helper-keys.pg.ts`, `tests/api/v1-cli.pg.ts`, `tests/journeys/account-deletion.pw.ts` and `tests/journeys/devices-and-cli.pw.ts`. The three pages for someone suspended, under 18 or waiting for an invite don't ask, on purpose: anyone can leave, and the 14 days with "Keep my account" undo it.
 - A sign-in from a new kind of device or a new country sends an email with a way to change the password: `tests/features/accounts/email-sign-in.pg.ts`.
 - The "Tell me when" text goes once and then the number is deleted (nothing sends it yet): `tests/features/accounts/opening-text.pg.ts`.
 - `tests/journeys/settings.pw.ts` › `signed-out You in the shared frame restores focus for keys and clears it for taps`
