@@ -221,6 +221,12 @@ export function gameStore(db: Prisma.TransactionClient, hand?: Hand): GameStore 
       }
       return made;
     },
+    justBegun: (makerUserId, name, since) =>
+      db.game.findFirst({
+        where: { makerUserId, name, state: "draft", createdAt: { gt: since } },
+        orderBy: { createdAt: "desc" },
+        select: { id: true, slug: true },
+      }),
     async save(id, { heldAnswers, contentAnswers, look, ...data }) {
       await db.game.update({
         where: { id },

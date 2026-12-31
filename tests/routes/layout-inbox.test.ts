@@ -50,6 +50,7 @@ test("a page knows whose events a no deletes without their id, and of none while
 
 test("a failed count leaves the feed available and logs only the error name", async () => {
   using log = spyOn(console, "error").mockImplementation(() => {});
+  log.mockClear();
   using count = spyOn(inbox, "inboxNew").mockRejectedValue(new TypeError("private-member query failed"));
   expect(await layout(member)).toMatchObject({ signedIn: true, inboxNew: 0 });
   expect(count).toHaveBeenCalledTimes(1);

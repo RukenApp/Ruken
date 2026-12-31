@@ -15,6 +15,7 @@ import {
   factFields,
   factsFrom,
   hasFiles,
+  AGAIN_MS,
   MADE_WITH,
   filesFrom,
   freeSlug,
@@ -517,6 +518,8 @@ export function createGames(
     await measured(slug, userId, files);
     return own(slug, userId, (store, game) => send(store, game, clock, live, seen));
   }
+  const justBegun = (userId: string, name: string) =>
+    repository.justBegun(userId, text(name).trim(), new Date(clock.epochMs() - AGAIN_MS));
   return {
     gameForMaker: repository.gameForMaker,
     mustLook: (game: MakerGame) => mustLook(repository, game),
@@ -602,8 +605,12 @@ export function createGames(
     freeSlug: (slug: string) => freeSlug(slug, repository.taken),
     hasAgreed: (userId: string) => hasAgreed(repository, userId),
     recordAgreement: (userId: string) => recordAgreement(repository, clock, userId),
+    /** A draft of this name that they just began: asked for again, the first answer got lost. */
+    justBegun,
     async createGame(userId: string, name: string, requested?: string) {
       name = text(name).trim();
+      const begun = await justBegun(userId, name);
+      if (begun && begun.slug === requested) return begun;
       const slug = await address(repository, name, requested);
       const publicId = Array.from(random(), b => "abcdefghijklmnopqrstuvwxyz234567"[b % 32]).join("");
       const made = await repository.create({ name, slug, makerUserId: userId, publicId });

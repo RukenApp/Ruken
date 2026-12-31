@@ -16,6 +16,7 @@ import { systemClock } from "./lib/clock.ts";
 import { machineRoute } from "./features/shell/machine-routes.ts";
 import { CONSENT_COOKIE, readConsent } from "./features/shell/consent.ts";
 import { environmentOf, cacheHandles, sentryOptions } from "./features/shell/errors.ts";
+import { withinLimit } from "./features/shell/body-limit.ts";
 import { httpsAddress, isPublicHost, publicAddress, unlisted } from "./features/shell/host.ts";
 import { copyLanguage, LANGUAGE_COOKIE, languageHere, languageOfRequest } from "./features/shell/languages.ts";
 import { speak, spoken } from "./lib/words/every.ts";
@@ -261,6 +262,9 @@ const serve: Handle = async ({ event, resolve }) => {
   const { root, client, afterAnswer } = rootOf(event.url.origin, environmentOf(event.url.hostname) === "production");
   const location = publicAddress(event.url, event.request.method, event.route.id, root.play.siteOrigin);
   if (location) return moved(location);
+  const request = withinLimit(event.request, event.route.id);
+  if (request instanceof Response) return request;
+  Object.assign(event, { request });
   // Whatever answers this request can say it in the person's language from here on.
   root.language = languageOfRequest(event.request, event.cookies);
   await speak(root.language);

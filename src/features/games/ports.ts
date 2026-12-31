@@ -78,6 +78,8 @@ export interface GameStore extends AgreementStore {
     publicId: string;
     makerUserId: string;
   }): Promise<{ id: string; slug: string }>;
+  /** The draft of this name that this maker began since then. */
+  justBegun(makerUserId: string, name: string, since: Date): Promise<{ id: string; slug: string } | null>;
   save(id: string, changes: Changes): Promise<void>;
   promoteMedia(id: string, at: Date): Promise<string[]>;
   discardHeld(id: string, keepWho?: boolean): Promise<string[]>;

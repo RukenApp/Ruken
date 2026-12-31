@@ -201,6 +201,9 @@ it("runs all nine saves, checks missing answers and v4, and rejects a stale appr
     const userId = "seed-maker-moss";
     await expect(games.createGame(userId, "New")).rejects.toMatchObject({ status: 409, suggestion: "new-2" });
     const { id, slug } = await games.createGame(userId, "Small Fox");
+    expect(await games.createGame(userId, "Small Fox", "small-fox")).toEqual({ id, slug });
+    expect(await games.justBegun(userId, "Small Fox")).toEqual({ id, slug });
+    expect(await games.justBegun(maker, "Small Fox")).toBeNull();
     const save = (question: string, fields = {}) => games.answers(slug, userId, { question, ...fields });
     const send = () => games.sendForReview(slug, userId);
     await expect(games.answers(slug, maker, { question: "about", about: "" })).rejects.toMatchObject({ status: 404 });
