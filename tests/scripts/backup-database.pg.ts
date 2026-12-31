@@ -1,7 +1,7 @@
 // The nightly copy of the database (scripts/backup-database.ts), made from one database and put back into another, as the
 // workflow does every night.
 import { afterAll, beforeAll, expect, it } from "bun:test";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -17,11 +17,23 @@ const tag = crypto.randomUUID().replaceAll("-", ""),
   file = join(folder, "copy.dump");
 const admin = new pg.Client({ connectionString: database }),
   db = new pg.Client({ connectionString: live });
-/** `pg_dump` refuses a database that is newer than itself, so the test needs one that isn't older. */
-const programs = { dump: process.env.PG_DUMP ?? "pg_dump", restore: process.env.PG_RESTORE ?? "pg_restore" };
+/**
+ * `pg_dump` refuses a database that is newer than itself, and an older one can't take back all that a newer `pg_restore` says. So where
+ * this machine's are of another version than the database, they come from the database's own image, as they do every night.
+ */
+async function programsFor(client: pg.Client) {
+  const { rows } = await client.query<{ server_version_num: string }>("SHOW server_version_num"),
+    version = Math.floor(Number(rows[0]!.server_version_num) / 10_000),
+    here = spawnSync("pg_dump", ["--version"], { encoding: "utf8" }).stdout ?? "",
+    passed = ["HOST", "PORT", "USER", "PASSWORD", "DATABASE", "SSLMODE"].map(name => "-e PG" + name).join(" "),
+    first = here.includes(` ${version}.`) ? "" : `docker run --rm -i --network host ${passed} postgres:${version} `;
+  return { dump: first + "pg_dump", restore: first + "pg_restore" };
+}
+let programs: Awaited<ReturnType<typeof programsFor>>;
 
 beforeAll(async () => {
   await admin.connect();
+  programs = await programsFor(admin);
   for (const name of names) await admin.query(`CREATE DATABASE "${name}"`);
   await db.connect();
   for (const migration of readdirSync("prisma/migrations")
@@ -45,7 +57,10 @@ it("takes a copy that comes back the same, and never writes to the database it c
   expect(tables).toBeGreaterThan(50);
   expect(bytes).toBeGreaterThan(10_000);
   expect(differences(before, await contents(db))).toEqual([]);
-  expect(execFileSync(programs.restore, ["--list", file], { encoding: "utf8" })).toContain("TABLE DATA public User");
+  const [name, ...first] = programs.restore.split(" ");
+  expect(execFileSync(name!, [...first, "--list"], { input: readFileSync(file), encoding: "utf8" })).toContain(
+    "TABLE DATA public User",
+  );
 }, 120_000);
 
 it("notices one changed letter, and a table that is missing", async () => {
