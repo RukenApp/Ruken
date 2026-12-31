@@ -301,9 +301,14 @@ describe("commit-authors.yml", () => {
 
 describe("preview.yml: the app with the catalogue", () => {
   test("metadata edits do not rebuild previews", () => {
-    expect(preview.on.pull_request?.types).toEqual(prTypes);
+    expect(preview.on.pull_request?.types).toEqual([...prTypes, "labeled"]);
   });
   const job = jobOf(preview, "preview");
+  test("a preview is made only for a pull request with its label, and another label starts none", () => {
+    expect(job.if).toContain("contains(github.event.pull_request.labels.*.name, 'preview')");
+    expect(job.if).toContain("(github.event.action != 'labeled' || github.event.label.name == 'preview')");
+    expect(load("preview-publish.yml").jobs.publish!.if).toContain("conclusion != 'skipped'");
+  });
   test("the half that runs a pull request's code builds, migrates and seeds, and never holds a Cloudflare key", () => {
     const text = readFileSync(join(WORKFLOWS, "preview.yml"), "utf8");
     expect([...text.matchAll(/secrets\.(\w+)/g)].map(m => m[1])).toEqual(["PREVIEW_DIRECT_DATABASE_URL"]);
