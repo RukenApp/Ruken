@@ -1,4 +1,5 @@
-# A playable preview per pull request (kit v15: Default stack and release, Fast CI), in two halves. This half runs the pull
+# A playable preview of a pull request with the label `preview`, and again with each push to it (kit v15: Default stack and
+# release, Fast CI), in two halves. This half runs the pull
 # request's own code: it builds the app and the component catalogue, migrates the Neon `preview` branch, seeds it with test data
 # and hands on what it built. It never holds a Cloudflare key, as whatever runs here could take it (a new package, for one). The
 # other half, preview-publish.yml, holds the key and runs none of the pull request's code.
@@ -7,11 +8,7 @@ name: Preview
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened]
-
-concurrency:
-  group: preview-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+    types: [opened, synchronize, reopened, labeled]
 
 permissions:
   contents: read
@@ -19,7 +16,14 @@ permissions:
 jobs:
   preview:
     name: preview build
-    if: github.event.pull_request.head.repo.full_name == github.repository
+    # Each one wakes the preview database, whose free hours the live one needs too, so it is made only when it is asked for.
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository
+      && contains(github.event.pull_request.labels.*.name, 'preview')
+      && (github.event.action != 'labeled' || github.event.label.name == 'preview')
+    concurrency:
+      group: preview-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
