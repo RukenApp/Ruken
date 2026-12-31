@@ -7,5 +7,5 @@ export interface AgeResult {
 }
 export interface AgeVerifier {
   startSession(input: { userId: string; returnUrl: string }): Promise<{ sessionId: string; url: string }>;
-  parseWebhook(request: Request): Promise<({ ok: true } & AgeResult) | { ok: false }>;
+  parseWebhook(request: Request): Promise<({ ok: true } & AgeResult) | { ok: false; heard?: true }>;
 }

@@ -58,6 +58,7 @@ export {
   hasPlayable,
   mediaToOk,
   mayChange,
+  mayUpload,
   noteIn,
   v1MakerGames,
   type StillOpen,

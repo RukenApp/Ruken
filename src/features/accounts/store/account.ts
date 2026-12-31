@@ -364,13 +364,11 @@ export function repository(db: AccountDatabase, clock: Clock) {
     },
 
     async waitlist(countryCode: string, name: string) {
-      if (isEmail(name)) {
-        const data = { countryCode, email: name };
-        await db.countryWaitlist.upsert({ where: { email_countryCode: data }, update: {}, create: data });
-      } else {
-        const data = { countryCode, phoneNumber: name };
-        await db.countryWaitlist.upsert({ where: { phoneNumber_countryCode: data }, update: {}, create: data });
-      }
+      // One statement, so asking twice at the same moment isn't an error.
+      await db.countryWaitlist.createMany({
+        data: { countryCode, ...(isEmail(name) ? { email: name } : { phoneNumber: name }) },
+        skipDuplicates: true,
+      });
     },
 
     async recordAttempt(userId: string, provider: string, providerSessionId: string) {

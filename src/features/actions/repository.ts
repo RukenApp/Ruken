@@ -54,6 +54,25 @@ class Refused {
   }
 }
 
+/** Postgres ends one of two transactions that wait for each other, and keeps nothing of it. */
+const isDeadlock = (error: unknown) =>
+  error instanceof Error &&
+  "code" in error &&
+  (error.code === "P2034" || (error.code === "P2010" && error.message.includes("40P01")));
+
+/** One transaction, done again when Postgres ended it to free another. So `work` changes nothing but the database. */
+export async function afterDeadlock<T>(
+  db: Pick<ReturnType<typeof prisma>, "$transaction">,
+  work: (tx: Tx) => Promise<T>,
+) {
+  for (let tries = 1; ; tries++)
+    try {
+      return await db.$transaction(work);
+    } catch (error) {
+      if (tries === 3 || !isDeadlock(error)) throw error;
+    }
+}
+
 /** A committed replay costs no quota. A concurrent insert waits for the winning transaction. */
 export async function receipted(
   input: Receipt,
@@ -75,7 +94,7 @@ export async function receipted(
   if (!limit.allowed) return { limited: limit.retryAfterSeconds };
 
   try {
-    return await db.$transaction(async tx => {
+    return await afterDeadlock(db, async tx => {
       const now = new Date(clock.epochMs());
       const inserted = await tx.$executeRaw`
         INSERT INTO "CommandReceipt" ("userId", id, kind, fingerprint, "madeAt")

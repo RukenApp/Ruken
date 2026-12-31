@@ -25,7 +25,8 @@
     current?: Place | "search";
     inboxNew?: number;
     overClip?: boolean;
-    onpick?: (place: Place, button: HTMLElement) => void;
+    /** Answers with a promise when it opens a page, and the pressed place is lit until that has come. */
+    onpick?: (place: Place, button: HTMLElement) => unknown;
     onsearch?: () => void;
   } = $props();
 
@@ -35,6 +36,21 @@
     { place: "inbox", icon: "bell", href: "/inbox" },
     { place: "you", icon: "you", href: "/me" },
   ];
+  let asked = $state.raw<{ place: Place }>();
+  function pick(place: Place, button: HTMLElement) {
+    const answer = onpick?.(place, button);
+    if (!(answer instanceof Promise)) return;
+    const mine = (asked = { place });
+    // One that fails stays unanswered, so OnTheWay.svelte hears of it.
+    void answer.finally(() => {
+      if (asked === mine) asked = undefined;
+    });
+  }
+  // Another page opened first.
+  $effect(() => {
+    void current;
+    asked = undefined;
+  });
   const named = (place: Place) =>
     place === "inbox" && inboxNew > 0 ? words.menu.inboxNew(inboxNew) : words.menu[place];
 </script>
@@ -65,11 +81,11 @@
     {/if}
     <a
       class="item"
-      class:on={place === current}
+      class:on={place === (asked?.place ?? current)}
       {href}
       aria-label={named(place)}
       aria-current={place === current ? "page" : undefined}
-      onclick={plainPress(event => onpick?.(place, event.currentTarget))}
+      onclick={plainPress(event => pick(place, event.currentTarget))}
     >
       <Icon name={icon} />
       {#if place === "inbox" && inboxNew > 0}<span class="dot"><Dot kind="inbox" /></span>{/if}

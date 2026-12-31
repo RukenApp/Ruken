@@ -3,7 +3,7 @@ import type { Viewer } from "../accounts/accounts.browser.ts";
 
 export type Age = "age_3" | "age_7" | "age_12" | "age_16" | "age_18";
 export type Mark = "sex_or_nudity" | "gore" | "drugs" | "none";
-export type Gate = "start" | "waiting" | "passed" | "failed" | "unavailable";
+export type Gate = "start" | "waiting" | "passed" | "failed" | "unavailable" | "many";
 export type Media = {
   kind: "video" | "picture";
   label: string;

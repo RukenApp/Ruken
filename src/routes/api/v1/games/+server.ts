@@ -14,7 +14,9 @@ export const POST = api(async event => {
   try {
     const service = gamesBy(hand);
     const base = slugOf(body.name);
-    const { slug } = await service.createGame(userId, body.name, base ? await service.freeSlug(base) : undefined);
+    const { slug } =
+      (await service.justBegun(userId, body.name)) ??
+      (await service.createGame(userId, body.name, base ? await service.freeSlug(base) : undefined));
     return Response.json(gameView(await readGame(slug, userId)), { status: 201 });
   } catch (error) {
     if (error instanceof GameError) return gameProblem(error, { field: "name" });

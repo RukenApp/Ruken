@@ -16,6 +16,7 @@ import {
   factFields,
   factsFrom,
   hasFiles,
+  AGAIN_MS,
   MADE_WITH,
   filesFrom,
   freeSlug,
@@ -522,6 +523,8 @@ export function createGames(
     await measured(slug, userId, files);
     return own(slug, userId, (store, game) => send(store, game, clock, live, seen));
   }
+  const justBegun = (userId: string, name: string) =>
+    repository.justBegun(userId, text(name).trim(), new Date(clock.epochMs() - AGAIN_MS));
   return {
     gameForMaker: repository.gameForMaker,
     mustLook: (game: MakerGame) => mustLook(repository, game),
@@ -613,8 +616,12 @@ export function createGames(
         forOwner(game);
         if (!game.mineAt) await store.save(game.id, { mineAt: now(clock) });
       }),
+    /** A draft of this name that they just began: asked for again, the first answer got lost. */
+    justBegun,
     async createGame(userId: string, name: string, requested?: string) {
       name = text(name).trim();
+      const begun = await justBegun(userId, name);
+      if (begun && begun.slug === requested) return begun;
       const slug = await address(repository, name, requested);
       if ((await repository.gameCount(userId)) >= MAX_GAMES) throw new GameError(w.tooMany(MAX_GAMES), 409);
       const publicId = Array.from(random(), b => "abcdefghijklmnopqrstuvwxyz234567"[b % 32]).join("");

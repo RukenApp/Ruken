@@ -1,5 +1,6 @@
 import type { CreatorsWords } from "../../../lib/words/creators/index.ts";
 import type { OwnClip, OwnState } from "../../creators/creators.browser.ts";
+import { timedFetch } from "../../../lib/machines/budget.ts";
 
 // What the list and the page of a clip say alike, and the press that takes something back.
 
@@ -52,6 +53,6 @@ export function lineOf(clip: OwnClip, w: CreatorsWords, number: (n: number) => s
 
 /** Deletes a clip or unlinks a channel. `gone`: it wasn't there any more, or they aren't signed in any more. */
 export async function takeBack(path: string): Promise<"done" | "gone" | "failed"> {
-  const response = await fetch(path, { method: "DELETE" }).catch(() => null);
+  const response = await timedFetch(path, { method: "DELETE" }).catch(() => null);
   return response?.ok ? "done" : response?.status === 404 ? "gone" : "failed";
 }

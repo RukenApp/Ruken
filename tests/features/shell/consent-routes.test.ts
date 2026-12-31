@@ -147,6 +147,8 @@ it("only analytics, the video and Animations settings and a delete still owed to
   expect(
     sources
       .sort()
+      // What the server keeps at Cloudflare is on nobody's device.
+      .filter(file => !file.startsWith("lib/server/"))
       .filter(file => /\b(localStorage|sessionStorage|indexedDB|caches)\b/.test(readFileSync("src/" + file, "utf8"))),
   )
     // Video quality and Animations are explicit device preferences, like language, independent of analytics consent.

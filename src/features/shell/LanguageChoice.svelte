@@ -4,6 +4,7 @@
   import LanguageCard from "../../lib/ui/LanguageCard.svelte";
   import { getWords } from "../../lib/ui/words.ts";
   import { installed } from "../../lib/words/loading.ts";
+  import { timedFetch } from "../../lib/machines/budget.ts";
 
   let {
     open = $bindable(false),
@@ -24,7 +25,7 @@
   /** Kept on their account, which also sets this browser's cookie. "nobody" once they aren't signed in any more. */
   async function keep(language: string) {
     try {
-      const response = await fetch("/api/accounts/settings", {
+      const response = await timedFetch("/api/accounts/settings", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ step: "language", language }),

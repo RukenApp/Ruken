@@ -10,6 +10,7 @@
   import { settingsScreen } from "../../features/accounts/accounts.browser.ts";
   import { LazyLastPayLines } from "../../features/money/money.browser.ts";
   import Button from "../../lib/ui/Button.svelte";
+  import { tryAgain } from "../../lib/ui/try-again.ts";
   import Card from "../../lib/ui/Card.svelte";
   import Spinner from "../../lib/ui/Spinner.svelte";
   import { giveLostFocus } from "../../lib/ui/give-focus.ts";
@@ -93,7 +94,7 @@
       onlanguage={() => goto(resolve("/settings/[section]", { section: "language" }))}
     >
       <p role="alert">{words.buy.loadFailedLine}</p>
-      <Button wide onclick={retryScreen}>{words.common.tryAgain}</Button>
+      <Button wide onclick={() => tryAgain(retryScreen)}>{words.common.tryAgain}</Button>
     </Card>
   {/await}
 {/key}

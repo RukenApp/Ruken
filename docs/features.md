@@ -25,6 +25,8 @@ What is hidden there, and how it comes back: [A smaller Ruken](smaller-ruken.md)
 - The gamepad reaches every control: `tests/journeys/frame.pw.ts` › `the stand-in gamepad reaches every control`
 - In Safari 16.4, the oldest Ruken is built for, the gamepad finds the controls, a list opens over its card and the gamepad keyboard types: `tests/stories/older-browsers.pw.ts`
 - Leaving while it loads, then coming back: `tests/journeys/frame.pw.ts` › `a page closed while it loads opens ready next time`
+- A slow page: `tests/journeys/frame.pw.ts` › `a page that takes its time lights its place at once and says that it's coming`
+- A page that got lost: `tests/journeys/frame.pw.ts` › `a page that couldn't be asked for says so, and Try again opens it`
 - Fonts come from Ruken itself: `tests/journeys/frame.pw.ts` › `fonts come from the app's own address`
 - The first load stays small: `tests/journeys/frame.pw.ts` › `the app's own script on first load is under 125 KB compressed`
 - The gamepad's help card opens from the middle button and from Gamepad help, and B or Close shuts it: `tests/journeys/frame.pw.ts` › `the gamepad's middle button and Gamepad help open the help card, and B or Close shuts it`
@@ -33,6 +35,7 @@ What is hidden there, and how it comes back: [A smaller Ruken](smaller-ruken.md)
 - `tests/journeys/frame.pw.ts` › `an open gamepad help card that missed its drawing gets it when the connection returns`
 - Cards few people open come with the press, and the press always gets an answer: `tests/journeys/frame.pw.ts` › `a card whose code is still on its way opens when it arrives, and shutting it gives the focus back`
 - `tests/journeys/frame.pw.ts` › `a card whose code doesn't come still answers the press`
+- `tests/journeys/frame.pw.ts` › `a card whose code went away with an update opens the new page`
 - `tests/journeys/frame.pw.ts` › `signed out, You goes to the sign-in page when its card can't come`
 - In Ruken's apps a page runs behind the phone's clock, or the window's own buttons, with nothing to read or press there: `tests/journeys/behind-the-clock.pw.ts` › `in the apps nothing to read or press is behind the clock, signed out`
 - `tests/journeys/behind-the-clock.pw.ts` › `in the apps nothing to read or press is behind the clock, signed in and in a game`
@@ -77,6 +80,7 @@ What is hidden there, and how it comes back: [A smaller Ruken](smaller-ruken.md)
 - The health check, database down: `tests/journeys/site/health.pw.ts` › `/health says failed with 503 when the database is down`
 - The health check, database silent: `tests/journeys/site/health.pw.ts` › `/health says failed with 503 within the budget when the database never answers`
 - The app opens with the database down: `tests/journeys/site/health.pw.ts` › `the app still opens while the database is down`
+- The health check for every few minutes: `tests/journeys/site/health.pw.ts` › `/health?only=site says ok without the database, so asking it often costs nothing`
 
 ## Trips to the database
 
@@ -202,6 +206,7 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 - Everything a phone number does here, an email does too, with the same codes, limits, pauses and bans: `tests/features/accounts/email-sign-in.pg.ts`
 - `tests/journeys/accounts-email.pw.ts` › `a teen joins with an email, asks a parent by email, forgets the password and signs back in`
 - `tests/journeys/accounts-email.pw.ts` › `someone with a phone number adds an email in Settings, then signs in with it`
+- `tests/journeys/accounts-email.pw.ts` › `a right code whose answer was lost, joining or with a new password, still gets in on the next try`
 - `tests/journeys/accounts-email.pw.ts` › `a closed country takes an email to tell, and China points to email`
 - `tests/journeys/accounts-email.pw.ts` › `an adult in Australia joins with an email, and someone of 17 can't`. New Zealand and Japan work the same: `tests/features/accounts/accounts.pg.ts`
 - `tests/stories/getting-in.pw.ts` › `someone from the United States signs in with their phone number while in Australia`
