@@ -113,7 +113,7 @@
         const before = readConsent(undefined, document.cookie);
         document.cookie = consentCookie(
           // A yes that stands as it was isn't a new answer.
-          consentValue({ errors, analytics }, new Date(), analytics ? before : undefined),
+          consentValue({ errors, analytics }, new Date(), analytics && before.answered ? before : undefined),
           location.protocol === "https:",
         );
         const saved = readConsent(undefined, document.cookie);

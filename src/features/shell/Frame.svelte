@@ -204,6 +204,7 @@
   });
 
   onMount(() => {
+    if (isOwnLink(location.pathname)) hideVisits();
     const stopWatching = watch.subscribe(state => (now = state));
     const lost = () => watch.lost();
     addEventListener("offline", lost);

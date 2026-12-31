@@ -164,7 +164,7 @@ test("the Cookies page saves a choice, reads it back, changes it and takes it ba
 
   // Change: "Shows what people like" on too.
   await flip(page, likes(page));
-  expect(await consentNow(page)).toMatch(/\.11$/);
+  expect(await consentNow(page)).toMatch(/\.11c$/);
   await expect(pageRoot(page)).toHaveAttribute("data-analytics", "on");
   await expect.poll(() => postHogLeftovers(page)).not.toEqual([]);
 
