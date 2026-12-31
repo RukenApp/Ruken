@@ -666,6 +666,9 @@ export const words = {
     thanks: "알려 주셔서 고마워요",
     soon: "곧 살펴볼게요.",
     didntSend: "보내지 못했어요. Wi\u2011Fi나 데이터를 확인하고 다시 시도해 주세요.",
+    takeDown: "사적인 사진 내리기",
+    copiedWork: "복사된 작품 알리기",
+    write: "Ruken에 문의하기",
   },
   languageCard: {
     title: "언어",

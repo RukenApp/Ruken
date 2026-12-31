@@ -119,6 +119,7 @@
       reasons={reasons.filter(([code]) => code !== "other").map(([, label]) => label)}
       hide={{ title: w.stop, line: w.stopLine }}
       gone={w.gone}
+      about={"/g/" + game.slug}
       onsend={submit}
       onclose={() => (report === "thanks" && hidden ? onhide(game.slug) : onclose())}
     >

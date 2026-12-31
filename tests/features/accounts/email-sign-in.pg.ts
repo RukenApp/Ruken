@@ -279,7 +279,7 @@ it("adds an email to a phone account and a phone to an email account, and tells 
   await settled();
   expect([mailer.last(email)?.subject, texter.last(phone)?.body]).toEqual([
     "Your Ruken email changed",
-    expect.stringContaining("email changed"),
+    expect.stringMatching(/email changed\. If this wasn't you, visit \S+\/contact for help/),
   ]);
   expect(await service.signIn(email, password, address)).toBeString();
   for (const name of [next, phone]) expect(await service.signIn(name, password, address)).toBeArray();

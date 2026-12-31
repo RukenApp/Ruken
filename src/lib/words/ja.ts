@@ -665,6 +665,9 @@ export const words = {
     thanks: "お知らせいただき、ありがとうございます",
     soon: "近いうちに確認します。",
     didntSend: "送信できませんでした。Wi\u2011Fiやモバイル通信を確認して、もう一度お試しください。",
+    takeDown: "プライベートな画像を消してもらう",
+    copiedWork: "コピーされた作品を知らせる",
+    write: "Rukenへのお問い合わせ",
   },
   languageCard: {
     title: "言語",

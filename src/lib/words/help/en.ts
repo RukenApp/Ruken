@@ -109,8 +109,10 @@ export const words = {
         "For a page: open it, press More, then Report this page.",
         "Pick what's wrong, then press Send report.",
         "We never tell anyone who made a report.",
+        "No account? You can still write to us, with the button below.",
       ],
       note: "If someone is in danger right now, call your local emergency number first.",
+      action: { href: "/contact", label: "Contact Ruken" },
     },
     "block-someone": {
       title: "How do I block or mute someone?",

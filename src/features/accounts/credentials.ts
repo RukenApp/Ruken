@@ -52,7 +52,9 @@ export function credentials({ db, clock, root, auth, limiter, send, codeFailure,
       root.runInBackground(async () => {
         try {
           const w = await messagesIn(language, root.language);
-          await sendNotice(root, to, said(w[what], baseURL, w.locale));
+          // Someone who lost the account to another person can't ask from inside it, so they write from the contact page.
+          const help = what === "passwordChanged" ? baseURL : baseURL + "/contact";
+          await sendNotice(root, to, said(w[what], help, w.locale));
         } catch {
           console.warn("Account change notice failed");
         }

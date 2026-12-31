@@ -638,6 +638,9 @@ export const words = {
     thanks: "谢谢你告诉我们",
     soon: "我们会尽快查看。",
     didntSend: "没有发送成功。请检查Wi\u2011Fi或移动数据，然后重试。",
+    takeDown: "撤下私密图片",
+    copiedWork: "告诉我们作品被盗用",
+    write: "联系 Ruken",
   },
   languageCard: {
     title: "语言",

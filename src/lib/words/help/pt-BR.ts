@@ -114,8 +114,10 @@ export const words = {
         "Uma página: abra a página, toque em Mais e depois em Denunciar esta página.",
         "Escolha o que está errado e toque em Enviar denúncia.",
         "Nunca contamos a ninguém quem fez uma denúncia.",
+        "Não tem conta? Você também pode escrever para nós pelo botão abaixo.",
       ],
       note: "Se alguém está em perigo agora, ligue primeiro para o número de emergência do seu país.",
+      action: { href: "/contact", label: "Fale com o Ruken" },
     },
     "block-someone": {
       title: "Como bloqueio ou silencio alguém?",

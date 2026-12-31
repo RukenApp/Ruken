@@ -5,12 +5,19 @@ import { DAYS_OFF, fadesAfter } from "../../../src/features/accounts/standing.ts
 import { RESERVED_HANDLES } from "../../../src/features/accounts/handle.ts";
 import { consentRoute } from "../../../src/features/shell/consent-routes.ts";
 import { words } from "../../../src/lib/words/rules/en.ts";
+import { words as contact } from "../../../src/lib/words/contact/en.ts";
 import { pickPublicWords } from "../../../src/lib/words/public/index.ts";
 
 it("ends with what happens after breaking a rule, how to ask again and how to report", () => {
-  const parts = rulesParts(words);
+  const parts = rulesParts(words, contact);
   expect(parts.slice(-3).map(part => part.id)).toEqual(["after", "again", "seen"]);
-  expect(parts.at(-1)?.links).toEqual([{ href: "/help/report-something", label: words.how }]);
+  expect(parts.at(-1)?.links).toEqual([
+    { href: "/help/report-something", label: words.how },
+    { href: "/contact", label: "Contact Ruken" },
+  ]);
+  const linked = (id: string) => parts.find(part => part.id === id)?.links?.map(link => link.href);
+  expect(linked("secret")).toEqual(["/contact/private-picture"]);
+  expect(linked("yours")).toEqual(["/contact/copying"]);
   expect(parts.filter(part => part.inContents !== false).map(part => part.id)).toEqual([
     "kind",
     "after",

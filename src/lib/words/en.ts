@@ -671,6 +671,9 @@ export const words = {
     thanks: "Thanks for telling us",
     soon: "We'll look at it soon.",
     didntSend: "That didn't send. Check your Wi\u2011Fi or data, then try again.",
+    takeDown: "Get a private picture taken down",
+    copiedWork: "Tell us about copied work",
+    write: "Contact Ruken",
   },
   languageCard: {
     title: "Language",

@@ -11,6 +11,7 @@
 
 <script lang="ts">
   import { onDestroy, onMount } from "svelte";
+  import { resolve } from "$app/paths";
   import { waitOrLeave } from "../../lib/machines/budget.ts";
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
   import { getWords } from "../../lib/ui/words.ts";
@@ -106,6 +107,7 @@
       {onlanguage}
       onsend={() => request("POST")}
       {edit}
+      about={"/g/" + game.slug}
     >
       {#snippet what()}<b>{game.name}</b>{/snippet}
     </ReportCard>
@@ -114,6 +116,7 @@
       {#if phase === "loading"}<Spinner />{:else}
         <p role="status">{phase === "unavailable" ? r.failed : r[phase]}</p>
         {#if phase === "signedOut"}<Button onclick={onsignin}>{words.common.signIn}</Button>
+          <a href={resolve("/(public)/contact")}>{words.report.write}</a>
         {:else if phase === "unavailable" || phase === "kept"}
           <Button onclick={() => request(phase === "kept" ? "DELETE" : "GET")}>{words.common.tryAgain}</Button>
         {/if}

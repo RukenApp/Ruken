@@ -190,6 +190,17 @@
 <Story asChild name="ReportCard, a reason picked">
   <Stage><ReportCard open title="Report this game" what={game} picked="It doesn't work" /></Stage>
 </Story>
+<Story asChild name="ReportCard, a private picture picked">
+  <Stage>
+    <ReportCard
+      open
+      title="Report this game"
+      what={game}
+      reasons={["A private picture shared without a yes", "It doesn't work"]}
+      picked="A private picture shared without a yes"
+    />
+  </Stage>
+</Story>
 <Story asChild name="ReportCard, something else">
   <Stage><ReportCard open title="Report this game" picked="Something else" other="It asks for my password" /></Stage>
 </Story>

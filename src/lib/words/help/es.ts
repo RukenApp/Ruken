@@ -113,8 +113,10 @@ export const words = {
         "Una página: ábrela, toca Más y luego Denunciar esta página.",
         "Elige qué está mal y toca Enviar denuncia.",
         "Nunca le decimos a nadie quién hizo una denuncia.",
+        "¿No tienes cuenta? También puedes escribirnos con el botón de abajo.",
       ],
       note: "Si alguien está en peligro ahora mismo, llama primero al número de emergencias de tu país.",
+      action: { href: "/contact", label: "Contacta con Ruken" },
     },
     "block-someone": {
       title: "¿Cómo bloqueo o silencio a alguien?",

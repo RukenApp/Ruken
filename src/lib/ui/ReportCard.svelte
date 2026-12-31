@@ -3,6 +3,8 @@
      too. `what` shows the thing being reported (a reply, a review, a game) above the question. -->
 <script lang="ts">
   import { tick, type Snippet } from "svelte";
+  import { resolve } from "$app/paths";
+  import type { PathnameWithSearchOrHash } from "$app/types";
   import Button from "./Button.svelte";
   import Card from "./Card.svelte";
   import ChoiceList from "./ChoiceList.svelte";
@@ -27,6 +29,7 @@
     failure,
     gone,
     what,
+    about,
     solid = false,
     onlanguage,
     edit,
@@ -47,6 +50,8 @@
     failure?: string;
     gone?: string;
     what?: Snippet;
+    /** The address of the thing being reported, which goes along to the form for a private picture or copied work. */
+    about?: string;
     solid?: boolean;
     onlanguage?: () => void;
     edit?: { change: string; withdraw: string; onwithdraw: () => void };
@@ -70,6 +75,17 @@
     });
   });
   const choices = $derived([...reasons, r.other].map(reason => ({ value: reason, title: reason })));
+  // The law asks more of these two than a report holds, and its form works without an account too.
+  const notice = $derived(
+    picked === words.moderation.reasons.private_picture
+      ? ({ kind: "private-picture", label: r.takeDown } as const)
+      : picked === words.moderation.reasons.copied
+        ? ({ kind: "copying", label: r.copiedWork } as const)
+        : undefined,
+  );
+  const noticeForm = $derived(
+    notice && `/contact/${notice.kind}?about=${encodeURIComponent(about ? location.host + about : "")}`,
+  );
   const shown = $derived(
     now === "rest"
       ? picked === ""
@@ -83,11 +99,19 @@
   );
 </script>
 
+{#snippet legal()}
+  {#if notice}<a class="legal" href={resolve(noticeForm as PathnameWithSearchOrHash)} target="_blank" rel="noopener">
+      {notice.label}
+    </a>{/if}
+{/snippet}
+
 {#if now === "thanks"}
   <Card bind:open title={details?.thanks ?? r.thanks} look={solid ? "solid" : "done"} {onlanguage} {onclose}>
     {#if solid}<span class="done"><Icon name="check" size="big" /></span>{/if}
     <p data-state={shown}>{hidden && gone ? `${r.soon} ${gone}` : (details?.soon ?? r.soon)}</p>
-    {#snippet actions()}<Button wide onclick={() => (open = false)}>{words.common.done}</Button>{/snippet}
+    {#snippet actions()}{@render legal()}<Button wide onclick={() => (open = false)}>
+        {words.common.done}
+      </Button>{/snippet}
   </Card>
 {:else}
   <Card bind:open {title} look={solid ? "solid" : "card"} {onlanguage} {onclose}>
@@ -105,6 +129,7 @@
       {#if now === "failed"}<FieldError text={failure ?? r.didntSend} />{/if}
     </div>
     {#snippet actions()}
+      {@render legal()}
       {#if edit}<Button variant="quiet" wide state={now === "sending" ? "disabled" : "rest"} onclick={edit.onwithdraw}>
           {edit.withdraw}
         </Button>{/if}
@@ -120,6 +145,15 @@
 {/if}
 
 <style>
+  /* In the row that stays put, so a long list never hides it. */
+  .legal {
+    display: grid;
+    align-items: center;
+    min-height: var(--target);
+    color: var(--chalk);
+    font-size: var(--text-sm);
+    text-align: center;
+  }
   .done {
     align-self: center;
     display: grid;

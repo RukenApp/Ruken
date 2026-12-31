@@ -114,8 +114,10 @@ export const words = {
         "Pour une page : ouvre-la, appuie sur « Plus », puis sur « Signaler cette page ».",
         "Choisis ce qui ne va pas, puis appuie sur « Envoyer le signalement ».",
         "On ne dit jamais à personne qui a fait un signalement.",
+        "Pas de compte ? Tu peux aussi nous écrire avec le bouton ci-dessous.",
       ],
       note: "Si quelqu'un est en danger en ce moment, appelle d'abord le numéro d'urgence de ton pays.",
+      action: { href: "/contact", label: "Contacter Ruken" },
     },
     "block-someone": {
       title: "Comment bloquer ou masquer quelqu'un ?",

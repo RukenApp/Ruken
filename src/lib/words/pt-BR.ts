@@ -689,6 +689,9 @@ export const words = {
     thanks: "Obrigado por avisar",
     soon: "Vamos dar uma olhada em breve.",
     didntSend: "Não foi enviado. Confira o Wi\u2011Fi ou os dados móveis e tente de novo.",
+    takeDown: "Peça para tirar uma imagem íntima do ar",
+    copiedWork: "Avise sobre uma obra copiada",
+    write: "Fale com o Ruken",
   },
   languageCard: {
     title: "Idioma",

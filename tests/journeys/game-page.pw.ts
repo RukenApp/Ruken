@@ -329,6 +329,7 @@ test("a player reports a game, changes the reason and takes back the report", as
   await open();
   await waitForState(report, "signedOut");
   await expect(report).toContainText("Sign in to report a game.");
+  await expect(report.getByRole("link", { name: "Contact Ruken" })).toHaveAttribute("href", "/contact");
   await report.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page).toHaveURL("/sign-in?next=%2Fg%2Ftest-orbit-hop");
   const member = await player(page);
@@ -337,7 +338,19 @@ test("a player reports a game, changes the reason and takes back the report", as
     await open();
     await waitForState(report, "rest");
     await expect(report.getByRole("radio")).toHaveCount(12);
+    // The law wants more than a report for copied work and private pictures, so those two lead to its form.
+    await report.getByRole("radio", { name: "Copied from someone else" }).click();
+    await expect(report.getByRole("link", { name: "Tell us about copied work" })).toBeVisible();
+    await report.getByRole("radio", { name: "A private picture" }).click();
+    const [form] = await Promise.all([
+      page.waitForEvent("popup"),
+      report.getByRole("link", { name: "Get a private picture taken down" }).click(),
+    ]);
+    await expect(form).toHaveURL(/\/contact\/private-picture\?about=/);
+    await expect(form.getByRole("textbox").first()).toHaveValue(/\/g\/test-orbit-hop$/);
+    await form.close();
     await report.getByRole("radio", { name: "Ads" }).click();
+    await expect(report.getByRole("link")).toHaveCount(0);
     await report.getByRole("textbox").fill("After each level.");
     await button(page, "Send report").click();
     await waitForState(report, "thanks");
