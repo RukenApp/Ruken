@@ -1,6 +1,6 @@
 import { error, fail, redirect, type RequestEvent } from "@sveltejs/kit";
 import { lookSoon } from "../../../features/looks/looks.ts";
-import { pageEditor, type EditorProblem } from "../../../features/profiles/profiles.ts";
+import { pageEditor, PHOTO_MAX_BYTES, type EditorProblem } from "../../../features/profiles/profiles.ts";
 import { languageOfRequest } from "../../../features/shell/languages.ts";
 import { pickProfileWords } from "../../../lib/words/profiles/index.ts";
 import { needsFromHere } from "../../../lib/server/from-here.ts";
@@ -18,6 +18,8 @@ export function owner({ locals, url, request, cookies }: RequestEvent) {
 export async function submission(event: RequestEvent) {
   needsFromHere(event);
   const editor = owner(event);
+  // A photo of 5 MB and the words beside it, by far. All of it is read into memory at once.
+  if (Number(event.request.headers.get("content-length")) > 2 * PHOTO_MAX_BYTES) error(413);
   const form = await event.request.formData();
   const text = (field: string) => {
     const value = form.get(field);

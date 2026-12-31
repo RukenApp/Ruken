@@ -358,6 +358,73 @@ describe("the feed through a ranker", () => {
     expect(reads).toBe(3);
   });
 
+  it("counts everyone's play once in five minutes for all requests, and reads the viewer's own each time", async () => {
+    const { ranker, asked } = stubRanker(() => Promise.resolve(PRIVATE_PAGE));
+    const row = (userId: string, beats: number) => ({
+      userId,
+      gameId: "id-a",
+      day: "2026-11-21",
+      beats,
+      basis: "member" as const,
+    });
+    const kept = {},
+      reads: string[] = [];
+    let own = [row("viewer-1", 5)];
+    const page = () =>
+      serviceWith({
+        kept,
+        privateRanker: () => ranker,
+        memberBeatsByGame: () => {
+          reads.push("beats");
+          return Promise.resolve(new Map([["id-b", 40]]));
+        },
+        playDays: (_since, _now, _games, userId) => {
+          reads.push(userId ?? "everyone");
+          return Promise.resolve(userId === undefined ? [...own, row("amy", 1)] : own);
+        },
+      }).service.page(null, { kind: "full", id: "viewer-1" });
+    await page();
+    // They reset their feed, which leaves none of their play.
+    own = [];
+    await page();
+    expect(reads.sort()).toEqual(["beats", "everyone", "viewer-1"]);
+    expect(asked.map(({ facts }) => facts.plays?.rows)).toEqual([
+      [0, 0, 0, 5, 1, 0, 1, 0, 1, 1],
+      [0, 1, 0, 1, 1],
+    ]);
+  });
+
+  it("keeps one count for people who may see different games, and tells each only of theirs", async () => {
+    const { ranker, asked } = stubRanker(() => Promise.resolve(PRIVATE_PAGE));
+    const row = (userId: string, gameId: string) => ({
+      userId,
+      gameId,
+      day: "2026-11-21",
+      beats: 1,
+      basis: "member" as const,
+    });
+    const kept = {},
+      reads: string[] = [];
+    // One of them blocked the maker of the first game, the other the second's.
+    const page = (hidden: string) =>
+      serviceWith(
+        {
+          kept,
+          privateRanker: () => ranker,
+          playDays: (_since, _now, games) => {
+            reads.push(games.join(" "));
+            return Promise.resolve([row("amy", "id-a"), row("ben", "id-b")].filter(one => games.includes(one.gameId)));
+          },
+        },
+        GAMES.filter(game => game.id !== hidden),
+      ).service.page(null);
+    const before = GAMES.map(game => game.id);
+    for (const hidden of ["id-a", "id-b", "id-a", "id-b"]) await page(hidden);
+    expect(reads.map(read => read.split(" ").sort())).toEqual([before.filter(id => id !== "id-a"), [...before].sort()]);
+    // Each is told of one person, number 1, in the first game of their own list.
+    expect(asked.map(({ facts }) => facts.plays?.rows)).toEqual(Array(4).fill([0, 1, 0, 1, 1]));
+  });
+
   it("gives the page the open order, with nothing of who played what, when the play read fails", async () => {
     const { ranker, asked } = stubRanker(() => Promise.resolve(PRIVATE_PAGE));
     const opened: RankRequest[] = [];

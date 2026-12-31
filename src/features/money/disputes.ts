@@ -16,6 +16,7 @@ import {
 } from "./store/disputes.ts";
 import { notSettled } from "./store/fixes.ts";
 import { oddPosts, type OddMoney } from "./store/odd.ts";
+import { alarm } from "../../lib/server/alarm.ts";
 
 // What Ruken answers a dispute. Neither answer moves money: only the provider's later word does. Call both outside any transaction.
 
@@ -57,7 +58,7 @@ export async function fightDispute(
     return said;
   }
   if (await keepFight(claim.id)) return "done";
-  console.error(`The provider has our answer to dispute ${id}, and it had moved on here`);
+  alarm(`The provider has our answer to dispute ${id}, and it had moved on here`);
   return "moved";
 }
 

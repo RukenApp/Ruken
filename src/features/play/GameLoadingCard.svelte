@@ -18,12 +18,14 @@
   let {
     game,
     now,
+    slow = false,
     onback,
     onretry,
     ontold,
   }: {
     game: GamePreview;
     now: Loading;
+    slow?: boolean;
     onback: () => void;
     onretry: () => void;
     ontold: () => void;
@@ -43,7 +45,7 @@
     if (now !== "getting-ready") return;
     const start = performance.now();
     const timer = setInterval(
-      () => (progress = 0.96 * (1 - Math.exp((-5 * (performance.now() - start)) / WAIT_BUDGET_MS))),
+      () => (progress = 0.96 * (1 - Math.exp((-3 * (performance.now() - start)) / WAIT_BUDGET_MS))),
       100,
     );
     return () => clearInterval(timer);
@@ -77,7 +79,7 @@
       <h1>{game.name}</h1>
       <strong><Face name={game.maker} size="small" />{game.maker}</strong>
       <ProgressBar value={progress} label={w.gettingReady} />
-      <p>{w.gettingReady}</p>
+      <p>{slow ? w.slow : w.gettingReady}</p>
     {:else if now === "told-maker"}
       <h1><span><Icon name="check" /></span>{w.told(game.maker)}</h1>
       <p>{w.sent}</p>

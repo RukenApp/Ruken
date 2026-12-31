@@ -24,6 +24,7 @@ import {
 } from "./store/payday.ts";
 import { refusedBefore } from "./store/paydays.ts";
 import { askAgain } from "./ways.ts";
+import { alarm } from "../../lib/server/alarm.ts";
 
 // What payday and Ruken's cash-out ask the provider: before a list, and once an hour to send what two people agreed to and to see what became of it. Call none of it inside a transaction.
 
@@ -202,7 +203,7 @@ export async function sendNext(
         mistakes.push(...(await endHour(run, clock)));
       } catch (error) {
         did.errors++;
-        console.error(`What the hour did to list ${run} wasn't kept: ${nameOf(error)}`);
+        alarm(`What the hour did to list ${run} wasn't kept: ${nameOf(error)}`);
       }
     }
     return mistakes;
@@ -246,16 +247,16 @@ export async function sendNext(
       else if (became === "kept" && !("unsure" in said)) failed.push("odd");
     } catch (error) {
       did.errors++;
-      console.error(`Payout ${id} stopped: ${nameOf(error)}`);
+      alarm(`Payout ${id} stopped: ${nameOf(error)}`);
     }
     if (unclear === MOST_UNCLEAR) failed.push("silent");
     // Too little for this one is too little for the next, and a provider that isn't there won't be in a second.
     if (failed.length) break;
   }
   if (asked.length) ours += (await weighed(await listsToEnd(asked))).filter(id => asked.includes(id)).length;
-  if (ours) console.error(`Refusals that are likelier our mistake than their banks: ${ours}`);
+  if (ours) alarm(`Refusals that are likelier our mistake than their banks: ${ours}`);
   if (ours && !failed.includes("refused")) failed.push("refused");
-  if (did.unsure) console.error(`Payouts with no answer to go by this hour: ${did.unsure}`);
+  if (did.unsure) alarm(`Payouts with no answer to go by this hour: ${did.unsure}`);
   did.left = (await payoutsDue(clock)).length;
   if (did.errors) failed.push("errors");
   return { did, failed };
@@ -315,11 +316,11 @@ export async function lookUpPayouts(
     } catch (error) {
       did.errors++;
       failed.add("errors");
-      console.error(`Payout ${id} wasn't looked up: ${nameOf(error)}`);
+      alarm(`Payout ${id} wasn't looked up: ${nameOf(error)}`);
     }
     if (unclear === MOST_UNCLEAR) failed.add("silent");
   }
-  if (did.left) console.error(`Payouts nobody asked about this hour: ${did.left}`);
+  if (did.left) alarm(`Payouts nobody asked about this hour: ${did.left}`);
   return { did, failed: [...failed] };
 }
 
@@ -338,15 +339,15 @@ export async function payHour(
   if (payouts.name === "off") return { idle: true as const };
   const until = clock.epochMs() + RUN_MS;
   const sent = await sendNext(root, clock, payouts, callMs).catch((error: unknown) => {
-    console.error(`The hour's payouts stopped: ${nameOf(error)}`);
+    alarm(`The hour's payouts stopped: ${nameOf(error)}`);
     return { did: null, failed: ["errors"] };
   });
   const stopped = sent.failed ?? [];
   const looks = await lookUpPayouts(root, clock, payouts, { callMs, until, mayTry: !!sent.did && onlyErrors(stopped) });
   const { length: waiting } = await unexplained(clock);
-  if (waiting) console.error(`Payouts nobody can explain: ${waiting}`);
+  if (waiting) alarm(`Payouts nobody can explain: ${waiting}`);
   const { size: twice } = await refusedTwice();
-  if (twice) console.error(`People whose pay was refused on two lists: ${twice}`);
+  if (twice) alarm(`People whose pay was refused on two lists: ${twice}`);
   return {
     did: { sends: sent.did ?? null, looks: looks.did ?? null, unexplained: waiting, refusedTwice: twice },
     failed: [...stopped, ...(looks.failed ?? []).map(why => "look-" + why)],

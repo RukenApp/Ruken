@@ -15,7 +15,7 @@ import {
 import { ownsAs } from "../../accounts/accounts.ts";
 import { ownsPaused } from "../../studios/studios.ts";
 import { gate } from "../../creators/creators.ts";
-import { GameError } from "../../games/games.ts";
+import { GameError, keepOff } from "../../games/games.ts";
 import { mayLockPosts } from "../../looks/looks.ts";
 import { namesOf } from "../../record/record.ts";
 import { may } from "../jobs.ts";
@@ -174,5 +174,10 @@ export const answerLook: PressRun = async (access, fields, { params, locals }) =
   );
   if (no === "missing") return empty(404);
   if (no) throw new GameError(words.changed, 409);
+  // A game that is back can be opened again. The hourly job does it too.
+  if (act === "change")
+    await keepOff(locals.root.files).catch((error: unknown) =>
+      console.error("game:off", error instanceof Error ? error.name : typeof error),
+    );
   return Response.json({ changed: act === "change" });
 };

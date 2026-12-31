@@ -72,6 +72,8 @@ export type Changes = Omit<ReturnType<typeof mergedAnswers>, "contentAnswers" | 
 export interface GameStore extends AgreementStore {
   gameForMaker(slug: string, userId: string): Promise<MakerGame | null>;
   taken(candidates: string[]): Promise<string[]>;
+  /** How many games this maker has, whatever state they are in. One that was thrown away doesn't count. */
+  gameCount(userId: string): Promise<number>;
   create(data: {
     name: string;
     slug: string;

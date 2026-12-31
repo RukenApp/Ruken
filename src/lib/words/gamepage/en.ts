@@ -12,6 +12,8 @@ export const words = {
     ]
       .filter(Boolean)
       .join(" "),
+  also: "Also",
+  needsPad: "You need a gamepad to play this here.",
   under: (size: string) => `Under ${size}`,
   updated: (when: string) => `Updated ${when}`,
   ago: agoIn("en", "just now"),

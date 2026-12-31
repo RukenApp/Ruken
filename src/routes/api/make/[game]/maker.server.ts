@@ -11,7 +11,11 @@ export { noStore };
 export { noStore as makerHeaders };
 const words = inAsked(pickMakerWords);
 
+/** The most a maker's answers take up, by far. A file never comes through here. */
+const MOST_BYTES = 1_000_000;
+
 export async function bodyOf(request: Request): Promise<Record<string, unknown>> {
+  if (Number(request.headers.get("content-length")) > MOST_BYTES) throw new GameError(words.questions.invalid, 413);
   const data: unknown = await request.json().catch(() => null);
   if (!data || typeof data !== "object" || Array.isArray(data)) throw new GameError(words.questions.invalid);
   return data as Record<string, unknown>;

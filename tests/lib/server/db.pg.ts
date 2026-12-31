@@ -169,6 +169,52 @@ describe("the request's database, on Postgres", () => {
   );
 
   it(
+    "undoes a transaction with a step that got no answer, whatever the request keeps after it",
+    async () => {
+      await watcher.query("CREATE TABLE IF NOT EXISTS left_open (said text)");
+      const short = databasePerRequest(
+        () => client,
+        work => after.push(work),
+        true,
+        300,
+      );
+      const say = (db: Pick<PrismaClient, "$executeRaw">, said: string) =>
+        db.$executeRaw`INSERT INTO left_open VALUES (${said})`;
+      try {
+        await short({
+          event: {} as never,
+          resolve: async () => {
+            const undone = prisma().$transaction(
+              async tx => {
+                await say(tx, "undone");
+                await tx.$queryRaw`SELECT 1 FROM pg_sleep(0.6)`;
+              },
+              { timeout: 60_000 },
+            );
+            await expect(undone).rejects.toThrow("no answer");
+            await prisma().$queryRaw`SELECT 1`;
+            // By now the slow step has ended, and its connection would be free for this one.
+            await Bun.sleep(600);
+            for (const said of ["one", "two", "three", "four"]) await prisma().$transaction(tx => say(tx, said));
+            return new Response();
+          },
+        });
+        await closing();
+        expect((await watcher.query("SELECT said FROM left_open")).rows.map(row => row.said as string)).toEqual([
+          "one",
+          "two",
+          "three",
+          "four",
+        ]);
+        expect(await openConnections()).toBe(0);
+      } finally {
+        await watcher.query("DROP TABLE left_open");
+      }
+    },
+    WAIT_BUDGET_MS * 3,
+  );
+
+  it(
     "answers everything when one connection opens and is then silent",
     async () => {
       const near = new URL(marked);

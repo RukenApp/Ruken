@@ -175,6 +175,9 @@ function complete(store: Pick<FileStore, "head" | "get" | "put" | "delete" | "li
       }
       return keys.length;
     },
+    // Re-encoding never asks how much room files take.
+    folders: () => Promise.reject(new Error("Not here")),
+    measure: () => Promise.reject(new Error("Not here")),
   };
 }
 
@@ -374,6 +377,8 @@ function ffprobeJson(bytes: Buffer) {
         [
           "run",
           "--rm",
+          // The image's own user can't open a file that only this one may read.
+          ...(process.getuid ? ["--user", `${process.getuid()}:${process.getgid!()}`] : []),
           "--mount",
           `type=bind,"source=${realpathSync(dir).replaceAll('"', '""')}",target=/probe,readonly`,
           "--platform",
