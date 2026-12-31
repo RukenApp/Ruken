@@ -7,9 +7,15 @@ import {
   playerNoticesOf,
   roomForNews,
 } from "../../../src/features/notices/repository.ts";
+import { NOTICE_KINDS } from "../../../src/features/notices/kinds.ts";
+import { stopToken } from "../../../src/features/notices/stop.ts";
+import { stopEmailsKey } from "../../../src/lib/server/keys.ts";
 import { sendPlayerNews } from "../../../src/features/notices/service.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import { MailError, type MailMessage } from "../../../src/lib/server/mail.ts";
+import { GET as openCall, POST as call } from "../../../src/routes/webhooks/stop-emails/[token]/+server.ts";
+import { POST as stopHere } from "../../../src/routes/api/notices/stop/+server.ts";
+import { load as stopPage } from "../../../src/routes/(public)/stop-emails/[token]/+page.server.ts";
 import { PUT } from "../../../src/routes/api/notices/player/+server.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
 import { TestClock } from "../../support/test-clock.ts";
@@ -42,7 +48,12 @@ const mailer = {
   },
 };
 const root = (production = false) =>
-  ({ mailer, opensAt: null, auth: { production, baseURL: origin, secret: "" }, play: { siteOrigin: origin } }) as never;
+  ({
+    mailer,
+    opensAt: null,
+    auth: { production, baseURL: origin, secret: "test" },
+    play: { siteOrigin: origin },
+  }) as never;
 const run = () => sendPlayerNews(root(), clock);
 const subjects = (who: { email: string }) => sent.filter(({ to }) => to === who.email).map(({ subject }) => subject);
 
@@ -329,4 +340,60 @@ it("goes with the account", () =>
     start.advance(15 * 24 * HOUR);
     expect(await purgeDueAccounts(deps)).toBe(1);
     expect(await db().playerNotices.count({ where: { userId: who.id } })).toBe(0);
+  }));
+
+it("stops every email of the kind the link came in, signed in or not, and only when asked to", () =>
+  inside(async () => {
+    const who = await person(),
+      out = await game("Moss Runner", { releasedAt: ago(20) });
+    await wish(out.id, who.id);
+    await run();
+    const { text, stopAt } = sent.find(({ to }) => to === who.email)!;
+    const token = /\/stop-emails\/(\S+)$/.exec(text)![1]!;
+    expect(stopAt).toBe(`${origin}/webhooks/stop-emails/${token}`);
+    const event = (given: string) =>
+      ({ locals: { root: root(), viewer: null }, params: { token: given }, setHeaders() {} }) as never;
+    const picked = () =>
+      db().playerNotices.findUnique({ where: { userId: who.id }, select: { playtest: true, wishlist: true } });
+
+    // Opening either address stops nothing.
+    expect(await stopPage(event(token))).toEqual({ side: "player" });
+    const opened = await openCall(event(token));
+    expect([opened.status, opened.headers.get("location")]).toEqual([303, "/stop-emails/" + token]);
+    expect(await picked()).toEqual({ playtest: true, wishlist: true });
+
+    expect((await call(event(token + "x"))).status).toBe(404);
+    expect((await call(event(token))).status).toBe(200);
+    expect((await call(event(token))).status).toBe(200);
+    expect(await picked()).toEqual({ playtest: false, wishlist: false });
+    // News to makers is another side, with links of its own.
+    expect(await db().makerNotices.count({ where: { userId: who.id } })).toBe(0);
+
+    const button = (given: unknown, from = origin) =>
+      stopHere({
+        url: new URL("/api/notices/stop", origin),
+        request: new Request(origin + "/api/notices/stop", {
+          method: "POST",
+          headers: { origin: from, "content-type": "application/json" },
+          body: JSON.stringify({ token: given }),
+        }),
+        locals: { root: root(), viewer: null },
+      } as never);
+    const maker = stopToken({ userId: who.id, side: "maker" }, stopEmailsKey("test"));
+    expect([
+      (await button(maker, "https://evil.test")).status,
+      (await button(7)).status,
+      (await button("x")).status,
+    ]).toEqual([403, 404, 404]);
+    expect((await button(maker)).status).toBe(200);
+    const { userId, changedAt, soonAt, dailyAt, ...kinds } = (await db().makerNotices.findUnique({
+      where: { userId: who.id },
+    }))!;
+    expect([userId, !!changedAt, soonAt, dailyAt]).toEqual([who.id, true, null, null]);
+    expect(Object.values(kinds)).toEqual(NOTICE_KINDS.map(() => false));
+
+    // Someone whose account is gone gets no row back.
+    const gone = await person({ status: "deleted" });
+    expect((await button(stopToken({ userId: gone.id, side: "player" }, stopEmailsKey("test")))).status).toBe(200);
+    expect(await db().playerNotices.count({ where: { userId: gone.id } })).toBe(0);
   }));

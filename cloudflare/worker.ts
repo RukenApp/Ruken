@@ -54,7 +54,11 @@ export default {
     const { origin, pathname } = new URL(request.url);
     // Kit refuses a form without our own origin, and Twilio sends its calls as forms with none. That route believes only a call
     // that Twilio signed, and reads no cookie.
-    if (pathname === "/webhooks/twilio" && !request.headers.has("origin")) {
+    // So does a mail app that stops the news for someone, and there the address itself carries what Ruken signed.
+    if (
+      (pathname === "/webhooks/twilio" || pathname.startsWith("/webhooks/stop-emails/")) &&
+      !request.headers.has("origin")
+    ) {
       request = new Request(request);
       request.headers.set("origin", origin);
       request.headers.delete("cookie");

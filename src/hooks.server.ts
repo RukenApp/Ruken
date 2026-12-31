@@ -31,7 +31,7 @@ const watchRequest = sentryHandle();
 /** What a suspended person can still open: why they are out, Help, writing to Ruken, the legal pages and the way out. So can someone too
  *  young. A route's id starts with its group, such as (public), which the address leaves out. */
 const HELD_PAGES =
-  /^(?:\/\([^/]+\))?\/(?:held|locked(?:\/details)?|sign-out|terms|privacy|cookies|copyright|accessibility|contact(?:\/.*)?|help(?:\/.*)?|legal\/.*)$/;
+  /^(?:\/\([^/]+\))?\/(?:held|locked(?:\/details)?|sign-out|terms|privacy|cookies|copyright|accessibility|stop-emails\/[^/]+|contact(?:\/.*)?|help(?:\/.*)?|legal\/.*)$/;
 
 const SIGN_INS = /^\/(?:sign-in|sign-up|forgot-password)$/;
 

@@ -100,7 +100,16 @@ test("leaves HTTPS, other hosts and non-default HTTP ports alone", () => {
 });
 
 test("keeps search engines out of every preview, and on the public host out of what creators post, however its address is written", () => {
-  for (const path of ["/c/abc", "/c/", "/%63/abc", "/c/abc?a=1", "/c/a/b", "/media/fan/a", "/%6dedia/%66an/a"])
+  for (const path of [
+    "/c/abc",
+    "/c/",
+    "/%63/abc",
+    "/c/abc?a=1",
+    "/c/a/b",
+    "/stop-emails/a.b",
+    "/media/fan/a",
+    "/%6dedia/%66an/a",
+  ])
     expect(unlisted(new URL(site + path)), path).toBeTrue();
   for (const path of ["/", "/c", "/cookies", "/g/c", "/g/c/x", "/@c/"])
     expect(unlisted(new URL(site + path)), path).toBeFalse();

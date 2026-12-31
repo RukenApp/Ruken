@@ -71,7 +71,7 @@ it("classifies every page and endpoint, including server-only routes", () => {
   }
   expect(routes.has("/feed")).toBe(true);
   for (const id of routes) {
-    const expected = /^\/(privacy$|cookies$|parent\/|play\/|try\/)/.test(id)
+    const expected = /^\/(privacy$|cookies$|parent\/|play\/|try\/|stop-emails\/)/.test(id)
       ? "defer"
       : id === "/studio/creator/streams/back/[place=place]" ||
           id === "/studio/creator/streams/fake/[page]" ||

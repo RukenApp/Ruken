@@ -59,6 +59,7 @@ describe("cloudflare/worker.ts", () => {
     await send("/webhooks/twilio", { origin: "https://evil.test" });
     await send("/webhooks/twilio/more");
     await send("/sign-out", { cookie: "session=1" });
+    await send("/webhooks/stop-emails/said.signed", { cookie: "session=1" });
     const [first, ...others] = appFetch.mock.calls.map(([request]) => request);
     expect([
       first!.headers.get("origin"),
@@ -66,7 +67,13 @@ describe("cloudflare/worker.ts", () => {
       first!.headers.get("x-twilio-signature"),
       await first!.text(),
     ]).toEqual(["https://ruken.io", null, "signed", "Body=STOP"]);
-    expect(others.map(({ headers }) => headers.get("origin"))).toEqual(["https://evil.test", null, null]);
+    expect(others.map(({ headers }) => headers.get("origin"))).toEqual([
+      "https://evil.test",
+      null,
+      null,
+      "https://ruken.io",
+    ]);
+    expect(others.at(-1)!.headers.get("cookie")).toBeNull();
   });
 
   it("does the books and then the account purge at 09:17 UTC, and the purge still runs when the books fail", async () => {

@@ -8,6 +8,7 @@ import { visibleAges } from "../games/games.ts";
 import { apartSql } from "../people/people.ts";
 import { untilSql } from "../playtest/playtest.ts";
 import { NOTICE_KINDS, SOON, type NoticeChoices, type NoticeKind } from "./kinds.ts";
+import type { Stop } from "./stop.ts";
 import { PLAYER_KINDS, type PlayerChoices, type PlayerKind } from "./player-kinds.ts";
 
 const { sql } = Prisma;
@@ -347,3 +348,24 @@ export async function claimPlayerNews({ userId, email, until, was }: PlayerDue, 
 export async function unclaimPlayerNews({ userId, until, was }: PlayerDue) {
   await prisma().playerNotices.updateMany({ where: { userId, toldAt: until }, data: { toldAt: was.toldAt } });
 }
+
+/** Turns off every email of one side, for whoever has the link from one. Pressed again, or for an account that is gone, it changes nothing. */
+export async function stopNews({ userId, side }: Stop, clock: Clock = systemClock) {
+  await prisma().$transaction(async tx => {
+    // Held, so the row can't come back after a deletion took it.
+    const [here] = await tx.$queryRaw<
+      object[]
+    >`SELECT 1 FROM "User" WHERE id = ${userId} AND status <> 'deleted' FOR SHARE`;
+    if (!here) return;
+    const changedAt = new Date(clock.epochMs());
+    if (side === "player") {
+      const off = { ...allOff(PLAYER_KINDS), changedAt };
+      await tx.playerNotices.upsert({ where: { userId }, create: { userId, ...off }, update: off });
+    } else {
+      const off = { ...allOff(NOTICE_KINDS), changedAt };
+      await tx.makerNotices.upsert({ where: { userId }, create: { userId, ...off }, update: off });
+    }
+  });
+}
+const allOff = <Kind extends string>(kinds: readonly Kind[]) =>
+  Object.fromEntries(kinds.map(kind => [kind, false])) as Record<Kind, false>;

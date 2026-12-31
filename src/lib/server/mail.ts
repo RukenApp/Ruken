@@ -10,6 +10,8 @@ export interface MailMessage {
   text: string;
   /** The same as Ruken draws it, under the subject. Left out, it's made from the words. */
   look?: MailLook;
+  /** For news, which they can stop with one press: the address their mail app calls when they do (RFC 8058). */
+  stopAt?: string;
 }
 
 export interface Mailer {
@@ -81,6 +83,12 @@ export function createResendMailer(options: ResendMailerOptions): Mailer {
           from: options.from,
           to: [message.to],
           subject: message.subject,
+          ...(message.stopAt && {
+            headers: {
+              "List-Unsubscribe": `<${message.stopAt}>`,
+              "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+            },
+          }),
           text: message.text,
           html: mailHtml(
             options.site ?? "https://ruken.io",

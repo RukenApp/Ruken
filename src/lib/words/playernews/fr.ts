@@ -10,6 +10,16 @@ export const words = {
   },
   failed: "Ça ne s'est pas enregistré. Vérifie ton Wi-Fi ou tes données mobiles, puis réessaie.",
   count: (on: number) => (on === 0 ? "Désactivés" : on === 1 ? "1 activé" : `${on} activés`),
+  stop: {
+    title: "Ne plus recevoir ces e-mails ?",
+    player: "On ne t'écrira plus au sujet des tests ni de ta liste de souhaits.",
+    maker: "On ne t'écrira plus au sujet de tes jeux ni de ton studio.",
+    still: "Les codes et les messages sur ton compte arrivent toujours.",
+    press: "Ne plus recevoir ces e-mails",
+    done: "C'est arrêté",
+    line: "On ne t'enverra plus d'e-mails à ce sujet.",
+    back: "En réactiver certains",
+  },
   mail: {
     subject: "Des nouvelles de tes jeux sur Ruken",
     playtest: (game: string) => `Tu participes au test de ${game}`,
@@ -18,5 +28,6 @@ export const words = {
     change: "Pour choisir ce qu'on t'envoie par e-mail :",
     open: (game: string) => `Ouvrir ${game}`,
     pick: "Choisir ce qu'on t'envoie par e-mail",
+    stop: "Ne plus recevoir ces e-mails",
   },
 } satisfies PlayerNewsWords;

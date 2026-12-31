@@ -8,12 +8,12 @@ export function isPublicHost(hostname: string) {
   return hostname === PUBLIC_HOST;
 }
 
-/** Whether search engines must leave out what this address answers: all of a preview, and what one creator posted, also when it isn't there. */
+/** Whether search engines must leave out what this address answers: all of a preview, what one creator posted, also when it isn't there, and the link that stops one person's emails. */
 export function unlisted(url: URL) {
   // Kit reads an escaped letter as the letter.
   if (!isPublicHost(url.hostname)) return true;
   const path = url.pathname.replace(/%[0-9a-f]{2}/gi, escape => String.fromCharCode(parseInt(escape.slice(1), 16)));
-  return /^\/(?:c|media\/fan)\//i.test(path);
+  return /^\/(?:c|media\/fan|stop-emails)\//i.test(path);
 }
 
 export function httpsAddress(url: URL): string | undefined {

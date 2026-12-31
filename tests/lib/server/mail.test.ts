@@ -38,6 +38,19 @@ describe("createResendMailer", () => {
     });
   });
 
+  it("lets a mail app stop news with one press, and says nothing of it in a mail that isn't news", async () => {
+    const fakeFetch = answer(200);
+    const mailer = createResendMailer({ apiKey: "k", from: "f", allowlist: undefined, fetch: fakeFetch });
+    const headers = () => (JSON.parse(fakeFetch.mock.calls.at(-1)![1]!.body as string) as { headers?: object }).headers;
+    await mailer.send({ ...message, stopAt: "https://ruken.io/webhooks/stop-emails/a.b" });
+    expect(headers()).toEqual({
+      "List-Unsubscribe": "<https://ruken.io/webhooks/stop-emails/a.b>",
+      "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+    });
+    await mailer.send(message);
+    expect(headers()).toBeUndefined();
+  });
+
   it("posts to the address it is given instead of Resend's, for the journeys' stand-in", async () => {
     const fakeFetch = answer(200);
     const mailer = createResendMailer({

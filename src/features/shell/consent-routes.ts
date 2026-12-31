@@ -84,6 +84,7 @@ export function consentRoute(routeId: string): "show" | "defer" | "machine" | un
     id === "/privacy" ||
     id === "/play/[slug]" ||
     id === "/try/[token]" ||
+    id === "/stop-emails/[token]" ||
     id.startsWith("/parent/")
   )
     return "defer";
