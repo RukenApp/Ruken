@@ -279,7 +279,7 @@ it("the hourly job's own address finishes a refund that was started, also when i
       () => db,
       () => {},
     )({ event: {} as never, resolve: async () => hourly({ request, locals } as never) });
-    expect([said.status, report.mock.calls.map(([what]) => what as string)]).toEqual([200, ["shares:forget"]]);
+    expect([said.status, report.mock.calls.map(([what]) => what as string)]).toEqual([200, ["shares:forget PrismaClientKnownRequestError"]]);
   } finally {
     await db.$executeRaw`ALTER TABLE "SharePartAway" RENAME TO "SharePart"`;
     report.mockRestore();
