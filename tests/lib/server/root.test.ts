@@ -103,6 +103,9 @@ it("uses the bound send rules and stands in for an absent or unavailable service
       },
     };
     expect(await limits()).toEqual(fallback);
+    // One that never answers holds nobody up.
+    bindings.PRIVATE = { sendLimits: () => new Promise(() => {}) };
+    expect(await limits()).toEqual(fallback);
   } finally {
     delete bindings.PRIVATE;
   }

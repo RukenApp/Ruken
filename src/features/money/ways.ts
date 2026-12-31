@@ -25,6 +25,7 @@ import {
   type Payer,
 } from "./store/ways.ts";
 import { isWallet } from "./wallet-address.ts";
+import { alarm } from "../../lib/server/alarm.ts";
 
 // How a person says where their money goes (section 6.3): is it you, then a bank on the provider's own form or a wallet they
 // type. The provider is asked only between transactions. No answer, log or error here holds an address or a token.
@@ -238,7 +239,7 @@ export async function askAgain(
       .then(
         () => heard,
         () => {
-          console.error("What was said about someone before a payday was not kept");
+          alarm("What was said about someone before a payday was not kept");
           return false;
         },
       );

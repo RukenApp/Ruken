@@ -32,6 +32,11 @@ One line per journey: what a person does, and the test that proves it, written `
 - A wrong address says so, keeps its 404 and goes to the feed: `tests/journeys/not-found.pw.ts` › `a wrong address says there is nothing here, keeps its 404, and goes to the feed`
 - `tests/journeys/not-found.pw.ts` › `a wrong address keeps a member in the app, with its menu`
 - `tests/journeys/not-found.pw.ts` › `a form sent to a wrong address gets a 404 too`
+- Signed in while the database has trouble, a page says it didn't load, in Ruken's look, and Try again brings it back: `tests/journeys/no-account.pw.ts` › `signed in while the database is down, a page says it didn't load and Try again brings it back`
+- `tests/journeys/no-account.pw.ts` › `signed in while the database never answers, a page says it didn't load and Try again brings it back`
+- `tests/journeys/no-account.pw.ts` › `signed in while the database is down, the page speaks their language`
+- `tests/journeys/no-account.pw.ts` › `signed in while the database is down, what needs no account still answers, and signing out works`
+- The page for when nothing else can be drawn has the app's words and colours: `tests/features/shell/trouble.test.ts` › `says what the app's own page says, in its colours, and asks for no other file`
 
 ## Words per language (slice 1)
 
@@ -88,6 +93,7 @@ One line per journey: what a person does, and the test that proves it, written `
 - Browser errors after "Finds what breaks": `tests/journeys/site/telemetry.pw.ts` › `with Finds what breaks on, a broken page reaches Sentry with its environment and release`
 - Sentry's code lost on the way, the page still works: `tests/journeys/site/telemetry.pw.ts` › `when Sentry's code cannot come in, the page still works and says errors failed to start`
 - Worker errors, always: `tests/journeys/site/telemetry.pw.ts` › `an error in a route on the Worker reaches Sentry with its environment and release`
+- The timed jobs say that they ran and which failed, so an hour without them is noticed: `tests/journeys/site/telemetry.pw.ts` › `the hourly jobs' run reaches Sentry with its schedule, and each job that failed with it`
 
 ## Preview seed and rollback (slice 1)
 

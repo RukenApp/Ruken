@@ -74,10 +74,21 @@ const standIns: SendLimits = {
   ],
 };
 
+/** How long the private Worker has to say its limits before the built-in ones count. As long as the feed gives it. */
+const LIMITS_WAIT_MS = 800;
+
 async function sendLimits(worker: Env["PRIVATE"]): Promise<SendLimits> {
   if (!worker) return standIns;
+  let slow: ReturnType<typeof setTimeout> | undefined;
   try {
-    const answer = await worker.sendLimits();
+    const answer = await Promise.race([
+      worker.sendLimits(),
+      new Promise<null>(done => {
+        slow = setTimeout(() => {
+          done(null);
+        }, LIMITS_WAIT_MS);
+      }),
+    ]);
     if (
       Array.isArray(answer?.rules) &&
       answer.rules.length &&
@@ -95,6 +106,8 @@ async function sendLimits(worker: Env["PRIVATE"]): Promise<SendLimits> {
       return answer;
   } catch {
     // Older workers expose only the feed.
+  } finally {
+    clearTimeout(slow);
   }
   return standIns;
 }

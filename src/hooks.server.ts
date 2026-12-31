@@ -2,7 +2,7 @@
 // request gets its own database connection, closed after its answer has gone (src/lib/server/db.ts). Sentry watches
 // requests that reach this hook (spec slice 1, criterion 10: the server's own errors, nothing from the device),
 // when the Worker has Sentry's address; each report names its environment and the commit (src/features/shell/errors.ts).
-import { handleErrorWithSentry, initCloudflareSentryHandle, sentryHandle } from "@sentry/sveltekit";
+import { captureException, handleErrorWithSentry, initCloudflareSentryHandle, sentryHandle } from "@sentry/sveltekit";
 import type { Handle, HandleServerError } from "@sveltejs/kit/hooks";
 import { sequence } from "@sveltejs/kit/hooks";
 import { redirect, type RequestEvent } from "@sveltejs/kit";
@@ -22,6 +22,7 @@ import { pagePolicy, SAFE_HEADERS } from "./features/shell/page-policy.ts";
 import { speak, spoken } from "./lib/words/every.ts";
 import { oldAddress } from "./features/shell/old-addresses.ts";
 import { telemetryOf } from "./features/shell/telemetry.ts";
+import { troubleAnswer, troublePage, withoutAccount } from "./features/shell/trouble.ts";
 import { answering } from "./lib/server/answering.ts";
 import { databasePerRequest } from "./lib/server/db.ts";
 import { rootOf } from "./lib/server/root.ts";
@@ -63,7 +64,22 @@ const identify: Handle = async ({ event, resolve }) => {
       : null;
     if (locals.fanAddressUntil !== null) return resolve(event);
   }
-  const refreshed = !url.pathname.startsWith("/api/v1/") && cookie ? await whoAsks(event) : [];
+  let refreshed: string[] = [];
+  if (!url.pathname.startsWith("/api/v1/") && cookie)
+    try {
+      refreshed = await whoAsks(event);
+    } catch (cause) {
+      captureException(new Error("Nobody could say who is signed in", { cause }));
+      locals.choiceOf = null;
+      const instead = withoutAccount({
+        route: event.route.id,
+        path: url.pathname,
+        page,
+        data: event.isDataRequest || request.headers.get("x-sveltekit-action") === "true",
+      });
+      if (instead === "page") return troublePage(locals.root.language);
+      if (instead === "refuse") return troubleAnswer();
+    }
   const sent = page && sentTo(event);
   if (sent) return leadTo(sent, request, refreshed);
   const staffAddress = staffRoute(event.route.id);
@@ -265,13 +281,16 @@ const serve: Handle = async ({ event, resolve }) => {
   root.language = languageOfRequest(event.request, event.cookies);
   await speak(root.language);
   event.locals.root = root;
-  const scope = databasePerRequest(client, afterAnswer, historyOpen(root));
+  const history = historyOpen(root),
+    job = event.url.pathname.startsWith("/jobs/");
+  const scope = databasePerRequest(client, afterAnswer, history, job ? null : undefined);
+  const patient = databasePerRequest(client, afterAnswer, history, null);
   // A reset can check money history after the response has closed its database connection.
   // Give deferred auth work its own connection, opened only if it queries the database.
   const schedule = root.runInBackground;
   root.runInBackground = task =>
     schedule(async () => {
-      await scope({
+      await patient({
         event,
         resolve: async () => {
           await task();

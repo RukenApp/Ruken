@@ -1,0 +1,99 @@
+<!doctype html>
+<!-- The page when nothing else can be drawn: our side broke before a page was made, most often because the database doesn't
+     answer. SvelteKit shows it as it is, and src/features/shell/trouble.ts in the person's own language. It asks for no other
+     file, so it stands when everything else is down. It looks like the app's own "This page didn't load" (MessagePage), and
+     tests/features/shell/trouble.test.ts holds its words and colours to the app's. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>This page didn't load</title>
+    <link rel="icon" href="/icon-32.png" sizes="32x32" type="image/png" />
+    <style>
+      :root {
+        color-scheme: dark;
+      }
+      body {
+        margin: 0;
+        display: grid;
+        place-content: center;
+        justify-items: center;
+        gap: 16px;
+        box-sizing: border-box;
+        min-height: 100vh;
+        min-height: 100dvh;
+        padding: 22px;
+        text-align: center;
+        color: #ffffff;
+        background: #112f2c;
+        font-family: "Schibsted Grotesk", system-ui, sans-serif;
+      }
+      .mark {
+        display: grid;
+        place-items: center;
+        width: 96px;
+        height: 96px;
+        border-radius: 50%;
+        color: #a7d4e4;
+        background: #004f46;
+      }
+      svg {
+        width: 45px;
+        height: 45px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2.2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      h1 {
+        max-width: 35rem;
+        margin: 0;
+        font: 400 2.5rem / 1.15 "Young Serif", Georgia, serif;
+      }
+      p {
+        max-width: 29rem;
+        margin: 0;
+        color: #b4cdc2;
+        font-size: 1.25rem;
+        line-height: 1.45;
+      }
+      a {
+        display: inline-flex;
+        align-items: center;
+        min-height: 56px;
+        padding: 0 28px;
+        border-radius: 30px;
+        color: #ffffff;
+        background: #006eb8;
+        font-size: 1.25rem;
+        font-weight: 600;
+        text-decoration: none;
+      }
+      a:focus-visible {
+        outline: 3px solid #ffffff;
+        outline-offset: 3px;
+      }
+      @media (max-width: 30rem) {
+        h1 {
+          font-size: 1.9rem;
+        }
+      }
+      @media (max-height: 31.25rem) and (orientation: landscape) {
+        body {
+          gap: 8px;
+        }
+      }
+    </style>
+  </head>
+  <body data-status="%sveltekit.status%">
+    <span class="mark">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4" /><path d="M5 4h11l-2 4 2 4H5" /></svg>
+    </span>
+    <h1>This page didn't load</h1>
+    <p>Something broke on our side. Try again in a moment.</p>
+    <!-- An empty address is the page's own, so it works with no script. -->
+    <a href="">Try again</a>
+  </body>
+</html>

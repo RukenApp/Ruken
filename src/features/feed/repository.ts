@@ -119,7 +119,7 @@ export function feedRepository(
     return new Map(rows.map(row => [row.gameId, Number(row.beats)]));
   }
 
-  async function playDays(since: Date, now: Date, gameIds: readonly string[]): Promise<PlayDayRow[]> {
+  async function playDays(since: Date, now: Date, gameIds: readonly string[], userId?: string): Promise<PlayDayRow[]> {
     if (gameIds.length === 0) return [];
     const earliestStart = new Date(since.getTime() - PLAY_SESSION_LIFE_MS);
     const rows = await db.$queryRaw<
@@ -137,6 +137,7 @@ export function feedRepository(
           AND u."feedPersonal"
           AND (u."feedResetAt" IS NULL OR b."receivedAt" > u."feedResetAt")
           AND s."gameId" = ANY(${[...gameIds]})
+          AND (${userId ?? null}::text IS NULL OR s."userId" = ${userId ?? null}::text)
           AND s."startedAt" >= ${earliestStart}
           AND s."startedAt" <= ${now}
           AND b.attentive
