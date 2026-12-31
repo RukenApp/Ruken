@@ -43,7 +43,11 @@ export function movePages() {
           [leaves, comes].some(path => path.startsWith("/settings")),
         );
         const pages = document.startViewTransition(() => {
+          // A card that is there from the start comes in with its page (Card.svelte).
+          const arrived = () => document.documentElement.toggleAttribute("data-arriving", false);
+          document.documentElement.toggleAttribute("data-arriving", true);
           go();
+          complete.then(arrived, arrived);
           return complete;
         });
         // Another page asked for meanwhile, or a hidden window, ends the move early. The page is there either way.

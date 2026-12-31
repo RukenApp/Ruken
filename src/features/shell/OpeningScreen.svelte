@@ -1,5 +1,6 @@
 <!-- Game Pass opening screen, drawn whole in Ruken's own apps. In a browser the page the server drew is there to read already,
-     so all that shows over it is a thin line along the top, until it can be pressed or has failed. Both states ship in the HTML so retry works even if hydration never starts. -->
+     so all that shows over it is a thin line along the top, until it can be pressed or has failed. Both states ship in the HTML so retry works even if hydration never starts.
+     It is for opening Ruken: from one of Ruken's pages to the next, app.html says `data-inside`, and only the retry shows. -->
 <script lang="ts">
   import Button from "../../lib/ui/Button.svelte";
   import ProgressBar from "../../lib/ui/ProgressBar.svelte";
@@ -54,6 +55,9 @@
     place-items: center;
     background: var(--felt);
     overflow: auto;
+  }
+  :global(:root[data-inside]) .opening[data-state="opening"] {
+    display: none;
   }
   .mark {
     display: grid;
