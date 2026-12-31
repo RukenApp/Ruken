@@ -1,6 +1,6 @@
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { settingsFixture } from "../../support/settings.ts";
-import { openApp } from "../../support/phone.ts";
+import { openApp, pageRoot } from "../../support/phone.ts";
 import { pageHasSettled, waitForState } from "../../support/wait.ts";
 import { checkPage } from "../inbox/check-page.ts";
 
@@ -153,6 +153,7 @@ test("someone starts a studio and asks a friend on, who sees its numbers and not
     await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
     // It is still taken back when the page opens again.
     await page.reload();
+    await waitForState(pageRoot(page), "ready");
     await expect(team).toContainText("Just you");
     await expect(team).not.toContainText("waiting for a yes");
     await send(jo.handle);

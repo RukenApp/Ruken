@@ -3,7 +3,7 @@ import { verifyPassword } from "better-auth/crypto";
 import { notTheCode, somewhereElse } from "../support/accounts.ts";
 import { handOn, type Hand } from "../support/hands.ts";
 import { plugInPad } from "../support/pad.ts";
-import { openApp } from "../support/phone.ts";
+import { openApp, pageRoot } from "../support/phone.ts";
 import { settingsFixture, typeCode } from "../support/settings.ts";
 import { putOnStaff, takeOffStaff } from "../support/staff.ts";
 import { pageHasSettled, waitForState } from "../support/wait.ts";
@@ -423,6 +423,8 @@ async function nameWith(hand: Hand, page: Page, info: TestInfo) {
     await waitForState(step(page, "settings"), "rest");
     await hands.press(row(page, w.name));
     await waitForState(step(page, "name"), "rest");
+    // The server draws this card, and keys reach it once its script is there.
+    await waitForState(pageRoot(page), "ready");
     await hands.type(field(page, w.display).first(), "river");
     await hands.type(page.getByLabel(a.address).and(page.locator("input")), "r" + id.slice(0, 5));
     await hands.press(button(words.cookies.save));
