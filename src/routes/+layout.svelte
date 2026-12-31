@@ -5,7 +5,7 @@
   import { goto } from "$app/navigation";
   import { resolve } from "$app/paths";
   import Toast from "../lib/ui/Toast.svelte";
-  import type { Snippet } from "svelte";
+  import { untrack, type Snippet } from "svelte";
   import "../lib/ui/tokens.css";
   import "../lib/ui/moves.css";
   import "../lib/ui/letters.css";
@@ -58,9 +58,16 @@
             ? words.gettingIn.title.forgot
             : (page.data.tabName ?? page.data.title),
   );
+  const tab = $derived(named ? named + " - Ruken" : words.wordmark.title);
+  // A page that names its own tab leaves that name behind when it goes. So each new page starts from this one, before it is drawn.
+  const route = $derived(page.route.id);
+  $effect.pre(() => {
+    void route;
+    document.title = untrack(() => tab);
+  });
 </script>
 
-<svelte:head><title>{named ? named + " - Ruken" : words.wordmark.title}</title></svelte:head>
+<svelte:head><title>{tab}</title></svelte:head>
 
 {#if spoken === language}
   {#key spoken}

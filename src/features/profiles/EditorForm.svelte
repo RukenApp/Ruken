@@ -17,6 +17,8 @@
     title,
     back,
     children,
+    preview,
+    previewStays = false,
     action,
     disabled,
     issue = $bindable(),
@@ -27,6 +29,10 @@
     title: string;
     back?: "/make/page" | "/make/page/links" | { link: string };
     children: Snippet<[boolean]>;
+    /** What their page will look like: above the question, or beside it on a sideways screen. */
+    preview?: Snippet;
+    /** On a phone it stays in sight while they scroll through what they can pick. */
+    previewStays?: boolean;
     action?: string;
     disabled?: boolean;
     issue?: EditorProblem;
@@ -107,13 +113,20 @@
   };
 </script>
 
-<section class="editor rk-solid rk-light-fields" data-editor data-state={phase}>
+<section
+  class="editor rk-solid rk-light-fields"
+  class:beside={!!preview}
+  class:stays={previewStays}
+  data-editor
+  data-state={phase}
+>
   {#if back}
     <a href={resolve(kept(typeof back === "string" ? back : `/make/page/links/${back.link}`))} class="back">
       <Icon name="back" size="small" />{words.back}
     </a>
   {/if}
   <h1>{title}</h1>
+  {#if preview}<div class="preview">{@render preview()}</div>{/if}
   <form
     method="post"
     action={"?as=" + String(page.data.as ?? "me")}
@@ -165,6 +178,43 @@
     min-height: var(--target-small);
     color: var(--chalk);
     text-decoration: none;
+  }
+  .preview {
+    align-self: start;
+  }
+  @media (orientation: landscape) and (min-width: 40rem) {
+    .beside {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+      width: min(100%, calc(var(--help-width) * 1.6));
+      column-gap: var(--space-5);
+    }
+    .beside > :is(.back, h1) {
+      grid-column: 1 / -1;
+    }
+    .preview {
+      position: sticky;
+      top: calc(var(--top-row-height) + var(--space-3));
+    }
+  }
+  @media (orientation: portrait) and (max-width: 37.5rem) {
+    /* Not a grid: there, what is stuck can't leave its own row. */
+    .stays {
+      display: flex;
+      flex-direction: column;
+    }
+    .stays > .back {
+      align-self: start;
+    }
+    .stays > .preview {
+      align-self: stretch;
+      position: sticky;
+      top: var(--top-row-height);
+      z-index: var(--layer-top);
+    }
+    /* What a key reaches stops clear of it. */
+    .stays form :global(button) {
+      scroll-margin-top: calc(var(--top-row-height) + var(--target-big) * 3);
+    }
   }
   @media (max-width: 37.5rem), (max-height: 30rem) {
     h1 {
