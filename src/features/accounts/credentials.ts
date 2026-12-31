@@ -250,7 +250,11 @@ export function credentials({ db, clock, root, auth, limiter, send, codeFailure,
    * Asked before something a borrowed or forgotten screen must not do: letting a computer in, making a key, deleting the account. It has
    * every limit a sign-in has.
    */
-  async function isThem(who: Who, address: string, password: unknown) {
+  async function isThem(
+    who: Who,
+    address: string,
+    password: unknown,
+  ): Promise<"ok" | "failed" | "wrongpw" | "many" | "locked"> {
     const proofs = await proofsOf(who);
     if (!proofs || proofs === "gone") return "failed";
     return (await wrongPassword(proofs, typeof password === "string" ? password : "", address)) ?? "ok";

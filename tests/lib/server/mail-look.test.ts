@@ -84,7 +84,7 @@ describe.each(languages)("the account mails in %s", file => {
       { label: w.parent.button, href: `${SITE}/parent/x` },
     );
     for (const kind of ["phoneChanged", "emailChanged"] as const) {
-      const look = lookOf(w[kind].subject, w[kind].body(SITE, "Phone, TX, US"));
+      const look = lookOf(w[kind].subject, w[kind].body(SITE));
       expect(look.button).toBeUndefined();
       expect(look.lines![0]).toContain(SITE);
     }

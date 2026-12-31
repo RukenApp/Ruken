@@ -276,6 +276,8 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 - Deleting an account also deletes its number from "Tell me when" and its wrong password tries: `tests/features/accounts/purge.pg.ts`.
 - Changing your number deletes the old one from "Tell me when": `tests/features/accounts/accounts.pg.ts`.
 - Wrong password tries are forgotten a day after the last one, by the hourly sweep: `tests/features/accounts/sign-in-guards.pg.ts` › `forgets a number a day after its last wrong guess, and not a moment sooner`
+- The password is asked again before a computer is let in, a key is made or the account is deleted, and a code in an address lets nothing in: `tests/features/accounts/helper-keys.pg.ts`, `tests/api/v1-cli.pg.ts` and `tests/journeys/settings.pw.ts`.
+- A sign-in from a new kind of device or a new country sends an email with a way to change the password: `tests/features/accounts/email-sign-in.pg.ts`.
 - The "Tell me when" text goes once and then the number is deleted (nothing sends it yet): `tests/features/accounts/opening-text.pg.ts`.
 - `tests/journeys/settings.pw.ts` › `signed-out You in the shared frame restores focus for keys and clears it for taps`
 - `tests/journeys/settings.pw.ts` › `signed-out You in the feed continues to /me after sign-in`
@@ -317,6 +319,7 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 - The maker deal, the check, and Send for a check: `tests/journeys/studio-send.pw.ts` › `a maker agrees to the deal, tries the game, reads the machine's report, and sends it for a check`
 - A website that the machine found: `tests/journeys/studio/changes.pw.ts` › `a maker lists a website the machine found in their files, then sends the game`
 - A draft is thrown away: `tests/journeys/studio-send.pw.ts` › `a maker throws a draft away after its question`
+- Another maker gets nothing from any address about a game, and changes nothing there: `tests/api/other-makers-game.pg.ts`.
 
 ## A studio with several people (slice 4b)
 
@@ -782,6 +785,7 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - `tests/journeys/staff/people.pw.ts` › `the owner adds someone to staff and changes what they can do`
 - `tests/journeys/staff/people.pw.ts` › `a Lead pauses someone, resets their code app and takes them off, with a gamepad`
 - `tests/journeys/staff/people.pw.ts` › `a Lead can't change another Lead, and can't make one`
+- What gives someone more on the staff pages takes six new numbers from the presser's own code app. Five wrong tries lock the door too, and what takes something away needs none: `tests/features/staff/team.pg.ts`.
 - `tests/features/staff/team.pg.ts` holds the rules under them: a job and its roles in one transaction, who may touch whom, and a suspension and a place on staff at once.
 - `tests/journeys/staff/first-week.pw.ts` › `a first-week call is looked over`
 - `tests/journeys/staff/first-week.pw.ts` › `a practice call changes nothing`

@@ -113,7 +113,7 @@ async function press(
   request: Request,
   { staff, userId }: Access,
   kind: string,
-  what: object,
+  what: Parameters<typeof fingerprint>[1],
   about: string,
   refusal: (no: TeamRefusal) => 404,
   code: TypedCode | null,
