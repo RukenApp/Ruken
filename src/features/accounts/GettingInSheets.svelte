@@ -612,7 +612,7 @@
           {/if}
         {/if}
         {#if checking}
-          <p>{by.sent(number)}</p>
+          <p>{sheet === "newpw" && way === "email" ? e.gettingIn.sentIf(number) : by.sent(number)}</p>
           <CodeBoxes
             fieldsOnly
             label={codeWords.label}

@@ -20,6 +20,8 @@ export const words = {
     hint: (age: number) => `On t'enverra un code par e-mail. Il faut avoir ${age} ans ou plus.`,
     sent: (email: string) =>
       `On a envoyé 6 chiffres à ${email}. Tu ne les vois pas ? Regarde dans tes spams ou courriers indésirables.`,
+    sentIf: (email: string) =>
+      `Si un compte Ruken utilise ${email}, on y a envoyé 6 chiffres. Tu ne les vois pas ? Regarde dans tes spams ou courriers indésirables, ou essaie un autre e-mail.`,
     taken: "Cet e-mail a déjà un compte.",
     nophone: "Aucun compte n'utilise encore cet e-mail. Vérifie-le, ou crée un compte.",
     locked:

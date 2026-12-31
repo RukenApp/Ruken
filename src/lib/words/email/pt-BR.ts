@@ -18,6 +18,8 @@ export const words = {
     texting: "Enviando e-mail",
     hint: (age: number) => `Vamos mandar um código por e-mail. Você precisa ter ${age} anos ou mais.`,
     sent: (email: string) => `Enviamos 6 números para ${email}. Não chegou? Olhe no spam ou no lixo eletrônico.`,
+    sentIf: (email: string) =>
+      `Se uma conta do Ruken usa ${email}, enviamos 6 números para lá. Não chegou? Olhe no spam ou no lixo eletrônico, ou tente outro e-mail.`,
     taken: "Este e-mail já tem uma conta.",
     nophone: "Nenhuma conta usa este e-mail ainda. Confira o e-mail ou crie uma conta.",
     locked:

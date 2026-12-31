@@ -17,6 +17,9 @@ export const words = {
     texting: "Emailing you",
     hint: (age: number) => `We'll email you a code. You need to be ${age} or older.`,
     sent: (email: string) => `We sent 6 numbers to ${email}. Not there? Look in your spam or junk.`,
+    /** After "Forgot your password?". Nothing goes to an email that no account uses, and the card can't say so to a stranger. */
+    sentIf: (email: string) =>
+      `If a Ruken account uses ${email}, we sent it 6 numbers. Not there? Look in your spam or junk, or try another email.`,
     taken: "This email already has an account.",
     nophone: "No account uses this email yet. Check it, or make an account.",
     locked: "Too many wrong tries. To keep your account safe, we'll email you a code and you pick a new password.",

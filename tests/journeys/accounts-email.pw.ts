@@ -81,6 +81,7 @@ test("a teen joins with an email, asks a parent by email, forgets the password a
     await field(page, words.field.email).fill(email);
     await button(by.text).click();
     await state("newpw", "waiting");
+    await expect(page.getByText(by.sentIf(email))).toBeVisible();
     await field(page, emailWords.code.label).fill(await readCode(email));
     await field(page, w.newPassword).fill("newpassword");
     await button(w.save).click();
@@ -91,6 +92,23 @@ test("a teen joins with an email, asks a parent by email, forgets the password a
     await db.parentAsk.deleteMany({ where: { teen: { email } } });
     await db.makerPage.deleteMany({ where });
     await db.user.deleteMany({ where: { email } });
+    await cleanup();
+  }
+});
+
+test("asking for a new password with an email no account uses says so, and sends nothing", async ({ page }, info) => {
+  const { phone, text, button, state, cleanup } = accountFixture(page, info, "623");
+  await somewhereElse(page);
+  const email = inboxFor(phone, "nobody");
+  try {
+    await openApp(page, "/forgot-password");
+    await byEmail(page);
+    await field(page, words.field.email).fill(email);
+    await button(by.text).click();
+    await state("newpw", "waiting");
+    await expect(page.getByText(by.sentIf(email))).toBeVisible();
+    expect(await text(email)).toBeNull();
+  } finally {
     await cleanup();
   }
 });
