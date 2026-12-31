@@ -4,7 +4,8 @@
 import { describe, expect, it } from "bun:test";
 import { readFileSync } from "node:fs";
 import { GET } from "../../../src/routes/errors-check/+server.ts";
-import { cacheHandles, environmentOf, sentryOptions, withPlainAddresses } from "../../../src/features/shell/errors.ts";
+import { sentryOptions, withPlainAddresses } from "../../../src/features/shell/error-options.ts";
+import { cacheHandles, environmentOf } from "../../../src/features/shell/errors.ts";
 
 describe("error reports", () => {
   it("name a pull request's preview and a copy on this machine as preview, and every other address production", () => {

@@ -106,7 +106,9 @@
   <Stage><CookiesNotice view="choices" onsave={() => {}} onwhole={() => {}} /></Stage>
 </Story>
 <Story asChild name="CookiesNotice, saving"><Stage><CookiesNotice now="saving" /></Stage></Story>
-<Story asChild name="CookiesNotice, didn't save"><Stage><CookiesNotice view="choices" now="failed" onsave={() => {}} /></Stage></Story>
+<Story asChild name="CookiesNotice, didn't save">
+  <Stage><CookiesNotice view="choices" now="failed" onsave={() => {}} /></Stage>
+</Story>
 <Story asChild name="CookiesNotice, what always stays">
   <Stage><CookiesNotice view="keep" onwhole={() => {}} /></Stage>
 </Story>
