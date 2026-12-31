@@ -3,6 +3,7 @@
   import { resolve } from "$app/paths";
   import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
   import { page } from "$app/state";
+  import { clearFocus } from "../../lib/ui/clear-focus.ts";
   import { enhance, type SubmitFunction } from "$app/forms";
   import { onDestroy, type Snippet } from "svelte";
   import Button from "../../lib/ui/Button.svelte";
@@ -118,6 +119,7 @@
   class:beside={!!preview}
   class:stays={previewStays}
   data-editor
+  {@attach previewStays && clearFocus}
   data-state={phase}
 >
   {#if back}

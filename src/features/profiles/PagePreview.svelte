@@ -23,6 +23,8 @@
   } = $props();
   const words = getWords();
   const { pageEditor: w } = pickProfileWords(words.locale);
+  /** "ruken.io/", which a phone leaves out to keep the address whole. */
+  const site = w.address("").slice(0, -1);
   const placed = $derived(crop && `transform: translate(${crop.x}%, ${crop.y}%) scale(${crop.size})`);
   const banner = $derived(crop?.kind === "banner" ? crop.src : profile.banner);
   const top = $derived(profile.sections.includes("games") ? game : null);
@@ -40,7 +42,7 @@
       </span>
       <span class="names">
         <span class="name">{profile.name}</span>
-        <span class="address">{w.address(profile.handle)}</span>
+        <span class="address"><span class="site">{site}</span>{"@" + profile.handle}</span>
       </span>
       {#if profile.oneLine}<span class="line">{profile.oneLine}</span>{/if}
       <span class="follow">{words.follow.follow}</span>
@@ -159,8 +161,9 @@
     color: var(--pg-card);
   }
 
-  /* A phone needs the room for what is being picked. */
-  @media (orientation: portrait) and (max-width: 37.5rem) {
+  /* A phone, either way up, needs the room for what is being picked. Each name keeps to one line, so the longest one makes it no
+     taller than EditorForm.svelte leaves room for. */
+  @media (orientation: portrait) and (max-width: 37.5rem), (max-height: 30rem) {
     .preview {
       gap: var(--space-2);
       padding: var(--space-2);
@@ -183,8 +186,17 @@
     .name {
       font-size: var(--text-lg);
     }
-    .line {
+    .line,
+    .site {
       display: none;
+    }
+    .name,
+    .address,
+    .game b,
+    .follow {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
     .follow {
       width: auto;

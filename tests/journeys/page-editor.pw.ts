@@ -262,3 +262,83 @@ test("a page that names its own tab doesn't leave that name on the next one", as
     await finish();
   }
 });
+
+test("a maker sees the page while picking its look, and a key's place stays clear of it", async ({ page }, info) => {
+  const { db, profile, editor, finish, link, button, state } = await maker(page, info, "789");
+  // The longest name and address there can be.
+  const name = "Wandering Moonlight Lantern Workshop Two",
+    handle = ("fern-" + crypto.randomUUID().replaceAll("-", "")).slice(0, 30);
+  await db.makerPage.update({ where: { id: profile.id }, data: { name, handle } });
+  const publicId =
+    "look" +
+    crypto
+      .randomUUID()
+      .replace(/[^a-f]/g, "")
+      .padEnd(6, "x")
+      .slice(0, 6);
+  const { id } = await db.game.create({
+    data: {
+      makerUserId: profile.userId,
+      slug: publicId,
+      publicId,
+      name: "Moon Jump",
+      oneLine: "Hop over stars.",
+      repoFullName: "preview-maker/game",
+      ageRating: "age_3",
+      playsOn: "phone_and_computer",
+    },
+  });
+  const preview = editor.getByRole("img", { name: "Your page" });
+  try {
+    const pull = await db.gamePull.create({
+      data: {
+        id: crypto.randomUUID(),
+        gameId: id,
+        commitSha: "a".repeat(40),
+        fileCount: 1,
+        totalBytes: 10n,
+        connectHosts: [],
+        pulledAt: new Date(),
+      },
+    });
+    await db.game.update({
+      where: { id },
+      data: { state: "live", livePullId: pull.id, releasedAt: new Date("2026-01-01") },
+    });
+    await openApp(page, home + "/photo");
+    await state("rest");
+    await editor.locator('input[type="file"]').setInputFiles("src/stories/clips/ladder/maker-photo.jpg");
+    await button("Bigger").click();
+    await expect(preview.locator(".photo img")).toHaveCSS("transform", "matrix(1.25, 0, 0, 1.25, 0, 0)");
+    await openApp(page, home + "/colours");
+    await state("rest");
+    await expect(preview).toContainText(name);
+    await expect(preview).toContainText("Moon Jump");
+    expect(await layoutProblems(page)).toEqual([]);
+
+    await button("Save").focus();
+    for (const colour of ["Wada 18", "Wada 16", "Wada 6", "Wada 4", "Wada 2", "Ruken"]) {
+      while (!(await button(colour).evaluate(el => el === document.activeElement)))
+        await page.keyboard.press("Shift+" + tabKey(page));
+      const [box, seen] = [await button(colour).boundingBox(), await preview.boundingBox()];
+      const beside = seen!.x + seen!.width <= box!.x;
+      expect(beside || box!.y >= seen!.y + seen!.height, colour + " is clear of the page").toBe(true);
+    }
+
+    await openApp(page, home + "/sections");
+    await editor.getByRole("switch", { name: "Games" }).click();
+    await state("saved");
+    await openApp(page, home + "/colours");
+    await expect(preview).toContainText(name);
+    await expect(preview).not.toContainText("Moon Jump");
+    await link("Back").click();
+    await state("rest");
+  } finally {
+    // A game that was live is kept, so it goes to nobody's page.
+    await db.game.update({
+      where: { id },
+      data: { state: "thrown_away", livePullId: null, makerUserId: "ruken-custodian" },
+    });
+    await finish();
+  }
+});
