@@ -210,6 +210,11 @@ export const lasted = (seconds: number, locale: string) =>
   }).format(seconds >= 3600 ? Math.floor(seconds / 3600) : Math.max(1, Math.floor(seconds / 60)));
 
 /** Hours of play, to a tenth. */
+/** A calendar day in Chicago, given as 2026-12-31. Read at noon, so no hour's change moves it. */
+export const chicagoDay = (day: string, locale: string) =>
+  new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", timeZone: "America/Chicago" }).format(
+    new Date(day + "T18:00:00Z"),
+  );
 export const hoursOf = (seconds: number) => Math.round(seconds / 360) / 10;
 
 /** The reasons a page can be reported and taken down for, as its reporter read them. Its owner reads the same ones back. */

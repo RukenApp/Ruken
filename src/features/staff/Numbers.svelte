@@ -7,13 +7,13 @@
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
   import type { NumbersView } from "./rooms/numbers.browser.ts";
   import StaffPage from "./StaffPage.svelte";
+  import { chicagoDay } from "./views.ts";
 
   let { view, onback }: { view: NumbersView; onback?: () => void } = $props();
   const { locale } = getWords(),
     words = pickStaffWords(locale),
     w = words.numbers;
   const n = (value: number) => value.toLocaleString(locale);
-  const day = new Intl.DateTimeFormat(locale, { month: "short", day: "numeric", timeZone: "America/Chicago" });
   const percent = (part: number, whole: number) => (whole ? Math.round((100 * part) / whole) : 0);
   const after = (days: number) => w.after[days as keyof typeof w.after];
   const share = (part: number) => (view.clips.shown ? w.share(percent(part, view.clips.shown)) : undefined);
@@ -75,7 +75,7 @@
         <tbody>
           {#each view.weeks.toReversed() as { from, joined, players, plays } (from)}
             <tr>
-              <th scope="row">{day.format(new Date(from + "T18:00:00Z"))}</th><td>{n(joined)}</td><td>{n(players)}</td><td>
+              <th scope="row">{chicagoDay(from, locale)}</th><td>{n(joined)}</td><td>{n(players)}</td><td>
                 {n(plays)}
               </td>
             </tr>
@@ -104,7 +104,7 @@
   }
   th,
   td {
-    padding: var(--space-2) var(--space-1);
+    padding: var(--space-2) 0 var(--space-2) var(--space-3);
     text-align: right;
     vertical-align: bottom;
   }
@@ -113,6 +113,7 @@
     font: var(--weight-text) var(--text-sm)/var(--line-tight) var(--font-text);
   }
   th:first-child {
+    padding-left: 0;
     text-align: left;
   }
   tbody tr {

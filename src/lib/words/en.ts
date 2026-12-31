@@ -357,6 +357,8 @@ export const words = {
     placeholder: "A game, a maker or a member",
     title: "Find a game",
     hint: "Type the name of a game, a maker or a member.",
+    fresh: "New on Ruken",
+    kinds: "Pick a kind of game",
     games: "Games",
     makers: "Makers",
     members: "Members",

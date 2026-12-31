@@ -99,6 +99,8 @@ One line per journey: what a person does, and the test that proves it, written `
 ## Search (slice 2)
 
 - Find games and makers with the keyboard and clear results: `tests/journeys/search.pw.ts` › `search finds games and listed makers, asks before following and clears`
+- See the newest games before typing, and pick a kind: `tests/journeys/search.pw.ts` › `before anything is typed, Search shows the newest games and the kinds to pick from`
+- Go back into the game they played last: `tests/journeys/search.pw.ts` › `a player goes straight back into the game they played last, from the top of Search`
 - Restore searches with browser history: `tests/journeys/search.pw.ts` › `Back and Forward restore the search field and results`
 - Recover from an unavailable database: `tests/journeys/search.pw.ts` › `search retries a failed lookup and shows the recovered answer`
 - Type with a controller: `tests/journeys/search.pw.ts` › `the gamepad opens the search keyboard, types and erases`

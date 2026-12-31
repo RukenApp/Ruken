@@ -368,6 +368,8 @@ export const words = {
     placeholder: "Um jogo, um autor ou um membro",
     title: "Encontre um jogo",
     hint: "Digite o nome de um jogo, de um autor ou de um membro.",
+    fresh: "Novos no Ruken",
+    kinds: "Escolha um tipo de jogo",
     games: "Jogos",
     makers: "Autores",
     members: "Membros",

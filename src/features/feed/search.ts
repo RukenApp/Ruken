@@ -2,7 +2,7 @@ import { canList, type ListAge } from "./list-age.ts";
 import { ladderFolderOf } from "../games/games.ts";
 import { asked } from "../../lib/words/asked.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
-import type { FeedRepository, Found, Maker } from "./ports.ts";
+import type { Browse, FeedRepository, Found, ListedGame, Maker } from "./ports.ts";
 
 // Search, from the feed's top bar: the games on the feed and the makers who made them, found by what a person types.
 // A mute hides the maker row but leaves the game searchable. Apply both rules before ranking and truncation.
@@ -26,7 +26,7 @@ type SearchDeps = Pick<FeedRepository, "liveGames" | "makersOf"> & {
   media(key: string): string;
 };
 
-export type { Found } from "./ports.ts";
+export type { Browse, Found } from "./ports.ts";
 
 export type Candidate = Pick<Maker, "handle" | "name" | "photoKey"> & { adult: boolean; following: boolean };
 
@@ -126,14 +126,12 @@ function isKind(kinds: readonly string[] = [], wanted: string) {
   return kinds.some(kind => said.some(words => plainWords(words[kind] ?? kind) === wanted));
 }
 
-export function createSearch(deps: SearchDeps) {
-  /** The games and makers that match `query`. An empty search finds nothing. */
-  async function find(query: string, ageBand: ListAge = null, viewerId: string | null = null): Promise<Found> {
-    const bounded = query.slice(0, SEARCH_LONGEST);
-    const wanted = plainWords(bounded);
-    const result: Found = { games: [], makers: [], members: [], memberState: "none" };
-    if (!wanted) return result;
+/** The most games shown before anything is typed. */
+const BROWSE_MAX = 24;
 
+export function createSearch(deps: SearchDeps) {
+  /** The live games this person may see, each with the clip its tile shows, and their makers. */
+  async function visible(ageBand: ListAge, viewerId: string | null) {
     const live = await deps.liveGames();
     const scope = await deps.discovery?.(viewerId, [...new Set(live.map(g => g.makerUserId))]);
     const games = live.flatMap(game => {
@@ -146,6 +144,46 @@ export function createSearch(deps: SearchDeps) {
       games.length === 0
         ? new Map<string, Maker>()
         : await deps.makersOf([...new Set(games.map(game => game.makerUserId))]);
+    return { scope, games, makers };
+  }
+  const tile = (game: ListedGame & { clip: { key: string } }, maker: Maker | undefined) => ({
+    slug: game.slug,
+    name: game.name,
+    oneLine: game.oneLine,
+    maker: maker?.name ?? null,
+    still: deps.media(ladderFolderOf(game.clip.key) + "poster.jpg"),
+  });
+
+  /** What the page shows before anything is typed: the newest games, and the kinds there are to pick from. */
+  async function browse(ageBand: ListAge = null, viewerId: string | null = null): Promise<Browse> {
+    const { scope, games, makers } = await visible(ageBand, viewerId);
+    const shown = games
+      .filter(game => !scope?.muted.has(game.makerUserId))
+      .sort((a, b) => b.liveSince.getTime() - a.liveSince.getTime() || a.slug.localeCompare(b.slug, "en"));
+    const many = new Map<string, number>();
+    for (const kind of shown.flatMap(game => game.kinds ?? [])) many.set(kind, (many.get(kind) ?? 0) + 1);
+    const said: Record<string, string> = pickMakerWords(asked()).questions.kinds;
+    return {
+      games: shown.slice(0, BROWSE_MAX).map(game => tile(game, makers.get(game.makerUserId))),
+      // With one game there is nothing to pick between.
+      kinds:
+        shown.length < 2
+          ? []
+          : [...many]
+              .map(([kind, count]) => ({ word: said[kind] ?? kind, count }))
+              .sort((a, b) => b.count - a.count || a.word.localeCompare(b.word, asked()))
+              .map(({ word }) => word),
+    };
+  }
+
+  /** The games and makers that match `query`. An empty search finds nothing. */
+  async function find(query: string, ageBand: ListAge = null, viewerId: string | null = null): Promise<Found> {
+    const bounded = query.slice(0, SEARCH_LONGEST);
+    const wanted = plainWords(bounded);
+    const result: Found = { games: [], makers: [], members: [], memberState: "none" };
+    if (!wanted) return result;
+
+    const { scope, games, makers } = await visible(ageBand, viewerId);
 
     const gamesBy = (match: typeof matchRank) =>
       games.flatMap(game => {
@@ -161,13 +199,7 @@ export function createSearch(deps: SearchDeps) {
         return [
           {
             rank,
-            item: {
-              slug: game.slug,
-              name: game.name,
-              oneLine: game.oneLine,
-              maker: maker?.name ?? null,
-              still: deps.media(ladderFolderOf(game.clip.key) + "poster.jpg"),
-            },
+            item: tile(game, maker),
           },
         ];
       });
@@ -239,7 +271,7 @@ export function createSearch(deps: SearchDeps) {
     return result;
   }
 
-  return { find };
+  return { find, browse };
 }
 
 export type Search = ReturnType<typeof createSearch>;

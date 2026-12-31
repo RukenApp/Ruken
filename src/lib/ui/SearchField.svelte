@@ -87,6 +87,7 @@
     min-width: 0;
     min-height: var(--target-small);
     border: 0;
+    text-overflow: ellipsis;
     background: none;
     color: inherit;
     font: var(--weight-text) var(--text-lg) / 1 var(--font-text);

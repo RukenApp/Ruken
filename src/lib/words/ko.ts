@@ -357,6 +357,8 @@ export const words = {
     placeholder: "게임, 제작자, 회원",
     title: "게임 찾기",
     hint: "게임, 제작자, 회원의 이름을 입력해 주세요.",
+    fresh: "Ruken의 새 게임",
+    kinds: "게임 종류 고르기",
     games: "게임",
     makers: "제작자",
     members: "회원",

@@ -55,6 +55,8 @@
   onback={frame.back}
   query={data.query}
   found={data.found}
+  browse={data.browse}
+  played={data.played}
   longest={data.longest}
   onsearch={search}
 />

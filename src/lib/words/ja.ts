@@ -361,6 +361,8 @@ export const words = {
     placeholder: "ゲーム、制作者、メンバー",
     title: "ゲームを探す",
     hint: "ゲーム、制作者、メンバーの名前を入力してください。",
+    fresh: "Rukenの新着",
+    kinds: "ゲームの種類を選ぶ",
     games: "ゲーム",
     makers: "制作者",
     members: "メンバー",

@@ -346,6 +346,8 @@ export const words = {
     placeholder: "游戏、制作者或用户",
     title: "查找游戏",
     hint: "输入游戏、制作者或用户的名字。",
+    fresh: "Ruken新游戏",
+    kinds: "选一类游戏",
     games: "游戏",
     makers: "制作者",
     members: "用户",

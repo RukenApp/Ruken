@@ -34,6 +34,21 @@ export async function library(viewer: Player, opensAt: Date | null, now = new Da
   };
 }
 
+/** The games they played last that can still be played, newest first. */
+export async function lastPlayed(viewer: Player, most: number) {
+  const history = await playedBy(viewer.userId);
+  const cards = await gameCards(
+    viewer,
+    history.map(({ gameId }) => gameId),
+  );
+  return history
+    .flatMap(({ gameId }) => {
+      const { name, slug, poster } = cards.get(gameId) ?? {};
+      return name && slug ? [{ name, slug, poster: poster ?? null }] : [];
+    })
+    .slice(0, most);
+}
+
 /**
  * What a person bought, also from a game or a maker that is gone. A game above their age is left out until they are old enough,
  * and `older` says that something is.
