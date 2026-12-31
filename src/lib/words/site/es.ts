@@ -132,6 +132,7 @@ export const words = {
     smallPrint: "La letra pequeña",
     privacy: "Privacidad",
     cookies: "Cookies",
+    contact: "Contacto",
     closing: "Ruken, 2026. Nunca te pedimos tu código.",
   },
 } satisfies SiteWordsShape;

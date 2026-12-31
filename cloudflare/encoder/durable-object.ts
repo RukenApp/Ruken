@@ -25,6 +25,8 @@ const PORT = 8080;
 /** How long the Container is given to start answering, a half second at a time. */
 const START_TRIES = 120;
 const MINUTE = 60_000;
+/** The longest one of a maker's clips may take. An alarm is stopped after 15 minutes. */
+const MAKER_LIMIT_MS = 12 * MINUTE;
 
 export class ClipEncoder extends DurableObject<EncoderEnv> {
   readonly #look?: (post: string, round: number) => Promise<void>;
@@ -137,7 +139,9 @@ export class ClipEncoder extends DurableObject<EncoderEnv> {
       const outcome = await makeLadder(
         {
           files: r2FileStore(this.env.GAME_FILES),
-          encode: encoderOver(port),
+          // A clip made to keep ffmpeg busy would outlive the alarm, leave no mark of its failure and be tried again for ever.
+          encode: (original, look) =>
+            within(AbortSignal.timeout(MAKER_LIMIT_MS), () => encoderOver(port)(original, look)),
           now: () => Date.now(),
           look: await this.ctx.storage.get<boolean>("look"),
         },

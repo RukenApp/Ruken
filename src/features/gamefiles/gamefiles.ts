@@ -1,6 +1,7 @@
 export { startGitHub, finishGitHub } from "./github-connect.ts";
 export { editionFilesOf } from "./editions.ts";
 export { pullGame } from "./pull.ts";
+export { MAX_MAKER_BYTES, tidyCopies } from "./room.ts";
 export { sendFromGitHub } from "./from-github.ts";
 export { gameFilesRepository, githubSendOf, setGitHubSend } from "./repository.ts";
 export { dropOldUploads, uploadsOf } from "./uploads.ts";

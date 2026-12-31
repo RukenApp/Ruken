@@ -22,6 +22,9 @@ export const words = {
     terms: "이용약관",
     privacy: "개인정보",
     cookies: "쿠키",
+    contact: "문의하기",
+    copyright: "무단으로 복사된 작품",
+    access: "장애가 있는 분을 위한 Ruken",
     agreement: "제작자 계약",
   },
   join: {

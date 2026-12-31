@@ -134,6 +134,7 @@ export const words = {
     smallPrint: "Letras miúdas",
     privacy: "Privacidade",
     cookies: "Cookies",
+    contact: "Contato",
     closing: "Ruken, 2026. Nunca pedimos seu código.",
   },
 } satisfies SiteWordsShape;

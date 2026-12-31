@@ -24,6 +24,7 @@ import { payWaits } from "./creator-lines.ts";
 import { inLedger, openMonth, postEntry, type LedgerLine, type LedgerTx } from "./ledger.ts";
 import { splitsOf } from "./shares.ts";
 import { markWay } from "./ways.ts";
+import { alarm } from "../../../lib/server/alarm.ts";
 
 // The payday list: who is paid, how much, and on which bank or wallet. One person asks and another says yes. Each of those changes runs
 // inside the transaction of the ask or of its answer, under the ledger's lock, which is taken before the ask's row. Then what goes before
@@ -951,7 +952,7 @@ export const settlePayout = (id: string, said: Said, clock: Clock = systemClock)
 
     if ("sent" in said) {
       if (await tx.payout.count({ where: { providerId: said.sent } })) {
-        console.error(`Payout ${id} came back with the number of another one`);
+        alarm(`Payout ${id} came back with the number of another one`);
         return "kept";
       }
       await movePayout(tx, payout, ["sent"], { providerId: said.sent, reason: "", now });

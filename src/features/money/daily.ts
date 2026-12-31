@@ -17,6 +17,7 @@ import {
 import { keepLook, payoutsEnded } from "./store/looks.ts";
 import { closeMonths, compareMonth, countMoves, hasClosed } from "./store/months.ts";
 import { rollUpPlay } from "./store/play-days.ts";
+import { alarm } from "../../lib/server/alarm.ts";
 
 type Step = readonly [name: string, step: (day: MoneyDay) => Promise<Counted>, until: number];
 /** The ones that post what is new. A month's check begins with them too. */
@@ -72,10 +73,10 @@ async function runSteps(steps: readonly Step[], day: Omit<MoneyDay, "hasTime">, 
     try {
       const counted = (did[name] = await step({ ...day, hasTime: () => hasTime(until) }));
       if (SETTLED.includes(name)) counted.odd = await notSettled(counted.odd);
-      if (counted.left) console.error(`The money job's ${name} left ${counted.left} for the next day`);
+      if (counted.left) alarm(`The money job's ${name} left ${counted.left} for the next day`);
       if (counted.failed || counted.odd.length || counted.left) failed.push(name);
     } catch (error) {
-      console.error(`The money job's ${name} stopped: ${error instanceof Error ? error.name : "unknown"}`);
+      alarm(`The money job's ${name} stopped: ${error instanceof Error ? error.name : "unknown"}`);
       failed.push(name);
     }
   }
@@ -152,7 +153,7 @@ export async function checkMonth(
     const moves = await countMoves();
     const said = await Promise.all([day.takings.report(month), within(payouts.held(), callMs)]).catch(
       (error: unknown) => {
-        console.error(`The provider said nothing about a month: ${error instanceof Error ? error.name : "unknown"}`);
+        alarm(`The provider said nothing about a month: ${error instanceof Error ? error.name : "unknown"}`);
         return null;
       },
     );
@@ -162,6 +163,6 @@ export async function checkMonth(
     const answer = await compareMonth(month, { report, held }, { ...day, moves }, byId, clock);
     if (answer !== "moved") return answer;
   }
-  console.error("A month can't be checked: money moved both times the provider was asked");
+  alarm("A month can't be checked: money moved both times the provider was asked");
   return { problem: "moved" as const };
 }

@@ -176,6 +176,8 @@ function brokenFor(prefix: string): FileStore {
       folder === prefix ? Promise.reject(new Error("the bucket is down")) : files.deleteAll(folder),
     hasAny: folder => files.hasAny(folder),
     list: folder => files.list(folder),
+    folders: folder => files.folders(folder),
+    measure: folder => files.measure(folder),
   };
 }
 

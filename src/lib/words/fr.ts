@@ -277,6 +277,7 @@ export const words = {
   },
   gameLoading: {
     gettingReady: "Le jeu se prépare",
+    slow: "Encore un peu de patience. Les gros jeux prennent plus de temps la première fois.",
     back: "Revenir",
     tell: "Prévenir son auteur",
     failed: (name: string) => `${name} ne s'est pas chargé`,

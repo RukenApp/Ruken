@@ -37,6 +37,7 @@ export function playRepository(db = prisma(), follow?: (at: Date) => Prisma.Sql)
         where: { slug },
         select: {
           name: true,
+          controls: true,
           maker: { select: { name: true, makerPage: { select: { name: true } } } },
           clips: {
             where: { encodedAt: { not: null }, ladder: { isEmpty: false } },
@@ -74,7 +75,7 @@ export function playRepository(db = prisma(), follow?: (at: Date) => Prisma.Sql)
         (game.pendingPull && game.pendingPull.gameId !== game.id)
       )
         return null;
-      const { livePull, pendingPull, pendingPullId, pulls, name, maker, clips, ...details } = game;
+      const { livePull, pendingPull, pendingPullId, pulls, name, maker, controls, clips, ...details } = game;
       const edition = version
         ? await db.gameEdition.findFirst({
             where: { gameId: game.id, code: version, goneAt: null },
@@ -87,6 +88,7 @@ export function playRepository(db = prisma(), follow?: (at: Date) => Prisma.Sql)
         slug,
         name,
         maker: game.makerUserId === "ruken-custodian" ? "Ruken" : (maker.makerPage?.name ?? maker.name),
+        controls,
         clips: clips.map(({ shape, key, ladder }) => {
           const folder = "/media/" + ladderFolderOf(key);
           return { shape, poster: folder + "poster.jpg", src: folder + String(ladder[0]) + ".mp4" };

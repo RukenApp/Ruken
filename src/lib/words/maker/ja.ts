@@ -441,8 +441,8 @@ export const words = {
     copied: "コピーしました。ゲームは起動します。",
     refused: "コピーできませんでした",
     retry: "もう一度試す",
-    listed: "通信先は、申告されたウェブサイトだけです",
-    unlisted: "申告されていないウェブサイトと通信しています",
+    listed: "申告されたウェブサイトだけを使っています",
+    unlisted: "申告されていないウェブサイトを使っています",
     add: "追加する",
     mismatch: (hosts: string) => `インターネットなしで遊べるとのことですが、ファイルに${hosts}が含まれています。`,
     flagged: "スキャンで要確認",
@@ -459,6 +459,10 @@ export const words = {
       `${path}は${size}あります。Rukenで受け付けられるのは、どのファイルも${limit}までです。`,
     total: (size: string, limit: string) =>
       `ゲームのファイルは合計${size}です。Rukenで受け付けられるのは${limit}までです。`,
+    program: (path: string) =>
+      `${path}はパソコンやスマホ用のプログラムです。Rukenのゲームはブラウザで動くため、使えません。取り除いて、もう一度お試しください。`,
+    room: (limit: string) =>
+      `ゲームが、Rukenで使える容量（${limit}）をすべて使っています。いらないゲームを削除するか、ヘルプから容量の追加をご相談ください。`,
     slash: (path: string) =>
       `index.htmlが、先頭にスラッシュの付いた${path}を読み込もうとしています。スラッシュを取って${path.slice(1)}にしてください。Rukenでは、ゲームは専用のフォルダーに入ります。`,
   },
@@ -672,6 +676,7 @@ export const words = {
     changed: "前に見たときから変更されています。もう一度確認してください。",
     locked: "今は変更できません。",
     unfinished: "先にすべての質問に答えてください。",
+    tooMany: (n: number) => `ゲームが${n}本あり、今のところこれが上限です。先に、いらないゲームを削除してください。`,
     noPull: "先にゲームのファイルを追加してください。",
     refusedPull: "先にゲームのファイルを直す必要があります。",
     noClip: "クリップを1本以上追加してください。",

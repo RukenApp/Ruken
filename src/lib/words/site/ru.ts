@@ -133,6 +133,7 @@ export const words = {
     smallPrint: "Документы",
     privacy: "Конфиденциальность",
     cookies: "Куки",
+    contact: "Связаться",
     closing: "Ruken, 2026. Мы никогда не спрашиваем ваш код.",
   },
 } satisfies SiteWordsShape;

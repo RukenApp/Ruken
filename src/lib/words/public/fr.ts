@@ -23,6 +23,9 @@ export const words = {
     terms: "Conditions",
     privacy: "Confidentialité",
     cookies: "Cookies",
+    contact: "Contact",
+    copyright: "Œuvres copiées",
+    access: "Utiliser Ruken avec un handicap",
     agreement: "Contrat des auteurs",
   },
   join: {

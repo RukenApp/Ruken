@@ -1,4 +1,5 @@
 import { postsOf } from "../../features/pages/company/posts.ts";
+import { KINDS } from "../../features/letters/letters.browser.ts";
 import { answerLink, articlesOf, topicsOf } from "../../features/pages/help/articles.ts";
 import { PUBLIC_ORIGIN } from "../../features/shell/host.ts";
 import { isOff, type Hidden } from "../../lib/hidden.ts";
@@ -14,6 +15,10 @@ const pathsWithout = (off: (what: Hidden) => boolean) => [
   ...(off("apps") ? [] : ["/apps"]),
   "/news",
   ...postsOf(off).map(post => "/news/" + post),
+  "/contact",
+  ...KINDS.map(kind => "/contact/" + kind),
+  "/copyright",
+  "/accessibility",
   "/terms",
   "/privacy",
   "/cookies",

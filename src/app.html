@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <!-- Ruken's own apps never show the front page. Gone before it is drawn, and with no "/" left behind for Back. -->
-    <script>
+    <script nonce="%sveltekit.nonce%">
       if (window.rukenApp) {
         document.documentElement.dataset.app = "";
         if (location.pathname === "/") location.replace("/feed");
@@ -13,7 +13,7 @@
       if (window.rukenApp?.behindClock) document.querySelector("meta[name=viewport]").content += ", viewport-fit=cover";
     </script>
     <!-- Animations, as switched in Settings, before anything is drawn (src/lib/ui/moves.ts). -->
-    <script>
+    <script nonce="%sveltekit.nonce%">
       try {
         const motion = localStorage.getItem("rk_motion");
         if (motion) document.documentElement.dataset.motion = motion;
@@ -28,7 +28,7 @@
   <body>
     <div style="display: contents">%sveltekit.body%</div>
     <!-- This must run independently of the app bundle. A stalled download cannot mount a retry handler. -->
-    <script>
+    <script nonce="%sveltekit.nonce%">
       {
         const opening = document.querySelector("[data-opening]");
         if (opening) {

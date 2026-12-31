@@ -128,6 +128,7 @@ export const words = {
     smallPrint: "規約など",
     privacy: "プライバシー",
     cookies: "クッキー",
+    contact: "お問い合わせ",
     closing: "Ruken, 2026. コードをお聞きすることは決してありません。",
   },
 } satisfies SiteWordsShape;

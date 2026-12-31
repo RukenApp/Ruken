@@ -38,8 +38,9 @@ async function write(files: Files, from: string, to: string) {
     file: { size },
     body,
   } = found;
-  if (size > PIECE) await files.putStream(to, body, size);
-  else await files.put(to, new Uint8Array(await new Response(body).arrayBuffer()));
+  // It says whose it is, so the backups' Worker finds its own copies of that, and of what was made from it (cloudflare/backup/copy.ts).
+  if (size > PIECE) await files.putStream(to, body, size, from);
+  else await files.put(to, new Uint8Array(await new Response(body).arrayBuffer()), from);
 }
 
 /**
@@ -103,7 +104,9 @@ export async function keepTaken(
     }
   }
   if (!sent.length) return null;
-  await (kind === "clip" || kind === "fan_clip" ? files.put(stills, packStills(sent)) : files.put(whole, sent[0]!));
+  await (kind === "clip" || kind === "fan_clip"
+    ? files.put(stills, packStills(sent), key)
+    : files.put(whole, sent[0]!, key));
   return kind === "clip" || kind === "fan_clip" ? stills : whole;
 }
 

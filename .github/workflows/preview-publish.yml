@@ -1,0 +1,168 @@
+# The second half of a pull request's preview (preview.yml builds it). It uploads what was built to the `ruken-preview` Worker as a
+# version with the alias pr-<number>, and writes the link atop the pull request's text, as one comment updated by each push, as a
+# "View deployment" button and in the run summary. It never touches the real site, its database or its secrets.
+#
+# This half holds the Cloudflare key, so it runs only what is on main: GitHub takes this file, the checkout, wrangler and the Worker's
+# settings from there, whatever a pull request changes. What the pull request built is only ever a file that is sent on. So a change to
+# the games Worker, to the sample files or to the preview's settings shows in previews once it is on main.
+# The key belongs in the `preview` environment, which only main may use, and never among the repository's own secrets.
+name: Preview publish
+
+on:
+  workflow_run:
+    workflows: [Preview]
+    types: [completed]
+
+concurrency:
+  group: preview-publish-${{ github.event.workflow_run.head_branch }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  actions: read
+  pull-requests: write
+  deployments: write
+
+jobs:
+  publish:
+    name: preview link
+    if: >-
+      github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion != 'cancelled'
+      && github.event.workflow_run.head_repository.full_name == github.repository
+      && github.event.workflow_run.pull_requests[0].number > 0
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: preview
+      url: ${{ steps.upload.outputs.url }}
+    env:
+      NUMBER: ${{ github.event.workflow_run.pull_requests[0].number }}
+      MARKER: "<!-- preview-link -->"
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Can this preview be made?
+        id: ready
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PREVIEW_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          BUILT: ${{ github.event.workflow_run.conclusion }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          # A newer push has its own run, and its link must not be replaced by this one's.
+          if [ "$(gh api "repos/$GITHUB_REPOSITORY/pulls/$NUMBER" --jq .head.sha)" != "$SHA" ]; then
+            echo "stale=true" >> "$GITHUB_OUTPUT"; echo "make=false" >> "$GITHUB_OUTPUT"
+            echo "Preview: a newer push has its own."; exit 0
+          fi
+          why=""
+          if [ "$BUILT" != "success" ]; then
+            why="its build failed, see the Preview run"
+          elif [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            why="no preview key (CLOUDFLARE_PREVIEW_TOKEN is not set in the preview environment)"
+          elif [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            why="no CLOUDFLARE_ACCOUNT_ID variable on this repository (the owner's setup step)"
+          fi
+          echo "why=$why" >> "$GITHUB_OUTPUT"
+          if [ -z "$why" ]; then echo "make=true" >> "$GITHUB_OUTPUT"; else echo "make=false" >> "$GITHUB_OUTPUT"; fi
+          echo "Preview: ${why:-will be made}"
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        if: steps.ready.outputs.make == 'true'
+        with:
+          node-version: 24
+      - name: Install what main uses
+        if: steps.ready.outputs.make == 'true'
+        run: |
+          corepack enable
+          pnpm install --frozen-lockfile
+          pnpm generate
+      # Only read from here on. The Worker's settings are main's, so nothing in it can name another Worker, bucket or address.
+      - name: Take what the pull request built
+        if: steps.ready.outputs.make == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.event.workflow_run.id }}
+        run: |
+          set -euo pipefail
+          gh run download "$RUN" --repo "$GITHUB_REPOSITORY" --name preview --dir "$RUNNER_TEMP/preview"
+          if [ -n "$(find "$RUNNER_TEMP/preview" -type l -print -quit)" ]; then
+            echo "::error::A preview holds only files, never a link to one."; exit 1
+          fi
+      - name: Put the sample files in the preview bucket
+        if: steps.ready.outputs.make == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PREVIEW_TOKEN }}
+          DIRECT_DATABASE_URL: ${{ secrets.PREVIEW_DIRECT_DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          # The log is public. A secret masks only its exact value, so the bare host is masked too.
+          dbhost=${DIRECT_DATABASE_URL#*://}
+          dbhost=${dbhost##*@}
+          dbhost=${dbhost%%[/?:]*}
+          [ -n "$dbhost" ] && echo "::add-mask::$dbhost"
+          DATABASE_URL="$DIRECT_DATABASE_URL" node scripts/seed-preview.ts --files
+      - name: Deploy the preview games Worker
+        if: steps.ready.outputs.make == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PREVIEW_TOKEN }}
+        run: pnpm exec wrangler deploy --config cloudflare/games/preview.wrangler.jsonc
+      - name: Upload the preview version
+        id: upload
+        if: steps.ready.outputs.make == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PREVIEW_TOKEN }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          printf 'PREVIEW_LABEL=Pull request %s at %s\n' "$NUMBER" "${SHA:0:7}" > "$RUNNER_TEMP/preview.env"
+          pnpm exec wrangler versions upload "$RUNNER_TEMP/preview/worker/worker.js" --no-bundle \
+            --config cloudflare/preview/app.wrangler.jsonc --assets "$RUNNER_TEMP/preview/site" \
+            --preview-alias "pr-$NUMBER" --secrets-file "$RUNNER_TEMP/preview.env" \
+            --message "PR #$NUMBER at $SHA" 2>&1 | tee "$RUNNER_TEMP/upload.log"
+          url=$(grep -oE "https://pr-$NUMBER-ruken-preview\.[a-z0-9-]+\.workers\.dev" "$RUNNER_TEMP/upload.log" | head -n 1)
+          if [ -z "$url" ]; then
+            echo "::error::The upload finished but printed no pr-$NUMBER address."; exit 1
+          fi
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+      - name: Put the link where people look
+        if: always() && steps.ready.outputs.stale != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          URL: ${{ steps.upload.outputs.url }}
+          WHY: ${{ steps.ready.outputs.why }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          if [ -n "$URL" ]; then
+            line="**Preview:** $URL (at ${SHA:0:7}) $MARKER"
+          elif [ -n "$WHY" ]; then
+            line="**Preview:** not made: $WHY. $MARKER"
+          else
+            line="**Preview:** the upload failed at ${SHA:0:7}; see the Preview run. $MARKER"
+          fi
+          echo "$line" >> "$GITHUB_STEP_SUMMARY"
+          # One comment, updated by each push.
+          id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments?per_page=100" \
+            --jq "[.[] | select(.body | contains(\"$MARKER\"))][0].id // empty")
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -f body="$line" --silent
+          else
+            gh api "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments" -f body="$line" --silent
+          fi
+          # The first line of the body, below the attribution lines, replacing only its own line.
+          body=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$NUMBER" --jq .body)
+          new=$(LINE="$line" MARKER="$MARKER" node -e '
+            const body = require("fs").readFileSync(0, "utf8");
+            const { LINE, MARKER } = process.env;
+            const lines = body.split("\n").filter((l) => !l.includes(MARKER));
+            let at = 0;
+            while (at < lines.length && (lines[at].startsWith("<!-- claude-projects-attribution") || lines[at].startsWith("_Requested by"))) at++;
+            lines.splice(at, 0, LINE);
+            process.stdout.write(lines.join("\n"));
+          ' <<< "$body")
+          if [ "$new" != "$body" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/pulls/$NUMBER" -f body="$new" --silent
+          fi

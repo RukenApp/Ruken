@@ -17,6 +17,7 @@ import type { Takings } from "../ports.ts";
 import { rulesFor } from "../rules.ts";
 import { splitExtra, splitMembership } from "../sums.ts";
 import { inLedger, LedgerClash, openMonth, postEntry, type LedgerLine, type LedgerTx } from "./ledger.ts";
+import { alarm } from "../../../lib/server/alarm.ts";
 
 // What came in and what went back. The store and the membership write their own rows and know nothing of the books: these are read
 // here and posted, each in a transaction of its own, so one that can't be posted holds up no other, and a run that stops half way
@@ -57,7 +58,7 @@ export interface Counted {
 
 export const nothingYet = (): Counted => ({ posted: 0, waiting: 0, odd: [], failed: 0, left: 0 });
 export function doesNotFit(all: Counted, id: string, why: Odd) {
-  console.error(`${id} doesn't fit the books: ${why}`);
+  alarm(`${id} doesn't fit the books: ${why}`);
   all.odd.push({ id, why });
 }
 
@@ -89,7 +90,7 @@ export async function countEach<Row extends { id: string }>(
     }
     const did = await post(row).catch((error: unknown) => {
       if (error instanceof LedgerClash) return "clash" as const;
-      console.error(`${row.id} wasn't posted: ${error instanceof Error ? error.name : "unknown"}`);
+      alarm(`${row.id} wasn't posted: ${error instanceof Error ? error.name : "unknown"}`);
       return error instanceof NoAnswer ? ("unanswered" as const) : ("failed" as const);
     });
     unanswered = did === "unanswered" ? unanswered + 1 : 0;

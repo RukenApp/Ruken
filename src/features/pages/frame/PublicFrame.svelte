@@ -53,6 +53,7 @@
   // Not named `foot`: Wrangler's bundler lifts the snippet of that name over it, and the page fails on the server.
   const smallPrint = $derived([
     { label: w.menu.help, href: "/help" },
+    { label: w.menu.contact, href: "/contact" },
     { label: w.menu.terms, href: "/terms" },
     { label: w.menu.privacy, href: "/privacy" },
     { label: w.menu.cookies, href: "/cookies" },

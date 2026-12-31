@@ -18,13 +18,13 @@ const ANYONE = {
   "access-control-allow-methods": "*",
 };
 
-/** The events in one envelope: lines of JSON, a header, then each item's header and its payload. */
+/** The events, and what timed jobs say of themselves, in one envelope: lines of JSON, a header, then each item's header and its payload. */
 function eventsIn(body: string): Seen[] {
   const lines = body.split("\n").filter(line => line.trim() !== "");
   const events: Seen[] = [];
   for (let at = 1; at + 1 < lines.length; at += 2) {
     const item = JSON.parse(lines[at] ?? "{}") as { type?: string };
-    if (item.type === "event") events.push(JSON.parse(lines[at + 1] ?? "{}") as Seen);
+    if (item.type === "event" || item.type === "check_in") events.push(JSON.parse(lines[at + 1] ?? "{}") as Seen);
   }
   return events;
 }

@@ -22,6 +22,9 @@ export const words = {
     terms: "利用規約",
     privacy: "プライバシー",
     cookies: "クッキー",
+    contact: "お問い合わせ",
+    copyright: "無断でコピーされた作品",
+    access: "障がいのある方のためのRuken",
     agreement: "制作者規約",
   },
   join: {
