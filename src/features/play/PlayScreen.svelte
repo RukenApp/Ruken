@@ -13,6 +13,7 @@
   import type { GameNote, GamePreview, MakeReporter, OwnedExtra, PlayFrom, PlayStore } from "./ports.ts";
   import { createRest } from "./rest.ts";
   import { grownFrom, toldWhenReady } from "./told.ts";
+  import { FRAME, type FrameContext } from "../shell/connection.ts";
   import EdgeTab from "./EdgeTab.svelte";
   import GameFrame from "./GameFrame.svelte";
   import GameLoadingCard, { type Loading } from "./GameLoadingCard.svelte";
@@ -24,6 +25,7 @@
     frameUrl,
     session,
     onback,
+    counts = false,
     playFrom,
     reporter,
     threads,
@@ -34,6 +36,8 @@
     /** It runs on threads, which some browsers don't give a game here. */ threads?: boolean;
     session: { id: string; token: string };
     onback: () => void;
+    /** Whether a start is counted. A maker's own test and a playtest aren't. */
+    counts?: boolean;
     playFrom?: PlayFrom;
     reporter?: MakeReporter;
     sample?: {
@@ -82,6 +86,8 @@
   onMount(() => reports?.close);
 
   const store = getContext<PlayStore | undefined>("play-store");
+  const frameOf = getContext<FrameContext | undefined>(FRAME);
+  let counted = false;
   const asks = createAsks();
   /** What the game is told. Nothing bought is ever taken away, so it only grows. */
   let owned = untrack(() => store?.owned ?? []);
@@ -109,6 +115,8 @@
   function start() {
     if (loaded && !moving && now === "getting-ready") {
       now = "playing";
+      if (counts && !counted) frameOf?.capture("play started", game.id);
+      counted = true;
       if (restarting) frame?.send({ type: "ruken:restart" });
       restarting = false;
     }

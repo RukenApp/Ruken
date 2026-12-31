@@ -5,6 +5,7 @@ import { cookieList } from "../../src/features/pages/legal/cookies.ts";
 import { words } from "../../src/lib/words/legal/en.ts";
 import { cookiePolicy, WELCOME_BACK_COOKIE } from "../../src/features/accounts/cookies.ts";
 import { COVERED_SINCE } from "../../src/features/kit/covered.ts";
+import { isPostHogName } from "../../src/features/shell/analytics-storage.ts";
 import { CONSENT_COOKIE } from "../../src/features/shell/consent.ts";
 
 function files(dir: string): string[] {
@@ -65,6 +66,11 @@ test("Privacy and Cookies name exactly the browser writes, including ones withou
     }
     expect(source, path).not.toMatch(/(?:local|session)Storage\s*(?:\[[^\]]+\]|\.\w+)\s*=(?!=)/);
   }
+  // PostHog writes its own, named for the project's key, once the person says yes. Ruken only takes it away again.
+  const posthog = "ph_…_posthog";
+  expect(isPostHogName(posthog)).toBe(true);
+  expect(read("src/features/shell/analytics.ts")).toContain("posthog.init(key, posthogOptions())");
+  written.add(posthog);
   expect([...mentioned]).toContain("rk_session");
   expect([...mentioned].filter(name => !written.has(name))).toEqual([]);
   expect([...written].sort()).toEqual(names);

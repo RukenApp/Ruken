@@ -4,6 +4,7 @@ import { playing } from "../support/playing.ts";
 import { expect, test } from "@playwright/test";
 import { hashPassword } from "better-auth/crypto";
 import { words } from "../../src/lib/words/en.ts";
+import { words as joining } from "../../src/lib/words/joining/en.ts";
 import { accountFixture } from "../support/accounts.ts";
 import { openApp } from "../support/phone.ts";
 import { waitForState } from "../support/wait.ts";
@@ -18,7 +19,7 @@ test("tapping Play signed out signs in, joins for $0 without a payment method, a
   const screen = page.locator("[data-join]");
   const press = (name: string) => screen.getByRole("button", { name, exact: true }).click();
   const endpoint = "/api/membership/checkout";
-  const w = words.join;
+  const w = joining;
   try {
     await db.user.create({
       data: {

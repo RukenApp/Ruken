@@ -4,7 +4,8 @@
 import { describe, expect, it } from "bun:test";
 import { readFileSync } from "node:fs";
 import { GET } from "../../../src/routes/errors-check/+server.ts";
-import { cacheHandles, environmentOf, sentryOptions } from "../../../src/features/shell/errors.ts";
+import { sentryOptions, withPlainAddresses } from "../../../src/features/shell/error-options.ts";
+import { cacheHandles, environmentOf } from "../../../src/features/shell/errors.ts";
 
 describe("error reports", () => {
   it("name a pull request's preview and a copy on this machine as preview, and every other address production", () => {
@@ -19,13 +20,35 @@ describe("error reports", () => {
       expect(environmentOf(host)).toBe("production");
   });
 
+  it("say which page broke, without an invite, a search or a person's own link", () => {
+    const report: object = withPlainAddresses({
+      request: { url: "https://ruken.io/sign-up?invite=secret&next=%2Ffeed", query_string: "invite=secret" },
+      transaction: "/i/secret",
+      breadcrumbs: [
+        { data: { from: "/parent/secret?x=1", to: "/g/moss#top" } },
+        { data: { url: "https://ruken.io/try/secret" } },
+        {},
+      ],
+    });
+    expect(report).toEqual({
+      request: { url: "https://ruken.io/sign-up" },
+      transaction: "/i/-",
+      breadcrumbs: [{ data: { from: "/parent/-", to: "/g/moss" } }, { data: { url: "https://ruken.io/try/-" } }, {}],
+    });
+  });
+
   it("carry the environment and the release, and never personal data", () => {
     const options = sentryOptions({
       dsn: "https://key@o1.ingest.de.sentry.io/1",
       environment: "preview",
       release: "abc123",
     });
-    const { beforeBreadcrumb, ...rest } = options;
+    const { beforeBreadcrumb, beforeSend, integrations, ...rest } = options;
+    expect(beforeSend).toBe(withPlainAddresses);
+    // Its count of visits is off: nobody was asked about that one.
+    expect(integrations([{ name: "BrowserSession" }, { name: "GlobalHandlers" }])).toEqual([
+      { name: "GlobalHandlers" },
+    ]);
     expect(rest).toEqual({
       dsn: "https://key@o1.ingest.de.sentry.io/1",
       environment: "preview",

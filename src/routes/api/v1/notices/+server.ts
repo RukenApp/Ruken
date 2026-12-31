@@ -14,7 +14,10 @@ async function person(event: RequestEvent) {
   return personId;
 }
 async function list(event: RequestEvent, userId: string) {
-  const { on, offered, email } = await noticesOf(userId, { sells: sells(event.locals) });
+  const { on, offered, email } = await noticesOf(userId, {
+    sells: sells(event.locals),
+    hides: event.locals.root.hides,
+  });
   if (!email) return problem(409, cli.noEmail);
   return Response.json({ email, notices: offered.map(kind => ({ kind, title: kinds[kind], on: on[kind] })) });
 }

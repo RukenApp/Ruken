@@ -38,6 +38,7 @@
   import { destination, playPath, rememberPress, takePress } from "./share.ts";
   import { TABS, stepOfWheel, stepOfSwipe, tabFrom, onBrowserEdge, WHEEL_STILL, type TabKey } from "./tabs.ts";
   import type { FeedClip, FeedPage } from "./service.ts";
+  import { hides } from "../../lib/ui/hides.ts";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
 
   let {
@@ -65,8 +66,10 @@
   const finite = $derived(tab !== "fresh" && signedIn);
   const turn = $derived(tab === "your-turn" && signedIn);
   const unseen = $derived(!!data.first?.unseen && !turn);
+  /** With friends off there is one feed, and nothing to choose between. */
+  const shown = $derived(TABS.filter(({ key }) => key === "fresh" || !hides("friends")));
   const tabs = $derived(
-    TABS.map(({ key }) => ({
+    shown.map(({ key }) => ({
       value: key,
       label: w.tabs[key],
       unseen: key === "your-turn" && unseen,
@@ -406,7 +409,7 @@
   const signin = () => account("/sign-in");
   const make = () => account("/sign-up");
   function choose(value: string) {
-    const next = TABS.find(t => t.key === value);
+    const next = shown.find(t => t.key === value);
     if (!next || (next.key === tab && page.url.pathname === next.href)) return stay();
     const going = go(resolve(next.href), { reset: false });
     picked = next.key;
@@ -418,7 +421,7 @@
     if (event.target instanceof Element && event.target.closest("[role=tab][aria-selected=true]")) stay();
   }
   function step(by: 1 | -1 | null) {
-    const next = by && tabFrom(tab, by);
+    const next = by && tabFrom(tab, by, shown);
     if (next) choose(next.key);
   }
   let wheel = WHEEL_STILL;
@@ -460,8 +463,9 @@
       if (!event.repeat) button?.click();
     } else if (event.repeat) return;
     else if (does === "sound") toggle();
-    else if (does === "repost") press("repost");
-    else openGame();
+    else if (does === "repost") {
+      if (!hides("reposts")) press("repost");
+    } else openGame();
   }
   /** Goes to the button beside the one in focus, around the ends, or to the clip's main one. */
   function focusBeside(focus: Element | null, by: 1 | -1) {
@@ -646,7 +650,9 @@
     data-sound-cue={$sound.cue ? "on" : "off"}
   >
     <TopRow overClip left={item ? volume : undefined}>
-      {#snippet center()}<Tabs {tabs} bind:value={picked} manual label={w.feeds} overClip onchange={choose} />{/snippet}
+      {#snippet center()}{#if tabs.length > 1}
+          <Tabs {tabs} bind:value={picked} manual label={w.feeds} overClip onchange={choose} />
+        {/if}{/snippet}
       {#snippet buttons()}<IconButton
           icon="search"
           label={words.common.search}

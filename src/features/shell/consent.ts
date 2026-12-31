@@ -7,6 +7,9 @@
 // Once "Shows what people like" speaks of games too, an answer is saved as `v3`. A yes in a `v2` record was about screens only: it
 // still counts for those, never for what happens in a game, and the card asks about it once more. A no in one stays a no. The version
 // says which words the person read, so no day is compared, and a browser with a wrong clock isn't asked for ever.
+//
+// A yes to "Shows what people like" ends in `c` since its words name Cloudflare's visit counter too. A yes without it is from before:
+// it stands for PostHog and never starts the counter.
 
 export const CONSENT_COOKIE = "rk_consent";
 
@@ -23,6 +26,8 @@ export interface Choices {
   errors: boolean;
   /** "Shows what people like": which screens people use (PostHog). */
   analytics: boolean;
+  /** Set when that yes was given under words that name Cloudflare's visit counter. */
+  visits?: true;
 }
 
 export interface Consent extends Choices {
@@ -36,7 +41,7 @@ export interface Consent extends Choices {
 }
 
 const NONE: Consent = { errors: false, analytics: false, day: null, answered: false };
-const RECORD = /^v([23])\.(\d{4}-\d{2}-\d{2})\.([01])([01])$/;
+const RECORD = /^v([23])\.(\d{4}-\d{2}-\d{2})\.([01])([01])(c?)$/;
 // A year, as the Cookies page says ("The others last a year, or until you turn them off here").
 const A_YEAR_IN_SECONDS = 365 * 24 * 60 * 60;
 
@@ -61,14 +66,20 @@ export function readConsent(
   const raw = value ?? (header === undefined ? undefined : fromHeader(header));
   const found = RECORD.exec(raw ?? "");
   if (found === null) return NONE;
-  const [, version, day = "", errors, analytics] = found;
+  const [, version, day = "", errors, analytics, visits] = found;
   const olderYes = since !== null && version === "2" && analytics === "1";
-  return { errors: errors === "1", analytics: analytics === "1", day, answered: !olderYes };
+  return {
+    errors: errors === "1",
+    analytics: analytics === "1",
+    day,
+    answered: !olderYes,
+    ...(analytics === "1" && visits ? { visits: true as const } : {}),
+  };
 }
 
 /**
  * The record's value for these choices, saved on the given day. `before` is the record a change to "Finds what breaks" alone is made to:
- * a yes in it that still has to be asked about stays as it was, with its own day.
+ * a yes in it that still has to be asked about stays as it was, with its own day, and one from before the visit counter stays without it.
  */
 export function consentValue(
   choices: Choices,
@@ -78,7 +89,8 @@ export function consentValue(
 ): string {
   const unasked = choices.analytics && before && !before.answered ? before.day : null;
   const version = since === null || unasked ? "v2" : "v3";
-  return `${version}.${unasked ?? at.toISOString().slice(0, 10)}.${choices.errors ? 1 : 0}${choices.analytics ? 1 : 0}`;
+  const likes = !choices.analytics ? "0" : before?.analytics && !before.visits ? "1" : "1c";
+  return `${version}.${unasked ?? at.toISOString().slice(0, 10)}.${choices.errors ? 1 : 0}${likes}`;
 }
 
 /** The whole cookie, for `document.cookie`: the whole site, a year, and only over https when the page is on https. */

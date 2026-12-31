@@ -20,7 +20,7 @@ it("says who looks at a game in the words How we choose uses", () => {
 });
 
 it("says what Ruken never does in Help's words", () => {
-  const said: readonly string[] = help.feed[2].lines.flatMap(line => line.split(/(?<=\.) /));
+  const said: readonly string[] = help.feed[1].lines.flatMap(line => line.split(/(?<=\.) /));
   for (const line of words.about.nevers) expect(said).toContain(line);
 });
 
@@ -70,14 +70,12 @@ it("leaves out what isn't true today", () => {
     /child safety|staff/i,
   ])
     expect(said).not.toMatch(untrue);
-  expect(said.match(/\$[\d.]+/g)!.every(price => price === "$9.99")).toBe(true);
+  // No page names a price or says how makers earn while the store is out of sight (src/lib/hidden.ts).
+  expect(said).not.toMatch(/\$\d|membership|get paid/);
   // Nobody is paid yet, and none of Ruken's own games is out.
   for (const text of [words.about.makers, words.press.paragraph])
     expect(text).toContain("When they're out, they're free forever, with no sign-in");
-  expect(words.about.makers).toContain("From launch, they get paid when people play.");
-  expect(words.press.paragraph).toContain(
-    "Ruken is free until launch, and then costs $9.99 a month. From then on, half of every membership goes to the people who make the games",
-  );
+  expect(words.press.paragraph).toContain("Ruken is free until launch.");
 });
 
 it("lists the news with the newest first, and each post has an address, a day and its words", () => {

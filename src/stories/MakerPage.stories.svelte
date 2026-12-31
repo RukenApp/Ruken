@@ -192,7 +192,6 @@
 <Story asChild name="your own page, a maker">
   <MakerPageScreen
     read={ready}
-    view="member"
     profile={{ ...profile, own: true, relation: "self" }}
     mine={{
       library: { label: "Library", list: library },
@@ -296,9 +295,6 @@
   />
 </Story>
 <Story asChild name="person member menu"><MakerPageScreen profile={member} read={empty} initial="menu" /></Story>
-<Story asChild name="person restrict">
-  <MakerPageScreen profile={member} read={empty} initial="menu" menuState="restrict" />
-</Story>
 <Story asChild name="person block">
   <MakerPageScreen profile={member} read={empty} initial="menu" menuState="block" />
 </Story>

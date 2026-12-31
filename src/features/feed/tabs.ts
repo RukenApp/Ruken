@@ -15,9 +15,12 @@ export type TabKey = (typeof TABS)[number]["key"];
 export const SWIPE_DISTANCE = 60;
 
 /** The tab `step` places from `on` (+1 the next, to the right; -1 the one before), or null past either end. */
-export function tabFrom(on: TabKey, step: 1 | -1): (typeof TABS)[number] | null {
-  const here = TABS.findIndex(tab => tab.key === on);
-  return TABS[here + step] ?? null;
+export function tabFrom(
+  on: TabKey,
+  step: 1 | -1,
+  tabs: readonly (typeof TABS)[number][] = TABS,
+): (typeof TABS)[number] | null {
+  return tabs[tabs.findIndex(tab => tab.key === on) + step] ?? null;
 }
 
 /**

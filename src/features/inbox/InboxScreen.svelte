@@ -9,6 +9,7 @@
   import Skeleton from "../../lib/ui/Skeleton.svelte";
   import Tile from "../../lib/ui/Tile.svelte";
   import { getWords } from "../../lib/ui/words.ts";
+  import { hides } from "../../lib/ui/hides.ts";
   import { page } from "$app/state";
   import { pickInboxWords } from "../../lib/words/inbox/index.ts";
   import { pickProfileWords } from "../../lib/words/profiles/index.ts";
@@ -42,7 +43,10 @@
   const w = pickInboxWords(locale),
     own = pickProfileWords(locale),
     { ago } = pickTalkWords(locale);
-  const filters = ["everything", "answers", "games"] as const;
+  const filters = (["everything", "answers", "games"] as const).filter(
+    // Nobody can answer them while there are no reviews, talks and questions.
+    one => one !== "answers" || !(["reviews", "talks", "help"] as const).every(hides),
+  );
   let screen: HTMLElement;
   let pending = $state<InboxFilter>();
   let busy = $derived(!!pending || view === "loading");

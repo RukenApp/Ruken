@@ -1,7 +1,6 @@
 import type { RequestEvent } from "@sveltejs/kit";
 import { COMPUTER_WORDS, keyPlays, type Viewer } from "../../../../features/accounts/accounts.ts";
-import { premiumAccess } from "../../../../features/membership/membership.ts";
-import { systemClock } from "../../../../lib/clock.ts";
+import { playsAll } from "../../../../features/membership/membership.ts";
 import { Answered, api, maker, problem, readJson } from "../api.server.ts";
 
 /** Why an answer was no, where the number alone would leave someone guessing. */
@@ -10,6 +9,7 @@ export const refusals = {
   ask: "You can't ask the maker of this game a question.",
   ownGame: "That's your own game.",
   self: "That's you.",
+  limit: "Nobody can be restricted any more. Mute or block them instead.",
   most: "That's the most people you can do this to. Take someone off the list first.",
   friends: "You can only send things to your friends. See who they are: npx @ruken/cli friends",
   review: "You can review a game once you've played it for a while, and not one of your own.",
@@ -37,7 +37,7 @@ export async function signedIn(event: RequestEvent) {
     throw new Answered(problem(403, COMPUTER_WORDS.letInAgain));
   const person = await service.playerOf(personId, keyId);
   if (!person) throw new Answered(problem(401, COMPUTER_WORDS.signInAgain));
-  const viewer: Viewer = { ...person, isMember: premiumAccess(person.membership, systemClock.epochMs()) };
+  const viewer: Viewer = { ...person, isMember: playsAll(event.locals.root, person.membership) };
   return { viewer, keyId };
 }
 

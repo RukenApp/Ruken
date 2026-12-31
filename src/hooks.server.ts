@@ -1,21 +1,22 @@
 // After Kit resolves the route, the composition root builds the request's Root from the Worker's bindings, and the
 // request gets its own database connection, closed after its answer has gone (src/lib/server/db.ts). Sentry watches
 // requests that reach this hook (spec slice 1, criterion 10: the server's own errors, nothing from the device),
-// when the Worker has Sentry's address; each report names its environment and the commit (src/features/shell/errors.ts).
+// when the Worker has Sentry's address; each report names its environment and the commit (src/features/shell/error-options.ts).
 import { captureException, handleErrorWithSentry, initCloudflareSentryHandle, sentryHandle } from "@sentry/sveltekit";
 import type { Handle, HandleServerError } from "@sveltejs/kit/hooks";
 import { sequence } from "@sveltejs/kit/hooks";
 import { redirect, type RequestEvent } from "@sveltejs/kit";
 import { version } from "$app/env";
-import { accountsOf, cookiePolicy, copyAuthCookies } from "./features/accounts/accounts.ts";
+import { accountsOf, cookiePolicy, copyAuthCookies, safeNext } from "./features/accounts/accounts.ts";
 import { gate, hideSignIn, isGoodAddress, signInPath } from "./features/creators/creators.hook.ts";
 import { isStaffAccount, STAFF_HEADERS, STAFF_SIGN_IN, staffOf, staffRoute } from "./features/staff/staff.hook.ts";
 import { actingAt, asStudio, historyOpen } from "./features/studios/studios.ts";
-import { premiumAccess } from "./features/membership/membership.ts";
-import { systemClock } from "./lib/clock.ts";
+import { playsAll } from "./features/membership/membership.ts";
 import { machineRoute } from "./features/shell/machine-routes.ts";
 import { CONSENT_COOKIE, readConsent } from "./features/shell/consent.ts";
-import { environmentOf, cacheHandles, sentryOptions } from "./features/shell/errors.ts";
+import { sentryOptions } from "./features/shell/error-options.ts";
+import { environmentOf, cacheHandles } from "./features/shell/errors.ts";
+import { hiddenAt, offLine } from "./features/shell/hidden-addresses.ts";
 import { withinLimit } from "./features/shell/body-limit.ts";
 import { atBackDoor, httpsAddress, isPublicHost, publicAddress, unlisted } from "./features/shell/host.ts";
 import { copyLanguage, LANGUAGE_COOKIE, languageHere, languageOfRequest } from "./features/shell/languages.ts";
@@ -28,6 +29,7 @@ import { telemetryOf } from "./features/shell/telemetry.ts";
 import { troubleAnswer, troublePage, withoutAccount } from "./features/shell/trouble.ts";
 import { answering } from "./lib/server/answering.ts";
 import { databasePerRequest } from "./lib/server/db.ts";
+import { AS_LIVE_COOKIE, isOff } from "./lib/hidden.ts";
 import { rootOf } from "./lib/server/root.ts";
 
 const startSentry = cacheHandles(errors => initCloudflareSentryHandle(sentryOptions(errors)));
@@ -57,6 +59,7 @@ const identify: Handle = async ({ event, resolve }) => {
   locals.pendingDeletion = null;
   locals.held = null;
   locals.waiting = null;
+  locals.needsEmail = false;
   locals.young = null;
   locals.choiceOf = null;
   const cookie = cookies.get(cookiePolicy(locals.root.auth.baseURL).sessionCookieName);
@@ -86,6 +89,8 @@ const identify: Handle = async ({ event, resolve }) => {
     }
   const sent = page && sentTo(event);
   if (sent) return leadTo(sent, request, refreshed);
+  const off = switchedOff(event, page);
+  if (off) return off;
   const staffAddress = staffRoute(event.route.id);
   locals.staff = await staffOf(locals.viewer, cookies, staffAddress !== null);
   locals.person = locals.viewer;
@@ -99,6 +104,25 @@ const identify: Handle = async ({ event, resolve }) => {
     response.headers.set("cache-control", "private, no-store");
   return response;
 };
+
+/**
+ * What a feature that is off answers at its own addresses. A page leads to one that is there, and the command line gets a reason in words.
+ * With memberships off, joining is making an account.
+ */
+function switchedOff({ locals, params, route, url }: RequestEvent, page: boolean) {
+  const { hides } = locals.root;
+  if (hides.has("store") && /^\/join(?:\/|$)/.test(route.id ?? "")) {
+    const next = safeNext(url.searchParams.get("next"));
+    redirect(303, locals.viewer ? next : "/sign-up?next=" + encodeURIComponent(next));
+  }
+  const found = hiddenAt(hides, route.id, params);
+  if (!found) return null;
+  if (page) redirect(303, found.to ?? "/");
+  const headers = { "cache-control": "private, no-store" };
+  return url.pathname.startsWith("/api/v1/")
+    ? Response.json({ problem: offLine(found.what) }, { status: 404, headers })
+    : new Response(null, { status: 404, headers });
+}
 
 function takeConsent({ cookies, locals, url }: RequestEvent, page: boolean) {
   const raw = cookies.get(CONSENT_COOKIE);
@@ -127,11 +151,12 @@ async function whoAsks(event: RequestEvent): Promise<string[]> {
   else if (locals.root.adultsOnly && identity.ageBand !== "adult")
     locals.young = { userId: identity.userId, sessionId: identity.sessionId };
   else {
-    const { membership, waiting, ...viewer } = identity;
-    const person = { ...viewer, isMember: premiumAccess(membership, systemClock.epochMs()) };
+    const { membership, waiting, hasEmail, ...viewer } = identity;
+    const person = { ...viewer, isMember: playsAll(locals.root, membership) };
     if (waiting && locals.root.inviteOnly) locals.waiting = person;
     else {
       locals.viewer = person;
+      locals.needsEmail = !hasEmail && isOff(locals.root, "phone");
       // One that fails is tried again with their next page.
       if (waiting)
         await accountsOf(locals.root)
@@ -144,10 +169,14 @@ async function whoAsks(event: RequestEvent): Promise<string[]> {
   return session.setCookies;
 }
 
-/** The one page that someone held, too young or waiting is sent to, or null. */
-function sentTo({ locals, route, url }: RequestEvent) {
+/**
+ * The one page that someone held, too young or waiting is sent to, or null. Someone who joined with a phone number is asked for an email
+ * when they open Ruken, while no code can reach that number. They can go on without one.
+ */
+function sentTo({ isDataRequest, locals, route, url }: RequestEvent) {
   if (locals.held && !HELD_PAGES.test(route.id ?? "")) return "/held";
   if (locals.young && !HELD_PAGES.test(route.id ?? "")) return "/locked";
+  if (locals.needsEmail && route.id === "/feed" && !url.search && !isDataRequest) return "/settings/email";
   // Signing in or up again would only bring someone who waits back here. A step says they are still filling in their account.
   return locals.waiting && SIGN_INS.test(route.id ?? "") && !url.searchParams.has("step") ? "/waiting" : null;
 }
@@ -277,7 +306,11 @@ function moved(location: string) {
 }
 
 const serve: Handle = async ({ event, resolve }) => {
-  const { root, client, afterAnswer } = rootOf(event.url.origin, environmentOf(event.url.hostname) === "production");
+  const { root, client, afterAnswer } = rootOf(
+    event.url.origin,
+    environmentOf(event.url.hostname) === "production",
+    event.cookies.get(AS_LIVE_COOKIE) === "1",
+  );
   const location = publicAddress(event.url, event.request.method, event.route.id, root.play.siteOrigin);
   if (location) return moved(location);
   if (atBackDoor(event.url, event.route.id, root.play.siteOrigin)) return new Response(null, { status: 404 });

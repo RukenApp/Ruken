@@ -9,6 +9,8 @@ import {
   type MakerGame,
 } from "../../../../features/games/games.ts";
 import { pickMakerWords } from "../../../../lib/words/maker/index.ts";
+import { offLine } from "../../../../features/shell/hidden-addresses.ts";
+import { isOff } from "../../../../lib/hidden.ts";
 import { newGamesOpen } from "../../new-games.server.ts";
 import { gameProblem, problem } from "../api.server.ts";
 import type { GameCall } from "./game-call.server.ts";
@@ -103,10 +105,16 @@ const changes: Record<string, Change> = {
       contentNote: note === undefined ? body.note : note,
     });
   },
-  release: ({ game, userId, service }, { release }) =>
-    service.answers(game.slug, userId, { question: "when", release }),
+  // While games that aren't out yet are off, a game comes out once it is checked. One that has a day keeps it.
+  release: async ({ event, game, userId, service }, { release }) =>
+    release && !game.releasedAt && isOff(event.locals.root, "early")
+      ? problem(400, offLine("early"))
+      : service.answers(game.slug, userId, { question: "when", release }),
   address: field,
-  madeWith: field,
+  madeWith: (call, body, key) =>
+    body.madeWith === "unreal" && call.game.madeWith !== "unreal" && isOff(call.event.locals.root, "unreal")
+      ? Promise.resolve(problem(400, offLine("unreal")))
+      : field(call, body, key),
   plays: field,
   players: field,
   servers: field,

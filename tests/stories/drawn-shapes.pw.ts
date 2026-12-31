@@ -131,21 +131,19 @@ test("a profile keeps the menu, and puts who it is beside what they show on a co
   }
 });
 
-test("a maker's page opens at their games with the first one ready to play, and switches to them as a member", async ({
+test("a maker's page opens at their games with the first one ready to play, and has their lists on the same page", async ({
   page,
 }) => {
   await open(page, PROFILE, "links top");
-  const kind = (name: string) =>
-    page.getByRole("group", { name: "Show them as" }).getByRole("button", { name, exact: true });
-  await expect(kind("Maker")).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByRole("link", { name: "Play Orbit Hop" })).toHaveAttribute("href", "/play/orbit-hop");
-  await expect(page.getByRole("tab")).toHaveCount(0);
-  await kind("Member").click();
+  const play = page.getByRole("link", { name: "Play Orbit Hop" });
+  await expect(play).toHaveAttribute("href", "/play/orbit-hop");
   await expect(page.getByRole("tab")).toHaveText(["Reposts", "Reviews"]);
-  await expect(page.getByRole("link", { name: "Play Orbit Hop" })).toHaveCount(0);
-  // Someone who is only a member has nothing to switch.
-  await open(page, PROFILE, "player open");
   await expect(page.getByRole("group", { name: "Show them as" })).toHaveCount(0);
+  const lists = await inBox(page, '[role="tablist"]');
+  expect((await inBox(page, "[data-top-game]")).bottom).toBeLessThanOrEqual(lists.y);
+  await page.getByRole("tab", { name: "Reviews" }).click();
+  await expect(play).toBeVisible();
+  await open(page, PROFILE, "player open");
   await page.getByRole("button", { name: "2 Reviews" }).click();
   await expect(page.getByRole("tab", { name: "Reviews" })).toHaveAttribute("aria-selected", "true");
 });
@@ -165,7 +163,7 @@ test("your lists load whichever part of your page was open first, and a maker wi
   page,
 }) => {
   await open(page, PROFILE, "your own page, a maker and creator");
-  for (const kind of ["Creator", "Member"]) await page.getByRole("button", { name: kind, exact: true }).click();
+  await expect(page.locator('[data-person-tab="clips"]')).toBeVisible();
   for (const tab of ["Reposts", "Reviews"]) {
     await page.getByRole("tab", { name: tab }).click();
     await expect(page.locator(`[data-person-tab="${tab.toLowerCase()}"]`)).toHaveAttribute("data-state", "ready");

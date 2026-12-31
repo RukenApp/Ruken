@@ -4,6 +4,7 @@
   import LanguagePicker from "../shell/LanguagePicker.svelte";
   import { FRAME, type FrameContext } from "../shell/connection.ts";
   import { getWords } from "../../lib/ui/words.ts";
+  import { hides } from "../../lib/ui/hides.ts";
   import PageColours from "../../lib/ui/PageColours.svelte";
   import GameTile from "../../lib/ui/GameTile.svelte";
   import Tile from "../../lib/ui/Tile.svelte";
@@ -249,9 +250,13 @@
               <GoodToKnow {game} />
             </Tile>
             {#if !store}{@render talks?.()}{/if}
-            <Tile title={w.achievements} more={w.allAchievements} onmore={() => visit?.(path + "/achievements")}>
-              <AchievementsList {game} preview />
-            </Tile>
+            {#if !hides("store")}<Tile
+                title={w.achievements}
+                more={w.allAchievements}
+                onmore={() => visit?.(path + "/achievements")}
+              >
+                <AchievementsList {game} preview />
+              </Tile>{/if}
           </div>
           <!-- The store goes right across, so what stands under it starts a new row. Without one the page is two whole columns. -->
           {#if store}

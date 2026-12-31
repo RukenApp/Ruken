@@ -1,17 +1,42 @@
 import { apartOf, apartSql, restrictedSql } from "../people/people.ts";
 import { visibleReplySql } from "../talks/talks.ts";
 import { chicagoDayOf, systemClock, type Clock } from "../../lib/clock.ts";
+import type { Hidden } from "../../lib/hidden.ts";
 import { prisma } from "../../lib/server/db.ts";
 import { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
+import type { AppRoot } from "../../lib/server/root.ts";
 import { fingerprint, receipted, type Player } from "../actions/actions.ts";
 import { visibleAges } from "../games/games.ts";
 import { untilSql } from "../playtest/playtest.ts";
 import { gate, noticesOf } from "../creators/creators.ts";
-import { encodeCursor, type Cursor, type InboxFilter, type InboxRow } from "./rows.ts";
+import { encodeCursor, type Cursor, type InboxFilter, type InboxRow, type NoticeKind } from "./rows.ts";
 
-type Options = { opensAt: Date | null; clock?: Clock; production?: boolean; since?: Parameters<typeof gate>[3] };
+type Options = {
+  opensAt: Date | null;
+  clock?: Clock;
+  production?: boolean;
+  since?: Parameters<typeof gate>[3];
+  hides?: ReadonlySet<Hidden>;
+};
 const { sql } = Prisma;
+
+/** What each hidden feature would have said here. It is all kept, and shows again once the feature does. */
+const NEWS_OF: Partial<Record<Hidden, NoticeKind[]>> = {
+  help: ["help_answer"],
+  talks: ["talk_shared", "talk_reply", "talk_liked"],
+  reviews: ["review_answer", "review_liked"],
+  taste: ["parent_answer"],
+  early: ["playtest", "wishlist_out"],
+  store: ["refund"],
+};
+
+/** What an inbox is read with, from what runs this request. */
+export const inboxOptions = ({ opensAt, auth, hides }: Pick<AppRoot, "opensAt" | "auth" | "hides">): Options => ({
+  opensAt,
+  production: auth.production,
+  hides,
+});
 
 export function inboxLimit(userId: string, action: "read" | "seen" | "alerts", clock = systemClock) {
   return createRateLimiter(prisma(), clock).hit(`api:inbox:${action}:${userId}`, {
@@ -45,12 +70,13 @@ async function creatorRows(
 
 async function noticeRows(
   viewer: Player,
-  { opensAt, clock = systemClock, production = true, since: gates }: Options,
+  { opensAt, clock = systemClock, production = true, since: gates, hides = new Set() }: Options,
   filter: InboxFilter = "everything",
 ) {
   const now = new Date(clock.epochMs());
   const since = new Date(now.getTime() - 90 * 86_400_000);
   const me = viewer.userId;
+  const quiet = [...hides].flatMap(what => NEWS_OF[what] ?? []);
   const [creators, { muted }] = await Promise.all([
     filter === "everything" ? creatorRows(me, { auth: { production } }, clock, now, gates) : Prisma.empty,
     apartOf(me),
@@ -193,7 +219,7 @@ async function noticeRows(
         u."adultOn", target AS "targetId", extra, n
       FROM sources s LEFT JOIN "User" u ON u.id = s.actor
       LEFT JOIN "Game" g ON g.id = s.game
-      WHERE at BETWEEN ${since} AND ${now}
+      WHERE at BETWEEN ${since} AND ${now} AND kind <> ALL(${quiet}::text[])
         AND (s.actor IS NULL OR (u.status = 'active' AND u.id <> ${me} AND ${allowed(sql`u.id`)}))
         AND (s.game IS NULL OR (g.state = 'live' AND g."ageRating" IN (${Prisma.join(visibleAges(viewer))})
           AND (kind IN ('playtest','wishlist_out','game_update') OR g."livePullId" IS NOT NULL)))
