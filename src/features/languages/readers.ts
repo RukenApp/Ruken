@@ -17,8 +17,8 @@ export const FOR_READERS: readonly LanguageCode[] = ["es", "pt-BR", "ja", "ko", 
 
 /** What there is of a game for one person. */
 interface Reading {
-  /** Its words in the first language of theirs that it has any in, or null when they read English. */
-  words: Spoken | null;
+  /** Its words in each language of theirs that it has any in, the one they want most first. */
+  words: Spoken[];
   /** The language they want most, when our AI can write it, and the lines that need no asking: written already, or it had nothing for them. */
   asks: { code: LanguageCode; has: ReadonlySet<string> } | null;
 }
@@ -36,8 +36,7 @@ export async function readingFor(slug: string, wanted: readonly string[]): Promi
     return { code, words: new Map([...theirs.words, ...said]), byAi: new Set(said.map(([from]) => from)) };
   };
   return {
-    // Until there is something in the one they want most, the next of theirs that somebody wrote is better than English.
-    words: codes.map(inIt).find(({ words }) => words.size) ?? null,
+    words: codes.map(inIt).filter(({ words }) => words.size),
     asks: FOR_READERS.includes(best)
       ? {
           code: best,
@@ -53,11 +52,25 @@ export async function readingFor(slug: string, wanted: readonly string[]): Promi
 const missingIn = (page: GamePage, { asks }: Reading): Source[] =>
   asks ? readOn(page).filter(({ from }) => !asks.has.has(from)) : [];
 
+/** Each part of a page in the first of these languages that has it: what somebody wrote in their next one is better than English. */
+function pageInAny(page: GamePage, words: readonly Spoken[]): GamePage {
+  const pages = words.map(language => pageIn(page, language)),
+    first = <T extends { in?: string }>(was: T[], of: (page: GamePage) => T[]) =>
+      was.map((one, at) => pages.map(each => of(each)[at]!).find(each => each.in) ?? one),
+    about = pages.find(({ aboutIn }) => aboutIn);
+  return {
+    ...page,
+    ...(about && { about: about.about, aboutIn: about.aboutIn, aboutWas: about.aboutWas }),
+    updates: first(page.updates, ({ updates }) => updates),
+    achievements: first(page.achievements, ({ achievements }) => achievements),
+  };
+}
+
 /** A page as this person reads it now, and the language our AI could still put the rest of it in. */
 export function pageFor(page: GamePage, kept: Reading | null, { translator }: Pick<AppRoot, "translator">) {
   if (!kept) return { game: page, translate: null };
   return {
-    game: pageIn(page, kept.words),
+    game: pageInAny(page, kept.words),
     translate: translator.name !== "off" && kept.asks && missingIn(page, kept).length ? kept.asks.code : null,
   };
 }
@@ -87,7 +100,7 @@ export async function translatePage(
   if (translator.name === "off") return "none";
   const kept = await readingFor(page.slug, wanted),
     lines = kept ? missingIn(page, kept) : [];
-  if (!kept?.asks || !lines.length) return kept?.words ? "done" : "none";
+  if (!kept?.asks || !lines.length) return kept?.words.length ? "done" : "none";
   const { code } = kept.asks;
   if (!(await mayTranslate(id, code, clock))) return "busy";
   const now = () => new Date(clock.epochMs());

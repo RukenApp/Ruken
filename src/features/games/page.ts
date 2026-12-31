@@ -55,6 +55,8 @@ export interface GamePage {
     description: string | null;
     earned: boolean;
     retired: boolean;
+    /** Only who earned it sees what it says. */
+    secret?: true;
     percent: Rarity;
     in?: string;
     was?: { title: string | null; description: string | null };
@@ -90,6 +92,7 @@ export function achievement(
   return {
     earned,
     retired: row.retired,
+    ...(row.hidden && { secret: true as const }),
     title: hide ? null : row.title,
     description: hide ? null : row.description,
     percent: percentOf(count, players),

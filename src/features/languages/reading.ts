@@ -81,8 +81,8 @@ export const readOn = ({ about, updates, achievements }: GamePage): Source[] =>
   sourcesOf({
     about,
     updates: updates.slice(0, UPDATES),
-    achievements: achievements.flatMap(({ title, description }) =>
-      title === null || description === null ? [] : [{ title, description }],
+    achievements: achievements.flatMap(({ title, description, secret }) =>
+      secret || title === null || description === null ? [] : [{ title, description }],
     ),
     extras: [],
   });

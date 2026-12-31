@@ -29,18 +29,22 @@ export async function languageOf(slug: string, codes: readonly string[]) {
   return row ? { code: row.code, words: row.words as unknown as Pair[] } : null;
 }
 
-/** One ask at a time for a page in one language, also after one that failed, and so many a day, since one that failed can cost too. */
-const DAY = 24 * 60 * 60_000,
-  ONCE = { max: 1, windowMs: 2 * 60_000 },
-  A_DAY = { max: 6, windowMs: DAY },
-  A_GAME = { max: 24, windowMs: DAY };
+/** One ask at a time for a page in one language, also after one that failed. */
+const ONCE = { max: 1, windowMs: 2 * 60_000 },
+  /** Calls a day for one game, since one that failed can cost too. Those are counted, so an ask that never got to our AI uses none up. */
+  DAY_MS = 24 * 60 * 60_000,
+  A_DAY = 24;
 export async function mayTranslate(gameId: string, code: string, clock: Clock) {
-  const limiter = createRateLimiter(prisma(), clock);
-  return (
-    (await limiter.hit(`api:page-words:${gameId}:${code}`, ONCE)).allowed &&
-    (await limiter.hit(`api:page-words-day:${gameId}:${code}`, A_DAY)).allowed &&
-    (await limiter.hit("api:page-words:" + gameId, A_GAME)).allowed
-  );
+  if (!(await createRateLimiter(prisma(), clock).hit(`api:page-words:${gameId}:${code}`, ONCE)).allowed) return false;
+  const asked = await prisma().aiCall.count({
+    where: {
+      subjectKind: "game",
+      subjectId: gameId,
+      purpose: "languages",
+      at: { gt: new Date(clock.epochMs() - DAY_MS) },
+    },
+  });
+  return asked < A_DAY;
 }
 
 /** What a live game's maker wrote in each of these languages, and what our AI did. */

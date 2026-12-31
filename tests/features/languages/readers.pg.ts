@@ -126,8 +126,8 @@ it("writes a page once for each language, keeps the English beside it, and asks 
     expect(await db.aiHold.count()).toBe(0);
     // Another language is another ask, and each reader gets the first of theirs.
     expect(await ask(translator, ["ja", "fr"])).toBe("done");
-    expect((await readingFor(slug, ["ja", "fr"]))?.words?.code).toBe("ja");
-    expect((await readingFor(slug, ["fr", "ja"]))?.words?.code).toBe("fr");
+    expect((await readingFor(slug, ["ja", "fr"]))?.words[0]?.code).toBe("ja");
+    expect((await readingFor(slug, ["fr", "ja"]))?.words[0]?.code).toBe("fr");
     // What is kept is read also where nothing translates.
     expect((await reads({ name: "off", translate: translator.translate })).game.aboutIn).toBe("fr");
   }));
@@ -334,18 +334,42 @@ it("shows a maker's own words in a person's next language while there is nothing
     });
   }));
 
-it("asks at most six times a day for one language of a game, however often it fails", () =>
+it("asks at most 24 times a day for a game, however often it fails, and an ask that had no money isn't one", () =>
   inside(async () => {
-    const { ask } = await live(),
-      { translator } = vendor();
-    let calls = 0;
-    translator.translate = async () => {
-      calls++;
-      return { got: "down", costMicros: 0 };
+    clock.advance(24 * 60 * MINUTE);
+    const { ask, id } = await live(),
+      { translator, asked } = vendor();
+    const again = async (times: number) => {
+      for (let turn = 0; turn < times; turn++) {
+        await ask(translator);
+        clock.advance(3 * MINUTE);
+      }
     };
-    for (let turn = 0; turn < 8; turn++) {
-      await ask(translator);
-      clock.advance(3 * MINUTE);
-    }
-    expect(calls).toBe(6);
+    await limit(0);
+    await again(26);
+    expect(asked).toHaveLength(0);
+    await limit(100_000_000);
+    const say = translator.translate;
+    translator.translate = async asks => {
+      await say(asks);
+      return { got: "down", costMicros: 900 };
+    };
+    await again(26);
+    expect(asked).toHaveLength(24);
+    expect(await db.aiCall.count({ where: { subjectId: id } })).toBe(24);
+  }));
+
+it("keeps the rest in a person's next language when only some of it is in their first", () =>
+  inside(async () => {
+    const { id, ask, reads } = await live(),
+      { translator } = vendor((from, code) => (from === "Dig in the moss." ? null : code + " " + from));
+    await db.gameLanguage.create({
+      data: { gameId: id, code: "fr", words: [{ from: "Dig in the moss.", to: "Creuse." }], acceptedAt: at },
+    });
+    await ask(translator, ["es", "fr"]);
+    expect((await reads(translator, ["es", "fr"])).game).toMatchObject({
+      about: "Creuse.",
+      aboutIn: "fr",
+      updates: [{ title: "es Rain", in: "es" }],
+    });
   }));
