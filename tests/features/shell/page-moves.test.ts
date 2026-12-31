@@ -114,7 +114,7 @@ it("a page asked for twice still moves in, and Back out of Settings on its way i
     cards: unknown[] = [];
   let started = 0;
   page.startViewTransition = change => (started++, start(change));
-  document.documentElement.toggleAttribute = (_, on) => !!cards.push(on);
+  document.documentElement.toggleAttribute = (name, on) => name === "data-cards" && !!cards.push(on);
   await listen(go("/settings"));
   await listen(go("/settings"));
   await listen(go("/feed", { type: "popstate", delta: -1, event: {} }));
