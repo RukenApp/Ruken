@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { Down, Payouts, ProviderDispute, Takings, TaxForms } from "./ports.ts";
 import { NoAnswer } from "./store/incoming.ts";
+import { alarm } from "../../lib/server/alarm.ts";
 
 // What a provider answers comes from outside, so its shape is read here before anything believes it. A call that fails, or an
 // answer that can't be read, becomes the port's own word for "not known", and no money moves on that word. `costs` has no such word:
@@ -86,7 +87,7 @@ async function readOrThrow<T>(call: string, shape: z.ZodType<T>, ask: () => Prom
   try {
     return shape.parse(await ask());
   } catch (error) {
-    console.error(`The provider's answer to ${call} can't be used: ${error instanceof Error ? error.name : "unknown"}`);
+    alarm(`The provider's answer to ${call} can't be used: ${error instanceof Error ? error.name : "unknown"}`);
     throw new NoAnswer();
   }
 }
@@ -100,7 +101,7 @@ async function readDisputes(ask: () => Promise<unknown>): Promise<(ProviderDispu
   if (!Array.isArray(rows)) return rows;
   const each = rows.map(row => oneDispute.safeParse(row).data ?? { unread: true as const }),
     unread = each.filter(row => "unread" in row).length;
-  if (unread) console.error(`Disputes the provider sent that can't be read: ${unread} of ${rows.length}`);
+  if (unread) alarm(`Disputes the provider sent that can't be read: ${unread} of ${rows.length}`);
   return unread && unread === rows.length ? DOWN : each;
 }
 

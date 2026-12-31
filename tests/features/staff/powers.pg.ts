@@ -61,6 +61,7 @@ const dispute = { dispute: "" },
   held = { hold: "" };
 const HELD = "heldpicture0000000000000",
   CASE = "childsafetycase000000000",
+  LETTER = "letterofsomeone000000000",
   ASK = "asktoclose00000000000000",
   LOOK = "asktolookagain0000000000";
 const review = REVIEWS[0].id,
@@ -240,6 +241,9 @@ const ADDRESSES: Record<
     tick: "money",
     press: { answer: "Because." },
   },
+  "/staff/letters": leads,
+  "/staff/letters/[id=id]": { params: { id: LETTER }, ...leads },
+  "/api/staff/letters/[id=id]": { params: { id: LETTER }, ...leads, press: { outcome: "answered", words: "Yes." } },
   "/staff/owner": owner,
   "/api/staff/owner/away": {
     ...owner,
@@ -358,6 +362,18 @@ beforeAll(async () => {
       kind: "photo",
       key: "photos/0123456789abcdef.jpg",
       state: "held",
+      at,
+    },
+  });
+  await db.letter.create({
+    data: {
+      id: LETTER,
+      sentAs: crypto.randomUUID(),
+      kind: "privacy",
+      email: "sam@example.test",
+      language: "en",
+      words: "What do you keep?",
+      details: {},
       at,
     },
   });

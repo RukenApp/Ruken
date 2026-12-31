@@ -2,6 +2,9 @@
 // again. Screens and tests read it from here only.
 export const WAIT_BUDGET_MS = 10_000;
 
+/** The signal for a request that gives up when the wait budget is over. The time starts now. */
+export const waitBudget = () => AbortSignal.timeout(WAIT_BUDGET_MS);
+
 /**
  * The signal for a request that has the wait budget and can also be left: it aborts when `leaving` does, or when the budget
  * is over. `AbortSignal.any` does the same, but the oldest browsers Ruken is built for don't have it (Safari 16.4,
@@ -9,7 +12,7 @@ export const WAIT_BUDGET_MS = 10_000;
  */
 export function waitOrLeave(leaving: AbortSignal): AbortSignal {
   const either = new AbortController();
-  for (const signal of [leaving, AbortSignal.timeout(WAIT_BUDGET_MS)]) {
+  for (const signal of [leaving, waitBudget()]) {
     const stop = () => {
       either.abort(signal.reason);
     };

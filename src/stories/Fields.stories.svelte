@@ -19,6 +19,7 @@
   import SearchField from "../lib/ui/SearchField.svelte";
   import TextArea from "../lib/ui/TextArea.svelte";
   import TextField from "../lib/ui/TextField.svelte";
+  import TickBox from "../lib/ui/TickBox.svelte";
   import TimePicker from "../lib/ui/TimePicker.svelte";
   import FormDemo from "./FormDemo.svelte";
   import CardFieldsDemo from "./CardFieldsDemo.svelte";
@@ -102,6 +103,13 @@
 <Story asChild name="TextArea, wrong">
   <Stage column>
     <TextArea label="About your game" value="" most={300} error="Say a little about your game first." />
+  </Stage>
+</Story>
+<Story asChild name="TickBox, off, on and wrong">
+  <Stage column>
+    <TickBox label="I own this work, or I may act for its owner." />
+    <TickBox label="I own this work, or I may act for its owner." checked />
+    <TickBox label="I own this work, or I may act for its owner." error="Tick this if it's true. We need it." />
   </Stage>
 </Story>
 <Story asChild name="TextArea, full">

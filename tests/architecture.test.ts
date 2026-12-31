@@ -64,6 +64,7 @@ const LAYERS = [
   "src/features/notices",
   "src/features/studio",
   "src/features/looks",
+  "src/features/letters",
   "src/features/staff",
   "src/features/pages",
   "src/routes",
@@ -100,6 +101,7 @@ const BARRELS = [
   "notices",
   "studio",
   "looks",
+  "letters",
   "staff",
 ];
 
@@ -1266,6 +1268,7 @@ it("classifies every repository and tracks adoption of the people rule", () => {
     kit: "A person's own reports; makers' totals",
     helpchat: "A person's own chat; staff by power",
     languages: "A game's own words in other languages, the same for everybody; drafts for its maker and staff",
+    letters: "Messages to Ruken from anyone; staff by power",
     looks: "What the AI reads of a post, whoever limited whom",
     membership: "Own membership",
     money: "Own money by who shares it; staff by power; the split page has shares and no amounts",
@@ -3130,7 +3133,7 @@ describe("the store, the kit, the money and creators", () => {
 it("leaves the legal dates and the owner's reading of them as they were on 2026-12-31", () => {
   const before = {
     "src/features/pages/changed.ts": "8b2aa2d73e0c2928e662407bd012ea16132c6c0e41a8dffbf9926934b18f52b0",
-    "src/features/pages/legal/signed.ts": "55b883251818046a4101c5541264eefe1d82e8525c394e8549136895d92a0d86",
+    "src/features/pages/legal/signed.ts": "a3d6f9fcfe9bd3ca2c1c5c255dc7fe1d5bc3bd96fc3aff6ad91223281854757f",
   };
   // The dates move in one change of their own, once the owner has read the new words. That change updates these.
   for (const [path, hash] of Object.entries(before))

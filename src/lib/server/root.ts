@@ -49,6 +49,11 @@ interface PrivateFeed {
 }
 
 /** What a request can ask of the outside world. */
+/** When each second copy was last made whole, in milliseconds, or null when it never was. */
+export interface Backups {
+  newestCopies(): Promise<{ database: number | null; files: number | null }>;
+}
+
 export interface Root {
   files: FileStore;
   feedPublic: string;
@@ -74,10 +79,21 @@ const standIns: SendLimits = {
   ],
 };
 
+/** How long the private Worker has to say its limits before the built-in ones count. As long as the feed gives it. */
+const LIMITS_WAIT_MS = 800;
+
 async function sendLimits(worker: Env["PRIVATE"]): Promise<SendLimits> {
   if (!worker) return standIns;
+  let slow: ReturnType<typeof setTimeout> | undefined;
   try {
-    const answer = await worker.sendLimits();
+    const answer = await Promise.race([
+      worker.sendLimits(),
+      new Promise<null>(done => {
+        slow = setTimeout(() => {
+          done(null);
+        }, LIMITS_WAIT_MS);
+      }),
+    ]);
     if (
       Array.isArray(answer?.rules) &&
       answer.rules.length &&
@@ -95,11 +111,15 @@ async function sendLimits(worker: Env["PRIVATE"]): Promise<SendLimits> {
       return answer;
   } catch {
     // Older workers expose only the feed.
+  } finally {
+    clearTimeout(slow);
   }
   return standIns;
 }
 
 export interface AppRoot extends Root {
+  /** The Worker that keeps the second copies (cloudflare/backup/). Null on a copy of the app that has none. */
+  backups(): Backups | null;
   sendLimits(): Promise<SendLimits>;
   github: { appId: string; appSlug: string; clientId: string; clientSecret: string; privateKey: string } | null;
   encoder: ClipEncoder | null;
@@ -197,6 +217,7 @@ interface Env {
   ANTHROPIC_API_KEY?: string;
   GAME_FILES: R2Bucket;
   FEED_PUBLIC?: string;
+  BACKUPS?: Backups;
   PRIVATE?: { feed: PrivateFeed; sendLimits(): Promise<SendLimits> };
   HYPERDRIVE: { connectionString: string };
   SENTRY_DSN?: string;
@@ -383,6 +404,7 @@ export function rootOf(
       feedPublic: text("FEED_PUBLIC"),
       sendLimits: () => sendLimits(env.PRIVATE),
       privateFeed: () => env.PRIVATE?.feed ?? null,
+      backups: () => env.BACKUPS ?? null,
       askDatabase: async () => {
         await prisma().$queryRaw`SELECT 1`;
       },

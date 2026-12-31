@@ -103,6 +103,10 @@ DELETE FROM "AiLook" USING "User" WHERE "User"."id" = "AiLook"."personId" AND "U
 2. Go back. Accounts that come due wait, and nothing of theirs is lost.
 3. Any deploy of `ruken` puts the trigger back from `wrangler.jsonc`. So the next deploy must have Unit J in it, or have that trigger taken out of the file. After it, check that the trigger is there. Its first run deletes the accounts that waited.
 
+### The database's own time limits (`time_limits`)
+
+The database ends a query after 30 seconds, and a transaction that does nothing after 2 minutes. Every version of the Worker runs under them, so going back needs nothing here. A migration that needs longer says so after its `BEGIN`: `SET LOCAL statement_timeout = '10min';`. If something that has to finish is being cut off, `tests/scripts/rollback/time_limits.sql` takes the limits away for new connections, as a second migration or by hand with the owner's word.
+
 ### If a migration stops on its lock
 
 Every migration since Slice 8 waits 5 seconds for a table that is in use and then gives up. The deploy stops there and the Worker isn't touched. Prisma's log doesn't name the cause: it says `current transaction is aborted, commands ignored until end of transaction block`. Rehearsed on a local Postgres with Slice 9's files on 2026-12-23.
@@ -132,6 +136,57 @@ Done on `ruken-preview` (never production) from a cloud session with the scoped 
 The production rollback adds the GitHub runner's start and the `/health` check to those seconds.
 
 **A Worker from before `PlayCame` doesn't delete it with an account**, which the Privacy page promises. After such a rollback is over, delete what it left, with the owner's word for that write: `DELETE FROM "PlayCame" WHERE "sessionId" IN (SELECT s.id FROM "PlaySession" s JOIN "User" u ON u.id = s."userId" WHERE u.status = 'deleted')`.
+
+## Data: the second copies
+
+Neon can go back only as far as its history, and it is one company with one account. So there are second copies, in Cloudflare's bucket `ruken-backups`:
+
+| What | Made by | When | Kept |
+|---|---|---|---|
+| `db/<time>.dump.age`: the whole database, locked with the backup key | `.github/workflows/backup.yml`, which puts each copy back into an empty database and compares every table before it stores it | Every night, about 07:41 UTC | 12 days. Nothing can change or delete one in its first 11 |
+| `files/…`: the games' files, clips and pictures | the `ruken-backup` Worker (`cloudflare/backup/`) | Every six hours | While the file is on Ruken |
+| `was/<day>/…`: files that were deleted or replaced | the same Worker | Every six hours | 12 days |
+
+So at worst a day of the database and six hours of files are lost. The hourly report tells the owner through Sentry when a copy is more than 30 hours old.
+
+What is locked away because it could harm a child (`locked/`) is never copied, and a copy from before it was locked, with everything made from it, is deleted by the next run. The backup key is the GitHub secret `BACKUP_KEY`, and the owner has it in their password manager. Without it nobody can open a database copy.
+
+**The bucket's own rules**, set by hand on 2026-12-31: a lock on `db/` for 11 days; `db/` and `was/` deleted after 12 days, which Cloudflare can take a day more for, unfinished uploads after 1. The bucket has no public address. Read them with `npx wrangler r2 bucket lock list ruken-backups` and `npx wrangler r2 bucket lifecycle list ruken-backups`.
+
+While the copy is made it holds a light lock on every table. A deploy with a migration in those minutes stops at its lock, and works when it is run again. When every one of more than a hundred files seems gone, the Worker sets nothing aside and its copies count as late. If that was meant, delete `files/` from `ruken-backups`.
+
+### Try a copy (any time; it touches nothing live)
+
+On the owner's computer, with an empty Postgres of the live database's version:
+
+```sh
+npx wrangler r2 object get "ruken-backups/db/$COPY" --remote --file copy.dump.age
+age --decrypt --identity "$KEY_FILE" --output copy.dump copy.dump.age
+pg_restore --exit-on-error --no-owner --no-privileges --dbname "$EMPTY_LOCAL_DATABASE" copy.dump
+```
+
+Delete `copy.dump` and that database afterwards: they hold everyone's details.
+
+### Put the live database back from a copy
+
+Only when Neon can't do it (below), and only with the owner's word for that restore, by name.
+
+1. Delete both cron triggers of `ruken` in Cloudflare, and don't deploy until the end: a deploy puts them back.
+2. Make a new, empty Neon database. Never restore over the live one: it may still hold what the copy lacks.
+3. Restore the copy into it as above, and compare the newest rows with what is known. The database's own time limits aren't in a copy, and Prisma thinks they are set: run the `migration.sql` of `time_limits` in `prisma/migrations` on it by hand.
+4. Point the Hyperdrive setting `ruken-db` and the secret `DIRECT_DATABASE_URL` at it. Keep Hyperdrive's caching off, as it is now: Ruken reads what it has just written.
+5. **Delete again what people deleted since the copy.** Accounts that were closed for good after it are back. Their ids are in the old database if it can still be read. If it can't, tell the owner, since the Privacy page promises they are gone.
+6. Copy over newer `ChildSafetyCase` rows if the old database can be read, check `/health`, then add the triggers back.
+
+### Put files back
+
+Copy `files/<key>`, or the newest `was/<day>/<key>`, to `<key>` in `ruken-games` with `wrangler r2 object get` and `put`. Check first that the file wasn't taken down on purpose.
+
+### If an account is lost
+
+- **GitHub**: the code is on every computer that has it. Deploys can run by hand with `wrangler deploy --env production`.
+- **Neon**: the copies above.
+- **Cloudflare**: the site, the files and both second copies are there, so this is the one loss that these copies don't cover. Every account must have two ways to sign in, and its recovery codes kept offline.
 
 ## Data: the Neon database
 
