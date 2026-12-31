@@ -724,15 +724,20 @@ for (const name of ["NoConnectionCard, still off", "Switch, didn't save"]) {
   });
 }
 
-test("Accounts/Settings shows the same Central time for sessions and computers", async ({ page }) => {
-  await open(page, "sdev", { width: 360, height: 640 });
-  const stamp = "Dec 19, 2026, 9:30 AM";
-  expect(await page.locator(".device .line").allTextContents()).toEqual([
-    stamp + " · Unknown location",
-    stamp + " · Texas",
-    stamp + " · Texas",
-  ]);
-  await expect(page.getByText("Last used on " + stamp, { exact: true })).toBeVisible();
+test.describe("in California", () => {
+  test.use({ timezoneId: "America/Los_Angeles" });
+  test("Accounts/Settings tells when each session and computer was used by the device's own clock", async ({
+    page,
+  }) => {
+    await open(page, "sdev", { width: 360, height: 640 });
+    const stamp = "Dec 19, 2026, 7:30 AM";
+    expect(await page.locator(".device .line").allTextContents()).toEqual([
+      stamp + " · Unknown location",
+      stamp + " · Texas",
+      stamp + " · Texas",
+    ]);
+    await expect(page.getByText("Last used on " + stamp, { exact: true })).toBeVisible();
+  });
 });
 
 test("Accounts/Settings starts an older yes to Shows what people like off, as the cookie card does, and keeps the other answer", async ({
