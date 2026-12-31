@@ -136,3 +136,7 @@ export async function forgetOldSignInTries(
 ): Promise<void> {
   await db.signInGuard.deleteMany({ where: { updatedAt: { lte: new Date(clock.epochMs() - SIGN_IN_KEPT_MS) } } });
 }
+
+export async function signOutEverywhere(db: Pick<AccountDatabase, "session">, userId: string): Promise<void> {
+  await db.session.deleteMany({ where: { userId } });
+}
