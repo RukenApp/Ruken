@@ -36,7 +36,7 @@
     try {
       document.cookie = consentCookie(consentValue(choices, new Date()), location.protocol === "https:");
       const saved = readConsent(undefined, document.cookie);
-      if (saved.day && saved.errors === breaks && saved.analytics === likes) return onsaved(choices);
+      if (saved.day && saved.errors === breaks && saved.analytics === likes) return onsaved(saved);
     } catch {
       // A denied write must not start either service.
     }

@@ -487,6 +487,10 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 - `tests/journeys/site/address.pw.ts` › `a maker's old address without the @ opens their page`
 - `tests/journeys/site/address.pw.ts` › `robots and the sitemap answer, and a preview is kept out of search`
 - `tests/journeys/public-pages.pw.ts` › `every address in the sitemap opens as itself, with a name of its own`
+- A shared game link shows its picture, name and one line: `tests/journeys/shared-links.pw.ts` › `a shared game shows its picture, its name and its one line`
+- A shared person's page names them: `tests/journeys/shared-links.pw.ts` › `a shared person's page says who it is`
+- A sign-in sheet names its tab: `tests/journeys/shared-links.pw.ts` › `a sign-in sheet names the tab`
+- On the web the page the server drew shows while the script comes, and the apps keep the opening screen: `tests/journeys/home.pw.ts` › `the feed shows what the server drew under a thin line until its script comes, and Ruken's own apps show the whole opening screen`
 - `tests/journeys/site/address.pw.ts` › `each page to read has its own name, and a link to it shows a card with its picture`
 - `tests/journeys/site/smoke.pw.ts` › `the cutover smoke checks pass on the local build`
 

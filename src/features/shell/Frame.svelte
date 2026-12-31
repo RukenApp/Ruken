@@ -6,7 +6,7 @@
 <script lang="ts">
   import { onMount, setContext, tick, type Snippet } from "svelte";
   import { safeFromPath } from "./back.ts";
-  import { afterNavigate, goto } from "$app/navigation";
+  import { afterNavigate, beforeNavigate, goto } from "$app/navigation";
   import { resolve } from "$app/paths";
   import type { PathnameWithSearchOrHash } from "$app/types";
   import { page } from "$app/state";
@@ -26,6 +26,8 @@
   import { consentRoute } from "./consent-routes.ts";
   import { readConsent, type Choices } from "./consent.ts";
   import { SERVICES } from "./services.ts";
+  import { hideVisits } from "./analytics-storage.ts";
+  import { isOwnLink } from "./errors.ts";
   import { capture, startTelemetry, type ServiceState, type Telemetry } from "./telemetry.ts";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
   import { movePages } from "./page-moves.ts";
@@ -135,8 +137,13 @@
       return readConsent(null);
     }
   }
+  // Answered on this visit. A browser that keeps no cookies can't say so, and isn't asked again until it opens Ruken anew.
+  let answered = false;
+  beforeNavigate(({ to }) => {
+    if (to && isOwnLink(to.url.pathname)) hideVisits();
+  });
   afterNavigate(navigation => {
-    needsConsent = !currentConsent().answered;
+    needsConsent = !answered && !currentConsent().answered;
     // Kit keeps the index unchanged when a search replaces its history entry.
     const index = history.state?.["sveltekit:metadata"]?.historyIndex;
     if (navigation.type === "enter") depth = 0;
@@ -169,6 +176,7 @@
 
   async function saved(choices: Choices) {
     needsConsent = false;
+    answered = true;
     // They may have said yes in another browser. When it fails, the next visit asks again.
     if (!choices.analytics) forget("forgetEvents");
     startTelemetry(choices, page.data.telemetry as Telemetry, (service, state) => (services[service] = state));
@@ -196,6 +204,7 @@
   });
 
   onMount(() => {
+    if (isOwnLink(location.pathname)) hideVisits();
     const stopWatching = watch.subscribe(state => (now = state));
     const lost = () => watch.lost();
     addEventListener("offline", lost);

@@ -157,7 +157,13 @@
     {:catch}<Card open title={words.ageCheck.title} onclose={back}>{@render again(() => gateTries++)}</Card>{/await}
   {/key}
 {:else if data.play}
-  {#key data.play.session.id}<PlayScreen {...data.play} {reporter} playFrom={page.state.playFrom} onback={back} />{/key}
+  {#key data.play.session.id}<PlayScreen
+      {...data.play}
+      counts
+      {reporter}
+      playFrom={page.state.playFrom}
+      onback={back}
+    />{/key}
 {/if}
 
 <style>

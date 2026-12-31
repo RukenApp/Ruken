@@ -78,7 +78,7 @@ export function startTelemetry(
     const start: AnalyticsStart = import("./analytics.ts").then(
       async ({ startAnalytics, startVisits, recordEvent }) => {
         if (analyticsStarted !== start) return;
-        startVisits(telemetry.visitsToken);
+        if (choices.visits) startVisits(telemetry.visitsToken);
         await startAnalytics(telemetry.analyticsKey, loadAnalytics);
         return recordEvent;
       },

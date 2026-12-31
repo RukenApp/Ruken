@@ -23,6 +23,7 @@
     frameUrl,
     session,
     onback,
+    counts = false,
     playFrom,
     reporter,
     threads,
@@ -33,6 +34,8 @@
     /** It runs on threads, which some browsers don't give a game here. */ threads?: boolean;
     session: { id: string; token: string };
     onback: () => void;
+    /** Whether a start is counted. A maker's own test and a playtest aren't. */
+    counts?: boolean;
     playFrom?: PlayFrom;
     reporter?: MakeReporter;
     sample?: {
@@ -109,7 +112,7 @@
   function start() {
     if (loaded && !moving && now === "getting-ready") {
       now = "playing";
-      if (!counted) frameOf?.capture("play started", game.id);
+      if (counts && !counted) frameOf?.capture("play started", game.id);
       counted = true;
       if (restarting) frame?.send({ type: "ruken:restart" });
       restarting = false;

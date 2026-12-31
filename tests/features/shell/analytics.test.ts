@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from "bun:test";
 import { forgetAnalytics } from "../../../src/features/shell/analytics-storage.ts";
 import ts from "typescript";
 import { parse } from "../../support/source.ts";
+import { hideVisits, session } from "../../../src/features/shell/analytics-storage.ts";
 import {
   ANALYTICS_EVENTS,
   POSTHOG_HOST,
@@ -100,15 +101,40 @@ describe("Cloudflare's visit counter", () => {
       },
     };
     for (const name of names) Object.defineProperty(globalThis, name, { configurable: true, value: given[name] });
-    startVisits("");
+    startVisits("", "/", "");
     expect([scripts, page]).toEqual([[], {}]);
-    startVisits("ours");
+    startVisits("ours", "/", "");
     expect(page.__cfBeacon).toEqual({ token: "ours" });
     // The counter reads its token before each send, so without one it is silent though its code is still there.
     forgetAnalytics();
     expect(page.__cfBeacon).toBeUndefined();
-    startVisits("ours");
+    startVisits("ours", "/", "");
     expect(page.__cfBeacon).toEqual({ token: "ours" });
     expect(scripts).toEqual([{ type: "module", src: "https://static.cloudflareinsights.com/beacon.min.js" }]);
+  });
+
+  it("never runs on somebody's own link, on the page opened from one, or once one is next", () => {
+    const page: { __cfBeacon?: { token: string } } = {};
+    const given = {
+      window: page,
+      location: { hostname: "ruken.io" },
+      document: { cookie: "", head: { append() {} }, createElement: () => ({}), querySelector: () => null },
+    };
+    for (const name of names) Object.defineProperty(globalThis, name, { configurable: true, value: given[name] });
+    for (const [at, before] of [
+      ["/parent/secret", ""],
+      ["/try/secret", ""],
+      ["/feed", "https://ruken.io/parent/secret"],
+      ["/feed", "https://ruken.io/i/secret?x=1"],
+    ] as const) {
+      startVisits("ours", at, before);
+      expect(page, at + before).toEqual({});
+    }
+    startVisits("ours", "/feed", "https://ruken.io/parents?next=/parent/x");
+    expect(page.__cfBeacon).toEqual({ token: "ours" });
+    hideVisits();
+    startVisits("ours", "/feed", "");
+    expect(page.__cfBeacon).toBeUndefined();
+    session.ownLink = false;
   });
 });
