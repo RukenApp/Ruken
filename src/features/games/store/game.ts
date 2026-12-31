@@ -398,6 +398,10 @@ async function stillMay(tx: Prisma.TransactionClient, studioId: string, { person
 export const mayChange = async (userId: string, clock: Clock = systemClock) =>
   (await createRateLimiter(prisma(), clock).hit("api:make:" + userId, { max: 60, windowMs: 60_000 })).allowed;
 
+/** Whether a maker may send one more picture or clip in Studio. Each clip starts a machine that costs money while it runs. */
+export const mayUpload = async (userId: string, clock: Clock = systemClock) =>
+  (await createRateLimiter(prisma(), clock).hit("api:make-upload:" + userId, { max: 60, windowMs: 3_600_000 })).allowed;
+
 export function gamesRepository(
   client = prisma(),
   transaction?: Prisma.TransactionClient,

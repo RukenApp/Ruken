@@ -20,6 +20,7 @@ import { withinLimit } from "./features/shell/body-limit.ts";
 import { atBackDoor, httpsAddress, isPublicHost, publicAddress, unlisted } from "./features/shell/host.ts";
 import { copyLanguage, LANGUAGE_COOKIE, languageHere, languageOfRequest } from "./features/shell/languages.ts";
 import { pagePolicy, SAFE_HEADERS } from "./features/shell/page-policy.ts";
+import { pickWords } from "./lib/words/index.ts";
 import { speak, spoken } from "./lib/words/every.ts";
 import { oldAddress } from "./features/shell/old-addresses.ts";
 import { telemetryOf } from "./features/shell/telemetry.ts";
@@ -286,6 +287,11 @@ const serve: Handle = async ({ event, resolve }) => {
   root.language = languageOfRequest(event.request, event.cookies);
   await speak(root.language);
   event.locals.root = root;
+  if (await root.floods(event.url.pathname, event.getClientAddress))
+    return new Response(pickWords(root.language).gettingIn.many, {
+      status: 429,
+      headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store", "retry-after": "60" },
+    });
   const history = historyOpen(root),
     job = event.url.pathname.startsWith("/jobs/");
   const scope = databasePerRequest(client, afterAnswer, history, job ? null : undefined);

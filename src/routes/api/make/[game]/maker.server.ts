@@ -1,7 +1,15 @@
 import { json } from "@sveltejs/kit";
-import { GameError, gamesBy, mayChange, ownGameOr404, type MakerGame } from "../../../../features/games/games.ts";
+import {
+  GameError,
+  gamesBy,
+  mayChange,
+  mayUpload,
+  ownGameOr404,
+  type MakerGame,
+} from "../../../../features/games/games.ts";
 import { handOf } from "../../../../features/studios/studios.ts";
 import { asked, inAsked } from "../../../../lib/words/asked.ts";
+import { pickHelperWords } from "../../../../lib/words/helpers/index.ts";
 import { pickMakerWords } from "../../../../lib/words/maker/index.ts";
 import { pickSellingWords } from "../../../../lib/words/selling/index.ts";
 import { noStore } from "../../../../lib/server/from-here.ts";
@@ -48,4 +56,11 @@ export const makerChange = (slug: string, locals: App.Locals, change: (game: Mak
   makerRequest(slug, locals, async (_, game) => {
     if (!(await mayChange(locals.viewer!.userId))) throw new GameError(pickSellingWords(asked()).wait, 429);
     return change(game);
+  });
+
+/** One file sent to a game, at most 60 an hour. */
+export const makerUpload = (slug: string, locals: App.Locals, upload: (game: MakerGame) => Promise<unknown>) =>
+  makerRequest(slug, locals, async (_, game) => {
+    if (!(await mayUpload(locals.viewer!.userId))) throw new GameError(pickHelperWords(asked()).wrong.many, 429);
+    return upload(game);
   });
