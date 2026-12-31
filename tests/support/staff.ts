@@ -82,9 +82,18 @@ export async function endOwner(db: PrismaClient, id: string) {
   await db.session.deleteMany({ where: { id } });
 }
 
-/** Types what this person's code app shows now in the card that asks. Numbers used a moment ago count again, so nobody waits 30 seconds for new ones. */
+/**
+ * Types what this person's code app shows now in the card that asks. `passStaffDoor` gives nobody an app, so they get one here. Numbers used a
+ * moment ago count again, so nobody waits 30 seconds for new ones.
+ */
 export async function typeNumbers(db: PrismaClient, page: Page, userId: string) {
-  await db.staffCodeApp.updateMany({ where: { userId }, data: { lastStep: null } });
+  const at = new Date(),
+    app = { ...(await seal(staffSealKey(secret), userId, codeAppSecret)), confirmedAt: at, lastStep: null };
+  await db.staffCodeApp.upsert({
+    where: { userId },
+    create: { userId, madeAt: at, ...app },
+    update: { lastStep: null },
+  });
   await page
     .getByRole("dialog")
     .getByRole("textbox", { name: "The 6 numbers from your code app" })
