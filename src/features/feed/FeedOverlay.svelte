@@ -163,7 +163,9 @@
   }
   @media (min-width: 68.75rem) and (min-height: 37.5rem) {
     .caption {
-      width: min(var(--feed-info), 46%);
+      /* It starts beside the menu, as every page does, and ends clear of the buttons. */
+      left: var(--rail-clear);
+      width: min(var(--feed-info), calc(46% + var(--feed-edge) - var(--rail-clear)));
     }
     .steps {
       display: grid;

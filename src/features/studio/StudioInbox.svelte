@@ -105,7 +105,7 @@
         {#each asks as { id, at, title, line, needs, href, icon, face } (id)}
           {@const time = at === null ? null : ago(Date.parse(inbox.asOf) - Date.parse(at))}
           {#snippet picture()}<Face name={face!} size="small" />{/snippet}
-          <a class="told" href={resolve(href as PathnameWithSearchOrHash)}>
+          <a class="told rk-row" href={resolve(href as PathnameWithSearchOrHash)}>
             <Row
               {title}
               line={line && time ? w.line(line, time) : (line ?? time ?? undefined)}
@@ -123,7 +123,7 @@
         {#each rows as row (row.id)}
           {@const needs = row.quote !== null}
           {@const time = ago(Date.parse(inbox.asOf) - Date.parse(row.at))}
-          <a href={resolve(kept(`/make/inbox/help/${row.id}`))}>
+          <a class="rk-row" href={resolve(kept(`/make/inbox/help/${row.id}`))}>
             <Row
               title={needs ? w.needs(row.player, row.game) : w.fixed(row.player)}
               line={w.line(row.quote === null ? row.game : w.quote(row.quote), time)}
@@ -201,6 +201,9 @@
   }
   .studio a {
     text-decoration: none;
+  }
+  .studio a.rk-row {
+    padding-inline: var(--space-1);
   }
   .studio a :global(.row) {
     display: grid;

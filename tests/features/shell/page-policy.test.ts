@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import { gamesAt, pagePolicy } from "../../../src/features/shell/page-policy.ts";
 
 test("names every address a game can have, and no other", () => {
@@ -14,4 +15,10 @@ test("lets a frame hold a game or a page of ours, and nothing else", () => {
   expect(pagePolicy({ games: "", sentryDsn: "" })).toBe(
     "frame-src 'self'; connect-src 'self' https://eu.i.posthog.com https://cloudflareinsights.com",
   );
+});
+
+test("app.html gives each script of its own the page's nonce, without which a browser refuses it", () => {
+  const scripts = readFileSync("src/app.html", "utf8").match(/<script[^>]*>/g)!;
+  expect(scripts.length).toBeGreaterThan(3);
+  expect(scripts.filter(script => !script.includes('nonce="%sveltekit.nonce%"'))).toEqual([]);
 });

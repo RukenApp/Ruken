@@ -20,6 +20,13 @@ export const words = {
     body: (site: string) =>
       `Ruken: 비밀번호가 바뀌어 모든 기기에서 로그아웃했어요. 본인이 바꾸지 않았다면 새 비밀번호를 정해 주세요: ${site}/forgot-password`,
   },
+  newSignIn: {
+    subject: "Ruken에 새로 로그인했어요",
+    button: "새 비밀번호 정하기",
+    device: { phone: "휴대폰", tablet: "태블릿", computer: "컴퓨터" },
+    body: (site: string, where: string) =>
+      `Ruken: 계정에 새로 로그인했어요(${where}). 본인이 아니라면 새 비밀번호를 정해 주세요: ${site}/forgot-password`,
+  },
   signInPaused: {
     subject: "Ruken 로그인이 잠시 멈췄어요",
     button: "새 비밀번호 정하기",

@@ -80,11 +80,15 @@ const upload = (bytes: Uint8Array = photo) =>
     body: bytes as BodyInit,
     headers: { "content-length": String(bytes.length) },
   });
-const load = (address: string, viewer: { userId: string; isStaff: boolean } | null) =>
+const load = (
+  address: string,
+  viewer: { userId: string; isStaff: boolean } | null,
+  staff?: { userId: string; job: string; ticks: string[] },
+) =>
   media({
     request: new Request("https://ruken.test" + address),
     params: { key: address.slice("/media/".length) },
-    locals: { viewer, root: { files, looks: { postLockSince: null } } },
+    locals: { viewer, staff, root: { files, looks: { postLockSince: null } } },
   } as never);
 const keyOf = (address: string | null) => address!.slice("/media/".length);
 const stored = ({ publicId }: MakerGame) => files.list(`pictures/${publicId}/`);
@@ -682,18 +686,20 @@ it("cleans every picture, shows a waiting one to its maker and staff only, and a
       { id } = await making.add({ name: "Frog Island" });
     const own = { userId: owner.makerUserId, isStaff: false },
       stranger = { userId: "stranger", isStaff: false },
-      staff = { userId: "staff", isStaff: true };
+      staff = { userId: "staff", isStaff: true },
+      session = { userId: "staff", job: "checker" };
     const first = (await making.picture({ id }, upload())).picture!;
     expect(Buffer.from(await (await load(first, own)).arrayBuffer()).includes(PLACE)).toBe(false);
-    for (const viewer of [own, staff]) {
-      const answer = await load(first, viewer);
+    for (const [viewer, at] of [[own], [staff, session]] as const) {
+      const answer = await load(first, viewer, at && { ...at, ticks: [] });
       expect([answer.status, answer.headers.get("cache-control"), answer.headers.get("vary")]).toEqual([
         200,
         "private, no-store",
         "Cookie",
       ]);
     }
-    for (const viewer of [null, stranger]) expect((await load(first, viewer)).status).toBe(404);
+    // Someone on staff who isn't signed in to the staff side is a player like any other.
+    for (const viewer of [null, stranger, staff]) expect((await load(first, viewer)).status).toBe(404);
     // A new picture takes the old one's file with it, and a file that isn't a picture changes nothing.
     const second = (await making.picture({ id }, upload())).picture!;
     await expect(making.picture({ id }, upload(new TextEncoder().encode("not a picture")))).rejects.toMatchObject({

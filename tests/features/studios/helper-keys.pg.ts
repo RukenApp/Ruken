@@ -1,5 +1,6 @@
 // Keys that act for one maker with one role, in a real database: what each may do through the terminal's addresses, what ends one, and
 // what GitHub sends by itself.
+import { hashPassword } from "better-auth/crypto";
 import { afterAll, beforeAll, expect, it, spyOn } from "bun:test";
 import { GAMES, seed } from "../../../scripts/seed-preview.ts";
 import { accountsOf, type TeamRole } from "../../../src/features/accounts/accounts.ts";
@@ -340,7 +341,8 @@ it("answers the site only for whoever may, from its own pages", async () => {
           body: sent,
           headers: { origin: from, "content-type": "application/json", "content-length": String(sent.length) },
         }),
-        locals: { root, person: who && { userId: who } },
+        locals: { root, person: who && { userId: who, sessionId: "here" } },
+        getClientAddress: () => "192.0.2.9",
       } as never);
     });
     const said = await response.text();
@@ -349,7 +351,22 @@ it("answers the site only for whoever may, from its own pages", async () => {
   expect((await press("mia", { do: "github", as: fern, on: true }, "https://elsewhere.test")).status).toBe(403);
   expect((await press(null, { do: "github", as: fern, on: true })).status).toBe(401);
   expect((await press("noa", { do: "github", as: fern, on: true })).said).toEqual({ problem: "gone" });
-  expect((await press("mia", { do: "make", as: fern, name: "On site", role: "owner" })).said).toEqual({
+  const password = "eight123",
+    keys = () => db.helperKey.count({ where: { userId: "mia", name: "On site" } });
+  await db.user.update({
+    where: { id: "mia" },
+    data: {
+      emailVerified: true,
+      accounts: { create: { accountId: "mia", providerId: "credential", password: await hashPassword(password) } },
+    },
+  });
+  // A key outlives the visit, so an open screen isn't enough to make one.
+  for (const wrong of [undefined, "", "notright"])
+    expect(
+      (await press("mia", { do: "make", as: fern, name: "On site", role: "owner", password: wrong })).said,
+    ).toEqual({ problem: "wrongpw" });
+  expect(await keys()).toBe(0);
+  expect((await press("mia", { do: "make", as: fern, name: "On site", role: "owner", password })).said).toEqual({
     key: expect.stringMatching(/^rk_/),
   });
   expect((await press("mia", { do: "make", as: fern, name: "On site", role: "king" })).status).toBe(400);

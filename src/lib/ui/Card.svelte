@@ -10,7 +10,7 @@
 </script>
 
 <script lang="ts">
-  import { tick, type Snippet } from "svelte";
+  import { tick, untrack, type Snippet } from "svelte";
   import Button from "./Button.svelte";
   import FocusRing from "./FocusRing.svelte";
   import HintRow from "./HintRow.svelte";
@@ -104,6 +104,13 @@
   let dialog: HTMLDialogElement | undefined = $state();
   let opener: Element | null, holder: Element | null;
 
+  // A page that is one card arrives with it. Opened by its script alone, the card came after the page, which stood empty
+  // until then. So the server draws it in its place, and the page's own move brings it in (page-moves.ts).
+  const onServer = typeof document === "undefined";
+  let arrives = $state(
+    untrack(() => open) && (onServer || !!document.querySelector('[data-arrives="drawn"], [data-arriving]')),
+  );
+
   /** Takes an arrow only where the drawing has one, so a late or doubled press never throws on a screen. */
   const go = (event: CardEvent) => {
     if (machine.can(event as never)) machine.send(event as never);
@@ -115,6 +122,7 @@
     const away = opener?.closest("[inert]");
     go("close");
     go("leave");
+    arrives = false;
     if (dialog?.open) {
       dialog.close();
       // WebKit can refuse to give it back, for the reason in give-focus.ts.
@@ -267,6 +275,7 @@
   onfocusout={() => (typingInside = false)}
   aria-label={now === "asking" ? words.card.leaveTitle : title}
   data-state={now}
+  data-arrives={arrives ? (onServer ? "drawn" : "whole") : undefined}
   oncancel={event => {
     event.preventDefault();
     if (now === "asking") stay();
@@ -364,6 +373,15 @@
   .card::backdrop {
     background: var(--dim);
     animation: rk-appear var(--move-card);
+  }
+  .card[data-arrives],
+  .card[data-arrives]::backdrop {
+    animation: none;
+  }
+  /* Until the page's script opens it, it shows without being open and has no backdrop: this is the same dim. */
+  .card[data-arrives="drawn"] {
+    display: flex;
+    box-shadow: 0 0 0 100vmax var(--dim);
   }
   .card::before {
     content: "";

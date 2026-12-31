@@ -126,6 +126,9 @@ for (const teen of [true, false]) {
       await page.getByRole("button", { name: /^(More|Settings · More or less like this)$/ }).click();
       await waitForState(page.locator("[data-taste]"), "ready");
       await page.getByText("Report this game").click();
+      // A press while the card still rises can go down on a choice and come up beside it, which picks none.
+      await expect(page.getByRole("radio", { name: "Ads" })).toBeVisible();
+      await pageHasSettled(page);
       await page.getByRole("radio", { name: "Ads" }).click();
       const statuses: number[] = [];
       page.on("response", response => {

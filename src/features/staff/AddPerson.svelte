@@ -14,6 +14,8 @@
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
   import { send } from "../actions/actions.browser.ts";
   import LanguagePicker from "../shell/LanguagePicker.svelte";
+  import CodeBox from "./money/CodeBox.svelte";
+  import type { CodeProblem } from "./rooms/asks.browser.ts";
   import { handleIn, type Found, type PersonFound } from "./rooms/find.browser.ts";
   import { ADDED_JOBS, pressTeam, type TeamView } from "./rooms/people.browser.ts";
   import { monthOf } from "./views.ts";
@@ -27,6 +29,8 @@
     job?: string;
     saving?: boolean;
     says?: string;
+    code?: string;
+    problem?: CodeProblem;
   }
   let {
     view,
@@ -50,6 +54,8 @@
   let job = $state(first?.job ?? ""),
     saving = $state(first?.saving ?? false),
     says = $state(first?.says ?? ""),
+    code = $state(first?.code ?? ""),
+    problem = $state(first?.problem),
     open = $state(true),
     language = $state(false);
   let turn = 0,
@@ -109,15 +115,18 @@
   }
 
   async function add() {
-    if (saving || !found || not || !job) return;
+    if (saving || !found || not || !job || code.length < 6) return;
     const { id, name } = found,
       about = id + job;
     if (pending?.about !== about) pending = { about, key: crypto.randomUUID() };
     saving = true;
     says = "";
-    const answer = await pressTeam<TeamView>("people", "POST", pending.key, { account: id, job }, words);
+    problem = undefined;
+    const answer = await pressTeam<TeamView>("people", "POST", pending.key, { account: id, job, code }, words);
     saving = false;
     if (!answer.now) {
+      // Numbers count once, so the next try takes new ones.
+      if (answer.code) [code, problem] = ["", answer.code];
       says = answer.says;
       return;
     }
@@ -165,12 +174,13 @@
     <ChoiceList label={w.job} choices={jobs} bind:value={job} />
   </div>
   <p class="hint">{w.hint}</p>
+  <CodeBox bind:value={code} {problem} busy={saving} line={words.person.codeLine} />
   {#snippet actions()}
     {#if says}<FieldError text={says} />{/if}
     {#if look === "unsure"}<Button wide onclick={find}>{words.shell.retry}</Button>
     {:else}<Button
         wide
-        state={saving ? "busy" : found && !not && job ? "rest" : "disabled"}
+        state={saving ? "busy" : found && !not && job && code.length === 6 ? "rest" : "disabled"}
         busyWord={words.shell.saving}
         onclick={add}
       >

@@ -52,8 +52,7 @@
   animation: rk-arrive var(--move-toast) var(--move-ease);
 }
 
-/* One page after another (src/features/shell/page-moves.ts): the old one goes, the new one comes in from the side it lies
-   on. The menu stays where it is. A whole new page load does the same where the browser can and
+/* One page after another (src/features/shell/page-moves.ts): the new one comes in over the old, from the side it lies on. The menu stays where it is. A whole new page load does the same where the browser can and
    the device wants it: the switch can turn that off, but not on. */
 @media (prefers-reduced-motion: no-preference) {
   @view-transition {
@@ -69,18 +68,14 @@
 ::view-transition-new(*) {
   animation-duration: var(--move-page);
 }
+/* The old page stays whole under the new one: were both half clear, the green behind them would show through. */
 ::view-transition-old(root) {
-  animation: rk-leave calc(var(--move-page) / 2) ease-in both;
+  animation: none;
   mix-blend-mode: normal;
 }
 ::view-transition-new(root) {
   animation: rk-page var(--move-page) var(--move-ease) both;
   mix-blend-mode: normal;
-}
-@keyframes rk-leave {
-  to {
-    opacity: 0;
-  }
 }
 @keyframes rk-page {
   from {

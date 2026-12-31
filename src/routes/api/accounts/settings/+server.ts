@@ -48,8 +48,11 @@ export const POST: RequestHandler = fromHere(async ({ request, url, locals, cook
     case "others":
       await service.revoke(viewer);
       return saved(true);
-    case "delete":
+    case "delete": {
+      const them = await service.credentials.isThem(viewer, getClientAddress(), field("password"));
+      if (them !== "ok") return reply(them);
       return reply((await service.requestDeletion(userId, viewer.sessionId)) === "staff" ? "staff" : "deleting");
+    }
     default: {
       const result = await service.credentials(viewer, getClientAddress(), step, field);
       return reply(result.outcome, result);

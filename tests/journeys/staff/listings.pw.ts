@@ -262,6 +262,97 @@ test("a checker reads a language beside its English and lets it in, and players 
   }
 });
 
+test("a checker sends one of a game's languages back, lets the others in with one yes, and hears which one didn't go in", async ({
+  page,
+  browser,
+}, info) => {
+  const { db, userId, gameId, sent, close } = await fixture(page, info),
+    from = "Hop over the clouds.";
+  const add = (code: string, to: string) =>
+    db.languageDraft.create({ data: { ...sent, code, lines: [{ from, to, by: "maker", seen: true }] } });
+  const spanish = await add("es", "Salta sobre las nubes."),
+    french = await add("fr", "Saute par-dessus les nuages."),
+    german = await add("de", "Hüpf über die Wolken."),
+    italian = await add("it", "Salta sopra le nuvole."),
+    { slug, name } = await db.game.findUniqueOrThrow({ where: { id: gameId } }),
+    language = (code: string) => staff(page).locator(`[data-language=${code}]`);
+  const reads = await browser.newContext({
+      baseURL: info.project.use.baseURL,
+      locale: "fr-FR",
+      viewport: page.viewportSize(),
+    }),
+    reader = await reads.newPage();
+  const openTogether = async (n: number) => {
+    await expect(page.locator('[data-staff-room="games"]')).toHaveAttribute("data-state", "ready");
+    await page.getByRole("button", { name: new RegExp(`${n} languages.*${name}`) }).click();
+    await expect(page).toHaveURL(`/staff/games/${slug}/languages`);
+    await waitForState(staff(page), "ready");
+    await pageHasSettled(page);
+  };
+  try {
+    await openApp(page, "/staff/games");
+    await openTogether(4);
+    await expect(language("fr")).toContainText(from);
+    await expect(language("fr").locator("[lang=fr]")).toHaveText("Saute par-dessus les nuages.");
+    await checkPage(page);
+
+    // One that isn't right goes back from here, with why.
+    await language("de")
+      .getByRole("button", { name: /^Send German/ })
+      .click();
+    await expect(page).toHaveURL(`/staff/store/${german.id}?back`);
+    const card = page.getByRole("dialog");
+    await expect(card).toContainText("Why send it back?");
+    await checkPage(page);
+    await card.getByRole("switch", { name: "Something else" }).click();
+    await card.getByRole("textbox", { name: "Tell the maker more" }).fill("It says something else.");
+    await card.getByRole("button", { name: "Send it back", exact: true }).click();
+    await waitForState(staff(page), "decided");
+    await button(page, "To check").click();
+    await openTogether(3);
+
+    // The maker changes one while they read.
+    await db.languageDraft.update({ where: { id: italian.id }, data: { version: 2 } });
+    await cardGivesFocusBack(page, "Let all 3 in");
+    await button(page, "Let all 3 in").click();
+    await checkPage(page);
+    await card.getByRole("button", { name: "Let all 3 in", exact: true }).click();
+    await waitForState(staff(page), "decided");
+    await expect(staff(page).getByRole("status")).toHaveText(/^2 are in\. These didn't go in: Italian [^,]+\.$/);
+    await expect(staff(page).getByRole("status")).toBeFocused();
+    await expect(language("it").getByRole("alert")).toHaveText("The maker changed this. Look at the new one.");
+    await checkPage(page);
+
+    // Each has its own answer, and nobody played anything.
+    const answers = await db.listingCheck.findMany({
+      where: { gameId },
+      select: { listingId: true, decision: true, byId: true },
+    });
+    expect(answers).toHaveLength(3);
+    expect(answers).toEqual(
+      expect.arrayContaining([
+        { listingId: spanish.id, decision: "accepted", byId: userId },
+        { listingId: french.id, decision: "accepted", byId: userId },
+        { listingId: german.id, decision: "sent_back", byId: userId },
+      ]),
+    );
+    expect(
+      await db.staffRecord.count({ where: { subjectId: { in: [spanish.id, french.id] }, action: "listing.accept" } }),
+    ).toBe(2);
+    await openApp(reader, "/g/" + slug);
+    await expect(reader.locator("[lang=fr]").getByText("Saute par-dessus les nuages.").first()).toBeVisible();
+
+    // The one that is left waits by itself.
+    await button(page, "To check").click();
+    await expect(page).toHaveURL("/staff/games");
+    await page.getByRole("button", { name: new RegExp(`^Italian.*${name}`) }).click();
+    await expect(page).toHaveURL("/staff/store/" + italian.id);
+  } finally {
+    await reads.close();
+    await close();
+  }
+});
+
 test("a checker is told that a game doesn't use the kit", async ({ page }, info) => {
   const { db, sent, name, close } = await fixture(
       page,

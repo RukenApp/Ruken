@@ -40,7 +40,7 @@ export async function studio(page: Page, info: TestInfo, area: string) {
     buffer.writeUInt32BE(ms, buffer.indexOf("mvhd") + 20);
     await slot(shape).locator("input").setInputFiles({ name: "fern.mp4", mimeType: "video/mp4", buffer });
   };
-  const pictures = async () => {
+  const picture = async () => {
     const png = await page.evaluate(() => {
       const canvas = document.createElement("canvas");
       canvas.width = canvas.height = 640;
@@ -48,8 +48,11 @@ export async function studio(page: Page, info: TestInfo, area: string) {
       return canvas.toDataURL().split(",")[1]!;
     });
     const buffer = Buffer.from(png, "base64");
+    await slot("pictures").locator("input").setInputFiles({ name: "fern.png", mimeType: "image/png", buffer });
+  };
+  const pictures = async () => {
     for (let i = 1; i <= 3; i++) {
-      await slot("pictures").locator("input").setInputFiles({ name: "fern.png", mimeType: "image/png", buffer });
+      await picture();
       await expect(slot("pictures").locator('[data-state="added"]')).toHaveCount(i);
     }
   };
@@ -81,6 +84,7 @@ export async function studio(page: Page, info: TestInfo, area: string) {
     pick,
     slot,
     video,
+    picture,
     pictures,
     finish,
   };

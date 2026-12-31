@@ -191,12 +191,15 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 - `tests/journeys/accounts-signup.pw.ts` › `a closed country shows Tell me when and records the waitlist request without texting`
 - Everything a phone number does here, an email does too, with the same codes, limits, pauses and bans: `tests/features/accounts/email-sign-in.pg.ts`
 - `tests/journeys/accounts-email.pw.ts` › `a teen joins with an email, asks a parent by email, forgets the password and signs back in`
+- `tests/journeys/accounts-email.pw.ts` › `asking for a new password with an email no account uses never says a code went, and sends nothing`
 - `tests/journeys/accounts-email.pw.ts` › `someone with a phone number adds an email in Settings, then signs in with it`
 - `tests/journeys/accounts-email.pw.ts` › `a closed country takes an email to tell, and China points to email`
 - `tests/journeys/accounts-email.pw.ts` › `an adult in Australia joins with an email, and someone of 17 can't`. New Zealand and Japan work the same: `tests/features/accounts/accounts.pg.ts`
 - `tests/stories/getting-in.pw.ts` › `someone from the United States signs in with their phone number while in Australia`
 - While `ADULTS_ONLY` is `yes` ([how it works](adults-only.md)), sign-up asks for 18 everywhere, and an account of someone under 18 opens one page, where they can download their details or delete it: `tests/features/accounts/adults-only.pg.ts` and `tests/stories/adults-only.pw.ts`. The rules for younger people above hold without it
 - While `INVITE_ONLY` is `yes` (`private-beta.md`), an invite link lets someone straight in and whoever joins without one waits for the Owner: `tests/journeys/private-beta.pw.ts` › `the Owner's link lets someone in, and someone without one waits until the Owner lets them in`
+- The Owner turns a link off and it lets nobody else in: `tests/journeys/private-beta.pw.ts` › `a link the Owner turned off lets nobody else in`
+- Someone who waits can delete their account and bring it back: `tests/journeys/private-beta.pw.ts` › `someone on the wait list deletes their account, changes their mind, and still waits`
 - Links that are made up, off or used up, the last place taken by two at once, and a place given back when a sign-up fails: `tests/features/accounts/invites.pg.ts`. What the Owner may press and what the Record keeps of it: `tests/features/staff/owner.pg.ts`. What the cards and pages say while it is on: `tests/stories/private-beta.pw.ts`
 - `tests/journeys/accounts-codes.pw.ts` › `a mistyped number is changed, a wrong code says so, and only the newest code joins`
 - `tests/journeys/accounts-codes.pw.ts` › `someone who already has an account is led from joining to signing in`
@@ -268,6 +271,11 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 - Settings changes name, `@handle`, phone, password, language, and cookies: `tests/journeys/settings.pw.ts` › `Settings updates name, handle, phone with old-number notice, password, language, and cookies`
 - Animations, on or off for this device: `tests/journeys/moves.pw.ts` › `Animations in Settings turns every move off on this device, and on again`
 - One page follows another with a move: `tests/journeys/moves.pw.ts` › `a page moves in from the side it lies on, and one that asks for less motion stays still`
+- Back pressed while a page still comes in goes back with a move too: `tests/journeys/moves.pw.ts` › `Back pressed while a page still comes in moves the page back`
+- The opening screen shows when someone opens one of Ruken's apps, never from one of its pages to the next, and a page that is a card comes with its card: `tests/journeys/moves.pw.ts`, once with animations on and once with them off
+- `tests/journeys/moves.pw.ts` › `a page whose script never comes still offers Try again, from inside Ruken too`
+- `tests/journeys/moves.pw.ts` › `the page that goes stays whole until the next one is over it`
+- The menu stays in one spot from the feed to every page that has it: `tests/journeys/moves.pw.ts` › `the menu keeps its shape and place between the feed and the other pages`
 - Sessions and CLI computers: `tests/journeys/devices-and-cli.pw.ts` › `Where you're signed in manages browser sessions and CLI computers approved through /me/link`
 - Delete my account, keeping it, and the purge: `tests/journeys/account-deletion.pw.ts` › `Delete my account starts the 14-day wait, a sign-in keeps the account, and the purge hands live games to Ruken`
 - `tests/journeys/settings-edits.pw.ts` › `every row of Settings opens its card, and Back returns to Settings`
@@ -287,6 +295,8 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 - Deleting an account also deletes its number from "Tell me when" and its wrong password tries: `tests/features/accounts/purge.pg.ts`.
 - Changing your number deletes the old one from "Tell me when": `tests/features/accounts/accounts.pg.ts`.
 - Wrong password tries are forgotten a day after the last one, by the hourly sweep: `tests/features/accounts/sign-in-guards.pg.ts` › `forgets a number a day after its last wrong guess, and not a moment sooner`
+- The password is asked again before a computer is let in, a key is made or the account is deleted, and a code in an address lets nothing in: `tests/features/studios/helper-keys.pg.ts`, `tests/api/v1-cli.pg.ts`, `tests/journeys/account-deletion.pw.ts` and `tests/journeys/devices-and-cli.pw.ts`. The three pages for someone suspended, under 18 or waiting for an invite don't ask, on purpose: anyone can leave, and the 14 days with "Keep my account" undo it.
+- A sign-in from a new kind of device or a new country sends an email with a way to change the password: `tests/features/accounts/email-sign-in.pg.ts`.
 - The "Tell me when" text goes once and then the number is deleted (nothing sends it yet): `tests/features/accounts/opening-text.pg.ts`.
 - `tests/journeys/settings.pw.ts` › `signed-out You in the shared frame restores focus for keys and clears it for taps`
 - `tests/journeys/settings.pw.ts` › `signed-out You in the feed continues to /me after sign-in`
@@ -295,6 +305,8 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 
 - Edit the page one question at a time. `tests/journeys/page-editor.pw.ts` › `a maker changes the address, name, one line, photo, colours, and links one question at a time`
 - Take the page down and put it back. `tests/journeys/page-editor.pw.ts` › `a maker takes the page down so others get the missing page and puts it back`
+- See the page while picking its colours, photo or banner, before saving. `tests/journeys/page-editor.pw.ts` › `a maker sees the page while picking its look, and a key's place stays clear of it`
+- The browser tab says the page it is on. `tests/journeys/page-editor.pw.ts` › `a page that names its own tab doesn't leave that name on the next one`
 - A maker's page shows games, links, and social icons in its colours: `tests/journeys/maker-page.pw.ts` › `a maker page shows the photo, game tiles, links, and social icons in its theme and counts a link tap`
 - Report this page: `tests/journeys/maker-page.pw.ts` › `a member reports a page, changes the report, and takes it back`
 
@@ -324,10 +336,12 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 - A .zip from a computer, its refusals, Stop, and a lost connection: `tests/journeys/studio/versions.pw.ts` › `a maker with no GitHub sends a .zip, sees why one can't be used, stops one, tries a lost one again, and plays the game`
 - The Short guide for each engine beside Made with: `tests/journeys/studio-files.pw.ts` › `each engine's Short guide opens beside the question, and what was typed there stays`
 - Clips and pictures go up, are measured, and are counted: `tests/journeys/studio-clips.pw.ts` › `clips of 15 to 60 seconds and three pictures go up, a long clip is refused, and the fifth is the most`
+- A picture goes, comes back with Undo, and each stays so when the page opens again: `tests/journeys/studio-clips.pw.ts` › `a picture of a game that is out is removed, brought back, and removed for good`
 - Stop, a lost connection and Remove: `tests/journeys/studio/uploads.pw.ts` › `a clip is stopped on its way, sent again after a lost connection, and removed`
 - The maker deal, the check, and Send for a check: `tests/journeys/studio-send.pw.ts` › `a maker agrees to the deal, tries the game, reads the machine's report, and sends it for a check`
 - A website that the machine found: `tests/journeys/studio/changes.pw.ts` › `a maker lists a website the machine found in their files, then sends the game`
 - A draft is thrown away: `tests/journeys/studio-send.pw.ts` › `a maker throws a draft away after its question`
+- Another maker gets nothing from any address about a game, and changes nothing there: `tests/api/other-makers-game.pg.ts`.
 
 ## A studio with several people (slice 4b)
 
@@ -342,6 +356,7 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 - The same for a language: `tests/journeys/studio/owners-ok.pw.ts` › `someone who can edit writes a language, which an Owner reads and sends for a check`
 - What stays with an Owner, whose name stands beside a change, and what a yes covers: `tests/features/studios/owners-ok.pg.ts`. Its migration and rollback: `tests/scripts/slice4b-owners-ok.pg.ts`.
 - A maker moves a game they already have into their studio: `tests/journeys/studio/team.pw.ts` › `a maker moves a game they already have into their studio, and players find the same game under the studio's name`. Which games stay where they are, and who may move one: `tests/features/studios/move.pg.ts`.
+- Which studio someone works in, an invite they say no to, being shown on a studio's page, and being taken off its team: `tests/journeys/studio/team.pw.ts` › `someone picks where they work, says no to an invite, shows on a studio's page again, and is taken off its team`
 - Who can be asked and by whom, who may change what, what each may open, and what happens to a studio when its only Owner's account goes: `tests/features/studios/studios.pg.ts`.
 - Open in production from the day in `STUDIOS_SINCE`, the owner's day, and shut before it: `tests/routes/studios-gate.test.ts`.
 - Nobody on staff decides about a studio they are on the team of, while someone else could: `tests/features/staff/own-case.pg.ts`, `look-again.pg.ts` and `standing.pg.ts` beside it.
@@ -364,7 +379,9 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 ## A game's page in other languages (slice 4b)
 
 - A maker adds one, our AI writes a first try, they look at each line, send it for a check, and take it off again: `tests/journeys/studio/languages.pw.ts` › `a maker adds a language, looks over what our AI wrote, sends it for a check, and takes one off their page`
+- Our AI fills in only the lines a language still misses: `tests/journeys/studio/languages.pw.ts` › `a maker asks our AI for the lines a language is still missing`
 - A person at Ruken reads it beside the English, and then players whose browser asks for it read it: `tests/journeys/staff/listings.pw.ts` › `a checker reads a language beside its English and lets it in, and players who use it read it`
+- Several of one game's languages are read on one page and let in with one yes, each with its own answer in the record, and one that can't go in is named and stops none of the others: `tests/journeys/staff/listings.pw.ts` › `a checker sends one of a game's languages back, lets the others in with one yes, and hears which one didn't go in`, and `tests/features/checks/listings.pg.ts`
 - What a line may say, that a changed English line has no translation until its maker writes one, that nothing goes for a check before every line was looked at, what our AI may write and how often, the answer in the Studio inbox, and an Owner's OK: `tests/features/languages/making.pg.ts`. Which language someone reads, and that two lines that belong together are in one language: `names.test.ts` and `lines.test.ts` beside it.
 - What gets translated is what the game is about, its three newest updates, its achievements and what it sells. Its name, its one line in the feed and older updates stay in English, and so does what is said elsewhere, such as an achievement on a profile or in the note a game shows. The store over a running game says the same as the store's page: `tests/features/store/store.pg.ts` › `says what a game sells in the player's language, over the game too, and in English when that can't be read`.
 - Our AI is off in production until the owner's Gate 3 yes (`src/lib/server/translator.ts`), so makers write each line there. Previews have a made-up one that puts the language's name before the English.
@@ -380,6 +397,7 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 - New files: `tests/journeys/studio/changes.pw.ts` › `a live game's new files wait for a check, and players get them after a staff yes`
 - New versions with their news, and an older one again: `tests/journeys/studio/versions.pw.ts` › `a maker sends new versions with their news, and gives players an older one again and back`. Its rules: `tests/features/games/versions.test.ts` and `tests/features/games/versions.pg.ts`
 - Versions players pick from, from the maker's first word to a grown-up's press of Play: `tests/journeys/studio/picks.pw.ts` › `a maker adds a version for grown-ups, a checker lets it in, and only a grown-up player gets to pick it`. Its rules, its files, and what happens when its game or maker goes: `tests/features/games/editions.pg.ts`. The same in the terminal: `tests/api/v1-cli.pg.ts`. The migration and its rollback: `tests/scripts/slice4b-editions.pg.ts`
+- A version gets its files from GitHub, and the game's own stay as they were: `tests/journeys/studio/picks.pw.ts` › `a maker takes a version's files from GitHub, and the game's own files stay as they were`
 - Take off, put back, and the off-Ruken page: `tests/journeys/studio-live.pw.ts` › `a maker takes a game off Ruken, players see it is off, and Put it back returns it`
 - Numbers and the played-this-week switch: `tests/journeys/studio-numbers.pw.ts` › `Numbers shows people played by period and the switch shows the week's count on the game page`
 - A clip watched and played from is counted, and what brought the play is kept: `tests/journeys/studio/deeper-numbers.pw.ts` › `a clip that is watched and played from is counted, and what brought the play is kept`
@@ -405,6 +423,9 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 - `tests/journeys/game-page.pw.ts` › `a player reports a game, changes the reason and takes back the report`
 - `tests/journeys/game-page-edges.pw.ts` › `a report on a game that doesn't send keeps what was written and sends once on the next press`
 - `tests/journeys/staff-review.pw.ts` › `a curator sees held changes and plays a waiting game without a player session`
+- A game nobody has seen before, sent by its maker's own press, is played and let in from its staff page: `tests/journeys/staff-review.pw.ts` › `a checker plays a new game and lets it in, and its maker reads the day it comes out`
+- `tests/journeys/staff-review.pw.ts` › `a reported game is left up, and whoever reported it hears`
+- `tests/journeys/staff-review.pw.ts` › `a game that is out is taken down from its own staff page, with no report`
 
 ## Actions on a clip (slice 5)
 
@@ -570,7 +591,7 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 
 ### F. Banners and sections
 
-- `tests/journeys/people/editor.pw.ts` › `a member adds a banner`
+- A banner shows in its row and in the page's preview: `tests/journeys/people/editor.pw.ts` › `a member adds a banner`
 - `tests/journeys/people/editor.pw.ts` › `a member arranges and hides sections`
 
 ### G. Block, mute and report, and restrictions made before
@@ -682,12 +703,14 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - `tests/journeys/staff/standing.pw.ts` › `a hold is lifted`
 - `tests/features/staff/bans.pg.ts` holds gone for good: who may ask and who may answer, that it signs the person out everywhere, that the number is kept only as a keyed hash, that a banned number is told what one with an account is told, that everyone whose suspension runs is kept from the second yes, and that a deletion doesn't undo it or lock against it.
 - `tests/journeys/staff/ban.pw.ts` › `gone for good waits for a second person`
+- `tests/journeys/staff/ban.pw.ts` › `an ask to close an account is taken back, and nobody can say yes to it any more`
 - Someone nobody else could answer closes an account alone, and an answer whose reply was lost is finished by the same button: `tests/stories/bans.pw.ts`.
 - On a short sideways phone the card's buttons stay clear of Close, and what a gamepad types shows: `tests/stories/pad.pw.ts`.
 - A game open since before the pause stops counting play: `tests/features/play/sessions.pg.ts`.
 - `tests/features/staff/look-again.pg.ts` holds Ask us to look again: one ask for each decision about a person's own thing, who may answer it, that whoever decided first can't unless nobody else could, and that what is undone, its line and what the person is told are one change. A strike is asked about once its suspension is over. A suspension for harming a child answers the person exactly as "something else" does, and only the Owner sees and answers the ask. A locked picture answers like one that never was. A name or a line that staff took down can be asked about in the page's editor, until there is a new one: `tests/stories/held.pw.ts`. A private message that staff took down can be asked about in its chat, by whoever wrote it: `tests/stories/look-again.pw.ts`. On ruken.io that waits until the Privacy page covers it.
 - The writer of a talk that was taken down still finds it in the game's talks, to ask us to look again. Nobody else does, and the Studio list never has it: `tests/features/talks/talks.pg.ts`.
 - `tests/journeys/staff/look-again.pw.ts` › `a different person looks again`
+- `tests/journeys/staff/look-again.pw.ts` › `a second look keeps the first call, and the person hears that it stands`
 - `tests/features/staff/look-again-games.pg.ts` holds the same for a maker's game: one ask each time it is sent back or taken down. A game that was sent back waits again in To check, where whoever sent it back can't answer, and its next decision is the answer. A game that was taken down is in the list of asks, and a changed call puts it back if it was live then.
 - A maker asks from the CLI and MCP too: `tests/api/v1-cli.pg.ts` and `tests/packages/ruken-parity.test.ts`.
 - `tests/journeys/staff/look-again.pw.ts` › `a maker asks once about a sent-back game`
@@ -722,6 +745,7 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - Until then a post that staff took down still opens at its staff address for the Owner, to read and report it, and for nobody else on staff: `tests/features/staff/reports-queue.pg.ts`. It is gone if its writer deletes it. From that day it opens for anyone who may decide on it, and they can lock it there, with the same press and the same line in the record. Opening one writes a line too, the Owner's as well, as opening an account does, and nobody gets its words before that is kept. Its page says when it is locked already, and when it was deleted, and then shows nothing of what it said: `tests/features/looks/harm.pg.ts`, `tests/features/staff/reports-queue.pg.ts` and `tests/stories/held.pw.ts`.
 - Once it does, anyone who may decide on a post can lock it when it could harm a child, in Held or on a report, with one press and one question. It is hidden at once, the Owner gets a case with its words, and every check may be off. It locks only the words that were read. While our file store is down it is hidden all the same, nobody can put it back, not even at that same moment, the page says that the owner gets it once the store works, and the hourly job opens the case. Whoever locked it reads the same again after a lost answer. Its reports stay open for after a wrong call: `tests/features/looks/harm.pg.ts` and `tests/stories/held.pw.ts`.
 - `tests/journeys/staff/held.pw.ts` › `a Checker answers a post the AI wasn't sure about`
+- `tests/journeys/staff/held.pw.ts` › `a Checker leaves a name up, takes a line down, and says they have looked at an address and at someone who posts a lot`
 - `tests/journeys/staff/held.pw.ts` › `many held things are decided at once, with keys and a gamepad`
 - Our AI reads a new name, line and page address too, each by itself. A clearly bad name shows as "Player" and four digits, and a clearly bad line is blank, until staff decide in the same room or their owner picks a new one. An address is only listed. It reads the title and address of an adult's link too, once our own rules let that show, and never those of anyone under 18. A clearly bad link is hidden and listed once, until staff decide or it has a new address: `tests/features/looks/labels.pg.ts`. `tests/journeys/staff/held.pw.ts` › `a hidden name shows a stand-in until staff put it back, or its owner picks a new one`
 - Our AI looks at a clean copy of an adult's new photo or banner once it shows, and never at one of anyone under 18. One that is clearly bad comes off the page and waits in Held with the rest, until staff decide or its owner picks another. One it isn't sure about stays up with a card, and so does one it couldn't look at. One that could harm a child goes to the Owner. What someone put up before they turned 18 is looked at after that: `tests/features/looks/pictures.pg.ts`. One that its owner swaps or takes off meanwhile is off the page at once, and its file goes when the look is over: `tests/features/looks/pictures.pg.ts`. When only the question about someone hurting themselves is refused, the picture stays up and staff get that card: `tests/features/looks/looks.test.ts`. Staff see a picture before they leave it up: `tests/stories/held.pw.ts`. A browser keeps a photo, a banner, and a game's pictures and clips for an hour. For a day more it shows its own copy while it asks again: `tests/routes/media.test.ts`
@@ -729,6 +753,7 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - When the picture of an extra is locked, the extra stays in the store with a bag in its place. It can still be bought, and whoever bought it keeps it. The picture's address opens for nobody, its maker and staff too. A wrong lock puts it back where it was, and never in the store when nobody had let it in: `tests/features/childsafety/game-files.pg.ts`. An account's deletion never deletes a locked one: `tests/features/accounts/store-purge.pg.ts`.
 - With its own switch on, our AI also asks whether someone may want to hurt themselves. Their post stays up and they hear nothing. Staff get a card that comes before all else in Held and on the Desk, whatever becomes of the post, with the steps to take. One press shows the phone number and the state or province that a call to 911 needs, and the record keeps why. Another sends our message with the help lines to their inbox, once, for them alone: `tests/features/looks/care.pg.ts` and `tests/stories/held.pw.ts`. The switch can't go on, and How we do it has no page about it, before the Owner says yes to the staff guide: `tests/features/staff/switches.pg.ts` and `tests/features/staff/how.pg.ts`. Where 911 can't send help, the card says so and what to do instead: `tests/stories/getting-in.pw.ts` › `staff aren't told to call 911 about someone in Australia`.
 - `tests/journeys/staff/held.pw.ts` › `a Checker writes to someone who may need help`
+- `tests/journeys/staff/held.pw.ts` › `a Checker leaves up what our AI worried about, and sends no message`
 - With its own switch on, our AI also reads each new message between a player and a maker, for harm to a child and scams alone, and it isn't told who wrote it. A clearly bad one is hidden in the chat, both sides read "We're checking this message", and staff see that one message in Held until they decide. One that stays up gets no card, so nobody reads it. When someone reports one, staff see it and what came before it in that chat, and may lock it if it could harm a child. A message that nobody reported and our AI didn't flag can't be locked. The player and the maker of that chat can't decide on it: `tests/features/looks/messages.pg.ts` and `tests/stories/held.pw.ts`. While our AI checks messages, the places where someone writes one say so, and for what. They name scams only while a scam would be hidden: `tests/features/looks/messages.pg.ts` and `tests/stories/look-again.pw.ts`. They also say that Ruken staff see the chat if one of the two reports it.
 - `tests/journeys/staff/held.pw.ts` › `Held says so when someone else got there first, or a press never lands`
 - `tests/journeys/staff/held.pw.ts` › `a lost answer is never called a decision that didn't go through`
@@ -772,6 +797,7 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - It sends a game back when it is sure of one of six plain reasons, such as ads or a game that doesn't start. It never lets one in. Its maker reads that a machine looked and can ask a person to: `tests/journeys/staff/ai.pw.ts` › `a maker asks a person to look again at new files the AI sent back`. Each thing that must hold is in `tests/features/staff/send-back.pg.ts`.
 - Staff check five of its calls from the last full week. The five stay the same all week, and a no says what the person would have said: `tests/journeys/staff/ai.pw.ts` › `five calls are checked this week`. Nobody checks a call about their own post, page or game while somebody else on staff can: `tests/features/staff/our-ai.pg.ts`.
 - Our AI says what it may cost this month, how often people disagreed, who answers now, and what it does and never does. Only the Owner changes the limit, and a Checker sees only the five calls: `tests/features/staff/our-ai.pg.ts`. What a press leaves behind is in `tests/stories/our-ai.pw.ts`. It also says how many new posts were looked at today, how many weren't, how often staff agreed, and when only the full check of new posts has used up its share.
+- A Lead asks for more, the Owner says yes in their own room, and starts what stopped itself: `tests/journeys/staff/ai-limit.pw.ts` › `a Lead asks for a higher AI limit, and the Owner raises it and starts the AI again`
 - When nothing checks new posts, the Owner reads it at the top of the Desk, with why: the key, the credit, or no key at all. It leads to Our AI, where the same words come first, in red. What else our AI stopped has a card of its own on the Desk, which names the button in Our AI: `tests/stories/desk.pw.ts` and `tests/stories/our-ai.pw.ts`. On the Desk, in Our AI and in Set up the red line goes once something looks again, and at once after `Try again`. A day with no posts doesn't end it while the full check rests: `tests/features/staff/desk.pg.ts`, `tests/features/staff/switches.pg.ts` and `tests/stories/desk.pw.ts`.
 
 ### J. The Desk, the Owner room and Set up
@@ -790,6 +816,7 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - While our own data doesn't answer, Set up doesn't say that a report or a new picture still gets through: `tests/stories/set-up.pw.ts`.
 - Set up turns joining, sending games, the AI game checker, the AI's send-backs and its hiding of reported posts off for everyone with a reason, and back on with one more press. Joining, and buying since Slice 9, come back only with a second yes, asked for in Set up and answered there or on the Desk: `tests/features/staff/switches.pg.ts` and `tests/stories/set-up.pw.ts`.
 - The four switches for new posts start off and are the Owner's alone. Each says what it still waits for, and refuses until that is there. Hiding before 28 days are over, or before staff agreed with 48 of the last 50, takes a reason, and turning off the checks turns off the others: `tests/features/staff/switches.pg.ts` and `tests/stories/set-up.pw.ts`.
+- The Owner turns the first of them on, and off again with a reason: `tests/journeys/staff/ai-limit.pw.ts` › `the Owner lets our AI look at new posts, and turns it off again with a reason`
 - With joining off, the sign-up card says so, for someone who has their code too. With new games off, nobody sends a game or a new version from Studio, the API, `npx @ruken/cli` or an AI tool, and a send that is still fetching files stops too: `tests/features/staff/switches.pg.ts`, `tests/features/gamefiles/pull.pg.ts` and `tests/api/v1-cli.pg.ts`. An unchanged game can still be put back, and a maker can still ask us to look again.
 - Is everything working says how each part of Ruken is by the kind of service that answers, and never a key: `tests/features/staff/ask-rooms.test.ts`.
 
@@ -798,6 +825,7 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - `tests/journeys/staff/people.pw.ts` › `the owner adds someone to staff and changes what they can do`
 - `tests/journeys/staff/people.pw.ts` › `a Lead pauses someone, resets their code app and takes them off, with a gamepad`
 - `tests/journeys/staff/people.pw.ts` › `a Lead can't change another Lead, and can't make one`
+- What gives someone more on the staff pages takes six new numbers from the presser's own code app. Five wrong tries lock the door too, and what takes something away needs none: `tests/features/staff/team.pg.ts`.
 - `tests/features/staff/team.pg.ts` holds the rules under them: a job and its roles in one transaction, who may touch whom, and a suspension and a place on staff at once.
 - `tests/journeys/staff/first-week.pw.ts` › `a first-week call is looked over`
 - `tests/journeys/staff/first-week.pw.ts` › `a practice call changes nothing`
@@ -1415,6 +1443,7 @@ Built and shut: `HELP_CHAT_SINCE` in `src/features/helpchat/gate.ts` is null, so
 - What is sent to Claude, what a call costs, and every way it can fail: `tests/lib/server/claude.test.ts`.
 - The Help room, who has which chat, and each press on one: `tests/features/staff/chats-room.pg.ts`.
 - The three tables go in and come out again: `tests/scripts/slice11-help-chat.pg.ts`.
+- Staff take a help chat, hand it on, close it and open it again: `tests/journeys/staff/help-chats.pw.ts` › `a chat is taken, handed to Money, closed and opened again, and the person who asked can tell`
 - Each state of the chat, the Help room and the Ask Ruken card at the four layouts: the stories `HelpChat`, `Staff` (Chats and Chat) and `Pages/Help`, checked by the catalogue.
 - Not here yet: handing a question for a studio on to Ruken with what was said, and an editor for saved answers.
 
