@@ -310,6 +310,7 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 ## The maker page (slice 4)
 
 - Edit the page one question at a time. `tests/journeys/page-editor.pw.ts` › `a maker changes the address, name, one line, photo, colours, and links one question at a time`
+- A new photo shows on the page, the game's page, and the cards over a game while it loads and is paused, and the next one takes its place: `tests/journeys/studio/photo-everywhere.pw.ts` › `a maker's new photo shows everywhere others see their name, and the next one takes its place`. The feed someone comes back to has it too: `tests/journeys/studio/photo-everywhere.pw.ts` › `the feed that comes back after another page has each maker's photo as it is now`. When a photo shows, and that every picture of a person is given one: `tests/features/accounts/face.test.ts`
 - Take the page down and put it back. `tests/journeys/page-editor.pw.ts` › `a maker takes the page down so others get the missing page and puts it back`
 - See the page while picking its colours, photo or banner, before saving. `tests/journeys/page-editor.pw.ts` › `a maker sees the page while picking its look, and a key's place stays clear of it`
 - The browser tab says the page it is on. `tests/journeys/page-editor.pw.ts` › `a page that names its own tab doesn't leave that name on the next one`

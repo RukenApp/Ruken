@@ -3,7 +3,7 @@ import { type Clock, systemClock } from "../../../lib/clock.ts";
 import { prisma } from "../../../lib/server/db.ts";
 import { tens } from "../../../lib/tens.ts";
 import { asked } from "../../../lib/words/asked.ts";
-import { isAdultOn, type Viewer } from "../../accounts/accounts.ts";
+import { FACE, faceOf, type Viewer } from "../../accounts/accounts.ts";
 import { languageNames } from "../fields.ts";
 import { type Editor, original } from "../game-theme.ts";
 import { gameLook, offeredSets, readLook } from "../look.ts";
@@ -97,9 +97,7 @@ export async function gamePage(slug: string, viewer: Viewer | null, clock: Clock
       maker: {
         select: {
           name: true,
-          status: true,
-          adultOn: true,
-          makerPage: { select: { name: true, photoKey: true, listed: true } },
+          ...FACE,
         },
       },
       clips: clip,
@@ -127,9 +125,7 @@ export async function gamePage(slug: string, viewer: Viewer | null, clock: Clock
   if (!game?.ageRating) return { state: "missing" };
   const { name, makerUserId, ageRating: age } = game;
   const maker = makerUserId === "ruken-custodian" ? "Ruken" : (game.maker.makerPage?.name ?? game.maker.name);
-  const page = game.maker.makerPage;
-  const photo =
-    page?.listed && game.maker.status === "active" && isAdultOn(game.maker.adultOn, clock) ? page.photoKey : null;
+  const makerPhoto = faceOf(game.maker, clock);
   if (game.state !== "live") return { state: "gone", name, maker, removed: game.state === "taken_down" };
   const [other, counts] = await Promise.all([
     db.game.findMany({
@@ -170,7 +166,7 @@ export async function gamePage(slug: string, viewer: Viewer | null, clock: Clock
     banner: game.bannerKey && "/media/" + game.bannerKey,
     needsCheck: age === "age_18" && !viewer?.ageVerified,
     versions: game.editions.map(({ code, liveName, liveLine }) => ({ code, name: liveName!, line: liveLine! })),
-    makerPhoto: photo && "/media/" + photo,
+    makerPhoto,
     line: game.about && game.about !== game.oneLine ? game.oneLine : null,
     about: [...(game.about ?? game.oneLine ?? "")].slice(0, 280).join(""),
     controls: game.controls,

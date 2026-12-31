@@ -1,5 +1,6 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
+  import photo from "./clips/ladder/maker-photo.jpg";
   import upright from "./clips/ladder/tall/poster.jpg";
   import wide from "./clips/ladder/wide/poster.jpg";
   import {
@@ -57,11 +58,12 @@
       {
         id: "a",
         player: "Ava",
+        photo: null,
         game: game.name,
         at: "2026-12-17T11:00Z",
         quote: "My save is missing after the update.",
       },
-      { id: "b", player: "Sam", game: "Frog Inn", at: "2026-12-17T10:00Z", quote: null },
+      { id: "b", player: "Sam", photo: null, game: "Frog Inn", at: "2026-12-17T10:00Z", quote: null },
     ],
   };
   const notices = (
@@ -86,6 +88,7 @@
     needs: null,
     icon: "coin" as const,
     face: null,
+    photo: null,
     href: "/studio/money",
     at: "2026-12-17T09:00:00.000Z",
     fresh: true,
@@ -258,7 +261,7 @@
     owner = { edits: false, waits: true, ask, who },
     unasked = { ...owner, ask: null },
     returned = { ...edits, ask: { ...ask, back } };
-  const row = { id: "ask", by: "Leo", slug: game.slug, game: game.name, first: false, award: null, back: null };
+  const row = { id: "ask", by: "Leo", photo, slug: game.slug, game: game.name, first: false, award: null, back: null };
   const unready = { ...game, state: "draft", everLive: false },
     sentBack = { ...game, state: "sent_back", everLive: false };
   const nothing = { clips: [], pictures: [], posts: [], banner: null, look: null };
@@ -899,6 +902,7 @@
         line: "Needs an Owner's OK before we check it",
         needs: "Look at it",
         face: "Leo",
+        photo,
         href: "/make/moss-runner/ok",
       },
     ]}

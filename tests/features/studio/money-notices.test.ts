@@ -31,6 +31,7 @@ it("says each thing in its own words, and leads to where it is", () => {
     href: "/studio/money/statements/st",
     icon: "coin",
     face: null,
+    photo: null,
   });
   expect([
     written({ ...row, kind: "paid", cents: 8225, way: { kind: "bank", last4: "6789" } }),
