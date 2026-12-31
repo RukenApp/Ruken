@@ -12,7 +12,9 @@
   import PageHead from "../features/pages/PageHead.svelte";
   import PageFeedback from "./PageFeedback.svelte";
   import { pageCommands } from "./page-actions.svelte.ts";
-  import type { PageData } from "./[handle=at]/$types";
+  import type { PageData as Loaded } from "./[handle=at]/$types";
+
+  type PageData = Extract<Loaded, { profile: object }>;
 
   let {
     data,

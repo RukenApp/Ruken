@@ -34,7 +34,7 @@ async function creator(handle: string, fifteen = false) {
   return { userId, handle };
 }
 
-async function read(handle: string, userId: string | null, production = false) {
+async function read(handle: string, userId: string | null, production = false, own: string | null = null) {
   const headers = new Headers();
   const event = {
     params: { handle: "@" + handle },
@@ -46,10 +46,10 @@ async function read(handle: string, userId: string | null, production = false) {
     },
     locals: {
       root: { auth: { production, baseURL, secret: "test" } },
-      viewer: userId && { userId, ageBand: "adult" },
+      viewer: userId && { userId, handle: own, ageBand: "adult" },
     },
   };
-  let profile: MakerPage;
+  let profile: MakerPage, rows: unknown;
   await databasePerRequest(
     () => database.prisma,
     () => {},
@@ -58,13 +58,17 @@ async function read(handle: string, userId: string | null, production = false) {
     resolve: async () => {
       const page = (await load(event as never)) as { profile: MakerPage; own?: object };
       profile = page.profile;
+      if (!profile) {
+        rows = page;
+        return new Response();
+      }
       // What only you see comes with your own page and with nobody else's.
       expect(page.own !== undefined).toBe(profile.own);
       return new Response();
     },
   });
   expect(headers.get("cache-control")).toBe("private, no-store");
-  return profile!;
+  return profile! ?? (rows as MakerPage);
 }
 
 it("shows a 15-year-old's clips only to friends, leaving the entire stranger and visitor answers unchanged", async () => {
@@ -307,5 +311,17 @@ it("leaves the page unchanged for everybody with the uploads gate shut", async (
   for (const [index, who] of viewers.entries()) {
     expect((await read(handle, who)).fanClips?.clips).toHaveLength(1);
     expect(await read(handle, who, true)).toEqual(before[index]!);
+  }
+});
+
+it("still shows people their own rows when their page can't be read, and tells everyone else that it failed", async () => {
+  const { userId, handle } = await creator("unread-page"),
+    fan = await grownUp(db);
+  await database.prisma.$executeRawUnsafe('ALTER TABLE "PageExtra" RENAME TO "PageExtraAway"');
+  try {
+    expect(await read(handle, userId, false, handle)).toMatchObject({ screen: { recent: [], count: 0 } });
+    await expect(read(handle, fan, false, "somebody-else")).rejects.toThrow();
+  } finally {
+    await database.prisma.$executeRawUnsafe('ALTER TABLE "PageExtraAway" RENAME TO "PageExtra"');
   }
 });
