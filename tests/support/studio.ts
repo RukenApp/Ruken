@@ -1,5 +1,6 @@
 import { expect, type Page, type TestInfo } from "@playwright/test";
 import { readFileSync } from "node:fs";
+import { Prisma } from "./generated/prisma/client.ts";
 import { settingsFixture } from "./settings.ts";
 import { openApp, pageRoot } from "./phone.ts";
 import { waitForState } from "./wait.ts";
@@ -56,7 +57,11 @@ export async function studio(page: Page, info: TestInfo, area: string) {
     // Pulls are append-only. Revoke the synthetic session and release its phone for the next run.
     try {
       // Future releases are visible in Fresh too. Retire this maker's live fixtures between layouts.
-      await db.game.updateMany({ where: { makerUserId: id, state: "live" }, data: { state: "taken_down" } });
+      // Only a live one may have changes that wait, so a test that stopped half way leaves none either.
+      await db.game.updateMany({
+        where: { makerUserId: id, state: "live" },
+        data: { state: "taken_down", heldAnswers: Prisma.DbNull, heldBannerKey: null },
+      });
       await db.session.deleteMany({ where: { userId: id } });
       await db.user.update({ where: { id }, data: { phoneNumber: null, phoneNumberVerified: false } });
     } finally {
