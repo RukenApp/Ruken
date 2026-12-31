@@ -1,11 +1,16 @@
 // What went wrong where nobody looks (src/lib/server/alarm.ts): told to Sentry, once in a while, and grouped.
-import { beforeEach, expect, it, spyOn } from "bun:test";
+import { afterAll, beforeEach, expect, it, spyOn } from "bun:test";
 import * as sentry from "@sentry/sveltekit";
 import { alarm } from "../../../src/lib/server/alarm.ts";
 import { TestClock } from "../../support/test-clock.ts";
 
 const report = spyOn(sentry, "captureException").mockReturnValue("");
 const line = spyOn(console, "error").mockImplementation(() => {});
+// All test files run in one process, so what is quiet here is heard again after.
+afterAll(() => {
+  report.mockRestore();
+  line.mockRestore();
+});
 // Other test files say lines of their own before these begin.
 beforeEach(() => {
   report.mockClear();

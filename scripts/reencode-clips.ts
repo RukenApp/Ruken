@@ -377,6 +377,8 @@ function ffprobeJson(bytes: Buffer) {
         [
           "run",
           "--rm",
+          // The image's own user can't open a file that only this one may read.
+          ...(process.getuid ? ["--user", `${process.getuid()}:${process.getgid!()}`] : []),
           "--mount",
           `type=bind,"source=${realpathSync(dir).replaceAll('"', '""')}",target=/probe,readonly`,
           "--platform",
