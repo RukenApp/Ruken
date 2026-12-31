@@ -42,6 +42,12 @@ export function poolOptions(connectionString: string) {
   return { connectionString, max: 4, connectionTimeoutMillis: WAIT_BUDGET_MS };
 }
 
+/**
+ * How long someone waits for one answer. A query may first wait for a connection as long as the wait budget, and `pool.ts`
+ * then says why there was none, so this is a little longer than that.
+ */
+export const QUERY_WAIT_MS = WAIT_BUDGET_MS + 1_000;
+
 const OUTSIDE_A_REQUEST = "The database is only reachable inside a request.";
 
 /** The part of Prisma's request handling that `batchPerRequest` swaps: what takes each call the client makes. */
@@ -51,7 +57,63 @@ interface PrismaDataLoader {
 }
 type PrismaDataLoaderClass = new (options: unknown) => PrismaDataLoader;
 
+/** What a query says when the database took it and then gave no answer in time. */
+export class NoAnswer extends Error {
+  constructor(ms: number) {
+    super(`The database gave no answer within ${ms / 1000} seconds.`);
+    this.name = "NoAnswer";
+  }
+}
+
+/** Waits this long for the database and no longer. The query itself is ended by the database's own limit (the `time_limits` migration). */
+function within<T>(ms: number | null, asked: Promise<T>): Promise<T> {
+  if (ms === null) return asked;
+  let limit: ReturnType<typeof setTimeout>;
+  const late = new Promise<never>((_, fail) => {
+    limit = setTimeout(() => {
+      fail(new NoAnswer(ms));
+    }, ms);
+  });
+  // An answer that comes too late to be used may be a failure, which nobody else would catch.
+  asked.catch(() => {});
+  return Promise.race([asked, late]).finally(() => {
+    clearTimeout(limit);
+  });
+}
+
+type Transaction = Awaited<ReturnType<RequestConnection["startTransaction"]>>;
+
+/**
+ * The same transaction, whose every step has the time a query has. Once a step got no answer the rest fail at once, since they would wait
+ * behind it. Undoing it is still asked for, and not waited for: the database undoes one that is left on its own.
+ */
+function timed(transaction: Transaction, ms: number | null): Transaction {
+  if (ms === null) return transaction;
+  let gone: NoAnswer | undefined;
+  return new Proxy(transaction, {
+    get(of, name) {
+      const value: unknown = Reflect.get(of, name);
+      if (typeof value !== "function") return value;
+      return (...given: unknown[]) => {
+        if (gone && name !== "rollback") return Promise.reject(gone);
+        const answer: unknown = (value as (...given: unknown[]) => unknown).apply(of, given);
+        if (!(answer instanceof Promise)) return answer;
+        if (gone) {
+          answer.catch(() => {});
+          return Promise.resolve();
+        }
+        return within(ms, answer).catch((error: unknown) => {
+          if (error instanceof NoAnswer) gone = error;
+          throw error;
+        });
+      };
+    },
+  });
+}
+
 interface RequestDatabase {
+  /** How long one question may take. Null for a job, which nobody waits for: the database's own limit ends it. */
+  readonly waitMs: number | null;
   readonly open: () => PrismaClient;
   client: PrismaClient | undefined;
   /** This request's connection, opened by its first query. */
@@ -69,20 +131,27 @@ const requests = new AsyncLocalStorage<RequestDatabase>();
  * request opened with `connect`, opened when that request first asks.
  */
 function requestScopedAdapter(connect: () => Promise<RequestConnection>) {
-  const connectionOfRequest = (): Promise<RequestConnection> => {
+  const running = () => {
     const request = requests.getStore();
-    if (request === undefined) return Promise.reject(new Error(OUTSIDE_A_REQUEST));
-    request.connection ??= connect();
-    return request.connection;
+    if (request === undefined) throw new Error(OUTSIDE_A_REQUEST);
+    return request;
+  };
+  const connectionOf = (request: RequestDatabase) => (request.connection ??= connect());
+  // Its time starts when it asks. Waiting for a connection has a limit of its own (pool.ts), which says more, so this one ends after it.
+  const ask = async <T>(question: (connection: RequestConnection) => Promise<T>): Promise<T> => {
+    const request = running(),
+      connection = await connectionOf(request);
+    return within(request.waitMs, question(connection));
   };
   const adapter: RequestScopedAdapter = {
     provider: "postgres" as const,
     // The adapter this one stands for, which is the name Prisma expects for Postgres through `pg`.
     adapterName: "@prisma/adapter-pg",
-    queryRaw: async query => (await connectionOfRequest()).queryRaw(query),
-    executeRaw: async query => (await connectionOfRequest()).executeRaw(query),
-    executeScript: async script => (await connectionOfRequest()).executeScript(script),
-    startTransaction: async isolationLevel => (await connectionOfRequest()).startTransaction(isolationLevel),
+    queryRaw: query => ask(connection => connection.queryRaw(query)),
+    executeRaw: query => ask(connection => connection.executeRaw(query)),
+    executeScript: script => ask(connection => connection.executeScript(script)),
+    startTransaction: async isolationLevel =>
+      timed(await ask(connection => connection.startTransaction(isolationLevel)), running().waitMs),
     // Asked before any query, so it cannot wait for a request's connection. These are the `pg` adapter's own answers.
     getConnectionInfo: () => ({ schemaName: undefined, maxBindValues: undefined, supportsRelationJoins: true }),
     // Each request's connection is closed by `databasePerRequest`; the shared adapter holds nothing to give back.
@@ -131,15 +200,24 @@ export function createSharedClient(
  * Lets each request reach the database through its own connection, opened when the request first uses it and closed
  * when the request ends, however it ends. `open` gives the client a request uses (the Worker's one shared client).
  * `afterAnswer` is the Worker's waitUntil: the close runs there, after the answer has gone, so a connection that never
- * opens, a query that never ends or a close that fails can neither delay nor change the answer.
+ * opens, a query that never ends or a close that fails can neither delay nor change the answer. `waitMs` is how long one
+ * question may take, null for work nobody waits for.
  */
 export function databasePerRequest(
   open: () => PrismaClient,
   afterAnswer: (work: Promise<unknown>) => void,
   history = true,
+  waitMs: number | null = QUERY_WAIT_MS,
 ): Handle {
   return ({ event, resolve }) => {
-    const request: RequestDatabase = { open, client: undefined, connection: undefined, loader: undefined, history };
+    const request: RequestDatabase = {
+      open,
+      client: undefined,
+      connection: undefined,
+      loader: undefined,
+      history,
+      waitMs,
+    };
     return requests.run(request, async () => {
       try {
         return await resolve(event);

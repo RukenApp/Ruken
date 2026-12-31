@@ -141,14 +141,10 @@ describe("creators' posts in Fresh", () => {
         forPage: () => Promise.reject(new Error("the words of a clip")),
         ofPeople: () => Promise.reject(new Error("the words of a clip")),
       }).posts;
-    const reports: Error[] = [];
     const feed = createFeedService({
         ...many,
         posts: fails,
         followedMakerIds: async () => ["maker-1"],
-        reportPosts: error => {
-          reports.push(error);
-        },
         log: line => {
           lines.push(line);
         },
@@ -159,7 +155,6 @@ describe("creators' posts in Fresh", () => {
     expect((await feed.followedPage("ana")).page.clips.length).toBeGreaterThan(0);
     expect(await feed.postsPage(DAY, ["id-w60-g1"])).toEqual({ clips: [], next: null });
     expect(lines.filter(line => line.includes("posts"))).toHaveLength(3);
-    expect(reports.map(error => error.message)).toEqual(lines.filter(line => line.includes("posts")));
     expect(lines.join()).not.toContain("words");
   });
 

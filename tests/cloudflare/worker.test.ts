@@ -1,6 +1,6 @@
 // What Cloudflare runs (cloudflare/worker.ts): the built app's fetch, the encoder's class, and the cron handler for
 // V1's two schedules, with the daily account purge.
-import { describe, expect, it, mock } from "bun:test";
+import { describe, expect, it, jest, mock } from "bun:test";
 
 import "../support/worker.ts";
 
@@ -72,8 +72,8 @@ describe("cloudflare/worker.ts", () => {
   it("does the books and then the account purge at 09:17 UTC, and the purge still runs when the books fail", async () => {
     appFetch.mockClear();
     const run = () => worker.default.scheduled({ cron: "17 9 * * *" }, { JOBS_SECRET: "example" }, {});
-    const asked = ["http://ruken.internal/jobs/money", "http://ruken.internal/jobs/purge-accounts"].map(url => [
-      url,
+    const asked = ["money", "purge-accounts", "report"].map(job => [
+      "http://ruken.internal/jobs/" + job,
       "POST",
       "Bearer example",
     ]);
@@ -93,28 +93,71 @@ describe("cloudflare/worker.ts", () => {
     expect(calls()).toEqual(asked);
   });
 
-  it.each(["0 * * * *"])(
-    "asks for clip encoding, decision day, the receipt sweep and payouts, and then for what waits for an AI, on the %s cron",
-    async cron => {
-      appFetch.mockClear();
-      await worker.default.scheduled({ cron }, { JOBS_SECRET: "example" }, {});
-      expect(
-        appFetch.mock.calls.map(([request]) => [request.url, request.method, request.headers.get("authorization")]),
-      ).toEqual([
-        ["http://ruken.internal/jobs/encode-clips", "POST", "Bearer example"],
-        ["http://ruken.internal/jobs/decision-day", "POST", "Bearer example"],
-        ["http://ruken.internal/jobs/sweep-commands", "POST", "Bearer example"],
-        ["http://ruken.internal/jobs/payouts", "POST", "Bearer example"],
-        ["http://ruken.internal/jobs/creators", "POST", "Bearer example"],
-        ["http://ruken.internal/jobs/texts", "POST", "Bearer example"],
-        ["http://ruken.internal/jobs/notices", "POST", "Bearer example"],
-        ["http://ruken.internal/jobs/github", "POST", "Bearer example"],
-        ["http://ruken.internal/jobs/help-chats", "POST", "Bearer example"],
-        ["http://ruken.internal/jobs/staff-ai", "POST", "Bearer example"],
-        ["http://ruken.internal/jobs/look-posts", "POST", "Bearer example"],
-      ]);
-    },
-  );
+  const HOURLY = { cron: "0 * * * *" };
+  const HOUR = [
+    "look-posts",
+    "staff-ai",
+    "encode-clips",
+    "decision-day",
+    "sweep-commands",
+    "payouts",
+    "creators",
+    "texts",
+    "notices",
+    "github",
+    "help-chats",
+  ];
+  const asked = () => appFetch.mock.calls.map(([request]) => request.url.replace("http://ruken.internal/jobs/", ""));
+  const reported = async () => appFetch.mock.calls.at(-1)![0].json() as Promise<unknown>;
+
+  it("looks at what could harm someone first every hour, then does the rest, and reports that it ran", async () => {
+    appFetch.mockClear();
+    await worker.default.scheduled(HOURLY, { JOBS_SECRET: "example" }, {});
+    expect(asked()).toEqual([...HOUR, "report"]);
+    for (const [request] of appFetch.mock.calls)
+      expect([request.method, request.headers.get("authorization")]).toEqual(["POST", "Bearer example"]);
+    expect(await reported()).toEqual({ cron: HOURLY.cron, failures: [] });
+  });
+
+  it("reports the jobs that failed, and fails when even that can't be said", async () => {
+    appFetch.mockClear();
+    appFetch.mockImplementationOnce(() => new Response(null, { status: 500 }));
+    await expect(worker.default.scheduled(HOURLY, {}, {})).rejects.toThrow(/^\/jobs\/look-posts answered 500$/);
+    expect(await reported()).toEqual({ cron: HOURLY.cron, failures: ["/jobs/look-posts answered 500"] });
+    const usual = appFetch.getMockImplementation()!;
+    appFetch.mockImplementation(request =>
+      request.url.endsWith("/report") ? new Response(null, { status: 404 }) : usual(request),
+    );
+    await expect(worker.default.scheduled(HOURLY, {}, {})).rejects.toThrow("/jobs/report answered 404");
+    appFetch.mockImplementation(usual);
+  });
+
+  it("goes on past jobs that never answer, and has reported before Cloudflare ends the run", async () => {
+    appFetch.mockClear();
+    const usual = appFetch.getMockImplementation()!;
+    appFetch.mockImplementation(
+      request => (request.url.endsWith("/report") ? usual(request) : new Promise(() => {})) as Response,
+    );
+    jest.useFakeTimers({ now: 0 });
+    try {
+      let said = "";
+      const run = worker.default.scheduled(HOURLY, {}, {}).catch((error: Error) => (said = error.message));
+      for (let minute = 0; minute < 15 && !said; minute++) {
+        jest.advanceTimersByTime(60_000);
+        for (let turn = 0; turn < 20; turn++) await Promise.resolve();
+      }
+      await run;
+      expect(Date.now()).toBeLessThanOrEqual(14 * 60_000);
+      const { failures } = (await reported()) as { failures: string[] };
+      expect(failures).toHaveLength(HOUR.length);
+      expect(failures[0]).toBe("/jobs/look-posts is still going");
+      expect(failures.at(-1)).toBe("/jobs/help-chats never began");
+      expect(said).toBe(failures.join("; "));
+    } finally {
+      jest.useRealTimers();
+      appFetch.mockImplementation(usual);
+    }
+  });
 
   it("cancels an unread job response even when it failed", async () => {
     let cancelled = false;
@@ -130,7 +173,7 @@ describe("cloudflare/worker.ts", () => {
         ),
     );
     await expect(worker.default.scheduled({ cron: "0 * * * *" }, {}, {})).rejects.toThrow(
-      "/jobs/encode-clips answered 500",
+      "/jobs/look-posts answered 500",
     );
     expect(cancelled).toBe(true);
   });

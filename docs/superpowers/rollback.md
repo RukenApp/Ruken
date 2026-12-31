@@ -103,6 +103,10 @@ DELETE FROM "AiLook" USING "User" WHERE "User"."id" = "AiLook"."personId" AND "U
 2. Go back. Accounts that come due wait, and nothing of theirs is lost.
 3. Any deploy of `ruken` puts the trigger back from `wrangler.jsonc`. So the next deploy must have Unit J in it, or have that trigger taken out of the file. After it, check that the trigger is there. Its first run deletes the accounts that waited.
 
+### The database's own time limits (`time_limits`)
+
+The database ends a query after 30 seconds, and a transaction that does nothing after 2 minutes. Every version of the Worker runs under them, so going back needs nothing here. A migration that needs longer says so after its `BEGIN`: `SET LOCAL statement_timeout = '10min';`. If something that has to finish is being cut off, `tests/scripts/rollback/time_limits.sql` takes the limits away for new connections, as a second migration or by hand with the owner's word.
+
 ### If a migration stops on its lock
 
 Every migration since Slice 8 waits 5 seconds for a table that is in use and then gives up. The deploy stops there and the Worker isn't touched. Prisma's log doesn't name the cause: it says `current transaction is aborted, commands ignored until end of transaction block`. Rehearsed on a local Postgres with Slice 9's files on 2026-12-23.

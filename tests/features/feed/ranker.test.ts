@@ -358,6 +358,42 @@ describe("the feed through a ranker", () => {
     expect(reads).toBe(3);
   });
 
+  it("counts everyone's play once in five minutes for all requests, and reads the viewer's own each time", async () => {
+    const { ranker, asked } = stubRanker(() => Promise.resolve(PRIVATE_PAGE));
+    const row = (userId: string, beats: number) => ({
+      userId,
+      gameId: "id-a",
+      day: "2026-11-21",
+      beats,
+      basis: "member" as const,
+    });
+    const kept = {},
+      reads: string[] = [];
+    let own = [row("viewer-1", 5)];
+    const page = () =>
+      serviceWith({
+        kept,
+        privateRanker: () => ranker,
+        memberBeatsByGame: () => {
+          reads.push("beats");
+          return Promise.resolve(new Map([["id-b", 40]]));
+        },
+        playDays: (_since, _now, _games, userId) => {
+          reads.push(userId ?? "everyone");
+          return Promise.resolve(userId === undefined ? [...own, row("amy", 1)] : own);
+        },
+      }).service.page(null, { kind: "full", id: "viewer-1" });
+    await page();
+    // They reset their feed, which leaves none of their play.
+    own = [];
+    await page();
+    expect(reads.sort()).toEqual(["beats", "everyone", "viewer-1"]);
+    expect(asked.map(({ facts }) => facts.plays?.rows)).toEqual([
+      [0, 0, 0, 5, 1, 0, 1, 0, 1, 1],
+      [0, 1, 0, 1, 1],
+    ]);
+  });
+
   it("gives the page the open order, with nothing of who played what, when the play read fails", async () => {
     const { ranker, asked } = stubRanker(() => Promise.resolve(PRIVATE_PAGE));
     const opened: RankRequest[] = [];

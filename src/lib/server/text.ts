@@ -1,5 +1,6 @@
 // Every text Ruken sends goes through the Texter, never straight to Twilio, so a test can capture the text
 // and the text service can change without touching sign-in. It sits beside the Mailer (mail.ts).
+import { waitBudget } from "../machines/budget.ts";
 
 export type TextLine = "account" | "news";
 
@@ -77,6 +78,7 @@ export class TextNotSetUp extends TextError {
  * or hold the code. Logs carry no phone numbers and no codes.
  */
 export function textFailureCode(error: unknown): string {
+  if (error instanceof Error && error.name === "TimeoutError") return "TWILIO no answer in time";
   if (!(error instanceof TextError)) return "unknown error";
   return [error.code, error.responseCode, error.twilioCode].filter(part => part !== null).join(" ");
 }
@@ -153,7 +155,8 @@ export function createTwilioTexter(options: TwilioTexterOptions): Texter {
       !options.services.news
     )
       throw new TextNotSetUp();
-    return (options.fetch ?? fetch)(url, init);
+    // One that never answers would hold whoever waits, and in the hourly job everything after it.
+    return (options.fetch ?? fetch)(url, { signal: waitBudget(), ...init });
   };
   const apiBase = options.apiBase ?? "https://api.twilio.com";
   const lookupBase = options.lookupBase ?? "https://lookups.twilio.com";

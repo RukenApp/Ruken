@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { systemClock, type Clock } from "../../lib/clock.ts";
+import { waitBudget } from "../../lib/machines/budget.ts";
 import type { AppRoot as Root } from "../../lib/server/root.ts";
 import type { AgeVerifier, AgeResult } from "./age-check.ts";
 
@@ -37,6 +38,7 @@ export class DiditAgeVerifier implements AgeVerifier {
     const call = this.call;
     const response = await call("https://verification.didit.me/v3/session/", {
       method: "POST",
+      signal: waitBudget(),
       headers: { "x-api-key": apiKey, "content-type": "application/json" },
       body: JSON.stringify({ workflow_id: workflowId, vendor_data: userId, callback: returnUrl }),
     });

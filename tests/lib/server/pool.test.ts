@@ -12,8 +12,16 @@ const SHORT = 40,
 function setUp({
   waitMs = LONG,
   opens = () => true,
+  refuses = () => false,
+  refusal = refused(),
   closes = true,
-}: { waitMs?: number; opens?: (nth: number) => boolean; closes?: boolean } = {}) {
+}: {
+  waitMs?: number;
+  opens?: (nth: number) => boolean;
+  refuses?: (nth: number) => boolean;
+  refusal?: Error;
+  closes?: boolean;
+} = {}) {
   const connections: Pretend[] = [],
     reports: string[] = [];
   class Pretend extends EventEmitter {
@@ -34,7 +42,8 @@ function setUp({
     };
     connect(opened: (error?: Error) => void) {
       this.opened = opened;
-      if (opens(this.nth)) queueMicrotask(() => opened());
+      if (refuses(this.nth)) queueMicrotask(() => opened(refusal));
+      else if (opens(this.nth)) queueMicrotask(() => opened());
     }
     query(text: string, _values: unknown, answered: (error?: Error, result?: unknown) => void) {
       this.asked.push(text);
@@ -58,7 +67,11 @@ function setUp({
     }
   }
   const options = { max: 4, connectionTimeoutMillis: waitMs, Client: Pretend as unknown as new () => pg.ClientBase };
-  const pool = new FirstFreePool(options, why => reports.push(why.message));
+  const pool = new FirstFreePool(
+    options,
+    why => reports.push(why.message),
+    () => 0,
+  );
   /** Which connection answered. */
   const ask = async (text: string): Promise<number> => (await pool.query(text)).rows[0] as unknown as number;
   return { pool, connections, reports, ask };
@@ -108,16 +121,31 @@ it("fails what was asked at the limit when no connection opens, and says so once
   expect(reports).toEqual([STUCK]);
 });
 
-it("fails at once when the database refuses every connection, and never says where the database is", async () => {
-  const { connections, reports, ask } = setUp({ opens: () => false });
+it("fails after three tries when the database refuses every connection, and never says where the database is", async () => {
+  const { connections, reports, ask } = setUp({ refuses: () => true });
   const asked = Promise.all(["a", "b"].map(text => failed(ask(text))));
-  await quiet();
-  for (const { opened } of [...connections]) opened(refused());
   for (const error of await asked) {
     expect(error).toMatchObject({ message: "No database connection opened.", cause: { message: REFUSED } });
     expect(Bun.inspect(error)).not.toMatch(/10\.1\.2\.3|5432/);
   }
+  expect(connections).toHaveLength(6);
   expect(reports).toEqual([REFUSED]);
+});
+
+it("answers when a connection that was refused opens at the next try, and sends each query once", async () => {
+  const { connections, reports, ask } = setUp({ refuses: nth => nth <= 2 });
+  expect((await Promise.all(["a", "b"].map(ask))).every(nth => nth > 2)).toBe(true);
+  expect(connections.flatMap(({ asked }) => asked).sort()).toEqual(["a", "b"]);
+  expect(reports).toEqual([REFUSED]);
+});
+
+it("doesn't try again for a request that ended meanwhile", async () => {
+  const { pool, connections, ask } = setUp({ refuses: () => true });
+  const asked = failed(ask("a"));
+  await quiet();
+  void pool.end();
+  expect((await asked).message).toBe("No database connection opened.");
+  expect(connections).toHaveLength(1);
 });
 
 it("says that a connection was refused, and gives it as the reason when the open one stays busy", async () => {
@@ -143,9 +171,8 @@ it("keeps only a short code of why a connection didn't open", async () => {
     [Object.assign(new Error("no"), { code: "db.secret.example" }), "It failed without a code."],
     [new Error("cannot connect to db.secret.example"), "It failed without a code."],
   ] as const) {
-    const { connections, reports, ask } = setUp({ opens: () => false });
+    const { reports, ask } = setUp({ refuses: () => true, refusal: error });
     const asked = failed(ask("a"));
-    connections[0]!.opened(error);
     expect(await asked).toMatchObject({ cause: { message: why } });
     expect(reports).toEqual([why]);
   }

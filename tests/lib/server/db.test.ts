@@ -48,19 +48,31 @@ class FakeClient {
   }
 }
 
-function setUp({ connect, close }: { connect?: () => Promise<void>; close?: () => Promise<void> } = {}) {
+function setUp({
+  connect,
+  close,
+  waitMs,
+  change = connection => connection,
+}: {
+  connect?: () => Promise<void>;
+  close?: () => Promise<void>;
+  waitMs?: number | null;
+  change?: (connection: RequestConnection) => RequestConnection;
+} = {}) {
   const opened: ReturnType<typeof fakeConnection>["seen"][] = [];
   const client = createSharedClient(async () => {
     await connect?.();
     const { seen, connection } = fakeConnection(`connection ${opened.length + 1}`, close);
     opened.push(seen);
-    return connection;
+    return change(connection);
   }, FakeClient as never) as unknown as FakeClient;
   // What the Worker finishes after the answer has gone (its waitUntil).
   const after: Promise<unknown>[] = [];
   const handle = databasePerRequest(
     () => client as never,
     work => after.push(work),
+    true,
+    waitMs,
   );
   const request = <T>(work: () => Promise<T>) =>
     handle({
@@ -118,6 +130,43 @@ describe("the request's database", () => {
     });
     expect(await answer.text()).toBe("gave up");
     expect(after).toHaveLength(1);
+  });
+
+  it("gives up on a query that gets no answer, except for a job", async () => {
+    const silent = (connection: RequestConnection) =>
+      ({ ...connection, queryRaw: () => never }) as unknown as RequestConnection;
+    const asks = async () => (prisma() as unknown as FakeClient).whoAnswers();
+    expect(setUp({ waitMs: 20, change: silent }).request(asks)).rejects.toThrow("no answer within 0.02 seconds");
+    const job = setUp({ waitMs: null, change: silent }).request(asks);
+    expect(await Promise.race([job, Bun.sleep(60).then(() => "still waits")])).toBe("still waits");
+  });
+
+  it("fails what comes after a step of a transaction with no answer at once, and doesn't wait for its undoing", async () => {
+    const asked: string[] = [];
+    const step = (name: string) => () => {
+      asked.push(name);
+      return never;
+    };
+    const transaction = { queryRaw: step("query"), commit: step("commit"), rollback: step("rollback"), options: {} };
+    const { request } = setUp({
+      waitMs: 20,
+      change: connection => ({ ...connection, startTransaction: async () => transaction }) as never,
+    });
+    const answer = await request(async () => {
+      const adapter = (await (prisma() as unknown as FakeClient).adapter.connect()) as unknown as RequestConnection;
+      const steps = await adapter.startTransaction();
+      const said = [];
+      for (const run of [() => steps.queryRaw({} as never), () => steps.commit(), () => steps.rollback()])
+        said.push(
+          await run().then(
+            () => "done",
+            (error: Error) => error.name,
+          ),
+        );
+      return said.join();
+    });
+    expect(await answer.text()).toBe("NoAnswer,NoAnswer,done");
+    expect(asked).toEqual(["query", "rollback"]);
   });
 
   it("answers without waiting for a close that never ends", async () => {

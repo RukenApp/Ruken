@@ -27,6 +27,10 @@ function whyOf(error: unknown): Error {
   );
 }
 
+/** How often a request tries again when no connection opened at all, and about how long before the first of those. */
+const OPEN_AGAIN = 2;
+const PAUSE_MS = 100;
+
 /** The connections that are opening now, and why the last one that didn't open failed. */
 class Openings {
   readonly now = new Set<pg.ClientBase>();
@@ -90,18 +94,27 @@ function watched(Base: typeof pg.Client, openings: Openings) {
 export class FirstFreePool extends pg.Pool {
   readonly #waitMs: number;
   readonly #openings: Openings;
+  readonly #random: () => number;
   /** The queries and transactions that wait for a connection, the longest first. */
   readonly #waiting: Take[] = [];
   /** The connections that are open, free or not. */
   readonly #open = new Set<pg.ClientBase>();
+  /** How often opening one was tried again after all of them failed, and whether the next try is on its way. */
+  #retries = 0;
+  #retrying = false;
   /** Those that broke while a query or a transaction had them. */
   readonly #broken = new WeakSet<pg.ClientBase>();
 
-  constructor(options: pg.PoolConfig & { connectionTimeoutMillis: number }, report: Report) {
+  constructor(
+    options: pg.PoolConfig & { connectionTimeoutMillis: number },
+    report: Report,
+    random: () => number = Math.random,
+  ) {
     const openings = new Openings(options.connectionTimeoutMillis, report);
     super({ ...options, Client: watched((options.Client ?? pg.Client) as typeof pg.Client, openings) });
     this.#waitMs = options.connectionTimeoutMillis;
     this.#openings = openings;
+    this.#random = random;
     this.on("connect", client => {
       this.#open.add(client);
       client.once("error", () => {
@@ -165,13 +178,29 @@ export class FirstFreePool extends pg.Pool {
     } catch (error) {
       // `pg` couldn't even make one, for example from an address it can't read.
       this.#openings.failed(whyOf(error));
+      this.#retries = OPEN_AGAIN;
       this.#giveUp();
     }
   }
 
-  /** When nothing is open or on its way, waiting longer is no use. */
+  /**
+   * When nothing is open or on its way, waiting longer is no use. But most failures to open pass in a moment, and no query has been
+   * sent, so it is tried again first. The pause differs each time, so that everyone who was refused together doesn't come back together.
+   */
   #giveUp() {
-    if (this.#open.size > 0 || this.#openings.now.size > 0) return;
+    if (this.#open.size > 0 || this.#openings.now.size > 0 || this.#retrying) return;
+    if (this.#retries < OPEN_AGAIN && this.#waiting.length > 0 && !this.ending) {
+      this.#retrying = true;
+      setTimeout(
+        () => {
+          this.#retrying = false;
+          // Each query that waits asks again, since the ones before were answered with the failure.
+          for (let left = this.#waiting.length; left > 0; left--) this.#ask();
+        },
+        PAUSE_MS * 2 ** this.#retries++ * (0.5 + this.#random()),
+      );
+      return;
+    }
     for (const take of this.#waiting.splice(0))
       take(new Error("No database connection opened.", { cause: this.#openings.lastFailure }), undefined, () => {});
   }
