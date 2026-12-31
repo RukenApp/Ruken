@@ -17,6 +17,7 @@ export const words = {
     team: "团队",
     start: "只有你 · 创建有团队的工作室",
     asked: (names: string, n: number) => (n ? `${names} · ${n}个邀请待答复` : names),
+    page: "名字、地址和页面",
     helpers: "AI助手和密钥",
     keys: (n: number) => (n === 0 ? "还没有密钥" : `${n}个密钥`),
     github: "从GitHub提交版本",

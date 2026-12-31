@@ -78,6 +78,13 @@ export const words = {
       "take-down": "Take your page down?",
     },
     address: (handle: string) => `ruken.io/@${handle}`,
+    /** The same for a studio, which isn't "you". */
+    studio: {
+      title: "The studio's page",
+      about: "About the studio",
+      questions: { name: "What's the studio called?", about: "Say one line about the studio" },
+    },
+    oldAddress: "If you change it, links to your old address stop working, and anyone can take it.",
     fanLink:
       "Your Bring a fan link changes with your address. The old link stops working, and if someone else takes your old address, it counts for them. So share your new link.",
     photo: "Pick a photo",

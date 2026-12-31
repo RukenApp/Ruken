@@ -56,6 +56,8 @@
 </script>
 
 <Story asChild name="rest"><PageEditor {profile} /></Story>
+<Story asChild name="a studio's page"><PageEditor profile={{ ...profile, studio: true }} /></Story>
+<Story asChild name="a studio's name"><PageRoom profile={{ ...profile, studio: true }} room="name" /></Story>
 <Story asChild name="taken down"><PageEditor profile={{ ...profile, listed: false }} /></Story>
 <Story asChild name="taken down by Ruken">
   <PageEditor profile={{ ...profile, listed: false, takenDown: "scam" }} />

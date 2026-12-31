@@ -16,6 +16,7 @@ export const words = {
     team: "Team",
     start: "Just you · start a studio with a team",
     asked: (names: string, n: number) => (n ? `${names} · ${n === 1 ? "1 invite" : `${n} invites`} waiting` : names),
+    page: "Name, address and page",
     helpers: "AI helpers and keys",
     keys: (n: number) => (n === 0 ? "No keys yet" : n === 1 ? "1 key" : `${n} keys`),
     github: "versions from GitHub",

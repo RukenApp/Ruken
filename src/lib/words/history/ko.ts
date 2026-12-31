@@ -21,6 +21,7 @@ export const words = {
     team: "팀",
     start: "지금은 혼자 · 팀 스튜디오 만들기",
     asked: (names: string, n: number) => (n ? names + count(n, { other: " · 초대 #건 대기 중" }) : names),
+    page: "이름, 주소, 페이지",
     helpers: "AI 도우미와 키",
     keys: (n: number) => (n === 0 ? "아직 키가 없어요" : count(n, { other: "키 #개" })),
     github: "GitHub에서 가져오는 버전",
