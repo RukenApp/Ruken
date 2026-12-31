@@ -43,8 +43,9 @@ jobs:
           # The adapter's own worker files are code, never static files anyone can download.
           # The adapter's file may not end in a newline, so this starts with one.
           printf '\n_worker.js\n_routes.json\n' >> "$site/.assetsignore"
-          # The Worker as one file and its modules, so the other half has nothing to build.
-          pnpm exec wrangler versions upload --config cloudflare/preview/app.wrangler.jsonc --dry-run --outdir preview/worker
+          # The Worker as one file and its modules, so the other half has nothing to build. Wrangler puts a relative folder beside its settings.
+          pnpm exec wrangler versions upload --config cloudflare/preview/app.wrangler.jsonc --dry-run --outdir "$PWD/preview/worker"
+          test -s preview/worker/worker.js
           rm -f preview/worker/*.map
           mv "$site" preview/site
       # Only the Neon `preview` branch (no real data), never production. Migrations first, then the seed, which is
