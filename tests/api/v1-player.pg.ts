@@ -39,7 +39,9 @@ beforeAll(async () => {
       routes.push({ route, method, pattern: new URLPattern({ pathname }), handler: handler as Route["handler"] });
   }
   [maker, player, friend] = await Promise.all([createUser(db.prisma), createUser(db.prisma), createUser(db.prisma)]);
-  const now = new Date();
+  // Let in before computers could play (PLAYER_KEYS_SINCE), which only production looks at.
+  const createdAt = new Date("2026-12-30T00:00:00Z"),
+    now = new Date();
   for (const [who, id] of [
     ["maker", maker],
     ["player", player],
@@ -52,7 +54,7 @@ beforeAll(async () => {
       update: { name: who, handle: who + "one", listed: true },
     });
     await db.prisma.computerKey.create({
-      data: { userId: id, name: who + "'s laptop", keyHash: sha256(key(who)), createdAt: now, lastUsedAt: now },
+      data: { userId: id, name: who + "'s laptop", keyHash: sha256(key(who)), createdAt, lastUsedAt: now },
     });
   }
   ({ id: gameId } = await db.prisma.game.create({

@@ -70,6 +70,7 @@ async function person(ports: Partial<typeof root> = {}, paperEmail: string | nul
     phoneNumber,
     viewer,
     pay,
+    service,
     forgot: service.forgot,
     other: { ...viewer, sessionId: userId + "-other" },
     step: (step: string, fields: Record<string, string>) =>
@@ -150,6 +151,33 @@ it("takes the 6 numbers it texted once, in place of the password", async () => {
   });
   expect(await pay.checkProof(viewer, "pay", proofIn(await pay.sure(viewer, address, { code })))).toBe("ok");
   expect(await pay.sure(viewer, address, { code })).not.toHaveProperty("proof");
+});
+
+it("takes a code three tries at most, and only once when it is typed twice at the same moment", async () => {
+  const { clock, phoneNumber, viewer, pay } = await person(),
+    address = "192.0.2.3",
+    ask = async () => {
+      expect(await pay.sure(viewer, address, { text: true })).toMatchObject({ outcome: "sent" });
+      await Promise.all(tasks);
+      return texter.last(phoneNumber)!.code!;
+    },
+    not = (code: string) => (code === "000000" ? "111111" : "000000");
+  let code = await ask();
+  for (let i = 0; i < 3; i++)
+    expect(await pay.sure(viewer, address, { code: not(code) })).toEqual({ outcome: "wrong" });
+  expect(await pay.sure(viewer, address, { code })).toEqual({ outcome: "many" });
+  expect(await pay.sure(viewer, address, { code })).toEqual({ outcome: "old" });
+
+  clock.advance(MINUTE);
+  code = await ask();
+  const both = await Promise.all([1, 2, 3].map(() => pay.sure(viewer, address, { code })));
+  expect(both.filter(answer => "proof" in answer)).toHaveLength(1);
+
+  // One that has run out.
+  clock.advance(MINUTE);
+  code = await ask();
+  await database.prisma.verification.updateMany({ data: { expiresAt: new Date(Date.now() - 1000) } });
+  expect(await pay.sure(viewer, address, { code })).toEqual({ outcome: "old" });
 });
 
 it("says which way a code went, only to the one who is signed in", async () => {
@@ -275,4 +303,40 @@ it("says an account that is leaving is gone, and texts it nothing", async () => 
   expect(await step("current", { password })).toEqual({ outcome: "failed" });
   await Promise.all(tasks);
   expect(texter.last(phoneNumber)).toBeNull();
+});
+
+it("keeps a number off every account until its code is typed, so whoever joins with it gets an account of their own", async () => {
+  const stranger = await person(),
+    number = "+13125550199",
+    typed = { country: "US", phone: "3125550199" },
+    held = () => database.prisma.user.findMany({ where: { phoneNumber: number } });
+  // Someone asks for a code to a number that isn't theirs, in Settings and to join, and guesses.
+  const proof = proofIn(await stranger.step("current", { password }));
+  expect(await stranger.step("phone", { ...typed, proof })).toEqual({ outcome: "sent" });
+  await Promise.all(tasks);
+  const guess = texter.last(number)?.code === "000000" ? "111111" : "000000";
+  expect(await stranger.step("confirm", { ...typed, proof, code: guess })).toEqual({ outcome: "wrong" });
+  stranger.clock.advance(MINUTE);
+  const join = (browser: string) =>
+    stranger.service.beginSignUp({
+      ...typed,
+      region: "IL",
+      birthDate: { year: 1990, month: 1, day: 1 },
+      password,
+      browser,
+      address: "192.0.2.77",
+    });
+  expect(await join("stranger")).toBe("sent");
+  expect(await held()).toEqual([]);
+
+  // The person whose number it is joins.
+  stranger.clock.advance(MINUTE);
+  expect(await join("theirs")).toBe("sent");
+  await Promise.all(tasks);
+  const joined = await stranger.service.checkSignUp(number, "theirs", texter.last(number)!.code!, "192.0.2.77");
+  expect(joined).toMatchObject({ adult: true });
+  const [theirs, ...others] = await held();
+  expect(others).toEqual([]);
+  expect(theirs).toMatchObject({ phoneNumberVerified: true });
+  expect(theirs!.id).not.toBe(stranger.viewer.userId);
 });
