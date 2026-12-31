@@ -275,6 +275,7 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 - The opening screen shows when someone opens Ruken, never from one of its pages to the next, and a page that is a card comes with its card: `tests/journeys/moves.pw.ts`, once with animations on and once with them off
 - `tests/journeys/moves.pw.ts` › `a page whose script never comes still offers Try again, from inside Ruken too`
 - `tests/journeys/moves.pw.ts` › `the page that goes stays whole until the next one is over it`
+- The menu stays in one spot from the feed to every page that has it: `tests/journeys/moves.pw.ts` › `the menu keeps its shape and place between the feed and the other pages`
 - Sessions and CLI computers: `tests/journeys/devices-and-cli.pw.ts` › `Where you're signed in manages browser sessions and CLI computers approved through /me/link`
 - Delete my account, keeping it, and the purge: `tests/journeys/account-deletion.pw.ts` › `Delete my account starts the 14-day wait, a sign-in keeps the account, and the purge hands live games to Ruken`
 - `tests/journeys/settings-edits.pw.ts` › `every row of Settings opens its card, and Back returns to Settings`

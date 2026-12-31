@@ -210,3 +210,26 @@ test("the page that goes stays whole until the next one is over it", async ({ pa
     await account.finish();
   }
 });
+
+test("the menu keeps its shape and place between the feed and the other pages", async ({ page }, info) => {
+  const account = await settingsFixture(page, info, "238");
+  const places = async () => {
+    await expect(page.locator("nav.menu")).toBeVisible();
+    return page.locator("nav.menu :is(a, button):visible").evaluateAll(all =>
+      all.map(one => {
+        const { x, y, width, height } = one.getBoundingClientRect();
+        return [one.getAttribute("aria-label") ?? one.textContent, x, y, width, height];
+      }),
+    );
+  };
+  try {
+    await openApp(page, "/feed");
+    const onFeed = await places();
+    for (const path of ["/me", "/inbox", "/studio"]) {
+      await openApp(page, path);
+      expect(await places(), path).toEqual(onFeed);
+    }
+  } finally {
+    await account.finish();
+  }
+});
