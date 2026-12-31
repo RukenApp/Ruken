@@ -217,6 +217,16 @@ test("on ruken.io a hidden page leads to the nearest one that is there, and ever
     await expect(page.getByRole("switch")).toHaveCount(1);
     await openApp(page, "/feed");
     await expect(page.getByRole("tab")).toHaveCount(0);
+    // Where the buttons are in a row, each round one is level with the next and has its word or count under it.
+    const rail = await page
+      .locator(".rail")
+      .first()
+      .evaluate(el => ({
+        row: getComputedStyle(el).flexDirection === "row",
+        tops: [...el.querySelectorAll(".round")].map(one => Math.round(one.getBoundingClientRect().top)),
+        bare: [...el.children].filter(one => !one.querySelector(".count")).length,
+      }));
+    if (rail.row) expect(rail).toEqual({ ...rail, tops: rail.tops.map(() => rail.tops[0]), bare: 0 });
   } finally {
     await finish();
   }
