@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { byTopic, topics } from "../../src/features/pages/help/articles.ts";
+import { byTopic, featured, topics } from "../../src/features/pages/help/articles.ts";
 import { guides } from "../../src/lib/guides.ts";
 import { words as w } from "../../src/lib/words/help/en.ts";
 import { words } from "../../src/lib/words/en.ts";
@@ -41,8 +41,8 @@ test("a word with no answer says so and leads back to the topics", async ({ page
   await expect(link(page, w.topics.playing)).toBeVisible();
 });
 
-test("every guide is listed on the help page and opens", async ({ page }) => {
-  for (const id of [guide, "github", "record-screen"] as const) {
+test("every answer people ask for most is listed on the help page and opens", async ({ page }) => {
+  for (const id of featured) {
     await openApp(page, "/help");
     await link(page, w.answers[id].title).click();
     await expect(page).toHaveURL("/help/" + id);

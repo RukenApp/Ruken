@@ -336,7 +336,7 @@ test("a player reports a game, changes the reason and takes back the report", as
     await openApp(page, "/g/test-orbit-hop");
     await open();
     await waitForState(report, "rest");
-    await expect(report.getByRole("radio")).toHaveCount(9);
+    await expect(report.getByRole("radio")).toHaveCount(12);
     await report.getByRole("radio", { name: "Ads" }).click();
     await report.getByRole("textbox").fill("After each level.");
     await button(page, "Send report").click();

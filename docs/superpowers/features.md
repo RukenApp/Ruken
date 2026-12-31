@@ -471,7 +471,7 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 - Help says how to report, block, delete an account, ask again after a warning and get in, with each button named as it is written: `tests/features/pages/help.test.ts` › `names each button in the safety answers as it is written on the button, in every language`
 - The house rules say what happens after breaking one, with the days an account is really paused for: `tests/features/pages/rules.test.ts` › `says the days and the year an account is really stopped for`
 - `tests/journeys/help.pw.ts` › `a word with no answer says so and leads back to the topics`
-- `tests/journeys/help.pw.ts` › `every guide is listed on the help page and opens`
+- `tests/journeys/help.pw.ts` › `every answer people ask for most is listed on the help page and opens`
 - `tests/journeys/help.pw.ts` › `the guide needs no account, and its how-tos come back to it`
 - `tests/journeys/help.pw.ts` › `the guide for each game engine says how to export, and leads back to the guide`
 - `tests/journeys/help.pw.ts` › `How the feed works opens at its old address and says what Ruken never does`
@@ -883,7 +883,7 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - `tests/journeys/store/kit.pw.ts` › `a game made without the kit still has its Sound button, and is told only what changed`
 - `tests/journeys/store/kit.pw.ts` › `a game that says too much at once is heard 20 times`
 - `tests/journeys/store/kit.pw.ts` › `a game still plays when the kit can't be loaded`
-- What a game may say to Ruken, how often, and what is dropped: `tests/features/play/bridge.test.ts`. The kit itself, in Ruken and outside it: `tests/features/play/kit.test.ts`.
+- What a game may say to Ruken, how often, and what is dropped: `tests/features/play/bridge.test.ts`. The kit itself, in Ruken and outside it: `tests/features/play/kit.test.ts`, also what it says in the console on a maker's own computer and about a call Ruken would drop.
 - The file check lets the kit's own address through and no other: `tests/features/gamefiles/scan.test.ts`.
 - `tests/journeys/site/store-budget.pw.ts` › `the game page's script stays within its limit`
 - `tests/journeys/site/store-budget.pw.ts` › `the play page's script stays within its limit`
