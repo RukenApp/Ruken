@@ -161,7 +161,7 @@
 </script>
 
 <EditorForm
-  title={w.questions[room]}
+  title={profile.studio && (room === "name" || room === "about") ? w.studio.questions[room] : w.questions[room]}
   back="/make/page"
   bind:issue
   {prepare}
@@ -294,6 +294,7 @@
         oninput={() => (issue = undefined)}
         autocomplete="username"
       />
+      <p data-old-address>{w.oldAddress}</p>
       {#if fans && profile.maker}<p data-fan-link>{w.fanLink}</p>{/if}
       {#each issue?.suggestions ?? [] as suggestion (suggestion)}
         <Button
@@ -309,7 +310,13 @@
     {:else if room === "name"}
       <TextField name="value" label={w.rooms.name} value={profile.name} hint={errors.name} disabled={saving} />
     {:else if room === "about"}
-      <TextField name="value" label={w.rooms.about} value={profile.oneLine} hint={errors.line} disabled={saving} />
+      <TextField
+        name="value"
+        label={profile.studio ? w.studio.about : w.rooms.about}
+        value={profile.oneLine}
+        hint={errors.line}
+        disabled={saving}
+      />
     {:else}
       <TextField
         name="value"

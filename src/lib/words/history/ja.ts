@@ -18,6 +18,7 @@ export const words = {
     team: "チーム",
     start: "自分だけ · チームでスタジオを始める",
     asked: (names: string, n: number) => (n ? `${names} · 返事待ちの招待${n}件` : names),
+    page: "名前、アドレス、ページ",
     helpers: "AIアシスタントとキー",
     keys: (n: number) => (n === 0 ? "キーはまだありません" : `キー${n}個`),
     github: "GitHubからのバージョン",

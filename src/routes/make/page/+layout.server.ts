@@ -10,6 +10,7 @@ export const load: LayoutServerLoad = async event => {
     ...own,
     maker,
     makes,
+    studio: !!event.locals.studio,
     sections,
     handle,
     name,
