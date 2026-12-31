@@ -12,7 +12,7 @@ import type { PageServerLoad } from "./$types";
 export const load: PageServerLoad = async event => {
   const { root, person, studio } = event.locals;
   if (!historyOpen(root)) error(404);
-  const { userId, name } = maker(event, "private, no-store");
+  const { userId, name, handle } = maker(event, "private, no-store");
   const [games, keys, github, view] = await Promise.all([
     makerGameCount(userId),
     accountsOf(root).helperKeysOf(person!.userId, userId),
@@ -26,6 +26,8 @@ export const load: PageServerLoad = async event => {
     notices: noticesOpen(root) && person!.ageBand === "adult" ? { title, line } : null,
     keep: keepAs(event),
     name,
+    // Only an Owner opens a studio's page editor.
+    address: !studio || studio.role === "owner" ? handle : null,
     games,
     keys: keys.length,
     github: !!github,
