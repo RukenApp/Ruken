@@ -75,8 +75,7 @@
     grid-template-columns: auto minmax(0, 1fr) auto;
     gap: var(--space-2) var(--space-3);
     padding-inline: var(--space-4);
-    border-top: 0;
+    margin: 0;
     border-radius: var(--radius-tile);
-    background: var(--felt-raised);
   }
 </style>

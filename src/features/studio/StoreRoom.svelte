@@ -98,16 +98,13 @@
 <style>
   .extras {
     display: grid;
+    gap: var(--space-2);
     padding: var(--space-3);
   }
   .extras :global(.row) {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto auto;
     gap: var(--space-3);
-    padding: var(--space-3) var(--space-2);
-  }
-  .extras > :first-child :global(.row) {
-    border-top: 0;
   }
   .extras :global(.value) {
     color: var(--chalk);
@@ -130,7 +127,7 @@
     justify-items: center;
   }
   .why {
-    padding: 0 var(--space-2) var(--space-3);
+    padding: var(--space-2) var(--space-2) var(--space-3);
   }
   .pills {
     display: flex;

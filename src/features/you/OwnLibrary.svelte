@@ -45,7 +45,7 @@
     {:else}
       <p>{w.empty.played[1]}</p>
     {/if}
-    <div class="rows">
+    <div>
       <Row title={w.library} value={w.games(count)} onclick={() => visit("/me/games")} />
       {#if owned && !hides("store")}
         <Row
@@ -127,11 +127,6 @@
     height: var(--target-small);
     border-radius: var(--radius-chip);
     background: var(--pay);
-  }
-  .rows {
-    background: var(--felt-raised);
-    border-radius: var(--radius-box);
-    padding: var(--space-2);
   }
   /* Two tiles are narrow on a phone: the picture alone carries the press there. */
   @media (max-width: 37.5rem) and (orientation: portrait) {
