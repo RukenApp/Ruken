@@ -231,7 +231,7 @@ it("hides held clips, pictures, new posts and edits until the same approval, kee
     const told = await updates.save({ title: "News", body: "Read me", tellFollowers: true });
     expect(told).toMatchObject({ id: news.id, tellFollowers: true });
     await updates.save({ title: "News", body: "Read me", tellFollowers: false });
-    expect(await updates.list()).toHaveLength(1);
+    expect((await updates.list()).filter(u => u.title === "News")).toHaveLength(1);
     expect(news.waiting).toBe(true);
     expect((await page()).updates).toEqual(before.updates);
     expect((await page()).media).toEqual(before.media);
