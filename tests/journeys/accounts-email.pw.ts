@@ -96,17 +96,25 @@ test("a teen joins with an email, asks a parent by email, forgets the password a
   }
 });
 
-test("asking for a new password with an email no account uses says so, and sends nothing", async ({ page }, info) => {
-  const { phone, text, button, state, cleanup } = accountFixture(page, info, "623");
+test("asking for a new password with an email no account uses never says a code went, and sends nothing", async ({
+  page,
+}, info) => {
+  const { phone, text, button, state, mayAskAgain, cleanup } = accountFixture(page, info, "623");
   await somewhereElse(page);
   const email = inboxFor(phone, "nobody");
   try {
+    await page.clock.install();
     await openApp(page, "/forgot-password");
     await byEmail(page);
     await field(page, words.field.email).fill(email);
     await button(by.text).click();
     await state("newpw", "waiting");
     await expect(page.getByText(by.sentIf(email))).toBeVisible();
+    await page.clock.runFor(31_000);
+    await mayAskAgain(email);
+    await button(words.code.again).click();
+    await state("newpw", "resent");
+    await expect(page.getByText(by.resentIf)).toBeVisible();
     expect(await text(email)).toBeNull();
   } finally {
     await cleanup();

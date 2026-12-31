@@ -25,6 +25,7 @@ export const words = {
       `Enviamos un código de 6 números a ${email}. ¿No lo ves? Mira en tu correo no deseado o spam.`,
     sentIf: (email: string) =>
       `Si una cuenta de Ruken usa ${email}, enviamos allí un código de 6 números. ¿No lo ves? Mira en tu correo no deseado o spam, o prueba con otro correo.`,
+    resentIf: "Si una cuenta lo usa, enviamos un código nuevo. Usa el correo más reciente.",
     taken: "Este correo ya tiene una cuenta.",
     nophone: "Ninguna cuenta usa este correo todavía. Revísalo o crea una cuenta.",
     locked:
@@ -39,7 +40,7 @@ export const words = {
   },
   /** The same, for a code that was emailed. */
   code: {
-    label: "El código que enviamos a tu correo",
+    label: "El código del correo",
     wrong: "Ese código no coincide. Revisa el correo e inténtalo de nuevo.",
     resent: "Enviamos un código nuevo. Usa el correo más reciente.",
     changeNumber: "Cambiar correo",

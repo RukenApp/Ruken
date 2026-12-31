@@ -20,6 +20,7 @@ export const words = {
     /** After "Forgot your password?". Nothing goes to an email that no account uses, and the card can't say so to a stranger. */
     sentIf: (email: string) =>
       `If a Ruken account uses ${email}, we sent it 6 numbers. Not there? Look in your spam or junk, or try another email.`,
+    resentIf: "If an account uses it, we sent a new code. Use the newest email.",
     taken: "This email already has an account.",
     nophone: "No account uses this email yet. Check it, or make an account.",
     locked: "Too many wrong tries. To keep your account safe, we'll email you a code and you pick a new password.",
@@ -33,7 +34,7 @@ export const words = {
   },
   /** The same, for a code that was emailed. */
   code: {
-    label: "The code we emailed you",
+    label: "The code from the email",
     wrong: "That code doesn't match. Check the email and try again.",
     resent: "We sent a new code. Use the newest email.",
     changeNumber: "Change email",
