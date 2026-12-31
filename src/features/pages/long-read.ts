@@ -16,19 +16,38 @@ export interface Part {
 }
 
 export function termsSections({ terms }: LegalWordsShape): Part[] {
+  const links: Record<string, Part["links"]> = {
+    what: [{ href: "/licenses", label: terms.licensesLink }],
+    copied: [{ href: "/copyright", label: terms.copiedLink }],
+    disagree: [{ href: "/contact", label: terms.contactLink }],
+    makers: [{ href: "/legal/maker-agreement", label: terms.makerLink }],
+    changes: [
+      { href: "/help/how-the-feed-works", label: terms.feedLink },
+      { href: "/privacy", label: terms.privacyLink },
+    ],
+  };
   return (
-    ["what", "who", "account", "membership", "games", "rules", "fair", "post", "makers", "lawyer", "changes"] as const
+    [
+      "what",
+      "who",
+      "account",
+      "membership",
+      "games",
+      "rules",
+      "fair",
+      "post",
+      "copied",
+      "pause",
+      "makers",
+      "wrong",
+      "disagree",
+      "changes",
+    ] as const
   ).map(id => ({
     id,
     ...terms[id],
     inContents: !["what", "rules", "fair", "changes"].includes(id),
-    ...(id === "changes" && {
-      links: [
-        { href: "/help/how-the-feed-works", label: terms.feedLink },
-        { href: "/legal/maker-agreement", label: terms.makerLink },
-        { href: "/privacy", label: terms.privacyLink },
-      ],
-    }),
+    links: links[id],
   }));
 }
 
@@ -70,10 +89,13 @@ export function privacyParts(
       "makers",
       "cookies",
       "share",
+      "where",
+      "police",
       "errors",
       "logs",
       "long",
       "choices",
+      "ask",
       "under",
       "delete",
       "changes",
@@ -82,7 +104,7 @@ export function privacyParts(
     const part = {
       id,
       ...privacy[id],
-      inContents: ["keep", "age", "share", "texts", "choices", "delete"].includes(id),
+      inContents: ["keep", "age", "share", "texts", "choices", "ask", "delete"].includes(id),
     };
     if (id === "keep")
       return {
@@ -112,6 +134,7 @@ export function privacyParts(
       return { ...part, bullets: privacy.share.bullets.map(line => (line.startsWith("Resend ") ? resend : line)) };
     }
     if (id === "clip" && deeper) return { ...part, bullets: [...privacy.clip.bullets, privacy.deeper.clip] };
+    if (id === "ask") return { ...part, links: [{ href: "/contact", label: privacy.contactLink }] };
     if (id === "cookies")
       return { ...part, items: cookieList(words), links: [{ href: "/cookies", label: privacy.cookiesLink }] };
     if (id === "changes") return { ...part, links: [{ href: "/terms", label: privacy.termsLink }] };

@@ -1,3 +1,4 @@
+import { offNow } from "../../lib/hidden.ts";
 import { systemClock, type Clock } from "../../lib/clock.ts";
 import type { AppRoot } from "../../lib/server/root.ts";
 import { asked, inAsked } from "../../lib/words/asked.ts";
@@ -78,6 +79,8 @@ function decisionFor(game: Case, call: Call): Decision {
   )
     throw new GameError(words.noReview, 409);
   const pullId = game.pendingPull.id;
+  if (call.do === "accept" && (game.heldAgeRating ?? game.ageRating) === "age_18" && offNow("adults"))
+    throw new GameError(pickMakerWords(asked()).content.notNow, 409);
   if (call.do === "accept") return { ...snapshot, pullId, decision: "accepted" };
   const problem = partsProblem(call.parts);
   if (problem) throw new GameError(problem);

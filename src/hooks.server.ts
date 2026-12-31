@@ -315,6 +315,7 @@ const serve: Handle = async ({ event, resolve }) => {
       get language() {
         return english ? "en" : root.language;
       },
+      hides: root.hides,
     },
     () => {
       // Don't instrument a provider call, its arguments or the return, even when a provider throws.

@@ -468,7 +468,7 @@ describe("the preview seed, on Postgres", () => {
         await db.query(`SELECT version, "themeId", "oneLine" FROM "MakerAgreement" JOIN "MakerPage" USING ("userId")
       WHERE "userId"='seed-maker-pixel'`)
       ).rows,
-    ).toEqual([{ version: "4", themeId: 2, oneLine: "Small games for short breaks." }]);
+    ).toEqual([{ version: "5", themeId: 2, oneLine: "Small games for short breaks." }]);
     expect(
       (
         await db.query(`SELECT kind FROM "PageLink" l JOIN "MakerPage" p ON l."pageId"=p.id

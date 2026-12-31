@@ -221,9 +221,13 @@ export const words = {
     read: "Ler o acordo completo",
     points: [
       "O jogo continua sendo seu. Ele é seu, e você pode tirá-lo do Ruken quando quiser.",
+      "Você deixa o Ruken guardar seu jogo, rodá-lo para os jogadores e mostrar o nome, as imagens e os clipes dele no Ruken e em publicações sobre o Ruken. Isso é grátis, vale em todo lugar e termina quando você tira o jogo. O que já foi publicado pode ficar.",
+      "Você promete que fez tudo o que está no seu jogo, ou que pode usar: o código, a arte, a música, os nomes e os rostos de pessoas. Se isso não for verdade e alguém fizer uma reclamação contra o Ruken por causa disso, você nos ajuda a resolver e paga o que isso nos custar, dentro do que for justo.",
+      "Se alguém disser que seu jogo copia o dele, podemos tirá-lo do ar enquanto analisamos. Avisamos você, e você pode responder.",
       "Analisamos cada jogo e cada mudança antes que os jogadores vejam.",
       "Você fica com 70% de cada venda de um extra. Antes, saem as taxas do cartão e os impostos.",
       "Você recebe quando os membros jogam. Metade de cada assinatura vai para um fundo, dividido pelo tempo que os membros passam em cada jogo.",
+      "Nada é vendido no Ruken ainda, então nada é pago ainda. Vamos pedir que você concorde de novo antes da primeira venda.",
       "Os jogadores não têm reembolso de extras, então eles precisam funcionar como você diz.",
       "Podemos tirar um jogo do ar se ele quebrar as regras. Sempre contamos o motivo.",
     ],
@@ -748,6 +752,7 @@ export const words = {
     explicit: "Não podemos aceitar jogos que mostram sexo em detalhe. Escolha outra resposta para continuar.",
     gambling: "Não podemos aceitar jogos de azar com dinheiro de verdade. Escolha outra resposta para continuar.",
     adult: "Você precisa ter 18 anos ou mais para enviar um jogo 18+.",
+    notNow: "Por enquanto, o Ruken não aceita jogos 18+. Guardamos aqui o que você fez.",
   },
   inFeed: {
     title: "No feed",

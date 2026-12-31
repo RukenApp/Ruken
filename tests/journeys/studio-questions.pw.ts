@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { openApp, pageRoot } from "../support/phone.ts";
 import { studio } from "../support/studio.ts";
 import { waitForState } from "../support/wait.ts";
+import { MAKER_AGREEMENT_VERSION } from "../../src/features/games/agreement.ts";
 
 test("a maker answers the nine questions with each rule refused in its own words and Finish later keeps every answer", async ({
   page,
@@ -102,7 +103,7 @@ test("a maker answers the nine questions with each rule refused in its own words
     await expect(page.getByText("Read the whole deal")).toHaveAttribute("href", "/legal/maker-agreement");
     await button("I agree").click();
     await waitForState(page.locator("#check"), "ready");
-    expect(await db.makerAgreement.count({ where: { userId: id, version: "4" } })).toBe(1);
+    expect(await db.makerAgreement.count({ where: { userId: id, version: MAKER_AGREEMENT_VERSION } })).toBe(1);
     expect(
       await db.game.findUnique({ where: { slug }, include: { _count: { select: { clips: true, pictures: true } } } }),
     ).toMatchObject({

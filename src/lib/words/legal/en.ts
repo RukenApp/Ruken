@@ -18,8 +18,6 @@ export const words = {
   locale: "en",
   terms: {
     title: "Terms",
-    draft:
-      "This is a draft. A lawyer has not checked it yet. It says how Ruken works today, and it will change before Ruken's public launch.",
     intro: "These are the rules for using Ruken. By making an account, you agree to them.",
     short: [
       "One account per person. Sign in with your email and a password. Keep your code to yourself: Ruken never asks for it.",
@@ -37,6 +35,8 @@ export const words = {
         "You need an account to play. It's free until Ruken launches.",
         "Makers put their games on Ruken. Each maker has a page with their games and links.",
       ],
+      after:
+        "These rules cover ruken.io and the command line tool. The code other people wrote for them has its own licenses, on the Licenses page.",
     },
     who: {
       title: "Who can join",
@@ -46,7 +46,6 @@ export const words = {
         openIn,
         "One person, one account. Use an email that's yours.",
         `If you're under ${ADULT_AGE} and already have an account, it's locked until you turn ${ADULT_AGE}. You can still sign in to download your details or delete your account.`,
-        `Before your first ${ADULT_AGE}+ game, Didit checks your age.`,
       ],
     },
     account: {
@@ -64,7 +63,7 @@ export const words = {
       title: "Games on Ruken",
       bullets: [
         "Makers make the games, not Ruken. A person at Ruken checks each game before it goes on Ruken.",
-        "Games made for adults are shown only to adults.",
+        `Games made for adults (${ADULT_AGE}+) aren't on Ruken for now.`,
         "A game plays apart from Ruken. It never gets your sign-in or your account.",
         "A maker can take their game off Ruken at any time, so a game you like may go away.",
       ],
@@ -80,32 +79,53 @@ export const words = {
         "Don't try to break into Ruken, or into anyone's account.",
         "Don't use Ruken to break the law or to hurt anyone.",
         "Don't put anything on Ruken that you don't have the right to share.",
+        "Don't use Ruken if US sanctions law says we can't serve you.",
       ],
     },
     post: {
       title: "What you post",
-      text: "What you post on Ruken is yours. Ruken may take down anything that breaks these terms.",
+      text: "What you post on Ruken is yours. You let us keep it, copy it and show it to run Ruken, for free, until it's deleted. Only post what you made or may share. We may take down anything that breaks these terms.",
+    },
+    copied: {
+      title: "Copied work",
+      text: "If something here copies your work, send us a notice from the Copied work page. We take it down quickly. We close the accounts of people who keep putting up what isn't theirs.",
+    },
+    pause: {
+      title: "If we pause or close your account",
+      text: "We can pause or close an account that breaks these rules. We tell you why, unless the law or someone's safety stops us. You can ask us to look again. You can delete your account at any time.",
     },
     makers: {
       title: "If you make games",
       text: "Before you send your first game, you agree to the maker agreement. It says what you let Ruken do with your game and how makers are paid. Where this page and the agreement differ, the agreement wins.",
     },
-    lawyer: {
-      title: "Waiting for a lawyer",
-      text: "These parts aren't written yet: refunds, what Ruken answers for if something goes wrong, which law applies, and how a disagreement is settled. They'll be here before Ruken's public launch.",
+    wrong: {
+      title: "If something goes wrong",
+      bullets: [
+        "We work hard to keep Ruken running, but we offer it “as is”. We can't promise it will always work, or that every game will work on your device.",
+        "If we owe you money for a problem, the most we owe is what you paid us in the 12 months before it, or $100 if that's more. We don't owe for things nobody could have expected.",
+        "None of this limits what we owe for harm we caused on purpose or by being very careless, or any right your law says can't be taken away. In Australia and New Zealand, you keep your consumer guarantees.",
+      ],
+    },
+    disagree: {
+      title: "If we disagree",
+      bullets: [
+        "Write to us first. We both give it 30 days to put it right before going to court.",
+        "The law of Illinois, in the US, applies, and its courts decide. You can use a small claims court where you live. If you're a consumer outside the US, you keep the rights your own law gives you, and you can go to court there.",
+      ],
     },
     changes: {
       title: "Changes",
-      text: "When Ruken changes how it works, this page changes too, and so does the date at the top.",
+      text: "When a change matters to you, we email you at least 30 days before it starts, and ask you to agree the next time you open Ruken. If you don't agree, you can delete your account. We change the date at the top for every change.",
     },
     feedLink: "How the feed works",
     makerLink: "Read the maker agreement",
+    licensesLink: "Licenses",
+    copiedLink: "Copied work",
+    contactLink: "Contact",
     privacyLink: "Read what we keep about you",
   },
   privacy: {
     title: "Privacy",
-    draft:
-      "This is a draft. A lawyer has not checked it yet. It says what Ruken does today, and it will change before Ruken's public launch.",
     short: [
       "You can watch the feed without an account.",
       "To make an account, we need your email, a password and your date of birth.",
@@ -126,6 +146,7 @@ export const words = {
         // The owner said yes to this on 2026-12-28.
         "The language you picked. We keep it with your account, so Ruken and our emails use it wherever you sign in. We delete it with your account.",
         `Your age. We ask for your date of birth to check you're old enough to join. We keep only the day you turn ${ADULT_AGE}, so we know if you're under ${ADULT_AGE}. If you're too young to join, we keep nothing you typed.`,
+        "We keep which Terms you agreed to, and when. We delete that with your account.",
         `While you sign up. Until you type the code we emailed, we keep your email, your scrambled password and the day you turn ${ADULT_AGE}, for up to ${pendingMinutes} minutes.`,
         `Where you're signed in. For each phone or computer you sign in on, we keep its internet address and the name of its browser. A sign-in lasts ${sessionDays} days after you last used Ruken, or until you sign out.`,
         `Your computers. If you let a computer use your Ruken (npx @ruken/cli sign-in), we keep its name, a scrambled copy of its key, and when it was let in and last used. A key stops working after ${KEY_UNUSED_DAYS} days unused, or when you remove it. Changing or resetting your password removes every computer.`,
@@ -196,7 +217,7 @@ export const words = {
     },
     age: {
       title: "Age checks",
-      text: `Before your first ${ADULT_AGE}+ game, Didit checks your age with your face, and asks for an ID only if it can't tell. We keep the answer and the day you turn ${ADULT_AGE}, never the picture or ID.`,
+      text: `Games made for adults (${ADULT_AGE}+) are off Ruken for now, so nobody's age is checked with their face. If Didit checked yours before, we keep the answer and the day you turn ${ADULT_AGE}, never the picture or ID.`,
     },
     texts: {
       title: "Texts",
@@ -284,17 +305,26 @@ export const words = {
     share: {
       title: "Who we share with",
       text: "These companies handle some of your details for us. PostHog does only when you choose it.",
-      after: "We don't sell what we know about you, and we don't share it for ads.",
+      after:
+        "We don't sell what we know about you, and we don't share it for ads. So if your browser sends a “do not sell” signal, there's nothing to switch off.",
       bullets: [
         "Cloudflare runs the website, keeps game files, clips and photos. Its network sees your internet address to bring you each page. It also counts visits, only when you choose it.",
         "Neon keeps our database.",
-        "Didit checks ages.",
+        `Didit checked ages, while Ruken had ${ADULT_AGE}+ games.`,
         "Twilio sent our texts and checked phone numbers, while Ruken sent texts.",
         "Resend sends our emails: codes, notes about your account, and answers when you write to us.",
         "GitHub, for makers only, lets Ruken read the repositories they pick.",
         "Sentry helps us find errors.",
         "PostHog counts what people watch and press, and keeps it in the EU.",
       ],
+    },
+    where: {
+      title: "Where your details are",
+      text: "We keep your details in the United States. Some of the companies that help us work in other countries too. The laws there may differ from yours.",
+    },
+    police: {
+      title: "Police and courts",
+      text: "We give someone's details to the police or a court only when the law makes us, or when someone could be badly hurt. We tell that person first, unless the law or someone's safety stops us.",
     },
     errors: {
       title: "Errors and counting",
@@ -315,6 +345,10 @@ export const words = {
         'Change your password: go to You, then "Change password".',
         'Remove a computer: go to You, then "Your computers", then "Remove".',
       ],
+    },
+    ask: {
+      title: "What you can ask for",
+      text: "Wherever you live, you can ask to see what we keep about you, get a copy, have it fixed or have it deleted. Ask from the Contact page. We check it's you and answer within 4 weeks. If you don't like our answer, ask us to look again, or tell the privacy office where you live.",
     },
     under: {
       title: `Under ${ADULT_AGE}`,
@@ -343,6 +377,7 @@ export const words = {
     },
     termsLink: "Read the terms",
     cookiesLink: "Cookies",
+    contactLink: "Contact",
     feedLink: "How the feed works",
   },
   storage: {

@@ -142,6 +142,7 @@ export const ADDRESSES: Readonly<Record<Hidden, readonly Door[]>> = {
     only("/(public)/help/[article=article]", () => "/help/anemail", "article", "anewnum"),
     ...calls("/api/texts"),
   ],
+  adults: calls("/api/accounts/age-check"),
 };
 
 /** The feature an address belongs to while it is off, and where its page leads. */
@@ -170,6 +171,7 @@ const FEATURE: Readonly<Record<Hidden, string>> = {
   apps: "The apps are",
   unreal: "Unreal 5 games are",
   phone: "Texts are",
+  adults: "Games made for adults are",
 };
 /** What the command line says about something that is off. */
 export const offLine = (what: Hidden) => FEATURE[what] + " off on Ruken for now.";

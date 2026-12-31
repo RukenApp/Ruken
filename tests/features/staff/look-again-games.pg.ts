@@ -17,6 +17,7 @@ import { MemoryFileStore } from "../../support/memory-file-store.ts";
 import { atWork, played } from "../../support/press.ts";
 import { TestClock } from "../../support/test-clock.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
+import { MAKER_AGREEMENT_VERSION } from "../../../src/features/games/agreement.ts";
 
 // A maker asks a different person to look at a game staff sent back or took down (staff spec, section 4.3), through the
 // Studio's own form action. A game that was sent back is answered in To check, and one that was taken down in the list of asks.
@@ -457,7 +458,7 @@ it("never puts a game back with answers nobody looked at", async () => {
     "sent back": { state: "sent_back", changedAt: null, toFix: ["about"] },
   } as const;
   await db.makerAgreement.createMany({
-    data: [{ userId: maker, version: "4", acceptedAt: new Date() }],
+    data: [{ userId: maker, version: MAKER_AGREEMENT_VERSION, acceptedAt: new Date() }],
     skipDuplicates: true,
   });
   for (const [was, data] of Object.entries(left)) {

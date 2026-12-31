@@ -22,6 +22,8 @@ export const HIDDEN = {
   unreal: true,
   /** Signing up with a phone number, and every text. */
   phone: true,
+  /** Games made for people 18 and older, and the face check before the first one. A lawyer reads how that asks first. */
+  adults: true,
 } as const satisfies Record<string, boolean>;
 export type Hidden = keyof typeof HIDDEN;
 export const HIDDEN_NAMES = Object.keys(HIDDEN) as Hidden[];
@@ -32,6 +34,14 @@ export const hiddenNow = (asLive: boolean): ReadonlySet<Hidden> =>
 
 /** The cookie that makes a preview hide what ruken.io hides. ruken.io never reads it. */
 export const AS_LIVE_COOKIE = "as_live";
+
+let offForAsker: (what: Hidden) => boolean = () => false;
+/** Called once, by the server, which knows whose request it is (src/lib/server/answering.ts). */
+export function hiddenBy(how: (what: Hidden) => boolean) {
+  offForAsker = how;
+}
+/** Whether a feature is off for the request being answered, for rules that many features ask and none hands a root. Nothing is off where nobody asked. */
+export const offNow = (what: Hidden) => offForAsker(what);
 
 /** Whether a feature is off for a request. One that doesn't say has all of them. */
 export const isOff = (root: { hides?: ReadonlySet<Hidden> }, what: Hidden) => root.hides?.has(what) ?? false;

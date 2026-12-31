@@ -44,7 +44,11 @@ test("on ruken.io someone joins and signs in with an email, and nothing asks for
     const agrees = page.getByText("By pressing " + by.text);
     await expect(agrees).toHaveText(`By pressing ${by.text}, you agree to the Terms, and you've read Privacy.`);
     await expect(agrees.getByRole("link")).toHaveText([w.termsLink, w.privacy]);
-    expect((await agrees.boundingBox())!.y).toBeLessThan((await button(by.text).boundingBox())!.y);
+    // Both are read at once, as the card may still be sliding up.
+    const press = (await button(by.text).elementHandle())!;
+    expect(
+      await agrees.evaluate((line, b) => line.getBoundingClientRect().bottom <= b.getBoundingClientRect().top, press),
+    ).toBe(true);
     await button(by.text).click();
     await state("code", "waiting");
     await field(page, emailWords.code.label).fill(await readCode(email));

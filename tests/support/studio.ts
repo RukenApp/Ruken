@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { settingsFixture } from "./settings.ts";
 import { openApp, pageRoot } from "./phone.ts";
 import { waitForState } from "./wait.ts";
+import { MAKER_AGREEMENT_VERSION } from "../../src/features/games/agreement.ts";
 
 export async function studio(page: Page, info: TestInfo, area: string) {
   const fixture = await settingsFixture(page, info, area);
@@ -99,7 +100,7 @@ export async function completeGame(page: Page, fixture: Awaited<ReturnType<typeo
   const pull = await db.gamePull.findFirstOrThrow({ where: { game: { slug } } });
   const now = new Date();
   if (live) {
-    await db.makerAgreement.create({ data: { userId: id, version: "4", acceptedAt: now } });
+    await db.makerAgreement.create({ data: { userId: id, version: MAKER_AGREEMENT_VERSION, acceptedAt: now } });
     await db.gameVersion.create({ data: { pullId: pull.id, gameId: pull.gameId, number: 0, sentAt: now } });
     await db.gameVersionLive.create({ data: { pullId: pull.id, gameId: pull.gameId, at: now, ageRating: "age_3" } });
   }

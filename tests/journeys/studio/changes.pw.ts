@@ -5,6 +5,7 @@ import { completeGame, studio } from "../../support/studio.ts";
 import { waitForState } from "../../support/wait.ts";
 import { checkPage } from "../inbox/check-page.ts";
 import { member } from "../inbox/member.ts";
+import { MAKER_AGREEMENT_VERSION } from "../../../src/features/games/agreement.ts";
 
 type Studio = Awaited<ReturnType<typeof studio>>;
 type Game = Awaited<ReturnType<typeof completeGame>>;
@@ -39,7 +40,7 @@ test("a maker lists a website the machine found in their files, then sends the g
     const { base, link } = await completeGame(page, fixture, false),
       files = page.locator("[data-files]"),
       report = page.locator("#autocheck");
-    await db.makerAgreement.create({ data: { userId: id, version: "4", acceptedAt: new Date() } });
+    await db.makerAgreement.create({ data: { userId: id, version: MAKER_AGREEMENT_VERSION, acceptedAt: new Date() } });
     // Another project takes the place of the copied one. Its page names a website that the maker didn't list.
     await openApp(page, base + "/files?onechange&check");
     await waitForState(files, "copied");

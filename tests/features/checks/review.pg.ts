@@ -1,3 +1,4 @@
+import { answering } from "../../../src/lib/server/answering.ts";
 import { afterEach, beforeEach, expect, it, setDefaultTimeout } from "bun:test";
 import { staffRolesOf } from "../../../src/features/accounts/accounts.ts";
 import { beginDeletion, finishDeletion } from "../../../src/features/accounts/repository.ts";
@@ -294,6 +295,16 @@ it("takes a yes only from someone who played the game since it was sent in or la
       })
     ).says,
   ).toContain("goes back to its maker on Friday");
+});
+
+it("refuses a yes to an 18+ game while those are held back", async () => {
+  await appoint();
+  const { id, slug } = await waiting();
+  await db.game.update({ where: { id }, data: { ageRating: "age_18", contentMarks: ["gore"] } });
+  const game = await checks.gameForReview(staff, slug),
+    yes = () => letIn(game, game.changedAt!.toISOString() as never);
+  await expect(answering({ language: "en", hides: new Set(["adults"]) }, yes)).rejects.toThrow("18+ games for now");
+  expect(await db.gameReview.count()).toBe(0);
 });
 
 it("applies a returning game and a live update immediately, refusing stale state, changes and unreviewed parts", async () => {

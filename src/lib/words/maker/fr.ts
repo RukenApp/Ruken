@@ -223,9 +223,13 @@ export const words = {
     read: "Lire tout le contrat",
     points: [
       "Ton jeu reste à toi. Tu le gardes, et tu peux le retirer de Ruken quand tu veux.",
+      "Tu autorises Ruken à garder ton jeu, à le faire tourner pour les joueurs et à montrer son nom, ses images et ses clips sur Ruken et dans des publications sur Ruken. C'est gratuit, valable partout, et ça s'arrête quand tu retires le jeu. Les publications déjà sorties peuvent rester.",
+      "Tu promets d'avoir fait tout ce qu'il y a dans ton jeu, ou d'avoir le droit de l'utiliser : le code, les dessins, la musique, les noms et les visages. Si ce n'est pas vrai et que quelqu'un s'en prend à Ruken à cause de ça, tu nous aides à régler le problème et tu paies ce que ça nous coûte, dans la limite du raisonnable.",
+      "Si quelqu'un dit que ton jeu copie le sien, on peut le retirer le temps de vérifier. On te prévient, et tu peux répondre.",
       "On vérifie chaque jeu et chaque changement avant que les joueurs le voient.",
       "Tu gardes 70 % de chaque vente d'un extra. Les frais de carte et les taxes sont retirés d'abord.",
       "On te paie quand les membres jouent. La moitié de chaque abonnement va dans une cagnotte, partagée selon le temps que les membres passent sur chaque jeu.",
+      "Rien n'est encore vendu sur Ruken, donc rien n'est encore payé. On te demandera d'accepter à nouveau avant la première vente.",
       "Les joueurs ne peuvent pas se faire rembourser un extra, il doit donc marcher comme tu le dis.",
       "On peut retirer un jeu s'il ne respecte pas les règles. On te dit toujours pourquoi.",
     ],
@@ -755,6 +759,7 @@ export const words = {
     explicit: "On n'accepte pas les jeux qui montrent du sexe en détail. Choisis une autre réponse pour continuer.",
     gambling: "On n'accepte pas les jeux où l'on mise de l'argent réel. Choisis une autre réponse pour continuer.",
     adult: "Il faut avoir 18 ans ou plus pour envoyer un jeu 18+.",
+    notNow: "Pour l'instant, Ruken n'accepte pas les jeux 18+. On garde ici ce que tu as fait.",
   },
   inFeed: {
     title: "Dans le fil",

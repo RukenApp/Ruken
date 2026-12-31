@@ -1,3 +1,4 @@
+import { offNow } from "../../lib/hidden.ts";
 import type { FileStore } from "../../lib/files/store.ts";
 import { readLook } from "./look.ts";
 import { PICTURE_MAX_BYTES, storePicture } from "./pictures.ts";
@@ -291,6 +292,7 @@ function whole(game: MakerGame, clock: Clock, live: boolean, all = !live) {
   if (content && isOtherRating(game, content)) throw new GameError(w.unfinished, 400, "whats-in");
   if ((content ?? preview).ageRating === "age_18" && !isAdultOn(game.adultOn, clock))
     throw new GameError(words.content.adult);
+  if ((content ?? preview).ageRating === "age_18" && offNow("adults")) throw new GameError(words.content.notNow);
   if (game.toFix.length) throw new GameError(w.fix);
   return { ...content, ...facts };
 }

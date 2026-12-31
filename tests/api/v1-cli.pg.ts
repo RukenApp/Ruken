@@ -96,6 +96,7 @@ import * as versions from "../../src/routes/api/v1/games/[game]/versions/+server
 import * as picks from "../../src/routes/api/v1/games/[game]/picks/+server.ts";
 import * as pick from "../../src/routes/api/v1/games/[game]/picks/[pick]/+server.ts";
 import { POST as sendPick } from "../../src/routes/api/v1/games/[game]/picks/[pick]/send/+server.ts";
+import { MAKER_AGREEMENT_VERSION } from "../../src/features/games/agreement.ts";
 
 const tasks: (() => Promise<void>)[] = [];
 let db: TestDatabase;
@@ -2333,7 +2334,9 @@ it("takes one answer at a time for a live game from before the questions, and sa
         },
       },
     });
-    await db.prisma.makerAgreement.create({ data: { userId: owner, version: "4", acceptedAt: new Date() } });
+    await db.prisma.makerAgreement.create({
+      data: { userId: owner, version: MAKER_AGREEMENT_VERSION, acceptedAt: new Date() },
+    });
     await cli("set", "old-floor", "plays", "touch");
     expect(await cli("update", "old-floor")).toMatchObject({
       code: 1,

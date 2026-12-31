@@ -82,8 +82,8 @@ test("Privacy and Cookies name exactly the browser writes, including ones withou
 
 test("legal words contain no contact details, games host or credentials", () => {
   for (const path of files("src/lib/words/legal")) {
-    // The command's own name on npm is the one "@" that isn't an email address, and a private picture is no secret of ours.
-    expect(read(path).replaceAll(/npx @ruken\/cli|a private picture/g, "")).not.toMatch(
+    // The command's own name on npm is the one "@" that isn't an email address, the Terms name the site they cover, and a private picture is no secret of ours.
+    expect(read(path).replaceAll(/npx @ruken\/cli|cover ruken\.io|a private picture/g, "")).not.toMatch(
       /@|(?:\d[ .()+-]*){10}|https?:\/\/|\b[\w-]+\.(?:dev|io|com|net|games)\b|SECRET|PRIVATE|GAME_ADDRESS_PATTERN/i,
     );
   }

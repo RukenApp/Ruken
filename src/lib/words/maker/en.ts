@@ -208,9 +208,13 @@ export const words = {
     read: "Read the whole deal",
     points: [
       "It's still your game. You keep it, and you can take it off Ruken any time.",
+      "You let Ruken keep your game, run it for players, and show its name, pictures and clips on Ruken and in posts about Ruken. This is free, works everywhere, and ends when you take the game off. Posts already out can stay.",
+      "You promise you made everything in your game, or may use it: the code, art, music, names and people's faces. If that isn't true and someone makes a claim against Ruken because of it, you help us fix it and pay what it fairly costs us.",
+      "If someone says your game copies theirs, we may take it down while we look. We tell you, and you can answer.",
       "We check every game and every change before players see it.",
       "You keep 70% of each sale of an extra. Card fees and tax come off first.",
       "You get paid when members play. Half of every membership goes into a pool, shared by how long members play each game.",
+      "Nothing is sold on Ruken yet, so nothing is paid yet. We ask you to agree again before the first sale.",
       "Players can't get refunds on extras, so they must work as you say.",
       "We can take a game off if it breaks the rules. We always tell you why.",
     ],
@@ -718,6 +722,7 @@ export const words = {
     explicit: "We can't take games that show sex in detail. Pick another answer to go on.",
     gambling: "We can't take games with real-money gambling. Pick another answer to go on.",
     adult: "You need to be 18 or older to send an 18+ game.",
+    notNow: "Ruken doesn't take 18+ games for now. We keep what you made here.",
   },
   inFeed: {
     title: "In the feed",
