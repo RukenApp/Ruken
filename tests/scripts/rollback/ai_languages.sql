@@ -1,4 +1,6 @@
 -- Put the Worker before our AI wrote makers' languages live again first, and run this after.
+-- It refuses while money is set aside for a language. One older than 15 minutes is a call that was lost, and the next AI call of any kind
+-- counts it as spent. With no such call coming, add its micros to its month in "AiBudget" before deleting it, never only delete it.
 BEGIN;
 
 SET LOCAL lock_timeout = '5s';

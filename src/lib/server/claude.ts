@@ -117,19 +117,12 @@ export interface ClaudeOptions {
 }
 
 /** One call: what it wrote as JSON, or undefined for no answer we can use, and what it cost. It never throws. */
-type Call = (body: string, most: number, waitMs: number) => Promise<{ value: unknown; costMicros: number }>;
-function callerOf({ key, clock = realClock, ...options }: ClaudeOptions): Call {
+type Call = (body: string, most: number, late: Promise<null>) => Promise<{ value: unknown; costMicros: number }>;
+function callerOf({ key, ...options }: ClaudeOptions): Call {
   // Called as a plain function: Workers refuse a `fetch` called as a method of another object.
   const send: NonNullable<ClaudeOptions["fetch"]> = options.fetch ?? fetch;
-  return async (body, most, waitMs) => {
+  return async (body, most, late) => {
     const stop = new AbortController();
-    let timer: unknown;
-    const late = new Promise<null>(resolve => {
-      timer = clock.setTimeout(() => {
-        resolve(null);
-        stop.abort();
-      }, waitMs);
-    });
     const answered = async () => {
       const answer = await send(API, {
         method: "POST",
@@ -148,7 +141,10 @@ function callerOf({ key, clock = realClock, ...options }: ClaudeOptions): Call {
     };
     try {
       const reply = await Promise.race([answered(), late]);
-      if (!reply) return { value: undefined, costMicros: most };
+      if (!reply) {
+        stop.abort();
+        return { value: undefined, costMicros: most };
+      }
       // Turned away at the door, so nothing ran and nothing is owed.
       if ((reply.status >= 400 && reply.status < 500) || reply.status === 529)
         return { value: undefined, costMicros: 0 };
@@ -156,10 +152,24 @@ function callerOf({ key, clock = realClock, ...options }: ClaudeOptions): Call {
       return { value: jsonOf(reply.said), costMicros: costOf(field(reply.said, "usage")) ?? most };
     } catch {
       return { value: undefined, costMicros: most };
-    } finally {
-      clock.clearTimeout(timer);
     }
   };
+}
+/** Runs calls that all have to be done within this long. `late` is when they have to stop. */
+async function within<T>(
+  { clock = realClock }: ClaudeOptions,
+  waitMs: number,
+  work: (late: Promise<null>) => Promise<T>,
+) {
+  let timer: unknown;
+  const late = new Promise<null>(resolve => {
+    timer = clock.setTimeout(() => resolve(null), waitMs);
+  });
+  try {
+    return await work(late);
+  } finally {
+    clock.clearTimeout(timer);
+  }
 }
 
 export function createClaudeHelper(options: ClaudeOptions): Extract<Helper, { name: "vendor" }> {
@@ -168,7 +178,7 @@ export function createClaudeHelper(options: ClaudeOptions): Extract<Helper, { na
     name: "vendor",
     most,
     async help(ask) {
-      const { value, costMicros } = await call(bodyOf(ask), most(ask), WAIT_MS),
+      const { value, costMicros } = await within(options, WAIT_MS, late => call(bodyOf(ask), most(ask), late)),
         answer = answerOf(value);
       return answer ? { got: "said", ...answer, costMicros } : { got: "down", costMicros };
     },
@@ -177,9 +187,11 @@ export function createClaudeHelper(options: ClaudeOptions): Extract<Helper, { na
 
 /** Shorter than the wait of whoever asks (`AI_MS` in features/languages/making.ts), so what a call cost is still counted. */
 const TRANSLATE_MS = 22_000;
+/** A Worker opens this many connections at once and keeps the rest waiting, so more would use up their time in the queue. */
+const AT_ONCE = 6;
 /** Room for its thinking and for one part. */
 const MOST_OUT_PART = 6_000;
-/** A page is asked for in parts of about this many letters, all at once, so a long one is in time and a part that fails leaves the rest. */
+/** A page is asked for in parts of about this many letters, several at once, so a long one is in time and a part that fails leaves the rest. */
 const PART = 900;
 
 const LINES = {
@@ -210,7 +222,7 @@ Answer every line with its number and its translation.
 - Keep the game's name, web addresses, commands, key names and line breaks as they are.
 - Watch for a word that is rude or means something else in that language, and pick another.
 - "most" is the most letters a translation may have. Stay under it.
-- "part" says where a line stands: about is the page's text, update is news, achievement is a title someone earns, achievement_how is how, extra is something for sale and extra_says is what it is.
+- "part" says where a line stands: about is the page's text, update_title is the title of news and update is what it says, achievement is a title someone earns, achievement_how is how, extra is something for sale and extra_says is what it is.
 - Use null for a line you can't translate.`;
 
 type Line = TranslationAsk["lines"][number] & { n: number };
@@ -248,10 +260,18 @@ export function createClaudeTranslator(options: ClaudeOptions): Extract<Translat
     most: ask => bodiesOf(ask).reduce((sum, { most }) => sum + most, 0),
     async translate(ask): Promise<Translated> {
       const lines: (string | null)[] = ask.lines.map(() => null);
-      let costMicros = 0;
-      await Promise.all(
-        bodiesOf(ask).map(async part => {
-          const { value, costMicros: cost } = await call(part.body, part.most, TRANSLATE_MS),
+      const waiting = bodiesOf(ask);
+      let costMicros = 0,
+        over = false;
+      await within(options, TRANSLATE_MS, async late => {
+        void late.then(() => {
+          over = true;
+        });
+        const next = async (): Promise<void> => {
+          // A part nobody asked for in time cost nothing, and the maker can ask for it again.
+          const part = over ? undefined : waiting.shift();
+          if (!part) return;
+          const { value, costMicros: cost } = await call(part.body, part.most, late),
             said = field(value, "lines"),
             mine = new Set(part.lines.map(({ n }) => n));
           costMicros += cost;
@@ -260,8 +280,10 @@ export function createClaudeTranslator(options: ClaudeOptions): Extract<Translat
             // Only a line of this part, and only its first answer.
             if (typeof n === "number" && mine.delete(n)) lines[n] = wordsOf(field(one, "to")) ?? null;
           }
-        }),
-      );
+          return next();
+        };
+        await Promise.all(Array.from({ length: AT_ONCE }, next));
+      });
       return lines.some(line => line !== null) ? { got: "said", lines, costMicros } : { got: "down", costMicros };
     },
   };

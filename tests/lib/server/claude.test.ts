@@ -189,3 +189,47 @@ it("asks for a long page in parts, so one that fails leaves the rest, and sets a
   expect(answer.costMicros).toBeGreaterThan(400 + 3_000);
   expect(answer.costMicros).toBeLessThan(translator.most(long));
 });
+
+it("asks for six parts at a time, and stops within the 25 seconds its asker waits, counting only what was sent", async () => {
+  const long = {
+    ...page,
+    lines: Array.from({ length: 9 }, () => ({ from: "a".repeat(900), part: "update", most: 1_500 })),
+  };
+  let wait = 0,
+    ring = () => {},
+    cleared = 0;
+  const clock = {
+    setTimeout: (run: () => void, ms: number) => {
+      ring = run;
+      wait = ms;
+      return 1;
+    },
+    clearTimeout: () => cleared++,
+  };
+  const signals: AbortSignal[] = [];
+  let first = true;
+  const translator = createClaudeTranslator({
+    key: "stand-in",
+    clock: clock as never,
+    fetch: (_, init) => {
+      signals.push(init.signal as AbortSignal);
+      if (!first) return new Promise(() => {});
+      first = false;
+      return Promise.resolve(Response.json(said({}, { lines: [{ n: 0, to: "Oui" }] })));
+    },
+  });
+  const answer = translator.translate(long);
+  // The one that was answered makes room for one more.
+  for (let turn = 0; turn < 50; turn++) await Promise.resolve();
+  expect(signals).toHaveLength(7);
+  expect(wait).toBeLessThan(25_000);
+  ring();
+  const { got, costMicros } = await answer;
+  expect(got).toBe("said");
+  expect(signals).toHaveLength(7);
+  expect(signals.map(({ aborted }) => aborted)).toEqual([false, true, true, true, true, true, true]);
+  expect(cleared).toBe(1);
+  const each = translator.most(long) / 9;
+  expect(costMicros).toBeGreaterThan(each * 6);
+  expect(costMicros).toBeLessThan(each * 7);
+});
