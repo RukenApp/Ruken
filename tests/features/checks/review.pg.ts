@@ -256,6 +256,8 @@ it("takes a yes only from someone who played the game since it was sent in or la
     other = await createUser(db),
     refused = { status: 400, message: "Play it yourself first. A person plays everything that gets in." };
   const read = () => checks.gameForReview(staff, slug),
+    // What its page goes by, which says the same as the answer.
+    saw = async () => checks.played(staff, await read()),
     yes = async () => {
       const game = await read();
       return checks.decide(pressBy(staff), game, { do: "accept", seen: game.changedAt!.toISOString() });
@@ -265,10 +267,13 @@ it("takes a yes only from someone who played the game since it was sent in or la
   await played(db, { kind: "game", id }, [other], new Date(clock.epochMs()));
   expect((await post(review, { do: "look", game: slug })).status).toBe(200);
   await expect(yes()).rejects.toMatchObject(refused);
+  expect(await saw()).toBe(false);
   await checks.look(pressBy(staff), await read());
+  expect(await saw()).toBe(true);
   clock.advance(1000);
   await db.game.update({ where: { id }, data: { changedAt: new Date(clock.epochMs()) } });
   await expect(yes()).rejects.toMatchObject(refused);
+  expect(await saw()).toBe(false);
   expect(await db.gameReview.count()).toBe(0);
   await checks.look(pressBy(staff), await read());
   expect((await yes()).says).toContain("Waves gets in on Friday");

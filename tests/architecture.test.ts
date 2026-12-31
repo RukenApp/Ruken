@@ -1630,9 +1630,15 @@ describe("the store, the kit, the money and creators", () => {
       "dropDraft",
       "acceptAchievement",
     ].map(name => `src/features/kit/repository.ts ${name}`),
-    ...["holdListing", "waitingListing", "waitingListings", "decideListing", "withReasons", "waitingLanguage"].map(
-      name => `src/features/checks/repository.ts ${name}`,
-    ),
+    ...[
+      "holdListing",
+      "waitingListing",
+      "waitingListings",
+      "playedListing",
+      "decideListing",
+      "withReasons",
+      "waitingLanguage",
+    ].map(name => `src/features/checks/repository.ts ${name}`),
     ...["languagesIn", "add", "save", "asking", "send", "drop", "takeOff", "fillLanguage", "acceptLanguage"].map(
       name => `src/features/languages/repository.ts ${name}`,
     ),

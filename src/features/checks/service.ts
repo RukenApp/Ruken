@@ -13,7 +13,7 @@ import { acceptanceWords } from "./acceptance.ts";
 import { sendDay } from "./decision-day.ts";
 import type { ListingCall } from "./listings.ts";
 import type { Call, ReviewSnapshot } from "./ports.ts";
-import { askable, checksRepository, type Tx } from "./repository.ts";
+import { askable, checksRepository, sentOrChanged, type Tx } from "./repository.ts";
 import { heldParts, lookAnswer, standing, type Case } from "./review.ts";
 import type { ReviewOrder } from "./review-order.ts";
 import { dayWords, decisionDaysDue, nextDecisionDay } from "./seats.ts";
@@ -232,6 +232,16 @@ export function createChecks(
     return found;
   }
 
+  /** Whether this person played what waits in a game, so its page asks for that before it offers a yes. */
+  async function played(userId: string, game: Case) {
+    await requireStaff(userId);
+    return rows.played(userId, game);
+  }
+  async function playedListing(userId: string, id: string) {
+    await requireStaff(userId);
+    return rows.playedListing(userId, id);
+  }
+
   /** Where its checker plays the game with it. */
   async function lookListing(by: Decider, id: string, version: number, runs = true) {
     await requireStaff(by.actorId);
@@ -330,11 +340,7 @@ export function createChecks(
       const { kind, day } = standing(game);
       if (day) throw new GameError(words.decided(game.name, dayWords(day)), 409);
       // A person plays everything that gets in, as it was sent in or last changed. The review job has no person.
-      if (
-        by &&
-        call.do === "accept" &&
-        !(await tx.playedBy(by.actorId, game.id, new Date(Math.max(Number(game.pendingSince), Number(game.changedAt)))))
-      )
+      if (by && call.do === "accept" && !(await tx.playedBy(by.actorId, game.id, sentOrChanged(game))))
         throw new GameError(words.unplayed);
       const next = kind === "game" && call.do !== "take-down" ? await nextFreeDay(tx, decidedAt) : null;
       const goesOutOn = next && new Date(next.day);
@@ -499,6 +505,8 @@ export function createChecks(
     decide,
     listings,
     listing,
+    played,
+    playedListing,
     lookListing,
     decideListing,
     review,

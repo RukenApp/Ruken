@@ -112,12 +112,13 @@ async function openAndPlay(page: Page, name: string, id: string) {
   await pageHasSettled(page);
   await checkPage(page);
   // Nobody lets in what they haven't played.
-  const card = await letIn(page);
-  await expect(card.getByRole("alert")).toHaveText("Play it yourself first. A person plays everything that gets in.");
-  await card.getByRole("button", { name: "Close", exact: true }).click();
-  await expect(card).toHaveCount(0);
-  await expect(button(page, "Let it in")).toBeFocused();
-  await button(page, "Play it yourself").click();
+  const card = page.getByRole("dialog");
+  await cardGivesFocusBack(page, "Let it in");
+  await button(page, "Let it in").click();
+  await expect(card).toContainText("Play it yourself first. A person plays everything that gets in.");
+  await expect(card.getByRole("button", { name: "Let it in", exact: true })).toHaveCount(0);
+  await checkPage(page);
+  await card.getByRole("button", { name: "Play it yourself", exact: true }).click();
   await waitForState(session(page), "ready");
   await checkPage(page);
   return session(page).locator("iframe").contentFrame().locator("body");

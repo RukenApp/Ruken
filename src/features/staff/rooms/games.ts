@@ -118,6 +118,7 @@ export async function review(access: Access, root: StoreRoot) {
   return {
     ...(lock ? await withWords(view) : view),
     ...can,
+    played: can.waiting && (await checks.played(userId, game)),
     decision,
     rest,
     ai,
@@ -195,6 +196,7 @@ export async function listingCase(access: Access, id: string): Promise<Listing> 
     ...view,
     ...found,
     own: await ownFor(access, { writer, reporters: [] }),
+    played: view.kind !== "language" && (await access.checks.playedListing(access.userId, id)),
     lock,
     locks: mayLockPosts(access.looks),
     pictures: lock ? (await withWords({ clips: [], pictures })).pictures : pictures,
