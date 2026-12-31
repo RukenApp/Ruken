@@ -144,6 +144,8 @@ test("a maker sends new versions with their news, and gives players an older one
     await plays("Second");
 
     await openApp(page, base + "/versions");
+    // A player opens the game between the press and its Undo, which takes longer than the four seconds the line stays.
+    await page.addStyleTag({ content: ":root { --toast-stay: 60s !important; }" });
     await row("1.1").getByRole("button", { name: "Go back to this" }).press("Enter");
     await checkPage(page);
     await button("Keep 1.2").press("Enter");
