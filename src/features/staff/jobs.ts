@@ -20,6 +20,8 @@ export const POWERS = {
   lift: leads,
   ban_ask: checkers,
   ban_yes: leads,
+  /** What people write to Ruken from /contact: legal notices, private pictures, and questions about someone's details. */
+  letters: leads,
   /** The chats people have with Ruken, once a person has to answer. */
   chats: ["owner", "lead", "help", "money"],
   /** One membership payment, alone. A second one is an ask, which `refund_yes` answers. */
@@ -50,6 +52,7 @@ export const ROOMS = {
   owner: "owner",
   child_safety: "owner",
   games: "to_check",
+  letters: "letters",
   help: "chats",
   money: "money_see",
   money_held: "money_hold",

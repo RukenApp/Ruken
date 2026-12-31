@@ -115,13 +115,13 @@ it("gives out the icon the site itself uses", () => {
   );
 });
 
-it("puts the three pages, and Get the apps, in the menu's own part of More", () => {
+it("puts the three pages, Get the apps and Contact in the menu's own part of More", () => {
   const w = pickPublicWords();
   expect(
     publicMenu(w)
       .more.find(({ label }) => label === w.menu.ruken)
       ?.links.map(({ href }) => href),
-  ).toEqual(["/about", "/news", "/press", "/apps"]);
+  ).toEqual(["/about", "/news", "/press", "/apps", "/contact"]);
 });
 
 it("keeps a name that looks like code as text in the facts for search engines", () => {

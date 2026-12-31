@@ -8,6 +8,10 @@ const show = new Set([
   "/[...missing=stray]",
   "/about",
   "/terms",
+  "/contact",
+  "/contact/[kind=contact]",
+  "/copyright",
+  "/accessibility",
   "/help",
   "/help/[...missing]",
   "/help/topic/[topic=topic]",
@@ -82,7 +86,7 @@ export function consentRoute(routeId: string): "show" | "defer" | "machine" | un
     id.startsWith("/parent/")
   )
     return "defer";
-  if (id === "/robots.txt" || id === "/sitemap.xml") return "machine";
+  if (id === "/robots.txt" || id === "/sitemap.xml" || id === "/.well-known/security.txt") return "machine";
   if (id === "/make/github" || id === "/make/github/callback") return "machine";
   if (
     id === "/out/[link]" ||

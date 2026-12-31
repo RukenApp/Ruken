@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { match as article } from "../../../src/params/article.ts";
+import { match as contact } from "../../../src/params/contact.ts";
 import { match as story } from "../../../src/params/story.ts";
 import { match as topic } from "../../../src/params/topic.ts";
 import { createFeedService } from "../../../src/features/feed/service.ts";
@@ -19,13 +20,13 @@ function sources(dir: string) {
 }
 
 test("every public page link has a destination, including Help's matched routes", () => {
-  // A form posts to a handler, which is a place too, but not a page, or to its own page, which starts with "?". Only the form's own address is let off, so a link
+  // A form posts or sends to a handler, which is a place too, but not a page, or to its own page, which starts with "?". Only the form's own address is let off, so a link
   // to the same handler still fails below.
   const posted = new Set<string>();
   const code = [...folders, "src/features/pages"]
     .map(sources)
     .join("\n")
-    .replace(/ method="post" action="(\/[^"]+)"/g, (_, path: string) => {
+    .replace(/(?: method="post" action=|\bsend\()"(\/[^"]+)"/g, (_, path: string) => {
       posted.add(path);
       return "";
     });
@@ -45,7 +46,9 @@ test("every public page link has a destination, including Help's matched routes"
           ? "/help/[article=article]"
           : path.startsWith("/news/") && story(id)
             ? "/news/[story=story]"
-            : path;
+            : path.startsWith("/contact/") && contact(id)
+              ? "/contact/[kind=contact]"
+              : path;
     // A file to keep, which is an address and not a page.
     if (path === "/apps/get/" || route === "/(public)/apps/get/[file]") {
       expect(existsSync("src/routes/(public)/apps/get/[file]/+server.ts")).toBe(true);

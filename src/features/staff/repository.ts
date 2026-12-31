@@ -9,6 +9,7 @@ export * from "./store/appeals.ts";
 export * from "./store/refunds.ts";
 export * from "./store/desk.ts";
 export * from "./store/invites.ts";
+export * from "./store/letters.ts";
 export * from "./store/switches.ts";
 export * from "./store/store-off.ts";
 export * from "./store/notes.ts";

@@ -136,6 +136,7 @@ export const words = {
     smallPrint: "Les petites lignes",
     privacy: "Confidentialité",
     cookies: "Cookies",
+    contact: "Contact",
     closing: "Ruken, 2026. Les SMS ne viennent que de Ruken. On ne te demande jamais ton code.",
   },
 } as const satisfies SiteWordsShape;

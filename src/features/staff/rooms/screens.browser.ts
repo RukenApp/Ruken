@@ -9,6 +9,8 @@ export { default as StaffChat } from "../StaffChat.svelte";
 export { default as ChildSafety } from "../ChildSafety.svelte";
 export { default as ChildSafetyCase } from "../ChildSafetyCase.svelte";
 export { default as PutUpPictures } from "../PutUpPictures.svelte";
+export { default as Letters } from "../Letters.svelte";
+export { default as LetterPage } from "../LetterPage.svelte";
 export { default as MonthClose } from "../money/MonthClose.svelte";
 export { default as DisputeCase } from "../money/DisputeCase.svelte";
 export { default as Disputes } from "../money/Disputes.svelte";

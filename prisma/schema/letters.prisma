@@ -1,0 +1,37 @@
+// Messages from anyone, with or without an account (/contact). Written by src/features/letters/, answered in the staff room of that name.
+
+/// One message. `id` is the number its writer is given. `details` is what its kind asks for beside the words: the work that was copied, an
+/// address, a phone number and what they swore to. CHECKs: Letter_kind_check, Letter_outcome_check, Letter_words_check.
+model Letter {
+  id         String    @id
+  /// The page's own key, so one that is sent twice is kept once.
+  sentAs     String    @unique
+  kind       String
+  /// Null for the kinds nobody signs.
+  name       String?
+  email      String
+  /// The language of the page, for the emails back.
+  language   String
+  where      String?
+  words      String?
+  details    Json
+  at         DateTime  @db.Timestamptz
+  /// Only a private picture has one, 48 hours on.
+  dueAt      DateTime? @db.Timestamptz
+  /// When the Owners were emailed about it, and again when half of its time was gone.
+  toldAt     DateTime? @db.Timestamptz
+  remindedAt DateTime? @db.Timestamptz
+  answeredAt DateTime? @db.Timestamptz
+  /// Who answered. No foreign key, as in the record.
+  answeredById String?
+  outcome    String?
+  answer     String?
+
+  @@index([answeredAt, at])
+}
+
+/// A child safety case the Owner was emailed about. The case itself can't be changed, so this is kept beside it.
+model ChildSafetyTold {
+  caseId String   @id
+  at     DateTime @db.Timestamptz
+}

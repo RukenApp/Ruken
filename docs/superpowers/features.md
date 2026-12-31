@@ -1388,6 +1388,15 @@ Built and shut: `HELP_CHAT_SINCE` in `src/features/helpchat/gate.ts` is null, so
 - Each state of the chat, the Help room and the Ask Ruken card at the four layouts: the stories `HelpChat`, `Staff` (Chats and Chat) and `Pages/Help`, checked by the catalogue.
 - Not here yet: handing a question for a studio on to Ruken with what was said, and an editor for saved answers.
 
+## Writing to Ruken without an account
+
+`/contact` is for anyone, signed in or not. A private picture and copied work ask for what US law lists; a picture has to be down 48 hours after its message.
+
+- A private picture, from the foot of the front page to the staff's answer: `tests/journeys/contact.pw.ts` › `someone without an account reports a private picture, and staff answer it`
+- Copied work: `tests/journeys/contact.pw.ts` › `copied work leads to its notice, which says what it needs by keys alone`
+- The other ways to write, `/accessibility` and `/.well-known/security.txt`: `tests/journeys/contact.pw.ts` › `every way to write fits, and so does the page about using Ruken with a disability`
+- What each kind needs, how many one place may send, the emails to the writer and the Owner, and when a message is deleted: `tests/features/letters/`
+
 ## The computer app (slice 12b)
 
 ruken.io in a window of its own, for Linux, Mac and Windows: `apps/desktop`, whose README says how it's built and tested. Nothing on ruken.io offers it yet.

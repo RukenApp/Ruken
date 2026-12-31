@@ -46,6 +46,7 @@ export { textCountryOpenThenForget } from "./opening-text.ts";
 export { fitText, messagesIn } from "./text-words.ts";
 export { saidReason } from "./standing.ts";
 export { tellLetIn } from "./let-in.ts";
+export { tellOwner } from "./tell-owner.ts";
 export {
   emptyEditions,
   forgetOldSignInTries,

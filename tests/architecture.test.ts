@@ -64,6 +64,7 @@ const LAYERS = [
   "src/features/notices",
   "src/features/studio",
   "src/features/looks",
+  "src/features/letters",
   "src/features/staff",
   "src/features/pages",
   "src/routes",
@@ -100,6 +101,7 @@ const BARRELS = [
   "notices",
   "studio",
   "looks",
+  "letters",
   "staff",
 ];
 
@@ -1265,6 +1267,7 @@ it("classifies every repository and tracks adoption of the people rule", () => {
     kit: "A person's own reports; makers' totals",
     helpchat: "A person's own chat; staff by power",
     languages: "A game's own words in other languages, the same for everybody; drafts for its maker and staff",
+    letters: "Messages to Ruken from anyone; staff by power",
     looks: "What the AI reads of a post, whoever limited whom",
     membership: "Own membership",
     money: "Own money by who shares it; staff by power; the split page has shares and no amounts",
