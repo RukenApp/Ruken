@@ -5,6 +5,7 @@
   import Icon from "./Icon.svelte";
   import type { IconName } from "./icons.ts";
   import { getWords } from "./words.ts";
+  import { hides } from "./hides.ts";
 
   const words = getWords();
 
@@ -27,13 +28,16 @@
     onaction?: (action: Action) => void;
   } = $props();
 
-  const items: { action: Action; icon: IconName }[] = [
+  /** More only reports a game while nothing in it changes the feed, so it is one button of its own. */
+  const tunes = $derived(!!sound && !hides("taste"));
+  const all: { action: Action; icon: IconName }[] = [
     { action: "like", icon: "heart" },
     { action: "save", icon: "save" },
     { action: "repost", icon: "repost" },
     { action: "share", icon: "share" },
     { action: "more", icon: "more" },
   ];
+  const items = $derived(all.filter(({ action }) => action !== "repost" || !hides("reposts")));
 </script>
 
 <div class="rail over-clip" data-state={failed ? `failed-${failed}` : "rest"}>
@@ -53,10 +57,11 @@
   {#each items as item (item.action)}
     {@const label = words.rail[item.action]}
     {@const count = counts[item.action]}
+    {@const named = !!sound && !tunes && item.action === "more"}
     <button
       type="button"
       class="item"
-      class:more={!!sound && item.action === "more"}
+      class:more={tunes && item.action === "more"}
       class:on={on[item.action]}
       data-action={item.action}
       data-state={pending[item.action] ?? (on[item.action] ? "on" : "off")}
@@ -67,10 +72,10 @@
       onclick={() => onaction?.(item.action)}
     >
       <span class="round rk-glass"><Icon name={item.icon} filled={on[item.action] ?? false} /></span>
-      {#if count}<span class="count">{count}</span>{/if}
+      {#if count || named}<span class="count" class:named>{count ?? label}</span>{/if}
     </button>
   {/each}
-  {#if sound}
+  {#if tunes}
     <button
       class="item extra"
       type="button"
@@ -79,6 +84,8 @@
     >
       <span class="round rk-glass"><Icon name="taste" /></span><span class="count">{words.feed.settings}</span>
     </button>
+  {/if}
+  {#if sound}
     <span class="item extra">{@render sound()}<span class="count">{words.feed.sound}</span></span>
   {/if}
 </div>
@@ -160,7 +167,8 @@
     .more {
       display: flex;
     }
-    .extra {
+    .extra,
+    .named {
       display: none;
     }
   }

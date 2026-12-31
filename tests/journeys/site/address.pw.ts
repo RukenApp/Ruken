@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { KINDS } from "../../../src/features/letters/letters.browser.ts";
 import { newestFirst } from "../../../src/features/pages/company/posts.ts";
-import { articles, topics } from "../../../src/features/pages/help/articles.ts";
+import { articlesOf, topics } from "../../../src/features/pages/help/articles.ts";
 import { openApp } from "../../support/phone.ts";
 import { waitForState } from "../../support/wait.ts";
 
@@ -63,7 +63,7 @@ test("robots and the sitemap answer, and a preview is kept out of search", async
     "/cookies",
     "/help",
     ...topics.map(t => "/help/topic/" + t),
-    ...articles.map(a => "/help/" + a),
+    ...articlesOf().map(a => "/help/" + a),
     "/legal/maker-agreement",
   ];
   expect(Array.from((await sitemap.text()).matchAll(/<loc>([^<]+)<\/loc>/g), match => match[1])).toEqual(

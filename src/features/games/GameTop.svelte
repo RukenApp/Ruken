@@ -37,6 +37,7 @@
   import FollowButton from "../../lib/ui/FollowButton.svelte";
   import IconButton from "../../lib/ui/IconButton.svelte";
   import { getWords } from "../../lib/ui/words.ts";
+  import { hides } from "../../lib/ui/hides.ts";
   import { makeFormat } from "../../lib/words/format.ts";
   import ClipLine from "../../lib/ui/ClipLine.svelte";
   import ClipPlayer from "../../lib/ui/ClipPlayer.svelte";
@@ -156,6 +157,7 @@
     );
     await animation.finished;
   }
+  const wishes = !hides("early");
   const showPlay = $derived(!picked && (!soon || own || staff));
   // Keep the server address through hydration. Choose once for each player.
   function itemsFor(short: number) {
@@ -259,12 +261,12 @@
     {/if}
   </div>
   <div class="numbers">
-    <div>
-      {w.reviews}<strong>{score?.mean == null ? reviews.fresh : tenths(score.mean, words.locale)}</strong>
-      <small>
-        {score?.mean && score.mean >= 4.5 ? reviews.loved : score?.count ? reviews.count(score.count) : reviews.none}
-      </small>
-    </div>
+    {#if !hides("reviews")}<div>
+        {w.reviews}<strong>{score?.mean == null ? reviews.fresh : tenths(score.mean, words.locale)}</strong>
+        <small>
+          {score?.mean && score.mean >= 4.5 ? reviews.loved : score?.count ? reviews.count(score.count) : reviews.none}
+        </small>
+      </div>{/if}
     {#if game.week !== null}<div>
         {w.week}<strong>{typeof game.week === "number" ? format.number(game.week) : game.week}</strong>
         <small>{copy.played}</small>
@@ -283,7 +285,7 @@
   {#if release}<strong class="release" class:out={!soon}>{release}</strong>{/if}
   <div class="actions">
     {#if showPlay}<PlayButton onclick={onplay} />{/if}
-    {#if soon && (showPlay || picked)}
+    {#if soon && wishes && (showPlay || picked)}
       <IconButton
         icon={wishlisted ? "check" : "heart"}
         label={wishlisted ? words.play.wishlisted : words.play.wishlist}
@@ -293,7 +295,7 @@
         data-state={wishlistState === "saving" ? "busy" : wishlisted ? "wishlisted" : "wishlist"}
         onclick={wishlistState === "saving" ? undefined : onwishlist}
       />
-    {:else if soon}
+    {:else if soon && wishes}
       <div class="wishlist" class:wished={wishlisted} {@attach wishlistPressed}>
         <PlayButton
           kind={wishlisted ? "wishlisted" : "wishlist"}
@@ -302,16 +304,16 @@
         />
       </div>
     {/if}
-    <Button
-      variant="plain"
-      aria-label={words.rail.repost}
-      aria-pressed={reposted}
-      data-state={repostState === "rest" ? (reposted ? "on" : "off") : repostState}
-      aria-busy={repostState === "saving"}
-      onclick={onrepost}
-    >
-      <Icon name="repost" /><span class="word">{words.rail.repost}</span>
-    </Button>
+    {#if !hides("reposts")}<Button
+        variant="plain"
+        aria-label={words.rail.repost}
+        aria-pressed={reposted}
+        data-state={repostState === "rest" ? (reposted ? "on" : "off") : repostState}
+        aria-busy={repostState === "saving"}
+        onclick={onrepost}
+      >
+        <Icon name="repost" /><span class="word">{words.rail.repost}</span>
+      </Button>{/if}
     <Button variant="plain" aria-label={words.common.share} data-share onclick={onshare}>
       <Icon name="share" /><span class="word">{words.common.share}</span>
     </Button>

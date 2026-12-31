@@ -99,5 +99,5 @@ export const POST: RequestHandler = fromHere(async ({ locals, request, cookies, 
   const result = await accounts.signIn(number, password, address, step === "newpw" ? code : undefined);
   if (typeof result === "string") return reply(result);
   copyAuthCookies(cookies, result);
-  return reply("signed-in", { waits: await accounts.waits(number) });
+  return reply("signed-in", { waits: await accounts.waits(number), addsEmail: await accounts.needsEmail(number) });
 });

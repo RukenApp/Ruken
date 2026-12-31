@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, expect, it } from "bun:test";
 import { seed } from "../../../scripts/seed-preview.ts";
+import type { Hidden } from "../../../src/lib/hidden.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import { GET } from "../../../src/routes/api/pages/[handle]/items/+server.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
@@ -23,17 +24,19 @@ async function read(
     origin,
     userId,
     address = "192.0.2.1",
+    hides,
   }: {
     handle?: string;
     query?: string;
     origin?: string;
     userId?: string;
     address?: string;
+    hides?: ReadonlySet<Hidden>;
   } = {},
 ) {
   const url = new URL("/api/pages/" + handle + "/items?" + query, site);
   const request = new Request(url, { headers: origin === undefined ? {} : { origin } });
-  const locals = { viewer: userId ? { userId, ageBand: "adult" } : null, root: { auth: { secret: "test" } } };
+  const locals = { viewer: userId ? { userId, ageBand: "adult" } : null, root: { auth: { secret: "test" }, hides } };
   const event = { params: { handle }, request, url, locals, getClientAddress: () => address } as never;
   const run = databasePerRequest(
     () => database.prisma,
@@ -53,6 +56,12 @@ it("checks Origin before handle and accepts same-origin reads with or without th
   await read(200, { query: "tab=reposts&offset=2000" });
   await read(403, { origin: "https://elsewhere.test", handle: "!" });
   await read(403, { origin: "" });
+});
+
+it("answers no list of a feature that is off", async () => {
+  const hides: ReadonlySet<Hidden> = new Set(["reviews"]);
+  await read(404, { query: "tab=reviews", hides });
+  await read(200, { query: "tab=reposts", hides });
 });
 
 it("rejects malformed tabs and offsets before reading a list", async () => {

@@ -12,6 +12,10 @@ declare global {
       message: string;
       gone?: { state: "gone"; name: string; maker: string; removed: boolean };
     }
+    interface PageData {
+      /** What the tab says, on a page that has no head of its own. */
+      tabName?: string;
+    }
     interface PageState {
       account?: boolean;
       fromClip?: boolean;
@@ -41,6 +45,8 @@ declare global {
       waiting: Viewer | null;
       /** Someone under 18, or whose age isn't known, while Ruken is 18+. `viewer` is null, so every read and press takes them for a stranger. */
       young: { userId: string; sessionId: string } | null;
+      /** Signed in with a phone number alone, while none gets a code. */
+      needsEmail: boolean;
       consent: Consent;
       /** Whose cookie choice this is: anyone signed in, also while held or leaving. It lets them do nothing but choose. */
       choiceOf: string | null;

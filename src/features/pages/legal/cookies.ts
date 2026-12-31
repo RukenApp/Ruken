@@ -12,5 +12,6 @@ export function cookieList({ storage }: LegalWordsShape) {
     { name: "rk_signup_browser", ...storage.signup },
     { name: "rk_staff", ...storage.staff },
     { name: "rk_welcome_back", ...storage.welcome },
+    { name: "ph_…_posthog", ...storage.posthog },
   ];
 }

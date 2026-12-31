@@ -9,6 +9,9 @@ export const words = {
   emailOnly: "Email only",
   texts: "Texts often don't arrive in China.",
   useEmail: "Use email",
+  byPhone: "I joined with a phone number",
+  phoneWrong:
+    "That password doesn't match. Try again. Forgot it? We can't text codes for now, so use the email you added.",
   /** The getting-in cards for someone who picked Email. What isn't here reads the same. */
   gettingIn: {
     title: { code: "Type the code we emailed you", parentsent: "We emailed your parent" },
@@ -37,8 +40,9 @@ export const words = {
   },
   settings: {
     why: "So nobody else can add an email.",
+    whyNow: "Ruken signs you in with your email from now on. Type your password, then add your email.",
     whyChange: "So nobody else can change your email.",
-    none: "Add your email, then sign in with your phone or your email.",
+    none: "Add your email, then sign in with it.",
     now: (email: string) => `Your email is ${email} right now. Type the new one.`,
     field: "Your email",
     check: "We email a code to check it's yours.",
@@ -53,7 +57,7 @@ export const words = {
     whyNoPhone: "So nobody else can add a phone number.",
     addedPhone: "Phone number added",
     addedLine: {
-      phone: (email: string) => `You can now sign in with your phone number or ${email}.`,
+      phone: (email: string) => `You can now sign in with ${email}.`,
       email: (phone: string) => `You can now sign in with your email or ${phone}.`,
     },
   },

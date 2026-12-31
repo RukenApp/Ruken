@@ -6,6 +6,7 @@
   import { waitOrLeave } from "../../lib/machines/budget.ts";
   import { pickActionWords } from "../../lib/words/actions/index.ts";
   import { getWords } from "../../lib/ui/words.ts";
+  import { hides } from "../../lib/ui/hides.ts";
   import Card from "../../lib/ui/Card.svelte";
   import Button from "../../lib/ui/Button.svelte";
   import Icon from "../../lib/ui/Icon.svelte";
@@ -31,13 +32,15 @@
   const words = getWords(),
     w = pickActionWords(words.locale).taste;
   const reasons = Object.entries(words.moderation.reasons);
-  const initial = untrack(() => preview);
+  /** With More and Less off, all that is left is to report the game. */
+  const only = hides("taste");
+  const initial = untrack(() => preview ?? (only ? "report" : undefined));
   let rows = $state<Row[]>(Array.isArray(initial) ? initial : []);
   let phase = $state<"loading" | "ready" | "saving" | "failed" | "not-learning">(initial ? "ready" : "loading");
   let report = $state<"rest" | "sending" | "failed" | "thanks" | undefined>(
     initial === "report" ? "rest" : initial === "thanks" ? "thanks" : undefined,
   );
-  let hidden = $state(true),
+  let hidden = $state(!only),
     open = $state(true);
   let pending: ReturnType<typeof startCommand> | undefined;
   const controller = new AbortController();
@@ -117,7 +120,7 @@
       now={report}
       bind:hidden
       reasons={reasons.filter(([code]) => code !== "other").map(([, label]) => label)}
-      hide={{ title: w.stop, line: w.stopLine }}
+      hide={only ? undefined : { title: w.stop, line: w.stopLine }}
       gone={w.gone}
       onsend={submit}
       onclose={() => (report === "thanks" && hidden ? onhide(game.slug) : onclose())}

@@ -15,7 +15,7 @@ const months = Object.fromEntries(
 
 export const fine: Fine = {
   ...months,
-  ":join.quarterly": { "number English doesn't, 3": "A plan for a quarter is sold as 3개월 (3 months) in Korean" },
+  "joining:quarterly": { "number English doesn't, 3": "A plan for a quarter is sold as 3개월 (3 months) in Korean" },
   ":cardForm.applePay": brand,
   ":cardForm.googlePay": brand,
   ":song.from": brand,

@@ -4,6 +4,7 @@
   import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
   import { startCommand } from "../../lib/machines/command.ts";
   import ShareCard from "../../lib/ui/ShareCard.svelte";
+  import { hides } from "../../lib/ui/hides.ts";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickSendWords } from "../../lib/words/sends/index.ts";
   import { send, undo } from "../actions/actions.browser.ts";
@@ -37,9 +38,11 @@
 
   const words = pickSendWords(getWords().locale);
   const start = untrack(() => initial);
+  /** With friends off, a link is all there is to share. */
+  const alone = hides("friends");
   let friends = $state<Friend[]>(start?.friends ?? []);
   let picked = $state(start?.picked ?? []);
-  let now = $state<Phase>(start?.now ?? (untrack(() => signedIn) && !start ? "loading" : "rest"));
+  let now = $state<Phase>(start?.now ?? (untrack(() => signedIn) && !start && !alone ? "loading" : "rest"));
   let loadFailed = $state(false);
   let undoFailed = $state(false);
   let queued = $state(false);
@@ -68,7 +71,7 @@
   }
 
   onMount(() => {
-    if (signedIn && !start) void load();
+    if (signedIn && !start && !alone) void load();
     return () => {
       controller?.abort();
       command?.leave();
@@ -121,7 +124,8 @@
   bind:open
   {name}
   {link}
-  {signedIn}
+  signedIn={signedIn || alone}
+  linkAlone={alone}
   {onway}
   {onsignin}
   {onclose}

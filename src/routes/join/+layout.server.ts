@@ -11,7 +11,7 @@ export const load: LayoutServerLoad = async ({ url, route, locals, setHeaders })
   const { viewer, root } = locals;
   // Said before the feed is read for a page that isn't there.
   if (route.id?.startsWith("/join/[") && !fansOpen(root)) error(404);
-  setHeaders({ "cache-control": "private, no-store" });
+  setHeaders({ "cache-control": "private, no-store", "x-robots-tag": "noindex" });
   const next = safeNext(url.searchParams.get("next"));
   const member = !!viewer?.isMember;
   if ((url.pathname === "/join/done" && !member) || route.id === "/join/pay")

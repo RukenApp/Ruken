@@ -209,7 +209,7 @@ test("six numbers open the Desk", async ({ page }, info) => {
     await openApp(page, "/staff");
     await expect(page).toHaveURL(door);
     await at("code");
-    await expect(page.getByText("Dana · signed in with your phone and password")).toBeVisible();
+    await expect(page.getByText("Dana · signed in with your password")).toBeVisible();
     await expect(page.getByText("New phone or computer?")).toHaveCount(0);
     await checkPage(page);
     // Keys alone: Tab reaches the boxes, and Enter signs in.

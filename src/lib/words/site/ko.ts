@@ -132,6 +132,6 @@ export const words = {
     privacy: "개인정보",
     cookies: "쿠키",
     contact: "문의하기",
-    closing: "Ruken, 2026. Ruken 문자는 Ruken만 보내요. 인증번호를 절대 물어보지 않아요.",
+    closing: "Ruken, 2026. 인증번호를 절대 물어보지 않아요.",
   },
 } satisfies SiteWordsShape;

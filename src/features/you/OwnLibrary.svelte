@@ -6,6 +6,7 @@
   import Row from "../../lib/ui/Row.svelte";
   import Skeleton from "../../lib/ui/Skeleton.svelte";
   import { getWords } from "../../lib/ui/words.ts";
+  import { hides } from "../../lib/ui/hides.ts";
   import { pickStoreWords } from "../../lib/words/store/index.ts";
   import PrivateLine from "./PrivateLine.svelte";
   import { visit as navigate, words, type Home } from "./controls.svelte.ts";
@@ -46,15 +47,15 @@
     {/if}
     <div class="rows">
       <Row title={w.library} value={w.games(count)} onclick={() => visit("/me/games")} />
-      {#if owned}
+      {#if owned && !hides("store")}
         <Row
           title={w.owned}
           value={owned.count === null ? undefined : owned.count ? own.count(owned.count) : own.none}
           onclick={() => visit("/me/owned")}
         />
       {/if}
-      <Row title={settings.settings.feed} onclick={() => visit("/me/feed")} />
-      <Row title={w.lists.sent} onclick={() => visit("/me/sent")} />
+      {#if !hides("taste")}<Row title={settings.settings.feed} onclick={() => visit("/me/feed")} />{/if}
+      {#if !hides("friends")}<Row title={w.lists.sent} onclick={() => visit("/me/sent")} />{/if}
       {#if maker}<Row title={w.mine} onclick={() => visit("/make")} />{/if}
     </div>
   {/if}

@@ -4,5 +4,5 @@ import type { PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async event => ({
   menu: false,
-  choices: await noticesOf(told(event).userId, { sells: sells(event.locals) }),
+  choices: await noticesOf(told(event).userId, { sells: sells(event.locals), hides: event.locals.root.hides }),
 });

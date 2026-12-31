@@ -42,7 +42,11 @@ interface InGame extends Media {
 }
 /** An extra, an achievement or a version that waits. `pictures` has each picture of the extra once, though a change can keep the one it has. */
 export type Listing = ListingToCheck &
-  Omit<InGame, "clips"> & { own: Own; /** What a machine found in the files of a version. */ findings?: string[] };
+  Omit<InGame, "clips"> & {
+    own: Own;
+    /** Whether this person played it since it was sent, which a yes needs. Nobody plays a language. */ played: boolean;
+    /** What a machine found in the files of a version. */ findings?: string[];
+  };
 /** One clip or picture that somebody is about to lock, for the card that asks. `go` locks it, and `back` is the card closed. */
 export interface LockAsk {
   about: string;
@@ -59,6 +63,8 @@ export interface Review extends InGame {
   own: Own;
   rest: Rest;
   canPlay: boolean;
+  /** Whether this person played it since it was sent in or last changed, which a yes needs. */
+  played: boolean;
   waiting: boolean;
   canRemove: boolean;
   parts: Part[];

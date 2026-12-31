@@ -8,6 +8,7 @@
   const { Story } = defineMeta({ title: "Profiles/PageEditor" });
   const profile: EditorPage = {
     maker: true,
+    makes: true,
     sections: ["links", "activity", "reposts", "reviews", "games"],
     checks: { photo: null, banner: null },
     hid: { name: null, line: null },
