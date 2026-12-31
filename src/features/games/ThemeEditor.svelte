@@ -472,9 +472,12 @@
     .preview :global(.hero) {
       display: flex;
       flex-direction: column;
+      align-items: stretch;
+      gap: var(--space-3);
     }
-    .preview :global(.gallery) {
+    .preview :global(.hero > section) {
       align-self: stretch;
+      margin-bottom: 0;
     }
     .preview :global(.heading) {
       order: -1;
