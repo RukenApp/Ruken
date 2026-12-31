@@ -20,7 +20,8 @@
     onpick,
     onsearch,
   }: {
-    current?: Place;
+    /** Search is lit here too, but has a press of its own. */
+    current?: Place | "search";
     inboxNew?: number;
     overClip?: boolean;
     onpick?: (place: Place, button: HTMLButtonElement) => void;
@@ -49,7 +50,14 @@
   <a class="mark" href="/?home"><Wordmark short {overClip} /></a>
   {#each places as { place, icon }, at (place)}
     {#if at === 1}
-      <button class="item search" type="button" aria-label={words.common.search} onclick={onsearch}>
+      <button
+        class="item search"
+        class:on={current === "search"}
+        type="button"
+        aria-label={words.common.search}
+        aria-current={current === "search" ? "page" : undefined}
+        onclick={onsearch}
+      >
         <Icon name="search" />
       </button>
     {/if}

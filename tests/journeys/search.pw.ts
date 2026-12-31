@@ -14,6 +14,10 @@ test("search finds games and listed makers, asks before following and clears", a
   await waitForState(screen, "blank");
   await expect(field).toBeFocused();
   await expect(field).toHaveAttribute("maxlength", "80");
+  // One ring round the field, not a line and a glow beside it.
+  const box = page.locator(".rk-field", { has: field });
+  await expect(box).toHaveCSS("outline-style", "solid");
+  await expect(box).toHaveCSS("box-shadow", "none");
   expect(await layoutProblems(page)).toEqual([]);
   const history = await page.evaluate(() => window.history.length);
   await page.keyboard.type("órbit");

@@ -103,6 +103,14 @@ test("the menu keeps its shape and place between the feed and the other pages", 
       await openApp(page, path);
       expect(await places(), path).toEqual(onFeed);
     }
+    // Search keeps the whole screen on a phone or tablet. On a computer it keeps the menu, with itself lit.
+    await openApp(page, "/search");
+    if (info.project.name.endsWith("computer")) {
+      expect(await places()).toEqual(onFeed);
+      const lit = page.locator("nav.menu [aria-current]");
+      await expect(lit).toHaveCount(1);
+      await expect(lit).toHaveAccessibleName(words.common.search);
+    } else await expect(page.locator("nav.menu")).toBeHidden();
   } finally {
     await account.finish();
   }
