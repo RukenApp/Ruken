@@ -14,6 +14,7 @@ import {
   notForGood,
   roleOf,
   saidReason,
+  stopUsing,
   unsign,
   RESERVED_HANDLES,
   validHandle,
@@ -167,6 +168,38 @@ export function workIn(userId: string, studioId: string | null, clock: Clock = s
     if (studioId) await tx.studioMember.updateMany({ where: { userId, studioId }, data: { working: true } });
     return done;
   });
+}
+
+/**
+ * Uses Ruken as this studio from now on, on the phone or computer that is signed in with this session. Null is as themselves. Nobody else's
+ * session, and none of their other ones, changes.
+ */
+export function useAs(
+  { userId, sessionId }: { userId: string; sessionId: string },
+  studioId: string | null,
+  clock: Clock = systemClock,
+): Promise<Outcome> {
+  return prisma().$transaction(async tx => {
+    // Every change to a team holds the studio's account first, so someone who is being let go can't get in behind it.
+    if (studioId) {
+      await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${studioId} FOR NO KEY UPDATE`;
+      const member = await tx.studioMember.findFirst({
+        where: { userId, studioId, studio: up(at(clock)) },
+        select: { role: true, edits: true },
+      });
+      if (!member || roleOf(member) === "numbers") return gone;
+    }
+    const { count } = await tx.session.updateMany({ where: { id: sessionId, userId }, data: { usingId: studioId } });
+    return count ? done : gone;
+  });
+}
+
+/** Forgets what was done as a studio more than this many days ago. */
+export async function sweepActs(now: Date, days: number) {
+  const { count } = await prisma().studioAct.deleteMany({
+    where: { at: { lt: new Date(now.getTime() - days * 86_400_000) } },
+  });
+  return count;
 }
 
 /**
@@ -351,6 +384,7 @@ export const setRole = (byId: string, studioId: string, handle: string, role: Te
       data: { ...keptRole(role), handedAt: role === "owner" ? now : null },
     });
     if (role !== "owner") await tx.studioInvite.deleteMany({ where: { studioId, byId: member.userId } });
+    if (role === "numbers") await stopUsing(tx, studioId, member.userId);
     return done;
   });
 
@@ -546,7 +580,12 @@ export async function peopleOn(studioHandle: string, viewerId: string | null, cl
 }
 
 /** Every studio someone can work in: their own, then those they are on the team of. One that Ruken paused is there too, and can't be worked in. */
-export async function studiosOf(userId: string, clock: Clock = systemClock): Promise<StudioRow[]> {
+export async function studiosOf(
+  userId: string,
+  clock: Clock = systemClock,
+  /** The one they use on this phone or computer, which comes before the one they work in everywhere. */ usingId:
+    string | null = null,
+): Promise<StudioRow[]> {
   const now = at(clock);
   const [me, teams] = await Promise.all([
     prisma().user.findUniqueOrThrow({ where: { id: userId }, select: face }),
@@ -578,7 +617,7 @@ export async function studiosOf(userId: string, clock: Clock = systemClock): Pro
       photo: photoOf(me, now),
       role: null,
       games: games(userId),
-      now: !teams.some(team => team.working && !team.studio.user.holds.length),
+      now: !usingId && !teams.some(team => team.working && !team.studio.user.holds.length),
       paused: false,
     },
     ...teams.map(({ studioId: id, role, edits, working, studio: { user } }) => ({
@@ -588,7 +627,7 @@ export async function studiosOf(userId: string, clock: Clock = systemClock): Pro
       photo: photoOf(user, now),
       role: roleOf({ role, edits }),
       games: games(id),
-      now: working && !user.holds.length,
+      now: usingId ? id === usingId : working && !user.holds.length,
       paused: !!user.holds.length,
     })),
   ];

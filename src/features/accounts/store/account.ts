@@ -145,6 +145,7 @@ export function repository(db: AccountDatabase, clock: Clock) {
       const row = await db.session.findFirst({
         where: { id: sessionId, userId, expiresAt: { gt: now } },
         select: {
+          usingId: true,
           user: {
             select: {
               status: true,
@@ -198,6 +199,7 @@ export function repository(db: AccountDatabase, clock: Clock) {
         membership: user.premiumMembership,
         isStaff: user.staffAssignments.length > 0,
         teams: await named(db, user.studios),
+        usingId: row.usingId,
       } as const;
     },
 

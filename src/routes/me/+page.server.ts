@@ -1,6 +1,7 @@
 import type { PageServerLoad } from "./$types";
 import { readScreen, viewerOf } from "./private.server.ts";
-import { ownHome, ownLists } from "../own-page.server.ts";
+import { keepOwn, ownHome, ownLists } from "../own-page.server.ts";
+import { pageAs } from "../../features/studios/studios.ts";
 import { fileReader } from "../feed/viewer.server.ts";
 import { gate } from "../../features/creators/creators.ts";
 import { reportsOpen } from "../../features/kit/kit.ts";
@@ -22,15 +23,16 @@ export const load: PageServerLoad = async event => {
   const viewer = viewerOf(event),
     { handle } = viewer;
   const profile = handle ? await readScreen(ownPage(event, viewer, handle)) : null;
-  if (!profile) return { screen: await ownHome(event, viewer) };
+  const as = pageAs(event.locals);
+  if (!profile) return { ...as, screen: await ownHome(event, viewer) };
   return {
+    ...as,
     profile,
     own: await ownLists(event, viewer),
     following: false,
     initialList: null,
     viewerHandle: handle,
     fullBleed: true,
-    // Whichever studio they work in, this page is about themselves.
-    keep: viewer.teams?.length ? "?as=me" : "",
+    keep: keepOwn(event.locals),
   };
 };

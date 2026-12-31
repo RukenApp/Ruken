@@ -6,7 +6,7 @@ import type { OwnState, Place } from "../creators/creators.browser.ts";
 import type { LinkInput } from "./links.ts";
 import type { SocialSite } from "./social.ts";
 
-export type Visitor = Pick<Viewer, "userId" | "ageBand"> | null;
+export type Visitor = (Pick<Viewer, "userId" | "ageBand"> & Partial<Pick<Viewer, "personId" | "personRole">>) | null;
 
 export type PersonTab = "reposts" | "reviews";
 export type PersonItem = {
@@ -66,6 +66,8 @@ export interface MakerPage {
   name: string;
   handle: string;
   own: boolean;
+  /** Your own page, and you may change it: a studio's is its Owners' to change. */
+  edits: boolean;
   signedIn: boolean;
   look: PageLook | null;
   games: { slug: string; name: string; poster: string | null }[];

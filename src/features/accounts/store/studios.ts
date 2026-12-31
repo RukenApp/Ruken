@@ -13,6 +13,7 @@ import { type AccountTx, heldAt } from "./rows.ts";
 export async function closeStudio(tx: AccountTx, studioId: string, now: Date) {
   await tx.studioInvite.deleteMany({ where: { studioId } });
   await tx.studioMember.deleteMany({ where: { studioId } });
+  await stopUsing(tx, studioId);
   // After its team, so nobody who is still changing a game leaves their name in it.
   await unsignAll(tx, studioId);
   if (
@@ -33,12 +34,16 @@ export async function unsignAll(tx: AccountTx, studioId: string) {
 }
 /** Its history, the keys for it and its sends from GitHub go with a maker: nobody is left to read or use them. */
 async function dropHistory(tx: AccountTx, makerId: string) {
+  await tx.studioAct.deleteMany({ where: { studioId: makerId } });
   await tx.gameChange.deleteMany({ where: { game: { makerUserId: makerId } } });
   await tx.helperKey.deleteMany({ where: { makerId } });
   await tx.computerSignIn.deleteMany({ where: { makerId } });
   await stopSends(tx, { OR: [{ makerId }, { byId: makerId }] });
 }
-/** Takes someone's name off what they changed in a studio's games, as they leave its team. What they changed, and asked an Owner about, stays. */
+/** Everyone, or one person, is themselves again wherever they used Ruken as this studio. */
+export const stopUsing = (tx: AccountTx, studioId: string, userId?: string) =>
+  tx.session.updateMany({ where: { usingId: studioId, userId }, data: { usingId: null } });
+/** Takes someone's name off what they changed in a studio's games and did as the studio, as they leave its team. What they changed, and asked an Owner about, stays. */
 export async function unsign(tx: AccountTx, studioId: string, userId: string) {
   const game = { makerUserId: studioId };
   // The studio stands in for them, so that someone else changed it is still known.
@@ -47,6 +52,8 @@ export async function unsign(tx: AccountTx, studioId: string, userId: string) {
   await tx.ownerAsk.updateMany({ where: { game, backBy: userId }, data: { backBy: null } });
   await tx.gameChange.updateMany({ where: { game, byId: userId }, data: { byId: null, helper: null } });
   await tx.gameChange.updateMany({ where: { game, okById: userId }, data: { okById: null } });
+  await tx.studioAct.updateMany({ where: { studioId, byId: userId }, data: { byId: null } });
+  await stopUsing(tx, studioId, userId);
   await dropHelperKeys(tx, userId, studioId);
   await stopSends(tx, { makerId: studioId, byId: userId });
 }

@@ -34,6 +34,17 @@ import type {
   Visitor,
 } from "./ports.ts";
 
+/** Whether they change their own page: themselves, or an Owner of the studio they use. */
+const mayEdit = (viewer: Visitor) => !viewer?.personId || viewer.personRole === "owner";
+
+/** Who blocked or muted whom. Someone who uses a studio brings their own: a block of either holds, and what they muted or blocked is theirs. */
+async function limitsOf(rows: Rows, viewer: Visitor, own: boolean, otherId: string) {
+  const mine = await rows.relationTo(viewer && (own ? viewer.userId : (viewer.personId ?? viewer.userId)), otherId);
+  if (own || !viewer?.personId || mine.blockedMe) return mine;
+  const { blockedMe, blocked } = await rows.relationTo(viewer.userId, otherId);
+  return { ...mine, blockedMe: blockedMe || blocked };
+}
+
 type Audience = NonNullable<Awaited<ReturnType<ReturnType<typeof profileRepository>["audience"]>>>;
 
 function access(page: Audience, viewer: Visitor, clock: Clock) {
@@ -158,9 +169,10 @@ export async function makerPage(
 ): Promise<MakerPage | null> {
   const page = await rows.page(handle, viewer);
   if (!page) return null;
-  const { blockedMe, blocked, muted, restricted } = await rows.relationTo(viewer && viewer.userId, page.userId);
-  if (blockedMe) return null;
   const { own, adult, relation: base, privacy } = access(page, viewer, clock);
+  const { blockedMe, blocked, muted, restricted } = await limitsOf(rows, viewer, own, page.userId);
+  if (blockedMe) return null;
+  const edits = own && mayEdit(viewer);
   const { followers, follows, games: live, playerReviews } = page.user._count;
   const counts = { followers, following: follows, reviews: playerReviews };
   const relation = blocked ? "blocked" : muted ? "muted" : base,
@@ -168,6 +180,7 @@ export async function makerPage(
   const top: MakerPage = {
     state: "ready",
     own,
+    edits,
     relation,
     privacy,
     counts,
@@ -183,7 +196,7 @@ export async function makerPage(
     games: [],
   };
   if (blocked) return top;
-  const takenDown = own && !page.listed ? await rows.takenDown(page.userId) : null;
+  const takenDown = edits && !page.listed ? await rows.takenDown(page.userId) : null;
   const extra = await rows.extras(page.id);
   const order = sectionOrder(extra.sections, !!live, hides);
   const activity = await activityOf(rows, page.userId, viewer && (own || friend) ? viewer : null, order, earns);
@@ -191,7 +204,7 @@ export async function makerPage(
   const games = sections.includes("games") ? await rows.tiles(page.userId, viewer) : [];
   if (!own && privacy === "open" && !(await rows.visit(page.id))) return null;
   const details =
-    own || adult ? await detailsOf(page, own, extra.bannerKey, sections.includes("links"), rows, languages) : null;
+    own || adult ? await detailsOf(page, edits, extra.bannerKey, sections.includes("links"), rows, languages) : null;
   const result = {
     ...top,
     sections,

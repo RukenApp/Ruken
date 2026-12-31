@@ -74,13 +74,16 @@ export function keyMay(
 }
 
 /** The person as that studio: what they open and change there is its own, as if it had signed in. Staff and team rights stay with the person. */
-export const asStudio = (viewer: Viewer, { id, name, handle }: Team): Viewer => ({
+export const asStudio = (viewer: Viewer, { id, name, handle, role }: Team): Viewer => ({
   ...viewer,
   userId: id,
   name,
   handle,
   isStaff: false,
   teams: [],
+  usingId: null,
+  personId: viewer.userId,
+  personRole: role,
 });
 
 /**

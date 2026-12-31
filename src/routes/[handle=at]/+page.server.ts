@@ -4,8 +4,8 @@ import { reportsOpen } from "../../features/kit/kit.ts";
 import { gate } from "../../features/creators/creators.ts";
 import { fileReader } from "../feed/viewer.server.ts";
 import { makerPage, type FollowTab } from "../../features/profiles/profiles.ts";
-import { peopleOn } from "../../features/studios/studios.ts";
-import { ownLists } from "../own-page.server.ts";
+import { pageAs, peopleOn } from "../../features/studios/studios.ts";
+import { keepOwn, ownLists } from "../own-page.server.ts";
 import type { PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async event => {
@@ -33,7 +33,7 @@ export const load: PageServerLoad = async event => {
   );
   const team =
     profile.privacy !== "friends" && profile.relation !== "blocked"
-      ? await peopleOn(profile.handle, locals.viewer?.userId ?? null)
+      ? await peopleOn(profile.handle, locals.person?.userId ?? null)
       : [];
   const list = url.searchParams.get("list");
   const initialList =
@@ -42,6 +42,7 @@ export const load: PageServerLoad = async event => {
       : null;
   const own = profile.own && locals.viewer ? await ownLists(event, locals.viewer) : undefined;
   return {
+    ...pageAs(locals),
     profile,
     own,
     team,
@@ -49,7 +50,6 @@ export const load: PageServerLoad = async event => {
     initialList: initialList as FollowTab | null,
     viewerHandle: locals.viewer?.handle ?? null,
     fullBleed: true,
-    // Their own page is about themselves, whichever studio they work in.
-    keep: locals.viewer?.teams?.length ? "?as=me" : "",
+    keep: keepOwn(locals),
   };
 };

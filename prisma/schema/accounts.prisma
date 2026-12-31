@@ -100,6 +100,8 @@ model User {
   gameEdits     GameEdit[]     @relation("GameEditBy")
   ownerAsks     OwnerAsk[]     @relation("OwnerAskBy")
   ownerAnswers  OwnerAsk[]     @relation("OwnerAskBack")
+  studioActs    StudioAct[]    @relation("StudioActBy")
+  studioActsOn  StudioAct[]    @relation("StudioActMaker")
 
   // What they changed in games, and the keys that act for them; declared in history.prisma.
   gameChanges    GameChange[]     @relation("GameChangeBy")
@@ -257,10 +259,14 @@ model Session {
   userId    String
   createdAt DateTime @default(now()) @db.Timestamptz
   updatedAt DateTime @updatedAt @db.Timestamptz
+  /// The studio this phone or computer uses Ruken as, until they switch back or sign out. Null is the person themselves.
+  usingId   String?
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user  User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  using Studio? @relation(fields: [usingId], references: [userId], onDelete: SetNull)
 
   @@index([userId])
+  @@index([usingId])
 }
 
 model Account {

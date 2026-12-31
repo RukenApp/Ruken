@@ -1,4 +1,5 @@
 import { SEARCH_LONGEST, searchFeed } from "../../features/feed/feed.ts";
+import { pageAs } from "../../features/studios/studios.ts";
 import type { PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async ({ url, locals, setHeaders }) => {
@@ -7,6 +8,7 @@ export const load: PageServerLoad = async ({ url, locals, setHeaders }) => {
   const longest = SEARCH_LONGEST;
   try {
     return {
+      ...pageAs(locals),
       query,
       longest,
       found: query
@@ -15,6 +17,6 @@ export const load: PageServerLoad = async ({ url, locals, setHeaders }) => {
     };
   } catch {
     // A nonempty query with no answer is retryable. Never serialize database errors.
-    return { query, longest, found: null };
+    return { ...pageAs(locals), query, longest, found: null };
   }
 };

@@ -1,4 +1,15 @@
-export { EDITORS_SINCE, editorsOpen, HISTORY_SINCE, historyOpen, STUDIOS_SINCE, studiosOpen } from "./gate.ts";
+export {
+  EDITORS_SINCE,
+  editorsOpen,
+  HISTORY_SINCE,
+  historyOpen,
+  STUDIOS_SINCE,
+  studiosOpen,
+  USING_SINCE,
+  usingOpen,
+} from "./gate.ts";
+export { AS_HEADER, actsAsUsed, mayUse, NOT_AS_STUDIO, pageAs, shownAs, usingOf, wrongAccount } from "./using.ts";
+export type { Using } from "./using.ts";
 export { actingAt, asStudio, handOf, keyMay } from "./acting.ts";
 export {
   handleFrom,
@@ -30,7 +41,9 @@ export {
   showMember,
   startStudio,
   studiosOf,
+  sweepActs,
   takeInviteBack,
   teamView,
+  useAs,
   workIn,
 } from "./repository.ts";

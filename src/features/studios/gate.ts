@@ -35,3 +35,15 @@ export const historyOpen = (
   since: string | null = HISTORY_SINCE,
   clock = systemClock,
 ) => studiosOpen(root, since, clock);
+
+/**
+ * The UTC day the live Privacy page first said that Ruken keeps which studio someone uses, and what they do as it, with the owner's yes to
+ * those lines. While it is null nobody in production can use Ruken as a studio. A test holds it to `PRIVACY_CHANGED`.
+ */
+export const USING_SINCE: string | null = "2026-12-31";
+/** Whether someone can use Ruken as a studio they are on the team of. A preview is always open. */
+export const usingOpen = (
+  root: { auth: { production: boolean } },
+  since: string | null = USING_SINCE,
+  clock = systemClock,
+) => studiosOpen(root, since, clock);

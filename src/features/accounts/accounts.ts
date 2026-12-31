@@ -59,6 +59,7 @@ export {
   closable,
   closeForGood,
   closeStudio,
+  stopUsing,
   heldAt,
   lockComputers,
   mayOwn,

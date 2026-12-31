@@ -20,12 +20,20 @@ export async function ownHome({ locals: { root } }: Pick<RequestEvent, "locals">
   return { ...(screen ?? { load: "failed" as const, recent: [], count: 0, maker: false }), owned };
 }
 
-/** Everything only this person sees on their page: the Library, Saved and Liked tabs. */
+/** How the rooms of your own page are asked for: as the studio in use, or as yourself whichever studio you work in. */
+export const keepOwn = ({ person, using }: Pick<App.Locals, "person" | "using">) =>
+  using ? "?as=" + using.id : person?.teams?.length ? "?as=me" : "";
+
+/** Everything only this person sees on their page: the Library, Saved and Liked tabs. A studio has no Library: nobody plays as one. */
 export async function ownLists(event: Pick<RequestEvent, "locals" | "cookies">, viewer: Viewer) {
   const marked = async (tab: "saved" | "liked") => {
     const games = await readScreen(list(viewer, tab, fileReader(event.locals, event.cookies)));
     return games ? { games } : { games: [], load: "failed" as const };
   };
-  const [home, saved, liked] = await Promise.all([ownHome(event, viewer), marked("saved"), marked("liked")]);
+  const [home, saved, liked] = await Promise.all([
+    event.locals.using ? null : ownHome(event, viewer),
+    marked("saved"),
+    marked("liked"),
+  ]);
   return { home, saved, liked };
 }

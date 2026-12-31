@@ -84,6 +84,10 @@ export async function detailsOf(db: AccountDatabase, id: string) {
       membershipCharges: { select: { cents: true, paidAt: true } },
       games: { select: { name: true, slug: true, oneLine: true, about: true, state: true, createdAt: true } },
       gameChanges: { select: { what: true, subject: true, at: true, game } },
+      studioActs: {
+        select: { what: true, on: true, at: true, game, maker: person, studio: { select: { user: person } } },
+        orderBy: { id: "asc" },
+      },
       makerAgreements: { select: { version: true, acceptedAt: true } },
       githubInstallations: { select: { accountLogin: true, createdAt: true } },
     },
