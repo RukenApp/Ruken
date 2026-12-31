@@ -132,20 +132,20 @@ it("allows only this account's PR apps to frame the preview, even with a valid p
 
 it("uses the app preview's credential gate and requires an explicit production route", () => {
   type Step = { name?: string; if?: string; run?: string; env?: Record<string, string> };
-  function deployStep(workflow: string) {
+  function deployStep(workflow: string, job: string) {
     const doc = Bun.YAML.parse(read(`.github/workflows/${workflow}.yml`)) as {
       jobs: Record<string, { steps: Step[] }>;
     };
-    const steps = doc.jobs[workflow]!.steps;
+    const steps = doc.jobs[job]!.steps;
     const games = steps.filter(step => step.run?.includes("cloudflare/games/"));
     expect(games).toHaveLength(1);
     return { games: games[0]!, steps };
   }
-  const { games: preview } = deployStep("preview");
-  expect(preview.if).toBe("steps.ready.outputs.make == 'true' && steps.build.outputs.app == 'true'");
+  const { games: preview } = deployStep("preview-publish", "publish");
+  expect(preview.if).toBe("steps.ready.outputs.make == 'true'");
   expect(preview.env?.CLOUDFLARE_API_TOKEN).toBe("${{ secrets.CLOUDFLARE_PREVIEW_TOKEN }}");
   expect(preview.run).toContain("deploy --config cloudflare/games/preview.wrangler.jsonc");
-  const { games: production, steps } = deployStep("deploy");
+  const { games: production, steps } = deployStep("deploy", "deploy");
   expect(production.if).toBeUndefined();
   expect(production.env?.GAMES_ROUTE).toBe("${{ secrets.GAMES_ROUTE }}");
   const names = steps.map(step => step.name);
