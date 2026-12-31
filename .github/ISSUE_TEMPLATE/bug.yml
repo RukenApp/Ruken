@@ -1,0 +1,25 @@
+name: Something is broken
+description: A bug in Ruken's code, its apps or the command line tool
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Issues are public. Leave out names, emails and anything else about a real person.
+  - type: textarea
+    id: did
+    attributes:
+      label: What did you do?
+      description: Step by step, so we can do the same.
+    validations:
+      required: true
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: input
+    id: where
+    attributes:
+      label: Where?
+      description: Your device and browser.

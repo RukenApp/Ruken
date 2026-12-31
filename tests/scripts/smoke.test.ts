@@ -153,7 +153,7 @@ test("rejects indexing on previews and noindex on the public Home", async () => 
 
 test("runbooks keep credentials, account and zone IDs and personal contacts out", () => {
   for (const name of ["cutover", "rollback"]) {
-    const doc = readFileSync("docs/superpowers/" + name + ".md", "utf8");
+    const doc = readFileSync("docs/" + name + ".md", "utf8");
     const withoutEvidenceIds = doc
       .replaceAll(/https:\/\/github\.com\/RukenApp\/Ruken\/actions\/runs\/\d+/g, "")
       .replaceAll(/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi, "");

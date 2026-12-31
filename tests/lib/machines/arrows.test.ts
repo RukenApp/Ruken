@@ -1,4 +1,4 @@
-// Every shared machine against its drawing (spec criterion 7; docs/superpowers/map/components.md section 9 and the
+// Every shared machine against its drawing (spec criterion 7; docs/map/components.md section 9 and the
 // Card rules in section 3): every arrow listed here is allowed, and nothing else is. The lists are written from the
 // map, not read from the code, so a machine that grows or loses an arrow fails here until the map says so.
 import { describe, expect, it } from "bun:test";

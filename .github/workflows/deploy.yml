@@ -15,7 +15,7 @@
 # Rolling back is by hand and never automatic (a migration may already have run):
 #   gh workflow run deploy.yml -f rollback=<version id>
 # runs `wrangler rollback` to that version and calls /health. The data rollback is Neon's point-in-time restore
-# (docs/superpowers/rollback.md).
+# (docs/rollback.md).
 #
 # Secrets (repository or `production` environment): CLOUDFLARE_API_TOKEN, DIRECT_DATABASE_URL; variable:
 # CLOUDFLARE_ACCOUNT_ID.
@@ -367,6 +367,6 @@ jobs:
             for failure in "${failures[@]}"; do
               echo "::error::Version $VERSION failed health checks within ${WAIT_SECONDS}s. $failure."
             done
-            echo "If the database changed since that version, Neon's point-in-time restore is the data rollback (docs/superpowers/rollback.md)."
+            echo "If the database changed since that version, Neon's point-in-time restore is the data rollback (docs/rollback.md)."
           fi
           exit 1

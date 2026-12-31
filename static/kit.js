@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT. Copyright (c) 2026 Ruken. https://github.com/RukenApp/Ruken/blob/main/packages/ruken/LICENSE
 // The Ruken kit. Its script line goes before the game's own script, and every call is written
 // `window.ruken?.earn("coin-keeper")`, so a game still runs when this file can't load.
 // It talks only to the page that holds the game. Opened outside Ruken, every call does nothing.

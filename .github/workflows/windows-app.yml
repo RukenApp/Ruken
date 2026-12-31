@@ -1,6 +1,6 @@
 # The computer app (apps/desktop) for Windows: built, installed and driven on the live site, on GitHub's own Windows computer. It runs only by hand
 # (the owner's word, 2026-12-29), because a Windows app can't be built anywhere else we have. It's unsigned, holds no secrets and publishes
-# nothing: the installer is kept for a week, and is given out by hand (docs/superpowers/app-downloads.md).
+# nothing: the installer is kept for a week, and is given out by hand (docs/app-downloads.md).
 name: Windows app
 
 on:

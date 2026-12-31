@@ -1,5 +1,5 @@
 /**
- * The time of the owner's latest yes. It covers the lines they were shown with it, and docs/superpowers/owner-rules.md says which those were.
+ * The time of the owner's latest yes. It covers the lines they were shown with it, and the owner's rules in the private repository say which those were.
  * The lines on how someone is paid still wait for them to read. No page on ruken.io shows those yet.
  */
 export const OWNER_READ: string | null = "2026-12-31T16:36:47Z";

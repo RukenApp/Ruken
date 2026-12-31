@@ -221,7 +221,7 @@ export function wrongIn(
   return [...found.values()];
 }
 
-/** A language's column of the word list in docs/superpowers/languages.md (its first table, the one a computer can check). */
+/** A language's column of the word list in docs/languages.md (its first table, the one a computer can check). */
 export function termsIn(doc: string, code: string): Term[] {
   const rows = doc
     .slice(doc.indexOf("| English | es |"))
