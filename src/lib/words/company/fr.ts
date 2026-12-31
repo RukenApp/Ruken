@@ -140,6 +140,11 @@ export const words = {
       text: "Ce que contient Ruken pour Windows, Mac et Linux.",
       way: "Lire la liste de l'appli pour ordinateur",
     },
+    phone: {
+      title: "Dans l'appli Android",
+      text: "Ce que contient Ruken pour les téléphones Android.",
+      way: "Lire la liste de l'appli Android",
+    },
     code: {
       title: "Le code de Ruken",
       text: "La plus grande partie est sur GitHub, et tout le monde peut la lire. La licence qui s'y trouve dit ce que tu peux en faire.",

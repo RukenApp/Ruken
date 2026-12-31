@@ -121,8 +121,9 @@ test("every way to write fits, and so does the page about using Ruken with a dis
 test("the lists of other people's code open from the Licenses page", async ({ page, request }) => {
   await openApp(page, "/licenses");
   const links = page.locator('main a[href$=".txt"]');
-  await expect(links).toHaveCount(2);
-  for (const [nth, one] of [/^Schibsted Grotesk \(font\)$/m, /^tauri \d/m].entries()) {
+  await expect(links).toHaveCount(3);
+  // The site's names what PostHog had built in, too.
+  for (const [nth, one] of [/^fflate \d/m, /^tauri \d/m, /^@capacitor\/android \d/m].entries()) {
     const answer = await request.get((await links.nth(nth).getAttribute("href"))!);
     expect(answer.status()).toBe(200);
     expect(answer.headers()["content-type"]).toContain("text/plain");

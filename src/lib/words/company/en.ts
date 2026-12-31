@@ -139,6 +139,11 @@ export const words = {
       text: "What is inside Ruken for Windows, Mac and Linux.",
       way: "Read the computer app's list",
     },
+    phone: {
+      title: "In the Android app",
+      text: "What is inside Ruken for Android phones.",
+      way: "Read the Android app's list",
+    },
     code: {
       title: "Ruken's own code",
       text: "Most of it is on GitHub for anyone to read. The license there says what you can do with it.",

@@ -1,6 +1,9 @@
 import type { Hidden } from "../../lib/hidden.ts";
 
-/** What a maker can be emailed about, in the order the page lists it (studio.html#notify). */
+/**
+ * What a maker can be emailed about, in the order the page lists it (studio.html#notify). A new kind starts on, also for someone who stopped
+ * all of these from an email: the change that adds one must leave it off for whoever has every other one off.
+ */
 export const NOTICE_KINDS = ["help", "reports", "checks", "oks", "reviews", "sales", "team", "talks"] as const;
 export type NoticeKind = (typeof NOTICE_KINDS)[number];
 

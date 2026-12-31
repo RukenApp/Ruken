@@ -134,6 +134,7 @@ export const words = {
       text: "Windows, Mac, Linux용 Ruken에 들어 있는 것들이에요.",
       way: "컴퓨터 앱 목록 읽기",
     },
+    phone: { title: "Android 앱", text: "Android 휴대폰용 Ruken에 들어 있는 것들이에요.", way: "Android 앱 목록 읽기" },
     code: {
       title: "Ruken의 코드",
       text: "대부분 GitHub에 있고 누구나 읽을 수 있어요. 무엇을 해도 되는지는 그곳의 라이선스에 나와 있어요.",

@@ -128,6 +128,7 @@ export const words = {
     intro: "Ruken 用到了许多人分享的代码、字体和图标。感谢每一位作者。这里列出它们的名称和许可证。",
     site: { title: "网站", text: "你打开 Ruken 时浏览器下载的内容。", way: "查看网站的清单" },
     computer: { title: "电脑应用", text: "Windows、Mac 和 Linux 版 Ruken 里包含的内容。", way: "查看电脑应用的清单" },
+    phone: { title: "Android 应用", text: "Android 手机版 Ruken 里包含的内容。", way: "查看 Android 应用的清单" },
     code: {
       title: "Ruken 自己的代码",
       text: "大部分都在 GitHub 上，谁都可以看。那里的许可证写明了你可以怎么使用。",

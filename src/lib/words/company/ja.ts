@@ -134,6 +134,11 @@ export const words = {
       text: "Windows、Mac、Linux用のRukenに入っているものです。",
       way: "パソコン用アプリの一覧を読む",
     },
+    phone: {
+      title: "Androidアプリ",
+      text: "Androidスマホ用のRukenに入っているものです。",
+      way: "Androidアプリの一覧を読む",
+    },
     code: {
       title: "Rukenのコード",
       text: "ほとんどはGitHubにあり、だれでも読めます。何をしてよいかは、そこにあるライセンスに書いてあります。",

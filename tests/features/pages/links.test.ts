@@ -54,7 +54,7 @@ test("every public page link has a destination, including Help's matched routes"
       expect(existsSync("src/routes/(public)/apps/get/[file]/+server.ts")).toBe(true);
       continue;
     }
-    if (/^\/licenses-(?:site|computer)\.txt$/.test(path)) {
+    if (/^\/licenses-(?:site|computer|phone)\.txt$/.test(path)) {
       // scripts/licenses.ts writes the first at each build, and the second into the repository.
       expect(path === "/licenses-site.txt" || existsSync("static" + path), path).toBe(true);
       continue;
