@@ -87,7 +87,7 @@ export const words = {
     settings: "設定",
     sound: "サウンド",
     message: (name: string) => `Rukenで「${name}」を遊ぼう`,
-    ask: "Rukenは選んだ内容を保存します。いいねや保存をしたゲームと、フォロー中の制作者が対象です。",
+    ask: "Rukenは選んだ内容を保存します。いいねや保存をしたゲーム、ほしいものリストに入れたゲームと、フォロー中の制作者が対象です。",
     back: "フィードに戻る",
     playing: (people: string) => `${people}人がプレイ中`,
     playingNow: (people: string) => `現在、約${people}人がプレイ中`,
@@ -478,7 +478,7 @@ export const words = {
   progress: { label: "進み具合" },
   signInAsk: {
     title: "先にログインしてください",
-    line: "Rukenは選んだ内容を保存します。いいねや保存をしたゲームと、フォロー中の制作者が対象です。",
+    line: "Rukenは選んだ内容を保存します。いいねや保存をしたゲーム、ほしいものリストに入れたゲームと、フォロー中の制作者が対象です。",
     make: "アカウントを作る",
   },
   share: {

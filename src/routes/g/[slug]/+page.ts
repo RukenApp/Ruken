@@ -5,7 +5,7 @@ import type { PageLoad } from "./$types";
 export const load: PageLoad = async ({ data, parent }) => {
   const { hides } = await parent();
   const [notes, store, reviews, talks] = await Promise.all([
-    data.look ? loadPlaytestNotes() : null,
+    data.tried || (data.look && data.look.action !== "none") ? loadPlaytestNotes() : null,
     data.storeTile ? import("./StoreSlot.svelte").then(part => part.default) : null,
     hides.includes("reviews") ? null : import("./ReviewsSlot.svelte").then(part => part.default),
     hides.includes("talks") ? null : import("./TalksSlot.svelte").then(part => part.default),

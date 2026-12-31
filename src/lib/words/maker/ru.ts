@@ -1,4 +1,4 @@
-import { countsIn } from "../counts.ts";
+import { countsIn, type Counted } from "../counts.ts";
 import { agoIn } from "../relative-time.ts";
 import type { MakerWordsShape } from "./shape.ts";
 
@@ -268,6 +268,12 @@ export const words = {
     look: "Ваши цвета, шрифт и баннер",
     numbers: "Цифры",
     testers: "Тестировщики",
+    askers: ((shown, n) =>
+      counts(n, {
+        one: `${shown} игрок просится на тест`,
+        few: `${shown} игрока просятся на тест`,
+        other: `${shown} игроков просятся на тест`,
+      })) as Counted,
     visits: "Смотрите, кто возвращается",
     played: (people, n) => `На этой неделе ${counts(n, { one: "играл", other: "играли" })} ${people}`,
     playedFew: "На этой неделе играло меньше 10",
@@ -544,10 +550,11 @@ export const words = {
     made: "Новая ссылка готова. Старая больше не работает.",
     empty: "Пока никто не тестирует",
     hint: "Пригласите друга или разрешите игрокам проситься.",
+    hintLink: "Отправьте ссылку или разрешите игрокам проситься.",
     asking: "Просятся",
     wants: name => `${name} хочет на тест`,
     yes: name => `Пустить: ${name}`,
-    noHint: "Отказ действует сразу. Мы об этом не сообщим.",
+    noHint: "Если вы откажете, мы ничего не пришлём, но на странице игры будет сказано, что вы выбрали других.",
     no: "Нет",
     playing: "Играют",
     since: day => `С ${day}`,
@@ -556,7 +563,7 @@ export const words = {
     keep: name => `Оставить: ${name}`,
     explain: name => `${name} снова увидит игру такой же, как все. Мы не сообщим об этом.`,
     let: name => `${name} уже может играть. Мы сообщили об этом.`,
-    declined: name => `${name}: просьба удалена. Мы об этом не сообщим.`,
+    declined: name => `Вы отказали: ${name}.`,
     stopped: name => `${name} больше не тестирует. Мы об этом не сообщим.`,
   },
   questions: {

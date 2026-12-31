@@ -311,6 +311,11 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 
 - Ask to playtest, the maker's yes, and playing free: `tests/journeys/playtest.pw.ts` › `a player asks to playtest, the maker lets them play, and they play free as a playtester`
 - The invite link, a new link, No, Stop, and Leave: `tests/journeys/playtest.pw.ts` › `the invite link makes a playtester, a new link ends the old one, and No, Stop, and Leave each show the right page`
+- Undo after No and after Stop, and how many ask on the game's Playtesters tile: the first two of these. Who may be put back: `tests/features/playtest/playtest.pg.ts`.
+- Fifty at a time, More, and answering someone from further down: `tests/journeys/playtest.pw.ts` › `a maker sees fifty who ask at a time, and answers one from further down`
+- Someone the maker blocked isn't on the list and the invite link does nothing for them, and only adults' photos show: `tests/features/playtest/playtest.pg.ts`.
+- A maker is emailed when people ask to playtest, once a day at most, until they turn it off: `tests/features/notices/notices.pg.ts`. Its migration and rollback: `tests/scripts/playtester-emails.pg.ts`.
+- All of it as ruken.io shows it, while other things are hidden: `tests/journeys/as-live.pw.ts` › `on ruken.io a player wishlists a game that isn't out, playtests it, and plays it the moment it comes out`
 - A playtest is over the moment its game comes out: nobody can ask, be let in or be invited, the invite link and the maker's old room lead to the game, and who took part is kept (slice 11c). A game with no day of its own comes out when Ruken opens: `tests/features/playtest/playtest.pg.ts`.
 - On that same moment the game is in its wishlisters' inbox, and in a text to those who asked: `tests/features/texts/texts.pg.ts`.
 - A game that comes off Ruken before it is out: `tests/journeys/studio/playtest-off.pw.ts` › `a playtest stops while its game is off Ruken, and goes on when the game is back`
@@ -449,6 +454,8 @@ The [CLI and MCP tests](../tests/api/v1-cli.pg.ts) cover the same submission and
 - Wishlist in place of Play on the feed: `tests/journeys/feed-wishlist.pw.ts` › `a game not out yet shows Wishlist on its clip with no day and cannot be played`
 - Release-day layout on the game page: `tests/journeys/game-actions.pw.ts` › `the release-day countdown keeps the actions at their first-paint position`
 - Wishlist, the day, and coming out on the game page: `tests/journeys/game-actions.pw.ts` › `a game page shows Comes out with Wishlist, takes it off with Undo, and offers Play when the day arrives`
+- The day is counted by the server's clock, and a page with no connection waits for it: `tests/features/games/until-out.test.ts`
+- Wishlist pressed after the game came out turns into Play: on a clip, `a game not out yet shows Wishlist on its clip with no day and cannot be played`, and on the game page, the ruken.io journey under Playtests.
 - Follow, the bell, and Repost on the game page: `tests/journeys/game-actions.pw.ts` › `a player follows the maker, turns the game's updates on and off, and reposts from the game page`
 - Follow on a maker's page: `tests/journeys/game-actions.pw.ts` › `a player follows a maker from the maker's page and the two become friends when followed back`
 - Signed out on the game page: `tests/journeys/game-page-edges.pw.ts` › `signed out, each button on the game page asks first, and the one pressed is kept after signing in`

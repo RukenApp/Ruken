@@ -5,7 +5,7 @@
   import { match, resolve } from "$app/paths";
   import { page } from "$app/state";
   import { FeedScreen, shareVia } from "../../../features/feed/feed.browser.ts";
-  import { GamePageScreen, loadThemeEditor } from "../../../features/games/games.browser.ts";
+  import { GamePageScreen, loadThemeEditor, loadUntilOut } from "../../../features/games/games.browser.ts";
   import { followGame, followMaker, mark, wishlist } from "../../../features/actions/actions.browser.ts";
   import SignInAskCard from "../../../lib/ui/SignInAskCard.svelte";
   import Card from "../../../lib/ui/Card.svelte";
@@ -69,7 +69,12 @@
     const wish = commands.toggle(
       "wishlist",
       actions.wishlisted,
-      (id, on) => wishlist(slug, id, on),
+      async (id, on) => {
+        const response = await wishlist(slug, id, on);
+        // It came out since this page was read, so there is nothing to wait for: the page shows Play instead.
+        if (response.status === 409) await invalidateAll();
+        return response;
+      },
       copy.removed,
       copy.wishlist(name),
     );
@@ -118,16 +123,24 @@
     if (game.state !== "ready" || !game.released) return;
     const deadline = game.released.getTime() + (soon ? 0 : 7 * 86400000);
     if (deadline <= start.getTime() || (!soon && !data.actions?.wishlisted)) return;
-    let timer: ReturnType<typeof setTimeout>;
-    function update() {
-      const current = new Date(Date.now());
-      now = current;
-      const left = deadline - current.getTime();
-      if (left > 0) timer = setTimeout(update, left % 60000 || 60000);
-      else if (soon) void invalidateAll();
-    }
-    update();
-    return () => clearTimeout(timer);
+    let stop: (() => void) | undefined,
+      left = false;
+    void loadUntilOut().then(
+      untilOut => {
+        if (left) return;
+        stop = untilOut({
+          deadline: new Date(deadline),
+          server: start,
+          tell: current => (now = current),
+          out: soon ? () => void invalidateAll() : undefined,
+        });
+      },
+      () => {}, // The day still shows. It only isn't counted.
+    );
+    return () => {
+      left = true;
+      stop?.();
+    };
   });
   let editor = $state<{ confirmLeave(): boolean }>();
   let preparing = $state<Promise<boolean>>();

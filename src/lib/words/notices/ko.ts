@@ -22,6 +22,7 @@ export const words = {
     reports: "신고 처리 결과",
     checks: "Ruken의 검토 결과",
     oks: "내 승인이 필요한 변경",
+    playtesters: "플레이테스트 신청",
     reviews: "새 리뷰",
     sales: "판매",
     team: "새 팀원 합류",
@@ -35,6 +36,8 @@ export const words = {
       reports: (n: number) => count(n, { other: "신고에 대한 Ruken의 답변이 #개 있어요." }),
       checks: (_n: number, name: string) => `${name}에 관한 Ruken의 소식이 있어요.`,
       oks: (_n: number, game: string) => `누군가 ${game} 게임을 수정했어요. 내 승인이 필요해요.`,
+      playtesters: (n: number, game: string) =>
+        count(n, { other: `플레이어 #명이 ${game} 게임의 플레이테스트를 신청했어요.` }),
       reviews: (n: number, game: string) => count(n, { other: `${game}에 새 리뷰가 #개 있어요.` }),
       sales: (n: number, game: string) => count(n, { other: `${game}에서 추가 콘텐츠가 #개 팔렸어요.` }),
       team: (n: number, studio: string) => count(n, { other: `#명이 ${studio} 팀에 들어왔어요.` }),

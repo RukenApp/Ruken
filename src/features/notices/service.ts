@@ -177,13 +177,17 @@ export const stopOf = (root: Pick<AppRoot, "auth">, token: string) =>
   openStopToken(token, stopEmailsKey(root.auth.secret));
 
 /** Emails makers what happened to their games since they were last told. The hourly job calls it. */
-export async function sendNews(root: Root, clock: Clock = systemClock, since = NOTICES_SINCE): Promise<number> {
+export async function sendNews(
+  root: Root & Partial<Pick<AppRoot, "opensAt">>,
+  clock: Clock = systemClock,
+  since = NOTICES_SINCE,
+): Promise<number> {
   if (!noticesOpen(root, since, clock)) return 0;
   const tokenOf = tokens(root);
   return tell(
     "maker",
     root.mailer,
-    await dueNews(from(root, since), clock, root.hides),
+    await dueNews(from(root, since), clock, root.hides, root.opensAt),
     { claim: claimNews, unclaim: unclaimNews, mail: due => newsMail(root.play.siteOrigin, due, tokenOf(due, "maker")) },
     clock,
   );

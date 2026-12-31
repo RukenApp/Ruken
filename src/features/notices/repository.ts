@@ -116,6 +116,7 @@ export async function dueNews(
   since: Date | null,
   clock: Clock = systemClock,
   hides?: ReadonlySet<Hidden>,
+  opensAt: Date | null = null,
 ): Promise<Due[]> {
   const now = clock.epochMs(),
     day = dailyFrom(clock),
@@ -158,6 +159,10 @@ export async function dueNews(
       UNION ALL
       SELECT 'oks', g."makerUserId", g.id, a."byId", a.at FROM "OwnerAsk" a JOIN "Game" g ON g.id = a."gameId" WHERE a.words IS NULL AND ${within(sql`a.at`)}
       UNION ALL
+      -- Only while they still wait for an answer, and their game isn't out yet.
+      SELECT 'playtesters', g."makerUserId", g.id, t."userId", t."askedAt" FROM "Playtester" t JOIN "Game" g ON g.id = t."gameId"
+      WHERE t.state = 'asked' AND g.state = 'live' AND ${untilSql(new Date(now), opensAt)} AND ${within(sql`t."askedAt"`)}
+      UNION ALL
       SELECT 'reviews', g."makerUserId", g.id, r."userId", r."madeAt" FROM "PlayerReview" r JOIN "Game" g ON g.id = r."gameId" WHERE r."hiddenAt" IS NULL AND ${within(sql`r."madeAt"`)}
       UNION ALL
       SELECT 'sales', b."makerUserId", b."gameId", NULL, b."boughtAt" FROM "ExtraPurchase" b WHERE ${within(sql`b."boughtAt"`)}
@@ -175,7 +180,9 @@ export async function dueNews(
     LEFT JOIN "Game" g ON g.id = h.game LEFT JOIN "User" w ON w.id = h.writer
     WHERE g.state IS DISTINCT FROM 'thrown_away' AND h.kind <> ALL(${quietKinds(hides)}::text[]) AND h.at > coalesce(CASE WHEN ${soon} THEN p."soonAt" ELSE p."dailyAt" END, 'epoch')
       AND (${soon} OR ${day}::timestamptz IS NOT NULL AND (p."dailyAt" IS NULL OR p."dailyAt" < ${day}::timestamptz))
-      AND (h.writer IS NULL OR w.status = 'active' AND w.id <> p.id AND ${apartSql(sql`p.id`, sql`w.id`)})
+      AND (h.writer IS NULL OR w.status = 'active' AND w.id <> p.id AND ${apartSql(sql`p.id`, sql`w.id`)}
+        -- A player can block a studio as well as the people in it.
+        AND ${apartSql(sql`h.maker`, sql`w.id`)})
     GROUP BY p.id, p.email, p.language, p."soonAt", p."dailyAt", p."changedAt", h.kind, s.studio, h.maker, page.name, made.name, h.game, g.name, g.slug
     ORDER BY min(min(h.at)) OVER (PARTITION BY p.id), p.id, array_position(${[...NOTICE_KINDS]}::text[], h.kind), name, g.slug`);
   const people = new Map<string, Due>();

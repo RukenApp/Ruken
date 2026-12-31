@@ -78,7 +78,7 @@ export const words = {
     settings: "设置",
     sound: "声音",
     message: (name: string) => `在Ruken上玩《${name}》`,
-    ask: "Ruken会保存你的选择：你点赞和收藏的游戏，以及你关注的制作者。",
+    ask: "Ruken会保存你的选择：你点赞、收藏和加入愿望单的游戏，以及你关注的制作者。",
     back: "回到推荐",
     playing: (people => `${people}人在玩`) as Counted,
     playingNow: (people => `现在约有${people}人在玩`) as Counted,
@@ -459,7 +459,7 @@ export const words = {
   progress: { label: "进度" },
   signInAsk: {
     title: "请先登录",
-    line: "Ruken会保存你的选择：你点赞和收藏的游戏，以及你关注的制作者。",
+    line: "Ruken会保存你的选择：你点赞、收藏和加入愿望单的游戏，以及你关注的制作者。",
     make: "注册账号",
   },
   share: {

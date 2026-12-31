@@ -19,6 +19,7 @@ export const words = {
     reports: "What we decided about reports",
     checks: "Ruken checked something of yours",
     oks: "A change needs your yes",
+    playtesters: "Someone asked to playtest",
     reviews: "New reviews",
     sales: "Sales",
     team: "Someone joined your team",
@@ -34,6 +35,8 @@ export const words = {
         n === 1 ? "There's an answer from Ruken about a report." : `There are ${n} answers from Ruken about reports.`,
       checks: (_n: number, name: string) => `There's news from Ruken about ${name}.`,
       oks: (_n: number, game: string) => `Someone changed ${game}, and it needs your yes.`,
+      playtesters: (n: number, game: string) =>
+        n === 1 ? `A player asked to playtest ${game}.` : `${n} players asked to playtest ${game}.`,
       reviews: (n: number, game: string) => `${game} has ${many(n, "new review", "new reviews")}.`,
       sales: (n: number, game: string) => `You sold ${many(n, "extra", "extras")} in ${game}.`,
       team: (n: number, studio: string) => `${many(n, "person", "people")} joined ${studio}.`,

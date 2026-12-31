@@ -10,6 +10,7 @@
     reports: true,
     checks: true,
     oks: true,
+    playtesters: true,
     reviews: true,
     sales: true,
     team: true,
@@ -17,10 +18,10 @@
   };
   const all: NoticeChoices = {
     on,
-    offered: ["help", "reports", "checks", "oks", "reviews", "sales", "team", "talks"],
+    offered: ["help", "reports", "checks", "oks", "playtesters", "reviews", "sales", "team", "talks"],
     email: "mi•••@example.com",
   };
-  const alone: NoticeChoices = { ...all, offered: ["help", "reports", "checks", "reviews", "talks"] };
+  const alone: NoticeChoices = { ...all, offered: ["help", "reports", "checks", "playtesters", "reviews", "talks"] };
 </script>
 
 <Story asChild name="What we tell you about"><NoticesPage {...page} choices={all} /></Story>

@@ -293,7 +293,7 @@ it("keeps the pictures of a page Ruken took down from everyone but its owner and
   const faces = async () =>
     inside(async () => [
       (await feedRepository(clock).makersOf([owner])).get(owner)?.photoKey,
-      (await playtestRepository().people("tested")).playing.map(({ photo }) => photo),
+      (await playtestRepository().people("tested", [], 50)).playing.map(({ photo }) => photo),
     ]);
   try {
     await db.game.create({

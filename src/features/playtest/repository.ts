@@ -2,11 +2,13 @@ import { systemClock } from "../../lib/clock.ts";
 import { prisma } from "../../lib/server/db.ts";
 import { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
+import { isAdultOn } from "../accounts/accounts.ts";
 import { actionLimit, fingerprint, receipted } from "../actions/actions.ts";
+import { notApart } from "../people/people.ts";
 import { friendOf } from "../sends/sends.ts";
 import { eligible } from "./eligible.ts";
 import { visibleAges } from "../games/games.ts";
-import type { PlaytestStore, TryStore } from "./ports.ts";
+import type { Person, PlaytestStore, TryStore } from "./ports.ts";
 
 const fields = {
   id: true,
@@ -59,6 +61,27 @@ export async function inviteFriend(
     },
     clock,
   );
+}
+
+const personFields = {
+  id: true,
+  state: true,
+  askedAt: true,
+  decidedAt: true,
+  user: {
+    select: { adultOn: true, makerPage: { select: { name: true, handle: true, listed: true, photoKey: true } } },
+  },
+} as const;
+
+function personOf(row: Prisma.PlaytesterGetPayload<{ select: typeof personFields }>, handles: boolean): Person {
+  const { makerPage: page, adultOn } = row.user;
+  return {
+    id: row.id,
+    ...(handles && { handle: page?.handle ?? null }),
+    name: page?.name ?? null,
+    photo: page?.listed && page.photoKey && isAdultOn(adultOn, systemClock) ? "/media/" + page.photoKey : null,
+    at: (row.state === "asked" ? row.askedAt! : row.decidedAt!).toISOString(),
+  };
 }
 
 export function playtestRepository(withHandles = false): PlaytestStore {
@@ -125,35 +148,62 @@ export function playtestRepository(withHandles = false): PlaytestStore {
           });
       }
     },
-    async people(gameId, handles = withHandles) {
-      const rows = await db.playtester.findMany({
-        where: { gameId, state: { in: ["asked", "in"] } },
-        orderBy: [{ askedAt: "desc" }, { id: "desc" }],
-        select: {
-          id: true,
-          state: true,
-          askedAt: true,
-          decidedAt: true,
-          user: { select: { makerPage: { select: { name: true, handle: handles, listed: true, photoKey: true } } } },
-        },
-      });
-      function people(state: "asked" | "in") {
-        return rows
-          .filter(row => row.state === state)
-          .map(row => {
-            const page = row.user.makerPage;
-            return {
-              id: row.id,
-              ...(handles && { handle: page?.handle ?? null }),
-              name: page?.name ?? null,
-              photo: page?.listed && page.photoKey ? "/media/" + page.photoKey : null,
-              at: (state === "asked" ? row.askedAt! : row.decidedAt!).toISOString(),
-            };
+    async people(gameId, by, show, handles = withHandles) {
+      const [waiting, playing] = await Promise.all(
+        (["asked", "in"] as const).map(async state => {
+          const rows = await db.playtester.findMany({
+            // An ask from someone who is apart from the maker isn't shown, and nothing tells either of them.
+            where: { gameId, state, ...(state === "asked" && { AND: by.map(id => ({ user: notApart(id) })) }) },
+            orderBy: [state === "asked" ? { askedAt: "desc" } : { decidedAt: "desc" }, { id: "desc" }],
+            take: show + 1,
+            select: personFields,
           });
-      }
-      return { waiting: people("asked"), playing: people("in").sort((a, b) => b.at.localeCompare(a.at)) };
+          return { people: rows.slice(0, show).map(row => personOf(row, handles)), more: rows.length > show };
+        }),
+      );
+      return {
+        waiting: waiting!.people,
+        playing: playing!.people,
+        more: { waiting: waiting!.more, playing: playing!.more },
+      };
+    },
+    async playingOf(gameId, handles) {
+      const rows = await db.makerPage.findMany({
+        where: { handle: { in: handles }, user: { playtests: { some: { gameId, state: "in" } } } },
+        select: { handle: true },
+      });
+      return new Set(rows.map(row => row.handle!));
+    },
+    waiting: (gameId, by) =>
+      db.playtester.count({ where: { gameId, state: "asked", AND: by.map(id => ({ user: notApart(id) })) } }),
+    async idOf(gameId, handle, state, by) {
+      const row = await db.playtester.findFirst({
+        where: {
+          gameId,
+          state,
+          user: { makerPage: { handle } },
+          ...(state === "asked" && { AND: by.map(id => ({ user: notApart(id) })) }),
+        },
+        select: { id: true },
+      });
+      return row?.id ?? null;
+    },
+    async apart(userId, otherId) {
+      return !(await db.user.count({ where: { id: otherId, ...notApart(userId) } }));
     },
     async decide(gameId, id, action, now) {
+      if (action === "undo") {
+        // Back to where the no or the stop found them. Someone who took back their ask since then stays as they are.
+        await db.playtester.updateMany({
+          where: { gameId, id, state: "declined", takenBackAt: null, askedAt: { not: null } },
+          data: { state: "asked", decidedAt: null },
+        });
+        await db.playtester.updateMany({
+          where: { gameId, id, state: "removed", decidedAt: { not: null } },
+          data: { state: "in", noticeGoneAt: null },
+        });
+        return;
+      }
       await db.playtester.updateMany({
         where: { gameId, id, state: action === "stop" ? "in" : "asked" },
         data:
@@ -191,7 +241,7 @@ export const readPlaytests: import("./ports.ts").ReadPlaytests = async viewer =>
     where: {
       userId: viewer.userId,
       game: { state: "live", ageRating: { in: visibleAges(viewer) } },
-      OR: [{ state: "asked" }, { state: "in", via: { in: ["invite", "link"] } }],
+      state: { in: ["asked", "in"] },
     },
     select: { state: true, game: { select: { id: true, slug: true, name: true, state: true, releasedAt: true } } },
     orderBy: [{ decidedAt: "desc" }, { askedAt: "desc" }, { id: "asc" }],

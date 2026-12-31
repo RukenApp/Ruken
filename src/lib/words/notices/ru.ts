@@ -22,6 +22,7 @@ export const words = {
     reports: "Наши решения по жалобам",
     checks: "Ruken проверил что-то ваше",
     oks: "Изменению нужно ваше согласие",
+    playtesters: "Кто-то попросился на тест",
     reviews: "Новые отзывы",
     sales: "Продажи",
     team: "Кто-то вступил в вашу команду",
@@ -35,6 +36,8 @@ export const words = {
       reports: n => `Ruken прислал ${counts(n, { one: "# ответ", few: "# ответа", other: "# ответов" })} по жалобам.`,
       checks: (_n, name) => `Есть новости от Ruken: «${name}».`,
       oks: (_n, game) => `Кто-то изменил «${game}», и нужно ваше согласие.`,
+      playtesters: (n, game) =>
+        `На тест игры «${game}» ${counts(n, { one: "просится # игрок", few: "просятся # игрока", other: "просятся # игроков" })}.`,
       reviews: (n, game) =>
         `У игры «${game}» ${counts(n, { one: "# новый отзыв", few: "# новых отзыва", other: "# новых отзывов" })}.`,
       sales: (n, game) =>

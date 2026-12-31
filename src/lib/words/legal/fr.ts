@@ -268,7 +268,7 @@ export const words = {
     },
     wish: {
       title: "Les jeux que tu veux",
-      text: "Avant l'ouverture de Ruken, tu peux ajouter des jeux à une liste. On garde ta liste.",
+      text: "Sur un jeu qui n'est pas encore sorti, tu peux appuyer sur Liste de souhaits. On garde quels jeux tu as choisis et quand, et on te prévient à leur sortie. Personne d'autre ne voit ta liste. Les auteurs voient combien de personnes ont ajouté leur jeu, jamais qui. Un jeu disparaît quand tu le retires de ta liste, et toute la liste disparaît quand tu supprimes ton compte.",
     },
     reviews: {
       title: "Avis et discussions",
@@ -279,7 +279,7 @@ export const words = {
     },
     testing: {
       title: "Tester des jeux",
-      text: "Avant l'ouverture de Ruken, tu peux demander à tester un jeu, et un auteur peut t'inviter ou t'envoyer un lien. On garde qui a demandé ou a été invité à tester quel jeu, comment (une demande, une invitation ou le lien), la réponse de l'auteur, et quand. Les liens d'invitation d'un auteur sont gardés aussi, même les anciens, pour qu'un ancien lien ouvre encore le jeu. Tout est gardé jusqu'à la suppression de ton compte, ou de celui de l'auteur.",
+      text: "Quand un jeu n'est pas encore sorti, tu peux demander à le tester, et son auteur peut t'inviter ou t'envoyer un lien. On garde le fait que tu as demandé ou rejoint le test, comment, ce que l'auteur a répondu, et quand. L'auteur voit ton nom, l'adresse de ta page, ta photo et quand tu as demandé ou rejoint. Si tu annules ta demande ou quittes le test, on l'efface. Si l'auteur a dit non ou a arrêté ton test, on le garde jusqu'à ce que tu supprimes ton compte. On garde aussi les liens d'invitation des auteurs, même les anciens, pour qu'un ancien lien ouvre encore la page du jeu.",
     },
     makers: {
       title: "Si tu fais des jeux",

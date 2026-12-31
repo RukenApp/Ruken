@@ -103,6 +103,7 @@ export const ADDRESSES: Readonly<Record<Hidden, readonly Door[]>> = {
   pictures: [],
   early: [
     ...pages(studioGame, "/make/[game]/playtesters"),
+    only("/(public)/help/[article=article]", () => "/help", "article", "not-out-yet", "try-it-early"),
     ...calls(
       "/api/games/[slug]/wishlist",
       "/api/playtest",

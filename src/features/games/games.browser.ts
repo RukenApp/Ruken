@@ -20,6 +20,8 @@ export * from "./test-play.ts";
 export * from "./agreement.ts";
 export { clipLength } from "./clip-length.ts";
 export { duration } from "./page.ts";
+/** Only a game that isn't out, or came out this week, counts. */
+export const loadUntilOut = () => import("./until-out.ts").then(module => module.untilOut);
 export type { Actor, HistoryList, HistoryRow, Joined } from "./history-rows.ts";
 export { GITHUB } from "./asked.ts";
 export type { AskedOwner, Hand, MediaToOk, OwnerAsk } from "./asked.ts";

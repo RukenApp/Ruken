@@ -275,7 +275,7 @@ export const words = {
     },
     wish: {
       title: "Games you want",
-      text: "Before Ruken opens, you can add games to a list. We keep your list.",
+      text: "On a game that isn't out yet, you can press Wishlist. We keep which games you picked and when, and we tell you when they come out. Nobody else sees your list. Makers see how many people wishlisted their game, never who. A game goes when you take it off your list, and the whole list goes when you delete your account.",
     },
     reviews: {
       title: "Reviews and talks",
@@ -286,7 +286,7 @@ export const words = {
     },
     testing: {
       title: "Playtesting",
-      text: "Before Ruken opens, you can ask to playtest a game, and a maker can invite you or send you a link. We keep who asked or was invited to playtest which game, how (an ask, an invite or the link), the maker's answer, and when. A maker's invite links are kept too, old ones included, so an old link still opens the game. All of it is kept until your account, or the maker's, is deleted.",
+      text: "When a game isn't out yet, you can ask to playtest it, and its maker can invite you or send you a link. We keep that you asked or joined, how, what the maker answered, and when. The maker sees your name, your page's address, your picture and when you asked or joined. If you stop asking or leave, we delete it. If the maker said no or ended your playtest, we keep that until you delete your account. We keep makers' invite links too, old ones included, so an old link still opens the game's page.",
     },
     makers: {
       title: "If you make games",

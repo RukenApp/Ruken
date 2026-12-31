@@ -9,4 +9,5 @@ export const playtest = {
   until: until => `It works until ${new Date(until).toLocaleDateString("en-US", { dateStyle: "long" })}.`,
   waiting: "Asking",
   playing: "Playing",
+  more: "There are more than this list can show.",
 };

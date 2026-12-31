@@ -4,7 +4,7 @@ import { createChecks } from "../../../features/checks/checks.ts";
 import { askedOf, daysOf, firstUnanswered, weekOf } from "../../../features/games/games.ts";
 import { makingAchievements, reportsOpen } from "../../../features/kit/kit.ts";
 import { languageTally, makingLanguages } from "../../../features/languages/languages.ts";
-import { eligible, tries } from "../../../features/playtest/playtest.ts";
+import { eligible, playtests, tries } from "../../../features/playtest/playtest.ts";
 import { pulseCard } from "../../../features/play/play.ts";
 import { fanSetting } from "../../../features/creators/creators.ts";
 import { makerReviewTally } from "../../../features/reviews/reviews.ts";
@@ -49,6 +49,14 @@ const shopOf = async (locals: App.Locals, game: Owned["game"], owns: boolean) =>
         reportsOpen(locals.root) ? makingAchievements(game).list().then(awardTally, failed) : undefined,
       ]);
 
+/** How many wait for an answer to playtest. */
+const askersOf = async ({ root, person }: App.Locals, id: string, makerUserId: string, testing: boolean) =>
+  !testing || isOff(root, "early")
+    ? 0
+    : playtests(root)
+        .waitingOf({ id, makerUserId }, person?.userId ?? makerUserId)
+        .catch(failed);
+
 export const load: PageServerLoad = async event => {
   const { game, games, userId } = await owned(event, event.params.game, "private, no-store");
   // They open nothing but its numbers and reviews, so an unfinished game has nothing for them yet.
@@ -61,7 +69,9 @@ export const load: PageServerLoad = async event => {
     owns = !edits,
     { root } = event.locals,
     since = daysOf("7d", null).start;
-  const [asked, [store, awards], languages, pulse, fans, versions, editions, played, reviews, talks] =
+  // Its try link, its versions and its playtesters are an Owner's, as its files are.
+  const testing = live && owns && eligible(game, new Date(systemClock.epochMs()), root.opensAt);
+  const [asked, [store, awards], languages, pulse, fans, versions, editions, played, reviews, talks, askers] =
     await Promise.all([
       askedOf(game),
       shopOf(event.locals, game, owns),
@@ -75,15 +85,15 @@ export const load: PageServerLoad = async event => {
       live ? weekOf([game.id]).then(weeks => weeks.get(game.id)?.played, left) : undefined,
       live && !isOff(root, "reviews") ? makerReviewTally(game.id, since).catch(failed) : null,
       live && !isOff(root, "talks") ? makerTalkTally(game, since).catch(failed) : null,
+      askersOf(event.locals, game.id, userId, testing),
     ]);
-  // Its try link and its versions are an Owner's, as its files are.
-  const testing = live && owns && eligible(game, new Date(systemClock.epochMs()), event.locals.root.opensAt);
   const trying = owns && tries(event.locals.root).has(game) && (!!game.pendingPullId || !live || testing);
   return {
     menu: false,
     looks: false as const,
     trying,
     testing,
+    askers,
     game: roomGame(game),
     asked,
     accepted: edits ? null : accepted,

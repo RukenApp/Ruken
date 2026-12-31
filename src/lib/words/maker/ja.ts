@@ -1,4 +1,4 @@
-import { countsIn } from "../counts.ts";
+import { countsIn, type Counted } from "../counts.ts";
 import { agoIn } from "../relative-time.ts";
 import type { MakerWordsShape } from "./shape.ts";
 
@@ -256,6 +256,7 @@ export const words = {
     look: "色、フォント、バナー",
     numbers: "データ",
     testers: "テストプレイヤー",
+    askers: (shown => `${shown}人のプレイヤーがテストプレイを希望しています`) as Counted,
     visits: "どれくらい戻ってきているかを見る",
     played: (people: string) => `今週は${people}人がプレイ`,
     playedFew: "今週のプレイは10人未満",
@@ -524,10 +525,11 @@ export const words = {
     made: "新しいリンクを作りました。前のリンクはもう使えません。",
     empty: "テストプレイ中の人はまだいません",
     hint: "フレンドを招待するか、プレイヤーからの希望を受け付けましょう。",
+    hintLink: "リンクを送るか、プレイヤーからの希望を受け付けましょう。",
     asking: "希望している人",
     wants: (name: string) => `${name}さんがテストプレイを希望しています`,
     yes: (name: string) => `${name}さんを参加させる`,
-    noHint: "断ると、すぐに反映されます。相手には知らせません。",
+    noHint: "断っても相手にお知らせは送りませんが、ゲームのページには、ほかの人が選ばれたと表示されます。",
     no: "断る",
     playing: "プレイ中",
     since: (day: string) => `${day}から`,
@@ -536,7 +538,7 @@ export const words = {
     keep: (name: string) => `${name}さんに続けてもらう`,
     explain: (name: string) => `${name}さんが遊べるのは、みんなと同じ公開版だけになります。本人には知らせません。`,
     let: (name: string) => `${name}さんが遊べるようになりました。本人にも知らせました。`,
-    declined: (name: string) => `${name}さんの希望を断りました。本人には知らせません。`,
+    declined: (name: string) => `${name}さんの希望を断りました。`,
     stopped: (name: string) => `${name}さんのテストプレイを終わりにしました。本人には知らせません。`,
   },
   questions: {

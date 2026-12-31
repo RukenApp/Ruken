@@ -152,6 +152,14 @@ export const words = {
       ],
       action: { href: "/feed", label: "Aller au fil" },
     },
+    "not-out-yet": {
+      title: "Comment jouer à un jeu qui n'est pas encore sorti ?",
+      lines: [
+        "Sa page dit quand il sort. Appuie sur « Liste de souhaits », et on te prévient à sa sortie.",
+        "Certains auteurs laissent essayer leur jeu en avance. Si tu vois « Demander à tester », appuie dessus. Si l'auteur te choisit, on te prévient et tu joues avant tout le monde.",
+        "Tout ce que tu as mis dans ta liste de souhaits ou demandé à tester est dans ta Bibliothèque de jeux, sur Toi.",
+      ],
+    },
     apad: {
       title: "Comment utiliser une manette ?",
       lines: [
@@ -210,6 +218,16 @@ export const words = {
       lines: ["Voici comment Ruken choisit les jeux que tu vois."],
     },
     "get-your-game-on-ruken": { title: "Mets ton jeu sur Ruken", lines: [first], action: studio },
+    "try-it-early": {
+      title: "Faire essayer mon jeu en avance",
+      lines: [
+        "À « Quand pourra-t-on y jouer ? », choisis « Un jour que je choisis ». On vérifie d'abord ton jeu, et il sort tout seul ce jour-là.",
+        "D'ici là, ouvre le Studio, puis ton jeu, puis Testeurs. Envoie le lien, ou laisse les joueurs demander.",
+        "Quand quelqu'un demande, réponds là. On prévient les personnes à qui tu dis oui.",
+        "Le test se termine dès que ton jeu sort.",
+      ],
+      action: studio,
+    },
     github: {
       title: "Mets ton jeu sur GitHub",
       lines: ["GitHub est un site gratuit qui garde les fichiers de ton jeu. Ruken copie ton jeu à partir de là."],
@@ -415,6 +433,7 @@ export const words = {
         "Ouvre le Studio. Donne un nom à ton studio et appuie sur « Ajouter un jeu ».",
         "Donne à ton jeu un nom et une ligne de description. Ensuite, ajoute ses fichiers. Ils sont sur ton ordinateur ? Choisis un .zip avec index.html tout en haut. Ils sont sur GitHub ? Connecte-le, choisis ton projet et dis à Ruken quelle branche et quel dossier contiennent index.html.",
         "Ajoute des clips et des images, parle de ton jeu aux joueurs et choisis son genre. Dis comment on y joue, quels sites web il utilise et ce qu'il contient. Aucun jeu ne peut avoir de pornographie, de jeux d'argent ni de pub.",
+        "Choisis quand on pourra y jouer. Pour le faire essayer en avance, ouvre Testeurs dans ton jeu et envoie le lien.",
       ],
     },
     {

@@ -91,7 +91,7 @@ export const words = {
     settings: "Réglages",
     sound: "Son",
     message: (name: string) => `Joue à ${name} sur Ruken`,
-    ask: "Ruken garde tes choix : les jeux que tu aimes et enregistres, et les auteurs que tu suis.",
+    ask: "Ruken garde tes choix : les jeux que tu aimes, que tu enregistres et que tu mets dans ta liste de souhaits, et les auteurs que tu suis.",
     back: "Retour au fil",
     playing: (people => `${people} en jeu`) as Counted,
     playingNow: ((people, n) =>
@@ -503,7 +503,7 @@ export const words = {
   progress: { label: "Avancement" },
   signInAsk: {
     title: "Connecte-toi d'abord",
-    line: "Ruken garde tes choix : les jeux que tu aimes et enregistres, et les auteurs que tu suis.",
+    line: "Ruken garde tes choix : les jeux que tu aimes, que tu enregistres et que tu mets dans ta liste de souhaits, et les auteurs que tu suis.",
     make: "Créer un compte",
   },
   share: {

@@ -98,11 +98,18 @@
   const copy = pickGamePageWords(words.locale);
   const kinds: Record<string, string> = pickKindWords(words.locale);
   const format = makeFormat({ language: words.locale, timeZone: "America/Chicago" });
-  const month = new Intl.DateTimeFormat(words.locale, { month: "short", year: "numeric", timeZone: "America/Chicago" });
   const updated = $derived(
     now && game.updates[0] ? copy.updated(copy.ago(now.getTime() - game.updates[0].date.getTime())) : undefined,
   );
   let local = $state(false);
+  // The day under it is in the player's own time, so its month is too.
+  const month = $derived(
+    new Intl.DateTimeFormat(words.locale, {
+      month: "short",
+      year: "numeric",
+      ...(!(soon && local) && { timeZone: "America/Chicago" }),
+    }),
+  );
   onMount(() => {
     local = true;
   });
@@ -337,6 +344,7 @@
   }
   .badge {
     display: inline-flex;
+    margin-inline-start: var(--space-2);
     vertical-align: middle;
     color: var(--pg-accent);
     --icon: var(--space-6);

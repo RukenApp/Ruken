@@ -268,7 +268,7 @@ export const words = {
     },
     wish: {
       title: "Jogos que você quer",
-      text: "Antes de o Ruken abrir, você pode adicionar jogos a uma lista. Guardamos sua lista.",
+      text: "Em um jogo que ainda não saiu, você pode tocar em Lista de desejos. Guardamos quais jogos você escolheu e quando, e avisamos quando eles saem. Ninguém mais vê sua lista. Os autores veem quantas pessoas adicionaram o jogo deles, nunca quem. Um jogo some quando você o tira da lista, e a lista toda some quando você exclui sua conta.",
     },
     reviews: {
       title: "Avaliações e conversas",
@@ -279,7 +279,7 @@ export const words = {
     },
     testing: {
       title: "Teste de jogos",
-      text: "Antes de o Ruken abrir, você pode pedir para testar um jogo, e um autor pode convidar você ou mandar um link. Guardamos quem pediu ou foi convidado para testar qual jogo, como (um pedido, um convite ou o link), a resposta do autor e quando. Os links de convite de um autor também são guardados, até os antigos, para que um link antigo ainda abra o jogo. Tudo é guardado até sua conta, ou a do autor, ser excluída.",
+      text: "Quando um jogo ainda não saiu, você pode pedir para testar, e o autor pode convidar você ou mandar um link. Guardamos que você pediu ou entrou, como, o que o autor respondeu e quando. O autor vê seu nome, o endereço da sua página, sua foto e quando você pediu ou entrou. Se você retirar o pedido ou sair do teste, apagamos isso. Se o autor disse não ou encerrou seu teste, guardamos isso até você excluir sua conta. Também guardamos os links de convite dos autores, até os antigos, para que um link antigo ainda abra a página do jogo.",
     },
     makers: {
       title: "Se você faz jogos",

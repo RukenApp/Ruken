@@ -88,7 +88,7 @@ export const words = {
     settings: "Settings",
     sound: "Sound",
     message: (name: string) => `Play ${name} on Ruken`,
-    ask: "Ruken keeps what you pick: the games you like and save, and the makers you follow.",
+    ask: "Ruken keeps what you pick: the games you like, save and wishlist, and the makers you follow.",
     back: "Back to the feed",
     playing: (people => `${people} playing`) as Counted,
     playingNow: (people => `About ${people} people playing now`) as Counted,
@@ -492,7 +492,7 @@ export const words = {
   progress: { label: "How far along" },
   signInAsk: {
     title: "Sign in first",
-    line: "Ruken keeps what you pick: the games you like and save, and the makers you follow.",
+    line: "Ruken keeps what you pick: the games you like, save and wishlist, and the makers you follow.",
     make: "Make an account",
   },
   share: {

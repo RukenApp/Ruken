@@ -247,7 +247,7 @@
           </div>
           <div class="column">
             <Tile title={w.facts} more={reportWords.title} onmore={() => (reporting = true)} actions={help}>
-              <GoodToKnow {game} />
+              <GoodToKnow {game} {soon} />
             </Tile>
             {#if !store}{@render talks?.()}{/if}
             {#if !hides("store")}<Tile

@@ -4,7 +4,14 @@
   import Stage from "./Stage.svelte";
   const { Story } = defineMeta({ title: "Playtests" });
   const game = { maker: "Pixel Fern", name: "Moss Runner", slug: "moss-runner", signedIn: true };
-  const empty: Room = { slug: game.slug, name: game.name, asking: false, waiting: [], playing: [] };
+  const empty: Room = {
+    slug: game.slug,
+    name: game.name,
+    asking: false,
+    waiting: [],
+    playing: [],
+    more: { waiting: false, playing: false },
+  };
   const ava = { name: "Ava", id: "a", photo: null, at: "2026-11-26T12:00Z" };
   const ready = {
     ...empty,
@@ -51,6 +58,9 @@
 </Story>
 <Story asChild name="PlaytestersRoom empty"><PlaytestersRoom initial={empty} onback={() => {}} /></Story>
 <Story asChild name="PlaytestersRoom ready"><PlaytestersRoom initial={ready} onback={() => {}} /></Story>
+<Story asChild name="PlaytestersRoom more">
+  <PlaytestersRoom initial={{ ...ready, more: { waiting: false, playing: true } }} onback={() => {}} />
+</Story>
 <Story asChild name="PlaytestersRoom invitepl">
   <PlaytestersRoom initial={ready} {friends} inviteToken={"a".repeat(22)} />
 </Story>

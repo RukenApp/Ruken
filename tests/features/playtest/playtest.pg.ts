@@ -6,7 +6,7 @@ import { gamePage, setPlaytestAsking } from "../../../src/features/games/games.t
 import { feedRepository } from "../../../src/features/feed/repository.ts";
 import { playRepository } from "../../../src/features/play/repository.ts";
 import { recordBeat, startPlay } from "../../../src/features/play/sessions.ts";
-import { inviteFriend, playtests, playtestsOf } from "../../../src/features/playtest/playtest.ts";
+import { inviteFriend, playtests, playtestsOf, showOf } from "../../../src/features/playtest/playtest.ts";
 import { load as room } from "../../../src/routes/make/[game]/playtesters/+page.server.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
@@ -354,5 +354,129 @@ it("only mutual friends can be invited and an existing pass keeps its source and
     expect(await replay.json()).toEqual({ invited: true });
     expect((await invite("unknown-player", key)).status).toBe(409);
     expect(await row()).toEqual(before);
+  });
+});
+
+it("takes back a no and a stop, but never someone who took back their ask or was let in since", async () => {
+  await request(async () => {
+    const db = database.prisma,
+      early = new Date(+now - 1000);
+    const put = async (data: object) => {
+      await db.playtester.deleteMany({ where });
+      return db.playtester.create({
+        data: { ...where, via: "ask", state: "asked", askedAt: early, ...data },
+      });
+    };
+    const press = (id: string, action: "no" | "stop" | "undo") => tests().manage(slug, maker, { id, action });
+    const asked = await put({});
+    await press(asked.id, "no");
+    expect((await db.playtester.findFirstOrThrow({ where })).state).toBe("declined");
+    await press(asked.id, "undo");
+    expect(await db.playtester.findFirstOrThrow({ where })).toEqual(asked);
+
+    const playing = await put({ state: "in", decidedAt: early, noticeAt: early });
+    await press(playing.id, "stop");
+    expect((await db.playtester.findFirstOrThrow({ where })).state).toBe("removed");
+    await press(playing.id, "undo");
+    expect(await db.playtester.findFirstOrThrow({ where })).toEqual(playing);
+
+    for (const data of [
+      { state: "declined", decidedAt: early, takenBackAt: early },
+      { state: "in", decidedAt: early },
+      {},
+    ]) {
+      const row = await put(data);
+      await press(row.id, "undo");
+      expect(await db.playtester.findFirstOrThrow({ where })).toEqual(row);
+    }
+    // Nobody else's game can be reached by the row's id.
+    const row = await put({ state: "declined", decidedAt: early });
+    await db.game.update({ where: { id: GAMES[0].id }, data: { releasedAt: new Date(+now + 1000) } });
+    await tests().manage(GAMES[0].slug, maker, { id: row.id, action: "undo" });
+    expect(await db.playtester.findFirstOrThrow({ where })).toEqual(row);
+    await db.playtester.deleteMany({ where });
+  });
+});
+
+it("shows a maker the newest first and more when asked, with photos of adults only", async () => {
+  await request(async () => {
+    const db = database.prisma;
+    await db.playtester.deleteMany({ where: { gameId } });
+    const people = Array.from({ length: 5 }, (_, n) => "test-many-" + n);
+    for (const [n, id] of people.entries())
+      await db.user.create({
+        data: {
+          id,
+          name: id,
+          email: id + "@test.invalid",
+          adultOn: new Date(n === 4 ? "2030-01-01" : "2000-01-01"),
+          makerPage: {
+            create: { handle: id, name: id, listed: true, photoKey: "photos/5eed10000000000" + n + ".jpg" },
+          },
+        } as never,
+      });
+    await db.playtester.createMany({
+      data: people.flatMap((userId, n) => ({
+        gameId,
+        userId,
+        state: n < 3 ? ("asked" as const) : ("in" as const),
+        via: "ask" as const,
+        askedAt: new Date(+now + n),
+        decidedAt: n < 3 ? null : new Date(+now + n),
+      })),
+    });
+    const names = (list: { name: string | null }[]) => list.map(({ name }) => name);
+    const few = await tests().pageFor(slug, maker, maker, 2);
+    expect([names(few.waiting), few.more]).toEqual([["test-many-2", "test-many-1"], { waiting: true, playing: false }]);
+    expect(names(few.playing)).toEqual(["test-many-4", "test-many-3"]);
+    expect(few.playing.map(({ photo }) => !!photo)).toEqual([false, true]);
+    const all = await tests().pageFor(slug, maker);
+    expect([names(all.waiting).length, all.more]).toEqual([3, { waiting: false, playing: false }]);
+    expect(await tests().waitingOf({ id: gameId, makerUserId: maker }, maker)).toBe(3);
+    expect(showOf(new URL("https://ruken.test/?show=100"))).toBe(100);
+    for (const [asked, given] of [
+      ["", 50],
+      ["-4", 50],
+      ["1e9", 1000],
+      ["x", 50],
+    ] as const)
+      expect(showOf(new URL("https://ruken.test/?show=" + asked))).toBe(given);
+  });
+});
+
+it("never shows a maker an ask from someone apart from them, and their link lets nobody apart in", async () => {
+  await request(async () => {
+    const db = database.prisma,
+      token = await link();
+    for (const [userId, otherId] of [
+      [maker, "test-many-0"],
+      ["test-many-0", maker],
+    ] as const) {
+      await db.personLimit.create({ data: { userId, otherId, kind: "block", madeAt: now } });
+      expect((await tests().pageFor(slug, maker)).waiting.map(({ name }) => name)).toEqual([
+        "test-many-2",
+        "test-many-1",
+      ]);
+      expect(await tests().waitingOf({ id: gameId, makerUserId: maker }, maker)).toBe(2);
+      expect(await tests().findPerson(slug, maker, "test-many-0", "asked")).toBeNull();
+      // They aren't told: the link leads to the game as ever.
+      expect(await tests().openLink(token, { ...player, userId: "test-many-0" })).toBe(slug);
+      expect((await db.playtester.findFirstOrThrow({ where: { gameId, userId: "test-many-0" } })).state).toBe("asked");
+      await db.personLimit.deleteMany({ where: { userId, otherId } });
+    }
+    expect(await tests().findPerson(slug, maker, "test-many-0", "asked")).toBeString();
+    expect(await tests().findPerson(slug, maker, "test-many-0", "in")).toBeNull();
+  });
+});
+
+it("keeps a playtest in the library once the maker says yes to an ask", async () => {
+  await request(async () => {
+    await database.prisma.playtester.deleteMany({ where });
+    await tests().change(slug, player, "ask");
+    const mine = async () => (await playtestsOf(player, null, now)).find(game => game.slug === slug)?.invited;
+    expect(await mine()).toBe(false);
+    const { id } = await database.prisma.playtester.findFirstOrThrow({ where });
+    await tests().manage(slug, maker, { id, action: "yes" });
+    expect(await mine()).toBe(true);
   });
 });

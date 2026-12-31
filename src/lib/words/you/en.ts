@@ -37,7 +37,7 @@ export const words = {
     return minutes === 0 ? "Less than a minute" : minutes === 1 ? "1 minute" : `${minutes} minutes`;
   },
   played: (time: string) => `Played ${time}`,
-  out: (day: string, month: string, time: string) => `Out ${day} ${month}, ${time}`,
+  out: (day: string, month: string, time: string) => `Out ${month} ${day}, ${time}`,
   now: "Out now",
   invited: "You're invited to test it",
   asked: "You asked to test it",

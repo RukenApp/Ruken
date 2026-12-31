@@ -1,4 +1,4 @@
-// Migration 20261231180000_slice4b_notices.
+// Migrations 20261231180000_slice4b_notices and 20270103000000_playtester_emails.
 
 /// What a maker picked under "What we tell you about", and when we last emailed them. Nobody has a row until they pick something or are
 /// emailed, and then each default counts. One for a person, whichever studios they own. It goes with their account.
@@ -8,6 +8,8 @@ model MakerNotices {
   reports   Boolean   @default(true)
   checks    Boolean   @default(true)
   oks       Boolean   @default(true)
+  /// Someone asked to playtest a game of theirs.
+  playtesters Boolean @default(true)
   reviews   Boolean   @default(true)
   sales     Boolean   @default(true)
   team      Boolean   @default(true)
