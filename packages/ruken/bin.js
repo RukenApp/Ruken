@@ -3,7 +3,7 @@ import { spawn } from "node:child_process";
 import { readFile, stat } from "node:fs/promises";
 import { hostname } from "node:os";
 import { createInterface } from "node:readline";
-import { main } from "./cli.js";
+import { run } from "./cli.js";
 
 /** @type {import("./lib/types.js").Ctx} */
 const ctx = {
@@ -40,4 +40,4 @@ const ctx = {
   },
 };
 
-process.exitCode = await main(process.argv.slice(2), ctx);
+process.exitCode = await run(process.argv.slice(2), ctx);

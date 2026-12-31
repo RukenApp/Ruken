@@ -282,9 +282,9 @@ export const words = {
     title: "Feito com um motor de jogo?",
     then: "Depois, coloque no Ruken",
     ship: [
-      "Coloque tudo o que está nessa pasta no GitHub. O site do GitHub aceita arquivos de até 25 MB. Para um maior, use o GitHub Desktop.",
-      "No Estúdio, escolha seu projeto. Em Qual pasta? escreva a pasta que tem o index.html dentro.",
-      "Aperte Copiar meu jogo. Depois, em Experimente antes, aperte Jogar.",
+      "Faça um .zip com tudo o que está nessa pasta, com o index.html na pasta principal.",
+      "No Estúdio, quando ele perguntar onde estão os arquivos do seu jogo, escolha No meu computador. Depois, escolha o .zip. Seu jogo está no GitHub? Escolha No GitHub, depois seu projeto e a pasta que tem o index.html dentro.",
+      "Em Experimente antes, aperte Jogar.",
     ],
     /** Unreal's files are too big for GitHub. */
     zip: [
@@ -310,7 +310,7 @@ export const words = {
         "Confira se a pasta Build veio junto com o index.html.",
       ],
       gamemaker: [
-        "Envie o que estava dentro do zip, não o zip.",
+        "Veja se o index.html está na pasta principal do .zip, não dentro de outra pasta.",
         "Não use show_message. A caixa dele não abre no Ruken.",
       ],
       bevy: [
@@ -342,11 +342,10 @@ export const words = {
         "Jogos feitos para adultos não aparecem no feed.",
         "Quem manda nele é você. Toque em Ver mais ou menos jogos assim em um clipe. Em Você, abra Seu feed para mudar o que ele aprende. Em Ajustes, abra Cookies para escolher, em separado, se podemos aprender do que você gosta e se podemos ver o que quebra.",
         "Nada antes de você dizer sim. Se você tem menos de 18 anos, seu feed não aprende com o que você faz até um responsável também dizer sim.",
-        "Para autores. Você pode adicionar mais de um clipe por jogo. Se as pessoas assistem ao seu clipe mas não tocam em Jogar, nós avisamos.",
+        "Para autores. Você pode adicionar mais de um clipe por jogo. Se as pessoas assistem ao seu clipe mas não tocam em Jogar, nós avisamos. Números, no Estúdio, mostra qual clipe faz mais pessoas jogarem.",
         "O que guardamos só para nós. Não contamos os números exatos, para que ninguém possa trapacear no feed.",
       ],
     },
-    { title: "Em breve", lines: ["Para os autores, vamos mostrar o clipe que faz mais pessoas jogarem."] },
     {
       title: "O que nunca fazemos",
       lines: [
@@ -363,21 +362,21 @@ export const words = {
   copied: "Copiado. Cole no seu assistente de IA.",
   manual: "Se não der para copiar, abra Ler o pedido, selecione o texto e copie você.",
   intro:
-    "Usa um assistente de IA para programar? Copie isto e cole nele. Ele prepara seu jogo e o coloca no GitHub. Depois, diz o que falta você fazer no Ruken.",
+    "Usa um assistente de IA para programar? Copie isto e cole nele. Ele prepara seu jogo para o envio. Depois, diz o que falta você fazer no Ruken.",
   prompt: [
-    "Me ajude a colocar meu jogo no Ruken (ruken.io). O Ruken é um site onde as pessoas encontram jogos da web e jogam. Ele copia um jogo do GitHub e o roda em um navegador, em celulares e em computadores.",
-    "Prepare meu jogo e coloque-o no GitHub. Não mude o jeito de jogar. Pergunte antes de excluir qualquer coisa ou de publicar o jogo.",
+    "Me ajude a colocar meu jogo no Ruken (ruken.io). O Ruken é um site onde as pessoas encontram jogos da web e jogam. Ele recebe um jogo em um arquivo .zip ou do GitHub e o roda em um navegador, em celulares e em computadores.",
+    "Prepare meu jogo para o envio. Não mude o jeito de jogar. Pergunte antes de excluir qualquer coisa ou de publicar o jogo.",
     "Faça o jogo rodar em um navegador, começando por um arquivo chamado index.html. Se ele foi feito com um motor de jogo, exporte para a web (HTML5 ou WebGL).",
     "Faça o jogo funcionar em um celular (toque, uma tela mais alta que larga) e em um computador (mouse e teclado, uma tela mais larga que alta). Ele deve caber na janela em qualquer tamanho.",
     "Coloque o index.html direto na pasta do jogo. Use caminhos relativos, como game.js. Use só arquivos de verdade, sem links nem Git LFS. Me diga com quais sites o jogo se comunica.",
-    "Coloque o jogo no GitHub, em um repositório só dele. Depois, me diga o nome do repositório, o branch e a pasta que tem o index.html.",
+    "Faça um .zip do jogo com o index.html na pasta principal. Se o jogo já está no GitHub, me diga o nome do repositório, o branch e a pasta que tem o index.html.",
     "Me ajude a gravar clipes do meu jogo. " + clips.join(" ") + " " + maker.questions.pictures,
     "Quando terminar, me diga como concluir em um navegador. Entrar em ruken.io, abrir o Estúdio em ruken.io/make, apertar Adicionar um jogo, responder às perguntas, experimentar o jogo, ler o acordo do autor e apertar Enviar para análise.",
   ].join("\n\n"),
   need: "Do que você precisa",
   needs: [
     "Seu jogo, rodando em um navegador. Ele começa por um arquivo chamado index.html.",
-    "Seu jogo no GitHub.",
+    "Seu jogo em um arquivo .zip ou no GitHub.",
     "Um clipe de alguém jogando seu jogo. Os clipes verticais são para celulares, e os horizontais, para computadores.",
     maker.questions.pictures,
     ...clips,
@@ -394,7 +393,7 @@ export const words = {
       title: "2. Adicione seu jogo",
       lines: [
         "Abra o Estúdio. Dê um nome ao seu estúdio e aperte Adicionar um jogo.",
-        "Dê ao seu jogo um nome e uma linha sobre ele. Aperte Conectar o GitHub, escolha seu projeto e diga ao Ruken qual branch e qual pasta têm o index.html. Aperte Copiar meu jogo.",
+        "Dê ao seu jogo um nome e uma linha sobre ele. Depois, adicione os arquivos. Estão no seu computador? Escolha um .zip com o index.html na pasta principal. Estão no GitHub? Conecte, escolha seu projeto e diga ao Ruken qual branch e qual pasta têm o index.html.",
         "Adicione clipes e imagens, conte aos jogadores sobre seu jogo e escolha de que tipo ele é. Diga como se joga, quais sites ele usa e o que há nele. Nenhum jogo pode ter pornografia, jogos de azar ou anúncios.",
         "Escolha quando as pessoas podem jogar. Para deixar amigos experimentarem antes, abra Testadores no seu jogo e convide-os.",
       ],

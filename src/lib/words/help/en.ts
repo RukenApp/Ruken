@@ -273,9 +273,9 @@ export const words = {
     title: "Made with a game engine?",
     then: "Then put it on Ruken",
     ship: [
-      "Put everything in that folder on GitHub. GitHub's website takes files up to 25 MB. For a bigger one, use GitHub Desktop.",
-      "In Studio, choose your project. Under Which folder? write the folder that has index.html in it.",
-      "Press Copy my game. Then, under Try it first, press Play it.",
+      "Make a .zip of everything in that folder, with index.html at the top of it.",
+      "In Studio, when it asks where your game's files are, choose On my computer. Then pick the .zip. Is your game on GitHub? Choose On GitHub instead, then your project and the folder that has index.html in it.",
+      "Under Try it first, press Play it.",
     ],
     /** Unreal's files are too big for GitHub. */
     zip: [
@@ -301,7 +301,7 @@ export const words = {
         "Check the Build folder came along with index.html.",
       ],
       gamemaker: [
-        "Send what was inside the zip, not the zip.",
+        "Check index.html is at the top of your .zip, not inside another folder.",
         "Don't use show_message. Its box doesn't open on Ruken.",
       ],
       bevy: [
@@ -333,11 +333,10 @@ export const words = {
         "Games made for adults aren't in the feed.",
         "You're in charge of it. Tap More or less like this on a clip. On You, open Your feed to change what it learns. In Settings, open Cookies to choose separately whether we can learn what you like and whether we can see what breaks.",
         "Nothing before you say yes. If you're under 18, your feed doesn't learn from what you do until a parent says yes too.",
-        "For makers. You can add more than one clip for a game. If people watch your clip but don't tap Play, we'll tell you.",
+        "For makers. You can add more than one clip for a game. If people watch your clip but don't tap Play, we'll tell you. Numbers in Studio shows which clip gets the most people playing.",
         "What we keep to ourselves. We keep the exact numbers to ourselves so the feed can't be cheated.",
       ],
     },
-    { title: "Coming soon", lines: ["For makers, we'll show the clip that gets the most people playing."] },
     {
       title: "What we never do",
       lines: [
@@ -354,21 +353,21 @@ export const words = {
   copied: "Copied. Paste it into your AI helper.",
   manual: "If you can't copy it, open Read the prompt, then select the words and copy them yourself.",
   intro:
-    "Use an AI coding helper? Copy this and paste it in. It gets your game ready and puts it on GitHub. Then it tells you what's left to do on Ruken.",
+    "Use an AI coding helper? Copy this and paste it in. It gets your game ready to send. Then it tells you what's left to do on Ruken.",
   prompt: [
-    "Help me put my game on Ruken (ruken.io). Ruken is a website where people find web games and play them. It copies a game from GitHub and runs it in a web browser, on phones and on computers.",
-    "Please get my game ready and onto GitHub. Don't change how the game plays. Ask me before you delete anything or publish it.",
+    "Help me put my game on Ruken (ruken.io). Ruken is a website where people find web games and play them. It takes a game as a .zip file or from GitHub, and runs it in a web browser, on phones and on computers.",
+    "Please get my game ready to send. Don't change how the game plays. Ask me before you delete anything or publish it.",
     "Make the game run in a web browser, starting from a file called index.html. If it was made with a game engine, export it for the web (HTML5 or WebGL).",
     "Make it work on a phone (touch, a screen taller than wide) and on a computer (mouse and keyboard, a screen wider than tall). It should fit the window at any size.",
     "Put index.html at the top of the game folder. Use relative paths like game.js. Use real files only, without links or Git LFS. Tell me which websites the game talks to.",
-    "Put the game on GitHub in its own repository. Then tell me the repository's name, its branch, and the folder that holds index.html.",
+    "Make a .zip of the game with index.html at the top of it. If the game is already on GitHub, tell me the repository's name, its branch, and the folder that holds index.html instead.",
     "Help me record clips of my game. " + clips.join(" ") + " " + maker.questions.pictures,
     "When you're done, tell me how to finish in a browser. Sign in at ruken.io, open Studio at ruken.io/make, press Add a game, answer the questions, try the game, read the maker deal and press Send for a check.",
   ].join("\n\n"),
   need: "What you need",
   needs: [
     "Your game, running in a web browser. It starts from a file called index.html.",
-    "Your game on GitHub.",
+    "Your game in a .zip file, or on GitHub.",
     "A clip of your game being played. Upright clips are for phones and wide ones are for computers.",
     maker.questions.pictures,
     ...clips,
@@ -385,7 +384,7 @@ export const words = {
       title: "2. Add your game",
       lines: [
         "Open Studio. Give your studio a name and press Add a game.",
-        "Give your game a name and one line about it. Press Connect GitHub, choose your project and tell Ruken which branch and folder hold index.html. Press Copy my game.",
+        "Give your game a name and one line about it. Then add its files. On your computer? Pick a .zip with index.html at the top. On GitHub? Connect it, choose your project and tell Ruken which branch and folder hold index.html.",
         "Add clips and pictures, tell players about your game and pick what kind it is. Say how to play, what websites it uses and what's in it. No game may have pornography, gambling or ads.",
         "Choose when people can play. To let friends try it early, open Playtesters in your game and invite them.",
       ],

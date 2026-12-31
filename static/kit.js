@@ -1,6 +1,7 @@
 // The Ruken kit. Its script line goes before the game's own script, and every call is written
 // `window.ruken?.earn("coin-keeper")`, so a game still runs when this file can't load.
-// It talks only to the page that holds the game. Opened outside Ruken, every call does nothing.
+// It talks only to the page that holds the game. Opened outside Ruken, every call does nothing,
+// and on the maker's own computer the console says what each would have done.
 (() => {
   const inside = window.parent !== window;
   const calls = {}; // the game's own functions, by what they hear about
@@ -10,10 +11,24 @@
 
   const post = message => window.parent.postMessage({ ruken: 1, ...message }, "*");
 
+  const local = /^$|^127\.|(^|\.)localhost$/.test(location.hostname);
+  const told = new Set();
+  // Once for each line, as a stat can come on every frame.
+  function tell(how, { type, code }, line) {
+    const words = `Ruken kit: ${type.slice(6)} "${typeof code === "string" ? code : typeof code}" ${line}`;
+    if (told.size < 50 && !told.has(words)) console[how](words);
+    told.add(words);
+  }
+
   function send(message) {
-    const isStat = message.type === "ruken:stat";
-    // Ruken reads nothing else, and a value that can't be posted would throw.
-    if (!inside || typeof message.code !== "string" || (isStat && typeof message.value !== "number")) return;
+    const { type, code, value } = message;
+    const isStat = type === "ruken:stat";
+    // Ruken takes nothing else, and a value that can't be posted would throw.
+    if (typeof code !== "string" || code.length > 40 || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(code))
+      return tell("warn", message, "was left out. A code is lowercase letters, numbers and single dashes, up to 40.");
+    if (isStat && !(Number.isInteger(value) && Math.abs(value) <= 1e9))
+      return tell("warn", message, "was left out. A stat is a whole number, up to 1,000,000,000 either way.");
+    if (!inside) return local && tell("info", message, "works. It counts once your game is on Ruken.");
     if (!waiting) return post(message);
     // A stat sent on every frame waits once, as its latest value.
     const same = waiting.findIndex(kept => isStat && kept.type === message.type && kept.code === message.code);

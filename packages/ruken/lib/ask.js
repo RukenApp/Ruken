@@ -63,6 +63,8 @@ export async function ask(
   } catch {
     throw new Told(general.strangeAnswer);
   }
+  // What signing in is answered holds the key, so it is kept from a script's JSON.
+  if (signedIn && answer.ok) ctx.answered?.(parsed);
   return { status: answer.status, body: parsed };
 }
 

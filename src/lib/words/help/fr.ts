@@ -282,9 +282,9 @@ export const words = {
     title: "Fait avec un moteur de jeu ?",
     then: "Ensuite, mets-le sur Ruken",
     ship: [
-      "Mets tout le contenu de ce dossier sur GitHub. Le site de GitHub accepte des fichiers de 25 Mo au plus. Pour un fichier plus gros, utilise GitHub Desktop.",
-      "Dans le Studio, choisis ton projet. Sous « Quel dossier ? », écris le dossier qui contient index.html.",
-      "Appuie sur « Copier mon jeu ». Ensuite, sous « Essaie-le d'abord », appuie sur « Jouer ».",
+      "Fais un .zip de tout le contenu de ce dossier, avec index.html tout en haut.",
+      "Dans le Studio, quand on te demande où sont les fichiers de ton jeu, choisis « Sur mon ordinateur ». Ensuite, choisis le .zip. Ton jeu est sur GitHub ? Choisis plutôt « Sur GitHub », puis ton projet et le dossier qui contient index.html.",
+      "Sous « Essaie-le d'abord », appuie sur « Jouer ».",
     ],
     /** Unreal's files are too big for GitHub. */
     zip: [
@@ -310,7 +310,7 @@ export const words = {
         "Vérifie que le dossier Build est bien venu avec index.html.",
       ],
       gamemaker: [
-        "Envoie ce qu'il y avait dans le zip, pas le zip.",
+        "Vérifie que index.html est tout en haut de ton .zip, pas dans un autre dossier.",
         "N'utilise pas show_message. Sa fenêtre ne s'ouvre pas sur Ruken.",
       ],
       bevy: [
@@ -342,11 +342,10 @@ export const words = {
         "Les jeux faits pour les adultes ne sont pas dans le fil.",
         "C'est toi qui commandes. Appuie sur « Plus ou moins de jeux comme ça » sur un clip. Dans « Toi », ouvre « Ton fil » pour changer ce qu'il apprend. Dans les Réglages, ouvre « Cookies » pour choisir séparément si on peut apprendre ce que tu aimes et si on peut voir ce qui ne marche pas.",
         "Rien avant ton oui. Si tu as moins de 18 ans, ton fil n'apprend rien de ce que tu fais tant qu'un parent n'a pas dit oui aussi.",
-        "Pour les auteurs. Tu peux ajouter plus d'un clip pour un jeu. Si des gens regardent ton clip mais n'appuient pas sur Jouer, on te le dira.",
+        "Pour les auteurs. Tu peux ajouter plus d'un clip pour un jeu. Si des gens regardent ton clip mais n'appuient pas sur Jouer, on te le dira. Dans le Studio, « Chiffres » montre le clip qui donne envie de jouer au plus de gens.",
         "Ce qu'on garde pour nous. On garde les chiffres exacts pour nous, pour que personne ne puisse tricher avec le fil.",
       ],
     },
-    { title: "Bientôt", lines: ["Pour les auteurs, on montrera le clip qui donne envie de jouer au plus de gens."] },
     {
       title: "Ce qu'on ne fait jamais",
       lines: [
@@ -364,21 +363,21 @@ export const words = {
   manual:
     "Si tu n'arrives pas à la copier, ouvre « Lire la consigne », puis sélectionne le texte et copie-le toi-même.",
   intro:
-    "Tu utilises un assistant IA pour coder ? Copie ceci et colle-le dedans. Il prépare ton jeu et le met sur GitHub. Ensuite, il te dit ce qu'il reste à faire sur Ruken.",
+    "Tu utilises un assistant IA pour coder ? Copie ceci et colle-le dedans. Il prépare ton jeu pour l'envoi. Ensuite, il te dit ce qu'il reste à faire sur Ruken.",
   prompt: [
-    "Aide-moi à mettre mon jeu sur Ruken (ruken.io). Ruken est un site où les gens trouvent des jeux web et y jouent. Il copie un jeu depuis GitHub et le fait tourner dans un navigateur web, sur téléphone et sur ordinateur.",
-    "Prépare mon jeu et mets-le sur GitHub. Ne change pas la façon dont on y joue. Demande-moi avant de supprimer quoi que ce soit ou de le publier.",
+    "Aide-moi à mettre mon jeu sur Ruken (ruken.io). Ruken est un site où les gens trouvent des jeux web et y jouent. Il prend un jeu dans un fichier .zip ou depuis GitHub, et le fait tourner dans un navigateur web, sur téléphone et sur ordinateur.",
+    "Prépare mon jeu pour l'envoi. Ne change pas la façon dont on y joue. Demande-moi avant de supprimer quoi que ce soit ou de le publier.",
     "Fais tourner le jeu dans un navigateur web, à partir d'un fichier appelé index.html. S'il a été fait avec un moteur de jeu, exporte-le pour le web (HTML5 ou WebGL).",
     "Fais en sorte qu'il marche sur téléphone (écran tactile, plus haut que large) et sur ordinateur (souris et clavier, écran plus large que haut). Il doit s'adapter à la fenêtre, quelle que soit sa taille.",
     "Mets index.html à la racine du dossier du jeu. Utilise des chemins relatifs comme game.js. N'utilise que de vrais fichiers, sans liens ni Git LFS. Dis-moi avec quels sites web le jeu communique.",
-    "Mets le jeu sur GitHub dans son propre dépôt. Ensuite, dis-moi le nom du dépôt, sa branche et le dossier qui contient index.html.",
+    "Fais un .zip du jeu, avec index.html tout en haut. Si le jeu est déjà sur GitHub, dis-moi plutôt le nom du dépôt, sa branche et le dossier qui contient index.html.",
     "Aide-moi à enregistrer des clips de mon jeu. " + clips.join(" ") + " " + maker.questions.pictures,
     "Quand tu as fini, dis-moi comment terminer dans un navigateur : me connecter sur ruken.io, ouvrir le Studio sur ruken.io/make, appuyer sur « Ajouter un jeu », répondre aux questions, essayer le jeu, lire le contrat des auteurs et appuyer sur « Faire vérifier ».",
   ].join("\n\n"),
   need: "Ce qu'il te faut",
   needs: [
     "Ton jeu, qui tourne dans un navigateur web. Il démarre à partir d'un fichier appelé index.html.",
-    "Ton jeu sur GitHub.",
+    "Ton jeu dans un fichier .zip, ou sur GitHub.",
     "Un clip de ton jeu en action. Les clips verticaux sont pour les téléphones et les larges pour les ordinateurs.",
     maker.questions.pictures,
     ...clips,
@@ -395,7 +394,7 @@ export const words = {
       title: "2. Ajoute ton jeu",
       lines: [
         "Ouvre le Studio. Donne un nom à ton studio et appuie sur « Ajouter un jeu ».",
-        "Donne à ton jeu un nom et une ligne de description. Appuie sur « Connecter GitHub », choisis ton projet et dis à Ruken quelle branche et quel dossier contiennent index.html. Appuie sur « Copier mon jeu ».",
+        "Donne à ton jeu un nom et une ligne de description. Ensuite, ajoute ses fichiers. Ils sont sur ton ordinateur ? Choisis un .zip avec index.html tout en haut. Ils sont sur GitHub ? Connecte-le, choisis ton projet et dis à Ruken quelle branche et quel dossier contiennent index.html.",
         "Ajoute des clips et des images, parle de ton jeu aux joueurs et choisis son genre. Dis comment on y joue, quels sites web il utilise et ce qu'il contient. Aucun jeu ne peut avoir de pornographie, de jeux d'argent ni de pub.",
         "Choisis quand on pourra y jouer. Pour que des amis l'essaient en avance, ouvre « Testeurs » dans ton jeu et invite-les.",
       ],

@@ -19,7 +19,7 @@ it("says who looks at a game in the words How we choose uses", () => {
 });
 
 it("says what Ruken never does in Help's words", () => {
-  const said: readonly string[] = help.feed[2].lines.flatMap(line => line.split(/(?<=\.) /));
+  const said: readonly string[] = help.feed[1].lines.flatMap(line => line.split(/(?<=\.) /));
   for (const line of words.about.nevers) expect(said).toContain(line);
 });
 

@@ -7,11 +7,20 @@ import type { MakeReporter } from "../play/play.browser.ts";
 export const createTestReporter =
   (awards: readonly { code: string; title: string }[]): MakeReporter =>
   (_play, tell) => {
-    const left = new Map(awards.map(({ code, title }) => [code, title]));
+    const left = new Map(awards.map(({ code, title }) => [code, title])),
+      unknown = new Set<string>();
     return {
       earn(code) {
         const title = left.get(code);
-        if (title === undefined) return;
+        if (title === undefined) {
+          // On the page a wrong code looks like nothing happened, so the console says which one it was.
+          if (!unknown.has(code) && !awards.some(award => award.code === code))
+            console.warn(
+              `Ruken: this game has no achievement with the code "${code}". Its codes are: ${awards.map(award => award.code).join(", ") || "none yet"}`,
+            );
+          unknown.add(code);
+          return;
+        }
         left.delete(code);
         tell({ kind: "achievement", title, percent: null, test: true });
       },
