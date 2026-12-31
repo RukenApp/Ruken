@@ -3,7 +3,8 @@ import { type AccountDatabase, waysIn } from "./rows.ts";
 import { signsInWith } from "../email.ts";
 
 const game = { select: { name: true, slug: true } };
-const about = { select: { title: true, game } };
+/** Which game it was about. Its title can be somebody else's words, and staff may have hidden them. */
+const talk = { select: { game } };
 const page = { select: { handle: true } };
 /** Someone else, by their address on Ruken. */
 const person = { select: { makerPage: page } };
@@ -52,12 +53,12 @@ export async function detailsOf(db: AccountDatabase, id: string) {
       playerReviews: { select: { stars: true, words: true, madeAt: true, changedAt: true, game } },
       reviewAnswers: { select: { words: true, madeAt: true } },
       talks: { select: { title: true, body: true, madeAt: true, game } },
-      talkReplies: { select: { words: true, madeAt: true, talk: { select: { title: true } } } },
+      talkReplies: { select: { words: true, madeAt: true, talk } },
       helpMessages: { select: { words: true, madeAt: true, thread: { select: { game } } } },
       reviewVotes: { select: { helpful: true, votedAt: true, review: { select: { game } } } },
-      talkLikes: { select: { likedAt: true, talk: about, reply: { select: { talk: about } } } },
-      sentTalks: { select: { sentAt: true, talk: about, to: person } },
-      receivedTalks: { select: { sentAt: true, talk: about, from: person } },
+      talkLikes: { select: { likedAt: true, talk, reply: { select: { talk } } } },
+      sentTalks: { select: { sentAt: true, talk, to: person } },
+      receivedTalks: { select: { sentAt: true, talk, from: person } },
       textChoices: { select: { kind: true, yes: true, at: true } },
       playerNotices: { select: { playtest: true, wishlist: true, changedAt: true } },
       makerNotices: {
@@ -82,6 +83,7 @@ export async function detailsOf(db: AccountDatabase, id: string) {
       membershipPayments: { select: { plan: true, paidAt: true } },
       membershipCharges: { select: { cents: true, paidAt: true } },
       games: { select: { name: true, slug: true, oneLine: true, about: true, state: true, createdAt: true } },
+      gameChanges: { select: { what: true, subject: true, at: true, game } },
       makerAgreements: { select: { version: true, acceptedAt: true } },
       githubInstallations: { select: { accountLogin: true, createdAt: true } },
     },

@@ -12,14 +12,17 @@ const LEFT_OUT: Record<string, string> = {
   "only keeps Ruken running, or is worked out from what is in the download":
     "phoneNumberVerified phoneConfirmedAt image status ageVerifiedAt ageCheckTier ageCheckAttempts feedResetAt accounts deletionRequests textsSent " +
     "textStops computerSignIns helperSignIns helperSignFor helpersFor playPasses commandReceipts yourTurnRemovals goodPicksAsked inboxState " +
-    "wishlistMail playerEvents playDays gameEdits ownerAsks ownerAnswers gameChanges gameChangeOks githubSend githubSendsSet helpThreads studio",
-  "is money, which only someone 18 or older is paid":
-    "billingCustomer checkoutIntents broughtCheckouts membershipStarts broughtMembershipStarts extraCheckouts extraPurchasesAsMaker membershipRefunds " +
+    "wishlistMail githubSend githubSendsSet helpThreads studio",
+  "counts plays or money, and money isn't open on ruken.io yet. Look again before it opens":
+    "extraPurchasesAsMaker " +
     "journalLines feePostings poolShares statements playersBrought poolAsks poolAnswers poolVersions countedAsPlayer countedAsCreator countedAsStudio " +
     "creatorLines studioCreatorLines creatorStatements creatorHolds creatorQuestions moneyIn studioLines shareAsks shareParts splitVersions splitShares " +
     "statementQuestions payoutWays payoutPerson payouts moneyHolds moneyHoldParts moneyHoldAccounts moneyLeaving",
   "isn't open on ruken.io yet":
     "rukenChats creatorPosts creatorMarks creatorNotices creatorChannels channelAsks streamsStopped",
+  "is a studio team's own work, which names the others on it": "gameEdits ownerAsks ownerAnswers gameChangeOks",
+  "is a step of paying, or a count on the way to something in the download":
+    "billingCustomer checkoutIntents broughtCheckouts extraCheckouts membershipRefunds membershipStarts broughtMembershipStarts playerEvents playDays",
   "comes from another part of Ruken, in the route": "friendSettings",
   "is an id": "id updatedAt",
 };
