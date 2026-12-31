@@ -84,3 +84,34 @@ test("Animations in Settings turns every move off on this device, and on again",
     await account.finish();
   }
 });
+
+test("the menu keeps its shape and place between the feed and the other pages", async ({ page }, info) => {
+  const account = await settingsFixture(page, info, "238");
+  const places = async () => {
+    await expect(page.locator("nav.menu")).toBeVisible();
+    return page.locator("nav.menu :is(a, button):visible").evaluateAll(all =>
+      all.map(one => {
+        const { x, y, width, height } = one.getBoundingClientRect();
+        return [one.getAttribute("aria-label") ?? one.textContent, x, y, width, height];
+      }),
+    );
+  };
+  try {
+    await openApp(page, "/feed");
+    const onFeed = await places();
+    for (const path of ["/me", "/inbox", "/studio"]) {
+      await openApp(page, path);
+      expect(await places(), path).toEqual(onFeed);
+    }
+    // Search keeps the whole screen on a phone or tablet. On a computer it keeps the menu, with itself lit.
+    await openApp(page, "/search");
+    if (info.project.name.endsWith("computer")) {
+      expect(await places()).toEqual(onFeed);
+      const lit = page.locator("nav.menu [aria-current]");
+      await expect(lit).toHaveCount(1);
+      await expect(lit).toHaveAccessibleName(words.common.search);
+    } else await expect(page.locator("nav.menu")).toBeHidden();
+  } finally {
+    await account.finish();
+  }
+});

@@ -93,6 +93,8 @@
   // `own` is a row the page draws itself, which goes with the page when there is no connection.
   const topRow = $derived(page.data.topRow !== false && (now !== "on" || page.data.topRow !== "own"));
   const menu = $derived(page.data.menu !== false);
+  // "computer": only where the menu stands down the left edge. On a phone or tablet the page keeps the whole screen (Search).
+  const besideOnly = $derived(page.data.menu === "computer");
   let room = $state(0);
   const publicPage = $derived(page.data.sideMenu === true);
   const current = $derived(
@@ -102,7 +104,9 @@
         ? "you"
         : /^\/(studio|make)(\/|$)/.test(page.url.pathname)
           ? "studio"
-          : undefined,
+          : /^\/search(\/|$)/.test(page.url.pathname)
+            ? "search"
+            : undefined,
   );
   // The gamepad help card, opened by the pad's middle button or Gamepad help in the top row (owner 2026-12-06 00:28
   // UTC), labels what the pad does on every page; the back triggers move along the menu bar only where there is one, or where the page
@@ -115,7 +119,7 @@
         "choose",
         "back",
         ...(fullBleed ? (["tabs"] as const) : []),
-        ...(menu || publicPage ? (["menu-l", "menu-r"] as const) : []),
+        ...((menu && (!besideOnly || atFirst.now)) || publicPage ? (["menu-l", "menu-r"] as const) : []),
         "help",
       ] as const
     ).map(job => ({
@@ -231,6 +235,7 @@
 <div
   class="page"
   class:bare={!menu}
+  class:beside={besideOnly}
   class:headless={!topRow}
   class:bleed={fullBleed}
   style:--notice-room={notice && (publicPage || !fullBleed) ? `${room}px` : undefined}
@@ -350,7 +355,7 @@
       --menu-clear: var(--space-3);
     }
     .page:not(.bare, .bleed) :global(header.top[data-state]) {
-      padding-left: calc(2 * var(--space-3) + 4 * var(--target) + 5 * var(--space-1));
+      padding-left: calc(2 * var(--space-3) + var(--feed-menu));
     }
   }
   /* A computer has the menu as a rail down the left edge, with Ruken's mark atop it: the whole page starts after it,
@@ -360,7 +365,7 @@
       --menu-clear: var(--space-5);
     }
     .page:not(.bare, .bleed) {
-      padding-left: calc(var(--rail-width) + 2 * var(--space-5));
+      padding-left: var(--rail-clear);
     }
     .page:not(.bare, .bleed) :global(header.top[data-state]) {
       padding-left: var(--edge);
@@ -373,17 +378,23 @@
     }
   }
   /* With no menu the page keeps no room for it, and a toast sits at the bottom edge (site.html #cookiep.saved). */
-  .page.bare.headless .main {
+  .page:is(.bare, .beside).headless .main {
     padding: 0;
   }
-  .page.bare {
+  .page:is(.bare, .beside) {
     --menu-clear: var(--space-5);
     --toast-bottom: var(--space-4);
   }
   @media (min-width: 37.5625rem) and (max-height: 31.25rem) and (orientation: landscape) {
-    .page.bare :global(.toast) {
+    .page:is(.bare, .beside) :global(.toast) {
       left: var(--edge);
       transform: none;
+    }
+  }
+  /* The menu's own query for a computer (MenuBar.svelte), the other way round. */
+  @media not ((min-width: 68.75rem) and (min-height: 37.5rem)) {
+    .page.beside :global(nav.menu) {
+      display: none;
     }
   }
 </style>
