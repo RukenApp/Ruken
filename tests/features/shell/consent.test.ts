@@ -43,6 +43,7 @@ describe("the consent record", () => {
       "v2.2026-12-12.1",
       "v2.2026-12-12.12",
       "v4.2026-12-12.11",
+      "v2.2026-12-12.11x",
       "v2.yesterday.11",
       "11",
     ])
@@ -70,12 +71,13 @@ describe("the consent record", () => {
       for (const errors of [false, true])
         for (const analytics of [false, true]) {
           const value = consentValue({ errors, analytics }, at, undefined, since);
-          expect(value).toBe(`${since ? "v3" : "v2"}.2026-12-12.${errors ? 1 : 0}${analytics ? 1 : 0}`);
+          expect(value).toBe(`${since ? "v3" : "v2"}.2026-12-12.${errors ? 1 : 0}${analytics ? "1c" : 0}`);
           expect(readConsent(value, undefined, since)).toEqual({
             errors,
             analytics,
             day: "2026-12-12",
             answered: true,
+            ...(analytics && { visits: true }),
           });
         }
   });
@@ -133,6 +135,25 @@ describe("an older yes to Shows what people like", () => {
         consentValue({ errors: false, analytics: live(before).analytics }, new Date("2027-02-14"), live(before), LIVE),
         before,
       ).toBe(after);
+  });
+});
+
+describe("a yes from before the visit counter was named", () => {
+  const at = new Date("2027-01-05"),
+    before = readConsent("v2.2026-12-12.01", undefined, null);
+
+  it("doesn't start the counter, also after the other switch changes", () => {
+    expect(before.visits).toBeUndefined();
+    const value = consentValue({ errors: true, analytics: true }, at, before, null);
+    expect(value).toBe("v2.2027-01-05.11");
+    expect(readConsent(value, undefined, null).visits).toBeUndefined();
+  });
+
+  it("starts it once they say yes again, and keeps it through a change to the other switch", () => {
+    const again = readConsent(consentValue({ errors: false, analytics: true }, at, undefined, null), undefined, null);
+    expect(again.visits).toBe(true);
+    expect(consentValue({ errors: true, analytics: true }, at, again, null)).toBe("v2.2027-01-05.11c");
+    expect(readConsent("v2.2027-01-05.10c", undefined, null).visits).toBeUndefined();
   });
 });
 

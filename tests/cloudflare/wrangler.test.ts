@@ -103,7 +103,7 @@ describe("wrangler.jsonc", () => {
       "vars",
     ]);
     // The private beta is open, so new accounts need an invite. Only the owner's yes to end it takes this out.
-    expect(production.vars).toEqual({ INVITE_ONLY: "yes" });
+    expect(production.vars).toEqual({ INVITE_ONLY: "yes", PUBLIC_VISITS_TOKEN: "78a38684c6b746adb7712ecd7456b5ce" });
     expect(production.hyperdrive).toEqual(HYPERDRIVE);
     expect(production.r2_buckets).toEqual(GAME_FILES);
     expect(production.media).toEqual(MEDIA);

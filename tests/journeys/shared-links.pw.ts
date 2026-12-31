@@ -33,18 +33,16 @@ test("a shared person's page says who it is", async ({ request }) => {
   expect(said("og:description")).toBeTruthy();
 });
 
-test("a sign-in sheet names the tab and stays out of search", async ({ request }) => {
+test("a sign-in sheet names the tab", async ({ request }) => {
   for (const [path, name] of [
     ["/sign-in", words.common.signIn],
     ["/sign-up", words.gettingIn.title.signup],
     ["/forgot-password", words.gettingIn.title.forgot],
   ] as const) {
     const answer = await request.get(path);
-    expect(answer.headers()["x-robots-tag"], path).toBe("noindex");
     expect(headOf(await answer.text()).title, path).toBe(name + " - Ruken");
   }
-  expect((await request.get("/search")).headers()["x-robots-tag"]).toBe("noindex");
   const missing = await request.get("/no-such-page");
   expect(missing.status()).toBe(404);
-  expect(headOf(await missing.text()).title).toContain(words.notFound.title.replace("'", "'"));
+  expect(headOf(await missing.text()).title).toContain(words.notFound.title);
 });

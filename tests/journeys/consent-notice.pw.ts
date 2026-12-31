@@ -9,7 +9,8 @@ import { waitForState } from "../support/wait.ts";
 
 // An answer says which words the person read: `v3` once "Shows what people like" speaks of games.
 const NOW = COVERED_SINCE === null ? "v2" : "v3";
-const saved = (choices: string) => new RegExp(`^${NOW}\\.\\d{4}-\\d{2}-\\d{2}\\.${choices}$`);
+// A yes to "Shows what people like" ends in `c`: the person read that it starts the visit counter.
+const saved = (choices: string) => new RegExp(`^${NOW}\\.\\d{4}-\\d{2}-\\d{2}\\.${choices.replace(/1$/, "1c")}$`);
 
 test("the first-visit cookie notice saves choices, preserves focus across What always stays, and gates telemetry", async ({
   page,
@@ -197,8 +198,8 @@ test("an older yes to Shows what people like is asked about once more when that 
   await openApp(page, "/feed", "preserve");
   await expect(root).toHaveAttribute("data-analytics", "on");
   if (COVERED_SINCE === null) {
-    // Until the words are live, nobody is asked.
-    expect(await record()).toMatch(saved("11"));
+    // Until the words are live, nobody is asked. Their yes is still from before the visit counter.
+    expect(await record()).toMatch(/\.11$/);
     await expect(root).toHaveAttribute("data-consent-notice", "closed");
     return;
   }
@@ -334,4 +335,9 @@ test("Yes and No thanks each answer in one press, and a browser that keeps no co
   await notice.getByRole("button", { name: words.cookies.no, exact: true }).click();
   await expect(root).toHaveAttribute("data-consent-notice", "closed");
   await expect(root).toHaveAttribute("data-analytics", "off");
+  // Nor is it asked again on the next page.
+  await page.getByRole("button", { name: "Search", exact: true }).first().click();
+  await expect(page).toHaveURL(/\/search/);
+  await waitForState(root, "ready");
+  await expect(root).toHaveAttribute("data-consent-notice", "closed");
 });

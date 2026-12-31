@@ -24,9 +24,14 @@ export function environmentOf(hostname: string): Environment {
   return local || /(^|[.-])ruken-preview\./.test(hostname) ? "preview" : "production";
 }
 
-/** An address without what may follow it or name a person's own link: an invite, a parent's answer, a try or a play token. */
-export const plainAddress = (address: string): string =>
-  address.replace(/[?#].*$/s, "").replace(/\/(i|p|parent|try)\/[^/]+/, "/$1/-");
+/** What names a person's own link: an invite, a parent's answer, a try or a play token. */
+const OWN_LINK = /\/(i|p|parent|try)\/[^/]+/;
+
+/** Whether whoever has this address could use somebody's own link. */
+export const isOwnLink = (address: string): boolean => OWN_LINK.test(address.replace(/[?#].*$/s, ""));
+
+/** An address without what may follow it or name a person's own link. */
+export const plainAddress = (address: string): string => address.replace(/[?#].*$/s, "").replace(OWN_LINK, "/$1/-");
 
 interface Report {
   request?: { url?: string; query_string?: unknown };

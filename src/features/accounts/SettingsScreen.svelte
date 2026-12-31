@@ -110,8 +110,10 @@
     busy = true;
     try {
       if (section === "cookies") {
+        const before = readConsent(undefined, document.cookie);
         document.cookie = consentCookie(
-          consentValue({ errors, analytics }, new Date()),
+          // A yes that stands as it was isn't a new answer.
+          consentValue({ errors, analytics }, new Date(), analytics ? before : undefined),
           location.protocol === "https:",
         );
         const saved = readConsent(undefined, document.cookie);
