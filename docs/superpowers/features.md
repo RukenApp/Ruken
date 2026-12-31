@@ -445,7 +445,8 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 - Keep playing and the library: `tests/journeys/you-page.pw.ts` › `the You page shows Keep playing with hours and the library's Played, Wishlist, and Playtests tabs`
 - Saved, Liked, Reposts, and Sent: `tests/journeys/you-page.pw.ts` › `saved, liked, reposted, and sent games are listed and each empty state shows`
 - Your feed: `tests/journeys/you-page.pw.ts` › `Your feed shows what it learned, takes a chip off, turns learning off, and starts fresh with Undo`
-- Your own page is one page, `/me` and your address alike, with Library, Saved and Liked that only you see: `tests/journeys/you-page.pw.ts` › `You opens your own page at Library, with Saved and Liked beside what others see`
+- Your own page is one page, at your username, with Library, Saved and Liked that only you see: `tests/journeys/you-page.pw.ts` › `You opens your own page at Library, with Saved and Liked beside what others see`
+- `/me` works for anyone: it asks a visitor to sign in, and leads to your username, also after you change it: `tests/journeys/you-page.pw.ts` › `You goes to your own username, and Back leaves it with one press`
 - Wishlist Undo restores the original row: `tests/journeys/you-page.pw.ts` › `wishlist Undo restores the original row and focus before and after release`
 
 ## Reviews (slice 5)

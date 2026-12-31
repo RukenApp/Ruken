@@ -1,7 +1,8 @@
-<!-- One page for everyone, your own included: `/@name` and `/me` draw the same screen. -->
+<!-- One page for everyone, your own included: `/me` leads to it. -->
 <script lang="ts">
+  import { afterNavigate } from "$app/navigation";
   import { page } from "$app/state";
-  import { MakerPageScreen } from "../features/profiles/profiles.browser.ts";
+  import { MakerPageScreen, markMine } from "../features/profiles/profiles.browser.ts";
   import { followMaker } from "../features/actions/actions.browser.ts";
   import { MarkGrid, OwnLibrary, PrivateLine } from "../features/you/you.browser.ts";
   import { getWords } from "../lib/ui/words.ts";
@@ -32,6 +33,10 @@
       words.unfollowed(name),
     );
     return { commands, follow };
+  });
+  // For the day they change their username ([handle=at]/+error.svelte).
+  afterNavigate(() => {
+    if (data.own) markMine();
   });
 </script>
 
