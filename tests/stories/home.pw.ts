@@ -75,11 +75,11 @@ for (const size of SIZES) {
   });
 }
 
-test("Play asks a visitor to sign in, says what it costs, and gives the focus back", async ({ page }) => {
+test("Play asks a visitor to sign in, says it is free until launch, and gives the focus back", async ({ page }) => {
   await open(page, "picked-today", COMPUTER);
   await play(page).click();
   await expect(card(page)).toBeVisible();
-  await expect(card(page)).toContainText("Free until launch, then $9.99 a month.");
+  await expect(card(page)).toContainText("Free until launch.");
   await page.keyboard.press("Escape");
   await expect(card(page)).toBeHidden();
   await expect(play(page)).toBeFocused();
