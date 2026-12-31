@@ -59,6 +59,7 @@ test("robots and the sitemap answer, and a preview is kept out of search", async
     ...KINDS.map(kind => "/contact/" + kind),
     "/copyright",
     "/accessibility",
+    "/licenses",
     "/terms",
     "/privacy",
     "/cookies",

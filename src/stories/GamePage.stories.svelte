@@ -11,7 +11,7 @@
     type Gate,
     type GamePage,
   } from "../features/games/games.browser.ts";
-  import { PlaytestNotes } from "../features/playtest/playtest.browser.ts";
+  import { loadPlaytestNotes } from "../features/playtest/playtest.browser.ts";
   import { loadPostReport } from "../features/actions/actions.browser.ts";
   import Button from "../lib/ui/Button.svelte";
   import { pickGamePageWords } from "../lib/words/gamepage/index.ts";
@@ -24,6 +24,7 @@
   import shot from "../../tests/support/sample-game/0.jpg";
 
   const { Story } = defineMeta({ title: "Games/Game page" });
+  const PlaytestNotes = await loadPlaytestNotes();
   const game: GamePage = {
     state: "ready",
     name: "Orbit Hop",
