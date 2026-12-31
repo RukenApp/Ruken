@@ -25,6 +25,10 @@
   .pill:not(:lang(en)) {
     white-space: normal;
   }
+  /* A row can have the page's colour, where the pill would not show. */
+  :global(:where(.rk-row)) .pill {
+    background: var(--felt-deep);
+  }
   .live {
     background: var(--done);
     color: var(--chalk);

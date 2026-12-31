@@ -37,6 +37,7 @@
 }
 .studio .panel {
   --field-bg: var(--felt);
+  --row-bg: var(--felt);
   padding: var(--space-5);
   background: var(--felt-raised);
   border-radius: var(--radius-tile);
@@ -180,9 +181,12 @@
   align-items: center;
   gap: var(--space-4);
 }
-.studio .row + .row {
+.studio .row + .row:not(.rk-row) {
   border-top: var(--line) solid var(--wash);
   padding-top: var(--space-3);
+}
+.studio :is(.group, .stack) > .rk-row {
+  margin-top: 0;
 }
 .studio .issue,
 .studio .panel .remove {

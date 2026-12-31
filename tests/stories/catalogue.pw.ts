@@ -10,6 +10,7 @@ import { padReachesEverything, plugInPad } from "../support/pad.ts";
 import { contrast } from "../../src/features/profiles/themes.ts";
 import wada from "../../src/stories/wada-2.json" with { type: "json" };
 import { CONTROLS, layoutProblems as problems } from "../support/layout.ts";
+import { rowProblems } from "../support/rows.ts";
 
 const LAYOUTS = [
   { name: "small phone", width: 360, height: 640 },
@@ -260,6 +261,7 @@ for (const story of stories) {
           );
         }
         expect(await problems(page), layout.name).toEqual([]);
+        expect(await rowProblems(page), "a row someone presses is a solid button").toEqual([]);
         if (story.name.startsWith("GamePageScreen custom")) {
           const screen = page.locator('[data-themed="true"]');
           await expect(screen).toBeVisible();

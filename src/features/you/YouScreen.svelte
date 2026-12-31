@@ -30,7 +30,7 @@
   </header>
   <OwnLibrary {...home} {visit} />
   {#if !home.load}
-    <div class="links">
+    <div>
       {#each lists as key (key)}<Row title={w.lists[key]} onclick={() => visit("/me/" + key)} />{/each}
     </div>
   {/if}
@@ -51,10 +51,5 @@
   h1 {
     margin: 0;
     font: var(--weight-text) var(--title-md) / var(--line-tight) var(--pg-font);
-  }
-  .links {
-    background: var(--felt-raised);
-    border-radius: var(--radius-box);
-    padding: var(--space-2);
   }
 </style>

@@ -38,6 +38,7 @@
 <li tabindex="-1">
   {#if item.href}
     <a
+      class="rk-row"
       href={resolve(item.href as PathnameWithSearchOrHash)}
       onkeydown={event => {
         if (event.key === " ") {
@@ -59,13 +60,10 @@
   a {
     scroll-margin-block: calc(var(--top-row-height) + var(--space-3)) var(--space-3);
   }
-  li {
-    border-top: var(--thin-line) solid var(--wash);
-  }
   a {
     display: block;
+    padding-inline: var(--space-3);
     text-decoration: none;
-    border-radius: var(--radius-chip);
   }
   .care {
     display: grid;
@@ -89,7 +87,6 @@
   }
   li :global(.row) {
     padding: var(--space-3) 0;
-    border: 0;
     line-height: 1.3;
   }
   li :global([data-look-again]) {

@@ -71,6 +71,7 @@
                 ? profile.hid.line
                 : null}
         <a
+          class="rk-row"
           data-check={check}
           href={resolve(kept(`/make/page/${room.id}`))}
           aria-label={check ? together(common.sentence(named(room.id)), room.line) : named(room.id)}
@@ -95,13 +96,18 @@
 </EditorForm>
 
 <style>
-  nav,
+  nav {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+  }
+  nav a.rk-row {
+    margin: 0;
+    padding-inline: var(--space-1) var(--space-3);
+  }
   .banner {
     border-radius: var(--radius-small);
     background: var(--felt-raised);
-    padding: 0 var(--space-3);
-  }
-  .banner {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -119,9 +125,6 @@
   }
   a :global(.row) {
     min-width: 0;
-  }
-  a:first-child :global(.row) {
-    border: none;
   }
   .see,
   .take {
