@@ -1,4 +1,4 @@
-import { afterEach, expect, it, spyOn } from "bun:test";
+import { afterAll, afterEach, expect, it, spyOn } from "bun:test";
 import { readFileSync } from "node:fs";
 import { answerTo } from "../../src/features/staff/answer.ts";
 import { fetchWithin, timedFetch, WAIT_BUDGET_MS } from "../../src/lib/machines/budget.ts";
@@ -8,6 +8,7 @@ import { code, files } from "../support/source.ts";
 
 const fetched = spyOn(globalThis, "fetch");
 afterEach(() => fetched.mockReset());
+afterAll(() => fetched.mockRestore());
 
 it("sends a change with its receipt and body, and leaves both out when there are none", async () => {
   fetched.mockResolvedValue(new Response());

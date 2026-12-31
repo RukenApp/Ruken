@@ -1,5 +1,6 @@
 import pg from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test";
+import { codeKeys } from "../../../src/features/accounts/codes.ts";
 import { purgeDueAccounts, requestDeletion, restoreOnSignIn } from "../../../src/features/accounts/deletion.ts";
 import { leavers } from "../../../src/features/money/store/leaving.ts";
 import { hashNumber } from "../../../src/features/accounts/phone.ts";
@@ -80,9 +81,7 @@ async function seedPerson() {
       { identifier: email, value: "token-a", expiresAt },
       { identifier: "reset-password:abc", value: user.id, expiresAt },
       { identifier: "email-otp", value: email, expiresAt },
-      // A texted code is kept by the number, and a password-reset code by the number and a suffix.
-      { identifier: number, value: "123456:0", expiresAt },
-      { identifier: `${number}-request-password-reset`, value: "654321:0", expiresAt },
+      ...codeKeys(number).map(identifier => ({ identifier, value: "123456:0", expiresAt })),
     ],
   });
   // A sign-up this number started and never finished.
@@ -242,7 +241,7 @@ describe("purgeDueAccounts", () => {
     });
     expect(
       await db().verification.count({
-        where: { identifier: { in: [number, `${number}-request-password-reset`] } },
+        where: { identifier: { in: codeKeys(number) } },
       }),
     ).toBe(0);
     expect(await db().pendingSignUp.count({ where: { numberHash: hashNumber(number, SECRET) } })).toBe(0);

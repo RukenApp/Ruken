@@ -4,13 +4,14 @@ import { APIError, createAuthMiddleware } from "better-auth/api";
 import { phoneNumber } from "better-auth/plugins";
 import { systemClock, type Clock } from "../../lib/clock.ts";
 import type { RunInBackground } from "./ports.ts";
-import { type AccountDatabase, accountBy, authAdapter, hasMoney, isTaken } from "./repository.ts";
+import { type AccountDatabase, accountBy, authAdapter, hasMoney, isTaken, signOutEverywhere } from "./repository.ts";
 import { bannedPhoneKey } from "../../lib/server/keys.ts";
 import type { Mailer } from "../../lib/server/mail.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { isMadeUpNumber, type Texter } from "../../lib/server/text.ts";
 import { authLimitsPlugin } from "./auth-limits-plugin.ts";
 import { resetChannel, type CodeWent } from "./changed-hands.ts";
+import { CODE_TRIES } from "./codes.ts";
 import { removeAllComputers } from "./computer-keys.ts";
 import { WELCOME_BACK_COOKIE, WELCOME_BACK_MAX_AGE_SECONDS, type CookiePolicy } from "./cookies.ts";
 import { restoreOnSignIn } from "./deletion.ts";
@@ -197,10 +198,14 @@ export function createAuth(options: AuthOptions) {
       // A reset signs every device out, and does not sign anyone in.
       revokeSessionsOnPasswordReset: true,
       onPasswordReset: async ({ user }) => {
-        // better-auth calls this after saving the new password and before it signs every device out,
-        // and an error thrown here would skip the signing out (and answer 500, though the password
-        // did change). So nothing here may throw: a stolen session must not outlive the reset
-        // because Twilio or the database hiccuped.
+        // better-auth signs every device out and then saves the new password, so a device could get in with the old one in
+        // between. It calls this after both, so everyone is signed out once more. Nothing here may throw: the answer would
+        // be 500, though the password did change, and the steps after it would be skipped.
+        try {
+          await signOutEverywhere(prisma, user.id);
+        } catch {
+          log("devices not signed out again after a reset");
+        }
         // A reset also ends every computer's key, on its own try so a failure here never stops the signing out.
         try {
           await removeAllComputers(prisma, user.id);
@@ -314,7 +319,7 @@ export function createAuth(options: AuthOptions) {
       phoneNumber({
         otpLength: 6,
         expiresIn: TEN_MINUTES_SECONDS,
-        allowedAttempts: 3,
+        allowedAttempts: CODE_TRIES,
         phoneNumberValidator: number =>
           isEmail(number)
             ? typedEmail(number, options.production) === number
