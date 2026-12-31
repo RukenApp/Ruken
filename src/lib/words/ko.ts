@@ -319,6 +319,7 @@ export const words = {
   },
   gameLoading: {
     gettingReady: "준비하는 중",
+    slow: "아직 준비하고 있어요. 큰 게임은 처음에 시간이 더 걸려요.",
     back: "돌아가기",
     tell: "제작자에게 알리기",
     failed: (name: string) => `${name}: 불러오지 못했어요`,

@@ -188,3 +188,28 @@ it("shows the maker's picture only when their page is listed and they are an adu
     }
   });
 });
+
+it("says why a game has its age, in its maker's words too, and what else its maker said of it", async () => {
+  await request(async () => {
+    const read = async () => {
+      const game = await gamePage(GAMES[2].slug, null);
+      if (game.state !== "ready") throw new Error(game.state);
+      return game;
+    };
+    const where = { id: GAMES[2].id };
+    await database.prisma.game.update({
+      where,
+      data: {
+        contentAnswers: { fighting: "cartoon", scary: "none", language: "mild", rightAway: true },
+        contentNote: "Two words a pirate would say.",
+        goodToKnow: ["flashing_lights"],
+      },
+    });
+    expect(await read()).toMatchObject({
+      why: ["Fighting", "Rude words", "Two words a pirate would say."],
+      also: ["Flashing lights"],
+    });
+    await database.prisma.game.update({ where, data: { contentAnswers: {}, contentNote: null, goodToKnow: [] } });
+    expect(await read()).toMatchObject({ why: [], also: [] });
+  });
+});
