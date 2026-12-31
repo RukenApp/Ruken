@@ -30,32 +30,38 @@
   let asking = $state(open);
   let phase = $state<Phase>("ready"),
     language = $state(false);
-  /** What the server said about each one, by its id. */
-  let answers = $state<Record<string, { in: boolean; says: string }>>({});
+  /** What the server said about each one, by its id. One with no answer may still have gone in, so it is never said not to have. */
+  type Answer = { went: "in" | "out" | "unsure"; says: string };
+  let answers = $state<Record<string, Answer>>({});
   /** What was decided. The buttons that held the focus are gone, so it takes it. */
   let said = $state<HTMLElement>();
   const count = $derived(view.languages.length),
-    busy = $derived(phase === "deciding"),
-    left = $derived(view.languages.filter(({ id }) => answers[id] && !answers[id].in));
-  const outcome = $derived(
-    !left.length
-      ? spoken.allIn(count)
-      : left.length === count
-        ? spoken.noneIn
-        : spoken.someIn(count - left.length, left.map(({ name }) => name).join(", ")),
-  );
+    busy = $derived(phase === "deciding");
+  const that = (went: Answer["went"]) => view.languages.filter(({ id }) => answers[id]?.went === went);
+  const names = (all: Languages["languages"]) => all.map(({ name }) => name).join(", ");
+  const outcome = $derived.by(() => {
+    const [went, out, unsure] = [that("in"), that("out"), that("unsure")];
+    if (went.length === count) return spoken.allIn(count);
+    return [
+      went.length && spoken.someIn(went.length),
+      out.length && spoken.out(names(out)),
+      unsure.length && spoken.unsureOf(names(unsure)),
+    ]
+      .filter(Boolean)
+      .join(" ");
+  });
 
   /** One language's yes, on the version that was read here. */
-  async function letIn({ id, version }: Languages["languages"][number]) {
+  async function letIn({ id, version }: Languages["languages"][number]): Promise<Answer> {
     try {
       const response = await timedFetch("/api/staff/listings/" + id, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ version, decision: "accepted" }),
       });
-      return { in: response.ok, says: String((await response.json()).says) };
+      return { went: response.ok ? "in" : "out", says: String((await response.json()).says) };
     } catch {
-      return { in: false, says: w.failed };
+      return { went: "unsure", says: spoken.unsure };
     }
   }
   /** One after the other: each holds the game while it is answered. */
@@ -77,9 +83,9 @@
   {#each view.languages as one (one.id)}
     {@const answer = answers[one.id]}
     <Tile title={one.name}>
-      <div class="language" data-language={one.code} data-answer={answer && (answer.in ? "in" : "out")}>
+      <div class="language" data-language={one.code} data-answer={answer?.went}>
         <SpokenLines name={one.name} code={one.code} lines={one.lines} />
-        {#if answer?.in}<p><b>{answer.says}</b></p>
+        {#if answer?.went === "in"}<p><b>{answer.says}</b></p>
         {:else if answer}<PressError text={answer.says} />
         {:else if !view.own}
           <Button
@@ -118,10 +124,13 @@
     title={shell.sure}
     {busy}
     onclose={() => (asking = false)}
-    onlanguage={() => (language = true)}
+    onlanguage={() => {
+      // Another language loads the page again, which would leave the rest unanswered.
+      if (!busy) language = true;
+    }}
   >
     <p>{spoken.sure(count, view.game.name)}</p>
-    <p>{view.languages.map(({ name }) => name).join(", ")}</p>
+    <p>{names(view.languages)}</p>
     {#snippet actions()}
       <Button wide state={busy ? "busy" : "rest"} onclick={letAllIn}>{spoken.accept(count)}</Button>
     {/snippet}

@@ -551,12 +551,35 @@ test("a game's languages are read together and let in with one yes, each by its 
   await expect(call.getByRole("button", { name: "To check" })).toBeVisible();
 });
 
-test("with no connection no language goes in, and the page says so", async ({ page }) => {
-  await page.route("**/api/staff/listings/*", route => route.abort());
+test("a language whose answer never came is never said to be out, because it may be in", async ({ page }) => {
+  await page.route("**/api/staff/listings/*", route =>
+    route.request().url().endsWith("j".repeat(24)) ? route.abort() : route.fulfill({ json: { says: "Accepted." } }),
+  );
   await open(page, "LanguagesCase asking");
   await page.getByRole("dialog").getByRole("button", { name: "Let all 3 in" }).click();
-  await expect(page.getByRole("status")).toHaveText("Nothing went in.");
-  await expect(page.getByRole("alert")).toHaveCount(3);
+  await expect(page.getByRole("status")).toHaveText(
+    "2 are in. We can't tell if these went in: Japanese (日本語). Look in To check.",
+  );
+  await expect(page.getByRole("alert")).toHaveText(/may or may not be in/);
+});
+
+test("the language of the page can't be changed while the answers go out, which would stop the rest", async ({
+  page,
+}) => {
+  let go = () => {};
+  const held = new Promise<void>(done => (go = done));
+  await page.route("**/api/staff/listings/*", async route => {
+    await held;
+    await route.fulfill({ json: { says: "Accepted." } });
+  });
+  await open(page, "LanguagesCase asking");
+  const card = page.getByRole("dialog");
+  await card.getByRole("button", { name: "Let all 3 in" }).click();
+  await card.getByRole("button", { name: /Language/ }).click();
+  await expect(card).toHaveCount(1);
+  await expect(card).toContainText("Sure?");
+  go();
+  await expect(page.getByRole("status")).toHaveText("All 3 are in.");
 });
 
 test("the maker of a game's languages can't let them in", async ({ page }) => {

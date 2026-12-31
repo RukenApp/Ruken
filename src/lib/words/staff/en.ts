@@ -497,8 +497,10 @@ export const words = {
         : `Let these ${n} languages in? People who play ${game} read them right away.`,
     back: (name: string) => `Send ${name} back`,
     allIn: (n: number) => (n === 1 ? "It's in." : `All ${n} are in.`),
-    someIn: (n: number, names: string) => `${n} ${n === 1 ? "is" : "are"} in. These didn't go in: ${names}.`,
-    noneIn: "Nothing went in.",
+    someIn: (n: number) => `${n} ${n === 1 ? "is" : "are"} in.`,
+    out: (names: string) => `These didn't go in: ${names}.`,
+    unsure: "We lost the connection, so this may or may not be in. To check still lists it if it isn't.",
+    unsureOf: (names: string) => `We can't tell if these went in: ${names}. Look in To check.`,
   },
   queue: {
     yours: "Yours",
