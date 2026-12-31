@@ -6,6 +6,12 @@
 
   let { checked = $bindable(false), label, error }: { checked?: boolean; label: string; error?: string } = $props();
   const id = $props.id();
+  /** Enter ticks it too, as it presses everything else on Ruken. The browser would send the form. */
+  function press(event: KeyboardEvent & { currentTarget: HTMLInputElement }) {
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    if (!event.repeat) event.currentTarget.click();
+  }
 </script>
 
 <div data-state={error ? "wrong" : checked ? "on" : "off"}>
@@ -13,6 +19,7 @@
     <input
       type="checkbox"
       bind:checked
+      onkeydown={press}
       aria-invalid={error ? true : undefined}
       aria-describedby={error ? `${id}-line` : undefined}
     />
