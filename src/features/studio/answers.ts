@@ -126,7 +126,7 @@ export function chips(words: Record<string, string>) {
 const SAVE_MS = 30_000;
 /** These bring or copy all of a game's files, up to 500 MB, before they answer. One given up on would have to start again. */
 const MOVE_MS = 5 * 60_000;
-const MOVES = /\/(?:state|send|ok|zip\/[^/]+|versions\/(?:new|[^/]+\/files))(?:\?|$)/;
+const MOVES = /^\/api\/make\/[^/]+\/(?:state|send|ok|zip\/[^/]+|versions\/new|editions\/[^/]+\/(?:files|send))(?:\?|$)/;
 
 /** How long this waits for its answer. */
 export const waitFor = (path: string, input: unknown) =>
