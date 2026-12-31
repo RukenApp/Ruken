@@ -560,7 +560,7 @@ V1 was read from `RukenApp/RukenAppV1` at `main` (archived): its last roadmap (`
 | Reviews: write, all reviews with bars, sorting, Helpful (apps spec; V2 00:12) | 5 | Drawn: game `#write` `#reviews` |
 | Talks and a talk's thread (V2 07:16, 07:38) | 5 | Drawn: game `#talks` `#thread` |
 | Achievements: what you can earn, which you have, how many players have each; "New" instead of a percent until about 50 players (apps spec; V2 00:36; owner 2026-12-05) | 9 | Drawn: game `#achievements`; "New" in the pop-up, play `#ach.anew` |
-| Leaderboards from a game's stats (apps spec, Ruken hooks) | after public launch (V1 roadmap) | Needs |
+| Leaderboards from a game's stats (apps spec, Ruken hooks) | cut (owner, 2026-12-31) | None |
 | **Store on the game page: DLC and subscriptions, each with its price and Buy** (makers' sales 5.1; owner 07:47) | 9 | Drawn: game `#store`, `#store.buy`, `#custom.bought` |
 | Playtest: Ask to playtest, Take back my ask, Play with the Playtest tag (playtesting) | 4 | Drawn: game `#tester` |
 | Make it yours: the maker's colours, title font and banner (V2 00:02) | 4 | Drawn: game `#custom` `#edit` |
@@ -672,7 +672,7 @@ V1 was read from `RukenApp/RukenAppV1` at `main` (archived): its last roadmap (`
 |---|---|---|
 | Staff review before a game goes live; decision day, Friday noon New York, with weekly seats (V2 22:16; decision day) | 4 | Drawn 2026-12-12 (mockup step 4, `staff.html`; was: Needs (V1 used a command; the admin screens below replace it)) |
 | The admin portal: staff sign-in with an authenticator app, staff roles, one superadmin, the owner, plus Leads (main design 5.5; V1 slice 4; owner, 2026-12-12 04:47 UTC) | 8 | Drawn 2026-12-12 (mockup step 4, `staff.html`; was: Needs). Built |
-| AI review: an AI plays each game and says yes or no; staff see only appeals (RukenPrivate AI review) | 8 | Drawn 2026-12-12 (mockup step 4, `staff.html`; was: Needs (the appeal screens)). Built: asks to look again, and the AI's finding, off until Gate 3. Not built: an AI that plays a game. A person plays every game that gets in (owner, 2026-12-22) |
+| AI review (an AI that plays each game was cut, owner, 2026-12-31): an AI looks at each game; staff see only appeals (RukenPrivate AI review) | 8 | Drawn 2026-12-12 (mockup step 4, `staff.html`; was: Needs (the appeal screens)). Built: asks to look again, and the AI's finding, off until Gate 3. Not built: an AI that plays a game. A person plays every game that gets in (owner, 2026-12-22) |
 | Reports queue; take down a game or page; suspend an account; remove a review, each with a reason (main design 5.5; apps spec) | 8 | Drawn 2026-12-12 (mockup step 4, `staff.html`; was: Needs). Built |
 | Photos and banners checked for nudity and violence; links checked against an unsafe-sites list (apps spec) | 8 | Drawn 2026-12-12 (mockup step 4, `staff.html`; was: Needs (the held states)). Built: Ruken's own link rules, the Held queue, and locking a picture that could harm a child. Not built, Gate 3: the picture check and the unsafe-sites list. Pictures and banners show at once (owner, 2026-12-22) |
 | Every staff action recorded; money actions need a second person (main design 5.5) | 8 | Drawn 2026-12-12 (mockup step 4, `staff.html`; was: Needs). Built: the Record, and the second yes for a refund that needs Money. Built, shut: a month, a hold's end, a payday, a fix and money given back (Slice 10) |
@@ -698,7 +698,7 @@ V1 was read from `RukenApp/RukenAppV1` at `main` (archived): its last roadmap (`
 | Buying in the apps through each store, 10% higher where a store takes a cut (apps spec) | 11 | Drawn: site `#storebuy` `.storesheet` `.bought`; joining in the apps, join `#join.app` (`.gp` `.storesheet` `.appno`) `#done.app`; cancel in the store's settings, profile `#player.mine.smem.mpaid.inapp` (owner, 2026-12-11 21:36 UTC) |
 | Push notifications, links that open in the app, the offline screen (apps spec) | 11 | Drawn: site `#push` `.os` `.pushno`, `#openapp`, `#offapp` |
 | A test copy beside the live one (V2's preview per pull request), and feature switches (apps spec) | 1, 11 | No screen |
-| A/B tests (apps spec) | after public launch | No screen |
+| A/B tests (apps spec) | cut (owner, 2026-12-31) | None |
 
 ### Topic 14: Creators
 
@@ -792,7 +792,7 @@ Every command keeps V1's rules: it answers in the same words as the screen, and 
 
 ## 6. After public launch, and not yet placed
 
-- After public launch (V1 roadmap): sign in with Google (and Apple with it), the Mac App Store, Microsoft Store and Linux stores, leaderboards, A/B tests. V2 also keeps here: gifting extras and passes to a friend (owner card 2026-12-05 17:38 UTC), offline play, a real membership price, free-play codes and bringing a member (membership stays $0, owner's 00:10 UTC card).
+- After public launch (V1 roadmap): sign in with Google (and Apple with it), the Mac App Store, Microsoft Store and Linux stores. V2 also keeps here: gifting extras and passes to a friend (owner card 2026-12-05 17:38 UTC), offline play, a real membership price, free-play codes and bringing a member (membership stays $0, owner's 00:10 UTC card).
 - More languages than Slice 11.6's eight (owner, 2026-12-05 17:29 UTC): every main language of every country where both Coinflow (cards or crypto) and Twilio Verify texts work; one country list in one place (slice 3) decides both sign-up and languages. Checked 17:30 UTC: Coinflow crypto pay-ins are worldwide and Twilio Verify covers its full messaging list plus China, so the overlap is nearly every country except those US law blocks (to confirm with Coinflow before slice 3).
 - Not yet placed, waiting on the owner (V1 roadmap): a person checking the AI wherever Ruken uses AI.
 - Not doing: NFTs of any kind, including the "Transfer ownership" package and on-chain maker records (owner, 2026-12-06 20:55 UTC). Crypto payments stay, with money converted into whatever Ruken and each maker pick (slice 10).

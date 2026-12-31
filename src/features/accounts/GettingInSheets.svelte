@@ -16,6 +16,7 @@
   import PickerList from "../../lib/ui/PickerList.svelte";
   import TextField from "../../lib/ui/TextField.svelte";
   import TwoWays from "../../lib/ui/TwoWays.svelte";
+  import { hides } from "../../lib/ui/hides.ts";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickEmailWords } from "../../lib/words/email/index.ts";
   import { pickInviteWords } from "../../lib/words/invites/index.ts";
@@ -90,7 +91,10 @@
     sample?: Sample;
     onstep?: (route: "/sign-in" | "/sign-up" | "/forgot-password", step?: Sheet) => void;
     onclose?: () => void;
-    ondone?: (waits: boolean) => void;
+    /** `addsEmail`: they have no email here yet, and need one from now on. */ ondone?: (
+      waits: boolean,
+      addsEmail?: boolean,
+    ) => void;
   } = $props();
 
   const initial = untrack(() => sample);
@@ -109,6 +113,8 @@
   let isAdult = $state(untrack(() => adult));
   /** Whether "Use email" was pressed. It goes away with the press, so the caret moves to the box it made. */
   let toEmail = $state(false);
+  /** Phone sign-in is off, so every card asks for an email. Only signing in still takes a number, from someone who joined with one. */
+  const mailOnly = hides("phone");
   const ways = [
     { value: "phone", label: e.ways.phone },
     { value: "email", label: e.ways.email },
@@ -140,7 +146,9 @@
   const place = $derived(dials(sheet) ? dial : selected);
   // Where we send no texts, an email is the only way in.
   let way = $state<Way>(
-    untrack(() => initial?.way ?? (selected.emailOnly || (inviteOnly && start === "signup") ? "email" : "phone")),
+    untrack(
+      () => initial?.way ?? (mailOnly || selected.emailOnly || (inviteOnly && start === "signup") ? "email" : "phone"),
+    ),
   );
   /** They picked a way themselves, so another card keeps it. */
   let chose = false;
@@ -178,6 +186,8 @@
   const number = $derived(way === "email" ? typed : dialedNumber(place.dialing, phone));
   /** Joining with an email asks where they live. A phone number says it. */
   const asksCountry = $derived(sheet === "signup" && way === "email");
+  /** Their number gets no code, so nothing but time opens it again. */
+  const shut = $derived(mailOnly && way === "phone");
   const picksWay = $derived(sheet === "signin" || sheet === "signup" || sheet === "forgot" || sheet === "parent");
   let picker = $state<{ part: Part; choices: Choice[] } | null>(null);
   const labels = $derived({
@@ -283,6 +293,10 @@
     toEmail = true;
     edit();
   }
+  function usePhone() {
+    way = "phone";
+    edit();
+  }
   function edit() {
     if (busy) return;
     reason = "";
@@ -303,6 +317,7 @@
       picked = false;
     }
     if (next === "signup" && dials(sheet) && way === "phone" && (picked || textsReach(selected))) liveIn(dial);
+    if (mailOnly) way = "email";
     // While people wait to be let in, an email surely reaches them, and a text may not.
     if (next === "signup" && inviteOnly && !chose && !phone) way = "email";
     sheet = next;
@@ -345,7 +360,7 @@
 
   /** The button of a card that has nothing to send: it leads to another card, or out. True when it did. */
   function leads(resend: boolean) {
-    if (sheet === "signin" && reason === "locked") turn("forgot");
+    if (sheet === "signin" && reason === "locked" && !shut) turn("forgot");
     else if (sheet === "signup" && reason === "taken") turn("signin");
     else if (sheet === "forgot" && reason === "nophone") turn("signup");
     else if (sheet === "young" || reason === "told") close();
@@ -434,7 +449,7 @@
   function follow({ outcome, ...result }: Outcome, step: Sheet, resend: boolean) {
     switch (outcome) {
       case "signed-in":
-        return ondone?.(!!result.waits);
+        return ondone?.(!!result.waits, !!result.addsEmail);
       case "has-yes":
         return ondone?.(waits);
       case "country-closed":
@@ -462,7 +477,7 @@
       case "taken":
         suggestions = result.suggestions ?? [];
     }
-    reason = reasonOf(outcome);
+    reason = outcome === "locked" && shut ? "many" : reasonOf(outcome);
   }
   function sentAgain() {
     digits = "";
@@ -578,18 +593,18 @@
           </p>{/if}
         {#if picksWay}
           {@const parent = sheet === "parent"}
-          <div class="way">
-            <TwoWays
-              label={e.way}
-              {ways}
-              bind:value={way}
-              onchange={() => {
-                toEmail = false;
-                chose = true;
-                edit();
-              }}
-            />
-          </div>
+          {#if !mailOnly}<div class="way">
+              <TwoWays
+                label={e.way}
+                {ways}
+                bind:value={way}
+                onchange={() => {
+                  toEmail = false;
+                  chose = true;
+                  edit();
+                }}
+              />
+            </div>{/if}
           {#if way === "email"}
             <TextField
               label={parent ? by.parentPhone : words.field.email}
@@ -734,6 +749,9 @@
             <Button variant="link" onclick={() => turn("signup")}>{queues ? iv.make : w.make}</Button>
             {#if reason !== "locked"}
               <Button variant="link" onclick={() => turn("forgot")}>{w.title.forgot}</Button>
+              {#if mailOnly}<Button variant="link" onclick={way === "email" ? usePhone : useEmail}>
+                  {way === "email" ? e.byPhone : e.useEmail}
+                </Button>{/if}
               <a class="about" href={resolve("/(public)/about")}>{words.settings.about}</a>
             {/if}
           {:else if sheet === "signup"}

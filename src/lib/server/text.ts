@@ -9,7 +9,7 @@ export interface TextMessage {
   body: string;
 }
 
-export type TextResult = { sent: true; providerId: string } | { sent: false; why: "allowlist" | "made_up" };
+export type TextResult = { sent: true; providerId: string } | { sent: false; why: "allowlist" | "made_up" | "off" };
 
 export interface Texter {
   send(message: TextMessage): Promise<TextResult>;
@@ -88,6 +88,17 @@ export function textFailureCode(error: unknown): string {
 const ONLY_THIS_NUMBER = [21211, 21214, 21610, 21614, 60200, 60203, 60205, 60212, 60410, 60605];
 const onlyThisText = (error: unknown) =>
   error instanceof TextError && error.twilioCode !== null && ONLY_THIS_NUMBER.includes(error.twilioCode);
+
+/**
+ * While phone sign-in and texts are off (src/lib/hidden.ts), nobody is texted and Twilio is asked nothing. Every number reads as one that
+ * changed hands, so a code for an account that joined with a phone goes to its email (changed-hands.ts).
+ */
+export const offTexter: Texter = {
+  send: () => Promise.resolve({ sent: false, why: "off" }),
+  sendCode: () => Promise.resolve({ sent: false, why: "off" }),
+  codeUsed: () => Promise.resolve(),
+  changedHands: () => Promise.resolve("yes"),
+};
 
 /**
  * The same Texter, but `report` hears when texts as a whole have stopped: Twilio refuses our key, the account is out of money or the

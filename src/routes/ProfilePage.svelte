@@ -14,9 +14,7 @@
 
   let {
     data,
-    view,
   }: {
-    view?: "member";
     data: Pick<PageData, "profile" | "following" | "initialList" | "viewerHandle" | "languages" | "own"> &
       Partial<Pick<PageData, "team">>;
   } = $props();
@@ -56,7 +54,6 @@
       following={actions.follow.on}
       followState={actions.follow.phase}
       onfollow={actions.follow.tap}
-      {view}
       inboxNew={page.data.inboxNew}
       mine={data.own
         ? {

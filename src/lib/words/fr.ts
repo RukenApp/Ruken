@@ -124,7 +124,7 @@ export const words = {
     signedOut: {
       followed: "Connecte-toi pour voir les auteurs que tu suis",
       "your-turn": "Connecte-toi pour voir les jeux que tes amis t'envoient",
-      line: "C'est gratuit. Il te faut juste un numéro de téléphone ou un e-mail.",
+      line: "C'est gratuit. Il te faut juste un e-mail.",
     },
     end: {
       title: "C'est tout pour le moment",
@@ -142,7 +142,7 @@ export const words = {
     settings: "Réglages",
     sound: "Son",
     message: (name: string) => `Joue à ${name} sur Ruken`,
-    ask: "Ruken garde tes choix : tes j'aime, tes clips enregistrés, tes reposts, ta liste de souhaits, les auteurs que tu suis, les réglages de ton fil et tes signalements.",
+    ask: "Ruken garde tes choix : les jeux que tu aimes et enregistres, et les auteurs que tu suis.",
     back: "Retour au fil",
     playing: (people => `${people} en jeu`) as Counted,
     playingNow: ((people, n) =>
@@ -283,8 +283,7 @@ export const words = {
     display: "Ton nom",
     address: "Ton adresse de membre",
     badaddr: "Utilise de 3 à 30 lettres minuscules, chiffres et points.",
-    nameHint:
-      "Tes amis te trouvent avec ton adresse de membre. Tu pourras changer les deux plus tard dans les Réglages de ta page.",
+    nameHint: "C'est l'adresse de ta page. Tu pourras changer les deux plus tard dans les Réglages de ta page.",
     guessed: "On a deviné où tu habites d'après ton numéro de téléphone. Corrige si c'est faux.",
     placeHint: "Ça aide les jeux à bien tourner là où tu habites. Ta date de naissance reste privée.",
     done: "C'est fait, voir les jeux",
@@ -615,7 +614,7 @@ export const words = {
   progress: { label: "Avancement" },
   signInAsk: {
     title: "Connecte-toi d'abord",
-    line: "Ruken garde tes choix : ta liste de souhaits, tes avis, tes discussions, les personnes que tu suis et ce que tu achètes.",
+    line: "Ruken garde tes choix : les jeux que tu aimes et enregistres, et les auteurs que tu suis.",
     make: "Créer un compte",
   },
   share: {

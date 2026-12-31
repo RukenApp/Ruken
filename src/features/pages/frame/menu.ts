@@ -11,7 +11,7 @@ export interface PublicMenu {
 }
 
 /** What the public pages' menu lists. A page's PR adds its own line: a line with no page fails links.test.ts. */
-export function publicMenu({ menu: w }: PublicWordsShape): PublicMenu {
+export function publicMenu({ menu: w }: PublicWordsShape, apps = true): PublicMenu {
   return {
     lines: [
       { icon: "compass", label: w.explore, href: "/feed" },
@@ -33,7 +33,7 @@ export function publicMenu({ menu: w }: PublicWordsShape): PublicMenu {
           { label: w.about, href: "/about" },
           { label: w.news, href: "/news" },
           { label: w.press, href: "/press" },
-          { label: w.apps, href: "/apps" },
+          ...(apps ? [{ label: w.apps, href: "/apps" } as const] : []),
         ],
       },
       {

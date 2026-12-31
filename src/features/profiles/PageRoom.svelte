@@ -17,6 +17,7 @@
   import FilePicker from "../../lib/ui/FilePicker.svelte";
   import Switch from "../../lib/ui/Switch.svelte";
   import { loadLookAgain } from "../actions/actions.browser.ts";
+  import { hides } from "../../lib/ui/hides.ts";
   import { sectionOrder } from "./sections.ts";
   import { cropBanner, cropPhoto } from "./crop.ts";
   import EditorForm from "./EditorForm.svelte";
@@ -57,6 +58,8 @@
     ),
   );
 
+  /** Only makers put up pictures for now. Anyone can take off the one they have. */
+  const only = $derived((room === "photo" || room === "banner") && !profile.maker && hides("pictures"));
   let picker = $state<HTMLInputElement>();
   let preview = $state<string>();
   const photo = $derived(preview ?? (room === "banner" ? profile.banner : profile.photo));
@@ -112,7 +115,7 @@
 
   const order = $derived([
     ...profile.sections,
-    ...sectionOrder(null, profile.maker).filter(id => !profile.sections.includes(id)),
+    ...sectionOrder(null, profile.maker, { has: hides }).filter(id => !profile.sections.includes(id)),
   ]);
   let trigger = $state<HTMLInputElement>();
   function show(id: string, on: boolean) {
@@ -148,7 +151,8 @@
       form.set("action", button.name);
       form.set("id", button.value);
     }
-    if (room === "photo") {
+    if (room === "photo" && button?.dataset.remove !== undefined) form.set("remove", "yes");
+    else if (room === "photo") {
       if (!photo || picking || refused) return "stop";
       form.set("photo", await cropPhoto(photo, size, x, y), "photo.png");
     }
@@ -164,7 +168,13 @@
   {shown}
   upload={room === "banner" ? upload : undefined}
   disabled={(room === "photo" || room === "banner") && (!photo || picking || refused)}
-  action={room === "sections" ? undefined : room === "banner" ? w.use : room === "take-down" ? w.takeDown : w.save}
+  action={room === "sections" || only
+    ? undefined
+    : room === "banner"
+      ? w.use
+      : room === "take-down"
+        ? w.takeDown
+        : w.save}
 >
   {#snippet children(saving)}
     {#if check?.state === "held"}
@@ -202,6 +212,14 @@
           </Button>
         </section>
       {/each}
+    {:else if only && (room === "photo" || room === "banner")}
+      {@const up = profile[room]}
+      {#if up}
+        <img class={room} src={up} alt="" />
+        <Button type="submit" variant="remove" data-remove="true" state={saving ? "disabled" : "rest"}>
+          {w.takeOff}
+        </Button>
+      {:else}<p>{errors.makersOnly}</p>{/if}
     {:else if room === "banner"}
       <div inert={saving || picking}>
         <FilePicker accept="image/jpeg,image/png,image/webp" onpick={pick} />
@@ -324,6 +342,15 @@
     .section:not(:lang(en)) > :global(:first-child) {
       grid-column: 1 / -1;
     }
+  }
+  img {
+    max-width: 100%;
+    max-height: calc(var(--face) * 5);
+    justify-self: center;
+    border-radius: var(--radius-box);
+  }
+  .photo {
+    border-radius: var(--radius-round);
   }
   .themes {
     display: grid;

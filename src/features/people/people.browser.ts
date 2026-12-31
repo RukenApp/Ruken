@@ -14,7 +14,7 @@ export interface MenuProps {
   blocked: boolean;
   languages: readonly string[] | string;
   immediate?: Change;
-  initial?: "block" | "restrict" | "saving" | "failed";
+  initial?: "block" | "saving" | "failed";
   onclose: () => void;
   onreport: () => void;
   onsaved: (change: Change) => Promise<void>;

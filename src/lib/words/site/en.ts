@@ -127,6 +127,6 @@ export const words = {
     smallPrint: "The small print",
     privacy: "Privacy",
     cookies: "Cookies",
-    closing: "Ruken, 2026. Texts come from Ruken only. We never ask for your code.",
+    closing: "Ruken, 2026. We never ask for your code.",
   },
 } as const;

@@ -1,6 +1,7 @@
 import { pickProfileWords } from "../../lib/words/profiles/index.ts";
 import { systemClock, type Clock } from "../../lib/clock.ts";
 import { isAdultOn } from "../accounts/accounts.ts";
+import type { Hidden } from "../../lib/hidden.ts";
 import type { AppRoot } from "../../lib/server/root.ts";
 import {
   creatorStudio,
@@ -153,6 +154,7 @@ export async function makerPage(
   languages: readonly string[] = [],
   earns = false,
   reader?: Reader,
+  hides: ReadonlySet<Hidden> = new Set(),
 ): Promise<MakerPage | null> {
   const page = await rows.page(handle, viewer);
   if (!page) return null;
@@ -183,9 +185,8 @@ export async function makerPage(
   if (blocked) return top;
   const takenDown = own && !page.listed ? await rows.takenDown(page.userId) : null;
   const extra = await rows.extras(page.id);
-  const order = sectionOrder(extra.sections, !!live);
-  const reads = viewer && (own || friend) && order.includes("activity"),
-    activity = reads ? await rows.activity(page.userId, viewer, earns) : [];
+  const order = sectionOrder(extra.sections, !!live, hides);
+  const activity = await activityOf(rows, page.userId, viewer && (own || friend) ? viewer : null, order, earns);
   const sections = activity.length ? order : order.filter(section => section !== "activity");
   const games = sections.includes("games") ? await rows.tiles(page.userId, viewer) : [];
   if (!own && privacy === "open" && !(await rows.visit(page.id))) return null;
@@ -205,6 +206,14 @@ export async function makerPage(
     ...(await postsOf(reader, page.userId, viewer, { own, adult, friend }, clock)),
   };
 }
+
+const activityOf = (
+  rows: Rows,
+  userId: string,
+  /** Whoever may see it. */ viewer: Visitor | null,
+  order: readonly string[],
+  earns: boolean,
+) => (viewer && order.includes("activity") ? rows.activity(userId, viewer, earns) : Promise.resolve([]));
 
 type Rows = ReturnType<typeof profileRepository>;
 type Page = NonNullable<Awaited<ReturnType<Rows["page"]>>>;

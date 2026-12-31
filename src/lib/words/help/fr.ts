@@ -36,7 +36,7 @@ export const words = {
     acode: {
       title: "Je n'ai pas reçu mon code",
       lines: [
-        "Vérifie que le numéro de téléphone ou l'e-mail est le bon.",
+        "Vérifie que l'e-mail est le bon.",
         "Si on l'a envoyé par e-mail, regarde dans tes spams ou courriers indésirables.",
         "Appuie sur « Renvoyer ».",
       ],
@@ -47,7 +47,7 @@ export const words = {
       title: "J'ai oublié mon mot de passe",
       lines: [
         "Sur la page de connexion, appuie sur « Mot de passe oublié ? »",
-        "Saisis ton numéro de téléphone ou ton e-mail, et on t'envoie un code.",
+        "Saisis ton e-mail, et on t'envoie un code.",
         "Saisis le code, puis choisis un nouveau mot de passe.",
       ],
       note: code,
@@ -55,10 +55,7 @@ export const words = {
     },
     atries: {
       title: "Ruken dit que j'ai fait trop d'essais",
-      lines: [
-        "Attends un peu, puis réessaie.",
-        "Avant de demander un code, vérifie que le numéro de téléphone ou l'e-mail est le bon.",
-      ],
+      lines: ["Attends un peu, puis réessaie.", "Avant de demander un code, vérifie que l'e-mail est le bon."],
       note: "Ça protège ton compte des gens qui essaient de deviner.",
       action: signIn,
     },
@@ -77,9 +74,9 @@ export const words = {
       lines: [
         "Ouvre les Réglages, puis « E-mail ».",
         "Saisis ton mot de passe, puis ton e-mail et le code qu'on y envoie.",
-        "Ensuite, connecte-toi avec ton numéro de téléphone ou ton e-mail.",
+        "Ensuite, connecte-toi avec ton e-mail.",
       ],
-      note: "Tu as rejoint Ruken avec ton e-mail ? Ajoute ton numéro de téléphone de la même façon.",
+      note: "Tu as rejoint Ruken avec un numéro de téléphone ? Sur « Se connecter », appuie d'abord sur « J'ai rejoint Ruken avec un numéro de téléphone ». Ajoute ensuite ton e-mail.",
       action: settings,
     },
     "account-paused": {
@@ -155,7 +152,6 @@ export const words = {
     "how-the-feed-works": {
       title: "Comment marche le fil",
       lines: ["Voici comment Ruken choisit les jeux que tu vois."],
-      action: { href: "/cookies", label: "Ouvrir Cookies" },
     },
     "get-your-game-on-ruken": { title: "Mets ton jeu sur Ruken", lines: [first], action: studio },
     github: {
@@ -279,20 +275,17 @@ export const words = {
     {
       title: "Comment il marche aujourd'hui",
       lines: [
-        "Ton fil est à toi. Si tu dis oui, il apprend de ce que tu joues et regardes. Sans ton oui, ou quand on ne peut pas choisir de jeux pour toi, tout le monde voit le même fil.",
+        "Tout le monde voit le même fil.",
         "Chaque nouveau jeu a droit à un départ équitable. Les nouveaux jeux passent vers le haut pour être vus. Les bons jeux montent parce que des gens y jouent.",
         "Seules les vraies parties comptent. Le jeu est à l'écran et tu l'utilises. Un jeu laissé dans un onglet caché n'ajoute rien.",
         "Un auteur qui joue à son propre jeu n'ajoute rien. L'équipe de Ruken non plus.",
         "Les jeux à égalité échangent leurs places d'un jour à l'autre.",
         "Le fil ne s'arrête jamais. Quand tu as vu tous les jeux, il recommence.",
         "Les jeux faits pour les adultes ne sont pas dans le fil.",
-        "C'est toi qui commandes. Appuie sur « Plus ou moins de jeux comme ça » sur un clip. Dans « Toi », ouvre « Ton fil » pour changer ce qu'il apprend. Dans les Réglages, ouvre « Cookies » pour choisir séparément si on peut apprendre ce que tu aimes et si on peut voir ce qui ne marche pas.",
-        "Rien avant ton oui.",
         "Pour les auteurs. Tu peux ajouter plus d'un clip pour un jeu. Si des gens regardent ton clip mais n'appuient pas sur Jouer, on te le dira.",
         "Ce qu'on garde pour nous. On garde les chiffres exacts pour nous, pour que personne ne puisse tricher avec le fil.",
       ],
     },
-    { title: "Bientôt", lines: ["Pour les auteurs, on montrera le clip qui donne envie de jouer au plus de gens."] },
     {
       title: "Ce qu'on ne fait jamais",
       lines: [
@@ -334,7 +327,7 @@ export const words = {
     {
       title: "1. Rejoins Ruken",
       lines: [
-        "Rejoins Ruken avec ton numéro de téléphone ou ton e-mail. On t'envoie un code pour vérifier que c'est toi. Tu as déjà un compte ? Connecte-toi.",
+        "Rejoins Ruken avec ton e-mail. On t'envoie un code pour vérifier que c'est toi. Tu as déjà un compte ? Connecte-toi.",
       ],
     },
     {
@@ -343,7 +336,6 @@ export const words = {
         "Ouvre le Studio. Donne un nom à ton studio et appuie sur « Ajouter un jeu ».",
         "Donne à ton jeu un nom et une ligne de description. Appuie sur « Connecter GitHub », choisis ton projet et dis à Ruken quelle branche et quel dossier contiennent index.html. Appuie sur « Copier mon jeu ».",
         "Ajoute des clips et des images, parle de ton jeu aux joueurs et choisis son genre. Dis comment on y joue, quels sites web il utilise et ce qu'il contient. Aucun jeu ne peut avoir de pornographie, de jeux d'argent ni de pub.",
-        "Choisis quand on pourra y jouer. Pour que des amis l'essaient en avance, ouvre « Testeurs » dans ton jeu et invite-les.",
       ],
     },
     {

@@ -3,12 +3,14 @@
   import IconButton from "../../lib/ui/IconButton.svelte";
   import Row from "../../lib/ui/Row.svelte";
   import { getWords } from "../../lib/ui/words.ts";
+  import { hides } from "../../lib/ui/hides.ts";
   import OwnLibrary from "./OwnLibrary.svelte";
   import { visit as navigate, words, type Home } from "./controls.svelte.ts";
 
   let { visit = navigate, ...home }: Home & { visit?: (path: string) => void } = $props();
   const w = words(),
     settings = getWords();
+  const lists = (["saved", "liked", "reposts"] as const).filter(list => list !== "reposts" || !hides("reposts"));
 </script>
 
 <section>
@@ -19,10 +21,7 @@
   <OwnLibrary {...home} {visit} />
   {#if !home.load}
     <div class="links">
-      {#each ["saved", "liked", "reposts"] as const as key (key)}<Row
-          title={w.lists[key]}
-          onclick={() => visit("/me/" + key)}
-        />{/each}
+      {#each lists as key (key)}<Row title={w.lists[key]} onclick={() => visit("/me/" + key)} />{/each}
     </div>
   {/if}
 </section>

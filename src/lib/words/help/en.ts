@@ -38,11 +38,7 @@ export const words = {
   answers: {
     acode: {
       title: "I didn't get my code",
-      lines: [
-        "Check the phone number or email is right.",
-        "If we emailed it, look in your spam or junk.",
-        "Tap Send it again.",
-      ],
+      lines: ["Check the email is right.", "If we emailed it, look in your spam or junk.", "Tap Send it again."],
       note: code,
       action: signIn,
     },
@@ -50,7 +46,7 @@ export const words = {
       title: "I forgot my password",
       lines: [
         "On Sign in, tap Forgot your password?",
-        "Type your phone number or email, and we send you a code.",
+        "Type your email, and we send you a code.",
         "Type the code, then pick a new password.",
       ],
       note: code,
@@ -58,7 +54,7 @@ export const words = {
     },
     atries: {
       title: "It says too many tries",
-      lines: ["Wait a little, then try again.", "Check the phone number or email is right before you send a code."],
+      lines: ["Wait a little, then try again.", "Check the email is right before you send a code."],
       note: "This keeps your account safe from people guessing.",
       action: signIn,
     },
@@ -77,9 +73,9 @@ export const words = {
       lines: [
         "Open Settings, then Email.",
         "Type your password, then your email and the code we send to it.",
-        "From then on, sign in with your phone number or your email.",
+        "From then on, sign in with your email.",
       ],
-      note: "Joined with your email? Add your phone number the same way.",
+      note: "Joined with a phone number? On Sign in, tap I joined with a phone number first. Then add your email.",
       action: settings,
     },
     "account-paused": {
@@ -151,7 +147,6 @@ export const words = {
     "how-the-feed-works": {
       title: "How the feed works",
       lines: ["This is how Ruken picks the games you see."],
-      action: { href: "/cookies", label: "Open Cookies" },
     },
     "get-your-game-on-ruken": { title: "Get your game on Ruken", lines: [first], action: studio },
     github: {
@@ -275,20 +270,17 @@ export const words = {
     {
       title: "How it works today",
       lines: [
-        "Your feed is yours. If you say yes, it learns from what you play and watch. Without a yes, or when we can't pick games for you, everyone sees the same feed.",
+        "Everyone sees the same feed.",
         "Every new game gets a fair start. New games go near the top so they get seen. Good games rise because people play them.",
         "Only real play counts. The game is on your screen and you're using it. A game left in a hidden tab adds nothing.",
         "A maker playing their own game adds nothing. Neither does Ruken's staff playing it.",
         "Games that are level swap places from day to day.",
         "The feed never ends. When you have seen every game, it goes round again.",
         "Games made for adults aren't in the feed.",
-        "You're in charge of it. Tap More or less like this on a clip. On You, open Your feed to change what it learns. In Settings, open Cookies to choose separately whether we can learn what you like and whether we can see what breaks.",
-        "Nothing before you say yes.",
         "For makers. You can add more than one clip for a game. If people watch your clip but don't tap Play, we'll tell you.",
         "What we keep to ourselves. We keep the exact numbers to ourselves so the feed can't be cheated.",
       ],
     },
-    { title: "Coming soon", lines: ["For makers, we'll show the clip that gets the most people playing."] },
     {
       title: "What we never do",
       lines: [
@@ -328,9 +320,7 @@ export const words = {
   guide: [
     {
       title: "1. Join Ruken",
-      lines: [
-        "Join Ruken with your phone number or email. We send you a code to check it's you. Already joined? Sign in.",
-      ],
+      lines: ["Join Ruken with your email. We send you a code to check it's you. Already joined? Sign in."],
     },
     {
       title: "2. Add your game",
@@ -338,7 +328,6 @@ export const words = {
         "Open Studio. Give your studio a name and press Add a game.",
         "Give your game a name and one line about it. Press Connect GitHub, choose your project and tell Ruken which branch and folder hold index.html. Press Copy my game.",
         "Add clips and pictures, tell players about your game and pick what kind it is. Say how to play, what websites it uses and what's in it. No game may have pornography, gambling or ads.",
-        "Choose when people can play. To let friends try it early, open Playtesters in your game and invite them.",
       ],
     },
     {

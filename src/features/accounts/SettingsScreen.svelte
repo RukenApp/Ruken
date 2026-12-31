@@ -8,6 +8,7 @@
   import Switch from "../../lib/ui/Switch.svelte";
   import SwitchList from "../../lib/ui/SwitchList.svelte";
   import { getWords } from "../../lib/ui/words.ts";
+  import { hides } from "../../lib/ui/hides.ts";
   import { consentCookie, consentValue, readConsent } from "../shell/consent.ts";
   import { forgetEvents } from "../shell/forget-events.ts";
   import LanguagePicker from "../shell/LanguagePicker.svelte";
@@ -149,11 +150,11 @@
       {:else if kept}<p role="status">{w.kept}</p>{/if}
       <div class="rows">
         <Row title={w.name} value={settings.name} onclick={navigate("/settings/name")} />
-        <Row
-          title={w.phone}
-          value={settings.ending ? "•••• " + settings.ending : w.add}
-          onclick={navigate("/settings/phone")}
-        />
+        {#if !hides("phone")}<Row
+            title={w.phone}
+            value={settings.ending ? "•••• " + settings.ending : w.add}
+            onclick={navigate("/settings/phone")}
+          />{/if}
         <Row title={words.field.email} value={settings.email || w.add} onclick={navigate("/settings/email")} />
         <Row title={words.gettingIn.password} onclick={navigate("/settings/password")} />
         <Row title={w.devices} value={w.places(settings.count)} onclick={navigate("/settings/devices")} />
@@ -170,7 +171,7 @@
           />{/if}
         {#if textsLabel}<Row title={textsLabel} value={textsValue} onclick={navigate("/settings/texts")} />{/if}
         {#if emailsLabel}<Row title={emailsLabel} value={emailsValue} onclick={navigate("/settings/emails")} />{/if}
-        {#if settings.teen}<Row title={w.feed} onclick={navigate("/settings/feed")} />{/if}
+        {#if settings.teen && !hides("taste")}<Row title={w.feed} onclick={navigate("/settings/feed")} />{/if}
         {#if friendsLabel}<Row title={friendsLabel} onclick={navigate("/settings/friends")} />{/if}
         {#if peopleLabel}
           <div bind:this={peopleRow}>

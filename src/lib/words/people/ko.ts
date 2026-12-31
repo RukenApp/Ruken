@@ -4,7 +4,6 @@ import type { PeopleWordsShape } from "./shape.ts";
 const count = countsIn("ko");
 const retry = "다시 시도";
 const connection = "Wi‑Fi나 데이터를 확인하고 다시 시도해 주세요.";
-const restrictLine = "나에게 단 답글이 그 사람에게만 보여요.";
 
 export const words = {
   locale: "ko",
@@ -14,14 +13,12 @@ export const words = {
     report: "이 페이지 신고하기",
     mute: "뮤트",
     unmute: "뮤트 해제",
-    restrict: "제한",
     unrestrict: "제한 해제",
     block: "차단",
     unblock: "차단 해제",
     memberMute: "상대의 리포스트와 리뷰를 숨겨요. 상대에게는 알리지 않아요.",
     makerMute: "피드에서 클립을 숨겨요. 내가 가진 게임은 계속 할 수 있어요.",
     unrestrictLine: "나에게 단 답글이 다시 모두에게 보여요.",
-    restrictLine,
     memberBlock: "상대가 내 페이지를 보거나 나를 찾을 수 없어요.",
     makerBlock: "게임을 숨기고 팔로우를 끊어요. 내가 가진 게임은 계속 할 수 있어요.",
     muteToo: (name: string) => `${name} 님도 뮤트`,
@@ -36,10 +33,6 @@ export const words = {
     blockHint: "상대에게는 알리지 않아요. 설정의 ‘사람’에서 언제든 차단을 풀 수 있어요.",
     maker:
       "이 제작자의 게임이 검색과 피드에서 사라지고 팔로우도 끊겨요. 내가 가진 게임과 추가 콘텐츠는 라이브러리에서 계속 플레이할 수 있어요.",
-    restrict: (name: string) => `${name} 님을 제한할까요?`,
-    restricting: "제한하는 중",
-    restrictLine:
-      "내 리뷰와 토론에 단 답글이 그 사람에게만 보여요. 나는 상대의 페이지를 계속 볼 수 있어요. 상대에게는 알리지 않아요.",
     cancel: "취소",
     retry,
   },
@@ -48,7 +41,6 @@ export const words = {
     muted: (name: string) => `${name} 님을 뮤트했어요.`,
     unmuted: "리포스트와 리뷰가 다시 보여요.",
     makerUnmuted: "클립이 다시 보여요.",
-    restricted: (name: string) => `${name} 님을 제한했어요. ${restrictLine}`,
     unrestricted: (name: string) => `${name} 님의 제한을 풀었어요.`,
     blocked: (name: string) => `${name} 님을 차단했어요.`,
     unblocked: (name: string) => `${name} 님의 차단을 풀었어요`,
@@ -61,7 +53,7 @@ export const words = {
     restricted: "제한함",
     count: (n: number) => (n === 0 ? "없음" : count(n, { other: "#명" })),
     empty: "아무도 없어요",
-    hint: "차단, 뮤트, 제한한 사람이 여기에 표시돼요.",
+    hint: "차단하거나 뮤트한 사람이 여기에 표시돼요.",
     failed: "목록을 불러오지 못했어요",
     connection,
     retry,

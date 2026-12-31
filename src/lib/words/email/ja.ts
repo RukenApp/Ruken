@@ -10,6 +10,7 @@ export const words = {
   emailOnly: "メールのみ",
   texts: "中国では、SMSが届かないことがよくあります。",
   useEmail: "メールを使う",
+  byPhone: "電話番号で登録しました",
   gettingIn: {
     title: { code: "メールで届いたコードを入力", parentsent: "保護者にメールを送りました" },
     phoneHint: "メールアドレス",
@@ -38,8 +39,10 @@ export const words = {
   },
   settings: {
     why: "ほかの人にメールアドレスを追加されないようにするためです。",
+    whyNow:
+      "Rukenには、これからメールアドレスでログインします。パスワードを入力してから、メールアドレスを追加してください。",
     whyChange: "ほかの人にメールアドレスを変更されないようにするためです。",
-    none: "メールアドレスを追加すると、電話番号でもメールアドレスでもログインできます。",
+    none: "メールアドレスを追加すると、それでログインできます。",
     now: (email: string) => `今のメールアドレスは${email}です。新しいアドレスを入力してください。`,
     field: "メールアドレス",
     check: "本人のアドレスか確認するため、コードをメールで送ります。",
@@ -55,7 +58,7 @@ export const words = {
     whyNoPhone: "ほかの人に電話番号を追加されないようにするためです。",
     addedPhone: "電話番号を追加しました",
     addedLine: {
-      phone: (email: string) => `電話番号でも${email}でもログインできるようになりました。`,
+      phone: (email: string) => `${email}でログインできるようになりました。`,
       email: (phone: string) => `メールアドレスでも${phone}でもログインできるようになりました。`,
     },
   },

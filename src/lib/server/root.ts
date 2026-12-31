@@ -13,7 +13,7 @@ import { RATE_LIMIT_ROWS_KEPT_MS, type RateLimitRule } from "./rate-limit.ts";
 import type { ClipEncoder } from "./encoder.ts";
 import type { FileStore } from "../files/store.ts";
 
-import { createFakeTexter, createTwilioTexter, watchedTexter, type Texter, type TextLine } from "./text.ts";
+import { createFakeTexter, createTwilioTexter, offTexter, watchedTexter, type Texter, type TextLine } from "./text.ts";
 import { createFakeMailer, createResendMailer, watchedMailer, type Mailer } from "./mail.ts";
 import { bannedPhoneKey, lookKey, staffSealKey } from "./keys.ts";
 import { createFakeDecisions, createOffDecisions, type Decisions } from "./ai-decisions.ts";
@@ -26,6 +26,7 @@ import { createFakeLooker, createOffLooker, type Looker } from "./looker.ts";
 import { createFakeTranslator, createOffTranslator, type Translator } from "./translator.ts";
 import { createOpenAiLooker } from "./openai.ts";
 import { POST_LOCK_SINCE } from "./post-lock.ts";
+import { hiddenNow, type Hidden } from "../hidden.ts";
 
 export interface Place {
   city: string | null;
@@ -106,6 +107,8 @@ export interface AppRoot extends Root {
   opensAt: Date | null;
   /** New accounts need the Owner's invite. On for the private beta, by the `INVITE_ONLY` variable in wrangler.jsonc. */
   inviteOnly: boolean;
+  /** The features that are off for this request (src/lib/hidden.ts). */
+  hides: ReadonlySet<Hidden>;
   /** Nobody under 18 can join, and an account of theirs is locked. On by the `ADULTS_ONLY` variable in wrangler.jsonc. */
   adultsOnly: boolean;
   texter: Texter;
@@ -335,11 +338,14 @@ const usesOf = (env: Env, production: boolean): AppRoot["uses"] => ({
 export function rootOf(
   origin = "https://ruken.io",
   production = true,
+  /** Whether a preview hides what ruken.io hides. */
+  asLive = production,
 ): { root: AppRoot; client: () => PrismaClient; afterAnswer: (work: Promise<unknown>) => void } {
   const env = platformEnv as Env | undefined;
   if (env?.HYPERDRIVE === undefined) throw new Error("The Worker has no HYPERDRIVE binding (wrangler.jsonc).");
   if (env.GAME_FILES === undefined) throw new Error("The Worker has no GAME_FILES binding (wrangler.jsonc).");
   const text = textsIn(env),
+    hides = hiddenNow(production || asLive),
     secret = env.BETTER_AUTH_SECRET || (production ? "" : "ruken-synthetic-preview-accounts-only"),
     siteOrigin = env.SITE_ORIGIN || origin;
   return {
@@ -350,6 +356,8 @@ export function rootOf(
       ...keysFrom(secret),
       opensAt: opensAt(env),
       inviteOnly: env.INVITE_ONLY === "yes",
+      ...(hides.has("phone") && { texter: offTexter }),
+      hides,
       adultsOnly: env.ADULTS_ONLY === "yes",
       auth: { production, baseURL: env.BETTER_AUTH_URL || origin, secret },
       language: "en",

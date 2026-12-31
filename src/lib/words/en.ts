@@ -119,7 +119,7 @@ export const words = {
     signedOut: {
       followed: "Sign in to see makers you follow",
       "your-turn": "Sign in to see games friends send",
-      line: "It's free. You only need a phone number or an email.",
+      line: "It's free. You only need an email.",
     },
     end: {
       title: "That's all for now",
@@ -137,7 +137,7 @@ export const words = {
     settings: "Settings",
     sound: "Sound",
     message: (name: string) => `Play ${name} on Ruken`,
-    ask: "Ruken keeps what you pick: likes, saves, reposts, your wishlist, the makers you follow, your feed settings and reports.",
+    ask: "Ruken keeps what you pick: the games you like and save, and the makers you follow.",
     back: "Back to the feed",
     playing: (people => `${people} playing`) as Counted,
     playingNow: (people => `About ${people} people playing now`) as Counted,
@@ -274,7 +274,7 @@ export const words = {
     display: "Your name",
     address: "Your member address",
     badaddr: "Use 3 to 30 lowercase letters, numbers and dots.",
-    nameHint: "Friends find you with your member address. You can change both later in Settings on your page.",
+    nameHint: "This is your page's address. You can change both later in Settings on your page.",
     guessed: "We guessed where you live from your phone number. Fix it if it's wrong.",
     placeHint: "This helps games run smoothly where you live. Your birthday stays private.",
     done: "Done, take me to the games",
@@ -599,7 +599,7 @@ export const words = {
   progress: { label: "How far along" },
   signInAsk: {
     title: "Sign in first",
-    line: "Ruken keeps what you pick: your wishlist, reviews, talks, the people you follow and what you buy.",
+    line: "Ruken keeps what you pick: the games you like and save, and the makers you follow.",
     make: "Make an account",
   },
   share: {

@@ -7,7 +7,12 @@ import { privately, signedInPrivately } from "../../../../../lib/server/from-her
 
 export const PUT: RequestHandler = signedInPrivately(async ({ request, locals, params }, viewer) => {
   if (!validHandle(params.handle)) return new Response(null, { status: 404, headers: privately });
-  const answer = await command(request, readLimit, async (id, { on }) => {
+  // Restricting is gone. Whoever is restricted already can still be let go.
+  const read = (body: unknown) => {
+    const wants = readLimit(body);
+    return wants?.on && params.kind === "restrict" ? null : wants;
+  };
+  const answer = await command(request, read, async (id, { on }) => {
     const saved = await actionRepository().save(viewer, id, {
       kind: "person-limit",
       handle: params.handle,

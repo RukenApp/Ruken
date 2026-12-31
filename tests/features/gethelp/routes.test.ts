@@ -314,7 +314,11 @@ it("guards Studio inbox reads, validates filters and returns the retry delay", a
   const { handle, options } = fixture();
   async function read(status: number, query = "", signedIn = true) {
     const url = new URL("/api/inbox/studio" + query, origin);
-    const event = { url, request: new Request(url), locals: { viewer: signedIn ? { userId: "one" } : null } } as never;
+    const event = {
+      url,
+      request: new Request(url),
+      locals: { viewer: signedIn ? { userId: "one" } : null, root },
+    } as never;
     const response = await handle({ event, resolve: async () => studio(event) });
     expect(response.status).toBe(status);
     expect(response.headers.get("cache-control")).toBe("private, no-store");

@@ -124,7 +124,7 @@ export const words = {
     signedOut: {
       followed: "Inicia sesión para ver a los autores que sigues",
       "your-turn": "Inicia sesión para ver los juegos que te envían tus amigos",
-      line: "Es gratis. Solo necesitas un número de teléfono o un correo.",
+      line: "Es gratis. Solo necesitas un correo.",
     },
     end: {
       title: "Eso es todo por ahora",
@@ -142,7 +142,7 @@ export const words = {
     settings: "Ajustes",
     sound: "Sonido",
     message: (name: string) => `Juega ${name} en Ruken`,
-    ask: "Ruken guarda lo que eliges: me gusta, guardados, reposts, tu lista de deseos, los autores que sigues, los ajustes de tu feed y tus denuncias.",
+    ask: "Ruken guarda lo que eliges: los juegos que te gustan y los que guardas, y los autores que sigues.",
     back: "Volver al feed",
     playing: (people: string) => `${people} jugando`,
     playingNow: (people: string, n: number) =>
@@ -283,8 +283,7 @@ export const words = {
     display: "Tu nombre",
     address: "Tu dirección de miembro",
     badaddr: "Usa de 3 a 30 letras minúsculas, números y puntos.",
-    nameHint:
-      "Tus amigos te encuentran con tu dirección de miembro. Puedes cambiar las dos cosas más tarde en los Ajustes de tu página.",
+    nameHint: "Es la dirección de tu página. Puedes cambiar las dos cosas más tarde en los Ajustes de tu página.",
     guessed: "Supusimos dónde vives a partir de tu número de teléfono. Corrígelo si está mal.",
     placeHint: "Esto ayuda a que los juegos funcionen sin tirones donde vives. Tu fecha de nacimiento es privada.",
     done: "Listo, llévame a los juegos",
@@ -618,7 +617,7 @@ export const words = {
   progress: { label: "Progreso" },
   signInAsk: {
     title: "Primero inicia sesión",
-    line: "Ruken guarda lo que eliges: tu lista de deseos, tus reseñas, tus conversaciones, la gente que sigues y lo que compras.",
+    line: "Ruken guarda lo que eliges: los juegos que te gustan y los que guardas, y los autores que sigues.",
     make: "Crear una cuenta",
   },
   share: {

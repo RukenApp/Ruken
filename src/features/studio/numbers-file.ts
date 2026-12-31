@@ -1,3 +1,4 @@
+import type { Hidden } from "../../lib/hidden.ts";
 import { csvCell, csvFile } from "../../lib/csv.ts";
 import type { MakerWordsShape } from "../../lib/words/maker/index.ts";
 import type { NumbersWords } from "../../lib/words/numbers/index.ts";
@@ -21,6 +22,8 @@ interface Shown {
   scored: Scored;
   reported: Reported | "failed" | null;
 }
+/** What Ruken keeps out of sight: the page leaves it out too. */
+type Hides = ReadonlySet<Hidden>;
 interface Words {
   maker: MakerWordsShape;
   selling: SellingWords;
@@ -31,7 +34,7 @@ type Row = [part: string, what: string, value: Figure, unit: string];
 type Ready = Extract<Figures, { state: "ready" }>;
 
 /** The figures at the top, and those for each day. */
-function mainRows(figures: Ready, earned: Earned, { maker, selling, deep: { sheet } }: Words): Row[] {
+function mainRows(figures: Ready, earned: Earned, { maker, selling, deep: { sheet } }: Words, hides?: Hides): Row[] {
   const { numbers: w } = maker,
     { timePerPlayerMs: time, retention } = figures;
   return [
@@ -39,7 +42,7 @@ function mainRows(figures: Ready, earned: Earned, { maker, selling, deep: { shee
     [sheet.all, w.newPlayers, figures.newPlayers, sheet.people],
     [sheet.all, w.cameBack, figures.cameBack, sheet.people],
     [sheet.all, w.time, typeof time === "number" ? Math.round(time / 6000) / 10 : time, sheet.minutes],
-    [sheet.all, w.wishlists, figures.newWishlists, sheet.people],
+    ...(hides?.has("early") ? [] : [[sheet.all, w.wishlists, figures.newWishlists, sheet.people] satisfies Row]),
     ...(earned && earned !== "failed"
       ? [[sheet.all, selling.numbers.earned, earned.cents / 100, sheet.dollars] satisfies Row]
       : []),
@@ -87,10 +90,14 @@ function reviewRows(scored: Exclude<NonNullable<Scored>, "failed">, { deep: { sh
 }
 
 /** Achievements, and what the game itself counts. */
-function gameRows({ most, rarest, stats, events }: Reported, { maker, selling, deep: { sheet } }: Words): Row[] {
+function gameRows(
+  { most, rarest, stats, events }: Reported,
+  { maker, selling, deep: { sheet } }: Words,
+  hides?: Hides,
+): Row[] {
   const { numbers: said, achievements } = selling;
   const award = (label: string, one: typeof most): Row[] => {
-    if (!one) return [];
+    if (!one || hides?.has("store")) return [];
     const [name, percent] = typeof one === "string" ? [one, maker.numbers.few] : [one.name, one.percent ?? ""];
     return [[achievements.title, label + ": " + name, percent, sheet.percent]];
   };
@@ -112,16 +119,17 @@ function gameRows({ most, rarest, stats, events }: Reported, { maker, selling, d
 export function numbersFile(
   { game, figures, earned, made, scored, reported }: Shown,
   words: Words,
+  hides?: Hides,
 ): { name: string; body: string } {
   const { sheet } = words.deep;
   const rows =
     figures.state === "ready"
       ? [
-          ...mainRows(figures, earned, words),
+          ...mainRows(figures, earned, words, hides),
           ...(figures.deeper ? foundRows(figures.deeper, words) : []),
           ...(made && made !== "failed" ? soldRows(made, words) : []),
           ...(scored && scored !== "failed" ? reviewRows(scored, words) : []),
-          ...(reported && reported !== "failed" ? gameRows(reported, words) : []),
+          ...(reported && reported !== "failed" ? gameRows(reported, words, hides) : []),
         ]
       : [];
   return {

@@ -1,4 +1,5 @@
 import { CALENDAR_ZONE, chicagoDayOf, systemClock, type Clock } from "../../lib/clock.ts";
+import type { Hidden } from "../../lib/hidden.ts";
 import { prisma } from "../../lib/server/db.ts";
 import { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
@@ -7,7 +8,7 @@ import { fingerprint, receipted, type Player } from "../actions/actions.ts";
 import { visibleAges } from "../games/games.ts";
 import { apartSql } from "../people/people.ts";
 import { untilSql } from "../playtest/playtest.ts";
-import { NOTICE_KINDS, SOON, type NoticeChoices, type NoticeKind } from "./kinds.ts";
+import { NOTICE_KINDS, quietKinds, SOON, type NoticeChoices, type NoticeKind } from "./kinds.ts";
 import { PLAYER_KINDS, type PlayerChoices, type PlayerKind } from "./player-kinds.ts";
 
 const { sql } = Prisma;
@@ -32,14 +33,20 @@ const reachable = (
 const soon = sql`h.kind IN (${Prisma.raw(SOON.map(kind => `'${kind}'`).join(", "))})`;
 const ownsStudio = sql`EXISTS (SELECT 1 FROM "StudioMember" m WHERE m."userId" = u.id AND m.role = 'owner')`;
 
-export async function noticesOf(userId: string, { sells }: { sells: boolean }): Promise<NoticeChoices> {
+export async function noticesOf(
+  userId: string,
+  { sells, hides }: { sells: boolean; hides?: ReadonlySet<Hidden> },
+): Promise<NoticeChoices> {
+  const quiet = quietKinds(hides);
   const [row] = await prisma().$queryRaw<{ on: NoticeKind[]; email: string | null; owns: boolean }[]>(sql`
     SELECT ${wants} AS "on", CASE WHEN u."emailVerified" THEN u.email END AS email, ${ownsStudio} AS owns
     FROM "User" u LEFT JOIN "MakerNotices" n ON n."userId" = u.id WHERE u.id = ${userId}`);
   return {
     on: Object.fromEntries(NOTICE_KINDS.map(kind => [kind, !!row?.on.includes(kind)])) as NoticeChoices["on"],
     // Only an Owner of a studio has a team to hear about, and nobody has sales while nothing can be bought.
-    offered: NOTICE_KINDS.filter(kind => (kind === "oks" || kind === "team" ? row?.owns : kind !== "sales" || sells)),
+    offered: NOTICE_KINDS.filter(
+      kind => !quiet.includes(kind) && (kind === "oks" || kind === "team" ? row?.owns : kind !== "sales" || sells),
+    ),
     email: row?.email ? maskedEmail(row.email) : null,
   };
 }
@@ -104,7 +111,11 @@ function dailyFrom(clock: Clock) {
  * Everyone with news they were not told yet, about their own games and the studios they own, whoever waited longest first. It never holds a
  * player's words or name. Nothing is told that is hidden, or from someone they blocked or who left, or from before `since`.
  */
-export async function dueNews(since: Date | null, clock: Clock = systemClock): Promise<Due[]> {
+export async function dueNews(
+  since: Date | null,
+  clock: Clock = systemClock,
+  hides?: ReadonlySet<Hidden>,
+): Promise<Due[]> {
   const now = clock.epochMs(),
     day = dailyFrom(clock),
     { oldest, until } = tellable(since, clock);
@@ -161,7 +172,7 @@ export async function dueNews(since: Date | null, clock: Clock = systemClock): P
     JOIN person p ON p.id = s.person AND h.kind = ANY(p.wants)
     JOIN "User" made ON made.id = h.maker LEFT JOIN "MakerPage" page ON page."userId" = h.maker
     LEFT JOIN "Game" g ON g.id = h.game LEFT JOIN "User" w ON w.id = h.writer
-    WHERE g.state IS DISTINCT FROM 'thrown_away' AND h.at > coalesce(CASE WHEN ${soon} THEN p."soonAt" ELSE p."dailyAt" END, 'epoch')
+    WHERE g.state IS DISTINCT FROM 'thrown_away' AND h.kind <> ALL(${quietKinds(hides)}::text[]) AND h.at > coalesce(CASE WHEN ${soon} THEN p."soonAt" ELSE p."dailyAt" END, 'epoch')
       AND (${soon} OR ${day}::timestamptz IS NOT NULL AND (p."dailyAt" IS NULL OR p."dailyAt" < ${day}::timestamptz))
       AND (h.writer IS NULL OR w.status = 'active' AND w.id <> p.id AND ${apartSql(sql`p.id`, sql`w.id`)})
     GROUP BY p.id, p.email, p.language, p."soonAt", p."dailyAt", p."changedAt", h.kind, s.studio, h.maker, page.name, made.name, h.game, g.name, g.slug

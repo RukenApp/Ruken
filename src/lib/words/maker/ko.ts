@@ -20,7 +20,7 @@ export const words = {
     line: (text: string, time: string) => `${text} · ${time}`,
     answer: "답하기",
     empty: "새 소식이 없어요",
-    emptyHint: "검토 결과, 신고, 리뷰가 여기에 표시돼요.",
+    emptyHint: "내 게임과 신고에 대한 Ruken의 답변이 여기에 표시돼요.",
     nomatch: "‘전체’를 누르면 스튜디오 알림함의 나머지를 볼 수 있어요.",
     failed: "스튜디오 알림함을 불러오지 못했어요.",
     moneyFailed: "수익에 관한 소식 일부를 불러오지 못했어요.",

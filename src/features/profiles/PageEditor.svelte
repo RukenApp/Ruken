@@ -7,9 +7,11 @@
   import Row from "../../lib/ui/Row.svelte";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickProfileWords } from "../../lib/words/profiles/index.ts";
+  import { hides } from "../../lib/ui/hides.ts";
   import EditorForm from "./EditorForm.svelte";
   import TakenDown from "./TakenDown.svelte";
   import { kept } from "./keep.ts";
+  import { sectionOrder } from "./sections.ts";
   import type { EditorPage } from "./ports.ts";
   import { together } from "../../lib/words/together.ts";
 
@@ -25,16 +27,25 @@
     const state = profile.hid[kind];
     return state ? hid[state].row : up;
   };
-  const rooms = $derived([
-    { id: "address", icon: "globe", line: w.address(profile.handle) },
-    { id: "name", icon: "you", line: line("name", profile.name) },
-    { id: "about", icon: "edit", line: line("line", profile.oneLine) },
-    { id: "photo", icon: "photo", line: news("photo") },
-    { id: "banner", icon: "image", line: news("banner") },
-    { id: "sections", icon: "edit", line: undefined },
-    { id: "colours", icon: "image", line: profile.themeId ? w.theme(profile.themeId) : w.original },
-    { id: "links", icon: "link", line: String(profile.links.length) },
-  ] as const);
+  // A player's own pictures are off for now. One who has a picture up can take it off.
+  const pictures = $derived(profile.maker || !hides("pictures"));
+  const ordered = $derived(sectionOrder(null, profile.maker, { has: hides }).length > 1);
+  const rooms = $derived(
+    (
+      [
+        { id: "address", icon: "globe", line: w.address(profile.handle) },
+        { id: "name", icon: "you", line: line("name", profile.name) },
+        { id: "about", icon: "edit", line: line("line", profile.oneLine) },
+        { id: "photo", icon: "photo", line: news("photo") },
+        { id: "banner", icon: "image", line: news("banner") },
+        { id: "sections", icon: "edit", line: undefined },
+        { id: "colours", icon: "image", line: profile.themeId ? w.theme(profile.themeId) : w.original },
+        { id: "links", icon: "link", line: String(profile.links.length) },
+      ] as const
+    ).filter(({ id }) =>
+      id !== "photo" && id !== "banner" ? id !== "sections" || ordered : pictures || !!profile[id],
+    ),
+  );
 </script>
 
 <EditorForm title={w.title}>

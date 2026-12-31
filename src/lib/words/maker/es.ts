@@ -19,7 +19,7 @@ export const words = {
     line: (text: string, time: string) => `${text} · ${time}`,
     answer: "Responder",
     empty: "Nada nuevo",
-    emptyHint: "Aquí aparecen las revisiones, denuncias y reseñas.",
+    emptyHint: "Aquí aparecen nuestras respuestas sobre tus juegos y tus denuncias.",
     nomatch: "Elige Todo para ver el resto de la bandeja del estudio.",
     failed: "La bandeja del estudio no cargó.",
     moneyFailed: "Algunas noticias sobre tu dinero no cargaron.",

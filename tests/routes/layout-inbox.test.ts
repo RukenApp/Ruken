@@ -12,7 +12,13 @@ const opensAt = new Date("2026-12-20");
 async function layout(viewer: typeof member | null, more: object = {}, production = false) {
   const depends = mock(() => {});
   const url = new URL("https://example.test/feed");
-  const root = { opensAt, placeOf: () => ({}), services: { sentryDsn: "", posthogKey: "" }, auth: { production } };
+  const root = {
+    opensAt,
+    hides: new Set(),
+    placeOf: () => ({}),
+    services: { sentryDsn: "", posthogKey: "" },
+    auth: { production },
+  };
   const data = await load({
     depends,
     url,
@@ -33,7 +39,7 @@ test("a visitor gets no dot without an inbox query", async () => {
 test("the bell counts notices for this viewer at the configured opening", async () => {
   using count = spyOn(inbox, "inboxNew").mockResolvedValue(3);
   expect(await layout(member)).toMatchObject({ inboxNew: 3 });
-  expect(count).toHaveBeenCalledWith(member, { opensAt, production: false });
+  expect(count).toHaveBeenCalledWith(member, { opensAt, production: false, hides: new Set() });
 });
 
 test("a page knows whose events a no deletes without their id, and of none while Ruken keeps none", async () => {

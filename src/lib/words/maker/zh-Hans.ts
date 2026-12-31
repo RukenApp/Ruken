@@ -18,7 +18,7 @@ export const words = {
     line: (text: string, time: string) => `${text} · ${time}`,
     answer: "回复",
     empty: "没有新消息",
-    emptyHint: "审核、举报和评价会显示在这里。",
+    emptyHint: "我们对你的游戏和举报的答复会显示在这里。",
     nomatch: "选择“全部”，查看工作室收件箱里的其他消息。",
     failed: "工作室收件箱没有加载出来。",
     moneyFailed: "有些关于收入的消息没有加载出来。",

@@ -31,7 +31,7 @@ export const words = {
     signIn: "ログイン",
   },
   back: "フィードに戻る",
-  closing: "Ruken, 2026. SMSの送信元はRukenだけです。コードをお聞きすることは決してありません。",
+  closing: "Ruken, 2026. コードをお聞きすることは決してありません。",
 
   home: {
     title: "Ruken - 毎日遊べるゲーム機",
@@ -46,7 +46,7 @@ export const words = {
     pick: "Rukenのおすすめ",
     by: (maker: string) => `制作：${maker}`,
     play: "プレイ",
-    terms: "遊ぶにはログインが必要です。正式公開までは無料、その後は月額$9.99です。",
+    terms: "遊ぶにはログインが必要です。正式公開までは無料です。",
     clip: (game: string) => `「${game}」を遊んでいるクリップ`,
     playClip: "クリップを再生",
     whyTitle: "おすすめの理由",

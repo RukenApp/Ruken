@@ -14,7 +14,7 @@ async function ownPage(
   const { root } = event.locals,
     { languages } = await event.parent();
   const reader = gate(root, "uploads") || gate(root, "streams") ? fileReader(event.locals, event.cookies) : undefined;
-  return makerPage(handle, viewer, undefined, undefined, languages, reportsOpen(root), reader);
+  return makerPage(handle, viewer, undefined, undefined, languages, reportsOpen(root), reader, root.hides);
 }
 
 /** Your own page, open at your Library. Without a page to show, or when it can't be read, your rows stand alone. */

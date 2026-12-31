@@ -17,7 +17,7 @@ export const words = {
     line: (text: string, time: string) => `${text} · ${time}`,
     answer: "Answer",
     empty: "Nothing new",
-    emptyHint: "Checks, reports and reviews show up here.",
+    emptyHint: "Our answers about your games and your reports show up here.",
     nomatch: "Try Everything to see the rest of your Studio inbox.",
     failed: "Your Studio inbox didn't load.",
     moneyFailed: "Some news about your money didn't load.",

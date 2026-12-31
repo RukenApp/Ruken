@@ -116,7 +116,7 @@ export const words = {
     signedOut: {
       followed: "登录后查看你关注的制作者",
       "your-turn": "登录后查看好友发给你的游戏",
-      line: "免费。只需要手机号码或邮箱。",
+      line: "免费。只需要邮箱。",
     },
     end: { title: "暂时就这些了", line: "新游戏你都看过了。更多游戏正在路上。", again: "再看一遍" },
     clipFailed: { title: "这个片段无法播放", line: "请检查Wi-Fi或移动数据，然后重试，或者看下一款游戏。" },
@@ -127,7 +127,7 @@ export const words = {
     settings: "设置",
     sound: "声音",
     message: (name: string) => `在Ruken上玩《${name}》`,
-    ask: "Ruken会保存你的选择：赞、收藏、转发、愿望单、你关注的制作者、推荐设置和举报。",
+    ask: "Ruken会保存你的选择：你点赞和收藏的游戏，以及你关注的制作者。",
     back: "回到推荐",
     playing: (people => `${people}人在玩`) as Counted,
     playingNow: (people => `现在约有${people}人在玩`) as Counted,
@@ -263,7 +263,7 @@ export const words = {
     display: "你的名字",
     address: "你的页面地址",
     badaddr: "请使用3到30个小写字母、数字和点。",
-    nameHint: "好友可以用你的页面地址找到你。以后可以在你页面的“设置”里更改这两项。",
+    nameHint: "这是你的页面地址。以后可以在你页面的“设置”里更改这两项。",
     guessed: "我们根据你的手机号码猜了你住在哪里。如果不对，请改过来。",
     placeHint: "这能让游戏在你所在的地方运行得更流畅。你的生日不会公开。",
     done: "完成，去看游戏",
@@ -566,7 +566,7 @@ export const words = {
   progress: { label: "进度" },
   signInAsk: {
     title: "请先登录",
-    line: "Ruken会保存你的选择：愿望单、评价、讨论、你关注的人和你买的东西。",
+    line: "Ruken会保存你的选择：你点赞和收藏的游戏，以及你关注的制作者。",
     make: "注册账号",
   },
   share: {

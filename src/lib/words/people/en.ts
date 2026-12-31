@@ -2,7 +2,6 @@ import type { Counted } from "../counts.ts";
 
 const retry = "Try again";
 const connection = "Check your Wi‑Fi or data, then try again.";
-const restrictLine = "Their replies to you show only to them.";
 
 export const words = {
   locale: "en",
@@ -12,14 +11,12 @@ export const words = {
     report: "Report this page",
     mute: "Mute",
     unmute: "Unmute",
-    restrict: "Restrict",
     unrestrict: "Unrestrict",
     block: "Block",
     unblock: "Unblock",
     memberMute: "Hide their reposts and reviews. They aren't told.",
     makerMute: "Hide their clips from your feed. Games you own still play.",
     unrestrictLine: "Their replies to you show to everyone again.",
-    restrictLine,
     memberBlock: "They can't see your page or find you.",
     makerBlock: "Hides their games and stops following. Games you own still play.",
     muteToo: (name: string) => "Mute " + name + " too",
@@ -34,10 +31,6 @@ export const words = {
     blockHint: "They aren't told. Unblock them any time in Settings, People.",
     maker:
       "Their games leave Search and your feed, and you stop following them. Games and extras you own still play from your library.",
-    restrict: (name: string) => "Restrict " + name + "?",
-    restricting: "Restricting",
-    restrictLine:
-      "Their replies to your reviews and talks show only to them. You can still see their page. They aren't told.",
     cancel: "Cancel",
     retry,
   },
@@ -46,7 +39,6 @@ export const words = {
     muted: (name: string) => name + " muted.",
     unmuted: "Their reposts and reviews show again.",
     makerUnmuted: "Their clips show again.",
-    restricted: (name: string) => name + " restricted. " + restrictLine,
     unrestricted: (name: string) => name + " unrestricted.",
     blocked: (name: string) => name + " blocked.",
     unblocked: (name: string) => name + " unblocked",
@@ -59,7 +51,7 @@ export const words = {
     restricted: "Restricted",
     count: (n: number) => (n === 0 ? "Nobody" : n === 1 ? "1 person" : n + " people"),
     empty: "Nobody here",
-    hint: "People you block, mute or restrict show here.",
+    hint: "People you block or mute show here.",
     failed: "This list didn't load",
     connection,
     retry,

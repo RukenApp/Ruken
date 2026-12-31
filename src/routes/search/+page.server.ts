@@ -9,7 +9,9 @@ export const load: PageServerLoad = async ({ url, locals, setHeaders }) => {
     return {
       query,
       longest,
-      found: query ? await searchFeed(query, locals.viewer?.ageBand ?? null, locals.viewer?.userId ?? null) : null,
+      found: query
+        ? await searchFeed(query, locals.viewer?.ageBand ?? null, locals.viewer?.userId ?? null, locals.root.hides)
+        : null,
     };
   } catch {
     // A nonempty query with no answer is retryable. Never serialize database errors.

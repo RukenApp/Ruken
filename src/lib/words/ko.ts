@@ -120,7 +120,7 @@ export const words = {
     signedOut: {
       followed: "로그인하면 팔로우한 제작자의 게임을 볼 수 있어요",
       "your-turn": "로그인하면 친구가 보낸 게임을 볼 수 있어요",
-      line: "무료예요. 전화번호나 이메일만 있으면 돼요.",
+      line: "무료예요. 이메일만 있으면 돼요.",
     },
     end: {
       title: "지금은 여기까지예요",
@@ -138,7 +138,7 @@ export const words = {
     settings: "설정",
     sound: "소리",
     message: (name: string) => `Ruken에서 ${name} 해 보세요`,
-    ask: "Ruken은 내가 고른 것을 보관해요. 좋아요, 저장, 리포스트, 위시리스트, 팔로우한 제작자, 피드 설정, 신고가 여기에 들어가요.",
+    ask: "Ruken은 내가 고른 것을 보관해요. 좋아하거나 저장한 게임과 팔로우한 제작자가 여기에 들어가요.",
     back: "피드로 돌아가기",
     playing: (people => `${people}명 플레이 중`) as Counted,
     playingNow: (people => `지금 약 ${people}명이 플레이 중`) as Counted,
@@ -275,7 +275,7 @@ export const words = {
     display: "이름",
     address: "회원 주소",
     badaddr: "영문 소문자, 숫자, 점으로 3~30자를 입력해 주세요.",
-    nameHint: "친구들은 회원 주소로 나를 찾아요. 둘 다 나중에 내 페이지의 설정에서 바꿀 수 있어요.",
+    nameHint: "내 페이지의 주소예요. 둘 다 나중에 내 페이지의 설정에서 바꿀 수 있어요.",
     guessed: "전화번호로 사는 곳을 짐작했어요. 틀렸다면 고쳐 주세요.",
     placeHint: "사는 곳에서 게임이 끊기지 않게 하는 데 도움이 돼요. 생년월일은 다른 사람에게 보이지 않아요.",
     done: "다 됐어요, 게임 보러 가기",
@@ -594,7 +594,7 @@ export const words = {
   progress: { label: "진행 정도" },
   signInAsk: {
     title: "먼저 로그인해 주세요",
-    line: "Ruken은 내가 고른 것을 보관해요. 위시리스트, 리뷰, 토론, 팔로우한 사람, 구매한 것이 여기에 들어가요.",
+    line: "Ruken은 내가 고른 것을 보관해요. 좋아하거나 저장한 게임과 팔로우한 제작자가 여기에 들어가요.",
     make: "계정 만들기",
   },
   share: {

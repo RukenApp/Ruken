@@ -5,9 +5,10 @@
   import Button from "../../../lib/ui/Button.svelte";
   import Icon from "../../../lib/ui/Icon.svelte";
   import { getWords } from "../../../lib/ui/words.ts";
+  import { hides } from "../../../lib/ui/hides.ts";
   import { pickHelpWords } from "../../../lib/words/help/index.ts";
   import AnswerLinks from "./AnswerLinks.svelte";
-  import { topics, featured } from "./articles.ts";
+  import { topicsOf, featured } from "./articles.ts";
   import { search } from "./search.ts";
   import StillStuck from "./StillStuck.svelte";
   import "./help.css";
@@ -22,7 +23,7 @@
   }: { initialQuery?: string; pays?: boolean; chat?: boolean } = $props();
   let query = $state(untrack(() => initialQuery));
   let field: HTMLDivElement;
-  const results = $derived(search(query, w, pays));
+  const results = $derived(search(query, w, pays, hides));
   const resultState = $derived(!query.trim() ? "idle" : results.length ? "some" : "none");
 </script>
 
@@ -34,7 +35,7 @@
   {#if resultState === "idle"}
     <!-- Chips are destinations here. Keep native links so they work before hydration and in a new tab. -->
     <div class="topics rk-chips">
-      {#each topics as topic (topic)}
+      {#each topicsOf(hides) as topic (topic)}
         <a class="rk-chip" href={resolve("/(public)/help/topic/[topic=topic]", { topic })}>
           <span><Icon name={icons[topic]} /></span>{w.topics[topic]}
         </a>

@@ -22,7 +22,7 @@ export const words = {
     line: (text: string, time: string) => `${text} · ${time}`,
     answer: "Répondre",
     empty: "Rien de nouveau",
-    emptyHint: "Les vérifications, les signalements et les avis s'affichent ici.",
+    emptyHint: "Nos réponses sur tes jeux et tes signalements s'affichent ici.",
     nomatch: "Choisis « Tout » pour voir le reste de ta boîte du Studio.",
     failed: "Ta boîte du Studio ne s'est pas chargée.",
     moneyFailed: "Certaines nouvelles sur ton argent ne se sont pas chargées.",

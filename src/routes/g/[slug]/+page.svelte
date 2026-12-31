@@ -12,6 +12,7 @@
   import Card from "../../../lib/ui/Card.svelte";
   import Button from "../../../lib/ui/Button.svelte";
   import { getWords } from "../../../lib/ui/words.ts";
+  import { hides } from "../../../lib/ui/hides.ts";
   import { pickActionWords } from "../../../lib/words/actions/index.ts";
   import { pickGamePageWords } from "../../../lib/words/gamepage/index.ts";
   import PageFeedback from "../../PageFeedback.svelte";
@@ -232,6 +233,8 @@
 </script>
 
 {#snippet store()}<StoreSlot go={visit} />{/snippet}
+{#snippet reviews()}<ReviewsSlot go={visit} />{/snippet}
+{#snippet talks()}<TalksSlot go={visit} />{/snippet}
 {#if data.editor && data.game.state === "ready"}
   {#key data.game.slug}
     {#await loadThemeEditor() then ThemeEditor}
@@ -254,6 +257,8 @@
       <GamePageScreen
         game={data.game}
         store={data.storeTile ? store : undefined}
+        reviews={hides("reviews") ? undefined : reviews}
+        talks={hides("talks") ? undefined : talks}
         {by}
         result={data.result}
         ondismiss={dismissResult}
@@ -313,7 +318,6 @@
           {/if}
         {/snippet}
         {#snippet feedback()}{#if actions}<PageFeedback commands={actions.commands} />{/if}{/snippet}
-        {#snippet reviews()}<ReviewsSlot go={visit} />{/snippet}
         {#snippet fansSlot()}
           {#if fans}
             {@const tile = fans}
@@ -329,7 +333,6 @@
             {:catch}<!-- The rest of the page stays usable. -->{/await}
           {/if}
         {/snippet}
-        {#snippet talks()}<TalksSlot go={visit} />{/snippet}
         {#snippet sendCard(onclose, onsignin)}
           {#if sharing && data.game.state === "ready"}
             {@const game = data.game}

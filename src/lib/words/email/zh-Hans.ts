@@ -11,6 +11,7 @@ export const words = {
   emailOnly: "只能用邮箱",
   texts: "在中国经常收不到短信。",
   useEmail: "使用邮箱",
+  byPhone: "我是用手机号码加入的",
   /** The getting-in cards for someone who picked Email. What isn't here reads the same. */
   gettingIn: {
     title: { code: "输入邮件里的验证码", parentsent: "我们已给你的家长发邮件" },
@@ -39,8 +40,9 @@ export const words = {
   },
   settings: {
     why: "这样别人就无法添加邮箱。",
+    whyNow: "从现在起，Ruken用邮箱登录。输入你的密码，然后添加邮箱。",
     whyChange: "这样别人就无法更改你的邮箱。",
-    none: "添加邮箱后，你可以用手机或邮箱登录。",
+    none: "添加邮箱后，你可以用它登录。",
     now: (email: string) => `你现在的邮箱是${email}。请输入新邮箱。`,
     field: "你的邮箱",
     check: "我们会发送邮件验证码，确认邮箱是你的。",
@@ -54,7 +56,7 @@ export const words = {
     whyNoPhone: "这样别人就无法添加手机号码。",
     addedPhone: "手机号码已添加",
     addedLine: {
-      phone: (email: string) => `你现在可以用手机号码或${email}登录。`,
+      phone: (email: string) => `你现在可以用${email}登录。`,
       email: (phone: string) => `你现在可以用邮箱或${phone}登录。`,
     },
   },

@@ -94,8 +94,9 @@
                     if (page.state.account && page.shallow && !address.searchParams.has("step")) history.back();
                     else location.replace(resolve("/feed"));
                   }}
-                  ondone={waits => {
+                  ondone={(waits, addsEmail) => {
                     if (waits) return location.replace(resolve("/waiting"));
+                    if (addsEmail) return location.replace(resolve("/settings/[section]", { section: "email" }));
                     const next = accounts.safeNext(address.searchParams.get("next"));
                     // A game or maker page, a search, or a same-page return to the feed, keeps its in-memory press through sign-in. A copied address has no press.
                     if (

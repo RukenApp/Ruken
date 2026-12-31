@@ -19,7 +19,7 @@ export const words = {
     line: (text: string, time: string) => `${text} · ${time}`,
     answer: "返信",
     empty: "新着はありません",
-    emptyHint: "審査、通報、レビューがここに届きます。",
+    emptyHint: "ゲームの審査結果や、通報への回答がここに届きます。",
     nomatch: "「すべて」を選ぶと、スタジオの受信箱の残りが見られます。",
     failed: "スタジオの受信箱を読み込めませんでした。",
     moneyFailed: "お金に関するお知らせの一部を読み込めませんでした。",

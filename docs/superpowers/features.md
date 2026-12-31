@@ -547,7 +547,7 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 - `tests/journeys/people/editor.pw.ts` › `a member adds a banner`
 - `tests/journeys/people/editor.pw.ts` › `a member arranges and hides sections`
 
-### G. Block, mute, restrict and report
+### G. Block, mute and report, and restrictions made before
 
 - `tests/journeys/people/mute.pw.ts` › `muting hides their posts and can be undone`
 - `tests/journeys/people/restrict.pw.ts` › `a restricted reply shows only to its writer`

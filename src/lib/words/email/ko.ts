@@ -10,6 +10,7 @@ export const words = {
   emailOnly: "이메일만 가능",
   texts: "중국에서는 문자가 도착하지 않을 때가 많아요.",
   useEmail: "이메일 쓰기",
+  byPhone: "전화번호로 가입했어요",
   /** The getting-in cards for someone who picked Email. What isn't here reads the same. */
   gettingIn: {
     title: { code: "인증번호를 입력해 주세요", parentsent: "부모님께 이메일을 보냈어요" },
@@ -39,8 +40,9 @@ export const words = {
   },
   settings: {
     why: "다른 사람이 이메일을 추가하지 못하게 하려는 거예요.",
+    whyNow: "이제부터 Ruken은 이메일로 로그인해요. 비밀번호를 입력한 다음 이메일을 추가하세요.",
     whyChange: "다른 사람이 내 이메일을 바꾸지 못하게 하려는 거예요.",
-    none: "이메일을 추가하면 전화번호나 이메일로 로그인할 수 있어요.",
+    none: "이메일을 추가하면 그 이메일로 로그인할 수 있어요.",
     now: (email: string) => `지금 쓰는 이메일: ${email}. 새 이메일을 입력해 주세요.`,
     field: "내 이메일",
     check: "내 이메일이 맞는지 인증번호를 보내 확인해요.",
@@ -54,7 +56,7 @@ export const words = {
     whyNoPhone: "다른 사람이 전화번호를 추가하지 못하게 하려는 거예요.",
     addedPhone: "전화번호를 추가했어요",
     addedLine: {
-      phone: (email: string) => `이제 전화번호나 ${email} 주소로 로그인할 수 있어요.`,
+      phone: (email: string) => `이제 ${email} 주소로 로그인할 수 있어요.`,
       email: (phone: string) => `이제 이메일이나 ${phone} 번호로 로그인할 수 있어요.`,
     },
   },

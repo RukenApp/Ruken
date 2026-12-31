@@ -132,12 +132,12 @@ export const player = {
     sent: "Sent.",
   },
   people: {
-    usage: `${PREFIX} people | people block|mute|restrict <name> [off]`,
-    summary: "See and change who you blocked, muted or restricted.",
+    usage: `${PREFIX} people | people block|mute <name> [off] | people restrict <name> off`,
+    summary: "See and change who you blocked or muted.",
     block: "Blocked",
     mute: "Muted",
     restrict: "Restricted",
-    on: { block: "Blocked.", mute: "Muted.", restrict: "Restricted." },
+    on: { block: "Blocked.", mute: "Muted." },
     off: { block: "Not blocked any more.", mute: "Not muted any more.", restrict: "Not restricted any more." },
   },
   report: {

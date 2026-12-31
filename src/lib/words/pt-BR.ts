@@ -126,7 +126,7 @@ export const words = {
     signedOut: {
       followed: "Entre para ver os autores que você segue",
       "your-turn": "Entre para ver os jogos que seus amigos mandam",
-      line: "É grátis. Você só precisa de um número de celular ou um e-mail.",
+      line: "É grátis. Você só precisa de um e-mail.",
     },
     end: {
       title: "Por enquanto é só",
@@ -144,7 +144,7 @@ export const words = {
     settings: "Ajustes",
     sound: "Som",
     message: (name: string) => `Jogue ${name} no Ruken`,
-    ask: "O Ruken guarda o que você escolhe: curtidas, jogos salvos, reposts, sua lista de desejos, os autores que você segue, os ajustes do seu feed e denúncias.",
+    ask: "O Ruken guarda o que você escolhe: os jogos que você curte e salva, e os autores que você segue.",
     back: "Voltar ao feed",
     playing: (people: string) => `${people} jogando`,
     playingNow: (people: string, count: number) =>
@@ -286,8 +286,7 @@ export const words = {
     display: "Seu nome",
     address: "Seu endereço de membro",
     badaddr: "Use de 3 a 30 letras minúsculas, números e pontos.",
-    nameHint:
-      "Seus amigos encontram você pelo seu endereço de membro. Você pode mudar os dois depois, em Ajustes, na sua página.",
+    nameHint: "Este é o endereço da sua página. Você pode mudar os dois depois, em Ajustes, na sua página.",
     guessed: "Adivinhamos onde você mora pelo seu número de celular. Corrija se estiver errado.",
     placeHint: "Isso ajuda os jogos a rodar bem onde você mora. Sua data de nascimento fica só entre nós.",
     done: "Pronto, vamos aos jogos",
@@ -617,7 +616,7 @@ export const words = {
   progress: { label: "Progresso" },
   signInAsk: {
     title: "Entre primeiro",
-    line: "O Ruken guarda o que você escolhe: sua lista de desejos, avaliações, conversas, as pessoas que você segue e o que você compra.",
+    line: "O Ruken guarda o que você escolhe: os jogos que você curte e salva, e os autores que você segue.",
     make: "Criar uma conta",
   },
   share: {
