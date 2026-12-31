@@ -236,7 +236,7 @@ test("every link on Home, in its menu and in its foot goes somewhere", async ({ 
     .locator('[data-public-frame] a:not([href^="#"])')
     .evaluateAll(all => all.map(a => a.getAttribute("href")!));
   expect(links).toEqual(
-    expect.arrayContaining([PLAY, "/how-we-choose", "/for-makers", "/feed", "/join", "/news", "/terms"]),
+    expect.arrayContaining([PLAY, "/how-we-choose", "/for-makers", "/feed", "/join", "/changelog", "/terms"]),
   );
   for (const href of new Set(links)) expect((await page.request.get(href)).ok(), href).toBe(true);
 });

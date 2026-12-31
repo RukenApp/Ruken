@@ -16,7 +16,7 @@ export const words = {
     makerHelp: "制作者帮助",
     ruken: "Ruken",
     about: "关于",
-    news: "新闻",
+    changelog: "更新日志",
     press: "媒体资料",
     apps: "获取应用",
     smallPrint: "条款与说明",

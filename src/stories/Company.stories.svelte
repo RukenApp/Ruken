@@ -1,9 +1,8 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
+  import Changelog from "../features/pages/changelog/Changelog.svelte";
   import About from "../features/pages/company/About.svelte";
   import { colourCodes } from "../features/pages/company/colours.ts";
-  import News from "../features/pages/company/News.svelte";
-  import NewsPost from "../features/pages/company/NewsPost.svelte";
   import Press from "../features/pages/company/Press.svelte";
   import PublicFrame from "../features/pages/frame/PublicFrame.svelte";
   import Idea from "../features/pages/Idea.svelte";
@@ -27,15 +26,11 @@
 <Story asChild name="About, signed in">
   <main><PublicFrame path="/about" signedIn><About signedIn /></PublicFrame></main>
 </Story>
-<Story asChild name="News"><main><PublicFrame path="/news" signedIn={false}><News /></PublicFrame></main></Story>
-<Story asChild name="NewsPost, friends">
-  <main><PublicFrame path="/news/friends" signedIn={false}><NewsPost id="friends" /></PublicFrame></main>
+<Story asChild name="Changelog">
+  <main><PublicFrame path="/changelog" signedIn={false}><Changelog /></PublicFrame></main>
 </Story>
-<Story asChild name="NewsPost, with a picture">
-  <main><PublicFrame path="/news/open" signedIn={false}><NewsPost id="open" /></PublicFrame></main>
-</Story>
-<Story asChild name="NewsPost, signed in">
-  <main><PublicFrame path="/news/studio" signedIn><NewsPost id="studio" /></PublicFrame></main>
+<Story asChild name="Changelog, signed in">
+  <main><PublicFrame path="/changelog" signedIn><Changelog /></PublicFrame></main>
 </Story>
 <Story asChild name="Press, today">
   <main><PublicFrame path="/press" signedIn={false}><Press {colours} aiFirst={false} /></PublicFrame></main>

@@ -15,7 +15,7 @@ export const words = {
     makerHelp: "制作者向けヘルプ",
     ruken: "Ruken",
     about: "Rukenについて",
-    news: "ニュース",
+    changelog: "更新履歴",
     press: "プレスキット",
     apps: "アプリを入手",
     smallPrint: "規約など",

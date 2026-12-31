@@ -15,7 +15,7 @@ export const words = {
     makerHelp: "Помощь авторам",
     ruken: "Ruken",
     about: "О нас",
-    news: "Новости",
+    changelog: "Список изменений",
     press: "Для прессы",
     apps: "Скачать приложения",
     smallPrint: "Документы",

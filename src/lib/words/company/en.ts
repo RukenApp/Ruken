@@ -1,4 +1,4 @@
-// About, News and the Press kit (docs/mockups/player/public.html). Each sentence is true today: section 7 of the public
+// About and the Press kit (docs/mockups/player/public.html). Each sentence is true today: section 7 of the public
 // pages spec says what each waits for.
 import { ADULT_AGE } from "../../account-rules.ts";
 
@@ -44,47 +44,6 @@ export const words = {
     seeCode: "See the code on GitHub",
     github: "https://github.com/RukenApp/Ruken",
     close: "See for yourself.",
-  },
-  news: {
-    title: "News - Ruken",
-    headline: "News",
-    intro: "What's new on Ruken.",
-    postTitle: (name: string) => `${name} - Ruken`,
-    /** `main` is what each post's blue button says, and `more` its last link. posts.ts says where both go. */
-    posts: {
-      friends: {
-        title: "Your own page, and friends",
-        line: "Follow someone who follows you back and you're friends.",
-        main: "Make your page",
-        text: [
-          "Everyone on Ruken now has a page, with your name, a picture and one line about you. You can take yours down any time.",
-          "Follow someone who follows you back and you're friends. Friends can send each other games. They can also see what you're playing, and you can turn that off in Settings.",
-          "You can mute or block anyone. We never tell them.",
-        ],
-      },
-      open: {
-        title: "Ruken is open",
-        line: "Quick, fun games in your browser, and a person plays every one before it goes out.",
-        main: "See the games",
-        more: "How we choose",
-        text: [
-          "Ruken is open at ruken.io. It's a place to find quick, fun games and play them right in your browser, on your phone, tablet or computer.",
-          `${plays} There are no ads, and there's nothing to download.`,
-          "The first game is Floor Fifty. Bounce higher, race together.",
-          "Joining is free until launch, and we don't ask for a card.",
-        ],
-      },
-      studio: {
-        title: "Send your game in from Studio",
-        line: "Add your game step by step, try it, then send it for a check.",
-        main: "Send your game in",
-        more: "Read the maker guide",
-        text: [
-          "Makers can now send a game in from Studio. It asks one thing at a time: your game's name, its files on GitHub, clips of it being played, and what's in it.",
-          "You can try your game first, then press Send for a check. Nothing goes out until a person has played it. If something needs fixing, the note says what.",
-        ],
-      },
-    },
   },
   press: {
     title: "Press kit - Ruken",

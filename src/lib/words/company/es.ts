@@ -47,47 +47,6 @@ export const words = {
     github: "https://github.com/RukenApp/Ruken",
     close: "Compruébalo tú.",
   },
-  news: {
-    title: "Noticias - Ruken",
-    headline: "Noticias",
-    intro: "Las novedades de Ruken.",
-    postTitle: (name: string) => `${name} - Ruken`,
-    /** `main` is what each post's blue button says, and `more` its last link. posts.ts says where both go. */
-    posts: {
-      friends: {
-        title: "Tu propia página y tus amigos",
-        line: "Sigue a alguien que también te sigue y ya son amigos.",
-        main: "Crear tu página",
-        text: [
-          "Ahora todo el mundo en Ruken tiene una página, con su nombre, una imagen y una línea para presentarse. Puedes retirar la tuya cuando quieras.",
-          "Sigue a alguien que también te sigue y ya son amigos. Los amigos pueden enviarse juegos. También pueden ver a qué juegas, y eso lo puedes desactivar en Ajustes.",
-          "Puedes silenciar o bloquear a cualquiera. Nunca se lo decimos.",
-        ],
-      },
-      open: {
-        title: "Ruken ya está abierto",
-        line: "Juegos rápidos y divertidos en tu navegador, y una persona juega cada uno antes de publicarlo.",
-        main: "Ver los juegos",
-        more: "Cómo elegimos",
-        text: [
-          "Ruken ya está abierto en ruken.io. Es un lugar para encontrar juegos rápidos y divertidos y jugarlos directo en tu navegador, en tu teléfono, tableta o computadora.",
-          `${plays} No hay anuncios ni nada que descargar.`,
-          "El primer juego es Floor Fifty. Rebota más alto y haz carreras con otros.",
-          "Unirse es gratis hasta el lanzamiento, y no pedimos tarjeta.",
-        ],
-      },
-      studio: {
-        title: "Envía tu juego desde Estudio",
-        line: "Agrega tu juego paso a paso, pruébalo y envíalo a revisión.",
-        main: "Envía tu juego",
-        more: "Leer la guía para autores",
-        text: [
-          "Los autores ya pueden enviar un juego desde Estudio. Pregunta una cosa a la vez: el nombre de tu juego, sus archivos en GitHub, clips que muestren cómo se juega y qué contiene.",
-          "Primero puedes probar tu juego y luego presionar Enviar a revisión. Nada se publica hasta que una persona lo haya jugado. Si hay algo que arreglar, la nota dice qué.",
-        ],
-      },
-    },
-  },
   press: {
     title: "Kit de prensa - Ruken",
     headline: "Kit de prensa",

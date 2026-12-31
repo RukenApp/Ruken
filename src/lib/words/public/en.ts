@@ -14,7 +14,7 @@ export const words = {
     makerHelp: "Help for makers",
     ruken: "Ruken",
     about: "About",
-    news: "News",
+    changelog: "Changelog",
     press: "Press kit",
     apps: "Get the apps",
     smallPrint: "The small print",
