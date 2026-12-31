@@ -82,6 +82,7 @@ export { default as Tabs } from "./Tabs.svelte";
 export { default as TalkRow } from "./TalkRow.svelte";
 export { default as TextArea } from "./TextArea.svelte";
 export { default as TextField } from "./TextField.svelte";
+export { default as TickBox } from "./TickBox.svelte";
 export { default as Tile } from "./Tile.svelte";
 export { default as TimePicker } from "./TimePicker.svelte";
 export { default as Toast } from "./Toast.svelte";

@@ -22,6 +22,9 @@ export const words = {
     terms: "Условия",
     privacy: "Конфиденциальность",
     cookies: "Куки",
+    contact: "Связаться",
+    copyright: "Скопированные работы",
+    access: "Ruken для людей с инвалидностью",
     agreement: "Договор с авторами",
   },
   join: {

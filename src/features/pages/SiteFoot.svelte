@@ -30,6 +30,7 @@
     <a href={resolve("/(public)/terms")}>{foot.terms}</a>
     <a href={resolve("/(public)/privacy")}>{foot.privacy}</a>
     <a href={resolve("/(public)/cookies")}>{foot.cookies}</a>
+    <a href={resolve("/(public)/contact")}>{foot.contact}</a>
   </nav>
   <LanguageButton current onclick={() => (language = true)} />
   <small>{foot.closing}</small>

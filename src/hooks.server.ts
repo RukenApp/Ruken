@@ -30,17 +30,18 @@ import { rootOf } from "./lib/server/root.ts";
 const startSentry = cacheHandles(errors => initCloudflareSentryHandle(sentryOptions(errors)));
 const watchRequest = sentryHandle();
 
-/** What a suspended person can still open: why they are out, Help, the legal pages and the way out. So can someone too young. A route's
- *  id starts with its group, such as (public), which the address leaves out. */
+/** What a suspended person can still open: why they are out, Help, writing to Ruken, the legal pages and the way out. So can someone too
+ *  young. A route's id starts with its group, such as (public), which the address leaves out. */
 const HELD_PAGES =
-  /^(?:\/\([^/]+\))?\/(?:held|locked(?:\/details)?|sign-out|terms|privacy|cookies|help(?:\/.*)?|legal\/.*)$/;
+  /^(?:\/\([^/]+\))?\/(?:held|locked(?:\/details)?|sign-out|terms|privacy|cookies|copyright|accessibility|contact(?:\/.*)?|help(?:\/.*)?|legal\/.*)$/;
 
 const SIGN_INS = /^\/(?:sign-in|sign-up|forgot-password)$/;
 
 const identify: Handle = async ({ event, resolve }) => {
   const { locals, cookies, url, request } = event;
   // Publicly cached search files must never refresh a session or set a cookie.
-  if (event.route.id === "/robots.txt" || event.route.id === "/sitemap.xml") return resolve(event);
+  if (["/robots.txt", "/sitemap.xml", "/.well-known/security.txt"].includes(event.route.id ?? ""))
+    return resolve(event);
   const studio = /^\/(api\/)?make(?:\/|$)/.test(url.pathname);
   if (studio && !["GET", "HEAD", "OPTIONS"].includes(request.method) && request.headers.get("origin") !== url.origin)
     return new Response(null, { status: 403, headers: { "cache-control": "no-store" } });

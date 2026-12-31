@@ -146,6 +146,7 @@ export const DID = {
   "refund.refused": "refundNo",
   "refund.ask": "asked",
   "owner.away": "away",
+  "letter.answer": "answeredLetter",
   "owner.invite": "invited",
   "owner.let_in": "letAccountIn",
   "month.check": "monthChecked",

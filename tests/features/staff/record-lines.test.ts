@@ -320,6 +320,7 @@ it.each([
   [{ action: "question.answer", about: { kind: "account", name: "Fern" } }, "Theo answered a money question of Fern"],
   [{ action: "owner.away", about: null, agreed: true }, "Theo went away"],
   [{ action: "owner.away", about: null, agreed: false }, "Theo came back"],
+  [{ action: "letter.answer", about: { kind: "letter", name: null } }, "Theo answered a message to Ruken"],
   [{ action: "owner.invite", about: null, agreed: true }, "Theo made an invite link"],
   [{ action: "owner.invite", about: null, agreed: false }, "Theo turned an invite link off"],
   [{ action: "owner.let_in", about: { kind: "account", name: "Fern" } }, "Theo let Fern in from the wait list"],

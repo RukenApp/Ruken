@@ -72,6 +72,22 @@ export const drives: Drive[] = [
     },
   },
   {
+    press: "PUT /api/staff/letters/[id=id]",
+    action: "letter.answer",
+    room: "letters",
+    make: async db => {
+      const id = "letter" + crypto.randomUUID().replaceAll("-", "").slice(0, 18);
+      const row = { sentAs: crypto.randomUUID(), kind: "privacy", email: "sam@example.test", language: "en" };
+      await db.letter.create({ data: { id, ...row, words: "What do you keep?", details: {}, at: new Date() } });
+      return {
+        params: { id },
+        body: { outcome: "answered", words: "Here it is." },
+        subject: { kind: "letter", id },
+        detail: { about: "privacy", outcome: "answered" },
+      };
+    },
+  },
+  {
     ...switches,
     action: "switch.off",
     make: async db => ({

@@ -9,5 +9,6 @@ export const presses: PressRow[] = [
   },
   { press: "PUT /api/staff/ai/switches/[name]", lines: { "switch.off": "owner", "switch.on": "owner" } },
   { press: "PUT /api/staff/owner/invites", lines: { "owner.invite": "owner", "owner.let_in": "owner" } },
+  { press: "PUT /api/staff/letters/[id=id]", lines: { "letter.answer": "letters" } },
   { press: "PUT /api/staff/owner/away", lines: { "owner.away": "owner" } },
 ];

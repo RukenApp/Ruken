@@ -143,6 +143,8 @@ export const words = {
         "Questions to a maker. When you ask a maker for help, the maker's team can read your question and what you write after it. Ruken staff read it only if you or the maker reports a message. Then they see that message and the ones before it. We delete it when you delete your account. People in Japan can't send or get these.",
         "You can report anyone's page. We keep which page, your reason, any words you wrote and when. Only staff read the report. You can choose to mute the person once the report goes through.",
         "Reports. When you report something, we keep a note of what we decided for 90 days so we can tell you. We never tell anyone who made a report.",
+        // The owner said yes to this on 2026-12-31.
+        "Messages to Ruken. If you write to us from the Contact page, we keep what you typed, your email, your language, when it came, what we did and our answer. Some forms also ask for your name, address or phone number, and we keep those too. Staff read it. A notice about copied work can be shown to the person who put the work up, and an answer to a notice goes to the person who sent it. We delete it a year after we answer. If it's about a private picture, copied work, or police and courts, we delete it 3 years after.",
         "When Ruken acts. If we send a game back, take something down, give a warning or pause an account, we keep what we did, when and why. Staff can also write notes about an account. We keep these after an account is deleted. They name the account by a code, and we hide phone numbers, emails and birth dates that staff type in notes about an account.",
         "If we tell you about something we decided, the message stays in your inbox for 90 days. If you ask us to look again, we delete your words with your account. If you asked for a studio, they go when the studio is deleted.",
         "If we close an account for good, we keep a scrambled copy of its phone number and email, so they can't be used to join again. We keep it after the account is deleted.",
@@ -175,13 +177,14 @@ export const words = {
     ],
     notices: {
       keep: "If you make games, we email you when something happens with them or your studio, like a question, a review, a sale, someone joining your team or news from Ruken. You pick what we send in your Studio. We keep what you picked and when, and when we last sent you news. We delete all of it with your account.",
-      resend: "Resend sends our emails: codes, notes about your account, and news about games you make or your studio.",
+      resend:
+        "Resend sends our emails: codes, notes about your account, answers when you write to us, and news about games you make or your studio.",
     },
     // The owner's own yes, word for word (2026-12-29). The page has them from the day of `PLAYER_EMAILS_SINCE`.
     playerEmails: {
       keep: "If you're 18 or older and have an email on your account, we email you when you get into a playtest or a game on your wishlist comes out. You can turn either off in Settings. We keep what you picked and when, and when we last sent you this news. We delete all of it with your account.",
       resend:
-        "Resend sends our emails: codes, notes about your account, news about your playtests and wishlist, and news about games you make or your studio.",
+        "Resend sends our emails: codes, notes about your account, answers when you write to us, news about your playtests and wishlist, and news about games you make or your studio.",
     },
     // Not read by the owner yet. The page has these only where someone can be paid, which is nowhere real.
     paid: [
@@ -293,7 +296,7 @@ export const words = {
         "Neon keeps our database.",
         "Didit checks ages.",
         "Twilio sends our texts and checks phone numbers.",
-        "Resend sends our emails: codes and notes about your account.",
+        "Resend sends our emails: codes, notes about your account, and answers when you write to us.",
         "GitHub, for makers only, lets Ruken read the repositories they pick.",
         "Sentry helps us find errors.",
         "PostHog counts visits in the EU.",
