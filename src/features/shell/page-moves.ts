@@ -17,7 +17,9 @@ export function movePages() {
       coming = undefined;
       return started;
     }
-    const [leaves, comes] = [coming ?? from.url.pathname, to.url.pathname];
+    const comes = to.url.pathname,
+      // The page on its way in, asked for again, still leaves the one before it.
+      leaves = coming && coming !== comes ? coming : from.url.pathname;
     coming = comes;
     complete.then(
       () => (coming = undefined),
@@ -38,7 +40,7 @@ export function movePages() {
         // Settings is a card over an empty page, which may open only once its screen is in.
         document.documentElement.toggleAttribute(
           "data-cards",
-          [from, to].some(({ url }) => url.pathname.startsWith("/settings")),
+          [leaves, comes].some(path => path.startsWith("/settings")),
         );
         const pages = document.startViewTransition(() => {
           go();

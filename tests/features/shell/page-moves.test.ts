@@ -106,3 +106,18 @@ it("Back moves the page back while the next page still comes in, when Kit says i
   await listen(go("/feed", { type: "popstate", delta: -1, event: {} }));
   expect(document.documentElement.dataset.going).toBe("back");
 });
+
+it("a page asked for twice still moves in, and Back out of Settings on its way in still counts as Settings", async () => {
+  animated = true;
+  const page = document as unknown as { startViewTransition: (change: () => unknown) => unknown };
+  const start = page.startViewTransition,
+    cards: unknown[] = [];
+  let started = 0;
+  page.startViewTransition = change => (started++, start(change));
+  document.documentElement.toggleAttribute = (_, on) => !!cards.push(on);
+  await listen(go("/settings"));
+  await listen(go("/settings"));
+  await listen(go("/feed", { type: "popstate", delta: -1, event: {} }));
+  expect(started).toBe(3);
+  expect(cards).toEqual([true, true, true]);
+});
