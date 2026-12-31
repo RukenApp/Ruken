@@ -71,7 +71,7 @@ The Studio lives at `/make`, not at the proposed `/studio`.
 
 A change to an extra or an achievement that is out waits beside it, and players keep the old one until a person at Ruken says yes. One that was sent back shows why, in the room, on its page and in the Studio inbox. The terminal, its AI tools and the API do all of it too.
 
-**Drawn, not built:** **BundleMaker**, **SaleMaker**, prices in other countries (`.ctryp`), the Godot package and every other engine's, and `Saves on every device`. What the maker earned came with Slice 10. Section 14.2 of the Slice 9 spec says where each goes.
+**Drawn, not built:** **BundleMaker**, **SaleMaker**, prices in other countries (`.ctryp`), the Godot package and every other engine's, and `Saves on every device`. What the maker earned came with Slice 10. Section 14.2 of the Slice 9 design, in the private repository, says where each goes.
 
 ## Files and versions (Slice 4b)
 
@@ -83,7 +83,7 @@ A change to an extra or an achievement that is out waits beside it, and players 
 
 Players get an older version again right away, as a person checked it before. Three kinds can't come back without a new check: one that no player ever had, one that was let in for older players than the game is for now, and one from before Slice 4b, as nobody wrote down who it was for. A version that waits for a check goes on waiting.
 
-The versions players pick from (design):
+The versions players pick from:
 
 | Drawn | Address | Built as |
 |---|---|---|
@@ -110,7 +110,7 @@ Built, shut: production answers `404` for every address here until Ruken can pay
 
 What someone earned also stands in the Store room and in Numbers. The terminal, its AI tools and the API read the same money and change none of it.
 
-**Drawn, not built:** `Remind` with its text (Slice 11). Section 14.2 of the Slice 10 spec says where each goes.
+**Drawn, not built:** `Remind` with its text (Slice 11). Section 14.2 of the Slice 10 design, in the private repository, says where each goes.
 
 ## What Slice 10a built
 

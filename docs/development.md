@@ -6,13 +6,14 @@ How to run Ruken on your own computer, test it and find your way around. Nothing
 
 - Node 24, and pnpm 10 (`corepack enable` gets it)
 - Docker, or a Postgres of your own
-- [Bun](https://bun.sh) for the unit tests
+- [Bun](https://bun.sh) for the tests that need no browser
+- A Mac or Linux. On Windows, use WSL
 - A few gigabytes of room
 
 ## Start it
 
 ```sh
-docker run -d --name ruken-db -e POSTGRES_PASSWORD=ruken -p 5432:5432 postgres:16
+docker run -d --name ruken-db -e POSTGRES_PASSWORD=ruken -p 127.0.0.1:5432:5432 postgres:16
 pnpm install --frozen-lockfile
 pnpm dev
 ```
@@ -23,18 +24,18 @@ The website is built once, so run it again after a change. To see one screen cha
 
 ## Sign in
 
-Emails and texts are never sent. The made-up people sign in with their email, and one password for all of them:
+Emails and texts are never sent. The made-up people sign in with a US phone number, and one password for all of them:
 
-| Who | Email |
+| Who | Phone number |
 |---|---|
-| Someone who plays | `player-one@test.ruken.invalid` |
-| Someone who makes games | `maker-pixel@test.ruken.invalid` |
+| Someone who plays | 312 555 0101 |
+| Someone who makes games | 312 555 0104 |
 
 The password is `test.ruken.invalid`. Everyone else is in [scripts/seed-preview.ts](../scripts/seed-preview.ts).
 
 ## Settings
 
-None are needed. Without its key, a service is off or stands in for itself: email and texts, payments, the age check, error reports, the AI that reads reports, and the private part that orders the feed. [src/lib/server/root.ts](../src/lib/server/root.ts) reads every key there is. To try one, put it in a file named `.dev.vars`, which git ignores.
+None are needed. Email, texts, GitHub and the AI always use stand-ins on your own computer, and the feed uses its plain, public order. The age check, payments, error reports and visit counts are off without a key. To try one of those, put its key in a file named `.dev.vars`, which git ignores. [src/lib/server/root.ts](../src/lib/server/root.ts) names every key there is.
 
 ## Test it
 
@@ -48,7 +49,7 @@ None are needed. Without its key, a service is off or stands in for itself: emai
 
 `pnpm test:pg` and `pnpm journeys` need `TEST_DATABASE_URL`, such as `postgres://postgres:ruken@127.0.0.1:5432/postgres`. The journeys need one that nothing else uses, so make another database for them.
 
-Give the tests a file to run only that. For the browser ones, `--project='chromium*'` skips Safari's engine, which needs `pnpm exec playwright install`.
+Give the tests a file to run only that. For the browser ones, run `pnpm exec playwright install chromium webkit` once. `--project='chromium*'` skips WebKit, Safari's engine. Stop `pnpm dev` before the journeys, because they use the same ports.
 
 ## Find your way around
 

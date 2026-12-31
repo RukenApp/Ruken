@@ -1250,7 +1250,7 @@ The gates are shut in production. The journeys use preview games, channels and m
 ### What stays shut
 
 - `tests/features/creators/gates.test.ts` checks the dates and both production hosts. `tests/architecture.test.ts` checks imports, table access, route coverage and unfinished stubs. Key access has `tests/api/v1-creators.test.ts`, `tests/api/v1-creators.pg.ts` and `tests/api/v1-cli.pg.ts`.
-- The four migration and rollback rehearsals are in `tests/scripts/slice10a-*.pg.ts`. Section 13 lists the full checks still to verify, including the encoder, late scripts, accessibility and both browsers.
+- The four migration and rollback rehearsals are in `tests/scripts/slice10a-*.pg.ts`. Section 13 of the Slice 10 design, in the private repository, lists the full checks still to verify, including the encoder, late scripts, accessibility and both browsers.
 
 ## Public pages
 
