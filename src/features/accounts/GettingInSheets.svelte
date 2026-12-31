@@ -630,7 +630,9 @@
             bind:value={password}
             placeholder={fresh ? w.passwordHint : w.yourPassword}
             locked={reason === "locked"}
-            error={reason === "locked" || reason === "short" || reason === "wrongpw" ? by[reason] : undefined}
+            error={["locked", "short", "easy", "wrongpw"].includes(reason)
+              ? by[reason as "locked" | "short" | "easy" | "wrongpw"]
+              : undefined}
           />
         {/if}
         {#if sheet === "signup"}
@@ -661,7 +663,12 @@
             </p>
           {:else if !reason || reason === "blank"}<p class="explain">{by.hint(minAge)}</p>{/if}
         {:else if sheet === "name"}
-          <TextField label={w.display} bind:value={name} most={40} />
+          <TextField
+            label={w.display}
+            bind:value={name}
+            most={40}
+            error={reason === "ourname" ? w.ourname : undefined}
+          />
           <AddressField
             label={w.address}
             bind:value={handle}

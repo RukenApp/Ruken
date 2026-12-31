@@ -19,6 +19,7 @@ export const words = {
     press: "Для прессы",
     apps: "Скачать приложения",
     smallPrint: "Документы",
+    rules: "Правила Ruken",
     terms: "Условия",
     privacy: "Конфиденциальность",
     cookies: "Куки",

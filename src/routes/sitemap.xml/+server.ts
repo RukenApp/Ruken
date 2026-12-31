@@ -13,6 +13,7 @@ const paths = [
   "/apps",
   "/news",
   ...newestFirst.map(post => "/news/" + post),
+  "/rules",
   "/terms",
   "/privacy",
   "/cookies",

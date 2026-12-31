@@ -20,7 +20,13 @@ export const words = {
   none: "Aucun résultat pour cette recherche",
   reset: "Retour aux sujets",
   more: "En savoir plus",
-  topics: { "signing-in": "Connexion", playing: "Jouer", buying: "Achats et abonnement", making: "Créer des jeux" },
+  topics: {
+    "signing-in": "Connexion",
+    playing: "Jouer",
+    buying: "Achats et abonnement",
+    making: "Créer des jeux",
+    safety: "Ta sécurité",
+  },
   pay: "Les dates de paiement dans le contrat des auteurs",
   home: "Aller à l'aide",
   missing: "On ne trouve pas cette réponse",
@@ -88,7 +94,55 @@ export const words = {
         "Tu ne peux pas utiliser ton compte pour le moment. Ouvre Ruken pour voir pourquoi, et le jour où ça se termine.",
         "Il se rouvre tout seul ce jour-là. Tu n'as rien à faire.",
         "Ce que tu as créé reste en place.",
+        "Tu penses qu'on s'est trompés ? Appuie sur « Demander un réexamen ».",
       ],
+    },
+    "get-into-ruken": {
+      title: "Comment entrer sur Ruken ?",
+      lines: [
+        "Ruken est en bêta privée. Il te faut donc une invitation pour créer un compte.",
+        "Appuie sur « Rejoindre la liste d'attente » et laisse tes coordonnées. On t'envoie une invitation quand c'est ton tour.",
+        "Tu as une invitation ? Ouvre son lien et inscris-toi là.",
+        "En attendant, tu peux regarder les clips du fil.",
+      ],
+      action: { href: "/sign-up", label: "Rejoindre la liste d'attente" },
+    },
+    "report-something": {
+      title: "Comment faire un signalement ?",
+      lines: [
+        "Pour un jeu : ouvre sa page et appuie sur « Signaler ce jeu ». Pendant que tu joues, ouvre le menu et appuie sur « Signaler un problème ».",
+        "Pour une page : ouvre-la, appuie sur « Plus », puis sur « Signaler cette page ».",
+        "Choisis ce qui ne va pas, puis appuie sur « Envoyer le signalement ».",
+        "On ne dit jamais à personne qui a fait un signalement.",
+      ],
+      note: "Si quelqu'un est en danger en ce moment, appelle d'abord le numéro d'urgence de ton pays.",
+    },
+    "block-someone": {
+      title: "Comment bloquer ou masquer quelqu'un ?",
+      lines: [
+        "Ouvre sa page et appuie sur « Plus ».",
+        "Appuie sur « Bloquer », ou sur « Masquer » si tu veux juste moins voir cette personne. Elle n'est pas prévenue.",
+        "Pour annuler, ouvre les Réglages, puis « Personnes ».",
+      ],
+    },
+    "got-a-warning": {
+      title: "J'ai reçu un avertissement",
+      lines: [
+        "Un avertissement veut dire que quelque chose que tu as publié enfreint les règles de la maison. Notre message dit quoi et pourquoi.",
+        "Rien n'est en pause pour l'instant. La prochaine fois, ton compte est en pause 7 jours, puis 30. Ensuite, il peut être fermé définitivement.",
+        "Chacun cesse de compter au bout d'un an.",
+        "Tu penses qu'on s'est trompés ? Appuie sur « Demander un réexamen » dans le message. Tu peux le faire une fois.",
+      ],
+      action: { href: "/rules", label: "Lire les règles de la maison" },
+    },
+    "delete-my-account": {
+      title: "Comment supprimer mon compte ?",
+      lines: [
+        "Ouvre les Réglages et appuie sur « Supprimer mon compte ».",
+        "Tu as 14 jours pour changer d'avis. Reconnecte-toi avant la fin pour le garder.",
+        "Après, ton compte disparaît pour de bon, et on ne peut pas le récupérer.",
+      ],
+      action: settings,
     },
     astart: {
       title: "Un jeu ne démarre pas",

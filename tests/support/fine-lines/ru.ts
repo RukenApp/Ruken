@@ -24,7 +24,12 @@ export const fine: Fine = {
   "studios:cli.ownStudio": { "npx @ruken/cli studios to see": command },
   "studios:cli.noStudio": { "npx @ruken/cli studios to see": command },
   "studios:cli.noInvite": { "npx @ruken/cli invites to see": command },
+  "messages:onList.body": {
+    "has English in it: feed": "It is the end of the page's address, /feed",
+    "word list's word for \\bfeeds": "It is the end of the page's address, /feed",
+  },
   "messages:letIn.body": { "English in it: sign": address },
+  "messages:deleting.body": { "English in it: sign": address },
   "messages:already.body": { "English in it: sign": address },
   "messages:passwordChanged.body": { "forgot, password": address },
   "messages:signInPaused.body": { "forgot, password": address },

@@ -1,6 +1,28 @@
 import { expect, it } from "bun:test";
-import { RESERVED_HANDLES, suggestHandles, validHandle } from "../../../src/features/accounts/accounts.browser.ts";
+import {
+  posesAsRuken,
+  RESERVED_HANDLES,
+  suggestHandles,
+  validHandle,
+} from "../../../src/features/accounts/accounts.browser.ts";
 import { RESERVED_HANDLES as pageList } from "../../../src/features/profiles/handle.ts";
+
+it("knows a name that sounds like Ruken itself from a person who is called Ruken", () => {
+  for (const ours of [
+    "Ruken",
+    "RUKEN",
+    "Ruken Support",
+    "r u k e n  staff",
+    "Ruk3n Team",
+    "Ruken.io",
+    "Admin",
+    "The Ruken Team",
+    "Staff at Ruken",
+  ])
+    expect(posesAsRuken(ours), ours).toBe(true);
+  for (const theirs of ["Ruken Yilmaz", "Rukena", "Helper Fox", "Team Rocket Games", "Adminton", "Мия", "ミア", ""])
+    expect(posesAsRuken(theirs), theirs).toBe(false);
+});
 
 it("keeps one list of reserved addresses for accounts and maker pages", () => {
   expect(pageList).toBe(RESERVED_HANDLES);

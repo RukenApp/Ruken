@@ -1,3 +1,4 @@
+import { isEasyPassword } from "./easy-password.ts";
 import { credentials } from "./credentials.ts";
 import { sessionLabel } from "./session-label.ts";
 import type { Settings } from "./settings.ts";
@@ -35,7 +36,9 @@ import { DiditAgeVerifier } from "./didit.ts";
 import { FakeAgeVerifier } from "./fake-age-check.ts";
 import { COUNTRIES, countryOf, minAgeIn, regionSetsAge } from "./countries.ts";
 import { typedNumber, hashNumber } from "./phone.ts";
-import { isEmail, typedEmail } from "./email.ts";
+import { isEmail, namesOf, signsInWith, typedEmail } from "./email.ts";
+import { said, sendFailureCode, sendNotice } from "./notices.ts";
+import { messagesIn } from "./text-words.ts";
 import { ageBand, ageCheck, isAdultOn, type BirthDate } from "./age.ts";
 import { keepPending, takePending } from "./pending-sign-up.ts";
 import { makeAccount, removeHalfMadeAccount } from "./sign-up-account.ts";
@@ -165,6 +168,17 @@ export function accountsOf(root: Root, db = database(), clock = systemClock, req
   function finishAnyway<T>(work: () => Promise<T>) {
     return new Promise<T>((done, failed) => root.runInBackground(() => work().then(done, failed)));
   }
+  /** Tells one number or address something about its account, after the answer has gone. */
+  function tell(to: string, what: "deleting" | "onList", language: string | null = null) {
+    root.runInBackground(async () => {
+      try {
+        const w = await messagesIn(language, root.language);
+        await sendNotice(root, to, said(w[what], baseURL, w.locale));
+      } catch (error) {
+        console.warn("Account notice failed", what, sendFailureCode(error));
+      }
+    });
+  }
   async function checkSignUp(
     number: string,
     browser: string,
@@ -192,6 +206,8 @@ export function accountsOf(root: Root, db = database(), clock = systemClock, req
         await removeHalfMadeAccount(db, user.id);
         return "failed" as const;
       }
+      // By email alone: a text is paid for, and the page they are on says the same.
+      if (waits && root.inviteOnly && isEmail(number)) tell(number, "onList");
       return { ...(await joined(response, user.id, kept.adultOn)), waits };
     });
     async function joined(response: Response, userId: string, adultOn: Date) {
@@ -274,6 +290,7 @@ export function accountsOf(root: Root, db = database(), clock = systemClock, req
       const number = nameOf(input);
       if (!number || (!production && !isEmail(number) && !isMadeUpNumber(number))) return "bad-phone";
       if (!input.browser || input.password.length < 8 || input.password.length > 128) return "invalid";
+      if (isEasyPassword(input.password)) return "easy";
       // New addresses are free to make and numbers are not, so one place gets fewer goes at them in a day.
       if (isEmail(number) && !(await limiter.hit(`api:signup-email:${placeOf(input.address)}`, EMAIL_SIGN_UPS)).allowed)
         return "too-many";
@@ -296,6 +313,7 @@ export function accountsOf(root: Root, db = database(), clock = systemClock, req
     },
     async signIn(phoneNumber: string, password: string, address: string, otp?: string) {
       if (otp !== undefined) {
+        if (isEasyPassword(password)) return "easy";
         const reset = await postPhone("reset-password", address, { phoneNumber, otp, newPassword: password });
         if (!reset.ok) return codeFailure(reset);
         await rows.clearPasswordAttempts(hashNumber(phoneNumber, secret), address);
@@ -343,7 +361,12 @@ export function accountsOf(root: Root, db = database(), clock = systemClock, req
     },
     fakeResult: (result: Parameters<typeof rows.complete>[0], userId: string) =>
       !production && rows.complete(result, userId),
-    requestDeletion: (userId: string, keepSessionId: string | null) => requestDeletion(deps, userId, keepSessionId),
+    async requestDeletion(userId: string, keepSessionId: string | null) {
+      const user = await rows.credentials(userId),
+        asked = await requestDeletion(deps, userId, keepSessionId);
+      if (user && asked !== "staff") for (const to of namesOf(signsInWith(user))) tell(to, "deleting", user.language);
+      return asked;
+    },
     restoreOnSignIn: (userId: string) => restoreOnSignIn(db, clock, userId),
     purge(money: LeaverMoney, closeCreator: NonNullable<PurgeDeps["closeCreator"]>) {
       if (!secret) throw new Error("Authentication unavailable");

@@ -254,6 +254,8 @@ export const words = {
     wrongpw: "密码不对。请重试，或使用“忘记密码”。",
     locked: "输错次数太多。为了保护你的账号，我们会给你发送短信验证码，然后你可以设置新密码。",
     short: "密码需要8到128个字符。",
+    easy: "这个密码太容易被猜到。请换一个。",
+    ourname: "这个名字看起来像Ruken官方。请换一个。",
     nobday: "请先选择你的生日。",
     noprovince: "请先选择你所在的省。",
     noconn: "没有网络连接。请检查Wi-Fi或移动数据，然后重试。",
@@ -600,6 +602,9 @@ export const words = {
   },
   moderation: {
     reasons: {
+      child_harm: "伤害儿童",
+      private_picture: "未经同意公开的私密图片",
+      danger: "有人可能会受伤",
       sexual: "性内容",
       gambling: "赌博",
       ads: "广告",

@@ -277,6 +277,8 @@ export const words = {
     locked:
       "Muitas tentativas erradas. Para proteger sua conta, vamos mandar um código por SMS e você escolhe uma senha nova.",
     short: "Sua senha precisa ter de 8 a 128 caracteres.",
+    easy: "Essa senha é fácil demais de adivinhar. Escolha outra.",
+    ourname: "Esse nome parece ser do Ruken. Escolha outro.",
     nobday: "Escolha sua data de nascimento primeiro.",
     noprovince: "Escolha sua província primeiro.",
     noconn: "Sem conexão. Confira o Wi-Fi ou os dados móveis e tente de novo.",
@@ -651,6 +653,9 @@ export const words = {
   },
   moderation: {
     reasons: {
+      child_harm: "Mal a uma criança",
+      private_picture: "Uma imagem privada compartilhada sem permissão",
+      danger: "Alguém pode se machucar",
       sexual: "Conteúdo sexual",
       gambling: "Jogos de azar",
       ads: "Anúncios",

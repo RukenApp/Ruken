@@ -26,6 +26,7 @@ import {
   type Hand,
   type MakerGame,
   type StillOpen,
+  isUrgent,
 } from "../games/games.ts";
 import {
   actionLimit,
@@ -203,7 +204,7 @@ async function reportCases(db: Tx, userId: string) {
   const where = { reports: { some: {} } };
   const about = await db.game.findMany({
     where,
-    select: { id: true, makerUserId: true, reports: { select: { userId: true, madeAt: true } } },
+    select: { id: true, makerUserId: true, reports: { select: { userId: true, madeAt: true, reason: true } } },
   });
   const games = await db.game.findMany({
     where: { ...where, id: { in: about.map(({ id }) => id) } },
@@ -216,6 +217,7 @@ async function reportCases(db: Tx, userId: string) {
       game,
       own: ownOf({ writer: makerUserId, reporters: reports.map(report => report.userId) }, selves),
       ...waitingSince(reports),
+      urgent: isUrgent(reports),
     };
   });
 }

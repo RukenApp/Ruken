@@ -69,7 +69,7 @@ async function newcomer() {
       region: null,
       phone,
       birthDate: { year, month, day },
-      password: "abcdefgh",
+      password: "fernmoss",
       browser,
       address,
     }),

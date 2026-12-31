@@ -132,7 +132,7 @@ export function rejectedCode(
   tries: number,
   outcome: string,
 ) {
-  if (outcome === "failed" || outcome === "short") {
+  if (outcome === "failed" || outcome === "short" || outcome === "easy") {
     return { challenge: code.create(), digits, tries, reason: outcome };
   }
   if (outcome === "wrong") tries++;

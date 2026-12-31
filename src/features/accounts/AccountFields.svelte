@@ -119,6 +119,8 @@
         wrongpw: a.wrongpw,
         locked: a.locked,
         short: a.short,
+        easy: a.easy,
+        ourname: a.ourname,
         many: a.many,
         old: words.code.tooOld,
         wrong: codeWords.wrong,

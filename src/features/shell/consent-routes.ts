@@ -8,6 +8,7 @@ const show = new Set([
   "/[...missing=stray]",
   "/about",
   "/terms",
+  "/rules",
   "/help",
   "/help/[...missing]",
   "/help/topic/[topic=topic]",

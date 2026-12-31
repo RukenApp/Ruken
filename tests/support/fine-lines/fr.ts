@@ -10,6 +10,7 @@ const swallowed = {
 };
 
 export const fine: Fine = {
+  "messages:onList.body": { "word list's word for \\bfeeds": "It is the end of the page's address, /feed" },
   "inbox:care.canada": {
     "leaves out CONNECT": "Jeunesse, J'écoute answers in French to the word PARLER (jeunessejecoute.ca, 2026-12-29)",
   },

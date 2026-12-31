@@ -14,7 +14,7 @@
 
   const about = getWords().settings.about;
   const w = pickHelpWords(getWords().locale);
-  const icons = { "signing-in": "phone", playing: "play", buying: "bag", making: "code" } as const;
+  const icons = { "signing-in": "phone", playing: "play", safety: "flag", buying: "bag", making: "code" } as const;
   let {
     initialQuery = "",
     pays = false,

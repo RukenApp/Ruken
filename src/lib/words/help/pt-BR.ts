@@ -20,7 +20,13 @@ export const words = {
   none: "Nada encontrado para isso",
   reset: "Voltar aos assuntos",
   more: "Mais sobre isto",
-  topics: { "signing-in": "Entrar na conta", playing: "Jogar", buying: "Compras e assinatura", making: "Criar jogos" },
+  topics: {
+    "signing-in": "Entrar na conta",
+    playing: "Jogar",
+    buying: "Compras e assinatura",
+    making: "Criar jogos",
+    safety: "Sua segurança",
+  },
   pay: "Datas de pagamento no acordo do autor",
   home: "Ir para a Ajuda",
   missing: "Não encontramos essa resposta",
@@ -88,7 +94,55 @@ export const words = {
         "Você não pode usar sua conta por enquanto. Abra o Ruken para ver por quê e o dia em que isso acaba.",
         "Ela abre de novo sozinha nesse dia. Você não precisa fazer nada.",
         "O que você fez continua onde está.",
+        "Acha que erramos? Toque em Pedir nova análise.",
       ],
+    },
+    "get-into-ruken": {
+      title: "Como entro no Ruken?",
+      lines: [
+        "O Ruken está em beta privado, então você precisa de um convite para criar uma conta.",
+        "Toque em Entrar na lista de espera e deixe seus dados. Enviamos um convite quando chegar a sua vez.",
+        "Recebeu um convite? Abra o link dele e crie sua conta ali.",
+        "Enquanto espera, você pode ver os clipes do feed.",
+      ],
+      action: { href: "/sign-up", label: "Entrar na lista de espera" },
+    },
+    "report-something": {
+      title: "Como denuncio algo?",
+      lines: [
+        "Um jogo: abra a página dele e toque em Denunciar este jogo. Enquanto joga, abra o menu e toque em Relatar um problema.",
+        "Uma página: abra a página, toque em Mais e depois em Denunciar esta página.",
+        "Escolha o que está errado e toque em Enviar denúncia.",
+        "Nunca contamos a ninguém quem fez uma denúncia.",
+      ],
+      note: "Se alguém está em perigo agora, ligue primeiro para o número de emergência do seu país.",
+    },
+    "block-someone": {
+      title: "Como bloqueio ou silencio alguém?",
+      lines: [
+        "Abra a página da pessoa e toque em Mais.",
+        "Toque em Bloquear, ou em Silenciar se você só quer ver menos dela. A pessoa não é avisada.",
+        "Para desfazer, abra Ajustes e depois Pessoas.",
+      ],
+    },
+    "got-a-warning": {
+      title: "Recebi um aviso",
+      lines: [
+        "Um aviso quer dizer que algo que você publicou quebrou as regras da casa. Nossa mensagem diz o quê e por quê.",
+        "Nada está pausado ainda. Na próxima vez, sua conta fica pausada por 7 dias, e depois por 30. Em seguida, ela pode ser encerrada para sempre.",
+        "Cada um deixa de contar depois de um ano.",
+        "Acha que erramos? Toque em Pedir nova análise na mensagem. Você pode fazer isso uma vez.",
+      ],
+      action: { href: "/rules", label: "Ler as regras da casa" },
+    },
+    "delete-my-account": {
+      title: "Como excluo minha conta?",
+      lines: [
+        "Abra Ajustes e toque em Excluir minha conta.",
+        "Você tem 14 dias para mudar de ideia. Entre de novo antes disso para ficar com ela.",
+        "Depois, sua conta some para sempre e não conseguimos trazê-la de volta.",
+      ],
+      action: settings,
     },
     astart: {
       title: "Um jogo não abre",

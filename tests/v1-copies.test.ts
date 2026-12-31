@@ -153,7 +153,7 @@ const FROM_V1: [string, string][] = [
   ["prisma/schema/feed.prisma", "15b964ddb8ea9426d714b3f43316c748ee66f8a2f15a5d5ba66ad8aee805018c"],
   ["prisma/schema/launch.prisma", "f5eeeab12e95a26f5f35a959b87665973f3f1db94dcd2a6ad7e5d30bf28d58cf"],
   ["prisma/schema/make.prisma", "c0ab7e58386dfafd608f1b28d5aa14c5744e5c3e4e784913c6ef3201d7cabd75"],
-  ["prisma/schema/moderation.prisma", "b67a48d202d8072e5d88caf218e98510888ff276792e66da7f9ee900da7a7d8c"],
+  // Urgent report reasons add to ReportReason in moderation.prisma. The migration diff covers it.
   // Slice 10 adds its tables to money.prisma. The migration diff covers it, and V1's migrations above hold V1's tables.
   // Slice 4 adds social to PageLinkKind in pages.prisma. The migration diff covers it.
   // Slice 4b adds what brought a play to PlaySession in play.prisma. The migration diff covers it.

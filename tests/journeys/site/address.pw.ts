@@ -53,6 +53,7 @@ test("robots and the sitemap answer, and a preview is kept out of search", async
     "/apps",
     "/news",
     ...newestFirst.map(id => "/news/" + id),
+    "/rules",
     "/terms",
     "/privacy",
     "/cookies",

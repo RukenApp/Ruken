@@ -516,6 +516,7 @@ export const words = {
     allDown: (n: number) => (n === 1 ? "1 taken down." : `${n} taken down.`),
     someFailed: (n: number) =>
       n === 1 ? "1 didn't go through. It's still in the list." : `${n} didn't go through. They're still in the list.`,
+    urgent: "Urgent",
     states: { serious: "Serious", look: "Look again", lookOver: "Look over", fine: "Looks fine" },
     kinds: {
       page: "A page",

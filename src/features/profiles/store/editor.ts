@@ -150,6 +150,7 @@ export function editorRepository(userId: string, db = prisma(), clock = systemCl
       INSERT INTO "PageExtra" ("pageId", sections, "changedAt")
       SELECT id, ${sections}::"PageSectionKind"[], NOW() FROM "MakerPage" WHERE "userId" = ${userId}
       ON CONFLICT ("pageId") DO UPDATE SET sections = EXCLUDED.sections, "changedAt" = NOW()`,
+    nameNow: async () => (await db.makerPage.findUnique({ where: { userId }, select: { name: true } }))?.name,
     free: async (handle: string) => !(await db.makerPage.count({ where: { handle, userId: { not: userId } } })),
     /** With a `looker`, a new name, line or address waits for a look. The same one again doesn't, and a name or a line that is hidden stays so. */
     async update(

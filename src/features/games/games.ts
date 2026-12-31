@@ -25,6 +25,7 @@ export {
   saveReport,
   REPORT_LIMITS,
   REPORT_REASONS,
+  isUrgent,
   NOTE_MAX,
 } from "./reports.ts";
 export * from "./questions.ts";

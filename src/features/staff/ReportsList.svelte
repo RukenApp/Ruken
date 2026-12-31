@@ -19,7 +19,7 @@
   import ReasonCard from "./ReasonCard.svelte";
   import type { LooksWaiting } from "./rooms/appeals.browser.ts";
   import StaffPage from "./StaffPage.svelte";
-  import { age, choicesOf, dayOf, pageReasons, timeOf, visit, type ReportQueue, type ReportRow } from "./views.ts";
+  import { age, choicesOf, dayOf, pageDownReasons, timeOf, visit, type ReportQueue, type ReportRow } from "./views.ts";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
 
   type Go = "take" | "leave" | "down";
@@ -90,7 +90,7 @@
   /** The reasons that say the same for every one of these. Each kind keeps a list of its own, and a game's is typed. */
   function sharedReasons(about: ReportRow[]) {
     const lists = about.map(({ kind }) =>
-      choicesOf(kind === "page" ? pageReasons(locale) : isHelp(kind) ? help : staff.reasons),
+      choicesOf(kind === "page" ? pageDownReasons(locale) : isHelp(kind) ? help : staff.reasons),
     );
     return (lists[0] ?? []).filter(({ value, title }) =>
       lists.every(list => list.some(reason => reason.value === value && reason.title === title)),
@@ -271,14 +271,15 @@
       {@const key = keyOf(row)}
       {@const on = picked.includes(key)}
       {@const result = results[key]}
-      <article data-report-row={key} data-state={result ?? "rest"} data-seen={row.seen}>
+      <article data-report-row={key} data-state={result ?? "rest"} data-seen={row.seen} data-urgent={row.urgent}>
         {#if !row.own && result !== "gone" && result !== "changed"}
           <PickBox {on} about={uid + key} disabled={!!going} onclick={() => pick(key)} />
         {/if}
         <div id={uid + key}>
           <Row title={title(row)} onclick={() => visit(address(row))}>
-            {#snippet line()}{#if row.seen}<b>{w.states[row.seen]}</b>{/if}{(row.seen ? " · " : "") +
-                about(row)}{/snippet}
+            {#snippet line()}{#if row.urgent || row.seen}<b>
+                  {row.urgent ? w.urgent : w.states[row.seen!]}
+                </b>{/if}{(row.urgent || row.seen ? " · " : "") + about(row)}{/snippet}
           </Row>
           {#if result && notes[result]}<p role="alert">{notes[result]}</p>{/if}
         </div>

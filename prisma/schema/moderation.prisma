@@ -11,6 +11,9 @@ enum ReportReason {
   other
   violence
   scam
+  child_harm
+  private_picture
+  danger
 }
 
 /// A player's report on a game: one per person and game. Sending again changes it; taking it back deletes the row, and

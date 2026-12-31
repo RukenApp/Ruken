@@ -6,7 +6,7 @@ import type { AgeResult } from "../age-check.ts";
 import { ageBand, hasTurned, isAdultOn } from "../age.ts";
 import { countryOf, minAgeIn } from "../countries.ts";
 import { isEmail, maskedEmail, type SignsInWith, signsInWith } from "../email.ts";
-import { RESERVED_HANDLES, suggestHandles, validHandle } from "../handle.ts";
+import { posesAsRuken, RESERVED_HANDLES, suggestHandles, validHandle } from "../handle.ts";
 import type { Viewer } from "../ports.ts";
 import { sessionDetails } from "../session-label.ts";
 import { saidReason } from "../standing.ts";
@@ -283,6 +283,9 @@ export function repository(db: AccountDatabase, clock: Clock) {
       const wanted = typed.trim();
       if (!wanted || [...wanted].length > 40 || !validHandle(handle)) return { status: "invalid" } as const;
       const reserved = RESERVED_HANDLES.has(handle);
+      // Whoever has such a name already keeps it.
+      const now = await db.makerPage.findUnique({ where: { userId }, select: { name: true } });
+      if (now?.name !== wanted && posesAsRuken(wanted)) return { status: "ourname" } as const;
       try {
         await db.$transaction(async tx => {
           // The page before the account, the order `removeNewAccount` locks them in.

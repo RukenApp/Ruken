@@ -18,6 +18,7 @@ export const words = {
     press: "Press kit",
     apps: "Get the apps",
     smallPrint: "The small print",
+    rules: "House rules",
     terms: "Terms",
     privacy: "Privacy",
     cookies: "Cookies",

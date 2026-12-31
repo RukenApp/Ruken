@@ -11,14 +11,14 @@ import { ids as articleIds, match as article } from "../../../src/params/article
 import { ids as topicIds, match as topic } from "../../../src/params/topic.ts";
 import { params } from "../../../src/params/index.ts";
 
-it("registers exactly the public answers and four topics", async () => {
+it("registers exactly the public answers and five topics", async () => {
   // `mpaid` is no public answer until somebody can be paid.
   const all: string[] = [...articles, "mpaid"].sort(),
     registered: string[] = [...articleIds].sort();
   expect(registered).toEqual(all);
   expect(Object.keys(words.answers).sort()).toEqual(all);
   expect(topicIds).toEqual(topics);
-  expect(topics).toEqual(["signing-in", "playing", "buying", "making"]);
+  expect(topics).toEqual(["signing-in", "playing", "safety", "buying", "making"]);
   expect(featured.length).toBeLessThanOrEqual(5);
   for (const id of articles) {
     expect(article(id)).toBe(true);
@@ -45,6 +45,35 @@ it("searches titles and first lines only, without sending a request", () => {
     expect(calls).not.toHaveBeenCalled();
   } finally {
     calls.mockRestore();
+  }
+});
+
+it("answers what people ask when something is wrong", () => {
+  const found = (query: string) => search(query, words);
+  expect(found("report")).toEqual(["report-something"]);
+  expect(found("block")).toEqual(["block-someone"]);
+  expect(found("warning")).toEqual(["got-a-warning"]);
+  expect(found("delete my account")).toEqual(["delete-my-account"]);
+  expect(found("invite")).toEqual(["get-into-ruken"]);
+});
+
+// A person looks for the very words on the button.
+it("names each button in the safety answers as it is written on the button, in every language", async () => {
+  type Named = Record<string, string>;
+  for (const language of ["en", "es", "pt-BR", "ja", "ko", "zh-Hans", "fr", "ru"]) {
+    const from = async (folder: string) => (await import(`../../../src/lib/words/${folder}${language}.ts`)).words;
+    const [help, app, actions, people, invites] = await Promise.all(
+      ["help/", "", "actions/", "people/", "invites/"].map(from),
+    );
+    const said = (id: string) => (help.answers[id].lines as string[]).join(" ");
+    const menu = people.menu as Named;
+    for (const label of [actions.taste.report, app.playCard.problem, menu.more, menu.report, app.report.send])
+      expect(said("report-something")).toContain(label);
+    for (const label of [menu.more, menu.block, menu.mute, people.list.title])
+      expect(said("block-someone")).toContain(label);
+    expect(said("delete-my-account")).toContain(app.settings.delete);
+    expect(said("get-into-ruken")).toContain(invites.join);
+    for (const id of ["got-a-warning", "account-paused"]) expect(said(id)).toContain(app.appeal.title);
   }
 });
 

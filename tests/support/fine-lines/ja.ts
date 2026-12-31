@@ -22,7 +22,12 @@ export const fine: Fine = {
   "helpers:cli.role": { "has English in it": "--role edit and --role numbers are typed as they are" },
   "helpers:cli.noKey": { "has English in it": "ruken keys is a command to type as it is" },
   "helpchat:ai": { "left in English": "AI is what Japanese calls it too" },
+  "messages:onList.body": {
+    "has English in it: feed": "It is the end of the page's address, /feed",
+    "word list's word for \\bfeeds": "It is the end of the page's address, /feed",
+  },
   "messages:letIn.body": { "has English in it": "it is the end of the link, /sign-in" },
+  "messages:deleting.body": { "has English in it": "it is the end of the link, /sign-in" },
   "messages:already.body": { "has English in it": "it is the end of the link, /sign-in" },
   "messages:passwordChanged.body": { "has English in it": "it is the end of the link, /forgot-password" },
   "messages:signInPaused.body": { "has English in it": "it is the end of the link, /forgot-password" },

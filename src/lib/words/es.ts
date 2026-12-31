@@ -274,6 +274,8 @@ export const words = {
     locked:
       "Demasiados intentos fallidos. Para proteger tu cuenta, te enviaremos un código por SMS y elegirás una contraseña nueva.",
     short: "Tu contraseña necesita entre 8 y 128 caracteres.",
+    easy: "Esa contraseña es muy fácil de adivinar. Elige otra.",
+    ourname: "Ese nombre parece de Ruken. Elige otro.",
     nobday: "Primero elige tu fecha de nacimiento.",
     noprovince: "Primero elige tu provincia.",
     noconn: "Sin conexión. Revisa tu Wi-Fi o tus datos e inténtalo de nuevo.",
@@ -652,6 +654,9 @@ export const words = {
   },
   moderation: {
     reasons: {
+      child_harm: "Daño a un menor",
+      private_picture: "Una imagen privada compartida sin permiso",
+      danger: "Alguien podría salir herido",
       sexual: "Contenido sexual",
       gambling: "Apuestas",
       ads: "Publicidad",

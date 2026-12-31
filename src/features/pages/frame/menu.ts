@@ -39,6 +39,7 @@ export function publicMenu({ menu: w }: PublicWordsShape): PublicMenu {
       {
         label: w.smallPrint,
         links: [
+          { label: w.rules, href: "/rules" },
           { label: w.terms, href: "/terms" },
           { label: w.privacy, href: "/privacy" },
           { label: w.cookies, href: "/cookies" },

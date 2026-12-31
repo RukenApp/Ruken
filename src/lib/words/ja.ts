@@ -270,6 +270,8 @@ export const words = {
     locked:
       "何度も間違えたため、アカウントを守るための確認が必要です。コードをSMSで送るので、新しいパスワードを決めてください。",
     short: "パスワードは8～128文字にしてください。",
+    easy: "このパスワードは簡単に推測されます。別のものにしてください。",
+    ourname: "この名前はRukenの公式のように見えます。別の名前にしてください。",
     nobday: "先に誕生日を選んでください。",
     noprovince: "先に州を選んでください。",
     noconn: "オフラインです。Wi-Fiやモバイル通信を確認して、もう一度お試しください。",
@@ -627,6 +629,9 @@ export const words = {
   },
   moderation: {
     reasons: {
+      child_harm: "子どもへの危害",
+      private_picture: "同意なく公開されたプライベートな画像",
+      danger: "だれかがけがをするおそれがある",
       sexual: "性的な内容",
       gambling: "ギャンブル",
       ads: "広告",

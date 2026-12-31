@@ -187,6 +187,9 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 - `tests/journeys/accounts-codes.pw.ts` › `three wrong codes stop a new password until another code is sent`
 - `tests/journeys/accounts-codes.pw.ts` › `keys alone can join`
 - `tests/journeys/accounts-codes.pw.ts` › `keys alone can sign in after a wrong password`
+- An easy password is refused when it is picked, and an old one still signs in: `tests/features/accounts/easy-password.test.ts` › `refuses what somebody guessing tries first`
+- Nobody can take a name that sounds like Ruken itself, and someone called Ruken can use theirs: `tests/features/accounts/handle.test.ts` › `knows a name that sounds like Ruken itself from a person who is called Ruken`
+- `tests/features/accounts/accounts.pg.ts` › `takes no easy password and no name that sounds like Ruken's own`
 - `tests/journeys/accounts-codes.pw.ts` › `a gamepad alone can put a saved password right and sign in`
 - `tests/journeys/accounts-codes.pw.ts` › `a parent says no, the teen hears it, and only another parent can be asked`
 - The migration and its rollback are rehearsed in `tests/scripts/slice11-email-sign-in.pg.ts`
@@ -239,6 +242,9 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 - Full screen: `tests/journeys/play-edges.pw.ts` › `a game takes the whole screen and gives it back`
 - A Play link that goes nowhere: `tests/journeys/play-edges.pw.ts` › `Play for a game that isn't there or is off Ruken says so, and leads on`
 - Time played, and Keep playing: `tests/journeys/play-edges.pw.ts` › `time in a game counts only while someone plays, and brings it to Keep playing`
+- A game that needs a gamepad: `tests/journeys/play-edges.pw.ts` › `a game that needs a gamepad asks for one first, and starts by itself once it is there`
+- A big game that is slow to come: `tests/journeys/play-edges.pw.ts` › `a big game that is still loading isn't called broken while its files are there`
+- Search forgives a typing slip when nothing has the words as typed: `tests/features/feed/search.test.ts`
 - Postgres covers concurrent beta joins, retries, inactive accounts, existing memberships, access past the period end and dormant webhook deduplication in `tests/features/membership/membership.pg.ts`. Provider checks and rollback are rehearsed in `tests/scripts/beta-membership-migration.pg.ts`.
 
 ## Settings, deletion, and the CLI (slice 3)
@@ -380,6 +386,8 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 - `tests/journeys/staff-review.pw.ts` › `a curator checks flagged files and sends back three parts with different reasons`
 - `tests/journeys/staff-review.pw.ts` › `a moderator sees anonymous reports and takes the game down for players`
 - `tests/journeys/game-page.pw.ts` › `a player reports a game, changes the reason and takes back the report`
+- What can't wait (harm to a child, a private picture, someone in danger) comes first for staff, whatever else has more reports: `tests/features/staff/reports-queue.pg.ts` › `puts what can't wait first, whatever else has more reports`
+- A page's owner is never told that someone reported it for one of those: `tests/features/profiles/profiles.test.ts` › `accepts only page reasons and at most 500 characters of plain text`
 - `tests/journeys/game-page-edges.pw.ts` › `a report on a game that doesn't send keeps what was written and sends once on the next press`
 - `tests/journeys/staff-review.pw.ts` › `a curator sees held changes and plays a waiting game without a player session`
 
@@ -460,6 +468,8 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 ## Help (slice 6)
 
 - `tests/journeys/help.pw.ts` › `Help lists its topics and a typed word narrows the answers`
+- Help says how to report, block, delete an account, ask again after a warning and get in, with each button named as it is written: `tests/features/pages/help.test.ts` › `names each button in the safety answers as it is written on the button, in every language`
+- The house rules say what happens after breaking one, with the days an account is really paused for: `tests/features/pages/rules.test.ts` › `says the days and the year an account is really stopped for`
 - `tests/journeys/help.pw.ts` › `a word with no answer says so and leads back to the topics`
 - `tests/journeys/help.pw.ts` › `every guide is listed on the help page and opens`
 - `tests/journeys/help.pw.ts` › `the guide needs no account, and its how-tos come back to it`

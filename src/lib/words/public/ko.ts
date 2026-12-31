@@ -19,6 +19,7 @@ export const words = {
     press: "언론 자료",
     apps: "앱 받기",
     smallPrint: "약관과 정책",
+    rules: "Ruken 규칙",
     terms: "이용약관",
     privacy: "개인정보",
     cookies: "쿠키",

@@ -22,8 +22,8 @@
   } = $props();
   const words = getWords();
   const w = words.settings;
+  // In the time where they are: a time read as somebody else's clock makes their own sign-in look like a stranger's.
   const date = new Intl.DateTimeFormat(words.locale, {
-    timeZone: "America/Chicago",
     year: "numeric",
     month: "short",
     day: "numeric",

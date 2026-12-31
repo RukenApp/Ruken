@@ -20,6 +20,7 @@ export const words = {
     press: "媒体资料",
     apps: "获取应用",
     smallPrint: "条款与说明",
+    rules: "Ruken守则",
     terms: "服务条款",
     privacy: "隐私政策",
     cookies: "Cookie",

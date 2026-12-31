@@ -265,6 +265,8 @@ export const words = {
     wrongpw: "That password doesn't match. Try again, or use Forgot your password.",
     locked: "Too many wrong tries. To keep your account safe, we'll text you a code and you pick a new password.",
     short: "Your password needs 8 to 128 characters.",
+    easy: "That password is too easy to guess. Pick another.",
+    ourname: "That name looks like Ruken's own. Pick another.",
     nobday: "Pick your birthday first.",
     noprovince: "Pick your province first.",
     noconn: "No connection. Check your Wi-Fi or data, then try again.",
@@ -633,6 +635,9 @@ export const words = {
   },
   moderation: {
     reasons: {
+      child_harm: "Harm to a child",
+      private_picture: "A private picture shared without a yes",
+      danger: "Someone could get hurt",
       sexual: "Sexual content",
       gambling: "Gambling",
       ads: "Ads",

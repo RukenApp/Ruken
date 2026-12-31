@@ -23,6 +23,7 @@ export const words = {
     playing: "Playing games",
     buying: "Buying and membership",
     making: "Making games",
+    safety: "Staying safe",
   },
   pay: "Pay dates in the maker agreement",
   home: "Go to Help",
@@ -88,7 +89,55 @@ export const words = {
         "You can't use your account for now. Open Ruken to see why, and the day it ends.",
         "It opens again by itself on that day. You don't have to do anything.",
         "What you made stays where it is.",
+        "Think we got it wrong? Press Ask us to look again.",
       ],
+    },
+    "get-into-ruken": {
+      title: "How do I get into Ruken?",
+      lines: [
+        "Ruken is in private beta, so you need an invite to make an account.",
+        "Press Join the wait list and leave your details. We send you an invite when it's your turn.",
+        "Got an invite? Open its link and sign up there.",
+        "You can watch the clips in the feed while you wait.",
+      ],
+      action: { href: "/sign-up", label: "Join the wait list" },
+    },
+    "report-something": {
+      title: "How do I report something?",
+      lines: [
+        "For a game: open its page and choose Report this game. While you play, open the menu and choose Report a problem.",
+        "For a page: open it, press More, then Report this page.",
+        "Pick what's wrong, then press Send report.",
+        "We never tell anyone who made a report.",
+      ],
+      note: "If someone is in danger right now, call your local emergency number first.",
+    },
+    "block-someone": {
+      title: "How do I block or mute someone?",
+      lines: [
+        "Open their page and press More.",
+        "Press Block, or Mute if you only want to see less of them. They aren't told.",
+        "To undo it, open Settings, then People.",
+      ],
+    },
+    "got-a-warning": {
+      title: "I got a warning",
+      lines: [
+        "A warning means something you put up broke the house rules. Our notice says what and why.",
+        "Nothing is paused yet. The next time, your account is paused for 7 days, then for 30. After that, it can be closed for good.",
+        "Each one stops counting after a year.",
+        "Think we got it wrong? Press Ask us to look again on the notice. You can do that once.",
+      ],
+      action: { href: "/rules", label: "Read the house rules" },
+    },
+    "delete-my-account": {
+      title: "How do I delete my account?",
+      lines: [
+        "Open Settings and choose Delete my account.",
+        "You have 14 days to change your mind. Sign in again before then to keep it.",
+        "After that, your account is gone for good, and we can't bring it back.",
+      ],
+      action: settings,
     },
     astart: {
       title: "A game won't start",

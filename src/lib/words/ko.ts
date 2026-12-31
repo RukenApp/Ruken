@@ -266,6 +266,8 @@ export const words = {
     wrongpw: "비밀번호가 맞지 않아요. 다시 시도하거나 ‘비밀번호를 잊었나요?’를 눌러 주세요.",
     locked: "너무 많이 틀렸어요. 계정을 지키기 위해 문자로 인증번호를 보내 드릴게요. 그다음 새 비밀번호를 정해 주세요.",
     short: "비밀번호는 8~128자여야 해요.",
+    easy: "너무 쉬운 비밀번호예요. 다른 비밀번호를 골라 주세요.",
+    ourname: "Ruken이 쓰는 이름처럼 보여요. 다른 이름을 골라 주세요.",
     nobday: "먼저 생년월일을 골라 주세요.",
     noprovince: "먼저 주를 골라 주세요.",
     noconn: "연결이 끊겼어요. Wi-Fi나 데이터를 확인하고 다시 시도해 주세요.",
@@ -628,6 +630,9 @@ export const words = {
   },
   moderation: {
     reasons: {
+      child_harm: "어린이에게 해를 끼쳐요",
+      private_picture: "동의 없이 올린 사적인 이미지",
+      danger: "누군가 다칠 수 있어요",
       sexual: "성적인 내용",
       gambling: "도박",
       ads: "광고",

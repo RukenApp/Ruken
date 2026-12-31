@@ -19,6 +19,7 @@ export const words = {
     press: "プレスキット",
     apps: "アプリを入手",
     smallPrint: "規約など",
+    rules: "Rukenのルール",
     terms: "利用規約",
     privacy: "プライバシー",
     cookies: "クッキー",

@@ -20,6 +20,7 @@ export const words = {
     press: "Kit de prensa",
     apps: "Descarga las apps",
     smallPrint: "La letra pequeña",
+    rules: "Reglas de la casa",
     terms: "Términos",
     privacy: "Privacidad",
     cookies: "Cookies",

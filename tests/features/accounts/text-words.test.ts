@@ -91,9 +91,9 @@ it("keeps every note Ruken texts to one text, or two in letters that need the wi
   expect(files).toContain("en.ts");
   for (const file of files) {
     const { words } = (await import(`../../../src/lib/words/messages/${file}`)) as { words: typeof en };
-    const { already, passwordChanged, signInPaused, phoneChanged, emailChanged } = words;
+    const { already, passwordChanged, signInPaused, phoneChanged, emailChanged, deleting } = words;
     // Padded, so its length is over a wide text's 70 and only the letters decide.
-    for (const { body } of [already, passwordChanged, signInPaused, phoneChanged, emailChanged])
+    for (const { body } of [already, passwordChanged, signInPaused, phoneChanged, emailChanged, deleting])
       for (const site of SITES) expect(fitsText(body(site), !fitsText(body("").padEnd(100))), file).toBe(true);
     expect(fitsText(words.texts.answer("ruken.io/inbox"), true), file).toBe(true);
   }

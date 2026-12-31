@@ -2,6 +2,7 @@
 // a page that fails on the server passes all of them.
 import { expect, test, type Page } from "@playwright/test";
 import { words as help } from "../../src/lib/words/help/en.ts";
+import { words as rules } from "../../src/lib/words/rules/en.ts";
 import { words as legal } from "../../src/lib/words/legal/en.ts";
 import { words as maker } from "../../src/lib/words/maker/en.ts";
 import { words as frame } from "../../src/lib/words/public/en.ts";
@@ -16,6 +17,7 @@ const GUIDE = "/help/get-your-game-on-ruken";
 const DATABASE_DOWN = "http://localhost:4174";
 const PAGES = [
   ["/terms", 200, legal.terms.title],
+  ["/rules", 200, rules.title],
   ["/privacy", 200, legal.privacy.title],
   ["/cookies", 200, legal.cookiePage.title],
   ["/legal/maker-agreement", 200, maker.studio.deal],
@@ -38,6 +40,7 @@ const READING = [
   "/help",
   "/help/topic/making",
   GUIDE,
+  "/rules",
   "/terms",
   "/privacy",
   "/cookies",

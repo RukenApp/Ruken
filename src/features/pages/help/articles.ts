@@ -1,11 +1,12 @@
 import { guides } from "../../../lib/guides.ts";
 
-export const topics = ["signing-in", "playing", "buying", "making"] as const;
+export const topics = ["signing-in", "playing", "safety", "buying", "making"] as const;
 export type Topic = (typeof topics)[number];
 
 export const byTopic = {
-  "signing-in": ["acode", "aforgot", "atries", "anewnum", "anemail", "account-paused"],
+  "signing-in": ["acode", "aforgot", "get-into-ruken", "atries", "anewnum", "anemail"],
   playing: ["astart", "apad", "how-the-feed-works"],
+  safety: ["report-something", "block-someone", "got-a-warning", "account-paused", "delete-my-account"],
   buying: ["what-does-ruken-cost"],
   making: [
     "get-your-game-on-ruken",
@@ -38,7 +39,7 @@ export const related = (article: Article, topic: Topic) =>
     : byTopic[topic].filter(id => id !== article && !isGuide(id));
 /** The answers that are open everywhere: the site map's. */
 export const articles = [...new Set<Article>(Object.values(byTopic).flat())].filter(id => isOpen(id, false));
-export const featured: Article[] = ["acode", "astart", "get-your-game-on-ruken", "github", "record-screen"];
+export const featured: Article[] = ["acode", "get-into-ruken", "astart", "report-something", "get-your-game-on-ruken"];
 export const changed: Partial<Record<Article, string>> = { "how-the-feed-works": "2026-12-19T12:00:00Z" };
 
 export function topicOf(article: Article, from: string | null): Topic {

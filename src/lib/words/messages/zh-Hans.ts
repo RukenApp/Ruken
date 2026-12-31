@@ -10,6 +10,12 @@ export const words = {
     button: "登录",
     body: (site: string) => `Ruken: 你可以加入了。登录后就能开始玩: ${site}/sign-in`,
   },
+  onList: {
+    subject: "你已在Ruken候补名单上",
+    button: "观看片段",
+    body: (site: string) =>
+      `你已在候补名单上。我们会分批开放，轮到你时会给你发邮件。等待期间，你可以观看所有片段： ${site}/feed`,
+  },
   already: {
     subject: "你已经有Ruken账号了",
     button: "登录",
@@ -20,6 +26,12 @@ export const words = {
     button: "设置新密码",
     body: (site: string) =>
       `Ruken: 你的密码已更改，我们已让你在所有设备上退出登录。不是你本人操作？请设置新密码： ${site}/forgot-password`,
+  },
+  deleting: {
+    subject: "你的Ruken账号将被删除",
+    button: "保留我的账号",
+    body: (site: string) =>
+      `Ruken: 你的账号将在14天后删除。想保留账号，或不是你本人操作？请在此之前登录： ${site}/sign-in`,
   },
   signInPaused: {
     subject: "Ruken登录已暂停",
