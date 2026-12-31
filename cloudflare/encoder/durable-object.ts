@@ -25,6 +25,8 @@ const PORT = 8080;
 /** How long the Container is given to start answering, a half second at a time. */
 const START_TRIES = 120;
 const MINUTE = 60_000;
+/** How often a maker's clip asks for a free container, once a minute, before it is left to the hourly job. */
+const MOST_WAITS = 60;
 
 export class ClipEncoder extends DurableObject<EncoderEnv> {
   readonly #look?: (post: string, round: number) => Promise<void>;
@@ -39,7 +41,11 @@ export class ClipEncoder extends DurableObject<EncoderEnv> {
   /** Streams the clip with this key, soon, and with `look` keeps what our AI looks at. Asking again while it is waiting or running changes nothing. */
   async stream(clipKey: string, look = false): Promise<void> {
     if (isFanClipKey(clipKey)) throw new Error("Use the fan line");
-    if ((await this.ctx.storage.get("clip")) !== undefined) return;
+    if ((await this.ctx.storage.get("clip")) !== undefined) {
+      // An alarm that was stopped too often is never rung again, and its clip would hold this place for good.
+      if ((await this.ctx.storage.getAlarm()) === null) await this.ctx.storage.setAlarm(Date.now());
+      return;
+    }
     await this.ctx.storage.put("look", look);
     await this.ctx.storage.put("clip", clipKey);
     await this.ctx.storage.setAlarm(Date.now());
@@ -130,10 +136,21 @@ export class ClipEncoder extends DurableObject<EncoderEnv> {
     }
     const container = this.ctx.container;
     if (container === undefined) throw new Error("ClipEncoder has no Container.");
+    let waits = false;
     try {
-      if (!container.running) container.start({ enableInternet: false });
       const port = container.getTcpPort(PORT);
-      await ready(port);
+      try {
+        if (!container.running) container.start({ enableInternet: false });
+        await ready(port);
+      } catch (problem) {
+        // All containers are at work on other clips, so this one waits its turn.
+        const asked = ((await this.ctx.storage.get<number>("waits")) ?? 0) + 1;
+        if (asked > MOST_WAITS) throw problem;
+        waits = true;
+        await this.ctx.storage.put("waits", asked);
+        await this.ctx.storage.setAlarm(Date.now() + MINUTE);
+        return;
+      }
       const outcome = await makeLadder(
         {
           files: r2FileStore(this.env.GAME_FILES),
@@ -146,8 +163,11 @@ export class ClipEncoder extends DurableObject<EncoderEnv> {
       console.log(`${clipKey}: ${outcome}`);
     } finally {
       // The job is done either way: a failure is marked beside the clip, and the hourly job tries it again.
-      await this.ctx.storage.delete("clip");
-      await this.ctx.storage.delete("look");
+      if (!waits) {
+        await this.ctx.storage.delete("clip");
+        await this.ctx.storage.delete("look");
+        await this.ctx.storage.delete("waits");
+      }
       if (container.running) await container.destroy();
     }
   }

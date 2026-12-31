@@ -184,7 +184,8 @@ it("does not move a 13-year-old's account to Quebec until they turn 14, and leav
 });
 
 it("waitlists one synthetic contact, sends nothing and caps attempts by address", async () => {
-  for (let i = 0; i < 10; i++) expect(await service.waitlist("GB", input.phone, address)).toBe(200);
+  const asks = Array.from({ length: 10 }, () => service.waitlist("GB", input.phone, address));
+  expect(await Promise.all(asks)).toEqual(Array(10).fill(200));
   expect(await service.waitlist("GB", input.phone, address)).toBe(429);
   expect(await service.waitlist("US", input.phone, address)).toBe(400);
   expect(await database.prisma.countryWaitlist.count()).toBe(1);
@@ -313,7 +314,7 @@ it("accepts only the initiating adult's attempt, rejects replay and requires ID 
     data: { name: "Adult", email: "one@example.test", adultOn: new Date("2010-03-15") },
   });
   for (const outcome of ["failed", "banned_face", "borderline"] as const) {
-    const { sessionId } = await service.startAgeCheck(user.id, origin);
+    const { sessionId } = (await service.startAgeCheck(user.id, origin))!;
     expect(await service.fakeResult({ sessionId, outcome: "passed", tier: "face" }, "existing")).toBe(false);
     await service.fakeResult({ sessionId, outcome, tier: "face" }, user.id);
     await service.fakeResult({ sessionId, outcome: "passed", tier: "face" }, user.id);
@@ -324,6 +325,8 @@ it("accepts only the initiating adult's attempt, rejects replay and requires ID 
     if (outcome === "borderline") await service.fakeResult({ sessionId, outcome: "passed", tier: "id" }, user.id);
   }
   expect((await db.user.findUniqueOrThrow({ where: { id: user.id } })).ageCheckTier).toBe("id");
+  // Each costs money, so five a day is all.
+  for (const begins of [true, true, false]) expect(!!(await service.startAgeCheck(user.id, origin))).toBe(begins);
 });
 
 it("binds phone changes to a password and session, and resets by code without losing this session", async () => {
