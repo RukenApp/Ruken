@@ -38,6 +38,7 @@
   } from "./getting-in.ts";
   import LanguagePicker from "../shell/LanguagePicker.svelte";
   import { resolve } from "$app/paths";
+  import { ADULT_AGE } from "../../lib/account-rules.ts";
   import { COUNTRIES, countriesIn, countryName, minAgeIn, regionSetsAge, textsReach } from "./countries.ts";
   import TermsLine from "../../lib/ui/TermsLine.svelte";
 
@@ -68,6 +69,7 @@
     adult = false,
     resume,
     inviteOnly = false,
+    adultsOnly = false,
     invite,
     waiting = false,
     sample,
@@ -82,6 +84,7 @@
     adult?: boolean;
     resume?: string | null;
     /** Without an invite, someone who joins waits to be let in. */ inviteOnly?: boolean;
+    /** Nobody under 18 can join, wherever they live. */ adultsOnly?: boolean;
     /** What their link says: its token, or `old` for one that doesn't work any more. */ invite?: string | null;
     /** They wait already. */ waiting?: boolean;
     sample?: Sample;
@@ -153,9 +156,9 @@
   );
   const regions = $derived(selected.subdivisions?.map(r => ({ value: r.code, label: r.name })) ?? []);
   const asksRegion = $derived(
-    sheet === "about" ? !!selected.subdivisionKind : sheet === "signup" && regionSetsAge(selected),
+    sheet === "about" ? !!selected.subdivisionKind : sheet === "signup" && !adultsOnly && regionSetsAge(selected),
   );
-  const minAge = $derived(minAgeIn(selected.code, subdivision));
+  const minAge = $derived(adultsOnly ? ADULT_AGE : minAgeIn(selected.code, subdivision));
   const places = $derived(
     countriesIn(words.locale)
       .filter(c => sheet !== "about" || c.open)

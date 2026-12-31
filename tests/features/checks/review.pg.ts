@@ -389,6 +389,9 @@ it("records a take-down once, preferring live, pending, then newest files includ
     for (const bad of [" ", "x".repeat(501)]) expect((await take(bad)).status).toBe(400);
     expect((await take(" Test reason. ")).status).toBe(200);
     expect((await take("Again.")).status).toBe(409);
+    // The gate has no database, so this is how it knows.
+    const { publicId } = await db.game.findUniqueOrThrow({ where });
+    expect(root.files.keys()).toContain("off/" + publicId);
     expect(await db.game.findUnique({ where })).toMatchObject({
       state: "taken_down",
       stateReason: "Test reason.",

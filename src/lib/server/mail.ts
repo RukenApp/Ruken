@@ -1,6 +1,7 @@
 // Every mail Ruken sends goes through the Mailer, never straight to a mail service, so a test can
 // capture the mail and the mail service can change without touching sign-in.
 
+import { waitBudget } from "../machines/budget.ts";
 import { lookOf, mailHtml, type MailLook } from "./mail-look.ts";
 
 export interface MailMessage {
@@ -73,6 +74,8 @@ export function createResendMailer(options: ResendMailerOptions): Mailer {
       if (allowed !== null && !allowed.has(message.to.trim().toLowerCase())) return false;
       const answer = await send(emailsUrl, {
         method: "POST",
+        // One that never answers would hold whoever waits, and in the hourly job everything after it.
+        signal: waitBudget(),
         headers: {
           Authorization: `Bearer ${options.apiKey}`,
           "Content-Type": "application/json",
@@ -131,6 +134,7 @@ async function reasonOf(answer: Response): Promise<string | null> {
  */
 export function mailFailureCode(error: unknown): string {
   if (typeof error !== "object" || error === null) return "unknown error";
+  if (error instanceof Error && error.name === "TimeoutError") return "RESEND no answer in time";
   const { code, responseCode, reason } = error as { code?: unknown; responseCode?: unknown; reason?: unknown };
   const parts = [code, responseCode, reason]
     .filter(part => typeof part === "string" || typeof part === "number")

@@ -42,7 +42,8 @@ describe("error reports", () => {
           data: { url: "https://verify.twilio.com/v2/Services/VA1/Verifications/%2B13125551234" },
         }),
       ).toBeNull();
-    const other = { category: "console" };
+    expect(beforeBreadcrumb({ category: "console" })).toBeNull();
+    const other = { category: "navigation" };
     expect(beforeBreadcrumb(other)).toBe(other);
   });
 

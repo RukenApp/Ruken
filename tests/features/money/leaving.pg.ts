@@ -17,6 +17,7 @@ import { payeesOf, setAside } from "../../../src/features/money/store/payday.ts"
 import { forgetAsks } from "../../../src/features/money/store/shares.ts";
 import type { PayoutState } from "../../../src/lib/server/generated/prisma/client.ts";
 import { load as held } from "../../../src/routes/held/+page.server.ts";
+import { load as locked } from "../../../src/routes/locked/+page.server.ts";
 import { POST as purgeJob } from "../../../src/routes/jobs/purge-accounts/+server.ts";
 import { load as settings } from "../../../src/routes/settings/+page.server.ts";
 import { load as section } from "../../../src/routes/settings/[section]/+page.server.ts";
@@ -896,10 +897,12 @@ describe("leaving as a creator", () => {
         const pending = await settings(event({ pendingDeletion: { userId, purgeAfter: at } }));
         const deleting = await section(event({ viewer: { userId } }));
         const suspended = await held(event({ held: { userId, held: {} } }));
+        const young = await locked(event({ young: { userId } }));
         const lastPay = production ? null : expect.objectContaining({ late: true });
         expect(pending).toMatchObject({ lastPay });
         expect(deleting).toMatchObject({ lastPay });
         expect(suspended).toMatchObject({ leaving: { lastPay } });
+        expect(young).toMatchObject({ leaving: { lastPay } });
       });
     }
   });

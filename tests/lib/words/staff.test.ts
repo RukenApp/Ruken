@@ -56,6 +56,7 @@ it("has a word for every name the server keeps", () => {
     "held",
     "help",
     "how",
+    "letters",
     "money",
     "money_held",
     "numbers",

@@ -6,8 +6,10 @@ import { checkFolderPrefix, type FileStore, type StoredFile } from "../../src/li
  * every later test can trust it. Its etag is `"<size>-<a counter>"`: it changes on every put, even for equal bytes.
  */
 export class MemoryFileStore implements FileStore {
-  readonly #files = new Map<string, { bytes: Uint8Array; etag: string }>();
+  readonly #files = new Map<string, { bytes: Uint8Array; etag: string; at: number }>();
   #puts = 0;
+  /** When what is stored now is said to be stored. */
+  now = () => Date.now();
   /** Every key `head` or `get` was asked for, in order: a test checks that a refused request never reached the bucket. */
   readonly reads: string[] = [];
 
@@ -33,7 +35,11 @@ export class MemoryFileStore implements FileStore {
 
   put(key: string, bytes: Uint8Array): Promise<void> {
     this.#puts += 1;
-    this.#files.set(key, { bytes: bytes.slice(), etag: `"${String(bytes.length)}-${String(this.#puts)}"` });
+    this.#files.set(key, {
+      bytes: bytes.slice(),
+      etag: `"${String(bytes.length)}-${String(this.#puts)}"`,
+      at: this.now(),
+    });
     return Promise.resolve();
   }
 
@@ -81,6 +87,25 @@ export class MemoryFileStore implements FileStore {
       return Promise.reject(refusal instanceof Error ? refusal : new Error(String(refusal)));
     }
     return Promise.resolve([...this.#files.keys()].filter(key => key.startsWith(prefix)));
+  }
+
+  async folders(prefix: string): Promise<string[]> {
+    return [
+      ...new Set(
+        (await this.list(prefix))
+          .map(key => key.slice(prefix.length))
+          .filter(rest => rest.includes("/"))
+          .map(rest => prefix + rest.slice(0, rest.indexOf("/") + 1)),
+      ),
+    ];
+  }
+
+  async measure(prefix: string): Promise<{ bytes: number; newest: number | null }> {
+    const held = (await this.list(prefix)).map(key => this.#files.get(key)!);
+    return {
+      bytes: held.reduce((sum, { bytes }) => sum + bytes.length, 0),
+      newest: held.length ? Math.max(...held.map(({ at }) => at)) : null,
+    };
   }
 
   /** Every key held, in the order they were first stored. For assertions only; the real store has no such call. */

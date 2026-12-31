@@ -256,6 +256,17 @@ export function serviceLine(name: string, state: ServiceState, up: StaffWords["s
 export const dollars = (cents: number, locale: string) => makeFormat({ language: locale }).price(cents, "USD");
 
 /** A day and a time in Chicago, such as December 23, 2026 at 5:15 PM CST. */
+/** When something someone wrote about has to be down, or back up, by. */
+export function dueLine(
+  { kind, dueAt }: { kind: string; dueAt: string },
+  now: number,
+  locale: string,
+  w: StaffWords["letters"],
+) {
+  const back = kind === "put-back";
+  if (Date.parse(dueAt) < now) return back ? w.lateBack : w.late;
+  return (back ? w.back : w.due)(momentOf(dueAt, locale));
+}
 export const momentOf = (at: string | Date, locale: string) =>
   new Intl.DateTimeFormat(locale, {
     year: "numeric",

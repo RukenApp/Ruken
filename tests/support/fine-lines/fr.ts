@@ -14,6 +14,11 @@ export const fine: Fine = {
   "inbox:care.canada": {
     "leaves out CONNECT": "Jeunesse, J'écoute answers in French to the word PARLER (jeunessejecoute.ca, 2026-12-29)",
   },
+  "public:menu.contact": word,
+  "site:foot.contact": word,
+  "contact:kinds.private-picture.young": {
+    "has English in it: message Take It Down": "message is French, and Take It Down is a service's name",
+  },
   ":join.total": word,
   ":buy.total": word,
   ":gettingIn.province": word,

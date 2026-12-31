@@ -437,8 +437,8 @@ export const words = {
     copied: "Copied. It starts.",
     refused: "We couldn't copy it",
     retry: "Try again",
-    listed: "Talks only to websites you listed",
-    unlisted: "It talks to a website you didn't list",
+    listed: "Uses only websites you listed",
+    unlisted: "It uses a website you didn't list",
     add: "Add it",
     mismatch: (hosts: string) => `Says it plays without internet, but its files name ${hosts}.`,
     flagged: "Scan flagged",
@@ -453,6 +453,10 @@ export const words = {
     size: (path: string, size: string, limit: string) =>
       `${path} is ${size}. The biggest single file Ruken takes is ${limit}.`,
     total: (size: string, limit: string) => `Your game's files add up to ${size}. The most Ruken takes is ${limit}.`,
+    program: (path: string) =>
+      `${path} is a program for a computer or a phone. A game on Ruken runs in the browser and can't use it. Take it out and try again.`,
+    room: (limit: string) =>
+      `Your games take up all the room you have on Ruken, which is ${limit}. Throw away a game you don't need, or ask us for more in Help.`,
     slash: (path: string) =>
       `index.html asks for ${path}, with a slash at the start. Take that slash off so it reads ${path.slice(1)}. On Ruken your game sits in its own folder.`,
   },
@@ -670,6 +674,7 @@ export const words = {
     changed: "It changed since you looked. Look again.",
     locked: "That can't be changed right now.",
     unfinished: "Answer every question first.",
+    tooMany: (n: number) => `You have ${n} games, and that is the most for now. Throw away one you don't need first.`,
     noPull: "Add your game's files first.",
     refusedPull: "Your game's files need fixing first.",
     noClip: "Add at least one clip.",

@@ -38,6 +38,7 @@
     numbers: "bars",
     child_safety: "lock",
     games: "check",
+    letters: "mail",
     help: "chat",
     money: "coin",
     money_held: "lock",

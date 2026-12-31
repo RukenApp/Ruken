@@ -103,11 +103,15 @@ describe("wrangler.jsonc", () => {
       "vars",
     ]);
     // The private beta is open, so new accounts need an invite. Only the owner's yes to end it takes this out.
-    expect(production.vars).toEqual({ INVITE_ONLY: "yes" });
+    // Ruken is 18+ for now. Only the owner's yes to let younger people in takes that out.
+    expect(production.vars).toEqual({ INVITE_ONLY: "yes", ADULTS_ONLY: "yes" });
     expect(production.hyperdrive).toEqual(HYPERDRIVE);
     expect(production.r2_buckets).toEqual(GAME_FILES);
     expect(production.media).toEqual(MEDIA);
-    expect(production.services).toEqual([{ binding: "PRIVATE", service: "ruken-private" }]);
+    expect(production.services).toEqual([
+      { binding: "PRIVATE", service: "ruken-private" },
+      { binding: "BACKUPS", service: "ruken-backup" },
+    ]);
     expect(production.durable_objects).toEqual({ bindings: [{ name: "ENCODER", class_name: "ClipEncoder" }] });
   });
 

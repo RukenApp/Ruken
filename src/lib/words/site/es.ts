@@ -68,7 +68,7 @@ export const words = {
     safe: "Una persona juega cada juego antes de publicarlo. Sin clones, sin anuncios, sin trampas ocultas.",
     protections: [
       "Los juegos funcionan separados de Ruken. Un juego nunca ve tus datos de acceso.",
-      "Ruken es para personas de 13 años o más, o de 14 o más en Quebec. Fuera de Estados Unidos y Canadá, es para personas de 18 años o más. Los juegos marcados 18+ son solo para adultos.",
+      "Ruken es para personas de 18 años o más.",
       "Ningún juego puede tener pornografía, apuestas ni anuncios.",
       "¿Ves algo malo? Denuncia el juego y le echaremos un vistazo.",
       "Envía un juego a un amigo. Le aparece en Te toca.",
@@ -132,6 +132,7 @@ export const words = {
     smallPrint: "La letra pequeña",
     privacy: "Privacidad",
     cookies: "Cookies",
+    contact: "Contacto",
     closing: "Ruken, 2026. Los SMS solo los envía Ruken. Nunca te pedimos tu código.",
   },
 } satisfies SiteWordsShape;

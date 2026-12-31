@@ -75,9 +75,11 @@ export function checkTarget(env: Env): Target {
     return { ok: false, why: "The database address cannot be read." };
   }
   if (LOCAL_HOSTS.has(host)) return { ok: true, url, local: true };
-  const previewJob = env.GITHUB_ACTIONS === "true" && env.GITHUB_WORKFLOW === "Preview" && env.GITHUB_JOB === "preview";
+  const previewJob =
+    env.GITHUB_ACTIONS === "true" &&
+    ["Preview/preview", "Preview publish/publish"].includes(`${env.GITHUB_WORKFLOW}/${env.GITHUB_JOB}`);
   if (!previewJob) {
-    return { ok: false, why: "A database on another machine is seeded only from the preview workflow's own job." };
+    return { ok: false, why: "A database on another machine is seeded only from the preview workflows' own jobs." };
   }
   return { ok: true, url, local: false };
 }
@@ -2439,7 +2441,7 @@ async function seedCases(db: PrismaClient, now: number) {
   );
 }
 
-export async function seed(db: PrismaClient, remote = false, clock: Clock = systemClock, books = seedCreatorMoney) {
+async function onlyTestAccounts(db: PrismaClient) {
   const real = await db.user.count({
     where: { NOT: { OR: TEST_DOMAINS.map(endsWith => ({ email: { endsWith } })) } },
   });
@@ -2448,11 +2450,16 @@ export async function seed(db: PrismaClient, remote = false, clock: Clock = syst
       `This database holds ${real} account(s) not marked as test data, so it is not the preview's.`,
     );
   }
+}
+
+export async function seed(db: PrismaClient, remote = false, clock: Clock = systemClock, books = seedCreatorMoney) {
+  await onlyTestAccounts(db);
   const phones = await db.user.findMany({ where: { phoneNumber: { not: null } }, select: { phoneNumber: true } });
   if (phones.some(({ phoneNumber }) => phoneNumber === null || !isMadeUpNumber(phoneNumber))) {
     throw new RealAccountsFound("This database holds a phone number not marked as test data.");
   }
-  await cleanPreview(db, remote, clock);
+  // The half of a preview that runs a pull request's code has no key to the bucket. The other half does this (`--files`).
+  if (!remote || process.env.CLOUDFLARE_API_TOKEN) await cleanPreview(db, remote, clock);
   await freeNumbers(db);
   await seedAccounts(db);
   for (const game of games) {
@@ -2531,7 +2538,11 @@ async function main() {
   const uploads = shouldUpload(target.local, process.env.CLOUDFLARE_API_TOKEN);
   let fanClips: typeof FAN_CLIPS = [];
   try {
-    await seed(prisma, !target.local);
+    if (process.argv.includes("--files")) {
+      if (!uploads) throw new Error("--files is for the preview bucket, and needs its key.");
+      await onlyTestAccounts(prisma);
+      await cleanPreview(prisma, true, systemClock);
+    } else await seed(prisma, !target.local);
     if (uploads) fanClips = await unchangedClips(prisma);
   } catch (error) {
     if (error instanceof RealAccountsFound) {
@@ -2550,9 +2561,7 @@ async function main() {
         `::warning::The sample rows are written, but the files could not be put in ${PREVIEW_BUCKET}: ${put.why}`,
       );
   } else if (!target.local) {
-    console.log(
-      `::warning::No CLOUDFLARE_API_TOKEN: the sample rows are written, but no file was put in ${PREVIEW_BUCKET}.`,
-    );
+    console.log(`The sample rows are written. preview-publish.yml puts their files in ${PREVIEW_BUCKET}.`);
   }
   console.log(
     `Seeded ${games.length} games, ${CLIPS.length} clips, ${MAKERS.length} makers, ${MEMBERS.length} members, ${STAFF_PEOPLE.length + 2} staff, ${MOD_PEOPLE.length} moderation, ${STORE_PEOPLE.length + STORE_PLAYERS.length} store, ${MONEY_PEOPLE.length + MONEY_PLAYERS.length} money and ${CREATOR_PEOPLE.length} creator accounts.`,

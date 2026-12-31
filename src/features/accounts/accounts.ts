@@ -11,6 +11,7 @@ import { isMadeUpNumber } from "../../lib/server/text.ts";
 import {
   birthdayOf,
   database,
+  detailsOf,
   helperKeysOf,
   inviteOpen,
   isWaiting,
@@ -41,6 +42,8 @@ import { said, sendFailureCode, sendNotice } from "./notices.ts";
 import { messagesIn } from "./text-words.ts";
 import { ageBand, ageCheck, isAdultOn, type BirthDate } from "./age.ts";
 import { keepPending, takePending } from "./pending-sign-up.ts";
+import { isKnownAdult } from "./birthday.ts";
+import { ADULT_AGE } from "../../lib/account-rules.ts";
 import { makeAccount, removeHalfMadeAccount } from "./sign-up-account.ts";
 import * as computers from "./computer-keys.ts";
 
@@ -49,6 +52,7 @@ export { textCountryOpenThenForget } from "./opening-text.ts";
 export { fitText, messagesIn } from "./text-words.ts";
 export { saidReason } from "./standing.ts";
 export { tellLetIn } from "./let-in.ts";
+export { tellOwner } from "./tell-owner.ts";
 export {
   emptyEditions,
   forgetOldSignInTries,
@@ -94,7 +98,7 @@ export { keyPlays, placeWarning, placeWords, WORDS as COMPUTER_WORDS } from "./c
 export { MAX_HELPER_KEYS, scopedTeams, type HelperKeyRow, type Scope } from "./helper-keys.ts";
 export { newBrowserValue, PENDING_MS } from "./pending-sign-up.ts";
 export { ageBand, isAdultOn, isOldEnough } from "./age.ts";
-export { maskedEmail } from "./email.ts";
+export { inboxOf, maskedEmail } from "./email.ts";
 export { setBirthDate, isKnownAdult } from "./birthday.ts";
 export { typedNumber, shownAs } from "./phone.ts";
 export type { ParentChoice, ParentPage } from "./parent-asks.ts";
@@ -189,6 +193,8 @@ export function accountsOf(root: Root, db = database(), clock = systemClock, req
   ) {
     if (!(await limiter.hit(`api:signup:${address}`, { max: 10, windowMs: 900_000 })).allowed) return "many" as const;
     const kept = await takePending(pending, { number, browser });
+    // One begun just before Ruken became 18+ starts over, and is told how old they need to be.
+    if (kept && root.adultsOnly && !isAdultOn(kept.adultOn, clock)) return "old" as const;
     if (!kept || (await rows.isTaken(number, bannedPhoneKey(secret)))) return "old" as const;
     return finishAnyway(async () => {
       const response = await postPhone("verify", address, { phoneNumber: number, code });
@@ -284,8 +290,9 @@ export function accountsOf(root: Root, db = database(), clock = systemClock, req
     }) {
       const country = countryOf(input.country);
       if (!country) return "closed";
-      if (regionSetsAge(country) && !country.subdivisions?.some(r => r.code === input.region)) return "no-region";
-      const age = ageCheck(input.birthDate, clock, minAgeIn(input.country, input.region));
+      if (!root.adultsOnly && regionSetsAge(country) && !country.subdivisions?.some(r => r.code === input.region))
+        return "no-region";
+      const age = ageCheck(input.birthDate, clock, root.adultsOnly ? ADULT_AGE : minAgeIn(input.country, input.region));
       if (age.kind === "invalid" || age.kind === "too-young") return age.kind;
       const number = nameOf(input);
       if (!number || (!production && !isEmail(number) && !isMadeUpNumber(number))) return "bad-phone";
@@ -376,9 +383,17 @@ export function accountsOf(root: Root, db = database(), clock = systemClock, req
     lookAtSignIn: (code: string, address: string) => computers.lookAtSignIn(deps, code, address),
     answerSignIn: (input: Parameters<typeof computers.answerSignIn>[1]) => computers.answerSignIn(deps, input),
     finishSignIn: (input: Parameters<typeof computers.finishSignIn>[1]) => computers.finishSignIn(deps, input),
-    readKey: (header: string | null) => computers.readKey(deps, header),
+    /** Null for someone too young too. Their key is kept, and works again once they can open their account. */
+    async readKey(header: string | null) {
+      const caller = await computers.readKey(deps, header);
+      return caller && root.adultsOnly && !(await isKnownAdult(db, clock, caller.userId)) ? null : caller;
+    },
     ageBandOf: async (id: string) => ageBand((await birthdayOf(db, id))?.adultOn ?? null, clock),
     whoIs: rows.whoIs,
+    /** The day an account locked for age opens by itself. Null when the age isn't known. */
+    opensOn: async (id: string) => (await birthdayOf(db, id))?.adultOn ?? null,
+    /** A copy of what someone gave and made here, for them alone. */
+    details: (id: string) => detailsOf(db, id),
     uploadAllowed: async (id: string) =>
       (await limiter.hit(`api:v1-upload:${id}`, { max: 30, windowMs: 3600000 })).allowed,
     allowed: async (id: string) => (await limiter.hit(`api:v1:${id}`, { max: 120, windowMs: 60000 })).allowed,

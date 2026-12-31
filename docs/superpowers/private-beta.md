@@ -12,6 +12,8 @@ It changes production, so it needs the Owner's own yes, that time. In `wrangler.
 "vars": { "INVITE_ONLY": "yes" },
 ```
 
+(`ADULTS_ONLY` stands beside it, and is [another switch](adults-only.md).)
+
 Once it is deployed, open ruken.io in a private window. The top of the page says "Private beta", and Sign up says "Join the wait list". Don't set it in the Cloudflare dashboard instead: the next deploy would remove it.
 
 ## Let people in

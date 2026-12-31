@@ -96,6 +96,7 @@ Shared cards, each built once and opened from many pages:
 | **FilePicker** | "Pick a file, or drop it here" for a .zip, a video or a picture | see the Upload machine |
 | **CropBox** | a picked picture with Smaller and Bigger | |
 | **PriceList** | a price picked from a list, "You get about" under it, and the prices around the world | studio `#x-price`, `.ctryp` |
+| **TickBox** | one thing to agree to or say is true, with what's wrong under it | |
 | **Calendar** and **TimePicker** | our own month grid; hour, minute, AM or PM (Central Time in Studio) | |
 | **FieldError**, **Hint**, **Note** | the line under a field: coral when wrong, sage when it only explains | `.ferr`, `.sbad`, `.bad1`, `.hint`, `.fine`, `.note` |
 

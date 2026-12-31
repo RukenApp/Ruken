@@ -1,6 +1,7 @@
 import { captureException } from "@sentry/sveltekit";
 import { systemClock } from "../../../lib/clock.ts";
 import { safetyRows } from "../../childsafety/childsafety.ts";
+import { lettersWaiting } from "../../letters/letters.ts";
 import { may, ROOMS, type Power, type Room } from "../jobs.ts";
 import { cashOutAsks, fixAsks, giveBackAsks, holdAsks, refundAsks, saidAsks, switchAsks, wayAsks } from "./asks.ts";
 import { closeRow } from "./close.ts";
@@ -64,6 +65,7 @@ export async function roomCounts(access: Access): Promise<RoomCounts> {
         can("money_move") && can(ROOMS.money_held)
           ? [{ room: "money_held" as const, n: answers(await holdAsks(access)).length }]
           : [])().catch(none),
+      (async () => (can(ROOMS.letters) ? [{ room: "letters" as const, n: await lettersWaiting() }] : []))().catch(none),
       (async () =>
         can(ROOMS.child_safety)
           ? [{ room: "child_safety" as const, n: (await safetyRows().waiting())?.count ?? 0 }]

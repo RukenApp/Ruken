@@ -1,4 +1,5 @@
 import { newestFirst } from "../../features/pages/company/posts.ts";
+import { KINDS } from "../../features/letters/letters.browser.ts";
 import { articles, answerLink, topics } from "../../features/pages/help/articles.ts";
 import { PUBLIC_ORIGIN } from "../../features/shell/host.ts";
 import type { RequestHandler } from "./$types";
@@ -14,6 +15,10 @@ const paths = [
   "/news",
   ...newestFirst.map(post => "/news/" + post),
   "/rules",
+  "/contact",
+  ...KINDS.map(kind => "/contact/" + kind),
+  "/copyright",
+  "/accessibility",
   "/terms",
   "/privacy",
   "/cookies",

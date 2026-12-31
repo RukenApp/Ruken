@@ -133,6 +133,20 @@ test("an error in a route on the Worker reaches Sentry with its environment and 
   expect(event).not.toContain("ip_address");
 });
 
+test("the hourly jobs' run reaches Sentry with its schedule, and each job that failed with it", async ({ request }) => {
+  const answer = await request.post(`${BASE}/jobs/report`, {
+    headers: { authorization: "Bearer local-journeys-only" },
+    data: { cron: "0 * * * *", failures: ["/jobs/texts answered 500"] },
+  });
+  expect(answer.status()).toBe(200);
+  await expect
+    .poll(async () => (await sentrySeen()).find(event => event.monitor_slug === "hourly-jobs"))
+    .toMatchObject({ status: "ok", monitor_config: { schedule: { type: "crontab", value: "0 * * * *" } } });
+  await expect
+    .poll(async () => JSON.stringify(await sentrySeen()))
+    .toContain("A timed job failed: /jobs/texts answered 500");
+});
+
 test("when Sentry's code cannot come in, the page still works and says errors failed to start", async ({ browser }) => {
   // The files a first load fetches with no yes; anything more is a service's code, held back here like a lost network.
   const plain = await browser.newContext();

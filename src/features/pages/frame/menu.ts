@@ -34,6 +34,7 @@ export function publicMenu({ menu: w }: PublicWordsShape): PublicMenu {
           { label: w.news, href: "/news" },
           { label: w.press, href: "/press" },
           { label: w.apps, href: "/apps" },
+          { label: w.contact, href: "/contact" },
         ],
       },
       {
@@ -43,6 +44,8 @@ export function publicMenu({ menu: w }: PublicWordsShape): PublicMenu {
           { label: w.terms, href: "/terms" },
           { label: w.privacy, href: "/privacy" },
           { label: w.cookies, href: "/cookies" },
+          { label: w.copyright, href: "/copyright" },
+          { label: w.access, href: "/accessibility" },
           { label: w.agreement, href: "/legal/maker-agreement" },
         ],
       },

@@ -18,6 +18,7 @@ export type * from "./rooms/set-up.ts";
 export type * from "./rooms/owner.ts";
 export type * from "./rooms/invites.ts";
 export type * from "./rooms/numbers.ts";
+export type * from "./rooms/letters.ts";
 export type * from "./rooms/people.ts";
 export type * from "./rooms/first-week.ts";
 export type * from "./rooms/how.ts";

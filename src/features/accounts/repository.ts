@@ -1,6 +1,7 @@
 export { type AccountDatabase, type AccountTx, database, heldAt, lockComputers } from "./store/rows.ts";
 export * from "./store/people.ts";
 export * from "./store/account.ts";
+export { detailsOf } from "./store/details.ts";
 export { teamsOf, roleFor } from "./store/teams.ts";
 export * from "./store/sign-in.ts";
 export {

@@ -92,6 +92,7 @@ const snapshot = {
 const effective = { OR: [{ goesOutOn: null }, { outcome: { result: "applied" as const } }] };
 const standing = {
   ...snapshot,
+  publicId: true,
   name: true,
   slug: true,
   reviews: {

@@ -76,7 +76,7 @@ it("classifies every page and endpoint, including server-only routes", () => {
       ? "defer"
       : id === "/studio/creator/streams/back/[place=place]" ||
           id === "/studio/creator/streams/fake/[page]" ||
-          /^\/(api\/|apps\/get\/|i\/|p\/|out\/|\[x\+2e\]well-known\/|jobs\/|webhooks\/|health|make\/github(?:\/callback)?$|studio\/money\/pay\/(?:done|test-form)$|media\/|errors-check$|stop-emails$|robots\.txt$|sitemap\.xml$)/.test(
+          /^\/(api\/|apps\/get\/|locked\/details$|i\/|p\/|out\/|jobs\/|webhooks\/|health|make\/github(?:\/callback)?$|studio\/money\/pay\/(?:done|test-form)$|media\/|errors-check$|stop-emails$|robots\.txt$|sitemap\.xml$|\.well-known\/|\[x\+2e\]well-known\/)/.test(
             id,
           )
         ? "machine"
@@ -204,6 +204,7 @@ it.each([
 
 it.each([
   "/held",
+  "/locked",
   "/staff/sign-in",
   "/staff/desk",
   "/staff/find",
