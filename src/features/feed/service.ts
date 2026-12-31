@@ -36,8 +36,9 @@ export { MORE_AT_LEAST } from "./public-ranker.ts";
 /** How far back a game's plays are read for the ranker. */
 const PLAYED_DAYS = 7;
 /**
- * How long one play read is used for (learned spec A10): every page in the same five minutes, for the same games and
- * window, is handed the same rows, whoever it is for. Someone's own rows are read anew, so what they turn off works at once.
+ * How long one play read is used for (learned spec A10): every page in the same five minutes, for the same window, is handed
+ * the same rows of the games it may show. Someone's own rows are read anew while the feed learns from them, so a reset shows
+ * at once. In everybody else's page what they turned off is gone when the five minutes are.
  */
 export const PLAYS_KEPT_MS = 5 * 60 * 1000;
 /** More rows than this aren't kept: one Worker has 128 MB for everybody. */
@@ -49,7 +50,8 @@ const MOST_KEPT = 50_000;
  */
 export interface PlaysKept {
   beats?: { key: string; byGame: ReadonlyMap<string, number> };
-  days?: { key: string; rows: readonly PlayDayRow[] };
+  /** `games`: which ones the rows were read for, so one of them with no row had no play. */
+  days?: { key: string; games: ReadonlySet<string>; rows: readonly PlayDayRow[] };
 }
 
 /** How long the private ranker has to answer before the open one answers instead. */
@@ -295,16 +297,20 @@ export function createFeedService(deps: FeedServiceDeps) {
     gameIds: readonly string[],
     viewerId: string | null,
   ): Promise<readonly PlayDayRow[]> {
-    const key = `${spanOf(since, nowMs)}~${gameIds.join(",")}`,
-      { days } = kept;
-    if (days?.key === key) {
-      if (viewerId === null) return days.rows;
+    const key = spanOf(since, nowMs),
+      days = kept.days?.key === key ? kept.days : undefined,
+      mine = new Set(gameIds),
+      theirs = (rows: readonly PlayDayRow[]) => rows.filter(row => mine.has(row.gameId));
+    if (days && gameIds.every(id => days.games.has(id))) {
+      if (viewerId === null) return theirs(days.rows);
       const own = await read(new Date(since), new Date(nowMs), gameIds, viewerId);
-      return [...days.rows.filter(row => row.userId !== viewerId), ...own];
+      return [...theirs(days.rows).filter(row => row.userId !== viewerId), ...own];
     }
-    const rows = await read(new Date(since), new Date(nowMs), gameIds);
-    if (rows.length <= MOST_KEPT) kept.days = { key, rows };
-    return rows;
+    // Two people may be shown different games, so what is kept grows to hold both, and they don't read it anew in turns.
+    const games = new Set([...(days?.games ?? []), ...gameIds]);
+    const rows = await read(new Date(since), new Date(nowMs), [...games]);
+    if (rows.length <= MOST_KEPT) kept.days = { key, games, rows };
+    return theirs(rows);
   }
 
   /** How much each game was played by members in the last week, counted once in each PLAYS_KEPT_MS. */

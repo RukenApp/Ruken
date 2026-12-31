@@ -91,6 +91,18 @@ function watched(Base: typeof pg.Client, openings: Openings) {
   };
 }
 
+/**
+ * Someone who got no answer gives a connection back in the middle of a transaction. The next to take it would write into that one,
+ * and keep it, so the connection is closed, which undoes it.
+ */
+function closeIfOpen(client: pg.PoolClient) {
+  const release = client.release;
+  client.release = error => {
+    const inside = ["T", "E"].includes(client.getTransactionStatus() ?? "");
+    release(error ?? (inside ? new Error("Its transaction was still open.") : undefined));
+  };
+}
+
 export class FirstFreePool extends pg.Pool {
   readonly #waitMs: number;
   readonly #openings: Openings;
@@ -170,6 +182,7 @@ export class FirstFreePool extends pg.Pool {
     try {
       super.connect((_error, client) => {
         if (!client) return this.#giveUp();
+        closeIfOpen(client);
         const take = this.#waiting.shift();
         // Its query was served while it opened, so it is kept for the next one, or closed if the request has ended.
         if (take) take(undefined, client, client.release);

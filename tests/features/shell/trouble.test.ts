@@ -51,6 +51,10 @@ describe("a request while nobody can say who asks", () => {
   it("shows the page that didn't load where the account matters", () => {
     for (const path of ["/feed", "/settings", "/studio", "/me"]) expect(ask(path, path)).toBe("page");
   });
+  it("shows it for a link that would send them to sign in", () => {
+    for (const path of ["/p/[token]", "/i/[token]", "/make/github/callback"])
+      expect(ask(path, path, false)).toBe("page");
+  });
   it("refuses a page's data and what the app asks for", () => {
     expect(ask("/feed", "/feed", true, true)).toBe("refuse");
     expect(ask("/api/feed", "/api/feed", false)).toBe("refuse");

@@ -7,6 +7,9 @@ import { pickWords } from "../../lib/words/index.ts";
 /** Pages that read the same for everyone. Their ids start with the group they are in. */
 const FOR_EVERYONE = /^\/\([^/]+\)\/(?:about|apps|cookies|for-makers|help|how-|legal|news|press|privacy|terms)/;
 
+/** Links that send whoever opens them on, and would send someone signed in to the sign-in page. */
+const SENDS_ON = new Set(["/p/[token]", "/i/[token]", "/make/github", "/make/github/callback"]);
+
 export type Without = "go on" | "page" | "refuse";
 
 /** What a request gets when nobody can say who asks. `page`: whether a person opens it, `data`: whether Kit asks for a page's data. */
@@ -22,6 +25,7 @@ export function withoutAccount({
   data: boolean;
 }): Without {
   if (path.startsWith("/api/")) return "refuse";
+  if (route !== null && SENDS_ON.has(route)) return "page";
   // A clip, a file, a job and /health say for themselves what they can.
   if (!page || route === null || route === "/sign-out" || FOR_EVERYONE.test(route)) return "go on";
   return data ? "refuse" : "page";

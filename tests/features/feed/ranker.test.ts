@@ -394,6 +394,37 @@ describe("the feed through a ranker", () => {
     ]);
   });
 
+  it("keeps one count for people who may see different games, and tells each only of theirs", async () => {
+    const { ranker, asked } = stubRanker(() => Promise.resolve(PRIVATE_PAGE));
+    const row = (userId: string, gameId: string) => ({
+      userId,
+      gameId,
+      day: "2026-11-21",
+      beats: 1,
+      basis: "member" as const,
+    });
+    const kept = {},
+      reads: string[] = [];
+    // One of them blocked the maker of the first game, the other the second's.
+    const page = (hidden: string) =>
+      serviceWith(
+        {
+          kept,
+          privateRanker: () => ranker,
+          playDays: (_since, _now, games) => {
+            reads.push(games.join(" "));
+            return Promise.resolve([row("amy", "id-a"), row("ben", "id-b")].filter(one => games.includes(one.gameId)));
+          },
+        },
+        GAMES.filter(game => game.id !== hidden),
+      ).service.page(null);
+    const before = GAMES.map(game => game.id);
+    for (const hidden of ["id-a", "id-b", "id-a", "id-b"]) await page(hidden);
+    expect(reads.map(read => read.split(" ").sort())).toEqual([before.filter(id => id !== "id-a"), [...before].sort()]);
+    // Each is told of one person, number 1, in the first game of their own list.
+    expect(asked.map(({ facts }) => facts.plays?.rows)).toEqual(Array(4).fill([0, 1, 0, 1, 1]));
+  });
+
   it("gives the page the open order, with nothing of who played what, when the play read fails", async () => {
     const { ranker, asked } = stubRanker(() => Promise.resolve(PRIVATE_PAGE));
     const opened: RankRequest[] = [];

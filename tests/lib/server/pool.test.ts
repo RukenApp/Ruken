@@ -30,6 +30,7 @@ function setUp({
     readonly answers: ((error?: Error) => void)[] = [];
     closed = false;
     _queryable = true;
+    status = "I";
     opened: (error?: Error) => void = () => {};
     // `pg` cuts a connection that takes too long by its stream, and the connection then says that it is closed.
     readonly connection = {
@@ -62,6 +63,9 @@ function setUp({
     }
     ref() {}
     unref() {}
+    getTransactionStatus() {
+      return this.status;
+    }
     isConnected() {
       return true;
     }

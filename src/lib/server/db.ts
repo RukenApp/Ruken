@@ -85,7 +85,7 @@ type Transaction = Awaited<ReturnType<RequestConnection["startTransaction"]>>;
 
 /**
  * The same transaction, whose every step has the time a query has. Once a step got no answer the rest fail at once, since they would wait
- * behind it. Undoing it is still asked for, and not waited for: the database undoes one that is left on its own.
+ * behind it. Its connection is still given back, and closed then, since its transaction is open (pool.ts): that undoes it.
  */
 function timed(transaction: Transaction, ms: number | null): Transaction {
   if (ms === null) return transaction;
@@ -113,7 +113,7 @@ function timed(transaction: Transaction, ms: number | null): Transaction {
 
 interface RequestDatabase {
   /** How long one question may take. Null for a job, which nobody waits for: the database's own limit ends it. */
-  readonly waitMs: number | null;
+  waitMs: number | null;
   readonly open: () => PrismaClient;
   client: PrismaClient | undefined;
   /** This request's connection, opened by its first query. */
@@ -150,8 +150,19 @@ function requestScopedAdapter(connect: () => Promise<RequestConnection>) {
     queryRaw: query => ask(connection => connection.queryRaw(query)),
     executeRaw: query => ask(connection => connection.executeRaw(query)),
     executeScript: script => ask(connection => connection.executeScript(script)),
-    startTransaction: async isolationLevel =>
-      timed(await ask(connection => connection.startTransaction(isolationLevel)), running().waitMs),
+    startTransaction: async isolationLevel => {
+      let started: Promise<Transaction> | undefined;
+      try {
+        return timed(
+          await ask(connection => (started = connection.startTransaction(isolationLevel))),
+          running().waitMs,
+        );
+      } catch (error) {
+        // One that starts after all has nobody left to end it.
+        if (error instanceof NoAnswer) void started?.then(late => late.rollback()).catch(() => {});
+        throw error;
+      }
+    },
     // Asked before any query, so it cannot wait for a request's connection. These are the `pg` adapter's own answers.
     getConnectionInfo: () => ({ schemaName: undefined, maxBindValues: undefined, supportsRelationJoins: true }),
     // Each request's connection is closed by `databasePerRequest`; the shared adapter holds nothing to give back.
@@ -254,6 +265,12 @@ const standIn = new Proxy({} as PrismaClient, {
     return typeof value === "function" ? (value as (...args: unknown[]) => unknown).bind(client) : value;
   },
 });
+
+/** From here on the running request waits this long for each answer, when that is longer: for work that takes its turn after others. */
+export function waitLonger(ms: number) {
+  const request = requests.getStore();
+  if (request && request.waitMs !== null) request.waitMs = Math.max(request.waitMs, ms);
+}
 
 /** Whether the running request writes down what it changes in a game. */
 export const keepsHistory = () => requests.getStore()?.history ?? true;

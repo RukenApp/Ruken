@@ -1,5 +1,5 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { prisma } from "../../../lib/server/db.ts";
+import { prisma, waitLonger } from "../../../lib/server/db.ts";
 import type { JournalEntryKind, Prisma } from "../../../lib/server/generated/prisma/client.ts";
 import { addMonths, toMonth, type Month } from "../calendar.ts";
 
@@ -76,15 +76,22 @@ export const hashOf = (facts: unknown) =>
 export const lockLedger = (tx: LedgerTx) =>
   tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended('money:ledger', 0))`;
 
+/** How long one change to the books may take, its turn included. */
+const LEDGER_MS = 60_000;
+
 /** One change to the books, with nobody else's in between. All of it is kept, or none. A long one, as a month going final, is waited for. */
-export const inLedger = <T>(work: (tx: LedgerTx) => Promise<T>): Promise<T> =>
-  prisma().$transaction(
+export function inLedger<T>(work: (tx: LedgerTx) => Promise<T>): Promise<T> {
+  waitLonger(LEDGER_MS);
+  return prisma().$transaction(
     async tx => {
+      // The database ends a query after 30 seconds, and waiting for the lock is one.
+      await tx.$executeRaw`SELECT set_config('statement_timeout', ${String(LEDGER_MS)}, true)`;
       await lockLedger(tx);
       return work(tx);
     },
-    { maxWait: 10_000, timeout: 60_000 },
+    { maxWait: 10_000, timeout: LEDGER_MS },
   );
+}
 
 /**
  * The month something posts into: its own while that is open, and the earliest open one after that. Months close in order, so every

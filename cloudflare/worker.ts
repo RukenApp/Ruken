@@ -49,9 +49,6 @@ const JOBS: Readonly<Record<string, readonly string[]>> = {
 
 /** Cloudflare ends a run after 15 minutes without a word, so ours is over before that, with time to say what became of it. */
 const RUN_MS = 14 * 60_000;
-/** How long the next job waits for one. That one isn't stopped: it goes on beside the others until the run ends. */
-const waitFor = (jobs: readonly string[]) => Math.max(RUN_MS / jobs.length, 3 * 60_000);
-
 interface Env {
   JOBS_SECRET?: string;
 }
@@ -104,14 +101,16 @@ export default {
       });
     };
 
-    const failures: string[] = [];
     const end = Date.now() + RUN_MS;
-    // One that throws, or never answers, doesn't stop the next.
-    for (const path of jobs) {
-      const left = end - Date.now();
-      const wrong = left > 0 ? await within(Math.min(left, waitFor(jobs)), knock(path)) : "never began";
-      if (wrong) failures.push(`${path} ${wrong}`);
+    const said: Promise<string | null>[] = [];
+    // One that throws, or never answers, doesn't stop the next. Each is waited for as long as its share of the time that is left, so
+    // the last one always begins too. A slow one isn't stopped: it goes on beside the others, and what came of it is told at the end.
+    for (const [nth, path] of jobs.entries()) {
+      const asked = knock(path);
+      said.push(within(end - Date.now(), asked));
+      await within((end - Date.now()) / (jobs.length - nth), asked);
     }
+    const failures = (await Promise.all(said)).flatMap((wrong, nth) => (wrong ? [`${jobs[nth]!} ${wrong}`] : []));
     // Sentry emails the owner about each failure, and when this doesn't come at all (src/features/shell/job-report.ts).
     const unsaid = await within(30_000, knock("/jobs/report", { cron: controller.cron, failures }));
     if (unsaid) failures.push(`/jobs/report ${unsaid}`);

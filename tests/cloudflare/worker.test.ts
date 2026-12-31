@@ -151,8 +151,36 @@ describe("cloudflare/worker.ts", () => {
       const { failures } = (await reported()) as { failures: string[] };
       expect(failures).toHaveLength(HOUR.length);
       expect(failures[0]).toBe("/jobs/look-posts is still going");
-      expect(failures.at(-1)).toBe("/jobs/help-chats never began");
+      expect(asked()).toEqual([...HOUR, "report"]);
+      expect(failures.at(-1)).toBe("/jobs/help-chats is still going");
       expect(said).toBe(failures.join("; "));
+    } finally {
+      jest.useRealTimers();
+      appFetch.mockImplementation(usual);
+    }
+  });
+
+  it("lets a slow job finish beside the others, and then has nothing to report", async () => {
+    appFetch.mockClear();
+    const usual = appFetch.getMockImplementation()!;
+    appFetch.mockImplementation(request =>
+      request.url.endsWith("/payouts")
+        ? (new Promise(done => setTimeout(() => done(new Response("ok")), 9 * 60_000)) as unknown as Response)
+        : usual(request),
+    );
+    jest.useFakeTimers({ now: 0 });
+    try {
+      let over = false;
+      const run = worker.default.scheduled(HOURLY, {}, {}).finally(() => (over = true));
+      for (let minute = 0; minute < 15 && !over; minute++) {
+        for (let turn = 0; turn < 200; turn++) await Promise.resolve();
+        if (minute === 8) expect(asked()).toEqual(HOUR);
+        jest.advanceTimersByTime(60_000);
+        for (let turn = 0; turn < 200; turn++) await Promise.resolve();
+      }
+      await run;
+      expect(Date.now()).toBe(9 * 60_000);
+      expect(await reported()).toEqual({ cron: HOURLY.cron, failures: [] });
     } finally {
       jest.useRealTimers();
       appFetch.mockImplementation(usual);
