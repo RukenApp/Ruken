@@ -1,7 +1,7 @@
 import { expect, it } from "bun:test";
 import { readFileSync } from "node:fs";
 import { minAgeIn, OPEN_COUNTRIES } from "../../../src/features/accounts/countries.ts";
-import { ADULT_AGE, YOUNGER_PLACES } from "../../../src/lib/account-rules.ts";
+import { ADULT_AGE, MIN_AGE, YOUNGER_PLACES } from "../../../src/lib/account-rules.ts";
 import { words as legal } from "../../../src/lib/words/legal/en.ts";
 import { words as inbox } from "../../../src/lib/words/inbox/en.ts";
 import { colourCodes, shown } from "../../../src/features/pages/company/colours.ts";
@@ -9,6 +9,7 @@ import { dayOf, newestFirst, posts } from "../../../src/features/pages/company/p
 import { publicMenu } from "../../../src/features/pages/frame/menu.ts";
 import { homeFacts, jsonLd } from "../../../src/features/pages/json-ld.ts";
 import { words } from "../../../src/lib/words/company/en.ts";
+import { words as site } from "../../../src/lib/words/site/en.ts";
 import { words as help } from "../../../src/lib/words/help/en.ts";
 import { words as makerPages } from "../../../src/lib/words/makerpages/en.ts";
 import { pickPublicWords } from "../../../src/lib/words/public/index.ts";
@@ -23,23 +24,19 @@ it("says what Ruken never does in Help's words", () => {
   for (const line of words.about.nevers) expect(said).toContain(line);
 });
 
-it("says how old someone must be, and every place that asks for more", () => {
-  // Terms, Privacy and About name one group of places for everyone under 18, so an open country is in it or asks for 18.
-  const young = OPEN_COUNTRIES.filter(({ code }) => minAgeIn(code, null) < ADULT_AGE).map(({ code, name }) =>
-    code === "US" ? "the " + name : name,
+it("says how old someone must be while Ruken is 18+, and who joins with an email", () => {
+  // The Terms name one group of places where a phone number will do. It is where people under 18 could join, too.
+  const phone = OPEN_COUNTRIES.filter(({ emailOnly }) => !emailOnly);
+  expect(phone.map(({ code, name }) => (code === "US" ? "the " + name : name)).join(" and ")).toBe(YOUNGER_PLACES);
+  expect(phone.every(({ code }) => minAgeIn(code, null) === MIN_AGE)).toBe(true);
+  expect(OPEN_COUNTRIES.every(({ code, emailOnly }) => !emailOnly || minAgeIn(code, null) === ADULT_AGE)).toBe(true);
+  expect<string>(words.about.ages).toBe(`Ruken is for people ${ADULT_AGE} and up.`);
+  expect<string>(legal.terms.who.bullets[0]).toBe(
+    `You must be ${ADULT_AGE} or older to make an account, wherever you live.`,
   );
-  expect(young.join(" and ")).toBe(YOUNGER_PLACES);
-  expect(OPEN_COUNTRIES.every(({ code }) => [minAgeIn(null, null), ADULT_AGE].includes(minAgeIn(code, null)))).toBe(
-    true,
-  );
-  const older = OPEN_COUNTRIES.flatMap(({ code, subdivisions = [] }) =>
-    subdivisions
-      .filter(place => minAgeIn(code, place.code) !== minAgeIn(code, null))
-      .map(place => `, or ${minAgeIn(code, place.code)} and up in ${place.name}`),
-  );
-  expect<string>(words.about.ages).toBe(
-    `Ruken is for people ${minAgeIn(null, null)} and up${older.join("")}. Outside ${YOUNGER_PLACES}, it's for people ${ADULT_AGE} and up.`,
-  );
+  // No public page asks a younger person in, in any place.
+  for (const pages of [legal, words, help, site])
+    expect(JSON.stringify(pages)).not.toMatch(/\b1[34] (?:and up|or older)/);
 });
 
 it("names every open country in the Terms and Privacy, and has a help line for each", () => {

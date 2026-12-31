@@ -1,4 +1,5 @@
 import type { Prisma } from "../../../lib/server/generated/prisma/client.ts";
+import { chicagoDayOf, systemClock } from "../../../lib/clock.ts";
 import { prisma } from "../../../lib/server/db.ts";
 import { stopWaiting } from "../../accounts/accounts.ts";
 import { appendRecord, type Press } from "../../record/record.ts";
@@ -29,18 +30,24 @@ export async function endInvite(tx: Tx, at: Date, by: Press, token: string): Pro
   return null;
 }
 
-const waiting = { status: "active", waitingSince: { not: null } } as const;
+/** While Ruken is 18+, someone younger isn't on the list: letting them in would open nothing. */
+const waiting = (adultsOnly: boolean) =>
+  ({
+    status: "active",
+    waitingSince: { not: null },
+    ...(adultsOnly && { adultOn: { lte: new Date(chicagoDayOf(systemClock.epochMs())) } }),
+  }) satisfies Prisma.UserWhereInput;
 /** Everyone who waits, and the first of them to have joined. */
-export const waitList = async () => ({
-  n: await prisma().user.count({ where: waiting }),
+export const waitList = async (adultsOnly: boolean) => ({
+  n: await waitCount(adultsOnly),
   people: await prisma().user.findMany({
-    where: waiting,
+    where: waiting(adultsOnly),
     orderBy: [{ waitingSince: "asc" }, { id: "asc" }],
     take: SHOWN,
     select: { id: true, name: true, waitingSince: true, makerPage: { select: { handle: true } } },
   }),
 });
-export const waitCount = () => prisma().user.count({ where: waiting });
+export const waitCount = (adultsOnly: boolean) => prisma().user.count({ where: waiting(adultsOnly) });
 
 /** Lets someone in. Whoever isn't waiting any more, as when an invite let them in, stays as they are. */
 export async function letIn(tx: Tx, at: Date, by: Press, id: string): Promise<"changed" | null> {

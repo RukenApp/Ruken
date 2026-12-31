@@ -282,7 +282,7 @@ export const words = {
         "El feed nunca termina. Cuando ya viste todos los juegos, vuelve a empezar.",
         "Los juegos hechos para adultos no están en el feed.",
         "Tú decides. Toca Ver más así o menos así en un clip. En Tú, abre Tu feed para cambiar lo que aprende. En Ajustes, abre Cookies para elegir por separado si podemos aprender lo que te gusta y si podemos ver lo que falla.",
-        "Nada antes de que digas que sí. Si tienes menos de 18 años, tu feed no aprende de lo que haces hasta que tu madre o padre también diga que sí.",
+        "Nada antes de que digas que sí.",
         "Para autores. Puedes agregar más de un clip por juego. Si la gente mira tu clip pero no toca Jugar, te lo diremos.",
         "Lo que nos guardamos. No compartimos los números exactos para que nadie pueda hacer trampa con el feed.",
       ],
