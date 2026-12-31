@@ -132,6 +132,7 @@ export const words = {
       `Сейчас ${counts(n, { one: "играет", other: "играют" })} примерно ${people} ${counts(n, { few: "человека", other: "человек" })}`,
   },
   gettingIn: {
+    about: "Что такое Ruken?",
     title: {
       signin: "Войдите, чтобы играть",
       signup: "Создайте аккаунт",
@@ -682,6 +683,7 @@ export const words = {
   pageBroke: {
     title: "Эта страница не загрузилась",
     line: "Что-то сломалось у нас. Попробуйте ещё раз чуть позже.",
+    script: "Ruken нужен JavaScript. Включите его в браузере, чтобы смотреть и играть.",
   },
   pad: {
     help: "Помощь с геймпадом",

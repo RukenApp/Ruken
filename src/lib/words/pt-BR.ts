@@ -101,6 +101,7 @@ export const words = {
       n(count, { one: `Cerca de ${people} pessoa jogando agora`, other: `Cerca de ${people} pessoas jogando agora` }),
   },
   gettingIn: {
+    about: "O que é o Ruken?",
     title: {
       signin: "Entre para jogar",
       signup: "Crie uma conta",
@@ -665,6 +666,7 @@ export const words = {
   pageBroke: {
     title: "Esta página não carregou",
     line: "Algo quebrou do nosso lado. Tente de novo daqui a pouco.",
+    script: "O Ruken precisa de JavaScript. Ative no seu navegador para assistir e jogar.",
   },
   pad: {
     help: "Ajuda do controle",

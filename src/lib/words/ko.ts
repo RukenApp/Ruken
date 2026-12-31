@@ -95,6 +95,7 @@ export const words = {
     playingNow: (people => `지금 약 ${people}명이 플레이 중`) as Counted,
   },
   gettingIn: {
+    about: "Ruken이란?",
     title: {
       signin: "로그인하고 플레이하기",
       signup: "계정 만들기",
@@ -641,6 +642,7 @@ export const words = {
   pageBroke: {
     title: "페이지를 불러오지 못했어요",
     line: "Ruken 쪽에 문제가 생겼어요. 잠시 후 다시 시도해 주세요.",
+    script: "Ruken을 쓰려면 JavaScript가 필요해요. 브라우저에서 켜면 보고 플레이할 수 있어요.",
   },
   pad: {
     help: "게임패드 도움말",

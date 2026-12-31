@@ -12,7 +12,7 @@ export const init: ClientInit = async () => {
   const { lang } = document.documentElement;
   if (lang !== "en")
     await import("./lib/words/loading.ts")
-      .then(({ loadWords }) => loadWords(lang))
+      .then(({ loadWords }) => loadWords(lang, location.pathname))
       .catch(() => {
         document.documentElement.lang = "en";
       });

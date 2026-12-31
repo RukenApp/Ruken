@@ -94,6 +94,7 @@ export const words = {
     playingNow: (people => `About ${people} people playing now`) as Counted,
   },
   gettingIn: {
+    about: "What is Ruken?",
     title: {
       signin: "Sign in to play",
       signup: "Make an account",
@@ -652,6 +653,7 @@ export const words = {
   pageBroke: {
     title: "This page didn't load",
     line: "Something broke on our side. Try again in a moment.",
+    script: "Ruken needs JavaScript. Turn it on in your browser to watch and play.",
   },
   pad: {
     help: "Gamepad help",

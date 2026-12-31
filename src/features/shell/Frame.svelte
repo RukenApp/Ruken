@@ -21,7 +21,6 @@
   import { watchInputWay } from "../../lib/pad/input-way.ts";
   import { startPad } from "../../lib/pad/pad-focus.ts";
   import { FRAME, startConnection, type ConnectionState, type FrameContext } from "./connection.ts";
-  import ConsentDialog from "./ConsentDialog.svelte";
   import OpeningScreen from "./OpeningScreen.svelte";
   import LanguagePicker from "./LanguagePicker.svelte";
   import { consentRoute } from "./consent-routes.ts";
@@ -50,7 +49,7 @@
     ),
   );
   let ask = $state(false);
-  let opener: HTMLButtonElement | undefined;
+  let opener: HTMLElement | undefined;
   function closeAsk() {
     ask = false;
     const { pad, way } = document.documentElement.dataset;
@@ -248,15 +247,19 @@
   <!-- A public page is there to read before its script comes, and its links work without it. -->
   {#if !started && !publicPage}<OpeningScreen beta={page.data.beta?.label} />{/if}
   {#if notice}
-    <!-- The address, not the route's id: the id is longer, and the feed loads this file first. -->
-    <ConsentDialog
-      at={publicPage ? "corner" : fullBleed ? "top" : "menu"}
-      bind:room
-      errors={currentConsent().errors}
-      onsaved={saved}
-      onwhole={() => goto(resolve("cookies"))}
-    />
+    <!-- Its code comes for whoever still has to answer. When it doesn't come, nothing was said yes to, and the next page asks. -->
+    {#await import("./ConsentDialog.svelte") then dialog}
+      <!-- The address, not the route's id: the id is longer, and the feed loads this file first. -->
+      <dialog.default
+        at={publicPage ? "corner" : fullBleed ? "top" : "menu"}
+        bind:room
+        errors={currentConsent().errors}
+        onsaved={saved}
+        onwhole={() => goto(resolve("cookies"))}
+      />
+    {:catch}{/await}
   {/if}
+  <noscript><p class="noscript">{words.pageBroke.script}</p></noscript>
   <div class="content" inert={started && signingIn}>
     {#if fullBleed}{@render children()}{:else}
       <AppShell look="solid">
@@ -310,6 +313,14 @@
 {/snippet}
 
 <style>
+  .noscript {
+    margin: 0;
+    padding: var(--space-3) var(--space-4);
+    background: var(--felt-deep);
+    color: var(--chalk);
+    font: var(--weight-text) var(--text-md) / var(--line-text) var(--font-text);
+    text-align: center;
+  }
   .content {
     display: contents;
   }

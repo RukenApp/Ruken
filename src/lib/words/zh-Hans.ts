@@ -84,6 +84,7 @@ export const words = {
     playingNow: (people => `现在约有${people}人在玩`) as Counted,
   },
   gettingIn: {
+    about: "Ruken是什么？",
     title: {
       signin: "登录后开始玩",
       signup: "注册账号",
@@ -611,6 +612,7 @@ export const words = {
   pageBroke: {
     title: "这个页面没有加载出来",
     line: "我们这边出了问题。请稍后再试。",
+    script: "Ruken 需要 JavaScript。请在浏览器中打开它，才能观看和游玩。",
   },
   pad: {
     help: "手柄帮助",

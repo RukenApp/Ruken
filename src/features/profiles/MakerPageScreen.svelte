@@ -125,7 +125,7 @@
     await tick();
     giveFocus(content?.querySelector<HTMLElement>('[role="tab"][data-value="reviews"]'));
   }
-  function go(place: "feed" | "studio" | "inbox" | "you", button: HTMLButtonElement) {
+  function go(place: "feed" | "studio" | "inbox" | "you", button: HTMLElement) {
     if (place === "you" && profile.state === "ready" && !profile.signedIn) return show("ask", button, "/me");
     void goto(
       resolve(place === "studio" ? "/studio" : place === "inbox" ? "/inbox" : place === "you" ? "/me" : "/feed"),

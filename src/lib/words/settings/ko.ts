@@ -5,7 +5,6 @@ const count = countsIn("ko");
 
 export const words = {
   help: "도움말",
-  about: "Ruken이란?",
   terms: "이용약관",
   name: "이름과 주소",
   display: "이름",

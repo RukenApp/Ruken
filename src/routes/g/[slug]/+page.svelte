@@ -14,6 +14,7 @@
   import { pickActionWords } from "../../../lib/words/actions/index.ts";
   import { pickGamePageWords } from "../../../lib/words/gamepage/index.ts";
   import PageHead from "../../../features/pages/PageHead.svelte";
+  import { gameFacts } from "../../../features/pages/json-ld.ts";
   import PageFeedback from "../../PageFeedback.svelte";
   import { pageCommands } from "../../page-actions.svelte.ts";
   import type { PageProps } from "./$types";
@@ -176,14 +177,24 @@
     if (navigation.fromClip || navigation.shared) history.back();
     else void goto(resolve("/feed"));
   }
+  /**
+   * Whether the clip is under this page already. Kit starts a page that is loaded again with no state, but the history still has what it
+   * wrote before. `revealed` is the clip's own place: loaded again there, or before the next was written, this page still has to go on top.
+   */
+  function preparedBefore() {
+    const kept: unknown = history.state?.["sveltekit:metadata"]?.state;
+    return typeof kept === "string" && /"(?:shared|fromClip)"/.test(kept);
+  }
   // A direct link has no feed history entry. Put the revealed clip immediately below it.
-  afterNavigate(({ shallow, from }) => {
+  afterNavigate(({ shallow, from, type }) => {
     written = shallow;
     if (shallow) return;
     // Asking the server again later would only say that they were here.
     if (from?.url.pathname !== page.url.pathname) by = data.by;
     preparing = undefined;
     if (!data.first || navigation.fromClip || navigation.shared || navigation.revealed) return;
+    // Another clip under it would take one more Back each time.
+    if (type === "enter" && preparedBefore()) return;
     const path = resolve("/g/[slug]", { slug: page.params.slug! });
     // Kit skips beforeNavigate during an active navigation. It reads state after
     // resolving the route, just before a shallow goto can take over navigation.
@@ -230,13 +241,19 @@
 
 {#if data.game.state === "ready"}
   {@const { name, maker, slug, line, about, age, media } = data.game}
+  {@const poster = age === "age_18" ? undefined : media.find(one => one.poster)?.poster}
+  {@const video = age === "age_18" ? undefined : media.find(one => one.kind === "video")}
   <!-- A picture from a game for adults never goes into a chat, where anybody may see it. -->
   <PageHead
     title={name}
     description={line || about || words.feed.message(name)}
     path="/g/{slug}"
-    image={age === "age_18" ? undefined : media.find(one => one.poster)?.poster}
+    image={poster}
     alt={age === "age_18" ? undefined : `${name}, ${maker}`}
+    clip={video?.folder && video.ladder?.length
+      ? video.folder + (video.ladder.findLast(size => size <= 720) ?? video.ladder[0]) + ".mp4"
+      : video?.src}
+    facts={gameFacts({ name, slug, maker, line: line || about || name, poster })}
   />
 {/if}
 {#snippet store()}<data.parts.store go={visit} />{/snippet}

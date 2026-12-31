@@ -194,6 +194,7 @@
         {#if found?.memberState === "signed-out"}<p>{signIn}</p>{/if}
       </div>
     {:else if found}
+      <h1 class="aloud">{copy.title}</h1>
       <div class="groups">
         {#if found.games.length}
           <div>
@@ -246,6 +247,14 @@
 </section>
 
 <style>
+  .aloud {
+    position: absolute;
+    width: var(--thin-line);
+    height: var(--thin-line);
+    margin: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
   section {
     display: flex;
     flex-direction: column;

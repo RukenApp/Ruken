@@ -10,6 +10,10 @@ export interface Touches {
   /** Two taps in a row, with where the second one was. */
   twice: (at: { x: number; y: number }) => void;
   held: () => void;
+  /** A finger tapped, and may tap again. */
+  first: () => void;
+  /** It did, or something else came first, so the one tap leads nowhere. */
+  dropped: () => void;
 }
 
 /**
@@ -23,8 +27,10 @@ export function watchTouches(clips: HTMLElement, does: Touches) {
   let holding: ReturnType<typeof setTimeout> | undefined, waiting: ReturnType<typeof setTimeout> | undefined;
   const letGo = () => clearTimeout(holding);
   const drop = () => {
+    if (!waiting) return;
     clearTimeout(waiting);
     waiting = undefined;
+    does.dropped();
   };
   const onClip = (event: Event) => event.target instanceof HTMLVideoElement;
   const on = {
@@ -63,11 +69,14 @@ export function watchTouches(clips: HTMLElement, does: Touches) {
         drop();
         return does.twice({ x: event.clientX, y: event.clientY });
       }
+      does.first();
       waiting = setTimeout(() => {
         waiting = undefined;
         does.once();
       }, TWICE_MS);
     },
+    /** Something else was pressed, and it wins over a tap that still waits. */
+    drop,
     stop() {
       letGo();
       drop();

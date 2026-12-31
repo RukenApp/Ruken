@@ -27,6 +27,8 @@ export default defineConfig({
       // had come: 1.6 seconds on a slow phone, and 0.4 this way.
       inlineStyleThreshold: 40_000,
       version: { name: commit() },
+      // The styles of a page come inside it. As files they were 32 to 58 for one page, and nothing was drawn until the last was here.
+      inlineStyleThreshold: 1024 * 1024,
       // A page runs its own scripts and no other. Each answer has a new number, and only a script that carries it runs. hooks.server.ts
       // adds what goes by the Worker's settings (src/features/shell/page-policy.ts).
       csp: {

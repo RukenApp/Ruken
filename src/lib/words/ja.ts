@@ -93,6 +93,7 @@ export const words = {
     playingNow: (people: string) => `現在、約${people}人がプレイ中`,
   },
   gettingIn: {
+    about: "Rukenとは",
     title: {
       signin: "ログインして遊ぶ",
       signup: "アカウントを作る",
@@ -639,6 +640,7 @@ export const words = {
   pageBroke: {
     title: "ページを読み込めませんでした",
     line: "Ruken側で問題が起きました。少し待ってから、もう一度お試しください。",
+    script: "RukenにはJavaScriptが必要です。ブラウザでオンにすると、見たり遊んだりできます。",
   },
   pad: {
     help: "ゲームパッドのヘルプ",
