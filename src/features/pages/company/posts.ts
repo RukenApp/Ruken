@@ -24,7 +24,9 @@ export const posts: Readonly<Record<PostId, Post>> = {
 export const postsOf = (off: (what: Hidden) => boolean = () => false) =>
   ids.filter(id => id !== "friends" || !off("friends"));
 
-/** A post's day, written the reader's way, and the same day wherever they are. */
-export function dayOf(id: PostId, language: string): string {
-  return new Intl.DateTimeFormat(language, { dateStyle: "long", timeZone: "UTC" }).format(new Date(posts[id].on));
-}
+/** A day such as 2026-12-20, written the reader's way, and the same day wherever they are. */
+export const longDay = (on: string, language: string) =>
+  new Intl.DateTimeFormat(language, { dateStyle: "long", timeZone: "UTC" }).format(new Date(on));
+
+/** A post's day. */
+export const dayOf = (id: PostId, language: string) => longDay(posts[id].on, language);

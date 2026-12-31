@@ -17,6 +17,8 @@ export function betaWords(wanted: Wanted, waits = false) {
     label,
     join,
     home,
+    /** The Press kit adds it to the paragraph people copy. */
+    only,
     ask: together(only, sent),
     waiting: { title, line: together(few, now) },
     /** The box in the public pages' menu. Someone on the wait list has an account already. */

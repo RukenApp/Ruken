@@ -2,6 +2,7 @@ import { ADULT_AGE } from "../../account-rules.ts";
 import type { CompanyWordsShape } from "./shape.ts";
 
 const plays = "Uma pessoa joga cada jogo antes de ele sair.";
+const ages = `O Ruken é para pessoas a partir de ${ADULT_AGE} anos.`;
 const floorFifty = "Floor Fifty: corredores quicando de plataforma em plataforma sobre uma cidade ao anoitecer";
 
 export const words = {
@@ -20,7 +21,7 @@ export const words = {
     headline: "O que é o Ruken?",
     intro: `O Ruken é um lugar para encontrar jogos rápidos e divertidos e jogar direto no navegador. ${plays}`,
     anyone: "Você não precisa ser gamer.",
-    ages: `O Ruken é para pessoas a partir de ${ADULT_AGE} anos.`,
+    ages,
     short:
       "Jogos curtos e bons para o ônibus, o sofá ou o intervalo. Veja alguns segundos primeiro. Jogue os que você gostar. Cinco minutos ou uma hora, e pare quando quiser.",
     /** The sentence from `looks` comes before `getsIn`. */
@@ -91,13 +92,14 @@ export const words = {
     intro: "Nosso nome, nossas cores e nossas telas, prontos para usar.",
     short: "O Ruken em um parágrafo",
     copy: "Copiar",
-    paragraph: `O Ruken é um site de jogos rápidos e divertidos. Você encontra um jogo e joga direto no navegador, no celular, no tablet ou no computador. ${plays} Não há anúncios. O Ruken é grátis até o lançamento. O Ruken também está fazendo oito jogos próprios. Quando saírem, serão grátis para sempre, sem precisar entrar.`,
+    paragraph: `O Ruken é um site de jogos rápidos e divertidos. Você encontra um jogo e joga direto no navegador, no celular, no tablet ou no computador. ${plays} ${ages} Não há anúncios. O Ruken é grátis até o lançamento. O Ruken também está fazendo oito jogos próprios. Quando saírem, serão grátis para sempre, sem precisar entrar.`,
     know: "Bom saber",
     facts: {
       name: { label: "Nome", text: "Ruken" },
       where: { label: "Onde", text: "ruken.io" },
       since: "Aberto desde",
       first: { label: "Primeiro jogo", text: "Floor Fifty" },
+      age: { label: "Idade", text: `${ADULT_AGE} anos ou mais` },
       getsIn: "Como os jogos entram",
       price: { label: "Preço", text: "Grátis até o lançamento" },
     },
@@ -118,9 +120,32 @@ export const words = {
       chalk: "Branco",
     },
     screens: "Telas",
-    taken: "Capturadas em ruken.io em 22 de dezembro de 2026",
-    computer: { line: "O feed, em um computador", alt: "O feed em um computador, mostrando Floor Fifty" },
-    phone: { line: "O feed, em um celular", alt: "O feed em um celular, mostrando Floor Fifty" },
+    taken: (day: string) => `Capturadas em ruken.io em ${day}`,
+    shots: {
+      "home-computer": {
+        line: "A página inicial, em um computador",
+        alt: "A página inicial em um computador, com Floor Fifty como nossa escolha",
+      },
+      "feed-computer": { line: "O feed, em um computador", alt: "O feed em um computador, mostrando Floor Fifty" },
+      "game-computer": {
+        line: "A página de um jogo, em um computador",
+        alt: "A página de Floor Fifty em um computador",
+      },
+      "maker-computer": {
+        line: "A página de um autor, em um computador",
+        alt: "A página do autor de Floor Fifty em um computador",
+      },
+      "home-phone": {
+        line: "A página inicial, em um celular",
+        alt: "A página inicial em um celular, com Floor Fifty como nossa escolha",
+      },
+      "feed-phone": { line: "O feed, em um celular", alt: "O feed em um celular, mostrando Floor Fifty" },
+      "game-phone": { line: "A página de um jogo, em um celular", alt: "A página de Floor Fifty em um celular" },
+      "maker-phone": {
+        line: "A página de um autor, em um celular",
+        alt: "A página do autor de Floor Fifty em um celular",
+      },
+    },
   },
   licenses: {
     title: "Licenças - Ruken",

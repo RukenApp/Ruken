@@ -3,6 +3,7 @@ import { ADULT_AGE } from "../../account-rules.ts";
 import type { CompanyWordsShape } from "./shape.ts";
 
 const plays = "每款游戏上线前都有真人玩过。";
+const ages = `Ruken只供${ADULT_AGE}岁及以上的人使用。`;
 const floorFifty = "《Floor Fifty》：黄昏时分，赛手们在城市上空的平台间向上弹跳";
 
 export const words = {
@@ -21,7 +22,7 @@ export const words = {
     headline: "Ruken是什么？",
     intro: `在Ruken，你可以找到轻快有趣的游戏，直接在浏览器里玩。${plays}`,
     anyone: "不是游戏迷也没关系。",
-    ages: `Ruken只供${ADULT_AGE}岁及以上的人使用。`,
+    ages,
     short: "短小好玩的游戏，适合坐公交、窝沙发或休息时玩。先看几秒，喜欢再玩。玩五分钟或一小时都行，随时可以停。",
     /** The sentence from `looks` comes before `getsIn`. */
     picky: "我们为什么挑剔",
@@ -90,13 +91,14 @@ export const words = {
     intro: "我们的名字、颜色和截图，拿来就能用。",
     short: "一段话介绍Ruken",
     copy: "复制这段文字",
-    paragraph: `Ruken是一个玩轻快有趣的游戏的网站。你找到一款游戏，就能用手机、平板或电脑直接在浏览器里玩。${plays}没有广告。Ruken在正式上线前免费。Ruken也在制作八款自己的游戏。上线后永久免费，无需登录。`,
+    paragraph: `Ruken是一个玩轻快有趣的游戏的网站。你找到一款游戏，就能用手机、平板或电脑直接在浏览器里玩。${plays}${ages}没有广告。Ruken在正式上线前免费。Ruken也在制作八款自己的游戏。上线后永久免费，无需登录。`,
     know: "基本信息",
     facts: {
       name: { label: "名字", text: "Ruken" },
       where: { label: "网址", text: "ruken.io" },
       since: "开放于",
       first: { label: "第一款游戏", text: "《Floor Fifty》" },
+      age: { label: "年龄", text: `${ADULT_AGE}岁及以上` },
       getsIn: "游戏怎样通过",
       price: { label: "价格", text: "正式上线前免费" },
     },
@@ -117,9 +119,17 @@ export const words = {
       chalk: "白色",
     },
     screens: "截图",
-    taken: "2026年12月22日截自ruken.io",
-    computer: { line: "电脑上的推荐", alt: "电脑上的推荐，显示《Floor Fifty》" },
-    phone: { line: "手机上的推荐", alt: "手机上的推荐，显示《Floor Fifty》" },
+    taken: (day: string) => `${day}截自ruken.io`,
+    shots: {
+      "home-computer": { line: "电脑上的首页", alt: "电脑上的首页，我们的选择是《Floor Fifty》" },
+      "feed-computer": { line: "电脑上的推荐", alt: "电脑上的推荐，显示《Floor Fifty》" },
+      "game-computer": { line: "电脑上的游戏页面", alt: "电脑上的《Floor Fifty》页面" },
+      "maker-computer": { line: "电脑上的制作者页面", alt: "电脑上的《Floor Fifty》制作者页面" },
+      "home-phone": { line: "手机上的首页", alt: "手机上的首页，我们的选择是《Floor Fifty》" },
+      "feed-phone": { line: "手机上的推荐", alt: "手机上的推荐，显示《Floor Fifty》" },
+      "game-phone": { line: "手机上的游戏页面", alt: "手机上的《Floor Fifty》页面" },
+      "maker-phone": { line: "手机上的制作者页面", alt: "手机上的《Floor Fifty》制作者页面" },
+    },
   },
   licenses: {
     title: "许可证 - Ruken",

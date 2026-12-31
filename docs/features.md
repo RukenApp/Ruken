@@ -1370,6 +1370,7 @@ The gates are shut in production. The journeys use preview games, channels and m
 - `tests/journeys/company.pw.ts` › `a reader opens a post from News, and goes back to the list`
 - `tests/journeys/company.pw.ts` › `a post says its name and day to search engines, and a post that isn't there is not found`
 - `tests/journeys/company.pw.ts` › `a reporter copies the paragraph about Ruken and downloads each logo`
+- `tests/journeys/company.pw.ts` › `a reporter downloads every picture of Ruken, and sees the day they were taken`
 - `tests/journeys/company.pw.ts` › `the Press kit's colours are the ones Ruken is drawn in`
 - `tests/journeys/company.pw.ts` › `keys reach everything on About, News, a post and the Press kit, and nothing hides under a bar`
 - `tests/journeys/company.pw.ts` › `a gamepad's first press lands on each blue button, and Choose copies the Press kit's paragraph`
@@ -1377,7 +1378,8 @@ The gates are shut in production. The journeys use preview games, channels and m
 - `tests/journeys/company.pw.ts` › `a member reads About, News, a post and the Press kit, and goes back to the feed`
 - `tests/journeys/company.pw.ts` › `every link on About, News, its posts and the Press kit goes somewhere`
 - `tests/journeys/company.pw.ts` › `About, News, a post and the Press kit still fit a phone with words at twice their size`
-- Their sentences, the order of the news, and the colours read from `tokens.css`: `tests/features/pages/company.test.ts`.
+- Their sentences, the order of the news, the colours read from `tokens.css`, and both sizes of every picture: `tests/features/pages/company.test.ts`.
+- The Press kit's pictures are of ruken.io itself. `node scripts/press-screens.ts` takes all eight again, as a visitor sees them, and writes the day they were taken.
 - Both ways of saying who looks at a game, and a copy the browser refuses: `tests/stories/company.pw.ts`.
 - `tests/journeys/public-pages.pw.ts` › `Help and the legal pages open in the public frame for a visitor`
 - `tests/journeys/public-pages.pw.ts` › `Help and the legal pages open in the public frame for a member, with the way back to the feed`
