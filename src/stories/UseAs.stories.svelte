@@ -1,7 +1,6 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
-  import { DidPage } from "../features/studio/studio.browser.ts";
-  import { outdatedCard, useAs, type Account, type Act } from "../features/studios/studios.browser.ts";
+  import { outdatedCard, useAs, type Account } from "../features/studios/studios.browser.ts";
   import AppShell from "../lib/ui/AppShell.svelte";
   import MenuBar from "../lib/ui/MenuBar.svelte";
   import Toast from "../lib/ui/Toast.svelte";
@@ -10,7 +9,7 @@
 
   const { default: UseAs } = await useAs(),
     { default: OutdatedCard } = await outdatedCard();
-  const { Story } = defineMeta({ title: "Studio/Use Ruken as" });
+  const { Story } = defineMeta({ title: "Accounts/Use Ruken as" });
   // The longest a name can be, with no space to break at.
   const long = "Themossyfrogsandlanternsstudioofthenorth";
   const accounts: Account[] = [
@@ -21,48 +20,6 @@
   const visit = () => undefined;
   const fern = { id: "a".repeat(24), name: "Pixel Fern", photo },
     longFern = { ...fern, name: long, photo: null };
-  const now = Date.UTC(2026, 11, 28, 18);
-  const mia = { name: "Mia", me: true, photo },
-    leo = { name: "Leo", me: false, photo: null };
-  const act = (id: number, hours: number, more: Partial<Act> = {}) => {
-    const at = new Date(now - hours * 3_600_000);
-    return {
-      at,
-      act: { id, at, by: leo, what: "follow" as const, on: true, about: "Twackle", href: "/@twacklepif", ...more },
-      change: null,
-    };
-  };
-  const change = {
-    at: new Date(now - 30 * 3_600_000),
-    act: null,
-    change: {
-      id: 4,
-      at: new Date(now - 30 * 3_600_000),
-      by: mia,
-      helper: null,
-      game: { slug: "floor-fifty", name: "Floor Fifty", there: true },
-      what: "about" as const,
-      subjectId: null,
-      subject: null,
-      before: "Up.",
-      after: "Up and up.",
-      okBy: null,
-      checked: true,
-      waits: false,
-      undone: false,
-      undid: null,
-      isUndo: false,
-      undo: null,
-    },
-  };
-  const rows = [
-    act(9, 1),
-    act(8, 2, { by: mia, what: "like", about: "Moss Runner", href: "/g/moss-runner" }),
-    act(7, 26, { on: false, about: "Sam", href: null }),
-    change,
-    act(6, 80, { by: null, what: "save", about: long, href: null }),
-  ];
-  const did = { name: "Pixel Fern", as: fern.id, now, zone: "America/Chicago" };
 </script>
 
 <Story asChild name="the accounts"><UseAs open {visit} sample={{ accounts }} /></Story>
@@ -79,11 +36,9 @@
 <Story asChild name="the menu as a studio with a long name">
   <AppShell><MenuBar current="feed" using={longFern} /></AppShell>
 </Story>
-<Story asChild name="after a press as a studio">
+<Story asChild name="after a press as a studio" tags={["display"]}>
   <Toast stays by={fern} message={words.as.follow("Pixel Fern")} />
 </Story>
-<Story asChild name="after a press as a studio with a long name">
+<Story asChild name="after a press as a studio with a long name" tags={["display"]}>
   <Toast stays by={longFern} place="top" message={words.as.like(long)} />
 </Story>
-<Story asChild name="what the team did"><DidPage {...did} list={{ rows, more: "6.4" }} /></Story>
-<Story asChild name="what the team did, with nothing yet"><DidPage {...did} list={{ rows: [], more: null }} /></Story>
