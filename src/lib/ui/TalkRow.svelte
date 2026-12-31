@@ -71,7 +71,7 @@
     margin-right: var(--space-2);
     padding: var(--space-1) var(--space-2);
     border-radius: var(--radius-chip);
-    background: var(--felt);
+    background: var(--wash);
     color: var(--pay-light);
     font-size: var(--text-xs);
     vertical-align: middle;
