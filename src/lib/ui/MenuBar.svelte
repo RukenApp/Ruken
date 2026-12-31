@@ -1,6 +1,6 @@
 <!-- The main menu (components.md section 2): Feed, Studio, Inbox (a dot, and its count read aloud) and You, as pictures.
-     A bar at the bottom on tablets and upright phones; at the top left on landscape phones; a rail on the left on a computer (over a
-     clip a flat glass bar at the top left). The lit place carries `aria-current`; the back triggers move along it
+     A bar at the bottom on tablets and upright phones; at the top left on landscape phones; a rail down the left on a computer. Each
+     stands in the same spot over a clip (glass) and on a solid page. The lit place carries `aria-current`; the back triggers move along it
      (`data-pad-menubar`, owner 2026-12-06 00:34 UTC). Reference: Game Pass (the frame). -->
 <script lang="ts">
   import Dot from "./Dot.svelte";
@@ -20,7 +20,8 @@
     onpick,
     onsearch,
   }: {
-    current?: Place;
+    /** Search is lit here too, but has a press of its own. */
+    current?: Place | "search";
     inboxNew?: number;
     overClip?: boolean;
     onpick?: (place: Place, button: HTMLButtonElement) => void;
@@ -49,7 +50,14 @@
   <a class="mark" href="/?home"><Wordmark short {overClip} /></a>
   {#each places as { place, icon }, at (place)}
     {#if at === 1}
-      <button class="item search" type="button" aria-label={words.common.search} onclick={onsearch}>
+      <button
+        class="item search"
+        class:on={current === "search"}
+        type="button"
+        aria-label={words.common.search}
+        aria-current={current === "search" ? "page" : undefined}
+        onclick={onsearch}
+      >
         <Icon name="search" />
       </button>
     {/if}
@@ -85,7 +93,7 @@
   }
   /* It stays while the pages change behind it (moves.css). A named part is drawn over everything else, so with a card over
      the page it goes with the page. */
-  :global(:root:not([data-cards], :has(dialog[open]))) .solid {
+  :global(:root:not([data-cards], :has(dialog[open]))) .menu {
     view-transition-name: menu;
   }
   .item {
@@ -137,17 +145,14 @@
       transform: none;
       padding: var(--space-1);
     }
-    .rk-glass .item {
-      min-width: var(--target-small);
-    }
     .item {
-      min-width: var(--target);
+      min-width: var(--target-small);
       min-height: var(--target-small);
     }
   }
-  /* On a computer: over a clip, one glass bar lying flat at the top left, with Ruken first and Search left to the page
-     (feed); on a solid page, bare pictures down the left edge with Ruken on top and Search among them (profile). Ruken
-     leads to the front page and takes the room of a button. */
+  /* On a computer: one column down the left edge, with Ruken on top and Search among the places. It stands in the same spot on
+     every page, so nothing moves when the page changes (owner, 2026-12-31): over a clip it is glass, on a solid page bare
+     pictures. Ruken leads to the front page and takes the room of a button. */
   @media (min-width: 68.75rem) and (min-height: 37.5rem) {
     .menu {
       left: var(--feed-top);
@@ -155,55 +160,32 @@
       bottom: auto;
       transform: none;
       display: flex;
+      flex-direction: column;
       align-items: center;
-      border-radius: var(--menu-radius);
+      gap: var(--space-3);
     }
     .mark {
       display: grid;
       place-items: center;
       min-width: var(--menu-item);
       min-height: var(--target);
+      margin-bottom: var(--space-3);
       border-radius: var(--menu-item-radius);
       color: inherit;
       text-decoration: none;
     }
-    .rk-glass {
-      flex-direction: row;
-      gap: var(--space-1);
-      padding: var(--space-2);
-    }
-    /* Under 71rem the feed's tabs, in the middle, leave the bar no more room than this. */
-    .rk-glass .mark {
-      min-width: var(--target-small);
-    }
-    .rk-glass .item {
-      min-width: var(--menu-item);
-      min-height: var(--target);
-    }
-    .solid {
-      flex-direction: column;
-      gap: var(--space-3);
-      width: var(--rail-width);
-      padding: 0;
-      background: none;
-    }
-    .solid .mark {
-      margin-bottom: var(--space-3);
-    }
-    .solid .search {
+    .search {
       display: grid;
     }
-    .solid .item {
+    .item {
       min-width: var(--menu-item);
       min-height: var(--menu-item);
     }
+    .solid {
+      background: none;
+    }
     .solid .on {
       background: var(--felt-raised);
-    }
-  }
-  @media (min-width: 71rem) and (min-height: 37.5rem) {
-    .rk-glass .mark {
-      min-width: var(--menu-item);
     }
   }
 </style>
