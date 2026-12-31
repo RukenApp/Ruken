@@ -120,6 +120,7 @@ export const words = {
     done: "Done",
     page: "Add a photo or one line about yourself.",
     optional: "The first two steps are up to you.",
+    pageLine: "Add one line about yourself.",
     first: "First, your studio",
     called: "What's your studio called?",
     own: "Just you? Use your own name.",

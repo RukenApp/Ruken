@@ -28,7 +28,7 @@
     return state ? hid[state].row : up;
   };
   // A player's own pictures are off for now. One who has a picture up can take it off.
-  const pictures = $derived(profile.maker || !hides("pictures"));
+  const pictures = $derived(profile.makes || !hides("pictures"));
   const ordered = $derived(sectionOrder(null, profile.maker, { has: hides }).length > 1);
   const rooms = $derived(
     (

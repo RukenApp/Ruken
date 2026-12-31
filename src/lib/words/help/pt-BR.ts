@@ -1,5 +1,5 @@
 import { words as maker } from "../maker/pt-BR.ts";
-import { words as app } from "../pt-BR.ts";
+import { words as joining } from "../joining/pt-BR.ts";
 import type { HelpWordsShape } from "./shape.ts";
 
 // Names of buttons and rooms here are the ones ../pt-BR.ts and ../maker/pt-BR.ts show. Menus of iPhone, Mac and Windows are as Brazil sees them.
@@ -106,8 +106,8 @@ export const words = {
     },
     "what-does-ruken-cost": {
       title: "Quanto custa o Ruken?",
-      lines: [app.join.beta, app.join.price],
-      action: { href: "/join", label: app.join.title },
+      lines: [joining.beta, joining.price],
+      action: { href: "/join", label: joining.title },
     },
     mblack: {
       title: "Meu jogo mostra uma tela preta",

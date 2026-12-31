@@ -1,5 +1,5 @@
 import { words as maker } from "../maker/en.ts";
-import { words as app } from "../en.ts";
+import { words as joining } from "../joining/en.ts";
 
 const clips = [maker.studio.play, maker.media.clipsFull, maker.media.types, maker.media.videoSize, maker.media.rules];
 const code = "Ruken never asks for your code. Don't share it with anyone.";
@@ -101,8 +101,8 @@ export const words = {
     },
     "what-does-ruken-cost": {
       title: "What does Ruken cost?",
-      lines: [app.join.beta, app.join.price],
-      action: { href: "/join", label: app.join.title },
+      lines: [joining.beta, joining.price],
+      action: { href: "/join", label: joining.title },
     },
     mblack: {
       title: "My game shows a black screen",

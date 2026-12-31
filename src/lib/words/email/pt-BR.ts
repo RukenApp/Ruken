@@ -11,6 +11,8 @@ export const words = {
   texts: "Os SMS muitas vezes não chegam na China.",
   useEmail: "Usar e-mail",
   byPhone: "Criei a conta com um número de celular",
+  phoneWrong:
+    "Essa senha não confere. Tente de novo. Esqueceu? Por enquanto não podemos enviar códigos por SMS, então use o e-mail que você adicionou.",
   /** The getting-in cards for someone who picked Email. What isn't here reads the same. */
   gettingIn: {
     title: { code: "Digite o código que mandamos por e-mail", parentsent: "Mandamos um e-mail ao seu responsável" },

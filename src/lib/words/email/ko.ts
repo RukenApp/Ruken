@@ -11,6 +11,8 @@ export const words = {
   texts: "중국에서는 문자가 도착하지 않을 때가 많아요.",
   useEmail: "이메일 쓰기",
   byPhone: "전화번호로 가입했어요",
+  phoneWrong:
+    "비밀번호가 맞지 않아요. 다시 시도해 주세요. 잊으셨나요? 지금은 문자로 코드를 보낼 수 없으니, 추가한 이메일을 사용해 주세요.",
   /** The getting-in cards for someone who picked Email. What isn't here reads the same. */
   gettingIn: {
     title: { code: "인증번호를 입력해 주세요", parentsent: "부모님께 이메일을 보냈어요" },

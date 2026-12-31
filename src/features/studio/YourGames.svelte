@@ -216,7 +216,9 @@
               <a href={resolve(kept("/make/page/address"))}>{w.change}</a>
             </div>
           {:else if i === 1}
-            <a href={resolve(kept("/make/page"))}>{pageDone ? name : w.page}</a>
+            <a href={resolve(kept("/make/page"))}>
+              {pageDone ? name : hides("pictures") && !studio?.id ? w.pageLine : w.page}
+            </a>
           {:else}
             <Button wide onclick={add}>{w.add}</Button>
           {/if}

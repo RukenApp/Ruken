@@ -153,7 +153,7 @@ export async function dueNews(
       SELECT 'checks', g."makerUserId", g.id, NULL, d.at FROM (
         SELECT "gameId", "decidedAt" AS at FROM "GameReview" WHERE "goesOutOn" IS NULL
         UNION ALL SELECT r."gameId", o."createdAt" FROM "DecisionOutcome" o JOIN "GameReview" r ON r.id = o."reviewId" WHERE o.result = 'applied'
-        UNION ALL SELECT "gameId", at FROM "ListingCheck") d JOIN "Game" g ON g.id = d."gameId" WHERE ${within(sql`d.at`)}
+        UNION ALL SELECT "gameId", at FROM "ListingCheck" WHERE ${!hides?.has("store")}) d JOIN "Game" g ON g.id = d."gameId" WHERE ${within(sql`d.at`)}
       UNION ALL
       SELECT 'oks', g."makerUserId", g.id, a."byId", a.at FROM "OwnerAsk" a JOIN "Game" g ON g.id = a."gameId" WHERE a.words IS NULL AND ${within(sql`a.at`)}
       UNION ALL

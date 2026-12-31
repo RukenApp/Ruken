@@ -1,5 +1,5 @@
 import { words as maker } from "../maker/ja.ts";
-import { words as app } from "../ja.ts";
+import { words as joining } from "../joining/ja.ts";
 import type { HelpWordsShape } from "./shape.ts";
 
 const clips = [maker.studio.play, maker.media.clipsFull, maker.media.types, maker.media.videoSize, maker.media.rules];
@@ -109,8 +109,8 @@ export const words = {
     },
     "what-does-ruken-cost": {
       title: "Rukenの料金はいくらですか？",
-      lines: [app.join.beta, app.join.price],
-      action: { href: "/join", label: app.join.title },
+      lines: [joining.beta, joining.price],
+      action: { href: "/join", label: joining.title },
     },
     mblack: {
       title: "ゲームの画面が真っ黒です",

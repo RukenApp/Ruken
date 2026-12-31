@@ -12,6 +12,7 @@ export const words = {
   texts: "在中国经常收不到短信。",
   useEmail: "使用邮箱",
   byPhone: "我是用手机号码加入的",
+  phoneWrong: "密码不对，请重试。忘记了？我们暂时无法用短信发送验证码，请使用你添加的邮箱。",
   /** The getting-in cards for someone who picked Email. What isn't here reads the same. */
   gettingIn: {
     title: { code: "输入邮件里的验证码", parentsent: "我们已给你的家长发邮件" },

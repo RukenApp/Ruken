@@ -102,8 +102,14 @@ test("on ruken.io someone who joined with a phone gets in with it, adds an email
 test("on ruken.io a hidden page leads to the nearest one that is there, and every page left fits", async ({
   page,
 }, info) => {
-  const { finish } = await settingsFixture(page, info, "842");
+  const { db, id, finish } = await settingsFixture(page, info, "842");
   try {
+    // Ruken opens on the ask for an email for someone who has only a phone number, and goes on without one.
+    await openApp(page, "/feed");
+    await expect(page).toHaveURL(/\/settings\/email$/);
+    await openApp(page, "/me");
+    await expect(page).toHaveURL(/\/me$/);
+    await db.user.update({ where: { id }, data: { emailVerified: true } });
     for (const [from, to] of [
       ["/feed/followed", "/feed"],
       ["/g/test-orbit-hop/talks", "/g/test-orbit-hop"],

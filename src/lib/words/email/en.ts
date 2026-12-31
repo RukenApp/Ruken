@@ -10,6 +10,8 @@ export const words = {
   texts: "Texts often don't arrive in China.",
   useEmail: "Use email",
   byPhone: "I joined with a phone number",
+  phoneWrong:
+    "That password doesn't match. Try again. Forgot it? We can't text codes for now, so use the email you added.",
   /** The getting-in cards for someone who picked Email. What isn't here reads the same. */
   gettingIn: {
     title: { code: "Type the code we emailed you", parentsent: "We emailed your parent" },

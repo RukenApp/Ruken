@@ -11,6 +11,8 @@ export const words = {
   texts: "中国では、SMSが届かないことがよくあります。",
   useEmail: "メールを使う",
   byPhone: "電話番号で登録しました",
+  phoneWrong:
+    "パスワードが違います。もう一度試してください。忘れた場合、今はSMSでコードを送れないため、追加したメールアドレスを使ってください。",
   gettingIn: {
     title: { code: "メールで届いたコードを入力", parentsent: "保護者にメールを送りました" },
     phoneHint: "メールアドレス",

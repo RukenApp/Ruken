@@ -59,7 +59,7 @@
   );
 
   /** Only makers put up pictures for now. Anyone can take off the one they have. */
-  const only = $derived((room === "photo" || room === "banner") && !profile.maker && hides("pictures"));
+  const only = $derived((room === "photo" || room === "banner") && !profile.makes && hides("pictures"));
   let picker = $state<HTMLInputElement>();
   let preview = $state<string>();
   const photo = $derived(preview ?? (room === "banner" ? profile.banner : profile.photo));

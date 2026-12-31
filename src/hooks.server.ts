@@ -23,7 +23,7 @@ import { oldAddress } from "./features/shell/old-addresses.ts";
 import { telemetryOf } from "./features/shell/telemetry.ts";
 import { answering } from "./lib/server/answering.ts";
 import { databasePerRequest } from "./lib/server/db.ts";
-import { AS_LIVE_COOKIE } from "./lib/hidden.ts";
+import { AS_LIVE_COOKIE, isOff } from "./lib/hidden.ts";
 import { rootOf } from "./lib/server/root.ts";
 
 const startSentry = cacheHandles(errors => initCloudflareSentryHandle(sentryOptions(errors)));
@@ -52,6 +52,7 @@ const identify: Handle = async ({ event, resolve }) => {
   locals.pendingDeletion = null;
   locals.held = null;
   locals.waiting = null;
+  locals.needsEmail = false;
   locals.young = null;
   locals.choiceOf = null;
   const cookie = cookies.get(cookiePolicy(locals.root.auth.baseURL).sessionCookieName);
@@ -128,11 +129,12 @@ async function whoAsks(event: RequestEvent): Promise<string[]> {
   else if (locals.root.adultsOnly && identity.ageBand !== "adult")
     locals.young = { userId: identity.userId, sessionId: identity.sessionId };
   else {
-    const { membership, waiting, ...viewer } = identity;
+    const { membership, waiting, hasEmail, ...viewer } = identity;
     const person = { ...viewer, isMember: playsAll(locals.root, membership) };
     if (waiting && locals.root.inviteOnly) locals.waiting = person;
     else {
       locals.viewer = person;
+      locals.needsEmail = !hasEmail && isOff(locals.root, "phone");
       // One that fails is tried again with their next page.
       if (waiting)
         await accountsOf(locals.root)
@@ -145,10 +147,14 @@ async function whoAsks(event: RequestEvent): Promise<string[]> {
   return session.setCookies;
 }
 
-/** The one page that someone held, too young or waiting is sent to, or null. */
-function sentTo({ locals, route, url }: RequestEvent) {
+/**
+ * The one page that someone held, too young or waiting is sent to, or null. Someone who joined with a phone number is asked for an email
+ * when they open Ruken, while no code can reach that number. They can go on without one.
+ */
+function sentTo({ isDataRequest, locals, route, url }: RequestEvent) {
   if (locals.held && !HELD_PAGES.test(route.id ?? "")) return "/held";
   if (locals.young && !HELD_PAGES.test(route.id ?? "")) return "/locked";
+  if (locals.needsEmail && route.id === "/feed" && !url.search && !isDataRequest) return "/settings/email";
   // Signing in or up again would only bring someone who waits back here. A step says they are still filling in their account.
   return locals.waiting && SIGN_INS.test(route.id ?? "") && !url.searchParams.has("step") ? "/waiting" : null;
 }

@@ -120,6 +120,7 @@ export const words = {
     done: "完成",
     page: "添加一张照片，或写一句话介绍自己。",
     optional: "前两步可做可不做。",
+    pageLine: "写一句话介绍自己。",
     first: "首先，你的工作室",
     called: "你的工作室叫什么？",
     own: "只有你一个人？用你自己的名字就行。",

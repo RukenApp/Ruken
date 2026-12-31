@@ -1,5 +1,5 @@
 import { words as maker } from "../maker/zh-Hans.ts";
-import { words as app } from "../zh-Hans.ts";
+import { words as joining } from "../joining/zh-Hans.ts";
 import type { HelpWordsShape } from "./shape.ts";
 
 const clips = [maker.studio.play, maker.media.clipsFull, maker.media.types, maker.media.videoSize, maker.media.rules];
@@ -93,8 +93,8 @@ export const words = {
     },
     "what-does-ruken-cost": {
       title: "Ruken要多少钱？",
-      lines: [app.join.beta, app.join.price],
-      action: { href: "/join", label: app.join.title },
+      lines: [joining.beta, joining.price],
+      action: { href: "/join", label: joining.title },
     },
     mblack: {
       title: "我的游戏黑屏",

@@ -38,7 +38,7 @@ export function pageEditor(
       return null;
     }
     // Only a maker's page has a picture of its own for now. What someone has up already stays until they take it off.
-    if (isOff(checkers, "pictures") && !(await rows.read()).maker) return { problem: words.makersOnly };
+    if (isOff(checkers, "pictures") && !(await rows.read()).makes) return { problem: words.makersOnly };
     const problem = photoProblem(upload, words);
     if (problem || !isPhotoContentType(upload.contentType)) return { problem: problem ?? words.photoType };
     // Cleaned of extra data first, so what is checked is what is stored.

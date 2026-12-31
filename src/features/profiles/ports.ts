@@ -95,7 +95,8 @@ export type PageResult = "done" | "changed" | "missing";
 export type EditorRoom = "banner" | "sections" | "address" | "name" | "about" | "photo" | "colours" | "take-down";
 export type EditorProblem = { problem: string; suggestions?: string[] };
 export interface EditorPage {
-  maker: boolean;
+  /** They have a game that is live. */ maker: boolean;
+  /** They have a game, live or not, or it is a studio. They keep a photo and a banner while a player's are off. */ makes: boolean;
   sections: Section[];
   checks: PictureChecks;
   /** Set while others stand in for the words they wrote. */

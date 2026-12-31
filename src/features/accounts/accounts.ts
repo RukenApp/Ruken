@@ -134,6 +134,7 @@ export function accountsOf(root: Root, db = database(), clock = systemClock, req
       mailer: root.mailer,
       cookies: cookiePolicy(baseURL),
       runInBackground: root.runInBackground,
+      emailOnly: isOff(root, "phone"),
       resetGoes: way => {
         resetWent = way;
       },

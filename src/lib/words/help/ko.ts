@@ -1,5 +1,5 @@
 import { words as maker } from "../maker/ko.ts";
-import { words as app } from "../ko.ts";
+import { words as joining } from "../joining/ko.ts";
 import type { HelpWordsShape } from "./shape.ts";
 
 // Buttons and menus of phones, computers and QuickTime Player are named as their own Korean versions name them. The menus of game engines stay in English.
@@ -106,8 +106,8 @@ export const words = {
     },
     "what-does-ruken-cost": {
       title: "Ruken은 얼마인가요?",
-      lines: [app.join.beta, app.join.price],
-      action: { href: "/join", label: app.join.title },
+      lines: [joining.beta, joining.price],
+      action: { href: "/join", label: joining.title },
     },
     mblack: {
       title: "내 게임이 검은 화면으로 나와요",

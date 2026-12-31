@@ -651,7 +651,11 @@
             bind:value={password}
             placeholder={fresh ? w.passwordHint : w.yourPassword}
             locked={reason === "locked"}
-            error={reason === "locked" || reason === "short" || reason === "wrongpw" ? by[reason] : undefined}
+            error={reason === "wrongpw" && mailOnly && way === "phone"
+              ? e.phoneWrong
+              : reason === "locked" || reason === "short" || reason === "wrongpw"
+                ? by[reason]
+                : undefined}
           />
         {/if}
         {#if sheet === "signup"}

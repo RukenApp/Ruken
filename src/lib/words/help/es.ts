@@ -1,5 +1,5 @@
 import { words as maker } from "../maker/es.ts";
-import { words as app } from "../es.ts";
+import { words as joining } from "../joining/es.ts";
 import type { HelpWordsShape } from "./shape.ts";
 
 const clips = [maker.studio.play, maker.media.clipsFull, maker.media.types, maker.media.videoSize, maker.media.rules];
@@ -104,8 +104,8 @@ export const words = {
     },
     "what-does-ruken-cost": {
       title: "¿Cuánto cuesta Ruken?",
-      lines: [app.join.beta, app.join.price],
-      action: { href: "/join", label: app.join.title },
+      lines: [joining.beta, joining.price],
+      action: { href: "/join", label: joining.title },
     },
     mblack: {
       title: "Mi juego muestra una pantalla negra",

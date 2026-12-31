@@ -135,6 +135,7 @@ export const words = {
     done: "Fait",
     page: "Ajoute une photo ou une ligne sur toi.",
     optional: "Les deux premières étapes sont facultatives.",
+    pageLine: "Ajoute une ligne sur toi.",
     first: "D'abord, ton studio",
     called: "Comment s'appelle ton studio ?",
     own: "Tu travailles en solo ? Mets ton propre nom.",

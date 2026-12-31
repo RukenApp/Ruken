@@ -120,7 +120,8 @@
     (
       {
         wrongpw: a.wrongpw,
-        locked: a.locked,
+        // No text goes out while phone numbers are off, and without an email there is nowhere to send a code.
+        locked: !mailOnly ? a.locked : initial.email ? e.gettingIn.locked : a.many,
         short: a.short,
         many: a.many,
         old: words.code.tooOld,

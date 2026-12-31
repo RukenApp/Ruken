@@ -21,6 +21,13 @@ export const POST: RequestHandler = signedIn(async ({ request, locals, params },
       throw new GameError(words.studio.failed);
     // New files for a game that waits go to a person as they are.
     if (input.question === "files" && was.pendingSince) await newGamesOpen();
+    if (
+      input.question === "files" &&
+      input.madeWith === "unreal" &&
+      was.madeWith !== "unreal" &&
+      isOff(locals.root, "unreal")
+    )
+      throw new GameError(words.studio.failed);
     const saved = await games.answers(slug, userId, input);
     if (input.question === "files") {
       const game = await ownGameOr404(games, slug, userId);
