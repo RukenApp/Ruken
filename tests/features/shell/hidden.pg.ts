@@ -105,7 +105,7 @@ it("asks someone who hasn't agreed to the Terms that hold now when they open the
   const [never, before] = [await person(false, null), await person(true, "2025-01-01")];
   for (const who of [never, before]) {
     expect(await led(who, "/feed")).toBe("/agree");
-    expect(await led(who, "/feed?g=orbit-hop")).toBeNull();
+    expect(await led(who, "/feed?g=orbit-hop")).toBe("/agree?next=%2Ffeed%3Fg%3Dorbit-hop");
     expect(await led(who, "/feed", { isDataRequest: true })).toBeNull();
     expect(await led(who, "/agree")).toBeNull();
     expect(await led(who, "/settings")).toBeNull();

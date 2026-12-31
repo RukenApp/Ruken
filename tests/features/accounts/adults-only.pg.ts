@@ -76,7 +76,7 @@ async function begin(years: number, country = "US", region: string | null = null
     phone: "",
     email,
     birthDate: { year: born.getUTCFullYear(), month: born.getUTCMonth() + 1, day: born.getUTCDate() },
-    password: "abcdefgh",
+    password: "quiet river nine",
     browser,
     address: from,
   });
