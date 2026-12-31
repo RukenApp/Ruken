@@ -1,6 +1,5 @@
 import {
   ADULT_AGE,
-  YOUNGER_PLACES,
   CODE_LIFETIME_MS,
   DELETION_WAIT_DAYS,
   KEY_UNUSED_DAYS,
@@ -9,7 +8,6 @@ import {
   STAFF_SESSION_SECONDS,
   WELCOME_BACK_MAX_AGE_SECONDS,
 } from "../../account-rules.ts";
-import { words as common } from "../en.ts";
 
 const sessionDays = SESSION_SECONDS / 86400;
 const pendingMinutes = PENDING_MS / 60000;
@@ -24,10 +22,9 @@ export const words = {
       "This is a draft. A lawyer has not checked it yet. It says how Ruken works today, and it will change before Ruken's public launch.",
     intro: "These are the rules for using Ruken. By making an account, you agree to them.",
     short: [
-      "One account per person. Sign in with your phone number or email, and a password. Keep your code to yourself: Ruken never asks for it.",
+      "One account per person. Sign in with your email and a password. Keep your code to yourself: Ruken never asks for it.",
       "Games run in your browser. Your saves stay with your account. A game can be taken down; if it is, your saves are kept.",
-      "Extras and season passes are yours to keep, even if the maker takes them out of the store. They can't be refunded.",
-      `Free until Ruken launches. ${common.join.price}`,
+      "Free until Ruken launches.",
       "Reviews, talks, clips and your page are yours. You let Ruken show them on Ruken. We take down what breaks the rules.",
       "Makers own their games and agree to the maker deal in Studio. Every game is played by a person before it goes out.",
       "Tell us with Report a problem. We can pause an account that breaks the rules, and we tell you why. If it's about harm to a child, we may only say it was something we don't allow.",
@@ -37,7 +34,7 @@ export const words = {
       bullets: [
         "Ruken is a place to find and play games in your browser.",
         "Watching is free. Anyone can watch the feed without an account.",
-        "Playing needs a membership. Some games are free for everyone, and they say so.",
+        "You need an account to play. It's free until Ruken launches.",
         "Makers put their games on Ruken. Each maker has a page with their games and links.",
       ],
     },
@@ -47,8 +44,7 @@ export const words = {
         // The owner said yes to every line about 18 on 2026-12-31.
         `You must be ${ADULT_AGE} or older to make an account, wherever you live.`,
         openIn,
-        `Outside ${YOUNGER_PLACES}, you join with an email.`,
-        "One person, one account. Use a phone number or email that's yours.",
+        "One person, one account. Use an email that's yours.",
         `If you're under ${ADULT_AGE} and already have an account, it's locked until you turn ${ADULT_AGE}. You can still sign in to download your details or delete your account.`,
         `Before your first ${ADULT_AGE}+ game, Didit checks your age.`,
       ],
@@ -61,8 +57,8 @@ export const words = {
       ],
     },
     membership: {
-      title: "Membership",
-      bullets: ["Free until Ruken launches. You don't give a card or payment method to join.", common.join.price],
+      title: "What it costs",
+      bullets: ["Ruken is free until it launches. You don't give a card or payment method to join."],
     },
     games: {
       title: "Games on Ruken",
@@ -81,7 +77,6 @@ export const words = {
     fair: {
       title: "Play fair",
       bullets: [
-        "Don't try to play games without paying, or help others do it.",
         "Don't try to break into Ruken, or into anyone's account.",
         "Don't use Ruken to break the law or to hurt anyone.",
         "Don't put anything on Ruken that you don't have the right to share.",
@@ -89,7 +84,7 @@ export const words = {
     },
     post: {
       title: "What you post",
-      text: "A review, an answer, a talk, or a reply is yours. Ruken may take down one that breaks these terms. A maker can answer or report it and cannot hide it.",
+      text: "What you post on Ruken is yours. Ruken may take down anything that breaks these terms.",
     },
     makers: {
       title: "If you make games",
@@ -113,24 +108,25 @@ export const words = {
       "This is a draft. A lawyer has not checked it yet. It says what Ruken does today, and it will change before Ruken's public launch.",
     short: [
       "You can watch the feed without an account.",
-      "To make an account, we need your phone number or email, a password and your date of birth.",
+      "To make an account, we need your email, a password and your date of birth.",
       `We don't keep your birthday. We keep only the day you turn ${ADULT_AGE}.`,
       "Membership is free until Ruken launches. We don't take a card or payment method.",
       "We count how long members play each game, so we can pay the people who made it.",
       "Ruken has no ads, and no game on Ruken may have ads. We don't sell what we know about you.",
+      "Some parts of Ruken are switched off for now, like reviews, talks and questions to makers. This page still covers them, because we keep what you left there.",
       `You can delete your account at any time. ${DELETION_WAIT_DAYS} days later, we remove your details, except the records listed under Deleting your account.`,
     ],
     keep: {
       title: "What we keep",
       bullets: [
-        "Your phone number, your email, or both: whichever you sign in with. We send codes and notes about your account there.",
+        "The email you sign in with, and your phone number if you joined with one. We send codes and notes about your account to your email.",
         "Your password. We keep it scrambled, so nobody at Ruken can read it.",
         "Your name. The name you give when you join. People who follow you, your friends and anyone who sees your games see it.",
         "Your address. We make one from your name, so friends can find you and send you games.",
         // The owner said yes to this on 2026-12-28.
-        "The language you picked. We keep it with your account, so Ruken, our emails and our texts use it wherever you sign in. We delete it with your account.",
+        "The language you picked. We keep it with your account, so Ruken and our emails use it wherever you sign in. We delete it with your account.",
         `Your age. We ask for your date of birth to check you're old enough to join. We keep only the day you turn ${ADULT_AGE}, so we know if you're under ${ADULT_AGE}. If you're too young to join, we keep nothing you typed.`,
-        `While you sign up. Until you type the code we texted, we keep your number, your scrambled password and the day you turn ${ADULT_AGE}, for up to ${pendingMinutes} minutes.`,
+        `While you sign up. Until you type the code we emailed, we keep your email, your scrambled password and the day you turn ${ADULT_AGE}, for up to ${pendingMinutes} minutes.`,
         `Where you're signed in. For each phone or computer you sign in on, we keep its internet address and the name of its browser. A sign-in lasts ${sessionDays} days after you last used Ruken, or until you sign out.`,
         `Your computers. If you let a computer use your Ruken (npx @ruken/cli sign-in), we keep its name, a scrambled copy of its key, and when it was let in and last used. A key stops working after ${KEY_UNUSED_DAYS} days unused, or when you remove it. Changing or resetting your password removes every computer.`,
         `While a computer asks to sign in. We keep the city and country it asked from, to show you before you say Yes. The code works for ${CODE_LIFETIME_MS / 60000} minutes, and old codes are cleared out as new ones come in.`,
@@ -192,8 +188,7 @@ export const words = {
       title: "Keeping your account safe",
       bullets: [
         "We count tries from each internet address for a short time, to slow down people who guess passwords.",
-        "If someone types the wrong password for a number too many times, we pause sign-in for that number for an hour. We keep the number scrambled for this.",
-        "When you reset your password, we ask Twilio, the company that sends our texts, if your number has changed owners since you last proved it was yours.",
+        "If someone types the wrong password for an email or a number too many times, we pause sign-in for it for an hour. We keep it scrambled for this.",
       ],
     },
     age: {
@@ -203,8 +198,7 @@ export const words = {
     texts: {
       title: "Texts",
       bullets: [
-        "Twilio sends our texts. We only text codes and notes about your account.",
-        "Reply STOP to stop texts, or HELP for help. Message and data rates may apply.",
+        "Ruken doesn't send texts now. Twilio sent the ones we sent before.",
         "We keep a note that a text went out and when. That note doesn't hold your number.",
         openIn,
       ],
@@ -292,7 +286,7 @@ export const words = {
         "Cloudflare runs the website, keeps game files, clips and photos. Its network sees your internet address to bring you each page.",
         "Neon keeps our database.",
         "Didit checks ages.",
-        "Twilio sends our texts and checks phone numbers.",
+        "Twilio sent our texts and checked phone numbers, while Ruken sent texts.",
         "Resend sends our emails: codes and notes about your account.",
         "GitHub, for makers only, lets Ruken read the repositories they pick.",
         "Sentry helps us find errors.",
@@ -317,7 +311,6 @@ export const words = {
         'Delete your account: go to You, then "Delete my account".',
         'Change your password: go to You, then "Change password".',
         'Remove a computer: go to You, then "Your computers", then "Remove".',
-        "Stop texts: reply STOP.",
       ],
     },
     under: {
@@ -370,7 +363,7 @@ export const words = {
       duration: `Up to ${STAFF_SESSION_SECONDS / 3600} hours, or until you sign out.`,
     },
     signup: {
-      purpose: "Keeps your sign-up going while you type the code we texted.",
+      purpose: "Keeps your sign-up going while you type the code we emailed.",
       duration: `${pendingMinutes} minutes.`,
     },
     welcome: {

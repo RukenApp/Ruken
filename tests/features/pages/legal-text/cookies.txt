@@ -1,5 +1,5 @@
 Cookies
-Changed on December 30, 2026
+Changed on December 31, 2026
 The short version
 Some cookies keep you signed in. Those always stay on.
 Others help us see what breaks and what people like. You pick.
@@ -25,7 +25,7 @@ Animations. We keep your choice on this device so screens move, or hold still, t
 rk_session
 Keeps you signed in. Up to 30 days after you last used Ruken, or until you sign out.
 rk_signup_browser
-Keeps your sign-up going while you type the code we texted. 10 minutes.
+Keeps your sign-up going while you type the code we emailed. 10 minutes.
 rk_staff
 Staff sign-in. If you work at Ruken, we keep a second sign-in on this device while you use the staff pages. Up to 12 hours, or until you sign out.
 rk_welcome_back

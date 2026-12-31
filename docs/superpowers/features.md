@@ -3,6 +3,15 @@
 One line per journey: what a person does, and the test that proves it, written `file` › `test title`
 (`tests/features-map.test.ts` fails when a line names a test that does not exist, or a journey test is on no line).
 
+## Ruken as ruken.io shows it
+
+What is hidden there, and how it comes back: [A smaller Ruken](smaller-ruken.md).
+
+- `tests/journeys/as-live.pw.ts` › `on ruken.io someone joins and signs in with an email, and nothing asks for a phone number`
+- `tests/journeys/as-live.pw.ts` › `on ruken.io someone who joined with a phone gets in with it, adds an email and signs in with that`
+- `tests/journeys/as-live.pw.ts` › `on ruken.io a hidden page leads to the nearest one that is there, and every page left fits`
+- `tests/features/shell/hidden-addresses.test.ts` checks every hidden address against the routes there are
+
 ## The frame (slice 1)
 
 - `tests/journeys/frame.pw.ts` › `the frame opens Fresh with the top row, tabs and menu`

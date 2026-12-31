@@ -57,6 +57,7 @@ const root = {
   feedPublic: "",
   privateFeed: () => null,
   opensAt: null,
+  hides: new Set(),
   auth: { production: false, baseURL, secret },
   ageCheck: {},
   services: { sentryDsn: "", posthogKey: "" },

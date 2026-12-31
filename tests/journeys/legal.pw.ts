@@ -212,7 +212,7 @@ async function checkDraft(
 ) {
   await expect(page.getByText(/Coinflow/i)).toHaveText(pretend.filter(line => /Coinflow/i.test(line)));
   await expect(page.locator("article")).toContainText(
-    /until Ruken launches\. We don't take a card or payment method|until Ruken launches\. You don't give a card or payment method/,
+    /until Ruken launches\. We don't take a card or payment method|until it launches\. You don't give a card or payment method/,
   );
   await waitForState(page.locator(".long-read"), "ready");
   const article = page.getByRole("article");
@@ -240,7 +240,8 @@ test("terms open for anyone, say they are a draft, and lead to the maker agreeme
   await checkDraft(page, legal.terms, TERMS_CHANGED);
   for (const path of ["/legal/maker-agreement", "/privacy", "/help/how-the-feed-works"])
     await expect(page.locator('article a[href="' + path + '"]')).toBeVisible();
-  await expect(page.locator("#membership").locator("..")).toContainText(words.join.price);
+  // The store is hidden, so the Terms name no price.
+  await expect(page.locator("article")).not.toContainText("$");
   await expect(page.locator("article")).not.toContainText("Cancel");
 });
 

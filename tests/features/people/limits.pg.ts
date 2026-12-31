@@ -23,6 +23,10 @@ const now = new Date("2026-12-20T12:00:00Z");
 const viewer = { userId: "viewer", ageBand: "adult" } as const;
 const ids = ["viewer", "target", "third", "tabs", "quota", "large", "ruken-custodian"];
 
+/** A restriction from when there were any. */
+const restricted = (userId: string, otherId: string) =>
+  db().personLimit.create({ data: { userId, otherId, kind: "restrict", madeAt: now } });
+
 beforeAll(async () => {
   database = await startTestDatabase();
   await seed(db() as unknown as PrismaClient);
@@ -80,16 +84,18 @@ it("replays the saved answer, hides missing and ineligible targets and lets a do
     const id = crypto.randomUUID();
     const body = '{"on":true}'.padEnd(8192);
     expect(await (await call(200, { id, body })).json()).toEqual({ on: true });
-    await call(409, { id, kind: "restrict" });
+    await call(409, { id, kind: "block" });
+    // Nobody new is restricted. Someone restricted before can still be let go.
+    await call(400, { kind: "restrict" });
     await call(409, { id, handle: "third" });
     const where = { userId: "target" };
     const photoKey = "photos/aaaaaaaaaaaaaaaa.jpg";
     await db().makerPage.update({ where, data: { photoKey } });
     const list = async () => (await call(200, { query: "kind=mute" })).json();
     const row = { handle: "target", name: "target", photo: null };
-    expect(await list()).toEqual({ people: [row], next: null });
+    expect(await list()).toEqual({ people: [row], next: null, restricts: false });
     await db().user.update({ where: { id: "target" }, data: { adultOn: new Date("2000-01-01") } });
-    expect(await list()).toEqual({ people: [{ ...row, photo: "/media/" + photoKey }], next: null });
+    expect(await list()).toEqual({ people: [{ ...row, photo: "/media/" + photoKey }], next: null, restricts: false });
     await db().makerPage.update({ where, data: { listed: false } });
     expect(await (await call(200, { id })).json()).toEqual({ on: true });
     await call(409, { id, body: '{"on":false}' });
@@ -97,14 +103,15 @@ it("replays the saved answer, hides missing and ineligible targets and lets a do
     expect(await (await call(200, { query: "kind=mute", from: null })).json()).toEqual({
       people: [{ handle: "target", name: "target", photo: null }],
       next: null,
+      restricts: false,
     });
     expect(await (await call(200, { body: '{"on":false}' })).json()).toEqual({ on: false });
     await db().makerPage.update({ where, data: { listed: true } });
     await call(200);
     await db().user.update({ where: { id: "target" }, data: { status: "pending_deletion" } });
-    expect(await list()).toEqual({ people: [row], next: null });
+    expect(await list()).toEqual({ people: [row], next: null, restricts: false });
     expect(await (await call(200, { body: '{"on":false}' })).json()).toEqual({ on: false });
-    expect(await list()).toEqual({ people: [], next: null });
+    expect(await list()).toEqual({ people: [], next: null, restricts: false });
     await call(404, { body: '{"on":false}' });
     await call(404);
     await db().user.update({ where: { id: "target" }, data: { status: "active" } });
@@ -131,7 +138,8 @@ it("removes held limits even after a reverse block and treats absent rows like m
   inside(async () => {
     const handle = "third";
     const body = '{"on":false}';
-    for (const kind of ["mute", "restrict"]) await call(200, { handle, kind });
+    await call(200, { handle });
+    await restricted("viewer", handle);
     await call(200, { user: handle, handle: "viewer", kind: "block" });
     for (const kind of ["mute", "restrict"]) {
       expect(await (await call(200, { handle, kind, body })).json()).toEqual({ on: false });
@@ -202,7 +210,7 @@ it("rolls back the whole block, then commits both directions of deletes and neve
     await db().gameSend.createMany({ data: pair.map(row => ({ ...row, gameId, sentAt: now })) });
     await db().talkSend.createMany({ data: pair.map(row => ({ ...row, talkId: talk.id, sentAt: now })) });
     await call(200);
-    await call(200, { kind: "restrict" });
+    await restricted(userId, otherId);
     const counts = () =>
       Promise.all([
         db().makerFollow.count({ where: { followerId: { in: [userId, otherId] } } }),
@@ -323,6 +331,10 @@ it("continues past a removed cursor row and ends on the older page", () =>
     expect(first.people.map(person => person.handle)).toEqual(ids.slice(1).reverse());
     await db().personLimit.deleteMany({ where: { userId: user, otherId: ids[1]! } });
     const last = await call(200, { user, query: query + "&cursor=" + first.next, from: null });
-    expect(await last.json()).toEqual({ people: [{ name: ids[0], handle: ids[0], photo: null }], next: null });
+    expect(await last.json()).toEqual({
+      people: [{ name: ids[0], handle: ids[0], photo: null }],
+      next: null,
+      restricts: true,
+    });
     await call(400, { user, query: query + "&cursor=" + first.next + "%3D" });
   }));
