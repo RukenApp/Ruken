@@ -73,6 +73,7 @@
                   signedIn={data.signedIn || data.waiting}
                   waiting={data.waiting}
                   inviteOnly={data.inviteOnly}
+                  adultsOnly={data.adultsOnly}
                   invite={data.invite}
                   resume={address.searchParams.get("step")}
                   onstep={(route, step) => {

@@ -8,6 +8,8 @@ export const words = {
   comesOut: (date: string, time: string) => `${date} ${time}上线`,
   today: (time: string, hours: number, minutes: number) =>
     `今天${time}上线 · 还有${hours ? `${hours}小时` : ""}${minutes || !hours ? `${minutes}分钟` : ""}`,
+  also: "其他",
+  needsPad: "在这里玩需要手柄。",
   under: (size: string) => `不到${size}`,
   updated: (when: string) => `${when}更新`,
   ago: agoIn("zh-Hans", "刚刚"),

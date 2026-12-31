@@ -17,6 +17,8 @@ export const words = {
     ]
       .filter(Boolean)
       .join(" e "),
+  also: "Também",
+  needsPad: "Você precisa de um controle para jogar aqui.",
   under: (size: string) => `Menos de ${size}`,
   updated: (when: string) => `Atualizado ${when}`,
   ago: agoIn("pt-BR", "agora mesmo"),

@@ -180,6 +180,7 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 - `tests/journeys/accounts-email.pw.ts` › `a closed country takes an email to tell, and China points to email`
 - `tests/journeys/accounts-email.pw.ts` › `an adult in Australia joins with an email, and someone of 17 can't`. New Zealand and Japan work the same: `tests/features/accounts/accounts.pg.ts`
 - `tests/stories/getting-in.pw.ts` › `someone from the United States signs in with their phone number while in Australia`
+- While `ADULTS_ONLY` is `yes` ([how it works](adults-only.md)), sign-up asks for 18 everywhere, and an account of someone under 18 opens one page, where they can download their details or delete it: `tests/features/accounts/adults-only.pg.ts` and `tests/stories/adults-only.pw.ts`. The rules for younger people above hold without it
 - While `INVITE_ONLY` is `yes` (`private-beta.md`), an invite link lets someone straight in and whoever joins without one waits for the Owner: `tests/journeys/private-beta.pw.ts` › `the Owner's link lets someone in, and someone without one waits until the Owner lets them in`
 - Links that are made up, off or used up, the last place taken by two at once, and a place given back when a sign-up fails: `tests/features/accounts/invites.pg.ts`. What the Owner may press and what the Record keeps of it: `tests/features/staff/owner.pg.ts`. What the cards and pages say while it is on: `tests/stories/private-beta.pw.ts`
 - `tests/journeys/accounts-codes.pw.ts` › `a mistyped number is changed, a wrong code says so, and only the newest code joins`
@@ -241,6 +242,8 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 - Full screen: `tests/journeys/play-edges.pw.ts` › `a game takes the whole screen and gives it back`
 - A Play link that goes nowhere: `tests/journeys/play-edges.pw.ts` › `Play for a game that isn't there or is off Ruken says so, and leads on`
 - Time played, and Keep playing: `tests/journeys/play-edges.pw.ts` › `time in a game counts only while someone plays, and brings it to Keep playing`
+- A game that needs a gamepad: `tests/journeys/play-edges.pw.ts` › `a game that needs a gamepad asks for one first, and starts by itself once it is there`
+- A big game that is slow to come: `tests/journeys/play-edges.pw.ts` › `a big game that is still loading isn't called broken while its files are there`
 - Postgres covers concurrent beta joins, retries, inactive accounts, existing memberships, access past the period end and dormant webhook deduplication in `tests/features/membership/membership.pg.ts`. Provider checks and rollback are rehearsed in `tests/scripts/beta-membership-migration.pg.ts`.
 
 ## Settings, deletion, and the CLI (slice 3)

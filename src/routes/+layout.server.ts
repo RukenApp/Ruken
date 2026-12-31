@@ -33,6 +33,7 @@ export const load: LayoutServerLoad = async ({ depends, request, locals, cookies
     welcome,
     signedIn: !!locals.viewer,
     inviteOnly: locals.root.inviteOnly,
+    adultsOnly: locals.root.adultsOnly,
     // Asked again with the page, as a link can stop working after it was opened.
     invite:
       locals.root.inviteOnly && invite ? ((await accountsOf(locals.root).inviteWorks(invite)) ? invite : "old") : null,

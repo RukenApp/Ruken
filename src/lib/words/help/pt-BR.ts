@@ -287,7 +287,7 @@ export const words = {
         "O feed nunca acaba. Quando você já viu todos os jogos, ele recomeça.",
         "Jogos feitos para adultos não aparecem no feed.",
         "Quem manda nele é você. Toque em Ver mais ou menos jogos assim em um clipe. Em Você, abra Seu feed para mudar o que ele aprende. Em Ajustes, abra Cookies para escolher, em separado, se podemos aprender do que você gosta e se podemos ver o que quebra.",
-        "Nada antes de você dizer sim. Se você tem menos de 18 anos, seu feed não aprende com o que você faz até um responsável também dizer sim.",
+        "Nada antes de você dizer sim.",
         "Para autores. Você pode adicionar mais de um clipe por jogo. Se as pessoas assistem ao seu clipe mas não tocam em Jogar, nós avisamos.",
         "O que guardamos só para nós. Não contamos os números exatos, para que ninguém possa trapacear no feed.",
       ],

@@ -287,7 +287,7 @@ export const words = {
         "Le fil ne s'arrête jamais. Quand tu as vu tous les jeux, il recommence.",
         "Les jeux faits pour les adultes ne sont pas dans le fil.",
         "C'est toi qui commandes. Appuie sur « Plus ou moins de jeux comme ça » sur un clip. Dans « Toi », ouvre « Ton fil » pour changer ce qu'il apprend. Dans les Réglages, ouvre « Cookies » pour choisir séparément si on peut apprendre ce que tu aimes et si on peut voir ce qui ne marche pas.",
-        "Rien avant ton oui. Si tu as moins de 18 ans, ton fil n'apprend rien de ce que tu fais tant qu'un parent n'a pas dit oui aussi.",
+        "Rien avant ton oui.",
         "Pour les auteurs. Tu peux ajouter plus d'un clip pour un jeu. Si des gens regardent ton clip mais n'appuient pas sur Jouer, on te le dira.",
         "Ce qu'on garde pour nous. On garde les chiffres exacts pour nous, pour que personne ne puisse tricher avec le fil.",
       ],

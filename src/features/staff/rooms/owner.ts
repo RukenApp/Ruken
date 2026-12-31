@@ -12,7 +12,7 @@ import type { Looks, OwnerView, ServiceUse } from "./owner.browser.ts";
 import { tooMany } from "./record.ts";
 import type { Access, PressRun } from "./shell.ts";
 
-type Root = Pick<AppRoot, "uses" | "ai" | "pictures" | "links" | "looker" | "auth" | "inviteOnly">;
+type Root = Pick<AppRoot, "uses" | "ai" | "pictures" | "links" | "looker" | "auth" | "inviteOnly" | "adultsOnly">;
 const HOUR = 3_600_000;
 
 /** Who lost their phone and has only the Owner to reset their code app: a Lead, and everyone while no Lead is at work. */

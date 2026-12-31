@@ -1,4 +1,4 @@
-import { ADULT_AGE, MIN_AGE, MIN_AGE_QUEBEC } from "../../account-rules.ts";
+import { ADULT_AGE } from "../../account-rules.ts";
 import type { CompanyWordsShape } from "./shape.ts";
 
 // About, News and the Press kit (docs/mockups/player/public.html). Each sentence is true today: section 7 of the public
@@ -6,8 +6,6 @@ import type { CompanyWordsShape } from "./shape.ts";
 const plays = "Una persona juega cada juego antes de publicarlo.";
 const floorFifty =
   "Floor Fifty: corredores que suben rebotando de plataforma en plataforma sobre una ciudad al anochecer";
-/** YOUNGER_PLACES in account-rules.ts, which is in English. */
-const youngerPlaces = "Estados Unidos y Canadá";
 
 export const words = {
   /** Who looks at a game, said two ways as in ../makerpages/en.ts. check.ts picks. */
@@ -25,7 +23,7 @@ export const words = {
     headline: "¿Qué es Ruken?",
     intro: `Ruken es un lugar para encontrar juegos rápidos y divertidos y jugarlos directo en tu navegador. ${plays}`,
     anyone: "No hace falta que seas gamer.",
-    ages: `Ruken es para personas de ${MIN_AGE} años o más, o de ${MIN_AGE_QUEBEC} o más en Quebec. Fuera de ${youngerPlaces}, es para personas de ${ADULT_AGE} años o más.`,
+    ages: `Ruken es para personas de ${ADULT_AGE} años o más.`,
     short:
       "Juegos cortos y buenos para el autobús, el sofá o tu descanso. Primero mira unos segundos. Juega los que te gusten. Cinco minutos o una hora, y paras cuando quieras.",
     /** The sentence from `looks` comes before `getsIn`. */
@@ -62,7 +60,6 @@ export const words = {
         main: "Crear tu página",
         text: [
           "Ahora todo el mundo en Ruken tiene una página, con su nombre, una imagen y una línea para presentarse. Puedes retirar la tuya cuando quieras.",
-          "Si tienes menos de 18 años, tu página es solo para amigos. Los demás ven solo tu nombre, tu dirección, tus números y Seguir. Nadie más, ni siquiera un amigo, ve tu imagen.",
           "Sigue a alguien que también te sigue y ya son amigos. Los amigos pueden enviarse juegos. También pueden ver a qué juegas, y eso lo puedes desactivar en Ajustes.",
           "Puedes silenciar, restringir o bloquear a cualquiera. Nunca se lo decimos.",
         ],

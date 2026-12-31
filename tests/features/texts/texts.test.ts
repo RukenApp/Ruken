@@ -12,7 +12,7 @@ import { TestClock } from "../../support/test-clock.ts";
 
 it("is shut on ruken.io until the Privacy page no longer says we send only codes and account notes", () => {
   const onlyCodes = JSON.stringify(pickLegalWords("en").privacy).includes(
-    "We only text codes, notes about your account, and a teen's ask to their parent.",
+    "We only text codes and notes about your account.",
   );
   if (onlyCodes) expect(NOTICE_TEXTS_SINCE).toBeNull();
   const clock = new TestClock("2027-06-01T00:00:00Z");
