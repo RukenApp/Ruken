@@ -63,6 +63,7 @@ export const words = {
     passed: "You're all set.",
     failed: "We couldn't confirm you're 18 or over.",
     unavailable: "The age check didn't load.",
+    many: "That's all the age checks for today. Try again tomorrow.",
   },
   join: {
     membership: "Membership",

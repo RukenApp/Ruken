@@ -44,6 +44,11 @@
       if (asked === mine) asked = undefined;
     });
   }
+  // Another page opened first.
+  $effect(() => {
+    void current;
+    asked = undefined;
+  });
   const named = (place: Place) =>
     place === "inbox" && inboxNew > 0 ? words.menu.inboxNew(inboxNew) : words.menu[place];
 </script>

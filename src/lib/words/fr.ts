@@ -66,6 +66,7 @@ export const words = {
     passed: "C'est tout bon.",
     failed: "On n'a pas pu confirmer que tu as 18 ans ou plus.",
     unavailable: "La vérification de l'âge ne s'est pas chargée.",
+    many: "Tu as utilisé toutes les vérifications de l'âge d'aujourd'hui. Réessaie demain.",
   },
   join: {
     membership: "Abonnement",

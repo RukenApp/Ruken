@@ -62,6 +62,7 @@ export const words = {
     passed: "確認できました。",
     failed: "18歳以上であることを確認できませんでした。",
     unavailable: "年齢確認を読み込めませんでした。",
+    many: "今日できる年齢確認はここまでです。明日、もう一度お試しください。",
   },
   join: {
     membership: "メンバーシップ",

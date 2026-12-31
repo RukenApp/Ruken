@@ -338,8 +338,14 @@ export function accountsOf(root: Root, db = database(), clock = systemClock, req
       }),
     /** Null for someone who began too many today: each one costs us money. */
     async startAgeCheck(userId: string, returnUrl: string) {
-      if (!(await limiter.hit(`api:age-check:${userId}`, { max: 5, windowMs: 86_400_000 })).allowed) return null;
+      const begun = `api:age-check:${userId}`,
+        daily = { max: 5, windowMs: 86_400_000 };
+      // One that couldn't begin costs nothing and isn't counted for the day. The tries are, so that many at once don't all get by.
+      if ((await limiter.count(begun, daily)) >= daily.max) return null;
+      if (!(await limiter.hit(`api:age-check-try:${userId}`, { max: 10, windowMs: 600_000 })).allowed)
+        throw new Error("Too many age checks at once");
       const session = await verifier.startSession({ userId, returnUrl });
+      await limiter.hit(begun, daily);
       await rows.recordAttempt(userId, production ? "didit" : "fake", session.sessionId);
       return session;
     },

@@ -128,7 +128,11 @@ async function tell<One>(
   for (const due of dues) {
     if (!(await claim(due, clock))) continue;
     // Counted after, or two runs at once would use up the day's emails on people the other one told.
-    if (!(await roomForNews(clock))) {
+    const room = await roomForNews(clock).catch(async (error: unknown) => {
+      await unclaim(due);
+      throw error;
+    });
+    if (!room) {
       await unclaim(due);
       break;
     }

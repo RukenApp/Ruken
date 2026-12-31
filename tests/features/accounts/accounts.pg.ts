@@ -325,6 +325,9 @@ it("accepts only the initiating adult's attempt, rejects replay and requires ID 
     if (outcome === "borderline") await service.fakeResult({ sessionId, outcome: "passed", tier: "id" }, user.id);
   }
   expect((await db.user.findUniqueOrThrow({ where: { id: user.id } })).ageCheckTier).toBe("id");
+  // Didit isn't set up here, so it can't begin one, and that uses up none of the day's.
+  const live = accountsOf({ ...root, auth: { ...root.auth, production: true } }, db, clock);
+  await expect(live.startAgeCheck(user.id, origin)).rejects.toThrow();
   // Each costs money, so five a day is all.
   for (const begins of [true, true, false]) expect(!!(await service.startAgeCheck(user.id, origin))).toBe(begins);
 });
