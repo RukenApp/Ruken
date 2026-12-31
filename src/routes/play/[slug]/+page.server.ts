@@ -7,6 +7,7 @@ import { countsFor, reportsOpen, saidYesToEvents } from "../../../features/kit/k
 import { playtests } from "../../../features/playtest/playtest.ts";
 import { deviceOf, playerFor } from "../../../features/play/play.ts";
 import { ownedCodes, storeOf } from "../../../features/store/store.ts";
+import { isOff } from "../../../lib/hidden.ts";
 import { playAddress, versionIn } from "../../../lib/play-address.ts";
 import { pickStoreWords } from "../../../lib/words/store/index.ts";
 import { buyingOf } from "../../api/buying.server.ts";
@@ -58,6 +59,7 @@ function keepSource(
  * can't be read in time is read again while they play. These come last, because a request has one connection, and a slow read would hold the others.
  */
 async function whatTheyOwn(root: AppRoot, slug: string, viewer: Viewer, gameId: string) {
+  if (isOff(root, "store")) return { owned: [], unread: false, some: false };
   const missed = (cause: unknown) => {
     captureException(cause);
     return undefined;
@@ -117,7 +119,8 @@ export const load: PageServerLoad = async ({ locals, params, url, parent, reques
   const by = deeperOpen(root)
     ? sourceOfPlay(url.searchParams.get("by"), request.headers.get("referer"), url.origin)
     : null;
-  const isPlaytester = !!viewer && (await playtests(root).viewOf(slug, viewer)).action === "play";
+  const isPlaytester =
+    !!viewer && !isOff(root, "early") && (await playtests(root).viewOf(slug, viewer)).action === "play";
   const version = versionIn(url.searchParams);
   const play = await playerFor(root).startPlay({
     slug,
@@ -133,7 +136,7 @@ export const load: PageServerLoad = async ({ locals, params, url, parent, reques
     if (viewer) keepSource(root, viewer, play.session.id, from, by, request.headers.get("user-agent"));
     const [{ languages }, result] = await Promise.all([
       parent(),
-      reviewsOf(viewer, slug, { sort: "helpful", cursor: null }).catch(() => null),
+      isOff(root, "reviews") ? null : reviewsOf(viewer, slug, { sort: "helpful", cursor: null }).catch(() => null),
     ]);
     const { owned, some, unread } = await whatTheyOwn(root, slug, viewer, play.game.id);
     const { extras, whole } = pickStoreWords(languages).playing;

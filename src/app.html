@@ -5,7 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <!-- Ruken's own apps never show the front page. Gone before it is drawn, and with no "/" left behind for Back. -->
     <script nonce="%sveltekit.nonce%">
-      if (window.rukenApp && location.pathname === "/") location.replace("/feed");
+      if (window.rukenApp) {
+        document.documentElement.dataset.app = "";
+        if (location.pathname === "/") location.replace("/feed");
+      }
       // An app that puts the page behind the phone's clock says so, and then `--window-top` is the clock's height (tokens.css).
       if (window.rukenApp?.behindClock) document.querySelector("meta[name=viewport]").content += ", viewport-fit=cover";
     </script>
@@ -31,13 +34,20 @@
         if (opening) {
           const content = document.querySelector("[data-page] .content");
           if (content) content.inert = true;
-          setTimeout(() => {
+          const budget = Number(opening.dataset.opening);
+          setTimeout(function late() {
             if (!opening.isConnected) return;
+            // A slow connection that still brings files is no failure. It gets up to four times as long.
+            const last = Math.max(0, ...performance.getEntriesByType("resource").map(one => one.responseEnd));
+            if (performance.now() - last < budget * 0.4 && performance.now() < budget * 4) {
+              setTimeout(late, budget * 0.4);
+              return;
+            }
             opening.dataset.state = "failed";
             const retry = opening.querySelector("button");
             retry.onclick = () => location.reload();
             retry.focus();
-          }, Number(opening.dataset.opening));
+          }, budget);
         }
       }
     </script>

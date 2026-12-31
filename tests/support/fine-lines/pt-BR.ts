@@ -1,7 +1,7 @@
 import type { Fine } from "../fine-lines.ts";
 
 export const fine: Fine = {
-  ":join.total": { "left in English": "Total is the Portuguese word too" },
+  "joining:total": { "left in English": "Total is the Portuguese word too" },
   ":buy.total": { "left in English": "Total is the Portuguese word too" },
   ":settings.device.tablet": { "left in English": "Brazil calls it a tablet" },
   "messages:newSignIn.device.tablet": { "left in English": "Brazil calls it a tablet" },

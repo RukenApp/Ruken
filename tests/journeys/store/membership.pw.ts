@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { words } from "../../../src/lib/words/en.ts";
+import { words as joining } from "../../../src/lib/words/joining/en.ts";
 import { words as inbox } from "../../../src/lib/words/inbox/en.ts";
 import { words as store } from "../../../src/lib/words/store/en.ts";
 import { PAD, plugInPad, pressPad, walkTo } from "../../support/pad.ts";
@@ -64,7 +65,7 @@ test("a member cancels and joins again", async ({ page, baseURL }, info) => {
     await expect(page).toHaveURL("/join");
     const join = page.locator("[data-join]");
     await waitForState(join, "pick");
-    await join.getByRole("button", { name: words.join.free, exact: true }).click();
+    await join.getByRole("button", { name: joining.free, exact: true }).click();
     await waitForState(join, "done");
     await openApp(page, "/settings/membership");
     await waitForState(screen(page), "free");

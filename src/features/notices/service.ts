@@ -1,4 +1,5 @@
 import { systemClock, type Clock } from "../../lib/clock.ts";
+import { isOff } from "../../lib/hidden.ts";
 import { MailError, mailFailureCode, onlyThisMail, type Mailer, type MailMessage } from "../../lib/server/mail.ts";
 import type { AppRoot } from "../../lib/server/root.ts";
 import { speak, spoken } from "../../lib/words/every.ts";
@@ -143,7 +144,7 @@ async function tell<One>(
   return sent;
 }
 
-type Root = Pick<AppRoot, "auth" | "mailer" | "play">;
+type Root = Pick<AppRoot, "auth" | "mailer" | "play"> & Partial<Pick<AppRoot, "hides">>;
 /** Previews tell everything, because nobody real is there. */
 const from = (root: Root, since: string | null) => (root.auth.production && since ? new Date(since) : null);
 
@@ -153,7 +154,7 @@ export async function sendNews(root: Root, clock: Clock = systemClock, since = N
   return tell(
     "maker",
     root.mailer,
-    await dueNews(from(root, since), clock),
+    await dueNews(from(root, since), clock, root.hides),
     { claim: claimNews, unclaim: unclaimNews, mail: due => newsMail(root.play.siteOrigin, due) },
     clock,
   );
@@ -165,7 +166,7 @@ export async function sendPlayerNews(
   clock: Clock = systemClock,
   since = PLAYER_EMAILS_SINCE,
 ): Promise<number> {
-  if (!playerEmailsOpen(root, since, clock)) return 0;
+  if (!playerEmailsOpen(root, since, clock) || isOff(root, "early")) return 0;
   await keepOuts(clock);
   return tell(
     "player",

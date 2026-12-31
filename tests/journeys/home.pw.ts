@@ -285,3 +285,25 @@ test("Home is there to read and press before its script comes", async ({ page, c
   await link(page, w.play).click();
   await expect(page).toHaveURL(/\/sign-in\?next=/);
 });
+
+test("the feed shows what the server drew under a thin line until its script comes, and Ruken's own apps show the whole opening screen", async ({
+  page,
+  context,
+}) => {
+  await context.route(/\.js(\?|$)/, () => {
+    /* It never comes. */
+  });
+  const opening = page.locator("[data-opening]");
+  await page.goto("/feed", { waitUntil: "commit" });
+  await expect(opening).toHaveAttribute("data-state", "opening");
+  await expect(page.locator("[data-page] h1").first()).toBeVisible();
+  const { width, height } = page.viewportSize()!;
+  await expect.poll(async () => (await opening.locator(".bar").boundingBox())?.width).toBe(width);
+  expect((await opening.boundingBox())!.height).toBeLessThan(10);
+  await page.addInitScript(() => {
+    Object.assign(window, { rukenApp: Object.freeze({ kind: "phone", system: "android", version: "0.1.0" }) });
+  });
+  await page.goto("/feed", { waitUntil: "commit" });
+  await expect(opening).toHaveAttribute("data-state", "opening");
+  await expect.poll(async () => (await opening.boundingBox())?.height).toBe(height);
+});

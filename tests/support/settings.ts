@@ -40,6 +40,7 @@ export async function settingsFixture(page: Page, info: TestInfo, area: string, 
     async finish() {
       await db.commandReceipt.deleteMany({ where: { userId: id } });
       await db.deletionRequest.deleteMany({ where: { userId: id } });
+      await db.inboxState.deleteMany({ where: { userId: id } });
       await db.mediaCheck.deleteMany({ where: { ownerId: id } });
       await db.makerPage.deleteMany({ where: { userId: id } });
       await db.user.deleteMany({ where: { id } });

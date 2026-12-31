@@ -94,6 +94,8 @@ export interface AuthOptions {
   resetGoes?: (way: Promise<CodeWent>) => void;
   /** The language of the page that asked. What goes out is in it, unless the person picked another. */
   language?: string;
+  /** No text goes out for now. */
+  emailOnly?: boolean;
   /** Where texts and mail sent after the answer run. Root supplies the Worker lifetime. */
   runInBackground?: RunInBackground;
 }
@@ -361,6 +363,7 @@ export function createAuth(options: AuthOptions) {
         siteUrl: options.baseURL,
         log,
         runInBackground,
+        emailOnly: options.emailOnly,
         language: options.language,
       }),
       // better-auth makes and checks every code (six digits, ten minutes, three tries); Twilio Verify only carries it.

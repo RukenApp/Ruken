@@ -7,6 +7,7 @@
   import StatePill from "../../lib/ui/StatePill.svelte";
   import TextField from "../../lib/ui/TextField.svelte";
   import { getWords } from "../../lib/ui/words.ts";
+  import { hides } from "../../lib/ui/hides.ts";
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
   import { counterOf } from "../games/games.browser.ts";
   import { kept } from "../profiles/profiles.browser.ts";
@@ -84,7 +85,7 @@
   /** The one line of news under a game. Only an Owner hears in the inbox how a check went. */
   function newsOf({ mark, next, soon, people, waited, fixes }: GameRow) {
     if (next) return w.resume(counterOf(next).n);
-    if (mark === "live" && people !== undefined) {
+    if (mark === "live" && people !== undefined && !(soon && hides("early"))) {
       if (people === null) return soon ? w.news.wishedFew : w.news.playedFew;
       return (soon ? w.news.wished : w.news.played)(number.format(people), people);
     }
@@ -215,7 +216,9 @@
               <a href={resolve(kept("/make/page/address"))}>{w.change}</a>
             </div>
           {:else if i === 1}
-            <a href={resolve(kept("/make/page"))}>{pageDone ? name : w.page}</a>
+            <a href={resolve(kept("/make/page"))}>
+              {pageDone ? name : hides("pictures") && !studio?.id ? w.pageLine : w.page}
+            </a>
           {:else}
             <Button wide onclick={add}>{w.add}</Button>
           {/if}
