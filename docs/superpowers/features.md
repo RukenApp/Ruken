@@ -332,6 +332,7 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 ## A studio with several people (slice 4b)
 
 - Someone starts a studio, asks a friend on, who sees its numbers and changes nothing, and hands over what they may do: `tests/journeys/studio/team.pw.ts` › `someone starts a studio and asks a friend on, who sees its numbers and nothing else until they are made an Owner`
+- A studio's name and address, changed from its rooms: `tests/journeys/studio/team.pw.ts` › `an Owner finds their studio's name and address in its rooms and changes both, and their own page stays as it is`
 - Going, with someone who takes over or for good: `tests/journeys/studio/team.pw.ts` › `the only Owner of a studio says who takes over, or closes it for good`
 - What is saved goes to the studio the page was opened for: `tests/journeys/studio/team.pw.ts` › `what someone saves goes to the studio the page was opened for, whichever they work in by then`
 - A player's question to a studio stays with that studio: `tests/journeys/studio/team.pw.ts` › `a player's question to a studio opens and leads back in that studio, whichever they work in by then`

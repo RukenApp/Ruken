@@ -22,6 +22,7 @@ export const words = {
     start: "Só você · comece um estúdio com uma equipe",
     asked: (names: string, count: number) =>
       count ? `${names} · ${n(count, { one: "# convite pendente", other: "# convites pendentes" })}` : names,
+    page: "Nome, endereço e página",
     helpers: "Assistentes de IA e chaves",
     keys: (count: number) => (count === 0 ? "Nenhuma chave ainda" : n(count, { one: "# chave", other: "# chaves" })),
     github: "versões do GitHub",

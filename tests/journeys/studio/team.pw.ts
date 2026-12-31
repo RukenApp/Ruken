@@ -234,6 +234,45 @@ test("someone starts a studio and asks a friend on, who sees its numbers and not
   }
 });
 
+test("an Owner finds their studio's name and address in its rooms and changes both, and their own page stays as it is", async ({
+  page,
+}, info) => {
+  const mia = await someone(page, info, "614", "Mia");
+  const letters = mia.id.slice(0, 8);
+  try {
+    const studioId = await studioOf(mia, "Fern " + letters);
+    const pageOf = (userId: string) =>
+      mia.db.makerPage.findUniqueOrThrow({ where: { userId }, select: { name: true, handle: true } });
+    const old = (await pageOf(studioId)).handle,
+      address = "snek-" + letters;
+    await openApp(page, "/make/studio");
+    await page.getByRole("link", { name: /^Name, address and page/ }).click();
+    const editor = page.locator("[data-editor]"),
+      heading = page.getByRole("heading", { level: 1 });
+    await expect(heading).toHaveText("The studio's page");
+    await checkPage(page);
+    await editor.getByRole("link", { name: "Name", exact: true }).click();
+    await expect(heading).toHaveText("What's the studio called?");
+    await editor.getByRole("textbox").fill("SNEK " + letters);
+    await mia.button("Save").click();
+    await expect(heading).toHaveText("The studio's page");
+    await editor.getByRole("link", { name: "Address", exact: true }).click();
+    await expect(editor).toContainText("links to your old address stop working, and anyone can take it");
+    await checkPage(page);
+    await editor.getByRole("textbox").fill(address);
+    await mia.button("Save").click();
+    await expect(heading).toHaveText("The studio's page");
+    expect(await pageOf(studioId)).toEqual({ name: "SNEK " + letters, handle: address });
+    expect(await pageOf(mia.id)).toEqual({ name: "Mia", handle: mia.handle });
+
+    await openApp(page, "/@" + address);
+    await expect(heading).toHaveText("SNEK " + letters);
+    expect((await page.request.get("/@" + old)).status()).toBe(404);
+  } finally {
+    await finish(mia);
+  }
+});
+
 test("the only Owner of a studio says who takes over, or closes it for good", async ({ page }, info) => {
   const mia = await someone(page, info, "609", "Mia"),
     leo = await other(page, info, "612", "Leo");
