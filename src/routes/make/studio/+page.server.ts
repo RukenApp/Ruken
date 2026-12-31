@@ -3,7 +3,7 @@ import { accountsOf } from "../../../features/accounts/accounts.ts";
 import { githubSendOf } from "../../../features/gamefiles/gamefiles.ts";
 import { makerGameCount } from "../../../features/games/games.ts";
 import { noticesOpen } from "../../../features/notices/notices.ts";
-import { historyOpen, studiosOpen, teamView } from "../../../features/studios/studios.ts";
+import { historyOpen, mayUse, studiosOpen, teamView, usingOpen } from "../../../features/studios/studios.ts";
 import { pickNoticesWords } from "../../../lib/words/notices/index.ts";
 import { maker } from "../studio.server.ts";
 import { keepAs } from "../page/editor.server.ts";
@@ -32,6 +32,7 @@ export const load: PageServerLoad = async event => {
     keys: keys.length,
     github: !!github,
     history: studio?.role !== "numbers",
+    did: usingOpen(root) && !!studio && mayUse(studio),
     team: view
       ? {
           id: view.id,

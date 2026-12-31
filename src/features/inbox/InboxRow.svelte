@@ -6,9 +6,23 @@
   import Row from "../../lib/ui/Row.svelte";
   import Face from "../../lib/ui/Face.svelte";
   import { loadLookAgain } from "../actions/actions.browser.ts";
+  import { pickUsingWords } from "../../lib/words/using/index.ts";
+  import { getWords } from "../../lib/ui/words.ts";
+  import Button from "../../lib/ui/Button.svelte";
   import type { notice } from "./rows.ts";
 
-  let { item, fresh }: { item: ReturnType<typeof notice>; fresh: boolean } = $props();
+  let {
+    item,
+    fresh,
+    follow,
+  }: {
+    item: ReturnType<typeof notice>;
+    fresh: boolean;
+    /** On who follows them: following back, and taking it back. */
+    follow?: { on: boolean; phase: "rest" | "saving"; tap: () => void };
+  } = $props();
+  const words = getWords(),
+    { followBack } = pickUsingWords(words.locale);
 </script>
 
 {#snippet face()}<Face name={item.name} src={item.photo} />{/snippet}
@@ -35,7 +49,7 @@
   />
 {/snippet}
 
-<li tabindex="-1">
+<li tabindex="-1" class:follows={!!follow}>
   {#if item.href}
     <a
       class="rk-row"
@@ -49,8 +63,18 @@
     >
       {@render content()}
     </a>
+    {#if follow}<Button
+        variant={follow.on ? "quiet" : "main"}
+        state={follow.phase === "saving" ? "busy" : "rest"}
+        busyWord={follow.on ? words.follow.following : followBack}
+        aria-pressed={follow.on}
+        aria-label={`${follow.on ? words.follow.following : followBack}: ${item.name}`}
+        onclick={follow.tap}
+      >
+        {follow.on ? words.follow.following : followBack}
+      </Button>{/if}
   {:else}
-    {@render content()}
+    <div class="still">{@render content()}</div>
     {#if item.strike}{#await loadLookAgain() then LookAgain}<LookAgain kind="strike" id={item.strike} />{/await}{/if}
   {/if}
 </li>
@@ -62,8 +86,41 @@
   }
   a {
     display: block;
-    padding-inline: var(--space-3);
+    padding-inline: var(--space-4);
+    border-radius: var(--radius-tile);
     text-decoration: none;
+  }
+  li > a:first-child {
+    margin-top: 0;
+  }
+  .still {
+    padding-inline: var(--space-4);
+    border-radius: var(--radius-tile);
+    background: var(--pg-card);
+  }
+  /* The button lies on the row, and is no part of its link. */
+  .follows {
+    position: relative;
+  }
+  .follows > a {
+    padding-inline-end: calc(var(--follow-back) + 2 * var(--space-3));
+  }
+  .follows > :global(.button) {
+    position: absolute;
+    inset-block-start: 50%;
+    inset-inline-end: var(--space-3);
+    transform: translateY(-50%);
+    max-width: var(--follow-back);
+    min-height: var(--target-small);
+    padding: var(--space-2) var(--space-4);
+    border-radius: var(--radius-field);
+    font-size: var(--text-md);
+  }
+  .follows > :global(.button.quiet) {
+    background: var(--pg-bg);
+  }
+  li {
+    --follow-back: 9.5rem;
   }
   .care {
     display: grid;

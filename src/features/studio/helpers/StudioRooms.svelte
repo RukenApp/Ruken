@@ -5,6 +5,7 @@
   import Row from "../../../lib/ui/Row.svelte";
   import { getWords } from "../../../lib/ui/words.ts";
   import { pickHistoryWords } from "../../../lib/words/history/index.ts";
+  import { pickUsingWords } from "../../../lib/words/using/index.ts";
   import { kept } from "../../profiles/profiles.browser.ts";
   import RoomTop from "../../shell/RoomTop.svelte";
   import "../studio.css";
@@ -18,6 +19,7 @@
     team,
     start = false,
     history = true,
+    did = false,
     notices = null,
   }: {
     name: string;
@@ -33,12 +35,14 @@
     } | null;
     /** They may start a studio with a team. */ start?: boolean;
     /** Not for someone who only sees numbers. */ history?: boolean;
+    /** Who did what as the studio, for its Owners and the people who can edit. */ did?: boolean;
     /** The way to what Ruken emails them about, already written. None for someone it isn't for. */ notices?: {
       title: string;
       line: string;
     } | null;
   } = $props();
   const w = pickHistoryWords(getWords().locale).rooms;
+  const { did: u } = pickUsingWords(getWords().locale);
   const to = (path: `/make/${string}`) => resolve(kept(path) as PathnameWithSearchOrHash);
 </script>
 
@@ -64,6 +68,7 @@
       href={to("/make/studio/keys")}
     />
     {#if history}<Row icon="clock" title={w.history} line={w.historyLine} href={to("/make/studio/history")} />{/if}
+    {#if did}<Row icon="clock" title={u.title} line={u.way} href={to("/make/studio/did")} />{/if}
     {#if notices}<Row icon="bell" title={notices.title} line={notices.line} href={resolve("/studio/notices")} />{/if}
   </div>
 </section>

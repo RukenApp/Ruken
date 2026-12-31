@@ -7,6 +7,12 @@
     markInboxSeen,
     type InboxFilter,
   } from "../../features/inbox/inbox.browser.ts";
+  import { followMaker } from "../../features/actions/actions.browser.ts";
+  import { getWords } from "../../lib/ui/words.ts";
+  import { pickActionWords } from "../../lib/words/actions/index.ts";
+  import PageFeedback from "../PageFeedback.svelte";
+  import { pageCommands } from "../page-actions.svelte.ts";
+  import type { NoticeRow } from "../../features/inbox/inbox.browser.ts";
   import type { PageProps } from "./$types";
 
   let { data }: PageProps = $props();
@@ -20,13 +26,40 @@
         if (await markInboxSeen(asOf)) await invalidate("inbox:new");
       });
   });
+  const words = pickActionWords(getWords().locale);
+  // One for each person, whatever row they are on, and all anew when the page is another account's.
+  const following = $derived.by(() => {
+    const using = data.using,
+      commands = pageCommands("/inbox", true, words.failed, using),
+      // eslint-disable-next-line svelte/prefer-svelte-reactivity -- Only a place to keep what each row made.
+      people = new Map<string, ReturnType<typeof commands.toggle>>();
+    function follow({ href, name, following }: NoticeRow) {
+      const handle = href!.slice(2);
+      let one = people.get(handle);
+      if (!one)
+        people.set(
+          handle,
+          (one = commands.toggle(
+            handle,
+            !!following,
+            (id, on) => followMaker(handle, id, on),
+            words.unfollowed(name ?? ""),
+            using ? words.as.follow(using.name) : undefined,
+          )),
+        );
+      return one;
+    }
+    return { commands, follow };
+  });
   function change(filter: InboxFilter) {
     return goto(resolve(filter === "everything" ? "/inbox" : `/inbox?show=${filter}`));
   }
 </script>
 
 <svelte:head><title>{data.title}</title><meta name="robots" content="noindex" /></svelte:head>
+<PageFeedback commands={following.commands} />
 <InboxScreen
+  follow={following.follow}
   state={data.state}
   filter={data.filter}
   inbox={data.inbox}

@@ -62,17 +62,18 @@
     if (now) return void (open = false);
     going = id;
     problem = "";
-    let status = 0;
+    let said: { done?: true; problem?: string } = {};
     try {
-      ({ status } = await send("/api/studios/use", { method: "PUT", body: { studio: id } }, timedFetch));
+      const response = await send("/api/studios/use", { method: "PUT", body: { studio: id } }, timedFetch);
+      if (response.ok) said = await response.json();
     } catch {
       /* It says so under the list. */
     }
     // It stays busy until the page of the one they picked is there.
-    if (status === 200 || status === 204) return visit("/me");
+    if (said.done) return visit("/me");
     going = undefined;
-    problem = status === 404 ? w.gone : w.failed;
-    if (status === 404) void read();
+    problem = said.problem === "gone" ? w.gone : w.failed;
+    if (said.problem === "gone") void read();
   }
 </script>
 
@@ -85,7 +86,7 @@
         <li>
           <button
             type="button"
-            class="row"
+            class="row rk-row"
             aria-pressed={account.now}
             data-pad-first={account.now ? "" : undefined}
             onclick={() => pick(account)}
@@ -101,7 +102,7 @@
         </li>
       {/each}
       {#if list.starts}<li>
-          <button type="button" class="row" onclick={() => going === undefined && visit("/studio/new")}>
+          <button type="button" class="row rk-row" onclick={() => going === undefined && visit("/studio/new")}>
             <Icon name="plus" size="small" /><b class="words">{w.start}</b>
           </button>
         </li>{/if}
@@ -126,9 +127,8 @@
     width: 100%;
     min-height: calc(var(--target-big) + var(--space-4));
     padding: var(--space-3) var(--space-4);
-    border: 0;
+    --row-bg: var(--felt-raised);
     border-radius: var(--radius-tile);
-    background: var(--felt-raised);
     color: var(--chalk);
     font: var(--weight-text) var(--text-md) / var(--line-tight) var(--font-text);
     text-align: left;

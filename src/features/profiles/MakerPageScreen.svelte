@@ -4,6 +4,7 @@
   import FriendActivity from "./FriendActivity.svelte";
   import { getContext, tick, untrack, type Snippet } from "svelte";
   import { resolve } from "$app/paths";
+  import { page } from "$app/state";
   import { FRAME, type FrameContext } from "../shell/connection.ts";
   import LanguagePicker from "../shell/LanguagePicker.svelte";
   import Button from "../../lib/ui/Button.svelte";
@@ -250,10 +251,10 @@
           <div class="offline"><NoConnectionCard now={frame.now} onretry={() => frame.retry()} /></div>
         {:else}
           {#if profile.takenDown}<TakenDown reason={profile.takenDown} {languages} />
-          {:else if profile.privacy === "hidden"}
+          {:else if profile.privacy === "hidden" && profile.edits}
             <Tile title={people.page.private}>
               {#snippet actions()}
-                <form method="post" action={resolve("/make/page") + "?as=me"}>
+                <form method="post" action={resolve("/make/page") + "?as=" + (page.data.using?.id ?? "me")}>
                   <Button type="submit">{people.page.publish}</Button>
                 </form>
               {/snippet}

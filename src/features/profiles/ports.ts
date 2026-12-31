@@ -16,7 +16,9 @@ export type PersonItem = {
   review?: { stars: number; text: string };
 };
 /** The lists only you see, on your own page. */
-export type OwnTabs = Record<"library" | "saved" | "liked", { label: string; list: Snippet }>;
+type OwnTab = { label: string; list: Snippet };
+/** A studio has no Library, as nobody plays as one. */
+export type OwnTabs = Record<"saved" | "liked", OwnTab> & { library?: OwnTab };
 export type PersonList = { items: PersonItem[]; next: number | null };
 export type ProfileClip = { id: string; name: string } & (
   { state: OwnState; poster: string | null } | { state: null; poster: string; watched: number }
