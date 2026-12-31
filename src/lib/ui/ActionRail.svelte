@@ -57,6 +57,7 @@
   {#each items as item (item.action)}
     {@const label = words.rail[item.action]}
     {@const count = counts[item.action]}
+    {@const named = !!sound && !tunes && item.action === "more"}
     <button
       type="button"
       class="item"
@@ -71,7 +72,7 @@
       onclick={() => onaction?.(item.action)}
     >
       <span class="round rk-glass"><Icon name={item.icon} filled={on[item.action] ?? false} /></span>
-      {#if count}<span class="count">{count}</span>{/if}
+      {#if count || named}<span class="count" class:named>{count ?? label}</span>{/if}
     </button>
   {/each}
   {#if tunes}
@@ -167,7 +168,8 @@
     .more {
       display: flex;
     }
-    .extra {
+    .extra,
+    .named {
       display: none;
     }
   }
