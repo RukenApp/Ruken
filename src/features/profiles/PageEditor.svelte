@@ -21,7 +21,8 @@
   const { pageEditor: w, checks: c, hid } = pickProfileWords(locale);
   /** What a row or this page is called. A studio isn't "you". */
   const title = $derived(profile.studio ? w.studio.title : w.title);
-  const named = (id: keyof typeof w.rooms) => (id === "about" && profile.studio ? w.studio.about : w.rooms[id]);
+  const named = (id: keyof typeof w.rooms) =>
+    profile.studio && (id === "name" || id === "about") ? w.studio[id] : w.rooms[id];
   const news = (kind: "photo" | "banner") => {
     const check = profile.checks[kind];
     return check ? (check.state === "held" ? c.held : c.refused[kind]) : undefined;

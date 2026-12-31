@@ -319,7 +319,13 @@
         </Button>
       {/each}
     {:else if room === "name"}
-      <TextField name="value" label={w.rooms.name} value={profile.name} hint={errors.name} disabled={saving} />
+      <TextField
+        name="value"
+        label={profile.studio ? w.studio.name : w.rooms.name}
+        value={profile.name}
+        hint={errors.name}
+        disabled={saving}
+      />
     {:else if room === "about"}
       <TextField
         name="value"
@@ -341,6 +347,9 @@
 </EditorForm>
 
 <style>
+  p {
+    margin: 0;
+  }
   [data-check] {
     display: grid;
     justify-items: start;

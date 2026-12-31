@@ -110,7 +110,9 @@
       {#if rooms}<Row
           href={resolve(kept("/make/studio") as PathnameWithSearchOrHash)}
           title={studio?.id ? name : r.tile}
-          line={studio?.id && studio.role ? s.role[studio.role] + " · " + r.tileLine : r.tileOwn}
+          line={studio?.id && studio.role
+            ? s.role[studio.role] + " · " + (studio.role === "owner" ? r.tileOwner : r.tileLine)
+            : r.tileOwn}
           icon="you"
         />
       {:else if studio?.id && studio.role}<Row

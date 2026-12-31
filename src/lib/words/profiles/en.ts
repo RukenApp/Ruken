@@ -80,7 +80,9 @@ export const words = {
     /** The same for a studio, which isn't "you". */
     studio: {
       title: "The studio's page",
+      name: "Name",
       about: "About the studio",
+      unlisted: "Its page is down.",
       questions: { name: "What's the studio called?", about: "Say one line about the studio" },
     },
     oldAddress: "If you change it, links to your old address stop working, and anyone can take it.",

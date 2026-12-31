@@ -89,6 +89,8 @@ export interface StudioRow {
   handle: string | null;
   name: string;
   photo: string | null;
+  /** Whether its page is up. */
+  listed: boolean;
   role: TeamRole | null;
   games: number;
   now: boolean;
