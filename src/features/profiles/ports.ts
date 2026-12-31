@@ -96,6 +96,8 @@ export type PageResult = "done" | "changed" | "missing";
 
 export type EditorRoom = "banner" | "sections" | "address" | "name" | "about" | "photo" | "colours" | "take-down";
 export type EditorProblem = { problem: string; suggestions?: string[] };
+/** The game at the top of a page, as its preview shows it. */
+export type PreviewGame = MakerPage["games"][number];
 export interface EditorPage {
   /** They have a game that is live. */ maker: boolean;
   /** They have a game, live or not, or it is a studio. They keep a photo and a banner while a player's are off. */ makes: boolean;
@@ -110,6 +112,8 @@ export interface EditorPage {
   oneLine: string;
   photo: string | null;
   themeId: number;
+  /** The colours of `themeId`, or null for Ruken's own. */
+  look: PageLook | null;
   listed: boolean;
   /** Why Ruken took the page down. Its owner can't put it back up while this is set. */
   takenDown: string | null;

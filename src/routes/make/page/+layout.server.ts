@@ -1,4 +1,5 @@
-import type { EditorPage } from "../../../features/profiles/profiles.ts";
+import { pageLook, type EditorPage } from "../../../features/profiles/profiles.ts";
+import { pickProfileWords } from "../../../lib/words/profiles/index.ts";
 import { keepAs, owner } from "./editor.server.ts";
 import type { LayoutServerLoad } from "./$types";
 
@@ -17,6 +18,7 @@ export const load: LayoutServerLoad = async event => {
     oneLine,
     views,
     themeId,
+    look: pageLook(themeId),
     listed,
     takenDown,
     hid,
@@ -25,5 +27,8 @@ export const load: LayoutServerLoad = async event => {
   const as = event.locals.studio?.id ?? "me";
   // Read again when they come here for another studio.
   void event.url.searchParams.get("as");
-  return { profile, menu: false, topRow: true, as, keep: keepAs(event) };
+  const { languages } = await event.parent();
+  const { title, studio } = pickProfileWords(languages).pageEditor,
+    tabName = profile.studio ? studio.title : title;
+  return { profile, tabName, menu: false, topRow: true, as, keep: keepAs(event) };
 };

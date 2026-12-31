@@ -115,23 +115,22 @@
 <style>
   .awards {
     display: grid;
+    gap: var(--space-2);
     padding: var(--space-3);
   }
   .award {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
-    gap: 0 var(--space-3);
+    gap: var(--space-2) var(--space-3);
   }
-  .award + .award {
-    border-top: var(--thin-line) solid var(--wash);
+  .award > :global(.row:not(:has(+ .copy))) {
+    grid-column: 1 / -1;
   }
   .awards :global(.row) {
     display: grid;
     grid-template-columns: 4.5rem minmax(0, 1fr) auto;
     gap: var(--space-3);
-    border-top: 0;
-    padding: var(--space-3) var(--space-2);
   }
   .awards :global(:is(.words, .title)) {
     min-width: 0;

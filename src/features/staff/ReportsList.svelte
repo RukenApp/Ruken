@@ -224,7 +224,7 @@
 >
   {#if again?.n}<LookAgainRow {...again} />{/if}
   {#if view.stores.length}
-    <div class="stores" data-stores-off>
+    <div data-stores-off>
       {#each view.stores as { slug, name, by, at } (slug)}
         <Row
           icon="bag"
@@ -362,14 +362,6 @@
     />{/if}{/key}
 
 <style>
-  .stores {
-    border-radius: var(--radius-field);
-    background: var(--felt-raised);
-    padding-inline: var(--space-2);
-  }
-  .stores :global(.row:first-child) {
-    border-top: 0;
-  }
   .list {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -398,8 +390,9 @@
     flex: 1;
     min-width: 0;
   }
+  /* The article is the button's box here, with the box to tick beside it. */
   article :global(.row) {
-    border-top: 0;
+    background: none;
   }
   article b {
     color: var(--chalk);

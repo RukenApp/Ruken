@@ -110,7 +110,9 @@
       {#if rooms}<Row
           href={resolve(kept("/make/studio") as PathnameWithSearchOrHash)}
           title={studio?.id ? name : r.tile}
-          line={studio?.id && studio.role ? s.role[studio.role] + " · " + r.tileLine : r.tileOwn}
+          line={studio?.id && studio.role
+            ? s.role[studio.role] + " · " + (studio.role === "owner" ? r.tileOwner : r.tileLine)
+            : r.tileOwn}
           icon="you"
         />
       {:else if studio?.id && studio.role}<Row
@@ -246,10 +248,7 @@
   }
   [data-working],
   [data-asks] {
-    gap: 0;
-  }
-  :is([data-working], [data-asks]) > :global(:first-child) {
-    border-top: 0;
+    gap: var(--space-2);
   }
   :is([data-working], [data-asks]) > :global(.row) {
     display: grid;

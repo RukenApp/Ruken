@@ -1,5 +1,6 @@
 <!-- The staple of Settings, Studio rooms, the inbox and every staff list (components.md section 6): a picture or icon,
-     a title, a line under it, a value or count, and an arrow when it goes somewhere. A new one carries the dot; what
+     a title, a line under it, a value or count, and an arrow when it goes somewhere. One that is pressed is a solid
+     button (tokens.css, .rk-row); one that only tells is plain, with a straight line between it and the row above. A new one carries the dot; what
      it quotes (an answer in the inbox) comes as `below`. -->
 <script lang="ts">
   import type { Snippet } from "svelte";
@@ -55,7 +56,7 @@
 {#if href}
   <!-- eslint-disable svelte/no-navigation-without-resolve -- The caller supplies the full address. -->
   <a
-    class="row"
+    class="row rk-row"
     {href}
     target={external ? "_blank" : undefined}
     rel={external ? externalRel : undefined}
@@ -65,7 +66,7 @@
   </a>
   <!-- eslint-enable svelte/no-navigation-without-resolve -->
 {:else if onclick}
-  <button type="button" class="row" data-state={fresh ? "new" : "rest"} {onclick}>{@render inside()}</button>
+  <button type="button" class="row rk-row" data-state={fresh ? "new" : "rest"} {onclick}>{@render inside()}</button>
 {:else}
   <div class="row" data-state={fresh ? "new" : "rest"}>{@render inside()}</div>
 {/if}
@@ -77,11 +78,7 @@
     gap: var(--space-3);
     width: 100%;
     min-height: var(--target-big);
-    padding: var(--space-3) var(--space-2);
-    border: 0;
-    border-top: var(--thin-line) solid var(--wash);
-    border-radius: var(--radius-field);
-    background: none;
+    padding: var(--space-3);
     color: var(--chalk);
     font: var(--weight-text) var(--text-md) / var(--line-text) var(--font-text);
     text-align: left;
@@ -89,6 +86,13 @@
   }
   button.row {
     cursor: pointer;
+  }
+  div.row {
+    padding-inline: var(--space-2);
+  }
+  div.row:not(:first-child),
+  :global(:where(li + li)) > div.row {
+    border-top: var(--thin-line) solid var(--wash);
   }
   .pic {
     display: grid;
@@ -102,6 +106,9 @@
     border-radius: var(--radius-box);
     background: var(--felt);
     color: var(--pay-light);
+  }
+  :global(.rk-row) .mark {
+    background: var(--wash);
   }
   .words {
     display: grid;
@@ -127,6 +134,9 @@
     padding: var(--space-3);
     border-radius: var(--radius-box);
     background: var(--felt);
+  }
+  :global(.rk-row) .below {
+    background: var(--felt-deep);
   }
   .dot {
     width: var(--dot-small);
