@@ -9,10 +9,22 @@ export function movePages() {
   // Until the browser has its picture of the old page, the next page waits. One asked for meanwhile waits behind it, or the
   // earlier page would be drawn over the later one.
   let started: Promise<void> | undefined;
+  // The page on its way in. Pressed meanwhile, Back leaves that one, though Kit still says it leaves the page before it.
+  let coming: string | undefined;
   onNavigate(navigation => {
     const { from, to, shallow, complete } = navigation;
-    if (shallow || !from || !to) return started;
-    const [leaves, comes] = [from.url.pathname, to.url.pathname];
+    if (shallow || !from || !to) {
+      coming = undefined;
+      return started;
+    }
+    const comes = to.url.pathname,
+      // The page on its way in, asked for again, still leaves the one before it.
+      leaves = coming && coming !== comes ? coming : from.url.pathname;
+    coming = comes;
+    complete.then(
+      () => (coming = undefined),
+      () => {},
+    );
     // A frame kept from an earlier visit is out of date, however the feed is left.
     if (leaves.startsWith("/feed")) takeFrame();
     // Safari draws its own move for a swipe back.
@@ -28,7 +40,7 @@ export function movePages() {
         // Settings is a card over an empty page, which may open only once its screen is in.
         document.documentElement.toggleAttribute(
           "data-cards",
-          [from, to].some(({ url }) => url.pathname.startsWith("/settings")),
+          [leaves, comes].some(path => path.startsWith("/settings")),
         );
         const pages = document.startViewTransition(() => {
           go();

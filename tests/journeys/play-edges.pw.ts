@@ -237,6 +237,8 @@ test("time in a game counts only while someone plays, and brings it to Keep play
     const paused = beats.length;
     await beat(() => expect(beats.length).toBeGreaterThan(paused));
     expect(beats.slice(paused)).not.toContain(true);
+    // Ruken keeps both, so the time counts for the player and for the game's maker.
+    expect(new Set(await member.beats())).toEqual(new Set([true, false]));
     await openApp(page, "/me");
     await expect(page.getByRole("link", { name: /Orbit Hop/ })).toHaveAttribute("href", "/play/test-orbit-hop");
   } finally {

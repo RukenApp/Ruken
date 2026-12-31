@@ -1,12 +1,13 @@
 // The private beta, on the copy of the app that is invite only (playwright.config.ts): a link lets someone straight in, and whoever joins
 // without one waits until the Owner lets them in. What each refusal says is in tests/features/accounts/invites.pg.ts.
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
+import { createHmac, randomBytes } from "node:crypto";
 import { rolesOf } from "../../src/features/staff/jobs.ts";
 import { words } from "../../src/lib/words/en.ts";
 import { words as emailWords } from "../../src/lib/words/email/en.ts";
 import { words as invites } from "../../src/lib/words/invites/en.ts";
 import { words as staffWords } from "../../src/lib/words/staff/en.ts";
-import { phoneOf, somewhereElse } from "../support/accounts.ts";
+import { phoneOf, secret, somewhereElse } from "../support/accounts.ts";
 import { BOOKS_ORIGIN } from "../support/books-app.ts";
 import { withOwnBooks } from "../support/own-books.ts";
 import { openApp } from "../support/phone.ts";
@@ -157,6 +158,97 @@ test("the Owner's link lets someone in, and someone without one waits until the 
       await expect(river.guest).toHaveURL(/\/settings$/);
     } finally {
       await Promise.all([dana.leave(), river.leave()]);
+    }
+  });
+});
+
+/** Noor runs Ruken, with nobody asked yet. */
+async function owns({ db, noor }: Parameters<Parameters<typeof withOwnBooks>[2]>[0]) {
+  await db.staffMember.updateMany({ where: { userId: noor.id }, data: { job: "owner" } });
+  await db.staffAssignment.createMany({
+    data: rolesOf("owner").map(role => ({ userId: noor.id, role })),
+    skipDuplicates: true,
+  });
+  await db.invite.deleteMany();
+}
+
+test("a link the Owner turned off lets nobody else in", async ({ page }, info) => {
+  await withOwnBooks(page, info, async crew => {
+    const { db } = crew,
+      token = randomBytes(16).toString("base64url");
+    await owns(crew);
+    await db.invite.create({ data: { token, places: 5, madeAt: new Date() } });
+    const { guest, leave } = await visitor(page, info);
+    try {
+      await openApp(guest, "/i/" + token);
+      await expect(card(guest).getByRole("heading")).toHaveText(invites.signUp.invited);
+
+      const room = page.locator('[data-staff-room="owner"]'),
+        row = room.locator(`[data-invite="${token}"]`);
+      await openApp(page, "/staff/owner");
+      await waitForState(room, "ready");
+      await row.getByRole("button", { name: o.invites.end }).click();
+      await expect(page.locator(".toast")).toContainText(o.invites.ended);
+      await expect(row).toContainText(o.invites.off);
+      await expect(row.getByRole("button")).toHaveCount(0);
+
+      await openApp(guest, "/i/" + token);
+      await expect(card(guest)).toContainText(invites.signUp.old);
+    } finally {
+      await leave();
+    }
+  });
+});
+
+test("someone on the wait list deletes their account, changes their mind, and still waits", async ({ page }, info) => {
+  await withOwnBooks(page, info, async ({ db }) => {
+    const { guest, leave } = await visitor(page, info),
+      id = "w" + crypto.randomUUID().replaceAll("-", "").slice(0, 23),
+      session = crypto.randomUUID(),
+      s = words.settings;
+    const status = async () => (await db.user.findUniqueOrThrow({ where: { id } })).status;
+    try {
+      await db.user.create({
+        data: {
+          id,
+          name: "River",
+          email: id + "@test.ruken.invalid",
+          adultOn: new Date("2015-01-01"),
+          waitingSince: new Date(),
+          sessions: { create: { token: session, expiresAt: new Date(Date.now() + 3600_000) } },
+        },
+      });
+      await guest.context().addCookies([
+        {
+          name: "rk_session",
+          url: BOOKS_ORIGIN,
+          httpOnly: true,
+          value: encodeURIComponent(session + "." + createHmac("sha256", secret).update(session).digest("base64")),
+        },
+      ]);
+      await openApp(guest, "/waiting");
+      const ask = guest.locator("[data-waiting]").getByRole("button", { name: s.delete }),
+        question = guest.getByRole("dialog", { name: s.question });
+      await ask.click();
+      await checkCard(guest);
+      await question.getByRole("button", { name: s.keep }).click();
+      await expect(question).toHaveCount(0);
+      expect(await status()).toBe("active");
+
+      await ask.click();
+      await question.getByRole("button", { name: s.delete }).click();
+      await expect(guest).toHaveURL("/settings");
+      await waitForState(guest.locator('[data-settings="settings"]'), "deleting");
+      expect(await status()).toBe("pending_deletion");
+
+      await guest.getByRole("button", { name: s.keep }).click();
+      await expect(guest).toHaveURL("/waiting");
+      expect(await db.user.findUniqueOrThrow({ where: { id } })).toMatchObject({
+        status: "active",
+        waitingSince: expect.any(Date),
+      });
+    } finally {
+      await leave();
     }
   });
 });

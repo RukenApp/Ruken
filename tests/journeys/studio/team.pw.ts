@@ -151,6 +151,10 @@ test("someone starts a studio and asks a friend on, who sees its numbers and not
     await mia.button("Take back the invite to Jo").press("Enter");
     await expect(page.getByText("Invite to Jo taken back")).toBeVisible();
     await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+    // It is still taken back when the page opens again.
+    await page.reload();
+    await expect(team).toContainText("Just you");
+    await expect(team).not.toContainText("waiting for a yes");
     await send(jo.handle);
     await expect(team).toContainText("waiting for a yes");
     await checkPage(page);
@@ -506,5 +510,82 @@ test("a maker moves a game they already have into their studio, and players find
         data: { makerUserId: kept.studioId, state: "taken_down" },
       });
     await finish(mia);
+  }
+});
+
+test("someone picks where they work, says no to an invite, shows on a studio's page again, and is taken off its team", async ({
+  page,
+}, info) => {
+  const mia = await someone(page, info, "237", "Mia"),
+    jo = await other(page, info, "241", "Jo"),
+    name = "Moss " + mia.id.slice(0, 8);
+  try {
+    const studioId = await studioOf(mia, name),
+      slug = await gameOf(mia, studioId);
+    const memberOf = (userId: string) => mia.db.studioMember.findMany({ where: { studioId, userId } });
+
+    // Where they work is kept: the Studio opens there the next time too.
+    const works = async (where: string, shows: string) => {
+      await openApp(page, "/studio/switch");
+      await waitForState(page.locator("[data-studio-switch]"), "ready");
+      await page
+        .locator("[data-studio-switch]")
+        .getByRole("button", { name: new RegExp("^" + where) })
+        .press("Enter");
+      await expect(page).toHaveURL(/\/make$/);
+      await openApp(page, "/make");
+      await expect(page.getByRole("link", { name: new RegExp(shows) })).toBeVisible();
+    };
+    await works("Mia", "Mia Your own studio");
+    await expect(page.getByRole("link", { name: /Moss Runner/ })).toHaveCount(0);
+    await works(name, "Moss Runner");
+
+    // Jo is asked on, and says no.
+    await openApp(page, "/studio/team/" + studioId);
+    const people = page.locator("[data-people]");
+    await mia.button("Invite someone").click();
+    await page.getByLabel("Their Ruken name or link").fill(jo.handle);
+    await mia.button("Send invite").click();
+    await expect(people).toContainText("waiting for a yes");
+    await openApp(jo.page, "/inbox");
+    const asked = jo.page.getByRole("link", { name: `Mia asked you to join ${name}` });
+    await asked.click();
+    await jo.button("No thanks").click();
+    await expect(jo.page).toHaveURL(/\/inbox$/);
+    await openApp(jo.page, "/inbox");
+    await expect(asked).toHaveCount(0);
+    expect(await memberOf(jo.id)).toEqual([]);
+    await openApp(page, "/studio/team/" + studioId);
+    await expect(people).not.toContainText("Jo");
+
+    // On the team but hidden, Jo shows on the studio's page again.
+    await mia.db.studioMember.create({
+      data: { studioId, userId: jo.id, role: "numbers", joinedAt: new Date(), working: true, shown: false },
+    });
+    await openApp(jo.page, "/studio/team/" + studioId);
+    const shown = jo.page.getByRole("switch", { name: "Show me on the studio's page" });
+    await expect(shown).not.toBeChecked();
+    await shown.click();
+    await expect(shown).toBeChecked();
+    await expect(jo.page.locator("[data-people]")).not.toContainText("hidden from the page");
+    const { handle: address } = await mia.db.makerPage.findUniqueOrThrow({ where: { userId: studioId } });
+    await openApp(page, "/@" + address);
+    await expect(page.getByRole("region", { name: "The team" }).getByRole("link")).toHaveText([/Mia/, /Jo/]);
+
+    // Taken off the team, which asks first, Jo can't open its games.
+    expect((await jo.page.request.get("/make/" + slug)).status()).toBe(200);
+    await openApp(page, "/studio/team/" + studioId);
+    await people.getByRole("button", { name: /^Jo / }).click();
+    await mia.button("Remove Jo from the team").click();
+    const sure = page.getByRole("dialog", { name: "Remove Jo from the team?" });
+    await pageHasSettled(page, "dialog[open]");
+    await checkPage(page);
+    await sure.getByRole("button", { name: "Remove", exact: true }).click();
+    await expect(page.getByText("Jo is off the team")).toBeVisible();
+    await expect(people).not.toContainText("Jo");
+    expect(await memberOf(jo.id)).toEqual([]);
+    expect((await jo.page.request.get("/make/" + slug)).status()).toBe(404);
+  } finally {
+    await finish(mia, jo);
   }
 });

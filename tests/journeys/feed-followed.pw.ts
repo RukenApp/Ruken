@@ -33,6 +33,11 @@ test("a player follows a maker from a clip, finds their games in Followed, and u
     await expect(follow).toHaveAttribute("aria-pressed", "true");
     await page.reload();
     await expect(follow).toHaveAttribute("aria-pressed", "true");
+    // Without Undo it lasts: the maker's games are gone from Followed the next time it opens.
+    await follow.click();
+    await expect(page.getByText("Stopped following Test Maker Pixel")).toBeVisible();
+    await openApp(page, "/feed/followed");
+    await waitForState(page.locator('[data-tab="followed"]'), "empty");
   } finally {
     await finish();
   }
