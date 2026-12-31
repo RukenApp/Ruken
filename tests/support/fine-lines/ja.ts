@@ -105,4 +105,5 @@ export const fine: Fine = {
   "help:recording.1.devices.1.lines.1": {
     "has English in it": "Shift and Command are what a Mac's keys say, in Japan too",
   },
+  "legal:privacy.texts.title": { "left in English": "SMS is what Japanese calls a text message" },
 };

@@ -7,6 +7,13 @@ import { COVERED_SINCE } from "../../src/features/shell/consent.ts";
 import { TERMS_CHANGED, PRIVACY_CHANGED } from "../../src/features/pages/changed.ts";
 import { makeFormat } from "../../src/lib/words/format.ts";
 import { words as legal } from "../../src/lib/words/legal/en.ts";
+import { words as legalEs } from "../../src/lib/words/legal/es.ts";
+import { words as legalFr } from "../../src/lib/words/legal/fr.ts";
+import { words as legalJa } from "../../src/lib/words/legal/ja.ts";
+import { words as legalKo } from "../../src/lib/words/legal/ko.ts";
+import { words as legalPtBr } from "../../src/lib/words/legal/pt-BR.ts";
+import { words as legalRu } from "../../src/lib/words/legal/ru.ts";
+import { words as legalZhHans } from "../../src/lib/words/legal/zh-Hans.ts";
 import { words as site } from "../../src/lib/words/site/en.ts";
 import { words } from "../../src/lib/words/en.ts";
 import { layoutProblems } from "../support/layout.ts";
@@ -351,3 +358,26 @@ test("a long read is readable at twice the size on a phone", async ({ page }) =>
     expect(await page.locator("article").evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0);
   }
 });
+
+for (const theirs of [legalEs, legalPtBr, legalJa, legalKo, legalZhHans, legalFr, legalRu])
+  test(`Terms, Privacy and Cookies are whole in ${theirs.locale}`, async ({ page, baseURL }, info) => {
+    await page.context().addCookies([{ name: "rk_lang", value: theirs.locale, url: baseURL! }]);
+    for (const [path, copy] of [
+      ["/terms", theirs.terms],
+      ["/privacy", theirs.privacy],
+      ["/cookies", theirs.cookiePage],
+    ] as const) {
+      await openApp(page, path);
+      await waitForState(page.locator(".long-read"), "ready");
+      await expect(page.locator("html")).toHaveAttribute("lang", theirs.locale);
+      await expect(page.getByRole("heading", { level: 1, name: copy.title })).toBeVisible();
+      for (const line of copy.short) await expect(page.locator("#short").getByText(line)).toBeVisible();
+      expect(await layoutProblems(page)).toEqual([]);
+      if (path !== "/cookies")
+        await expect(page.getByRole("article").getByRole("link", { name: "hello@ruken.io" })).toHaveAttribute(
+          "href",
+          "mailto:hello@ruken.io",
+        );
+      await page.screenshot({ path: info.outputPath(path.slice(1) + ".png"), fullPage: true });
+    }
+  });

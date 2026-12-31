@@ -52,7 +52,7 @@ export const words = {
       title: "Your account",
       bullets: [
         "Keep your password to yourself. What happens on your account is up to you.",
-        "You can change your password, or delete your account, at any time from You.",
+        "You can change your password, or delete your account, at any time in Settings.",
       ],
     },
     membership: {
@@ -248,7 +248,7 @@ export const words = {
       title: "Your feed",
       bullets: [
         'If you\'re signed in, you can tell your feed what you want more of and less of: from a game in the feed, from Your feed in your account, or by answering "Good pick?". We keep what you chose, and when.',
-        "You see all of it on Your feed, and you can take any of it off. Start over forgets all of it. Turning off Learn from what I do keeps nothing new, and turning it back on starts fresh.",
+        "You see all of it on Your feed, and you can take any of it off. Start over forgets all of it. Turning off Learn from what I watch keeps nothing new, and turning it back on starts fresh.",
         "It's gone when you delete your account.",
       ],
     },
@@ -316,6 +316,7 @@ export const words = {
         "GitHub, for makers only, lets Ruken read the repositories they pick.",
         "Sentry helps us find errors.",
         "PostHog counts what people watch and press, and keeps it in the EU.",
+        "Zoho holds our mailbox: what you email us, and our answers, until we delete them.",
       ],
     },
     where: {
@@ -341,9 +342,9 @@ export const words = {
     choices: {
       title: "Your choices",
       bullets: [
-        'Delete your account: go to You, then "Delete my account".',
-        'Change your password: go to You, then "Change password".',
-        'Remove a computer: go to You, then "Your computers", then "Remove".',
+        'Delete your account: open Settings, then "Delete my account".',
+        'Change your password: open Settings, then "Password".',
+        `Remove a computer: open Settings, then "Where you're signed in", then "Remove" under Your computers.`,
       ],
     },
     ask: {

@@ -1,6 +1,6 @@
 # Ruken's words in other languages
 
-For anyone who writes or reads a translation (plan, Slice 11.6). One language is one set of files: `<code>.ts` beside every `en.ts` in `src/lib/words`, except the folders that stay in English (`staff`, `moneydesk`, `creatordesk`, `helpdesk`, `legal`). A language is all there or not there: `tests/lib/words/translations.test.ts` fails while a folder is missing.
+For anyone who writes or reads a translation (plan, Slice 11.6). One language is one set of files: `<code>.ts` beside every `en.ts` in `src/lib/words`, except the folders that stay in English (`staff`, `moneydesk`, `creatordesk`, `helpdesk`). A language is all there or not there: `tests/lib/words/translations.test.ts` fails while a folder is missing.
 
 ## How Ruken sounds
 

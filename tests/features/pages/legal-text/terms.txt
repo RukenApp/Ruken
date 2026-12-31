@@ -22,7 +22,7 @@ One person, one account. Use an email that's yours.
 If you're under 18 and already have an account, it's locked until you turn 18. You can still sign in to download your details or delete your account.
 Your account
 Keep your password to yourself. What happens on your account is up to you.
-You can change your password, or delete your account, at any time from You.
+You can change your password, or delete your account, at any time in Settings.
 What it costs
 Ruken is free until it launches. You don't give a card or payment method to join.
 Games on Ruken
@@ -58,6 +58,7 @@ If we disagree
 Write to us first. We both give it 30 days to put it right before going to court.
 The law of Illinois, in the US, applies, and its courts decide. You can use a small claims court where you live. If you're a consumer outside the US, you keep the rights your own law gives you, and you can go to court there.
 Contact
+hello@ruken.io
 Changes
 When a change matters to you, we email you at least 30 days before it starts, and ask you to agree the next time you open Ruken. If you don't agree, you can delete your account. We change the date at the top for every change.
 How the feed works

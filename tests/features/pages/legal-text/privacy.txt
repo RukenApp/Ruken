@@ -63,7 +63,7 @@ What makers see. A game's maker sees totals: how many people played, whether the
 How the feed works
 Your feed
 If you're signed in, you can tell your feed what you want more of and less of: from a game in the feed, from Your feed in your account, or by answering "Good pick?". We keep what you chose, and when.
-You see all of it on Your feed, and you can take any of it off. Start over forgets all of it. Turning off Learn from what I do keeps nothing new, and turning it back on starts fresh.
+You see all of it on Your feed, and you can take any of it off. Start over forgets all of it. Turning off Learn from what I watch keeps nothing new, and turning it back on starts fresh.
 It's gone when you delete your account.
 What you do on a clip
 Games you like, save or repost. When you press Like, Save or Repost on a game, we keep which game, which one you pressed, and when. Everyone sees how many people like a game. Your friends (people you follow who follow you back) also see your name on the games you like, and your picture if you are an adult; nobody else sees who. It's gone when you press it again, or when you delete your account.
@@ -123,6 +123,7 @@ Resend sends our emails: codes, notes about your account, answers when you write
 GitHub, for makers only, lets Ruken read the repositories they pick.
 Sentry helps us find errors.
 PostHog counts what people watch and press, and keeps it in the EU.
+Zoho holds our mailbox: what you email us, and our answers, until we delete them.
 We don't sell what we know about you, and we don't share it for ads. So if your browser sends a “do not sell” signal, there's nothing to switch off.
 Where your details are
 We keep your details in the United States. Some of the companies that help us work in other countries too. The laws there may differ from yours.
@@ -135,12 +136,13 @@ Cloudflare's network sees your internet address to bring you the page. What we k
 How long we keep it
 While you have an account, we keep what this page lists. After you delete it, the records listed under Deleting your account stay.
 Your choices
-Delete your account: go to You, then "Delete my account".
-Change your password: go to You, then "Change password".
-Remove a computer: go to You, then "Your computers", then "Remove".
+Delete your account: open Settings, then "Delete my account".
+Change your password: open Settings, then "Password".
+Remove a computer: open Settings, then "Where you're signed in", then "Remove" under Your computers.
 What you can ask for
 Wherever you live, you can ask to see what we keep about you, get a copy, have it fixed or have it deleted. Ask from the Contact page. We check it's you and answer within 4 weeks. If you don't like our answer, ask us to look again, or tell the privacy office where you live.
 Contact
+hello@ruken.io
 Under 18
 Ruken is for people 18 and up. If you're younger, you can't make an account.
 If you're under 18 and already have an account, it's locked until you turn 18. We keep what's on it. You can still sign in to download your details or delete your account.

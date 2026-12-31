@@ -10,6 +10,7 @@
   import Chips from "../../lib/ui/Chips.svelte";
   import Icon from "../../lib/ui/Icon.svelte";
   import { pickSiteWords } from "../../lib/words/site/index.ts";
+  import EmailLink from "./contact/EmailLink.svelte";
   import type { Part } from "./long-read.ts";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
 
@@ -105,6 +106,7 @@
         {#each part.links ?? [] as link (link.href)}<a href={resolve(link.href as PathnameWithSearchOrHash)}>
             {link.label}
           </a>{/each}
+        {#if part.email}<EmailLink />{/if}
         {#if more}{@render more(part.id)}{/if}
       </section>
     {/each}
@@ -197,6 +199,7 @@
   }
   .doc {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-4);
     min-width: 0;
     max-width: 46rem;
@@ -260,6 +263,12 @@
     display: grid;
     gap: var(--space-3);
     margin-top: var(--space-2);
+  }
+  @media (max-width: 37.5rem) {
+    /* Russian's one word for privacy is wider than a phone at the full size. */
+    h1:lang(ru) {
+      font-size: var(--title-md);
+    }
   }
   @media (max-width: 15rem) {
     h1 {

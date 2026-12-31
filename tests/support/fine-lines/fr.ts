@@ -70,4 +70,10 @@ export const fine: Fine = {
     "has English in it": "the name of Unity's own setting",
     "word list's word": "Player Settings is the name of a Unity menu",
   },
+  "legal:terms.contactLink": word,
+  "legal:privacy.contactLink": word,
+  "legal:privacy.cookiesLink": word,
+  "legal:storage.signup.duration": word,
+  "legal:storage.welcome.duration": word,
+  "legal:cookiePage.title": word,
 };

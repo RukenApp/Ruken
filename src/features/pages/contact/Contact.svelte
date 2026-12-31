@@ -8,6 +8,7 @@
   import { pickContactWords } from "../../../lib/words/contact/index.ts";
   import { KINDS, type Kind } from "../../letters/letters.browser.ts";
   import LinkButton from "../LinkButton.svelte";
+  import EmailLink from "./EmailLink.svelte";
   import PageTop from "../PageTop.svelte";
 
   let { chat }: { /** They can ask from their own inbox. */ chat: boolean } = $props();
@@ -35,6 +36,7 @@
       </li>
     {/each}
   </ul>
+  <p>{w.email} <EmailLink /></p>
   {#if chat}
     <section>
       <h2>{w.member.title}</h2>

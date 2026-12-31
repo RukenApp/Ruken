@@ -467,6 +467,8 @@ The [CLI and MCP tests](../tests/api/v1-cli.pg.ts) cover the same submission and
 
 - `tests/journeys/legal.pw.ts` › `terms open for anyone, are whole, and lead to the maker agreement, the licenses, copied work, contact and privacy`
 - `tests/journeys/legal.pw.ts` › `privacy opens for anyone, says what they can ask for and where, and leads to the terms`
+- Terms, Privacy and Cookies are whole in each of the seven other languages, with the address to email: `tests/journeys/legal.pw.ts`, once for each language
+- `tests/journeys/contact.pw.ts` › `the contact and copied work pages give the address to email`
 - `tests/journeys/legal.pw.ts` › `sign-up links to the terms and to privacy, and the keyboard alone reaches them`
 - `tests/journeys/legal.pw.ts` › `the Privacy page names what marks, follows, sends, reviews and talks keep`
 - `tests/journeys/legal.pw.ts` › `Privacy explains inbox activity, maker questions and report decisions`

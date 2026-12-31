@@ -99,6 +99,13 @@ test("copied work leads to its notice, which says what it needs by keys alone", 
   expect(await layoutProblems(page)).toEqual([]);
 });
 
+test("the contact and copied work pages give the address to email", async ({ page }) => {
+  for (const path of ["/contact", "/copyright"]) {
+    await openApp(page, path);
+    await expect(page.getByRole("link", { name: "hello@ruken.io" })).toHaveAttribute("href", "mailto:hello@ruken.io");
+  }
+});
+
 test("every way to write fits, and so does the page about using Ruken with a disability", async ({ page }) => {
   for (const path of [
     "/accessibility",

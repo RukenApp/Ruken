@@ -49,4 +49,6 @@ export const fine: Fine = {
     "has English in it": "The name of Unity's own setting",
     "players?": "Player Settings is a room in Unity, and no player",
   },
+  "legal:privacy.cookiesLink": { "left in English": "Brazil calls them cookies" },
+  "legal:cookiePage.title": { "left in English": "Brazil calls them cookies" },
 };

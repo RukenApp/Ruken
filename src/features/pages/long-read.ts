@@ -11,6 +11,8 @@ export interface Part {
   text?: string;
   bullets?: readonly string[];
   after?: string;
+  /** Shows the address people can email Ruken at. */
+  email?: boolean;
   links?: readonly { href: string; label: string }[];
   items?: readonly { name: string; purpose: string; duration: string }[];
 }
@@ -48,6 +50,7 @@ export function termsSections({ terms }: LegalWordsShape): Part[] {
     ...terms[id],
     inContents: !["what", "rules", "fair", "changes"].includes(id),
     links: links[id],
+    email: id === "disagree",
   }));
 }
 
@@ -131,10 +134,10 @@ export function privacyParts(
     }
     if (id === "share" && (notices || playerEmails)) {
       const { resend } = playerEmails ? privacy.playerEmails : privacy.notices;
-      return { ...part, bullets: privacy.share.bullets.map(line => (line.startsWith("Resend ") ? resend : line)) };
+      return { ...part, bullets: privacy.share.bullets.map(line => (line.startsWith("Resend") ? resend : line)) };
     }
     if (id === "clip" && deeper) return { ...part, bullets: [...privacy.clip.bullets, privacy.deeper.clip] };
-    if (id === "ask") return { ...part, links: [{ href: "/contact", label: privacy.contactLink }] };
+    if (id === "ask") return { ...part, email: true, links: [{ href: "/contact", label: privacy.contactLink }] };
     if (id === "cookies")
       return { ...part, items: cookieList(words), links: [{ href: "/cookies", label: privacy.cookiesLink }] };
     if (id === "changes") return { ...part, links: [{ href: "/terms", label: privacy.termsLink }] };

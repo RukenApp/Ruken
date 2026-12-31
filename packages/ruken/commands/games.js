@@ -394,7 +394,7 @@ async function agree([name], ctx) {
     return;
   }
   ctx.out(agreement.heading(maker.version));
-  for (const point of maker.points) ctx.out(agreement.point(point.number, point.title, point.body));
+  for (const point of maker.points) ctx.out(agreement.point(point.number, point.title, point.body).trimEnd());
   // Only a person's own yes counts: it is typed here, and nothing else can supply it.
   if ((await ctx.prompt(agreement.typeYes)).trim().toLowerCase() !== "yes") throw new Told(agreement.notAgreed);
   await askOrTell(ctx, "POST", "/api/v1/agreement");
