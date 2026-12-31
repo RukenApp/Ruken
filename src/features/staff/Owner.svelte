@@ -106,7 +106,7 @@
     const answer = await pressTeam<object>(path, "PUT", crypto.randomUUID(), body, words);
     await onagain();
     saving = false;
-    if (answer.code) return void ([code, problem] = ["", answer.code]);
+    if (!answer.now && answer.code) return void ([code, problem] = ["", answer.code]);
     if (answer.says !== undefined)
       return void (asking ? (says = answer.says) : (toast = { message: answer.says, bad: true }));
     asking = undefined;
