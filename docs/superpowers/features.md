@@ -378,6 +378,7 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 - A game to check opens with its picture, Play it yourself and the call. What players see and its files come after: `tests/stories/staff-names.pw.ts`
 - `tests/journeys/staff-review.pw.ts` › `staff addresses answer 404 to members, makers, and signed-out visitors`
 - `tests/journeys/staff-review.pw.ts` › `a curator checks flagged files and sends back three parts with different reasons`
+- `tests/journeys/staff-review.pw.ts` › `a curator who hasn't played a changed game is sent to play it, then lets it in for players`
 - `tests/journeys/staff-review.pw.ts` › `a moderator sees anonymous reports and takes the game down for players`
 - `tests/journeys/game-page.pw.ts` › `a player reports a game, changes the reason and takes back the report`
 - `tests/journeys/game-page-edges.pw.ts` › `a report on a game that doesn't send keeps what was written and sends once on the next press`

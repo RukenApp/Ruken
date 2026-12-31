@@ -12,6 +12,7 @@
   import { timedFetch } from "../../lib/machines/budget.ts";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
   import { GameFrame, PlayNote, runsUnreal, type GameNote } from "../play/play.browser.ts";
+  import PressError from "./PressError.svelte";
   let {
     title,
     address,
@@ -63,6 +64,11 @@
     problem = says;
     void leave("failed");
   }
+  /** For a card that sends somebody here before their call. They land on the button, beside anything that goes wrong. */
+  export function playNow() {
+    giveFocus(player?.querySelector("button"));
+    if (playState !== "loading") return play();
+  }
   async function play() {
     playState = "loading";
     lock = "locked";
@@ -99,7 +105,7 @@
 </script>
 
 <div bind:this={player} inert={blocked} data-state={playState}>
-  {#if playState === "failed"}<p role="alert">{problem}</p>{/if}
+  {#if playState === "failed"}<PressError text={problem} />{/if}
   <Button variant="quiet" wide state={playState === "loading" ? "busy" : "rest"} onclick={play}>{w.play}</Button>
   {#each how as line (line)}<p>{line}</p>{/each}
   <small>{w.playing}</small>

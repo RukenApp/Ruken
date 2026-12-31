@@ -13,6 +13,7 @@
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
   import { NOTE_LETTERS, asksForNote, reasonsFor, partsProblem, noteProblem } from "../checks/checks.browser.ts";
   import LanguagePicker from "../shell/LanguagePicker.svelte";
+  import PressError from "./PressError.svelte";
   import { pressed } from "./rooms/waiting.browser.ts";
   import { dayOf, momentOf, visit, type Review, type Reported } from "./views.ts";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
@@ -20,16 +21,22 @@
   type Action = "accept" | "send-back" | "take-down" | "leave-up";
   let {
     view,
+    played = true,
+    onplay,
     action = $bindable(),
     phase = $bindable("ready"),
   }: {
     view: Review | Reported;
+    /** Whether this person played the game that waits. Until they did, "Let it in" sends them to it. */
+    played?: boolean;
+    onplay?: () => void;
     action?: Action;
     phase?: string;
   } = $props();
   const { staff: w, checks, gameFiles } = pickMakerWords(getWords().locale);
   const all = pickStaffWords(getWords().locale),
     { own, notCall, rest, shell, locale } = all;
+  const unplayed = $derived(action === "accept" && !played);
   const titles = { "send-back": w.send, "take-down": w.down, "leave-up": w.leave, accept: shell.sure };
   const decision = $derived("decision" in view ? view.decision : null);
   /** Why someone else decides, while there is still something to decide. */
@@ -64,6 +71,12 @@
   function close() {
     action = undefined;
     if (phase === "failed") phase = "ready";
+  }
+  /** The card goes first: the game covers the whole screen, and gives the focus back to its own button. */
+  async function playFirst() {
+    close();
+    await tick();
+    onplay?.();
   }
   async function decide(order: Action) {
     if (busy) return;
@@ -106,7 +119,7 @@
         {#if decision.day}<p>{all.gameCase.goesOut(dayOf(decision.day, locale))}</p>{/if}
       {/if}
       {#if theirs}<p>{own[theirs]}</p>{:else}
-        {#if phase === "failed" && !action}<p role="alert">{message}</p>{/if}
+        {#if phase === "failed" && !action}<PressError text={message} />{/if}
         {#if flagged.length}<div class="flagged" data-flagged>
             <b>{gameFiles.flagged}</b>{#each flagged as finding (finding)}<p>{finding}</p>{/each}
           </div>{/if}
@@ -140,7 +153,7 @@
     scrolls
     beside={action === "send-back" || action === "take-down"}
     look="solid"
-    title={titles[action]}
+    title={unplayed ? w.play : titles[action]}
     onclose={close}
     onlanguage={() => (language = true)}
   >
@@ -166,19 +179,23 @@
         {/each}
       {:else if action === "take-down"}
         <TextArea label={w.reason} bind:value={reason} most={NOTE_LETTERS} rows={3} />
+      {:else if unplayed}<p>{checks.unplayed}</p>
       {:else if action === "accept" && "kind" in view}<p>{all.gameCase.letIn[view.kind](view.name)}</p>
       {:else}<p>{w.confirm(view.name)}</p>{/if}
     </div>
     {#snippet actions()}
-      {#if phase === "failed"}<p role="alert">{message}</p>{/if}
-      <Button
-        wide
-        variant={action === "take-down" ? "danger" : "main"}
-        state={busy ? "busy" : "rest"}
-        onclick={() => action && decide(action)}
-      >
-        {action === "accept" ? w.accept : action && titles[action]}
-      </Button>
+      {#if unplayed}<Button wide onclick={playFirst}>{w.play}</Button>
+      {:else}
+        {#if phase === "failed"}<PressError text={message} />{/if}
+        <Button
+          wide
+          variant={action === "take-down" ? "danger" : "main"}
+          state={busy ? "busy" : "rest"}
+          onclick={() => action && decide(action)}
+        >
+          {action === "accept" ? w.accept : action && titles[action]}
+        </Button>
+      {/if}
     {/snippet}
   </Card>
 {/if}

@@ -96,6 +96,7 @@
     plays: "live",
     stop: null,
     own: null,
+    played: true,
     off: false,
     lock: null,
     locks: true,
@@ -218,6 +219,7 @@
     rest: null,
     canRemove: true,
     canPlay: true,
+    played: true,
     parts: ["name", "one_line", "files", "about", "pictures"],
     rows: [
       { title: "One line", value: "Hop from one lily pad to the next.", before: null },
@@ -551,6 +553,9 @@
 <Story asChild name="ListingCase own"><ListingCase onback={() => {}} view={{ ...extra, own: "yours" }} /></Story>
 <Story asChild name="ListingCase send back"><ListingCase onback={() => {}} view={extra} initial="sent_back" /></Story>
 <Story asChild name="ListingCase let in"><ListingCase onback={() => {}} view={extra} initial="accepted" /></Story>
+<Story asChild name="ListingCase let in, not played">
+  <ListingCase onback={() => {}} view={{ ...extra, played: false }} initial="accepted" />
+</Story>
 <Story asChild name="ListingCase let a change in">
   <ListingCase onback={() => {}} view={change} initial="accepted" />
 </Story>
@@ -644,6 +649,9 @@
 </Story>
 <Story asChild name="CaseScreen let in">
   <CaseScreen onback={() => {}} view={{ ...view, kind: "game", canRemove: false }} initial="accept" />
+</Story>
+<Story asChild name="CaseScreen let in, not played">
+  <CaseScreen onback={() => {}} view={{ ...view, played: false }} initial="accept" />
 </Story>
 <Story asChild name="CaseScreen picture on news">
   <CaseScreen
