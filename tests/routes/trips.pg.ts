@@ -60,7 +60,7 @@ const root = {
   hides: new Set(),
   auth: { production: false, baseURL, secret },
   ageCheck: {},
-  services: { sentryDsn: "", posthogKey: "" },
+  services: { sentryDsn: "", posthogKey: "", visitsToken: "" },
   texter: {},
   mailer: {},
   looker: { name: "off" },

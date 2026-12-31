@@ -1,135 +1,89 @@
-<!-- Game Pass modal sheet. Like Card, the native modal scopes both Tab and pad navigation. On a public page it is a small
-     card in the corner instead (public.html #home.notice): the page can be read and pressed while it waits. -->
+<!-- The cookies notice on a page (public.html #home.notice): a small card that the page can be read and pressed beside. On the
+     feed and a game's page it sits under the top row, clear of Play and the caption, and elsewhere at the bottom. -->
 <script lang="ts">
-  import { onMount, tick, untrack } from "svelte";
+  import { tick, untrack } from "svelte";
   import CookiesNotice from "../../lib/ui/CookiesNotice.svelte";
-  import Dim from "../../lib/ui/Dim.svelte";
   import { consentCookie, consentValue, readConsent, type Choices } from "./consent.ts";
   import LanguagePicker from "./LanguagePicker.svelte";
 
   let {
     errors = false,
-    beside = false,
+    at = "corner",
     room = $bindable(0),
     onsaved,
     onwhole,
   }: {
     /** "Finds what breaks" as it was saved. It stands when the card opens again to ask about the other switch, which starts off. */
     errors?: boolean;
-    /** In the corner, beside a page that stays open. */
-    beside?: boolean;
-    /** How tall the corner card is, for the page to keep clear of. */
+    /** The corner of a public page, over the app's menu, or under the top row. */
+    at?: "corner" | "menu" | "top";
+    /** How tall the card is, for the page to keep clear of. */
     room?: number;
     onsaved: (choices: Choices) => void;
     onwhole: () => void;
   } = $props();
-  let dialog = $state<HTMLDialogElement>();
   let notice: CookiesNotice;
   let language = $state(false);
   let switchedOn = $state(untrack(() => errors));
-  let view = $state<"choices" | "keep">("choices");
+  // Whoever answered before is asked about one switch alone, so they see both as they stand.
+  let view = $state<"ask" | "choices" | "keep">(untrack(() => (errors ? "choices" : "ask")));
   let now = $state<"rest" | "saving" | "failed">("rest");
-
-  let active = false;
-  function recover() {
-    if (active && dialog?.isConnected && !dialog.open) dialog.showModal();
-  }
-
-  onMount(() => {
-    if (!dialog) return;
-    active = true;
-    dialog.showModal();
-    dialog.focus();
-    return () => {
-      active = false;
-      dialog?.close();
-    };
-  });
 
   async function save({ breaks, likes }: { breaks: boolean; likes: boolean }) {
     now = "saving";
     await tick();
     const choices = { errors: breaks, analytics: likes };
-    const value = consentValue(choices, new Date());
     try {
-      document.cookie = consentCookie(value, location.protocol === "https:");
+      document.cookie = consentCookie(consentValue(choices, new Date()), location.protocol === "https:");
       const saved = readConsent(undefined, document.cookie);
-      if (saved.day && saved.errors === breaks && saved.analytics === likes) {
-        active = false;
-        dialog?.close();
-        onsaved(choices);
-        return;
-      }
+      if (saved.day && saved.errors === breaks && saved.analytics === likes) return onsaved(choices);
     } catch {
       // A denied write must not start either service.
     }
+    // A no needs nothing kept to be true, so a browser that keeps no cookies isn't asked again on this visit.
+    if (!breaks && !likes) return onsaved(choices);
     now = "failed";
-  }
-
-  function cancel(event: Event) {
-    event.preventDefault();
-    if (view === "keep") void notice.turn("choices");
+    view = "choices";
   }
 </script>
 
-{#snippet card()}
+<!-- Escape goes back one view. -->
+<div
+  class="beside"
+  data-at={at}
+  bind:offsetHeight={room}
+  role="dialog"
+  tabindex="-1"
+  aria-labelledby="rk-cookies-title"
+  onkeydown={event => {
+    if (event.key !== "Escape" || view === "ask") return;
+    event.preventDefault();
+    void notice.turn(view === "keep" ? "choices" : "ask");
+  }}
+>
   <CookiesNotice
     bind:this={notice}
     bind:breaks={switchedOn}
     bind:view
-    {beside}
     {now}
     onsave={save}
     {onwhole}
     onlanguage={() => (language = true)}
   />
-{/snippet}
-
-{#if beside}
-  <!-- Escape goes back from the list, as it does in the dialog. -->
-  <div
-    class="beside"
-    bind:offsetHeight={room}
-    role="dialog"
-    tabindex="-1"
-    aria-labelledby="rk-cookies-title"
-    onkeydown={event => {
-      if (event.key === "Escape") cancel(event);
-    }}
-  >
-    {@render card()}
-  </div>
-{:else}
-  <Dim />
-  <dialog tabindex="-1" bind:this={dialog} aria-labelledby="rk-cookies-title" oncancel={cancel} onclose={recover}>
-    {@render card()}
-  </dialog>
-{/if}
+</div>
 <LanguagePicker bind:open={language} />
 
 <style>
-  dialog {
-    inset-block: var(--window-top) 0;
-    border: 0;
-    padding: 0;
-    width: min(var(--card-width-upright), 100% - var(--space-6));
-    max-height: calc(100dvh - var(--space-5) - var(--window-top));
-    background: transparent;
-    border-radius: var(--radius-card);
-  }
-  :is(dialog, .beside):focus {
-    outline: none;
-    box-shadow: none;
-  }
-  dialog::backdrop {
-    background: transparent;
-  }
   .beside {
     position: fixed;
     z-index: var(--layer-menu);
     right: var(--space-5);
     bottom: var(--space-5);
     width: min(var(--notice-width), 100% - 2 * var(--space-5));
+  }
+  .beside:focus {
+    outline: none;
+    box-shadow: none;
   }
   /* The public pages' own menu opens over the card, so the card can't be reached until it closes. */
   :global(.page:has([data-public-frame][data-state="open"])) > .beside {
@@ -143,9 +97,6 @@
     }
   }
   @media (max-height: 31.25rem) and (orientation: landscape) {
-    dialog {
-      width: min(var(--card-width-sideways), 100% - var(--space-5));
-    }
     .beside {
       right: var(--space-3);
       bottom: var(--space-3);
@@ -158,21 +109,21 @@
     }
   }
   @media (max-width: 37.5rem) and (orientation: portrait) {
-    dialog {
-      inset: auto 0 0;
-      margin: 0;
-      width: 100%;
-      max-width: 100%;
-    }
-    dialog,
-    dialog :global(.notice) {
-      border-bottom-left-radius: var(--radius-none);
-      border-bottom-right-radius: var(--radius-none);
-    }
     .beside {
       right: var(--space-2);
       bottom: var(--space-2);
       width: calc(100% - 2 * var(--space-2));
     }
+  }
+  /* Its longer views scroll inside it, clear of the top row and the menu. */
+  .beside:not([data-at="corner"]) {
+    --notice-clear: calc(var(--top-row-height) + var(--menu-clear));
+  }
+  .beside[data-at="menu"] {
+    bottom: calc(var(--menu-clear) + var(--space-2));
+  }
+  .beside[data-at="top"] {
+    top: calc(var(--top-row-height) + var(--space-2));
+    bottom: auto;
   }
 </style>

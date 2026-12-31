@@ -60,7 +60,7 @@ export interface Root {
    * This Worker's settings for the two outside services: Sentry's address and PostHog's project key (both public,
    * empty when the Worker has none).
    */
-  services: { sentryDsn: string; posthogKey: string };
+  services: { sentryDsn: string; posthogKey: string; visitsToken: string };
 }
 
 export interface SendLimits {
@@ -201,6 +201,7 @@ interface Env {
   HYPERDRIVE: { connectionString: string };
   SENTRY_DSN?: string;
   PUBLIC_POSTHOG_KEY?: string;
+  PUBLIC_VISITS_TOKEN?: string;
 }
 
 // The one client the whole Worker uses (db.ts says why), made when the first request needs it. The connection string
@@ -390,7 +391,11 @@ export function rootOf(
       askDatabase: async () => {
         await prisma().$queryRaw`SELECT 1`;
       },
-      services: { sentryDsn: text("SENTRY_DSN"), posthogKey: text("PUBLIC_POSTHOG_KEY") },
+      services: {
+        sentryDsn: text("SENTRY_DSN"),
+        posthogKey: text("PUBLIC_POSTHOG_KEY"),
+        visitsToken: text("PUBLIC_VISITS_TOKEN"),
+      },
     },
   };
 }

@@ -280,22 +280,22 @@ export const words = {
     },
     share: {
       title: "Who we share with",
-      text: "These companies handle some of your details for us, including Sentry and PostHog only when you choose them.",
+      text: "These companies handle some of your details for us. PostHog does only when you choose it.",
       after: "We don't sell what we know about you, and we don't share it for ads.",
       bullets: [
-        "Cloudflare runs the website, keeps game files, clips and photos. Its network sees your internet address to bring you each page.",
+        "Cloudflare runs the website, keeps game files, clips and photos. Its network sees your internet address to bring you each page. It also counts visits, only when you choose it.",
         "Neon keeps our database.",
         "Didit checks ages.",
         "Twilio sent our texts and checked phone numbers, while Ruken sent texts.",
         "Resend sends our emails: codes and notes about your account.",
         "GitHub, for makers only, lets Ruken read the repositories they pick.",
         "Sentry helps us find errors.",
-        "PostHog counts visits in the EU.",
+        "PostHog counts what people watch and press, and keeps it in the EU.",
       ],
     },
     errors: {
       title: "Errors and counting",
-      text: "Sentry gets error reports only with Finds what breaks on. PostHog counts visits in the EU only with Shows what people like on. Neither starts before you choose. You can use all of Ruken with both off.",
+      text: "Cloudflare and PostHog count only with Shows what people like on. Cloudflare counts visits. Your browser tells it which page you opened, the page you came from, your kind of browser and device, and how fast the page loaded. It works out your country from your internet address, and doesn't keep the address. It uses no cookies, and we can't tell who you are from it. PostHog counts what people watch and press, and keeps it in the EU. When something breaks on our own computers, Sentry always gets a report, without who you are. Your browser reports what breaks only with Finds what breaks on. You can use all of Ruken with both off.",
     },
     logs: {
       title: "Logs",
@@ -366,6 +366,10 @@ export const words = {
       purpose: "Keeps your sign-up going while you type the code we emailed.",
       duration: `${pendingMinutes} minutes.`,
     },
+    posthog: {
+      purpose: "Lets PostHog count your browser once. It's there only while Shows what people like is on.",
+      duration: "One year, or until you turn it off.",
+    },
     welcome: {
       purpose: 'Says "Welcome back" once, after you undo deleting your account.',
       duration: `${WELCOME_BACK_MAX_AGE_SECONDS / 60} minutes.`,
@@ -385,10 +389,13 @@ export const words = {
       always: "Always on",
     },
     breaks: { title: "Finds what breaks", line: "Tells us when a screen fails, so we can fix it." },
-    likes: { title: "Shows what people like", line: "Which screens people use, never who you are." },
+    likes: {
+      title: "Shows what people like",
+      line: "Counts visits, and what people watch and press. Never who you are.",
+    },
     use: {
       title: "The cookies we use",
-      text: "Ruken uses these cookies to keep things working. You choose whether Sentry finds what breaks and PostHog counts visits in the EU.",
+      text: "Ruken uses these cookies to keep things working. You choose whether Sentry finds what breaks in your browser, and whether Cloudflare counts visits and PostHog counts what people watch and press.",
     },
     long: {
       title: "How long they last",

@@ -23,10 +23,21 @@ test("the first-visit cookie notice saves choices, preserves focus across What a
   const button = (name: string) => notice.getByRole("button", { name, exact: true });
   const switches = notice.getByRole("switch");
   await expect(root).toHaveAttribute("data-consent-notice", "open");
+  await waitForState(notice, "ask");
+  // It is small, and the feed can be watched and pressed beside it.
+  const { height } = page.viewportSize()!,
+    small = (await notice.boundingBox())!;
+  expect(small.height).toBeLessThanOrEqual(Math.max(200, height / 3));
+  await expect(page.locator(".dim")).toHaveCount(0);
+  const [no, yes] = [button(words.cookies.no), button(words.cookies.yes)];
+  expect((await no.boundingBox())!.width).toBeCloseTo((await yes.boundingBox())!.width, 0);
+  await button(words.cookies.choose).click();
   await waitForState(notice, "choices");
   await page.keyboard.press("Escape");
+  await waitForState(notice, "ask");
   await page.keyboard.press("Escape");
   await expect(notice).toBeVisible();
+  await button(words.cookies.choose).click();
   await expect(switches).toHaveCount(2);
   for (const control of await switches.all()) await expect(control).not.toBeChecked();
   await button(words.language.button + " " + words.language.name).click();
@@ -63,8 +74,12 @@ test("the first-visit cookie notice saves choices, preserves focus across What a
   await expect(root).toHaveAttribute("data-errors", "off");
   await expect(root).toHaveAttribute("data-consent-notice", "closed");
 
+  // A sign-in sheet is never behind the question.
   await openApp(page, "/sign-in", "v1");
-  await waitForState(notice, "choices");
+  await expect(root).toHaveAttribute("data-consent-notice", "closed");
+  await openApp(page, "/feed", "v1");
+  await waitForState(notice, "ask");
+  await button(words.cookies.choose).click();
   await button(words.cookies.keep).click();
   await button(words.cookies.whole).click();
   await expect(page).toHaveURL(/\/cookies$/);
@@ -76,7 +91,8 @@ test("Save replaces V1 HttpOnly consent and keeps both services on across reload
   await openApp(page, "/feed", "v1");
   const root = pageRoot(page);
   const notice = page.locator(".notice");
-  await waitForState(notice, "choices");
+  await waitForState(notice, "ask");
+  await notice.getByRole("button", { name: words.cookies.choose, exact: true }).click();
   await notice.getByRole("switch").first().click();
   await notice.getByRole("switch").last().click();
   await notice.getByRole("button", { name: words.cookies.save, exact: true }).click();
@@ -131,7 +147,8 @@ test("a browser that keeps no cookies is told so, starts nothing, and Save works
   await openApp(page, "/feed", "unset");
   const root = pageRoot(page),
     notice = page.locator(".notice");
-  await waitForState(notice, "choices");
+  await waitForState(notice, "ask");
+  await notice.getByRole("button", { name: words.cookies.choose, exact: true }).click();
   await notice.getByRole("switch").last().click();
   await notice.getByRole("button", { name: words.cookies.save, exact: true }).click();
   await waitForState(notice, "failed");
@@ -233,12 +250,12 @@ test("on a public page the notice waits in the corner while the page stays open 
   const root = pageRoot(page),
     notice = page.locator(".notice");
   const button = (name: string) => notice.getByRole("button", { name, exact: true });
-  await waitForState(notice, "choices");
+  await waitForState(notice, "ask");
   await expect(page.locator(".dim")).toHaveCount(0);
   const { width, height } = page.viewportSize()!,
     box = (await notice.boundingBox())!;
   expect(box.width).toBeLessThanOrEqual(420);
-  if (height > width) expect(box.height).toBeLessThanOrEqual(height * 0.6);
+  if (height > width) expect(box.height).toBeLessThanOrEqual(height / 3);
   expect(box.y + box.height).toBeLessThanOrEqual(height);
   // Nothing on the page is held back: the headline is in sight, and a link can be pressed.
   await expect(page.getByRole("heading", { level: 1 })).toBeInViewport({ ratio: 1 });
@@ -257,6 +274,7 @@ test("on a public page the notice waits in the corner while the page stays open 
       expect(card.x + card.width, JSON.stringify(size)).toBeLessThanOrEqual(play.x);
     }
   }
+  await button(words.cookies.choose).click();
   await button(words.cookies.keep).click();
   await waitForState(notice, "keep");
   await page.keyboard.press("Escape");
@@ -286,4 +304,34 @@ test("on a public page the notice waits in the corner while the page stays open 
     .poll(async () => (await context.cookies()).find(cookie => cookie.name === "rk_consent")?.value)
     .toMatch(saved("01"));
   await expect(root).toHaveAttribute("data-analytics", "on");
+});
+
+test("Yes and No thanks each answer in one press, and a browser that keeps no cookies can still say no", async ({
+  page,
+  context,
+}) => {
+  await catchPostHog(context);
+  const root = pageRoot(page),
+    notice = page.locator(".notice"),
+    record = async () => (await context.cookies()).find(cookie => cookie.name === "rk_consent")?.value;
+  for (const [name, choices, state] of [
+    [words.cookies.no, "00", "off"],
+    [words.cookies.yes, "11", "on"],
+  ] as const) {
+    await openApp(page, "/feed", "unset");
+    await waitForState(notice, "ask");
+    await notice.getByRole("button", { name, exact: true }).click();
+    await expect(root).toHaveAttribute("data-consent-notice", "closed");
+    await expect.poll(record).toMatch(saved(choices));
+    await expect(root).toHaveAttribute("data-analytics", state);
+    await expect(root).toHaveAttribute("data-errors", state);
+  }
+  await page.addInitScript(() => {
+    Object.defineProperty(document, "cookie", { configurable: true, get: () => "", set: () => undefined });
+  });
+  await openApp(page, "/feed", "unset");
+  await waitForState(notice, "ask");
+  await notice.getByRole("button", { name: words.cookies.no, exact: true }).click();
+  await expect(root).toHaveAttribute("data-consent-notice", "closed");
+  await expect(root).toHaveAttribute("data-analytics", "off");
 });

@@ -278,7 +278,7 @@ export const words = {
         "Solo cuenta el juego real. El juego está en tu pantalla y lo estás usando. Un juego olvidado en una pestaña oculta no suma nada.",
         "Un autor que juega su propio juego no suma nada. Tampoco el equipo de Ruken cuando lo juega.",
         "Los juegos que están empatados cambian de lugar de un día a otro.",
-        "El feed nunca termina. Cuando ya viste todos los juegos, vuelve a empezar.",
+        "Cuando ya viste todos los juegos, el feed vuelve a empezar. Mientras Ruken tenga uno solo, termina después de ese.",
         "Los juegos hechos para adultos no están en el feed.",
         "Para autores. Puedes agregar más de un clip por juego. Si la gente mira tu clip pero no toca Jugar, te lo diremos.",
         "Lo que nos guardamos. No compartimos los números exactos para que nadie pueda hacer trampa con el feed.",

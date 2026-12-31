@@ -297,7 +297,7 @@ async function walk(service: ReturnType<typeof depsFor>["service"], count: numbe
   return slugs;
 }
 
-describe("the feed never ends", () => {
+describe("the feed goes round for as long as there is another game", () => {
   it("shows every game once, then goes round again, for as long as a person scrolls", async () => {
     const games = Array.from({ length: 7 }, (_, index) => listed(`g${String(index)}`, 20 + index));
     const { service } = depsFor(games);
@@ -339,13 +339,14 @@ describe("the feed never ends", () => {
     for (let index = 1; index < slugs.length; index += 1) expect(slugs[index]).not.toBe(slugs[index - 1]);
   });
 
-  it("with one game, shows it again and again", async () => {
+  it("with one game, shows it once and ends", async () => {
     const { service } = depsFor([listed("only", 20)]);
 
-    const slugs = await walk(service, 25);
+    const page = await service.page(null);
 
-    expect(slugs.length).toBeGreaterThanOrEqual(25);
-    expect(new Set(slugs)).toEqual(new Set(["only"]));
+    expect(page.clips.map(({ slug }) => slug)).toEqual(["only"]);
+    expect(page).toMatchObject({ next: null });
+    expect(page.caughtUp).toBeUndefined();
   });
 
   it("a later page holds enough clips that the screen asks rarely", async () => {

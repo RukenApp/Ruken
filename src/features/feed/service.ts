@@ -68,6 +68,12 @@ function caughtUpOn(ranked: RankedPage, shown: ReadonlySet<string>, prefix: stri
   return { caughtUp, next: ranked.next === null ? null : (carryOn ? CAUGHT_UP_PREFIX : prefix) + ranked.next };
 }
 
+/** Whether these clips are of the feed's one game, and that game has one clip: there is nothing to go round to. */
+function isAllThereIs([only, another]: readonly ListedGame[], clips: readonly FeedClip[]): boolean {
+  if (!only || another || Math.max(only.clips.upright.length, only.clips.wide.length) > 1) return false;
+  return clips.every(({ slug }) => slug === only.slug);
+}
+
 /** Reads a page's address. Nothing for one the feed did not make. */
 function readCursor(after: string): Cursor | undefined {
   const rest = (prefix: string) => (after.startsWith(prefix) ? after.slice(prefix.length) : "");
@@ -664,9 +670,13 @@ export function createFeedService(deps: FeedServiceDeps) {
       return game ? [postOf(key, after, view, game, makers.get(game.makerUserId), follows(game), viewerId)] : [];
     });
     if (posts.length) result.posts = posts;
+    if (!posts.length && isAllThereIs(games, result.clips)) {
+      result.clips = result.clips.slice(0, 1);
+      result.next = null;
+    }
     if (after === null && deps.posts) result.postsSeed = seed;
     if (unseen) result.unseen = true;
-    if (caughtUp !== undefined) result.caughtUp = caughtUp;
+    if (caughtUp !== undefined && result.next !== null) result.caughtUp = caughtUp;
     const ask = await askOn(ranked, asking, byId, shownKeys);
     if (ask) result.ask = ask;
     return withPlaying(result, shownGames, playing);

@@ -12,6 +12,10 @@ declare global {
       message: string;
       gone?: { state: "gone"; name: string; maker: string; removed: boolean };
     }
+    interface PageData {
+      /** What the tab says, on a page that has no head of its own. */
+      tabName?: string;
+    }
     interface PageState {
       account?: boolean;
       fromClip?: boolean;

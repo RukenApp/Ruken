@@ -143,7 +143,7 @@ test("turning Shows what people like off deletes the events games told us, on Co
     await member.event();
     await openApp(page, "/feed", "unset");
     done = finished();
-    await page.locator(".notice").getByRole("button", { name: words.cookies.save, exact: true }).click();
+    await page.locator(".notice").getByRole("button", { name: words.cookies.no, exact: true }).click();
     await done;
     expect(await member.signals()).toEqual({ stats: [40], events: [] });
     await expect.poll(() => page.evaluate(() => Object.keys(localStorage))).toEqual([]);

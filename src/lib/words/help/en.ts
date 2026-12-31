@@ -275,7 +275,7 @@ export const words = {
         "Only real play counts. The game is on your screen and you're using it. A game left in a hidden tab adds nothing.",
         "A maker playing their own game adds nothing. Neither does Ruken's staff playing it.",
         "Games that are level swap places from day to day.",
-        "The feed never ends. When you have seen every game, it goes round again.",
+        "When you have seen every game, the feed goes round again. While Ruken has only one, it ends after that one.",
         "Games made for adults aren't in the feed.",
         "For makers. You can add more than one clip for a game. If people watch your clip but don't tap Play, we'll tell you.",
         "What we keep to ourselves. We keep the exact numbers to ourselves so the feed can't be cheated.",

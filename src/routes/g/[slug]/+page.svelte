@@ -15,6 +15,7 @@
   import { hides } from "../../../lib/ui/hides.ts";
   import { pickActionWords } from "../../../lib/words/actions/index.ts";
   import { pickGamePageWords } from "../../../lib/words/gamepage/index.ts";
+  import PageHead from "../../../features/pages/PageHead.svelte";
   import PageFeedback from "../../PageFeedback.svelte";
   import { pageCommands } from "../../page-actions.svelte.ts";
   import ReviewsSlot from "./ReviewsSlot.svelte";
@@ -232,6 +233,17 @@
   });
 </script>
 
+{#if data.game.state === "ready"}
+  {@const { name, maker, slug, line, about, age, media } = data.game}
+  <!-- A picture from a game for adults never goes into a chat, where anybody may see it. -->
+  <PageHead
+    title={name}
+    description={line || about || words.feed.message(name)}
+    path="/g/{slug}"
+    image={age === "age_18" ? undefined : media.find(one => one.poster)?.poster}
+    alt={age === "age_18" ? undefined : `${name}, ${maker}`}
+  />
+{/if}
 {#snippet store()}<StoreSlot go={visit} />{/snippet}
 {#snippet reviews()}<ReviewsSlot go={visit} />{/snippet}
 {#snippet talks()}<TalksSlot go={visit} />{/snippet}

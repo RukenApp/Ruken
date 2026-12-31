@@ -574,9 +574,16 @@ export const words = {
   },
   cookies: {
     title: "Cookies",
+    ask: "On peut compter ce que les gens font ici, et voir ce qui casse ? Jamais qui tu es.",
+    no: "Non merci",
+    yes: "Oui",
+    choose: "Choisir",
     line: "Quelques-uns restent toujours, pour que tu puisses te connecter et jouer. Pour les deux ci-dessous, c'est toi qui choisis.",
     breaks: { title: "Pour repérer ce qui casse", line: "Nous prévient quand un écran ne marche pas." },
-    likes: { title: "Pour savoir ce qui plaît", line: "Quels écrans les gens utilisent, jamais qui tu es." },
+    likes: {
+      title: "Pour savoir ce qui plaît",
+      line: "Compte les visites, et ce que les gens regardent et touchent. Jamais qui tu es.",
+    },
     note: "Pas de pub. On ne vend jamais tes données.",
     save: "Enregistrer",
     notDeleted: "C'est désactivé, mais la suppression n'est pas allée au bout. Réessaie.",

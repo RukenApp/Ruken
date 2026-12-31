@@ -16,7 +16,7 @@ async function layout(viewer: typeof member | null, more: object = {}, productio
     opensAt,
     hides: new Set(),
     placeOf: () => ({}),
-    services: { sentryDsn: "", posthogKey: "" },
+    services: { sentryDsn: "", posthogKey: "", visitsToken: "" },
     auth: { production },
   };
   const data = await load({

@@ -280,7 +280,7 @@ export const words = {
         "Seules les vraies parties comptent. Le jeu est à l'écran et tu l'utilises. Un jeu laissé dans un onglet caché n'ajoute rien.",
         "Un auteur qui joue à son propre jeu n'ajoute rien. L'équipe de Ruken non plus.",
         "Les jeux à égalité échangent leurs places d'un jour à l'autre.",
-        "Le fil ne s'arrête jamais. Quand tu as vu tous les jeux, il recommence.",
+        "Quand tu as vu tous les jeux, le fil recommence. Tant que Ruken n'en a qu'un, il s'arrête après celui-là.",
         "Les jeux faits pour les adultes ne sont pas dans le fil.",
         "Pour les auteurs. Tu peux ajouter plus d'un clip pour un jeu. Si des gens regardent ton clip mais n'appuient pas sur Jouer, on te le dira.",
         "Ce qu'on garde pour nous. On garde les chiffres exacts pour nous, pour que personne ne puisse tricher avec le fil.",

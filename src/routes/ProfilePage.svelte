@@ -8,6 +8,7 @@
   import { pickActionWords } from "../lib/words/actions/index.ts";
   import { pickYouWords } from "../lib/words/you/index.ts";
   import PageColours from "../lib/ui/PageColours.svelte";
+  import PageHead from "../features/pages/PageHead.svelte";
   import PageFeedback from "./PageFeedback.svelte";
   import { pageCommands } from "./page-actions.svelte.ts";
   import type { PageData } from "./[handle=at]/$types";
@@ -42,7 +43,13 @@
       <PrivateLine /><MarkGrid tall tab="liked" {...data.own.liked} />
     </div>{/if}{/snippet}
 
-<svelte:head><title>{data.profile.name} @{data.profile.handle}</title></svelte:head>
+<PageHead
+  title="{data.profile.name} @{data.profile.handle}"
+  description={data.profile.details?.oneLine || `${data.profile.name} @${data.profile.handle}`}
+  path="/@{data.profile.handle}"
+  image={data.profile.details?.banner ?? data.profile.details?.photo ?? data.profile.games[0]?.poster}
+  alt={data.profile.name}
+/>
 {#key data.profile.handle + data.initialList}
   <PageColours look={data.profile.look}>
     <MakerPageScreen

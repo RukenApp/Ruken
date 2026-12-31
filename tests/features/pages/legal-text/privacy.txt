@@ -109,20 +109,22 @@ rk_staff
 Staff sign-in. If you work at Ruken, we keep a second sign-in on this device while you use the staff pages. Up to 12 hours, or until you sign out.
 rk_welcome_back
 Says "Welcome back" once, after you undo deleting your account. 5 minutes.
+ph_…_posthog
+Lets PostHog count your browser once. It's there only while Shows what people like is on. One year, or until you turn it off.
 Cookies
 Who we share with
-These companies handle some of your details for us, including Sentry and PostHog only when you choose them.
-Cloudflare runs the website, keeps game files, clips and photos. Its network sees your internet address to bring you each page.
+These companies handle some of your details for us. PostHog does only when you choose it.
+Cloudflare runs the website, keeps game files, clips and photos. Its network sees your internet address to bring you each page. It also counts visits, only when you choose it.
 Neon keeps our database.
 Didit checks ages.
 Twilio sent our texts and checked phone numbers, while Ruken sent texts.
 Resend sends our emails: codes, notes about your account, news about your playtests and wishlist, and news about games you make or your studio.
 GitHub, for makers only, lets Ruken read the repositories they pick.
 Sentry helps us find errors.
-PostHog counts visits in the EU.
+PostHog counts what people watch and press, and keeps it in the EU.
 We don't sell what we know about you, and we don't share it for ads.
 Errors and counting
-Sentry gets error reports only with Finds what breaks on. PostHog counts visits in the EU only with Shows what people like on. Neither starts before you choose. You can use all of Ruken with both off.
+Cloudflare and PostHog count only with Shows what people like on. Cloudflare counts visits. Your browser tells it which page you opened, the page you came from, your kind of browser and device, and how fast the page loaded. It works out your country from your internet address, and doesn't keep the address. It uses no cookies, and we can't tell who you are from it. PostHog counts what people watch and press, and keeps it in the EU. When something breaks on our own computers, Sentry always gets a report, without who you are. Your browser reports what breaks only with Finds what breaks on. You can use all of Ruken with both off.
 Logs
 Cloudflare's network sees your internet address to bring you the page. What we keep about an account is what this page lists above.
 How long we keep it

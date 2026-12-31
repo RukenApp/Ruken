@@ -118,7 +118,16 @@ test("on ruken.io a hidden page leads to the nearest one that is there, and ever
       await expect(page).toHaveURL(new RegExp(to.replaceAll("/", "\\/") + "$"));
     }
     expect((await page.request.get("/api/games/test-orbit-hop/talks")).status()).toBe(404);
-    for (const path of ["/feed", "/g/test-orbit-hop", "/me", "/settings", "/inbox", "/search", "/help", "/for-makers"]) {
+    for (const path of [
+      "/feed",
+      "/g/test-orbit-hop",
+      "/me",
+      "/settings",
+      "/inbox",
+      "/search",
+      "/help",
+      "/for-makers",
+    ]) {
       await openApp(page, path);
       expect(await layoutProblems(page), path).toEqual([]);
     }
