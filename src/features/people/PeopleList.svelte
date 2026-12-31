@@ -18,14 +18,16 @@
 
   let { onback, onclose, onlanguage, sample }: ListProps = $props();
   const { list, menu, toast } = pickPeopleWords(getWords().locale);
-  const tabs = [
+  /** Nobody can be restricted any more. The tab is there for whoever still has someone in it. */
+  let restricts = $state(untrack(() => sample?.kind === "restrict"));
+  const tabs = $derived([
     { value: "block", label: list.blocked },
     { value: "mute", label: list.muted },
-    { value: "restrict", label: list.restricted },
-  ];
+    ...(restricts ? [{ value: "restrict", label: list.restricted }] : []),
+  ]);
   const labels = { block: menu.unblock, mute: menu.unmute, restrict: menu.unrestrict };
   const messages = { block: toast.unblocked, mute: list.unmuted, restrict: toast.unrestricted };
-  type Page = { people: ListedPerson[]; next: string | null };
+  type Page = { people: ListedPerson[]; next: string | null; restricts: boolean };
   type Attempt = { kind: LimitKind; person: ListedPerson; on: boolean; key: string };
   const initial = untrack(() => sample);
   let kind = $state<LimitKind>(initial?.kind ?? "block");
@@ -52,6 +54,7 @@
       if (request !== id) return;
       people = cursor ? [...people, ...page.people] : page.people;
       next = page.next;
+      if (page.restricts) restricts = true;
       status = people.length || next ? "ready" : "empty";
     } catch {
       if (request !== id) return;
@@ -119,7 +122,8 @@
     try {
       await changeLimit(person.handle, { kind: target, on }, key);
       if (kind !== target || !panel) return;
-      if (!on) feedback = { attempt: { ...attempt, on: true, key: crypto.randomUUID() }, failed: false };
+      if (!on && target !== "restrict")
+        feedback = { attempt: { ...attempt, on: true, key: crypto.randomUUID() }, failed: false };
       if (status === "loading") {
         void load();
         return;

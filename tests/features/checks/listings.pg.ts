@@ -328,7 +328,9 @@ it("takes a yes only from someone who played it from here since it was sent, and
     const before = await kept();
     await expect(decide(id, yes())).rejects.toMatchObject(refused);
     expect(await kept()).toBe(before);
+    expect(await checks.playedListing(staff, id)).toBe(false);
     await checks.lookListing(pressBy(staff), id, 1);
+    expect(await checks.playedListing(staff, id)).toBe(true);
     await decide(id, yes());
     await decide(back.id, no(["rude"]));
     // One in a game that isn't out, whose own version they play.
@@ -338,7 +340,9 @@ it("takes a yes only from someone who played it from here since it was sent, and
     });
     try {
       await expect(decide(waits.id, yes())).rejects.toMatchObject(refused);
+      expect(await checks.playedListing(staff, waits.id)).toBe(false);
       await checks.lookListing(pressBy(staff), waits.id, 1);
+      expect(await checks.playedListing(staff, waits.id)).toBe(true);
       await decide(waits.id, yes());
     } finally {
       await db.game.update({ where, data: { state, livePullId, pendingPullId: null, pendingSince: null } });

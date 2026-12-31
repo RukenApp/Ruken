@@ -30,8 +30,23 @@ export type Upload = Info & Ranged;
 const idAt = (now: number) => String(now) + "-" + randomKey();
 const madeAt = (id: string) => Number(id.split("-")[0]);
 
+/** Where the parts of a game's .zip wait. */
+const partsOf = (publicId: string) => home + publicId + "/";
+
+/** What the .zip that is coming in for a game takes up once all of it is here. */
+export async function promisedTo(files: Pick<FileStore, "list" | "get">, publicId: string) {
+  let bytes = 0;
+  for (const key of await files.list(partsOf(publicId))) {
+    if (!key.endsWith("/info")) continue;
+    const found = await files.get(key);
+    const info = found && ((await new Response(found.body).json()) as Info);
+    if (info && !info.landed) bytes += info.size;
+  }
+  return bytes;
+}
+
 export function uploadsOf(files: FileStore, { publicId }: Pick<MakerGame, "publicId">, clock: Clock = systemClock) {
-  const all = home + publicId + "/";
+  const all = partsOf(publicId);
   const folder = (id: string) => {
     if (!/^\d{13}-[0-9a-f]{16}$/.test(id) || madeAt(id) < clock.epochMs() - DAY) throw gone();
     return all + id + "/";
@@ -45,8 +60,8 @@ export function uploadsOf(files: FileStore, { publicId }: Pick<MakerGame, "publi
   }
 
   return {
-    /** Makes room for a .zip. One that was going up for this game before is dropped. */
-    async start(input: Record<string, unknown>) {
+    /** Makes room for a .zip, once `mayStart` lets one of its size in. One that was going up for this game before is dropped. */
+    async start(input: Record<string, unknown>, mayStart?: (size: number) => Promise<void>) {
       const name = [
           ...text(input.name)
             .replace(/\p{Cc}/gu, "")
@@ -59,6 +74,7 @@ export function uploadsOf(files: FileStore, { publicId }: Pick<MakerGame, "publi
       if (typeof size !== "number" || !Number.isSafeInteger(size) || size < 1)
         throw new GameError(w.broken, 400, "files");
       if (size > MAX_GAME_BYTES) throw new GameError(w.big(megabytes(size)) + ". " + w.bigLine, 413, "files");
+      await mayStart?.(size);
       await files.deleteAll(all);
       const id = idAt(clock.epochMs());
       await files.put(folder(id) + "info", new TextEncoder().encode(JSON.stringify({ name, size } satisfies Info)));

@@ -28,7 +28,7 @@ export const words = {
     getsIn: "Só os bons entram, e estar aqui quer dizer alguma coisa.",
     who: "Quem faz os jogos",
     makers:
-      "Os autores. Os jogos continuam sendo deles. A partir do lançamento, eles recebem quando as pessoas jogam. O Ruken também está fazendo oito jogos próprios. Quando saírem, serão grátis para sempre, sem precisar entrar, e não tiram nada do fundo dos autores.",
+      "Os autores. Os jogos continuam sendo deles. O Ruken também está fazendo oito jogos próprios. Quando saírem, serão grátis para sempre, sem precisar entrar.",
     forMakers: "Para autores",
     never: "O que nunca fazemos",
     // Help says these four in the same words.
@@ -58,7 +58,7 @@ export const words = {
         text: [
           "Agora todo mundo no Ruken tem uma página, com nome, uma imagem e uma frase sobre si. Você pode tirar a sua do ar quando quiser.",
           "Siga alguém que segue você de volta e vocês viram amigos. Amigos podem mandar jogos uns para os outros. Eles também podem ver o que você está jogando, e você pode desligar isso em Ajustes.",
-          "Você pode silenciar, restringir ou bloquear qualquer pessoa. Nunca avisamos a ela.",
+          "Você pode silenciar ou bloquear qualquer pessoa. Nunca avisamos a ela.",
         ],
       },
       open: {
@@ -70,7 +70,7 @@ export const words = {
           "O Ruken está aberto em ruken.io. É um lugar para encontrar jogos rápidos e divertidos e jogar direto no navegador, no celular, no tablet ou no computador.",
           `${plays} Não há anúncios nem nada para baixar.`,
           "O primeiro jogo é Floor Fifty. Quique mais alto, corram juntos.",
-          "Assinar é grátis até o lançamento, e não pedimos cartão. A partir do lançamento, custa US$ 9,99 por mês. Nada será cobrado, a menos que você adicione uma forma de pagamento.",
+          "Criar a conta é grátis até o lançamento, e não pedimos cartão.",
         ],
       },
       studio: {
@@ -91,7 +91,7 @@ export const words = {
     intro: "Nosso nome, nossas cores e nossas telas, prontos para usar.",
     short: "O Ruken em um parágrafo",
     copy: "Copiar",
-    paragraph: `O Ruken é um site de jogos rápidos e divertidos. Você encontra um jogo e joga direto no navegador, no celular, no tablet ou no computador. ${plays} Não há anúncios. O Ruken é grátis até o lançamento e depois custa US$ 9,99 por mês. Daí em diante, metade de cada assinatura vai para as pessoas que fazem os jogos, depois dos impostos e das taxas de pagamento. O Ruken também está fazendo oito jogos próprios. Quando saírem, serão grátis para sempre, sem precisar entrar.`,
+    paragraph: `O Ruken é um site de jogos rápidos e divertidos. Você encontra um jogo e joga direto no navegador, no celular, no tablet ou no computador. ${plays} Não há anúncios. O Ruken é grátis até o lançamento. O Ruken também está fazendo oito jogos próprios. Quando saírem, serão grátis para sempre, sem precisar entrar.`,
     know: "Bom saber",
     facts: {
       name: { label: "Nome", text: "Ruken" },
@@ -99,7 +99,7 @@ export const words = {
       since: "Aberto desde",
       first: { label: "Primeiro jogo", text: "Floor Fifty" },
       getsIn: "Como os jogos entram",
-      price: { label: "Preço", text: "Grátis até o lançamento; depois, US$ 9,99 por mês" },
+      price: { label: "Preço", text: "Grátis até o lançamento" },
     },
     logo: "Logo",
     logos: {

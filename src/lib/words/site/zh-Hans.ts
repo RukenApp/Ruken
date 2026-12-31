@@ -127,6 +127,7 @@ export const words = {
     smallPrint: "条款与说明",
     privacy: "隐私政策",
     cookies: "Cookie",
-    closing: "Ruken，2026。短信只会由Ruken发送。我们绝不会向你索要验证码。",
+    contact: "联系我们",
+    closing: "Ruken，2026。我们绝不会向你索要验证码。",
   },
 } satisfies SiteWordsShape;

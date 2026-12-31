@@ -100,11 +100,16 @@
 <Story asChild name="NoConnectionCard, still off">
   <Stage><NoConnectionCard now="still" onretry={() => {}} /></Stage>
 </Story>
-<Story asChild name="CookiesNotice, choices">
+<Story asChild name="CookiesNotice, ask">
   <Stage><CookiesNotice onsave={() => {}} onwhole={() => {}} /></Stage>
 </Story>
+<Story asChild name="CookiesNotice, choices">
+  <Stage><CookiesNotice view="choices" onsave={() => {}} onwhole={() => {}} /></Stage>
+</Story>
 <Story asChild name="CookiesNotice, saving"><Stage><CookiesNotice now="saving" /></Stage></Story>
-<Story asChild name="CookiesNotice, didn't save"><Stage><CookiesNotice now="failed" onsave={() => {}} /></Stage></Story>
+<Story asChild name="CookiesNotice, didn't save">
+  <Stage><CookiesNotice view="choices" now="failed" onsave={() => {}} /></Stage>
+</Story>
 <Story asChild name="CookiesNotice, what always stays">
   <Stage><CookiesNotice view="keep" onwhole={() => {}} /></Stage>
 </Story>
@@ -138,7 +143,7 @@
   <main style:--notice-room="{room}px">
     <PublicFrame path="/no-such-place" next="/feed" signedIn={false}>
       <ErrorPage status={404} onhome={() => {}} />
-    </PublicFrame><ConsentDialog beside bind:room onsaved={() => {}} onwhole={() => {}} />
+    </PublicFrame><ConsentDialog bind:room onsaved={() => {}} onwhole={() => {}} />
   </main>
 </Story>
 <Story asChild name="OpeningScreen, opening" tags={["display"]}><OpeningScreen state="opening" /></Story>

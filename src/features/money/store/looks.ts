@@ -22,6 +22,7 @@ import { oddOnes, silentOnes } from "./cash-out.ts";
 import { inLedger, openMonth, postEntry, type LedgerTx } from "./ledger.ts";
 import { callsOf, dropWays, holdPayout, movePayout, noteCall } from "./payday.ts";
 import { markWay } from "./ways.ts";
+import { alarm } from "../../../lib/server/alarm.ts";
 
 // What the provider says became of a payout after it was sent, and what that changes. It is asked between transactions, in `payday.ts`
 // and `daily.ts`, and nobody here asks it.
@@ -123,7 +124,7 @@ export const keepLook = (id: string, found: Found, clock: Clock = systemClock): 
       await note(other);
       // Two people entered what the provider wrote about this very answer, so it is nothing new.
       if (stillWritten(calls, other)) return stays("same");
-      console.error(`Payout ${id} was found with the number of another one`);
+      alarm(`Payout ${id} was found with the number of another one`);
       return stays("odd");
     }
     // Its own number is written once. Another one for the same key is kept here, before the answer, so that the answer is the last row.

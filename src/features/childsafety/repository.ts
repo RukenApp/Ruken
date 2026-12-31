@@ -839,6 +839,15 @@ export function safetyRows(clock: Clock = systemClock, db = prisma()) {
       } = await db.childSafetyCase.aggregate({ where: open, _count: true, _min: { lockedAt: true } });
       return lockedAt && { count, since: lockedAt.toISOString() };
     },
+    /** Those that wait for a report and the Owner wasn't emailed about. */
+    untold: async () => {
+      const waiting = await db.childSafetyCase.findMany({ where: open, select: { id: true } }),
+        ids = waiting.map(({ id }) => id),
+        told = await db.childSafetyTold.findMany({ where: { caseId: { in: ids } } });
+      return ids.filter(id => !told.some(({ caseId }) => caseId === id));
+    },
+    markTold: (ids: string[], at: Date) =>
+      db.childSafetyTold.createMany({ data: ids.map(caseId => ({ caseId, at })), skipDuplicates: true }),
     /** Those `settleCase` has something to do for. */
     unsettled: async () =>
       (await db.childSafetyCase.findMany({ where: { settledAt: null, notHarmAt: null }, select: { id: true } })).map(

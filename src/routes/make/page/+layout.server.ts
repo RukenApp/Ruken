@@ -4,11 +4,12 @@ import type { LayoutServerLoad } from "./$types";
 
 export const load: LayoutServerLoad = async event => {
   event.setHeaders({ "cache-control": "no-store" });
-  const { own, maker, sections, handle, name, oneLine, views, themeId, listed, takenDown, hid, links } =
+  const { own, maker, makes, sections, handle, name, oneLine, views, themeId, listed, takenDown, hid, links } =
     await owner(event).edit.read();
   const profile: EditorPage = {
     ...own,
     maker,
+    makes,
     sections,
     handle,
     name,

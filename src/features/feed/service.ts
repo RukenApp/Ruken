@@ -36,10 +36,24 @@ export { MORE_AT_LEAST } from "./public-ranker.ts";
 /** How far back a game's plays are read for the ranker. */
 const PLAYED_DAYS = 7;
 /**
- * How long one play read is used for (learned spec A10): every page in the same five minutes, for the same games and
- * window, is handed the same rows while this service is in use.
+ * How long one play read is used for (learned spec A10): every page in the same five minutes, for the same window, is handed
+ * the same rows of the games it may show. Someone's own rows are read anew while the feed learns from them, so a reset shows
+ * at once. In every other page what they turned off is gone when the five minutes are.
  */
 export const PLAYS_KEPT_MS = 5 * 60 * 1000;
+/** More rows than this aren't kept: one Worker has 128 MB for everybody. */
+const MOST_KEPT = 50_000;
+
+/**
+ * What was counted of everyone's play, kept between requests: counting it reads every play of a week. Only finished answers are
+ * kept, never a read that is still going, since a Worker's requests can't wait on each other's.
+ */
+export interface PlaysKept {
+  beats?: { key: string; byGame: ReadonlyMap<string, number> };
+  /** `games`: which ones the rows were read for, so one of them with no row had no play. */
+  days?: { key: string; games: ReadonlySet<string>; rows: readonly PlayDayRow[] };
+}
+
 /** How long the private ranker has to answer before the open one answers instead. */
 export const PRIVATE_WAIT_MS = 800;
 /**
@@ -66,6 +80,12 @@ function caughtUpOn(ranked: RankedPage, shown: ReadonlySet<string>, prefix: stri
     caughtUp = from === null ? undefined : ranked.items.slice(from).find(item => shown.has(item.key))?.key,
     carryOn = from !== null && caughtUp === undefined && prefix === PRIVATE_PREFIX;
   return { caughtUp, next: ranked.next === null ? null : (carryOn ? CAUGHT_UP_PREFIX : prefix) + ranked.next };
+}
+
+/** Whether these clips are of the feed's one game, and that game has one clip: there is nothing to go round to. */
+function isAllThereIs([only, another]: readonly ListedGame[], clips: readonly FeedClip[]): boolean {
+  if (!only || another || Math.max(only.clips.upright.length, only.clips.wide.length) > 1) return false;
+  return clips.every(({ slug }) => slug === only.slug);
 }
 
 /** Reads a page's address. Nothing for one the feed did not make. */
@@ -97,6 +117,8 @@ export interface FeedServiceDeps
     > {
   discovery?: (viewerId: string | null, ids: string[]) => Promise<{ allowed: Set<string>; muted: ReadonlySet<string> }>;
   clock: Clock;
+  /** Left out, it is kept as long as this service. */
+  kept?: PlaysKept;
   hasUnseen?(viewerId: string, gameIds: string[]): Promise<boolean>;
   yourTurn?(viewerId: string): Promise<{ gameId: string; unseen: boolean; senders: FriendLikes["faces"] }[]>;
   timer?: Timer;
@@ -123,7 +145,6 @@ export interface FeedServiceDeps
   playingNow?: () => (games: { id: string; on: boolean }[]) => ReadonlyMap<string, number>;
   /** What creators post. Left out or null while none of it is open, and then no answer says that there could be any. */
   posts?: FeedPosts | null;
-  reportPosts?: (error: Error) => void;
   /** The private ranker, when this app has one bound; left out or null, the open ranker answers every page. */
   privateRanker?: () => Ranker | null;
   /** The open ranker; left out, the feed's own (public-ranker.ts). */
@@ -270,23 +291,42 @@ export function createFeedService(deps: FeedServiceDeps) {
       console.warn(line);
     });
 
-  let kept: { key: string; rows: Promise<PlayDayRow[]> } | null = null;
-  /** The play rows for this window and these games, read at most once in each PLAYS_KEPT_MS. A failed read is not kept. */
-  function playRows(
+  const kept = deps.kept ?? {};
+  const spanOf = (since: number, nowMs: number) =>
+    `${String(Math.floor(nowMs / PLAYS_KEPT_MS))}~${String(since - nowMs)}`;
+
+  /** The play rows for this window and these games, everyone's read once in each PLAYS_KEPT_MS and the viewer's own each time. */
+  async function playRows(
     read: NonNullable<FeedServiceDeps["playDays"]>,
     since: number,
     nowMs: number,
     gameIds: readonly string[],
-  ): Promise<PlayDayRow[]> {
-    const key = `${String(Math.floor(nowMs / PLAYS_KEPT_MS))}~${String(since - nowMs)}~${gameIds.join(",")}`;
-    if (kept?.key === key) return kept.rows;
-    const rows = read(new Date(since), new Date(nowMs), gameIds);
-    const entry = { key, rows };
-    kept = entry;
-    rows.catch(() => {
-      if (kept === entry) kept = null;
-    });
-    return rows;
+    viewerId: string | null,
+  ): Promise<readonly PlayDayRow[]> {
+    const key = spanOf(since, nowMs),
+      days = kept.days?.key === key ? kept.days : undefined,
+      mine = new Set(gameIds),
+      theirs = (rows: readonly PlayDayRow[]) => rows.filter(row => mine.has(row.gameId));
+    if (days && gameIds.every(id => days.games.has(id))) {
+      if (viewerId === null) return theirs(days.rows);
+      const own = await read(new Date(since), new Date(nowMs), gameIds, viewerId);
+      return [...theirs(days.rows).filter(row => row.userId !== viewerId), ...own];
+    }
+    // Two people may be shown different games, so what is kept grows to hold both, and they don't read it anew in turns.
+    const games = new Set([...(days?.games ?? []), ...gameIds]);
+    const rows = await read(new Date(since), new Date(nowMs), [...games]);
+    if (rows.length <= MOST_KEPT) kept.days = { key, games, rows };
+    return theirs(rows);
+  }
+
+  /** How much each game was played by members in the last week, counted once in each PLAYS_KEPT_MS. */
+  async function beatsBy(nowMs: number): Promise<ReadonlyMap<string, number>> {
+    const since = playedSince(nowMs),
+      key = spanOf(since, nowMs);
+    if (kept.beats?.key === key) return kept.beats.byGame;
+    const byGame = await deps.memberBeatsByGame(new Date(since), new Date(nowMs));
+    kept.beats = { key, byGame };
+    return byGame;
   }
 
   /** What a call to the private ranker answered within PRIVATE_WAIT_MS, or why it did not. */
@@ -377,9 +417,9 @@ export function createFeedService(deps: FeedServiceDeps) {
     try {
       return deps.posts ? await read(deps.posts) : [];
     } catch (error) {
-      const line = `feed: the posts could not be read (${error instanceof Error ? error.name : "unknown"}); the page went without them.`;
-      log(line);
-      deps.reportPosts?.(new Error(line));
+      log(
+        `feed: the posts could not be read (${error instanceof Error ? error.name : "unknown"}); the page went without them.`,
+      );
       return [];
     }
   }
@@ -467,7 +507,6 @@ export function createFeedService(deps: FeedServiceDeps) {
   }
 
   const playedSince = (nowMs: number) => nowMs - PLAYED_DAYS * 24 * 60 * 60 * 1000;
-  const beatsBy = (nowMs: number) => deps.memberBeatsByGame(new Date(playedSince(nowMs)), new Date(nowMs));
 
   function factsFor(games: ListedGame[], nowMs: number, beats: ReadonlyMap<string, number>): FeedFacts {
     return {
@@ -525,8 +564,9 @@ export function createFeedService(deps: FeedServiceDeps) {
     const since = nowMs - (deps.windowDays?.() ?? FEED_PUBLIC_DEFAULTS.windowDays) * 24 * 60 * 60 * 1000;
     const gameIds = facts.games.map(game => game.id);
     try {
-      const rows = await playRows(deps.playDays, since, nowMs, gameIds);
-      return packPlays(rows, gameIds, asking.kind === "full" ? asking.id : null, since, nowMs);
+      const viewerId = asking.kind === "full" ? asking.id : null,
+        rows = await playRows(deps.playDays, since, nowMs, gameIds, viewerId);
+      return packPlays(rows, gameIds, viewerId, since, nowMs);
     } catch {
       log("feed: the play read failed; the open order was used.");
       return "failed";
@@ -664,9 +704,13 @@ export function createFeedService(deps: FeedServiceDeps) {
       return game ? [postOf(key, after, view, game, makers.get(game.makerUserId), follows(game), viewerId)] : [];
     });
     if (posts.length) result.posts = posts;
+    if (!posts.length && isAllThereIs(games, result.clips)) {
+      result.clips = result.clips.slice(0, 1);
+      result.next = null;
+    }
     if (after === null && deps.posts) result.postsSeed = seed;
     if (unseen) result.unseen = true;
-    if (caughtUp !== undefined) result.caughtUp = caughtUp;
+    if (caughtUp !== undefined && result.next !== null) result.caughtUp = caughtUp;
     const ask = await askOn(ranked, asking, byId, shownKeys);
     if (ask) result.ask = ask;
     return withPlaying(result, shownGames, playing);

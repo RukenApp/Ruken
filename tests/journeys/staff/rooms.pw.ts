@@ -54,6 +54,7 @@ test("each job sees only its rooms", async ({ page }, info) => {
     leads = [
       "Look up",
       "To check",
+      "Letters",
       "Help",
       "Money",
       "Held payouts",
@@ -72,6 +73,7 @@ test("each job sees only its rooms", async ({ page }, info) => {
     "Look up": "/staff/find",
     Owner: "/staff/owner",
     "To check": "/staff/games",
+    Letters: "/staff/letters",
     Help: "/staff/help",
     Money: "/staff/money",
     "Held payouts": "/staff/money-held",

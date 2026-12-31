@@ -1,7 +1,14 @@
 import { expect, it, spyOn } from "bun:test";
 import { load as answer } from "../../../src/routes/(public)/help/[article=article]/+page.ts";
 import { load as frame } from "../../../src/routes/(public)/help/+layout.server.ts";
-import { articles, answerLink, byTopic, featured, topics, topicOf } from "../../../src/features/pages/help/articles.ts";
+import {
+  articlesOf,
+  answerLink,
+  byTopic,
+  featured,
+  topics,
+  topicOf,
+} from "../../../src/features/pages/help/articles.ts";
 import { finalFrom, paydayOf, toMonth } from "../../../src/features/money/calendar.ts";
 import { rulesFor } from "../../../src/features/money/rules.ts";
 import { search } from "../../../src/features/pages/help/search.ts";
@@ -13,14 +20,14 @@ import { params } from "../../../src/params/index.ts";
 
 it("registers exactly the public answers and four topics", async () => {
   // `mpaid` is no public answer until somebody can be paid.
-  const all: string[] = [...articles, "mpaid"].sort(),
+  const all: string[] = [...articlesOf(), "mpaid"].sort(),
     registered: string[] = [...articleIds].sort();
   expect(registered).toEqual(all);
   expect(Object.keys(words.answers).sort()).toEqual(all);
   expect(topicIds).toEqual(topics);
   expect(topics).toEqual(["signing-in", "playing", "buying", "making"]);
   expect(featured.length).toBeLessThanOrEqual(5);
-  for (const id of articles) {
+  for (const id of articlesOf()) {
     expect(article(id)).toBe(true);
     expect(await params.article["~standard"].validate(id)).toEqual({ value: id });
   }
@@ -61,7 +68,7 @@ it("links back to the topic or guide on this site", () => {
 });
 
 it("says when a maker is paid only where somebody can be", async () => {
-  expect(articles).not.toContain("mpaid");
+  expect(articlesOf()).not.toContain("mpaid");
   expect([search("get paid", words), search("get paid", words, true)]).toEqual([[], ["mpaid"]]);
   type Load = Parameters<typeof answer>[0];
   const asked = async (production: boolean) => {

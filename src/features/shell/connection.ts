@@ -2,6 +2,7 @@
 // It goes off when the browser says the network has gone or a fetch fails; Try again asks the app once, and only an
 // answer brings it back on, so the card never claims a connection it has not seen. A try that finds nothing, or no
 // answer within the wait budget, says Still no connection.
+import type { AnalyticsEvent } from "./analytics.ts";
 import { define } from "../../lib/machines/machine.ts";
 import { realClock, WAIT_BUDGET_MS, type Clock } from "../../lib/machines/budget.ts";
 
@@ -67,5 +68,5 @@ export interface FrameContext {
   retry(): void;
   /** Opens the app's language card. */
   language(): void;
-  capture(event: "clip viewed" | "Play tapped" | "followed" | "sent", id: string): void;
+  capture(event: AnalyticsEvent, id: string): void;
 }

@@ -208,6 +208,10 @@ export async function limitsOf(userId: string, kind: LimitKind, cursor: string |
   return { people, next: rows.length > 20 ? encode(rows[19]!) : null };
 }
 
+/** Whether they still have someone restricted, from when they could. */
+export const restrictsAny = async (userId: string) =>
+  !!(await prisma().personLimit.findFirst({ where: { userId, kind: "restrict" }, select: { userId: true } }));
+
 export async function friendsSee(userId: string) {
   const row = await prisma().friendSettings.findUnique({ where: { userId } });
   return { playing: row?.showPlaying ?? true, played: row?.showPlayed ?? true, earned: row?.showEarned ?? true };

@@ -91,6 +91,8 @@ async function sendNewest(
   const ready = await games.gameForMaker(slug, makerId);
   if (!ready || !isWhole(ready, clock)) return;
   turn.isSent = true;
+  // Written down first, so files that stop the whole job aren't tried again every hour. What only failed is put back (`sendFromGitHub`).
+  await sawCommit(id, makerId, newest.sha, new Date(clock.epochMs()));
   try {
     // As it was before anybody was asked, so what someone changed since stops it.
     await files.pull(

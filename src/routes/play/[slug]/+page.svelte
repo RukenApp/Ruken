@@ -4,6 +4,7 @@
   import { loadReviewsGlance, type Summary } from "../../../features/reviews/reviews.browser.ts";
   import { giveLostFocus } from "../../../lib/ui/give-focus.ts";
   import { getWords } from "../../../lib/ui/words.ts";
+  import { hides } from "../../../lib/ui/hides.ts";
   import { pickReviewWords } from "../../../lib/words/reviews/index.ts";
   import { goto, invalidateAll, preloadData } from "$app/navigation";
   import { page } from "$app/state";
@@ -31,14 +32,15 @@
     score = result.score;
     return result;
   }
-  setContext("play-reviews", {
-    body: glance,
-    line: () =>
-      score?.count
-        ? [score.mean != null && tenths(score.mean, words.locale), w.count(score.count)].filter(Boolean).join(" · ")
-        : w.none,
-    short: () => (score?.mean ? tenths(score.mean, words.locale) + " · " + score.count : undefined),
-  });
+  if (!hides("reviews"))
+    setContext("play-reviews", {
+      body: glance,
+      line: () =>
+        score?.count
+          ? [score.mean != null && tenths(score.mean, words.locale), w.count(score.count)].filter(Boolean).join(" · ")
+          : w.none,
+      short: () => (score?.mean ? tenths(score.mean, words.locale) + " · " + score.count : undefined),
+    });
 
   let glanceTries = $state(0);
   let gateTries = $state(0);
@@ -86,7 +88,10 @@
   } satisfies PlayStore);
   const saysYes = () => saidYesToEvents(readConsent(undefined, document.cookie));
   const reporter = $derived<MakeReporter | undefined>(
-    data.reports && ((session, tell) => createReporter(session, tell, { ...data.reports!, saysYes })),
+    data.reports &&
+      ((session, tell) =>
+        // An achievement is still kept. It says so once players can see their achievements.
+        createReporter(session, hides("store") ? () => {} : tell, { ...data.reports!, saysYes })),
   );
   const back = () => goto(resolve("/g/[slug]", { slug: data.slug! }), { replace: true });
   $effect(() => {
@@ -152,7 +157,13 @@
     {:catch}<Card open title={words.ageCheck.title} onclose={back}>{@render again(() => gateTries++)}</Card>{/await}
   {/key}
 {:else if data.play}
-  {#key data.play.session.id}<PlayScreen {...data.play} {reporter} playFrom={page.state.playFrom} onback={back} />{/key}
+  {#key data.play.session.id}<PlayScreen
+      {...data.play}
+      counts
+      {reporter}
+      playFrom={page.state.playFrom}
+      onback={back}
+    />{/key}
 {/if}
 
 <style>

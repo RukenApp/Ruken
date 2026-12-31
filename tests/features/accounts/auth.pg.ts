@@ -772,6 +772,32 @@ describe("account sign-in pause", () => {
     for (let index = 0; index < count; index += 1) expect((await signIn(number, "wrong horse")).status).toBe(401);
   }
 
+  it("tells someone's email of the pause while no text goes out, and nobody without one", async () => {
+    const mailOnly = createAuth({
+      prisma: db(),
+      secret: SECRET,
+      production: true,
+      baseURL: ORIGIN,
+      mailer: capture,
+      texter: pauseTexter,
+      cookies,
+      clock: pauseClock,
+      log: line => pauseLog.push(line),
+      runInBackground,
+      emailOnly: true,
+    });
+    const [both, alone] = [nextNumber(), nextNumber()],
+      email = `pause${both.slice(1)}@example.com`;
+    await accountWith(alone);
+    await db().user.update({ where: { id: await accountWith(both) }, data: { email, emailVerified: true } });
+    for (const phoneNumber of [both, alone])
+      for (let tries = 0; tries < SIGN_IN_FAILURE_LIMIT; tries++)
+        await post("/sign-in/phone-number", { phoneNumber, password: "wrong horse" }, { auth: mailOnly });
+    await settleBackground();
+    expect(capture.sent.filter(({ to }) => to === email)).toHaveLength(1);
+    expect(pauseTexter.sent.filter(({ to }) => to === both || to === alone)).toEqual([]);
+  });
+
   const noticesTo = (number: string) =>
     pauseTexter.sent.filter(text => text.to === number && text.body === messages.signInPaused.body(ORIGIN));
 

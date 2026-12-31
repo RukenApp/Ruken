@@ -21,7 +21,7 @@ export interface KitSetUp {
   /** How many players can earn, or null while no game may have one. */ achievements: number | null;
   /** Every stat and event of the game, stopped ones too, or null while no game may have one. The page then has no row for them. */ signals:
     MySignal[] | null;
-  extras: number;
+  /** Null while there is no store. */ extras: number | null;
   /** Why no player sees the store. */ closed: Closed;
   /** One code of theirs for each call. A call without one shows an example, and says so. */
   codes: { [Call in keyof typeof EXAMPLES]?: string };
@@ -35,7 +35,7 @@ const codeOf = <Row extends { state: string; code: string | null; codeFixed: boo
   (rows.find(({ state }) => state === out) ?? rows.find(({ state, codeFixed }) => codeFixed && state !== "retired"))
     ?.code ?? undefined;
 
-/** `awards` and `signals` are null while there are none to show. */
+/** `awards`, `extras` and `signals` are null while there are none to show. */
 export function kitSetUp({
   awards,
   extras,
@@ -43,7 +43,7 @@ export function kitSetUp({
   closed,
 }: {
   awards: Pick<MyAward, "state" | "code" | "codeFixed">[] | null;
-  extras: Pick<MyExtra, "state" | "code" | "codeFixed">[];
+  extras: Pick<MyExtra, "state" | "code" | "codeFixed">[] | null;
   signals: MySignal[] | null;
   closed: Closed;
 }): KitSetUp {
@@ -51,11 +51,11 @@ export function kitSetUp({
   return {
     achievements: awards && awards.filter(({ state }) => state === "live").length,
     signals,
-    extras: extras.filter(({ state }) => state === "in_store").length,
+    extras: extras && extras.filter(({ state }) => state === "in_store").length,
     closed,
     codes: {
       earn: codeOf(awards ?? [], "live"),
-      buy: codeOf(extras, "in_store"),
+      buy: codeOf(extras ?? [], "in_store"),
       event: first("event"),
       stat: first("stat"),
     },

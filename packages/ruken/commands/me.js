@@ -66,6 +66,8 @@ async function people([action, name, value, ...more], ctx) {
   if (!action) {
     for (const kind of limits) {
       const { people: rows, next } = await askOrTell(ctx, "GET", base + "people?kind=" + kind);
+      // Nobody can be restricted any more. Whoever still is shows here.
+      if (kind === "restrict" && !rows.length) continue;
       ctx.out(w[kind]);
       if (!rows.length) ctx.out("  " + words.nothing);
       for (const row of rows) ctx.out(oneLine(`  @${row.handle} · ${row.name}`));
@@ -75,9 +77,9 @@ async function people([action, name, value, ...more], ctx) {
   }
   const kind = limits.find(limit => limit === action),
     on = onOff(value, w.usage);
-  if (!kind || more.length) throw new Told(w.usage);
+  if (!kind || more.length || (kind === "restrict" && on)) throw new Told(w.usage);
   await save(ctx, base + "people/" + segment(name?.replace(/^@/, ""), w.usage) + "/" + kind, { on });
-  ctx.out((on ? w.on : w.off)[kind]);
+  ctx.out(on && kind !== "restrict" ? w.on[kind] : w.off[kind]);
 }
 
 /** @param {string[]} args @param {Ctx} ctx */

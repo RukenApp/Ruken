@@ -13,6 +13,7 @@
   import Icon from "../../lib/ui/Icon.svelte";
   import MessagePage from "../../lib/ui/MessagePage.svelte";
   import { getWords } from "../../lib/ui/words.ts";
+  import { hides } from "../../lib/ui/hides.ts";
   import { inApp } from "../../lib/in-app.ts";
   import { pickAppWords } from "../../lib/words/app/index.ts";
   import { FRAME, type FrameContext } from "../shell/connection.ts";
@@ -22,7 +23,7 @@
   const w = pickAppWords(getWords().locale);
   const frame = getContext<FrameContext>(FRAME);
 
-  const shows = $derived(showsOn(path, what, under));
+  const shows = $derived(!hides("apps") && showsOn(path, what, under));
 
   const notNow = () => {
     said.later = true;

@@ -191,7 +191,7 @@ it("reads each repository method in one statement and serves signed-out pages", 
       runInBackground: () => {},
       feedPublic: "",
       privateFeed: () => (bound ? privateFeed : null),
-      services: { sentryDsn: "", posthogKey: "" },
+      services: { sentryDsn: "", posthogKey: "", visitsToken: "" },
       askDatabase: async () => {},
     };
     const service = feedOf(root);
@@ -216,10 +216,18 @@ it("reads each repository method in one statement and serves signed-out pages", 
         status: 400,
         body: { message: "That is not a page of the feed." },
       });
-    const next = await more(event("?after=" + encodeURIComponent(first.next ?? "")));
+    // One clip is all there is, so there is no next page. A second one gives the feed something to go round to.
+    expect(first.next).toBeNull();
+    await db.query(
+      `INSERT INTO "GameClip" SELECT (jsonb_populate_record(c, jsonb_build_object('id','second','position',1,'key',
+        replace(c.key,'.mp4','2.mp4')))).* FROM "GameClip" c WHERE "gameId"=$1 AND shape='upright'`,
+      [game.id],
+    );
+    const { next: address } = await feedOf(root).page(null);
+    const next = await more(event("?after=" + encodeURIComponent(address ?? "")));
     expect(next.status).toBe(200);
     expect(next.headers.get("cache-control")).toBe("no-store");
-    expect((await next.json()).clips[0].id).toEqual(clip?.id);
+    expect((await next.json()).clips[0].slug).toBe(game.slug);
     const status = await health(event(""));
     expect(status.status).toBe(200);
     expect(status.headers.get("cache-control")).toBe("no-store");
@@ -241,6 +249,7 @@ it("reads each repository method in one statement and serves signed-out pages", 
       expect(response.status).toBe(200);
       expect(viewers.at(-1)).toMatchObject(analytics ? { kind: "full", id: user } : { kind: "crowd" });
     }
+    await db.query(`DELETE FROM "GameClip" WHERE id='second'`);
   });
 });
 
@@ -286,7 +295,7 @@ it("never names the makers' switches while that is shut, so the feed works with 
         },
         feedPublic: "",
         privateFeed: () => null,
-        services: { sentryDsn: "", posthogKey: "" },
+        services: { sentryDsn: "", posthogKey: "", visitsToken: "" },
         askDatabase: async () => {},
       };
       if (PULSE_SINCE === null) {
@@ -316,7 +325,7 @@ it("Your turn groups the seeded senders and never lists a game Fresh cannot show
       runInBackground: () => {},
       feedPublic: "",
       privateFeed: () => null,
-      services: { sentryDsn: "", posthogKey: "" },
+      services: { sentryDsn: "", posthogKey: "", visitsToken: "" },
       askDatabase: async () => {},
     });
     await client.$transaction(tx =>

@@ -25,10 +25,10 @@ export interface FileStore {
    * key. `file.size` is always the whole file's size, as for a ranged read of any file.
    */
   get(key: string, range?: ByteRange): Promise<{ file: StoredFile; body: ReadableStream<Uint8Array> } | null>;
-  /** Stores the bytes under the key, replacing any file already there. */
-  put(key: string, bytes: Uint8Array): Promise<void>;
-  /** Consumes a single-use body of exactly size bytes. */
-  putStream(key: string, body: ReadableStream<Uint8Array>, size: number): Promise<void>;
+  /** Stores the bytes under the key, replacing any file already there. `of` is the key of the file they were made from. */
+  put(key: string, bytes: Uint8Array, of?: string): Promise<void>;
+  /** Consumes a single-use body of exactly size bytes. `of` as for `put`. */
+  putStream(key: string, body: ReadableStream<Uint8Array>, size: number, of?: string): Promise<void>;
   /** Removes the file. A key with no file is not an error. */
   delete(key: string): Promise<void>;
   /**
@@ -40,4 +40,8 @@ export interface FileStore {
   hasAny(prefix: string): Promise<boolean>;
   /** Every key that starts with `prefix`, which must end in `/` as for `deleteAll`. Reads no bytes. */
   list(prefix: string): Promise<string[]>;
+  /** The folders right under `prefix`, each with `prefix` in front and a slash at its end. Reads no bytes. */
+  folders(prefix: string): Promise<string[]>;
+  /** What all files under `prefix` add up to, and when the newest was stored, or null when there is none. Reads no bytes. */
+  measure(prefix: string): Promise<{ bytes: number; newest: number | null }>;
 }

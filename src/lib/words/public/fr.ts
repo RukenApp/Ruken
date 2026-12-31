@@ -23,6 +23,9 @@ export const words = {
     terms: "Conditions",
     privacy: "Confidentialité",
     cookies: "Cookies",
+    contact: "Contact",
+    copyright: "Œuvres copiées",
+    access: "Utiliser Ruken avec un handicap",
     agreement: "Contrat des auteurs",
   },
   join: {
@@ -32,7 +35,7 @@ export const words = {
     signIn: "Se connecter",
   },
   back: "Retour au fil",
-  closing: "Ruken, 2026. Les SMS ne viennent que de Ruken. On ne te demande jamais ton code.",
+  closing: "Ruken, 2026. On ne te demande jamais ton code.",
 
   // Home. Every line here is true today (2026-12-22-public-pages-design.md, part 7).
   home: {
@@ -48,7 +51,7 @@ export const words = {
     pick: "Notre choix",
     by: (maker: string) => `par ${maker}`,
     play: "Jouer",
-    terms: "Connecte-toi pour jouer. Gratuit jusqu'au lancement, puis 9,99 $US par mois.",
+    terms: "Connecte-toi pour jouer. Gratuit jusqu'au lancement.",
     clip: (game: string) => `Un clip qui montre ${game} en action`,
     playClip: "Lire le clip",
     whyTitle: "Pourquoi on l'a choisi",

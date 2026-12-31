@@ -112,12 +112,10 @@ test("the People list undoes each kind", async ({ page }, info) => {
     await expect(button(page, "Unrestrict")).toBeFocused();
     await page.keyboard.press("Enter");
     await state("empty");
-    await page.keyboard.press("ArrowDown");
-    await expect(button(page, "Undo")).toBeFocused();
-    await page.keyboard.press("Enter");
-    await state("ready");
+    // Nobody can be restricted any more, so there is nothing to undo it with.
+    await expect(button(page, "Undo")).toHaveCount(0);
     await pressPad(page, PAD.b);
-    await expect(page.getByRole("button", { name: /People 20 people/ })).toBeFocused();
+    await expect(page.getByRole("button", { name: /People 19 people/ })).toBeFocused();
   } finally {
     await db.personLimit.deleteMany({ where: { userId: id } });
     await db.commandReceipt.deleteMany({ where: { userId: id } });

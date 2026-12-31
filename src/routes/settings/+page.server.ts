@@ -7,6 +7,7 @@ import { lastPayOf, moneyOn } from "../../features/money/money.ts";
 import { membershipOf } from "../../features/membership/membership.ts";
 import { playerEmailsOpen, playerNoticesOf } from "../../features/notices/notices.ts";
 import { choicesOf, noticeTextsOpen } from "../../features/texts/texts.ts";
+import { isOff } from "../../lib/hidden.ts";
 import type { Actions, PageServerLoad } from "./$types";
 
 const signIn = "/sign-in?next=/settings";
@@ -22,11 +23,15 @@ export const load: PageServerLoad = async ({ locals, request, url, setHeaders })
     viewer ? undefined : pendingDeletion?.purgeAfter,
   );
   settings.people = viewer ? await peopleCount(id) : 0;
-  const free = !!viewer && (await membershipOf(root).mine(id)).state === "free";
+  const free = !!viewer && !isOff(root, "store") && (await membershipOf(root).mine(id)).state === "free";
   const lastPay = viewer ? null : await lastPayOf(moneyOn(root), id, undefined, undefined, gate(locals.root, "pool"));
   // Someone who joined with an email has no number to text.
-  const texts = viewer?.ageBand === "adult" && settings.ending && noticeTextsOpen(root) ? await choicesOf(id) : null;
-  const emails = viewer?.ageBand === "adult" && playerEmailsOpen(root) ? await playerNoticesOf(id) : null;
+  const texts =
+    viewer?.ageBand === "adult" && settings.ending && noticeTextsOpen(root) && !isOff(root, "phone")
+      ? await choicesOf(id)
+      : null;
+  const emails =
+    viewer?.ageBand === "adult" && playerEmailsOpen(root) && !isOff(root, "early") ? await playerNoticesOf(id) : null;
   return {
     settings,
     texts,

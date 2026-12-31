@@ -49,6 +49,7 @@ export const actions: Actions = {
         return finish(event, await edit.theme(/^(0|[1-9]\d*)$/.test(choice) ? Number(choice) : NaN));
       }
       case "photo": {
+        if (form.has("remove")) return finish(event, await edit.photo(null));
         const file = form.get("photo");
         if (!file || typeof file === "string") return finish(event, { problem: words.photoType });
         if (file.size > PHOTO_MAX_BYTES)

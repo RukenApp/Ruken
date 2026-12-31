@@ -21,9 +21,10 @@ export const load: PageServerLoad = async event => {
     languages,
     reportsOpen(locals.root),
     reader,
+    locals.root.hides,
   );
   if (!profile) error(404);
-  if (profile.noindex) setHeaders({ "x-robots-tag": "noindex" });
+  if (profile.noindex || profile.privacy === "friends") setHeaders({ "x-robots-tag": "noindex" });
   const maker = locals.viewer && !profile.own && (await actionRepository().maker(profile.handle));
   const following = !!(
     maker &&

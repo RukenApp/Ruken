@@ -442,6 +442,8 @@ it("shows no achievements while nobody can earn one, and no game above someone's
   expect((await (await read(root)).json()).achievements).toHaveLength(1);
   const shut = { ...root, auth: { ...root.auth, production: true } } as typeof root;
   expect((await (await read(shut)).json()).achievements).toEqual([]);
+  const hiding = { ...root, hides: new Set(["store", "reviews"]) } as typeof root;
+  expect(await (await read(hiding)).json()).toMatchObject({ achievements: [], reviews: null });
   await db.prisma.game.update({ where: { id: gameId }, data: { ageRating: "age_16" } });
   expect((await read(root)).status).toBe(404);
   await db.prisma.game.update({ where: { id: gameId }, data: { ageRating: "age_3" } });

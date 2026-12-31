@@ -6,6 +6,7 @@ export {
   setAlert,
   inboxLimit,
   inboxNew,
+  inboxOptions,
   inboxPage,
   markSeen,
 } from "./repository.ts";

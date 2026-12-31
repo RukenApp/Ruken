@@ -26,6 +26,8 @@ const TABLE: Record<Power, string> = {
   lift: "yes yes no no no no",
   ban_ask: "yes yes yes no no no",
   ban_yes: "yes yes no no no no",
+  // What people write from /contact is a legal notice, or someone's details.
+  letters: "yes yes no no no no",
   chats: "yes yes no yes yes no",
   refund: "yes yes no yes yes no",
   // Section 8: a bigger or second refund needs a Money person.
