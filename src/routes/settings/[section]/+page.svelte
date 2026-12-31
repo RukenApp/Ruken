@@ -29,6 +29,32 @@
   });
 </script>
 
+{#snippet settings(Screen: NonNullable<typeof data.screen>)}
+  {#snippet lastPay(day: string)}
+    {#if known}
+      {#key known}
+        <LazyLastPayLines
+          lastPay={known}
+          {day}
+          onfirst={path => location.assign(path)}
+          onready={ready => {
+            payReady = ready;
+          }}
+        />
+      {/key}
+    {/if}
+  {/snippet}
+  {#key data.settings}
+    <Screen
+      settings={data.settings}
+      eventsOf={data.eventsOf}
+      section={data.section}
+      deleteReady={!known || payReady}
+      lastPay={known ? lastPay : undefined}
+    />
+  {/key}
+{/snippet}
+
 {#if data.section === "people"}
   {#await PeopleList() then List}
     <List
@@ -94,6 +120,8 @@
   />
 {:else if data.section === "video"}
   <VideoQuality onback={() => goto(resolve("/settings"))} onclose={() => goto(resolve("/feed"))} />
+{:else if data.screen}
+  {@render settings(data.screen)}
 {:else}
   {#key screenTries}
     {#await settingsScreen()}
@@ -108,29 +136,7 @@
         <Spinner />
       </Card>
     {:then screen}
-      {#snippet lastPay(day: string)}
-        {#if known}
-          {#key known}
-            <LazyLastPayLines
-              lastPay={known}
-              {day}
-              onfirst={path => location.assign(path)}
-              onready={ready => {
-                payReady = ready;
-              }}
-            />
-          {/key}
-        {/if}
-      {/snippet}
-      {#key data.settings}
-        <screen.default
-          settings={data.settings}
-          eventsOf={data.eventsOf}
-          section={data.section}
-          deleteReady={!known || payReady}
-          lastPay={known ? lastPay : undefined}
-        />
-      {/key}
+      {@render settings(screen.default)}
     {:catch}
       <Card
         open

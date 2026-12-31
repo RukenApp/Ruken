@@ -250,6 +250,9 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 - Animations, on or off for this device: `tests/journeys/moves.pw.ts` › `Animations in Settings turns every move off on this device, and on again`
 - One page follows another with a move: `tests/journeys/moves.pw.ts` › `a page moves in from the side it lies on, and one that asks for less motion stays still`
 - Back pressed while a page still comes in goes back with a move too: `tests/journeys/moves.pw.ts` › `Back pressed while a page still comes in moves the page back`
+- The opening screen shows when someone opens Ruken, never from one of its pages to the next, and a page that is a card comes with its card: `tests/journeys/moves.pw.ts` › `Ruken shows itself opening once, not between its pages, with animations ${motion}`
+- `tests/journeys/moves.pw.ts` › `a page whose script never comes still offers Try again, from inside Ruken too`
+- `tests/journeys/moves.pw.ts` › `the page that goes stays whole until the next one is over it`
 - Sessions and CLI computers: `tests/journeys/devices-and-cli.pw.ts` › `Where you're signed in manages browser sessions and CLI computers approved through /me/link`
 - Delete my account, keeping it, and the purge: `tests/journeys/account-deletion.pw.ts` › `Delete my account starts the 14-day wait, a sign-in keeps the account, and the purge hands live games to Ruken`
 - `tests/journeys/settings-edits.pw.ts` › `every row of Settings opens its card, and Back returns to Settings`

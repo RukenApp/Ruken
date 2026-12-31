@@ -278,6 +278,10 @@
     display: block;
     padding: 0 var(--space-4);
   }
+  /* Only this device knows that the switch is off, so the server draws it on. Not shown until the page's script has read it. */
+  :global(:root[data-motion="off"] dialog[data-arrives="drawn"]) .moves :global(.track) {
+    visibility: hidden;
+  }
   .rows :global(.row) {
     min-height: var(--row-dense);
     padding: var(--space-2) var(--space-4);
