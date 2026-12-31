@@ -5,6 +5,7 @@ import { bannedPhoneKey } from "../../lib/server/keys.ts";
 import type { RateLimiter } from "../../lib/server/rate-limit.ts";
 import { CLIENT_IP_HEADER, type Auth } from "./auth.ts";
 import type { CodeWent } from "./changed-hands.ts";
+import { useResetCode } from "./codes.ts";
 import { codesPausedFor, countWrongCode, hitPasswordChangeLimit } from "./auth-limits-plugin.ts";
 import { clearSignInFailures, recordWrongPassword, reserveSignInAttempt } from "./sign-in-guards.ts";
 import { repository, type AccountDatabase } from "./repository.ts";
@@ -60,14 +61,14 @@ export function credentials({ db, clock, root, auth, limiter, send, codeFailure,
   async function consume(number: string, code: string, reset: boolean) {
     if (!/^\d{6}$/.test(code)) return "wrong";
     if (await codesPausedFor(limits, number)) return "many";
-    // Use the phone plugin's reset identifier, with the same three attempts and atomic consumption.
-    const phoneNumber = reset ? number + "-request-password-reset" : number;
-    const response = await auth().api.consumePhoneNumberOTP({ body: { phoneNumber, code }, asResponse: true });
-    if (response.ok) {
-      if (!isEmail(number)) root.runInBackground(() => root.texter.codeUsed(number));
-      return "ok";
+    let reason: string;
+    if (reset) reason = await useResetCode(auth(), number, code);
+    else {
+      const body = { phoneNumber: number, code };
+      const response = await auth().api.consumePhoneNumberOTP({ body, asResponse: true });
+      reason = response.ok ? "ok" : await codeFailure(response);
     }
-    const reason = await codeFailure(response);
+    if (reason === "ok" && !isEmail(number)) root.runInBackground(() => root.texter.codeUsed(number));
     if (reason === "wrong" || reason === "many") await countWrongCode(limits, number);
     return reason;
   }
