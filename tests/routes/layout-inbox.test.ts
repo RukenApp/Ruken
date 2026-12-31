@@ -12,7 +12,12 @@ const opensAt = new Date("2026-12-20");
 async function layout(viewer: typeof member | null, more: object = {}, production = false) {
   const depends = mock(() => {});
   const url = new URL("https://example.test/feed");
-  const root = { opensAt, placeOf: () => ({}), services: { sentryDsn: "", posthogKey: "" }, auth: { production } };
+  const root = {
+    opensAt,
+    placeOf: () => ({}),
+    services: { sentryDsn: "", posthogKey: "", visitsToken: "" },
+    auth: { production },
+  };
   const data = await load({
     depends,
     url,

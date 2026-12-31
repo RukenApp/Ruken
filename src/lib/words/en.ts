@@ -560,9 +560,16 @@ export const words = {
   },
   cookies: {
     title: "Cookies",
+    ask: "Can we count what people do here, and see what breaks? Never who you are.",
+    no: "No thanks",
+    yes: "Yes",
+    choose: "Choose",
     line: "A few always stay, so you can sign in and play. These two are up to you.",
     breaks: { title: "Finds what breaks", line: "Tells us when a screen fails." },
-    likes: { title: "Shows what people like", line: "Which screens people use, never who you are." },
+    likes: {
+      title: "Shows what people like",
+      line: "Counts visits, and what people watch and press. Never who you are.",
+    },
     note: "No ads. We never sell your data.",
     save: "Save",
     notDeleted: "It's off now, but the deleting didn't finish. Try again.",

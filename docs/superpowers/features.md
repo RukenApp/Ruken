@@ -197,6 +197,8 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 - Returning visitors can change their choices on Cookies — `tests/journeys/consent-notice.pw.ts` › `a direct Cookies visit can replace V1 HttpOnly consent`
 - Search files and machine requests leave consent alone — `tests/journeys/consent-notice.pw.ts` › `only page visits with stale consent expire the cookie`
 - An older yes to "Shows what people like" is asked about once more, from the day that switch speaks of games: `tests/journeys/consent-notice.pw.ts` › `an older yes to Shows what people like is asked about once more when that switch speaks of games`. Until it is answered it counts for screens and not for games, and that day is the one the live words use: `tests/features/shell/consent.test.ts` and `tests/features/kit/covered.test.ts`. In Settings it starts off: the story `scook older yes`, checked by `tests/stories/looks.pw.ts`.
+- The notice is one small card everywhere, with No thanks and Yes the same size and Choose for the two switches. It never shows with a sign-in sheet: `tests/journeys/consent-notice.pw.ts` › `Yes and No thanks each answer in one press, and a browser that keeps no cookies can still say no`
+- Cloudflare's visit counter starts with "Shows what people like" and stops with it: `tests/features/shell/analytics.test.ts` › `comes only with a token, once, and sends nothing after a no`. Cloudflare's automatic setup for ruken.io must stay off, or it counts before the yes.
 - An older no stays a no: `tests/journeys/consent-notice.pw.ts` › `an older no to Shows what people like is never asked about again`
 - A teen asks a parent by texted link and the parent says yes or turns it off: `tests/journeys/parent-yes.pw.ts` › `a teen texts a parent link, the parent says yes to unlock the learned feed, and Change to no turns it off`
 
@@ -1304,7 +1306,10 @@ The gates are shut in production. The journeys use preview games, channels and m
 - `tests/journeys/home.pw.ts` › `every link on Home, in its menu and in its foot goes somewhere`
 - `tests/journeys/home.pw.ts` › `Home still fits a phone with words at twice their size`
 - `tests/journeys/home.pw.ts` › `a new visitor is tracked by nothing until they choose`
-- `tests/journeys/home.pw.ts` › `Home is there to read and press before its script comes`. No public page waits behind the opening screen.
+- `tests/journeys/home.pw.ts` › `Home is there to read and press before its script comes`. No page on the site waits behind the opening screen: the others show what the server drew under a thin line until they can be pressed. Ruken's own apps keep the whole screen.
+- `tests/stories/private-beta.pw.ts` › `Home's main button joins the wait list, or opens the feed for someone who is on it, and Play is no dead end`
+- What a shared link to a game or a person shows, and each tab's name: `tests/journeys/shared-links.pw.ts`
+- A feed with one game and one clip shows it once and ends: `tests/features/feed/service.test.ts` › `with one game, shows it once and ends`
 - `tests/journeys/site/landing-budget.pw.ts` › `Home on a phone stays under 105 KiB of script and 400 KB in all, and shows its headline and poster within 2.5 seconds on 4G`
 - `tests/journeys/site/landing-budget.pw.ts` › `Home on a computer stays under 600 KB with the maker's pictures, and nothing moves as it loads`
 - The game Home shows in the journeys: `tests/support/home-game.ts`.

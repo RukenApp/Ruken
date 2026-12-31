@@ -284,7 +284,7 @@ export const words = {
         "Seules les vraies parties comptent. Le jeu est à l'écran et tu l'utilises. Un jeu laissé dans un onglet caché n'ajoute rien.",
         "Un auteur qui joue à son propre jeu n'ajoute rien. L'équipe de Ruken non plus.",
         "Les jeux à égalité échangent leurs places d'un jour à l'autre.",
-        "Le fil ne s'arrête jamais. Quand tu as vu tous les jeux, il recommence.",
+        "Quand tu as vu tous les jeux, le fil recommence. Tant que Ruken n'en a qu'un, il s'arrête après celui-là.",
         "Les jeux faits pour les adultes ne sont pas dans le fil.",
         "C'est toi qui commandes. Appuie sur « Plus ou moins de jeux comme ça » sur un clip. Dans « Toi », ouvre « Ton fil » pour changer ce qu'il apprend. Dans les Réglages, ouvre « Cookies » pour choisir séparément si on peut apprendre ce que tu aimes et si on peut voir ce qui ne marche pas.",
         "Rien avant ton oui. Si tu as moins de 18 ans, ton fil n'apprend rien de ce que tu fais tant qu'un parent n'a pas dit oui aussi.",

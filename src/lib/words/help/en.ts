@@ -280,7 +280,7 @@ export const words = {
         "Only real play counts. The game is on your screen and you're using it. A game left in a hidden tab adds nothing.",
         "A maker playing their own game adds nothing. Neither does Ruken's staff playing it.",
         "Games that are level swap places from day to day.",
-        "The feed never ends. When you have seen every game, it goes round again.",
+        "When you have seen every game, the feed goes round again. While Ruken has only one, it ends after that one.",
         "Games made for adults aren't in the feed.",
         "You're in charge of it. Tap More or less like this on a clip. On You, open Your feed to change what it learns. In Settings, open Cookies to choose separately whether we can learn what you like and whether we can see what breaks.",
         "Nothing before you say yes. If you're under 18, your feed doesn't learn from what you do until a parent says yes too.",

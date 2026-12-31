@@ -577,9 +577,16 @@ export const words = {
   },
   cookies: {
     title: "Cookies",
+    ask: "¿Podemos contar lo que la gente hace aquí y ver qué falla? Nunca quién eres.",
+    no: "No, gracias",
+    yes: "Sí",
+    choose: "Elegir",
     line: "Unas pocas se quedan siempre para que puedas iniciar sesión y jugar. Estas dos las decides tú.",
     breaks: { title: "Detecta lo que falla", line: "Nos avisa cuando falla una pantalla." },
-    likes: { title: "Muestra qué le gusta a la gente", line: "Qué pantallas se usan, nunca quién eres." },
+    likes: {
+      title: "Muestra qué le gusta a la gente",
+      line: "Cuenta las visitas y lo que la gente mira y toca. Nunca quién eres.",
+    },
     note: "Sin anuncios. Nunca vendemos tus datos.",
     save: "Guardar",
     notDeleted: "Ya está desactivada, pero no se terminó de borrar todo. Inténtalo de nuevo.",

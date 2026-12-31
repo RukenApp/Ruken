@@ -43,7 +43,8 @@
       "r2_buckets": [{ "binding": "GAME_FILES", "bucket_name": "ruken-games" }],
       "media": { "binding": "MEDIA" },
       // The private beta: a new account needs the Owner's invite, or waits (docs/superpowers/private-beta.md). Without this line anyone can join.
-      "vars": { "INVITE_ONLY": "yes" },
+      // The visits token is the public name of ruken.io in Cloudflare's visit counter, which starts only after a yes (src/features/shell/analytics.ts).
+      "vars": { "INVITE_ONLY": "yes", "PUBLIC_VISITS_TOKEN": "78a38684c6b746adb7712ecd7456b5ce" },
       // `ruken-private`, built from the private repo, which puts the feed in order over Workers RPC.
       "services": [{ "binding": "PRIVATE", "service": "ruken-private" }],
       // The live encoder, kept exactly as V1 deployed it (its namespace ruken_ClipEncoder and the container application

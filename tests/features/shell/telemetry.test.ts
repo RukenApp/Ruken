@@ -3,7 +3,7 @@ import { forgetAnalytics, startAnalytics } from "../../../src/features/shell/ana
 import { feedEvents } from "../../../src/features/feed/feed-events.ts";
 import { capture, reportError, startTelemetry, telemetryOf } from "../../../src/features/shell/telemetry.ts";
 
-const config = telemetryOf({ sentryDsn: "test", posthogKey: "" }, "localhost", "test");
+const config = telemetryOf({ sentryDsn: "test", posthogKey: "", visitsToken: "" }, "localhost", "test");
 const off = { errors: false, analytics: false };
 const on = { ...off, errors: true };
 const descriptors = new Map<string, PropertyDescriptor | undefined>();

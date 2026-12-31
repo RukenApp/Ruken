@@ -46,9 +46,21 @@
     path === "/sign-in" ? "signin" : path === "/sign-up" ? "signup" : path === "/forgot-password" ? "forgot" : null,
   );
   let welcomed = $state(false);
+  // What the tab says on a page that doesn't name itself: the game, the room or the sheet that is open.
+  const named = $derived(
+    page.status === 404
+      ? words.notFound.title
+      : entry === "signin"
+        ? words.common.signIn
+        : entry === "signup"
+          ? (data.beta?.join ?? words.gettingIn.title.signup)
+          : entry === "forgot"
+            ? words.gettingIn.title.forgot
+            : (page.data.tabName ?? page.data.title),
+  );
 </script>
 
-<svelte:head><title>{words.wordmark.title}</title></svelte:head>
+<svelte:head><title>{named ? named + " - Ruken" : words.wordmark.title}</title></svelte:head>
 
 {#if spoken === language}
   {#key spoken}

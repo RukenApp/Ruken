@@ -1,6 +1,6 @@
 <!-- Xbox Game Pass account card over Instagram Reels. -->
 <script lang="ts">
-  import { onDestroy, untrack } from "svelte";
+  import { getContext, onDestroy, untrack } from "svelte";
   import { form } from "../../lib/machines/form.ts";
   import { code, type CodeState } from "../../lib/machines/code.ts";
   import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
@@ -36,12 +36,14 @@
     type Sheet,
     type Way,
   } from "./getting-in.ts";
+  import { FRAME, type FrameContext } from "../shell/connection.ts";
   import LanguagePicker from "../shell/LanguagePicker.svelte";
   import { resolve } from "$app/paths";
   import { COUNTRIES, countriesIn, countryName, minAgeIn, regionSetsAge, textsReach } from "./countries.ts";
   import TermsLine from "../../lib/ui/TermsLine.svelte";
 
   const formId = $props.id();
+  const frame = getContext<FrameContext | undefined>(FRAME);
   const words = getWords();
   const w = words.gettingIn;
   const e = pickEmailWords(words.locale);
@@ -446,6 +448,7 @@
         return startWait();
       case "verified":
         [isAdult, waits] = [!!result.adult, !!result.waits];
+        frame?.capture("signed up", waits ? "waits" : "in");
         return turn("name");
       case "saved":
         if (step === "name") turn("about");

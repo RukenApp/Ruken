@@ -50,8 +50,8 @@ test("the Privacy page opens with its short version and names Sentry and PostHog
   await expect(page.getByRole("heading", { name: site.longRead.shortVersion })).toBeVisible();
   for (const line of legal.privacy.short) await expect(page.getByText(line)).toBeVisible();
   await noMenu(page);
-  await expect(page.getByText(legal.privacy.share.text)).toContainText("Sentry");
   await expect(page.getByText(legal.privacy.share.text)).toContainText("PostHog");
+  await expect(page.getByText("Sentry helps us find errors.")).toBeVisible();
   expect(await layoutProblems(page)).toEqual([]);
 });
 
@@ -189,7 +189,8 @@ test("V1's old cookie yes shows both switches off", async ({ page }) => {
   await expect(likes(page)).not.toBeChecked();
   await toHome(page);
   await expect(pageRoot(page)).toHaveAttribute("data-consent-notice", "open");
-  await waitForState(page.locator(".notice"), "choices");
+  await waitForState(page.locator(".notice"), "ask");
+  await page.locator(".notice").getByRole("button", { name: words.cookies.choose, exact: true }).click();
   await expect(breaks(page)).not.toBeChecked();
   await expect(likes(page)).not.toBeChecked();
 });
@@ -319,7 +320,8 @@ test("Privacy explains inbox activity, maker questions and report decisions", as
 test("the Cookies page lists every cookie and keeps a changed switch", async ({ page }) => {
   await openApp(page, "/terms", "unset");
   const notice = page.locator(".notice");
-  await waitForState(notice, "choices");
+  await waitForState(notice, "ask");
+  await notice.getByRole("button", { name: words.cookies.choose, exact: true }).click();
   await notice.getByRole("button", { name: words.cookies.keep }).click();
   await notice.getByRole("button", { name: words.cookies.whole }).click();
   await expect(page).toHaveURL(/\/cookies$/);

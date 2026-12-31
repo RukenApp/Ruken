@@ -279,7 +279,7 @@ export const words = {
         "Solo cuenta el juego real. El juego está en tu pantalla y lo estás usando. Un juego olvidado en una pestaña oculta no suma nada.",
         "Un autor que juega su propio juego no suma nada. Tampoco el equipo de Ruken cuando lo juega.",
         "Los juegos que están empatados cambian de lugar de un día a otro.",
-        "El feed nunca termina. Cuando ya viste todos los juegos, vuelve a empezar.",
+        "Cuando ya viste todos los juegos, el feed vuelve a empezar. Mientras Ruken tenga uno solo, termina después de ese.",
         "Los juegos hechos para adultos no están en el feed.",
         "Tú decides. Toca Ver más así o menos así en un clip. En Tú, abre Tu feed para cambiar lo que aprende. En Ajustes, abre Cookies para elegir por separado si podemos aprender lo que te gusta y si podemos ver lo que falla.",
         "Nada antes de que digas que sí. Si tienes menos de 18 años, tu feed no aprende de lo que haces hasta que tu madre o padre también diga que sí.",
