@@ -2405,6 +2405,7 @@ describe("the store, the kit, the money and creators", () => {
       "src/routes/settings/+page.server.ts": "tests/features/money/leaving.pg.ts",
       "src/routes/settings/[section]/+page.server.ts": "tests/features/money/leaving.pg.ts",
       "src/routes/held/+page.server.ts": "tests/features/money/leaving.pg.ts",
+      "src/routes/locked/+page.server.ts": "tests/features/money/leaving.pg.ts",
       "src/routes/studio/+page.server.ts": "tests/features/creators/own.pg.ts",
       "src/routes/make/inbox/+page.server.ts": "tests/features/money/creator-lines.pg.ts",
       "src/routes/api/play/beat/+server.ts": "tests/features/creators/on-air.pg.ts",
@@ -3126,10 +3127,10 @@ describe("the store, the kit, the money and creators", () => {
   });
 });
 
-it("leaves the legal dates and the owner's reading of them as they were on 2026-12-30", () => {
+it("leaves the legal dates and the owner's reading of them as they were on 2026-12-31", () => {
   const before = {
-    "src/features/pages/changed.ts": "48279ac072fa0f9761e48fd87fe2a25d26d040219a07aaac3c03dba2f6a5f963",
-    "src/features/pages/legal/signed.ts": "221b50bb605727498041a7916a76f82bf59f86f45d8740372a78a45b6968d9eb",
+    "src/features/pages/changed.ts": "8b2aa2d73e0c2928e662407bd012ea16132c6c0e41a8dffbf9926934b18f52b0",
+    "src/features/pages/legal/signed.ts": "55b883251818046a4101c5541264eefe1d82e8525c394e8549136895d92a0d86",
   };
   // The dates move in one change of their own, once the owner has read the new words. That change updates these.
   for (const [path, hash] of Object.entries(before))

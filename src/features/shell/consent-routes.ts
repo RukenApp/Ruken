@@ -17,6 +17,7 @@ const show = new Set([
   "/make/[game]/talks",
   "/held",
   "/waiting",
+  "/locked",
   "/make",
   "/make/new",
   "/make/[game]/playtesters",
@@ -86,6 +87,7 @@ export function consentRoute(routeId: string): "show" | "defer" | "machine" | un
   if (id === "/make/github" || id === "/make/github/callback") return "machine";
   if (
     id === "/out/[link]" ||
+    id === "/locked/details" ||
     id === "/p/[token]" ||
     id === "/i/[token]" ||
     id === "/errors-check" ||

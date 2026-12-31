@@ -7,8 +7,12 @@ import { endInvite, invites, letIn, makeInvite, pressOnce, stillHere, waitList }
 import { PLACES, type InvitesView } from "./invites.browser.ts";
 import type { PressRun } from "./shell.ts";
 
-export async function invitesNow({ inviteOnly, auth }: Pick<AppRoot, "inviteOnly" | "auth">): Promise<InvitesView> {
-  const [links, { n, people }] = await Promise.all([invites(), waitList()]);
+export async function invitesNow({
+  inviteOnly,
+  adultsOnly,
+  auth,
+}: Pick<AppRoot, "inviteOnly" | "adultsOnly" | "auth">): Promise<InvitesView> {
+  const [links, { n, people }] = await Promise.all([invites(), waitList(adultsOnly)]);
   return {
     only: inviteOnly,
     n,

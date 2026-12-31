@@ -1,11 +1,9 @@
 // About, News and the Press kit. Each sentence is true today: section 7 of the public pages spec says what each waits for.
-import { ADULT_AGE, MIN_AGE, MIN_AGE_QUEBEC } from "../../account-rules.ts";
+import { ADULT_AGE } from "../../account-rules.ts";
 import type { CompanyWordsShape } from "./shape.ts";
 
 const plays = "每款游戏上线前都有真人玩过。";
 const floorFifty = "《Floor Fifty》：黄昏时分，赛手们在城市上空的平台间向上弹跳";
-/** YOUNGER_PLACES in account-rules.ts, which is in English. */
-const youngerPlaces = "美国和加拿大";
 
 export const words = {
   /** Who looks at a game, said two ways as in ../makerpages. check.ts picks. */
@@ -23,7 +21,7 @@ export const words = {
     headline: "Ruken是什么？",
     intro: `在Ruken，你可以找到轻快有趣的游戏，直接在浏览器里玩。${plays}`,
     anyone: "不是游戏迷也没关系。",
-    ages: `Ruken供${MIN_AGE}岁及以上的人使用，在魁北克是${MIN_AGE_QUEBEC}岁及以上。在${youngerPlaces}以外，只供${ADULT_AGE}岁及以上的人使用。`,
+    ages: `Ruken只供${ADULT_AGE}岁及以上的人使用。`,
     short: "短小好玩的游戏，适合坐公交、窝沙发或休息时玩。先看几秒，喜欢再玩。玩五分钟或一小时都行，随时可以停。",
     /** The sentence from `looks` comes before `getsIn`. */
     picky: "我们为什么挑剔",
@@ -59,7 +57,6 @@ export const words = {
         main: "创建你的页面",
         text: [
           "Ruken上的每个人现在都有自己的页面，上面有你的名字、一张图片和一句介绍。你可以随时撤下自己的页面。",
-          "如果你未满18岁，你的页面只对好友开放。其他人只能看到你的名字、页面地址、各项数量和“关注”按钮。你的图片别人都看不到，好友也不例外。",
           "你和对方互相关注，就是好友。好友之间可以互相发送游戏，也能看到你正在玩什么。你可以在“设置”里关闭这一项。",
           "你可以屏蔽、限制或拉黑任何人。我们绝不会告诉对方。",
         ],
