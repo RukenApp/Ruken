@@ -1,12 +1,16 @@
 // What a run of the timed jobs tells Sentry (src/features/shell/job-report.ts), at the address the Worker's cron calls.
-import { beforeEach, expect, it, spyOn } from "bun:test";
+import { afterAll, beforeEach, expect, it, spyOn } from "bun:test";
 import * as sentry from "@sentry/sveltekit";
 import { HOURLY } from "../../../src/features/shell/job-report.ts";
 import { POST } from "../../../src/routes/jobs/report/+server.ts";
 
 const error = spyOn(sentry, "captureException").mockReturnValue(""),
-  checkIn = spyOn(sentry, "captureCheckIn").mockReturnValue("");
-spyOn(console, "error").mockImplementation(() => {});
+  checkIn = spyOn(sentry, "captureCheckIn").mockReturnValue(""),
+  line = spyOn(console, "error").mockImplementation(() => {});
+// All test files run in one process, so what is quiet here is heard again after.
+afterAll(() => {
+  for (const quiet of [error, checkIn, line]) quiet.mockRestore();
+});
 beforeEach(() => {
   error.mockClear();
   checkIn.mockClear();
