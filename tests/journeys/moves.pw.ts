@@ -62,11 +62,12 @@ test("Back pressed while a page still comes in moves the page back", async ({ pa
       if (!start) return;
       document.startViewTransition = ((change: ViewTransitionUpdateCallback) => {
         document.startViewTransition = start;
-        // Kit has answered the press by then.
-        const back = new Promise(done => addEventListener("popstate", () => setTimeout(done, 100), { once: true }));
+        const back = new Promise(done => addEventListener("popstate", done, { once: true }));
         history.back();
         return start(async () => {
           await back;
+          // Kit has heard the press by the time an answer is back.
+          await fetch("/health");
           await change?.();
         });
       }) as typeof document.startViewTransition;

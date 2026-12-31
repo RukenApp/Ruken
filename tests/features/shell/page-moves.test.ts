@@ -92,9 +92,17 @@ it("a move that the browser refuses doesn't stop its page, or the one after it",
 
 it("the frame the feed was left on is forgotten when a swipe leaves it later", async () => {
   animated = false;
-  await listen(go("/search"));
-  await listen(go("/search", { type: "popstate", delta: -1, event: { hasUAVisualTransition: true } }));
+  await listen(go("/search", { complete: Promise.resolve() }));
+  const swipe = { type: "popstate", delta: -1, event: { hasUAVisualTransition: true }, complete: Promise.resolve() };
+  await listen(go("/search", swipe));
   expect(takeFrame()).toBeUndefined();
   await listen(go("/search"));
   expect(takeFrame()?.at).toBe(3);
+});
+
+it("Back moves the page back while the next page still comes in, when Kit says it leaves the one it goes to", async () => {
+  animated = true;
+  await listen(go("/search"));
+  await listen(go("/feed", { type: "popstate", delta: -1, event: {} }));
+  expect(document.documentElement.dataset.going).toBe("back");
 });

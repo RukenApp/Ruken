@@ -174,7 +174,7 @@ async function owns({ db, noor }: Parameters<Parameters<typeof withOwnBooks>[2]>
 
 test("a link the Owner turned off lets nobody else in", async ({ page }, info) => {
   await withOwnBooks(page, info, async crew => {
-    const { db, noor } = crew,
+    const { db } = crew,
       token = randomBytes(16).toString("base64url");
     await owns(crew);
     await db.invite.create({ data: { token, places: 5, madeAt: new Date() } });
