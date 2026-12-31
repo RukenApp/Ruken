@@ -124,7 +124,9 @@ test("a reported page is taken down and the reporter hears", async ({ page, brow
         type,
         html: (await answer.text())
           .replaceAll(path.slice(2), "")
-          .replace(/<meta name="(sentry-trace|baggage)"[^>]*>/g, ""),
+          .replace(/<meta name="(sentry-trace|baggage)"[^>]*>/g, "")
+          // New for each answer, whatever the page.
+          .replace(/ nonce="[^"]+"/g, ""),
       };
     };
     expect((await see(moss.path)).status).toBe(200);
