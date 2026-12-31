@@ -213,6 +213,7 @@ export const words = {
     sent: "무엇이 잘못됐는지 함께 보냈으니 아무것도 적지 않아도 돼요.",
   },
   common: {
+    central: "미국 중부 시간",
     back: "뒤로",
     close: "닫기",
     done: "완료",

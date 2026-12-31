@@ -219,6 +219,7 @@ export const words = {
     sent: "Enviamos lo que falló, así que no tienes que escribir nada.",
   },
   common: {
+    central: "hora central de EE. UU.",
     back: "Atrás",
     close: "Cerrar",
     done: "Listo",

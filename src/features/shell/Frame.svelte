@@ -21,7 +21,6 @@
   import { watchInputWay } from "../../lib/pad/input-way.ts";
   import { startPad } from "../../lib/pad/pad-focus.ts";
   import { FRAME, startConnection, type ConnectionState, type FrameContext } from "./connection.ts";
-  import ConsentDialog from "./ConsentDialog.svelte";
   import OnTheWay from "./OnTheWay.svelte";
   import OpeningScreen from "./OpeningScreen.svelte";
   import LanguagePicker from "./LanguagePicker.svelte";
@@ -247,14 +246,17 @@
   <!-- A public page is there to read before its script comes, and its links work without it. -->
   {#if !started && !publicPage}<OpeningScreen beta={page.data.beta?.label} />{/if}
   {#if notice}
-    <!-- The address, not the route's id: the id is longer, and the feed loads this file first. -->
-    <ConsentDialog
-      at={publicPage ? "corner" : fullBleed ? "top" : "menu"}
-      bind:room
-      errors={currentConsent().errors}
-      onsaved={saved}
-      onwhole={() => goto(resolve("cookies"))}
-    />
+    <!-- Its code comes for whoever still has to answer. When it doesn't come, nothing was said yes to, and the next page asks. -->
+    {#await import("./ConsentDialog.svelte") then dialog}
+      <!-- The address, not the route's id: the id is longer, and the feed loads this file first. -->
+      <dialog.default
+        at={publicPage ? "corner" : fullBleed ? "top" : "menu"}
+        bind:room
+        errors={currentConsent().errors}
+        onsaved={saved}
+        onwhole={() => goto(resolve("cookies"))}
+      />
+    {:catch}{/await}
   {/if}
   <div class="content" inert={started && signingIn}>
     {#if fullBleed}{@render children()}{:else}

@@ -213,6 +213,7 @@ export const words = {
     sent: "起きた問題の内容を送ったので、何も入力しなくて大丈夫です。",
   },
   common: {
+    central: "米国中部時間",
     back: "戻る",
     close: "閉じる",
     done: "完了",

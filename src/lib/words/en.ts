@@ -213,6 +213,8 @@ export const words = {
     sent: "We sent what went wrong, so you don't have to type anything.",
   },
   common: {
+    /** After a release's time of day, for makers and players alike. */
+    central: "Central Time",
     back: "Back",
     close: "Close",
     done: "Done",

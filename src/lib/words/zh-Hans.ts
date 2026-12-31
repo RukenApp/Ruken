@@ -202,6 +202,7 @@ export const words = {
     sent: "我们已经发送了出错信息，你不用输入任何内容。",
   },
   common: {
+    central: "美国中部时间",
     back: "返回",
     close: "关闭",
     done: "完成",
