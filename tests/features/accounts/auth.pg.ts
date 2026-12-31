@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, spyOn } from "bun:test";
 import { createAuth, PUBLIC_ROUTE_HEADER, sessionInfo, type Auth } from "../../../src/features/accounts/auth.ts";
 let hasMoney = false;
+import { codeKeys } from "../../../src/features/accounts/codes.ts";
 import { cookiePolicy, WELCOME_BACK_COOKIE } from "../../../src/features/accounts/cookies.ts";
 
 import {
@@ -309,7 +310,8 @@ describe("a code to sign up", () => {
     expect(textsTo(taken)).toEqual([{ to: taken, line: "account", body: messages.already.body(ORIGIN) }]);
     expect(codesTo(free)).toHaveLength(1);
     // Both leave a code for better-auth to check, so the form can check a typed code the same way for both.
-    for (const identifier of [taken, free]) expect(await db().verification.count({ where: { identifier } })).toBe(1);
+    for (const [identifier] of [taken, free].map(codeKeys))
+      expect(await db().verification.count({ where: { identifier } })).toBe(1);
   });
 
   it("makes the account, with a session and a cookie a script cannot read, when the code is typed", async () => {
@@ -327,7 +329,7 @@ describe("a code to sign up", () => {
     // better-auth cannot make a user without an email: a stand-in that can never be real and is never mailed.
     expect(user.email).toMatch(/^[0-9a-f-]{36}@phone\.ruken\.invalid$/);
     expect(await db().session.count({ where: { userId: user.id } })).toBe(1);
-    expect(await db().verification.count({ where: { identifier: number } })).toBe(0);
+    expect(await db().verification.count({ where: { identifier: { endsWith: number } } })).toBe(0);
 
     const setCookie = response.headers.getSetCookie().join("\n");
     expect(setCookie).toContain("rk_session=");
@@ -569,7 +571,7 @@ describe("forgot password", () => {
     expect(codesTo(stranger)).toEqual([]);
     expect(textsTo(stranger)).toEqual([]);
     // Both wrote the row, so the second screen and its code check read the same for both.
-    for (const identifier of [`${known}-request-password-reset`, `${stranger}-request-password-reset`])
+    for (const [, identifier] of [known, stranger].map(codeKeys))
       expect(await db().verification.count({ where: { identifier } })).toBe(1);
   });
 

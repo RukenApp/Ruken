@@ -11,6 +11,7 @@ import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { isMadeUpNumber, type Texter } from "../../lib/server/text.ts";
 import { authLimitsPlugin } from "./auth-limits-plugin.ts";
 import { resetChannel, type CodeWent } from "./changed-hands.ts";
+import { CODE_TRIES } from "./codes.ts";
 import { removeAllComputers } from "./computer-keys.ts";
 import { WELCOME_BACK_COOKIE, WELCOME_BACK_MAX_AGE_SECONDS, type CookiePolicy } from "./cookies.ts";
 import { restoreOnSignIn } from "./deletion.ts";
@@ -314,7 +315,7 @@ export function createAuth(options: AuthOptions) {
       phoneNumber({
         otpLength: 6,
         expiresIn: TEN_MINUTES_SECONDS,
-        allowedAttempts: 3,
+        allowedAttempts: CODE_TRIES,
         phoneNumberValidator: number =>
           isEmail(number)
             ? typedEmail(number, options.production) === number

@@ -102,7 +102,7 @@ test("an under-13 birth date shows the age refusal and stores nothing", async ({
     await state("young", "too-young");
     expect(await text()).toBeNull();
     expect(await db.pendingSignUp.count({ where: { numberHash } })).toBe(0);
-    expect(await db.verification.count({ where: { identifier: phone } })).toBe(0);
+    expect(await db.verification.count({ where: { identifier: { endsWith: phone } } })).toBe(0);
     expect(await db.user.count({ where: { phoneNumber: phone } })).toBe(0);
     expect(await db.countryWaitlist.count({ where: { phoneNumber: phone } })).toBe(0);
   } finally {
@@ -135,7 +135,7 @@ test("a 13-year-old in Quebec sees the age refusal, which says 14, and nothing i
     await expect(page.getByRole("dialog").getByRole("heading")).toHaveText(w.title.young(14));
     expect(await text()).toBeNull();
     expect(await db.pendingSignUp.count({ where: { numberHash } })).toBe(0);
-    expect(await db.verification.count({ where: { identifier: phone } })).toBe(0);
+    expect(await db.verification.count({ where: { identifier: { endsWith: phone } } })).toBe(0);
     expect(await db.user.count({ where: { phoneNumber: phone } })).toBe(0);
   } finally {
     await cleanup();

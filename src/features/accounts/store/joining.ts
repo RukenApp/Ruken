@@ -1,6 +1,7 @@
 // Joining Ruken: waiting for a country to open, invites, and an account that is only half made.
 import type { Prisma } from "../../../lib/server/generated/prisma/client.ts";
 import { aboutAccount, everNamed } from "../../record/record.ts";
+import { codeKeys } from "../codes.ts";
 import type { ComputerDeps } from "../computer-keys.ts";
 import { isEmail, namesOf } from "../email.ts";
 import type { PendingSignUp } from "../pending-sign-up.ts";
@@ -106,7 +107,7 @@ export function dropPending(db: Pick<AccountDatabase, "pendingSignUp">, numberHa
 }
 
 /**
- * A code is kept by the number or address (and, for a password reset, by it and a suffix), a mail link by the person's id, so every
+ * A code is kept by the number or address (codes.ts), a mail link by the person's id, so every
  * way is cleared. A sign-up kept for either goes too.
  */
 export async function forgetCodes(
@@ -118,7 +119,7 @@ export async function forgetCodes(
   const kept: Prisma.VerificationWhereInput[] = [{ value: email }, { value: userId }];
   // A stand-in address has none of these, and looking costs nothing.
   for (const name of namesOf({ phoneNumber, email })) {
-    kept.push({ identifier: name }, { identifier: `${name}-request-password-reset` });
+    kept.push({ identifier: { in: [name, ...codeKeys(name)] } });
     await dropPending(tx, hashNumber(name, secret));
     await clearSignInFailures({ db: tx, secret }, name);
     await tx.countryWaitlist.deleteMany({ where: isEmail(name) ? { email: name } : { phoneNumber: name } });
