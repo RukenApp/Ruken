@@ -124,6 +124,7 @@ test("on ruken.io a hidden page leads to the nearest one that is there, and ever
       await expect(page).toHaveURL(new RegExp(to.replaceAll("/", "\\/") + "$"));
     }
     expect((await page.request.get("/api/games/test-orbit-hop/talks")).status()).toBe(404);
+    const links = new Map<string, string>();
     for (const path of [
       "/feed",
       "/g/test-orbit-hop",
@@ -132,11 +133,24 @@ test("on ruken.io a hidden page leads to the nearest one that is there, and ever
       "/inbox",
       "/search",
       "/help",
+      "/help/topic/safety",
+      "/help/topic/making",
+      "/rules",
       "/for-makers",
     ]) {
       await openApp(page, path);
       expect(await layoutProblems(page), path).toEqual([]);
+      for (const link of await page.locator('a[href^="/"]').evaluateAll(all => all.map(a => a.getAttribute("href")!)))
+        links.set(link.split("#")[0]!, path);
     }
+    // Nothing left in sight leads to something hidden, or to nothing.
+    for (const [link, from] of links) {
+      const answer = await page.request.get(link, { maxRedirects: 0 });
+      expect(answer.status(), `${link}, on ${from}`).toBe(200);
+    }
+    // Playtests and wishlists are hidden, so the one email left to pick is about makers they follow.
+    await openApp(page, "/settings/emails");
+    await expect(page.getByRole("switch")).toHaveCount(1);
     await openApp(page, "/feed");
     await expect(page.getByRole("tab")).toHaveCount(0);
   } finally {
