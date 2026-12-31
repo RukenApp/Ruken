@@ -7,6 +7,7 @@ import type { PracticeAnswer, PracticeView, WeekView } from "../../../src/featur
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
+import { codeApps, numbersNow, sealKey } from "../../support/code-app.ts";
 import { atWork, played } from "../../support/press.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 import { callBy, onStaff, versionOf } from "./presses/k.drives.ts";
@@ -20,6 +21,7 @@ const root = {
   files: new MemoryFileStore(),
   auth: { production: false },
   looker: { name: "off" },
+  staff: { sealKey },
   play: {
     siteOrigin: origin,
     gameAddressPattern: "https://{name}.games.test",
@@ -92,9 +94,10 @@ const lookOver = async (by: By, call: string, body: object, key?: string) => {
   return inside(async () => PUT(event(by, "PUT", { id: call }, body, key)));
 };
 const alone = async (by: By, id: string) => {
+  await codeApps(db, by.id);
   const { PUT } = await import("../../../src/routes/api/staff/people/[id=id]/+server.ts"),
     version = await versionOf(db, id);
-  return inside(async () => PUT(event(by, "PUT", { id }, { do: "alone", version })));
+  return inside(async () => PUT(event(by, "PUT", { id }, { do: "alone", version, code: await numbersNow() })));
 };
 const weekOf = async (by: By, id: string) => {
   const { load } = await import("../../../src/routes/staff/people/[id=id]/first-week/+page.server.ts");

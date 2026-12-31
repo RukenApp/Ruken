@@ -2,6 +2,7 @@ import { expect, type BrowserContext, type Page } from "@playwright/test";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { makeSignature } from "better-auth/crypto";
 import { rolesOf } from "../../src/features/staff/jobs.ts";
+import { codeAt } from "../../src/features/staff/totp.ts";
 import { seal } from "../../src/features/staff/seal.ts";
 import { staffSealKey } from "../../src/lib/server/keys.ts";
 import { secret } from "./accounts.ts";
@@ -79,6 +80,15 @@ export async function passAsOwner(db: PrismaClient, context: BrowserContext, id:
 export async function endOwner(db: PrismaClient, id: string) {
   await db.staffSession.deleteMany({ where: { memberSessionId: id } });
   await db.session.deleteMany({ where: { id } });
+}
+
+/** Types what this person's code app shows now in the card that asks. Numbers used a moment ago count again, so nobody waits 30 seconds for new ones. */
+export async function typeNumbers(db: PrismaClient, page: Page, userId: string) {
+  await db.staffCodeApp.updateMany({ where: { userId }, data: { lastStep: null } });
+  await page
+    .getByRole("dialog")
+    .getByRole("textbox", { name: "The 6 numbers from your code app" })
+    .fill(await codeAt(codeAppSecret, Date.now()));
 }
 
 /** Staff rows hold on to their account, so they go before it does. */

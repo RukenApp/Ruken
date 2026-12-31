@@ -8,6 +8,7 @@ import {
   changePerson,
   notLookedOver,
   pressOnce,
+  pressWithCode,
   stillHere,
   team,
   teamDetails,
@@ -15,8 +16,11 @@ import {
   type Standing,
   type TeamChange,
   type TeamRefusal,
+  type TypedCode,
 } from "../repository.ts";
 import { OFF_REASONS, WHY_LONGEST, type PersonView, type TeamRow, type TeamView } from "./people.browser.ts";
+import type { CodeProblem } from "./asks.browser.ts";
+import { noCode, typedCode } from "./codes.ts";
 import type { Access, PressRun } from "./shell.ts";
 
 const {
@@ -104,23 +108,45 @@ export async function personRoom(access: Access, id: string): Promise<PersonView
   };
 }
 
+/** Runs a press that brought six numbers, or one that needs none, and says why the numbers didn't count when they didn't. */
+async function press(
+  request: Request,
+  { staff, userId }: Access,
+  kind: string,
+  what: object,
+  about: string,
+  refusal: (no: TeamRefusal) => 404,
+  code: TypedCode | null,
+  run: Parameters<typeof pressWithCode>[5],
+): Promise<Response> {
+  let problem: CodeProblem | undefined;
+  const answer = await keyed(request, async id => {
+    const receipt = { userId, id, kind, fingerprint: await fingerprint(kind, what) };
+    if (!code) return pressOnce(receipt, staff, about, refusal, run);
+    const made = await pressWithCode(receipt, staff, about, refusal, code, run);
+    problem = made.problem;
+    return made.answer;
+  });
+  return problem ? noCode(problem) : answer;
+}
+
 /** Puts a member on staff with a job. Only the Owner makes a Lead, and nobody makes an Owner. */
-export const addToStaff: PressRun = async (access, { account, job: asked, ...rest }, { request }) => {
+export const addToStaff: PressRun = async (
+  access,
+  { account, job: asked, code: typed, ...rest },
+  { request, locals },
+) => {
   const { staff, userId, needs } = access,
-    job = JOBS.find(one => one === asked);
+    job = JOBS.find(one => one === asked),
+    code = typedCode(typed, locals.root);
   if (typeof account !== "string" || !/^[\w-]{1,64}$/.test(account) || !job || Object.keys(rest).length)
     return empty(400);
   needs("staff_room", { own: account === userId, job });
+  if (!code) return empty(400);
   const kind = "staff-add",
     by = { actorId: userId, job: staff.job, doneAlone: false };
-  const answer = await keyed(request, async id =>
-    pressOnce(
-      { userId, id, kind, fingerprint: await fingerprint(kind, { account, job }) },
-      staff,
-      account,
-      refuse(joining),
-      (tx, at) => addPerson(tx, at, by, account, job),
-    ),
+  const answer = await press(request, access, kind, { account, job }, account, refuse(joining), code, (tx, at) =>
+    addPerson(tx, at, by, account, job),
   );
   return !answer.ok ? answer : (await stillHere(staff)) ? Response.json(await teamRoom(access)) : empty(404);
 };
@@ -159,8 +185,12 @@ function readChange({ do: act, version, ...rest }: Record<string, unknown>): Tea
   return null;
 }
 
+/** What lets someone do more, or lets a new phone in as them, takes new numbers. What takes something away never waits for any. */
+const givesMore = (change: TeamChange) =>
+  change.do !== "pause" && change.do !== "end" && !(change.do === "tick" && !change.on);
+
 /** Changes one person's job, a tick or their access. Who they are to the presser is asked before anything else, and again once they are locked. */
-export const decidePerson: PressRun = async (access, fields, { request, params }) => {
+export const decidePerson: PressRun = async (access, { code: typed, ...fields }, { request, params, locals }) => {
   const { staff, userId, needs } = access,
     about = params.id ?? "",
     own = about === userId;
@@ -170,18 +200,14 @@ export const decidePerson: PressRun = async (access, fields, { request, params }
   needs("staff_room", { own, job: found.job });
   const change = readChange(fields);
   if (!change) return empty(400);
+  const code = typedCode(typed, locals.root);
+  if (givesMore(change) ? !code : typed !== undefined) return empty(400);
   if (change.do === "job") needs("staff_room", { own, job: change.job });
   const kind = "staff-person",
     by = { actorId: userId, job: staff.job, doneAlone: false };
   try {
-    const answer = await keyed(request, async id =>
-      pressOnce(
-        { userId, id, kind, fingerprint: await fingerprint(kind, { about, ...change }) },
-        staff,
-        about,
-        refuse(staying),
-        (tx, at) => changePerson(tx, at, by, about, change, touch),
-      ),
+    const answer = await press(request, access, kind, { about, ...change }, about, refuse(staying), code, (tx, at) =>
+      changePerson(tx, at, by, about, change, touch),
     );
     return !answer.ok ? answer : (await stillHere(staff)) ? Response.json(await personRoom(access, about)) : empty(404);
   } catch (cause) {

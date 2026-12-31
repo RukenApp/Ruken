@@ -11,14 +11,18 @@
   import { pickMoneyDeskWords } from "../../lib/words/moneydesk/index.ts";
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
   import LanguagePicker from "../shell/LanguagePicker.svelte";
+  import CodeBox from "./money/CodeBox.svelte";
+  import type { CodeProblem } from "./rooms/asks.browser.ts";
   import type { Tick } from "./jobs.ts";
   import { ADDED_JOBS, OFF_REASONS, WHY_LONGEST, type PersonView } from "./rooms/people.browser.ts";
 
-  export type Ask = { do: "job" | "reset" | "pause" | "end" | "alone" } | { do: "tick"; tick: Tick };
+  export type Ask =
+    { do: "job" | "reset" | "pause" | "end" | "alone" | "let-back" | "put-back" } | { do: "tick"; tick: Tick };
   export interface Picked {
     job?: string;
     reason?: string;
     typed?: string;
+    code?: string;
   }
   let {
     ask,
@@ -26,6 +30,7 @@
     picked,
     saving,
     says,
+    problem,
     onsend,
     onclose,
   }: {
@@ -35,7 +40,8 @@
     saving: boolean;
     /** Why the last try changed nothing. */
     says: string;
-    onsend: (change: object) => void;
+    /** Why the six numbers of the last try didn't count. */ problem?: CodeProblem;
+    onsend: (change: object, code?: string) => void;
     onclose: () => void;
   } = $props();
   const { locale } = getWords(),
@@ -46,6 +52,7 @@
   let job = $state(start?.job ?? ""),
     reason = $state(start?.reason ?? ""),
     typed = $state(start?.typed ?? ""),
+    code = $state(start?.code ?? ""),
     noWhy = $state(false),
     language = $state(false);
 
@@ -83,11 +90,25 @@
         line: words.firstWeek.aloneLine,
         go: words.firstWeek.aloneYes(name),
       },
+      "let-back": { title: w.lettingBack(name), line: w.letBackLine, go: w.letBackGo(name) },
+      "put-back": {
+        title: w.puttingBack(name),
+        line: w.putBackLine(words.jobs[view.job].name),
+        go: w.putBackGo(name),
+      },
       end: { title: w.taking(name), line: w.offLine, go: w.offGo(name) },
     }[ask.do],
   );
   const writes = $derived(ask.do === "pause" || (ask.do === "end" && reason === "other"));
-  const waits = $derived(ask.do === "job" ? !job : ask.do === "end" && !reason);
+  /** What gives someone more, or lets a new phone in as them, takes new numbers. */
+  const coded = $derived(ask.do !== "pause" && ask.do !== "end");
+  const waits = $derived(
+    ask.do === "end" ? !reason : (ask.do === "job" && !job) || (coded && code.length < 6 && !saving),
+  );
+  // Numbers count once, so the next try takes new ones.
+  $effect(() => {
+    if (problem) code = "";
+  });
 
   /** "Something else" is the last choice, so the box it asks for can come up below the card's foot. */
   const shows = (box: HTMLElement) => box.scrollIntoView({ block: "end" });
@@ -95,12 +116,15 @@
   function go() {
     noWhy = writes && !typed.trim();
     if (noWhy) return;
-    onsend({
-      ...ask,
-      ...(ask.do === "job" && { job }),
-      ...(ask.do === "end" && { reason }),
-      ...(writes && { why: typed.trim() }),
-    });
+    onsend(
+      {
+        ...ask,
+        ...(ask.do === "job" && { job }),
+        ...(ask.do === "end" && { reason }),
+        ...(writes && { why: typed.trim() }),
+      },
+      coded ? code : undefined,
+    );
   }
 </script>
 
@@ -139,6 +163,7 @@
       />
     </div>
   {/if}
+  {#if coded}<CodeBox bind:value={code} {problem} busy={saving} line={w.codeLine} />{/if}
   {#snippet actions()}
     {#if says}<FieldError text={says} />{/if}
     <Button
