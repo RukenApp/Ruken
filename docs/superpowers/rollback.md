@@ -93,7 +93,7 @@ DELETE FROM "AiLook" USING "User" WHERE "User"."id" = "AiLook"."personId" AND "U
 
 **The SQL files are not the way back on live data.** `tests/scripts/rollback/slice8_*.sql` run newest first, after `ai_looks.sql` beside them: `wrong_lock_clears`, `was_up`, `child_safety`, `desk`, `moderation`, `record`, `staff_access`. The Worker goes back before any of them. Each refuses while its tables or columns hold anything, and on the live database they do. Emptying them to get past that deletes the Record and the suspensions, so it needs the owner's word (Gate 4).
 
-**Changing `BETTER_AUTH_SECRET`** resets every staff code app, so each person sets theirs up again after a reset, the Owner by [Owner lost their phone](owner-lost-phone.md). It also makes every banned phone number unknown again, for good: only the scrambled copy is kept.
+**Never change `BETTER_AUTH_SECRET` alone.** Without `LASTING_SECRET` it resets every staff code app and makes every banned number unknown, for good. [When something is wrong](incidents.md) has the order.
 
 ### Going back past Slice 9 (Store)
 

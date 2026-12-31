@@ -77,6 +77,8 @@ export interface AuthOptions {
   hasMoney?: (id: string) => Promise<boolean>;
   /** BETTER_AUTH_SECRET: signs session cookies. */
   secret: string;
+  /** What banned numbers are kept under, when `secret` was changed since. */
+  lasting?: string;
   /** BETTER_AUTH_URL: the site's own origin, e.g. https://ruken.example. */
   baseURL: string;
   /** Sends every email: codes and notices for people who sign in with an address, and a reset code to the one a member pays with. */
@@ -148,7 +150,7 @@ export function createAuth(options: AuthOptions) {
    * as emails.
    */
   async function sendSignUpCode(number: string, code: string): Promise<void> {
-    if (await isTaken(prisma, number, bannedPhoneKey(options.secret))) {
+    if (await isTaken(prisma, number, bannedPhoneKey(options.lasting ?? options.secret))) {
       const w = await messagesIn((await accountBy(prisma, number))?.language, options.language);
       await sendNotice({ texter, mailer }, number, said(w.already, options.baseURL, w.locale));
     } else if (isEmail(number)) {
