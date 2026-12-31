@@ -957,7 +957,7 @@ export const words = {
       ],
       privacy: [
         "Anyone can type anyone's email here, so it doesn't show who they are. Check that it's the email on the account.",
-        "Then pick Ask them something. Put six numbers you make up in it, and ask them to send those back. Only someone who reads that email can.",
+        'Then pick Ask them something. Say what they asked for, like "delete your account", and ask them to send back six numbers you make up. Only someone who reads that email can.',
         "Do what they asked once a message comes with the same six numbers.",
         "They may ask to see, fix, delete or take away what we keep. The law gives us 30 days.",
         "A different email, or none on the account? Send, change and delete nothing. Tell the Owner.",
