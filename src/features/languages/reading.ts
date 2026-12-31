@@ -41,7 +41,11 @@ function said<T extends object, K extends keyof T>(
     if (to === undefined) return of;
     next[part] = to;
   }
-  const ai = parts.some(part => byAi.has(of[part] as string));
+  const ours = parts.filter(part => byAi.has(of[part] as string)),
+    // A title such as "Version 1.2" is the same in both.
+    ai = ours.some(part => next[part] !== of[part]);
+  // Our AI left all of it as it was, so it is still English.
+  if (ours.length === parts.length && !ai) return of;
   return {
     ...of,
     ...next,
@@ -53,14 +57,16 @@ function said<T extends object, K extends keyof T>(
 /** A game's page as this person reads it. A secret achievement says nothing in any language until it is earned. */
 export function pageIn(page: GamePage, language: Spoken | null): GamePage {
   if (!language) return page;
-  const about = language.words.get(page.about);
+  const about = language.words.get(page.about),
+    ai = language.byAi.has(page.about);
   return {
     ...page,
-    ...(about !== undefined && {
-      about,
-      aboutIn: language.code,
-      ...(language.byAi.has(page.about) && { aboutWas: page.about }),
-    }),
+    ...(about !== undefined &&
+      !(ai && about === page.about) && {
+        about,
+        aboutIn: language.code,
+        ...(ai && { aboutWas: page.about }),
+      }),
     updates: page.updates.map(post => said(post, ["title", "body"], language)),
     achievements: page.achievements.map(award =>
       award.title === null ? award : said(award, ["title", "description"], language),

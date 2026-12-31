@@ -63,6 +63,7 @@ const root = {
   texter: {},
   mailer: {},
   looker: { name: "off" },
+  translator: { name: "off" },
   runInBackground: () => {},
   placeOf: () => ({ city: null, country: "US", regionCode: "IL" }),
 };

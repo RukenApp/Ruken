@@ -7,18 +7,18 @@ export async function inTheirs(
   slug: string,
   { request, cookies }: { request: Request; cookies: { get(name: string): string | undefined } },
 ) {
-  return orEnglish(spokenFor(slug, askedLanguages(request, cookies)));
+  return orEnglish(() => spokenFor(slug, askedLanguages(request, cookies)));
 }
 
 /** The same with what our AI wrote for readers, for the game's page. */
 export const pageWords = (
   slug: string,
   { request, cookies }: { request: Request; cookies: { get(name: string): string | undefined } },
-) => orEnglish(readingFor(slug, askedLanguages(request, cookies)));
+) => orEnglish(() => readingFor(slug, askedLanguages(request, cookies)));
 
-async function orEnglish<T>(words: Promise<T | null>) {
+async function orEnglish<T>(words: () => Promise<T | null>) {
   try {
-    return await words;
+    return await words();
   } catch (cause) {
     captureException(cause);
     return null;

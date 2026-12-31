@@ -31,7 +31,7 @@ const limit = (limitMicros: number) =>
 beforeEach(() => limit(1_000_000));
 
 /** A vendor that puts "fr " before each line, and what it was asked. */
-function vendor(say = (from: string, code: string): string | null => code + " " + from) {
+function vendor(say = (from: string, code: string): string | null | undefined => code + " " + from) {
   const asked: TranslationAsk[] = [];
   const translator: Translator = {
     name: "vendor",
@@ -126,8 +126,8 @@ it("writes a page once for each language, keeps the English beside it, and asks 
     expect(await db.aiHold.count()).toBe(0);
     // Another language is another ask, and each reader gets the first of theirs.
     expect(await ask(translator, ["ja", "fr"])).toBe("done");
-    expect((await readingFor(slug, ["ja", "fr"]))?.code).toBe("ja");
-    expect((await readingFor(slug, ["fr", "ja"]))?.code).toBe("fr");
+    expect((await readingFor(slug, ["ja", "fr"]))?.words?.code).toBe("ja");
+    expect((await readingFor(slug, ["fr", "ja"]))?.words?.code).toBe("fr");
     // What is kept is read also where nothing translates.
     expect((await reads({ name: "off", translate: translator.translate })).game.aboutIn).toBe("fr");
   }));
@@ -278,4 +278,74 @@ it("shows the original for a line our AI left out, broke, made too long or put a
     clock.advance(3 * MINUTE);
     await ask(translator);
     expect(asked).toHaveLength(1);
+  }));
+
+it("asks again for a line nobody answered, and only for that one", () =>
+  inside(async () => {
+    const { ask, reads, kept } = await live();
+    let broken = true;
+    const { translator, asked, from } = vendor((words, code) =>
+      broken && words !== "Dig in the moss." ? undefined : code + " " + words,
+    );
+    expect(await ask(translator)).toBe("done");
+    expect(await kept()).toHaveLength(1);
+    expect(await reads(translator)).toMatchObject({
+      translate: "fr",
+      game: { aboutIn: "fr", updates: [{ title: "Rain" }] },
+    });
+    broken = false;
+    clock.advance(3 * MINUTE);
+    await ask(translator);
+    expect(asked).toHaveLength(2);
+    expect(from().slice(3)).toEqual(["Rain", "It rains now."]);
+    expect(await reads(translator)).toMatchObject({ translate: null, game: { updates: [{ title: "fr Rain" }] } });
+  }));
+
+it("translates an update whose title is the same in both, and says nothing where nothing changed", () =>
+  inside(async () => {
+    const { ask, reads } = await live(),
+      { translator } = vendor((from, code) => (from === "It rains now." ? code + " " + from : from));
+    await ask(translator);
+    const { game, translate } = await reads(translator);
+    expect(game.updates[0]).toMatchObject({ title: "Rain", body: "fr It rains now.", in: "fr" });
+    expect([game.about, game.aboutIn, game.aboutWas, translate]).toEqual([
+      "Dig in the moss.",
+      undefined,
+      undefined,
+      null,
+    ]);
+  }));
+
+it("shows a maker's own words in a person's next language while there is nothing in their first", () =>
+  inside(async () => {
+    const { id, ask, reads } = await live(),
+      { translator } = vendor(),
+      off: Translator = { name: "off", translate: translator.translate };
+    await db.gameLanguage.create({
+      data: { gameId: id, code: "fr", words: [{ from: "Dig in the moss.", to: "Creuse." }], acceptedAt: at },
+    });
+    const wanted = ["es", "fr"];
+    expect(await reads(off, wanted)).toMatchObject({ translate: null, game: { about: "Creuse.", aboutIn: "fr" } });
+    expect((await reads(translator, wanted)).translate).toBe("es");
+    await ask(translator, wanted);
+    expect(await reads(translator, wanted)).toMatchObject({
+      translate: null,
+      game: { about: "es Dig in the moss.", aboutIn: "es" },
+    });
+  }));
+
+it("asks at most six times a day for one language of a game, however often it fails", () =>
+  inside(async () => {
+    const { ask } = await live(),
+      { translator } = vendor();
+    let calls = 0;
+    translator.translate = async () => {
+      calls++;
+      return { got: "down", costMicros: 0 };
+    };
+    for (let turn = 0; turn < 8; turn++) {
+      await ask(translator);
+      clock.advance(3 * MINUTE);
+    }
+    expect(calls).toBe(6);
   }));

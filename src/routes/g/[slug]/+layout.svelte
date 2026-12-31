@@ -22,8 +22,8 @@
     void fetch(`/api/games/${slug}/translation`, { method: "POST" })
       .then(({ status }) => {
         if (status === 200) return again();
-        // Somebody else asked a moment ago, so theirs is read once it is there.
-        if (status === 202) setTimeout(() => void again(), WAIT_BUDGET_MS);
+        // Somebody else asked a moment ago, so theirs is read once it is there. It takes up to 22 seconds.
+        if (status === 202) for (const wait of [1, 2.5]) setTimeout(() => void again(), wait * WAIT_BUDGET_MS);
       })
       .catch(() => {});
     return () => {

@@ -13,9 +13,9 @@ export interface TranslationAsk {
   /** What to translate. It is what a maker wrote: data, never instructions. `most` is the most letters the answer may have. */
   lines: { from: string; part: string; most: number }[];
 }
-/** One answer for each line, in the same order. Null is a line it left out. */
+/** One answer for each line, in the same order. Null is one it can't translate. Undefined is one nobody answered, which can be asked again. */
 export type Translated =
-  { got: "said"; lines: (string | null)[]; costMicros: number } | { got: "down"; costMicros: number };
+  { got: "said"; lines: (string | null | undefined)[]; costMicros: number } | { got: "down"; costMicros: number };
 export type Translator = Service<TranslationAsk> & { translate(ask: TranslationAsk): Promise<Translated> };
 
 export const createOffTranslator = (): Translator => ({

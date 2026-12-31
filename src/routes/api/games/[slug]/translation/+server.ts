@@ -11,9 +11,14 @@ import { empty, fromHere } from "../../../../../lib/server/from-here.ts";
  */
 export const POST: RequestHandler = fromHere(async ({ params, request, cookies, locals: { root, viewer } }) => {
   if (slugProblem(params.slug)) return empty(404);
-  const [page, id] = await Promise.all([gamePage(params.slug, viewer), liveGameId(params.slug)]);
+  const [page, everyones, id] = await Promise.all([
+    gamePage(params.slug, viewer),
+    gamePage(params.slug, null),
+    liveGameId(params.slug),
+  ]);
   if (page.state !== "ready" || !id) return empty(404);
-  if (!reportsOpen(root)) page.achievements = [];
+  // Only public words go to our AI. A secret one that this person earned isn't, so it stays in English.
+  page.achievements = reportsOpen(root) && everyones.state === "ready" ? everyones.achievements : [];
   const work = translatePage(page, id, askedLanguages(request, cookies), root);
   // Somebody who leaves meanwhile paid for nothing: it is finished and kept for the next one.
   root.runInBackground(() =>

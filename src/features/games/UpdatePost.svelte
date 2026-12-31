@@ -5,6 +5,7 @@
   import type { GamePage } from "./page.ts";
   import TranslatedNote from "./TranslatedNote.svelte";
   let { post, preview = false }: { post: GamePage["updates"][number]; preview?: boolean } = $props();
+  const id = $props.id();
   const format = makeFormat({ language: getWords().locale, timeZone: "America/Chicago" });
   let original = $state(false);
   const shown = $derived(original && post.was ? { ...post.was, in: "en" } : post);
@@ -12,9 +13,9 @@
 
 <article class:preview>
   <small>{format.date(post.date)}</small>
-  <strong lang={shown.in} dir={shown.in ? "auto" : undefined}>{shown.title}</strong>
+  <strong {id} lang={shown.in} dir={shown.in ? "auto" : undefined}>{shown.title}</strong>
   <p lang={shown.in} dir={shown.in ? "auto" : undefined}>{shown.body}</p>
-  {#if post.was}<TranslatedNote bind:original />{/if}
+  {#if post.was}<TranslatedNote bind:original of={id} />{/if}
   {#if post.picture}<img src={post.picture} alt={shown.title} loading="lazy" />{/if}
 </article>
 

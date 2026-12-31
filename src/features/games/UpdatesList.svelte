@@ -7,7 +7,7 @@
   const w = getWords().gamePage;
 </script>
 
-{#each game.updates.slice(0, preview ? 1 : undefined) as post, i (i)}
+{#each game.updates.slice(0, preview ? 1 : undefined) as post, i (game.slug + i)}
   <UpdatePost {post} {preview} />
 {:else}
   <strong>{w.empty}</strong><span>{w.later(game.maker)}</span>

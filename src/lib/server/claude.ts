@@ -259,7 +259,7 @@ export function createClaudeTranslator(options: ClaudeOptions): Extract<Translat
     name: "vendor",
     most: ask => bodiesOf(ask).reduce((sum, { most }) => sum + most, 0),
     async translate(ask): Promise<Translated> {
-      const lines: (string | null)[] = ask.lines.map(() => null);
+      const lines: (string | null | undefined)[] = ask.lines.map(() => undefined);
       const waiting = bodiesOf(ask);
       let costMicros = 0,
         over = false;
@@ -268,23 +268,27 @@ export function createClaudeTranslator(options: ClaudeOptions): Extract<Translat
           over = true;
         });
         const next = async (): Promise<void> => {
-          // A part nobody asked for in time cost nothing, and the maker can ask for it again.
+          // A part nobody asked for in time cost nothing, and the next reader asks for it again.
           const part = over ? undefined : waiting.shift();
           if (!part) return;
           const { value, costMicros: cost } = await call(part.body, part.most, late),
             said = field(value, "lines"),
             mine = new Set(part.lines.map(({ n }) => n));
           costMicros += cost;
-          for (const one of Array.isArray(said) ? said : []) {
-            const n = field(one, "n");
-            // Only a line of this part, and only its first answer.
-            if (typeof n === "number" && mine.delete(n)) lines[n] = wordsOf(field(one, "to")) ?? null;
+          if (Array.isArray(said)) {
+            for (const one of said) {
+              const n = field(one, "n");
+              // Only a line of this part, and only its first answer.
+              if (typeof n === "number" && mine.delete(n)) lines[n] = wordsOf(field(one, "to")) ?? null;
+            }
+            // It answered the part and left these out, so asking again would only cost again.
+            for (const n of mine) lines[n] = null;
           }
           return next();
         };
         await Promise.all(Array.from({ length: AT_ONCE }, next));
       });
-      return lines.some(line => line !== null) ? { got: "said", lines, costMicros } : { got: "down", costMicros };
+      return lines.some(line => line !== undefined) ? { got: "said", lines, costMicros } : { got: "down", costMicros };
     },
   };
 }

@@ -29,25 +29,35 @@ export async function languageOf(slug: string, codes: readonly string[]) {
   return row ? { code: row.code, words: row.words as unknown as Pair[] } : null;
 }
 
-/** One ask at a time for a page in one language, also after one that failed, and so many a day for one game. */
-const ONCE = { max: 1, windowMs: 2 * 60_000 },
-  A_DAY = { max: 60, windowMs: 24 * 60 * 60_000 };
+/** One ask at a time for a page in one language, also after one that failed, and so many a day, since one that failed can cost too. */
+const DAY = 24 * 60 * 60_000,
+  ONCE = { max: 1, windowMs: 2 * 60_000 },
+  A_DAY = { max: 6, windowMs: DAY },
+  A_GAME = { max: 24, windowMs: DAY };
 export async function mayTranslate(gameId: string, code: string, clock: Clock) {
   const limiter = createRateLimiter(prisma(), clock);
   return (
     (await limiter.hit(`api:page-words:${gameId}:${code}`, ONCE)).allowed &&
-    (await limiter.hit("api:page-words:" + gameId, A_DAY)).allowed
+    (await limiter.hit(`api:page-words-day:${gameId}:${code}`, A_DAY)).allowed &&
+    (await limiter.hit("api:page-words:" + gameId, A_GAME)).allowed
   );
 }
 
 /** What a live game's maker wrote in each of these languages, and what our AI did. */
 export async function wordsFor(slug: string, codes: readonly string[]) {
-  const where = { game: { slug }, code: { in: [...codes] } };
-  const [makers, ours] = await Promise.all([
-    prisma().gameLanguage.findMany({ where, select: { code: true, words: true } }),
-    prisma().pageTranslation.findMany({ where, select: { code: true, from: true, to: true } }),
-  ]);
-  return { makers: makers.map(({ code, words }) => ({ code, words: words as unknown as Pair[] })), ours };
+  // One ask, since a page waits for every trip to the database.
+  const rows = await prisma().$queryRaw<{ code: string; words: Pair[] | null; from: string; to: string | null }[]>`
+    SELECT one."code", one."words", '' AS "from", NULL AS "to"
+    FROM "GameLanguage" one JOIN "Game" game ON game."id" = one."gameId"
+    WHERE game."slug" = ${slug} AND one."code" = ANY(${codes}::text[])
+    UNION ALL
+    SELECT one."code", NULL::jsonb, one."from", one."to"
+    FROM "PageTranslation" one JOIN "Game" game ON game."id" = one."gameId"
+    WHERE game."slug" = ${slug} AND one."code" = ANY(${codes}::text[])`;
+  return {
+    makers: rows.flatMap(({ code, words }) => (words ? [{ code, words }] : [])),
+    ours: rows.flatMap(({ code, words, from, to }) => (words ? [] : [{ code, from, to }])),
+  };
 }
 
 /** The id of a game that is out, or null. */

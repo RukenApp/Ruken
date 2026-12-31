@@ -163,7 +163,8 @@ it("leaves out a line that is null, missing, not asked for or said twice, and st
   );
   expect(await translator.translate(page)).toEqual({ got: "said", lines: ["Creuse", null], costMicros: 200 });
   const { translator: none } = translating(n => [{ n, to: null }]);
-  expect(await none.translate(page)).toEqual({ got: "down", costMicros: 200 });
+  // An answer, though it has nothing: asking again would only cost again.
+  expect(await none.translate(page)).toEqual({ got: "said", lines: [null, null], costMicros: 200 });
   const { translator: refused } = translating(n => [{ n, to: "Oui" }], { stop_reason: "refusal" });
   expect(await refused.translate(page)).toEqual({ got: "down", costMicros: 200 });
 });
@@ -184,7 +185,9 @@ it("asks for a long page in parts, so one that fails leaves the rest, and sets a
   });
   const answer = await translator.translate(long);
   expect(calls).toBe(3);
-  expect(answer).toMatchObject({ got: "said", lines: [null, "b1", "b2"] });
+  expect(answer).toMatchObject({ got: "said", lines: [undefined, "b1", "b2"] });
+  // Nobody answered the first, which isn't the same as an answer that says nothing.
+  expect(answer.got === "said" && answer.lines[0]).toBeUndefined();
   // The one that broke counts as all that was set aside for it.
   expect(answer.costMicros).toBeGreaterThan(400 + 3_000);
   expect(answer.costMicros).toBeLessThan(translator.most(long));
