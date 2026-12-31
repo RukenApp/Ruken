@@ -469,14 +469,17 @@
       padding: var(--space-2);
       gap: var(--space-1);
     }
-    .preview :global(.bento) {
-      grid-template-columns: minmax(0, 1fr);
+    .preview :global(.hero) {
+      display: flex;
+      flex-direction: column;
+    }
+    .preview :global(.gallery) {
+      align-self: stretch;
     }
     .preview :global(.heading) {
       order: -1;
     }
     .preview :global(.banner) {
-      order: -2;
       max-height: 30dvh;
     }
     .body {
