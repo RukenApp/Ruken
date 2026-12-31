@@ -1,4 +1,4 @@
-import { ADULT_AGE, MIN_AGE, MIN_AGE_QUEBEC } from "../../account-rules.ts";
+import { ADULT_AGE } from "../../account-rules.ts";
 import type { CompanyWordsShape } from "./shape.ts";
 
 const plays = "Uma pessoa joga cada jogo antes de ele sair.";
@@ -20,8 +20,7 @@ export const words = {
     headline: "O que é o Ruken?",
     intro: `O Ruken é um lugar para encontrar jogos rápidos e divertidos e jogar direto no navegador. ${plays}`,
     anyone: "Você não precisa ser gamer.",
-    // The two countries are `YOUNGER_PLACES` in account-rules.ts, which has them in English.
-    ages: `O Ruken é para pessoas a partir de ${MIN_AGE} anos, ou de ${MIN_AGE_QUEBEC} anos no Quebec. Fora dos Estados Unidos e do Canadá, é para pessoas a partir de ${ADULT_AGE} anos.`,
+    ages: `O Ruken é para pessoas a partir de ${ADULT_AGE} anos.`,
     short:
       "Jogos curtos e bons para o ônibus, o sofá ou o intervalo. Veja alguns segundos primeiro. Jogue os que você gostar. Cinco minutos ou uma hora, e pare quando quiser.",
     /** The sentence from `looks` comes before `getsIn`. */
@@ -58,7 +57,6 @@ export const words = {
         main: "Criar sua página",
         text: [
           "Agora todo mundo no Ruken tem uma página, com nome, uma imagem e uma frase sobre si. Você pode tirar a sua do ar quando quiser.",
-          "Se você tem menos de 18 anos, sua página é só para amigos. As outras pessoas veem apenas seu nome, seu endereço, os números e o botão Seguir. Ninguém mais, nem mesmo um amigo, vê sua imagem.",
           "Siga alguém que segue você de volta e vocês viram amigos. Amigos podem mandar jogos uns para os outros. Eles também podem ver o que você está jogando, e você pode desligar isso em Ajustes.",
           "Você pode silenciar, restringir ou bloquear qualquer pessoa. Nunca avisamos a ela.",
         ],

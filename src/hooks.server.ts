@@ -28,9 +28,10 @@ import { rootOf } from "./lib/server/root.ts";
 const startSentry = cacheHandles(errors => initCloudflareSentryHandle(sentryOptions(errors)));
 const watchRequest = sentryHandle();
 
-/** What a suspended person can still open: why they are out, Help, the legal pages and the way out. A route's id
- *  starts with its group, such as (public), which the address leaves out. */
-const HELD_PAGES = /^(?:\/\([^/]+\))?\/(?:held|sign-out|terms|privacy|cookies|help(?:\/.*)?|legal\/.*)$/;
+/** What a suspended person can still open: why they are out, Help, the legal pages and the way out. So can someone too young. A route's
+ *  id starts with its group, such as (public), which the address leaves out. */
+const HELD_PAGES =
+  /^(?:\/\([^/]+\))?\/(?:held|locked(?:\/details)?|sign-out|terms|privacy|cookies|help(?:\/.*)?|legal\/.*)$/;
 
 const SIGN_INS = /^\/(?:sign-in|sign-up|forgot-password)$/;
 
@@ -50,6 +51,7 @@ const identify: Handle = async ({ event, resolve }) => {
   locals.pendingDeletion = null;
   locals.held = null;
   locals.waiting = null;
+  locals.young = null;
   locals.choiceOf = null;
   const cookie = cookies.get(cookiePolicy(locals.root.auth.baseURL).sessionCookieName);
   // A fan clip plays in many pieces. At an address that is still good for this reader, none of them asks the database anything, not even who they are.
@@ -91,7 +93,7 @@ function takeConsent({ cookies, locals, url }: RequestEvent, page: boolean) {
     });
 }
 
-/** Puts whoever is signed in where they belong: in, or as someone who leaves, is held, or waits. Answers the cookies that keep them signed in. */
+/** Puts whoever is signed in where they belong: in, or as someone who leaves, is held, is too young, or waits. Answers the cookies that keep them signed in. */
 async function whoAsks(event: RequestEvent): Promise<string[]> {
   const { locals, cookies, url, request } = event,
     session = await accountsOf(locals.root).session(request.headers);
@@ -101,6 +103,8 @@ async function whoAsks(event: RequestEvent): Promise<string[]> {
   await followLanguage(event, identity.userId, language);
   if (identity.purgeAfter) locals.pendingDeletion = identity;
   else if (identity.held) locals.held = identity;
+  else if (locals.root.adultsOnly && identity.ageBand !== "adult")
+    locals.young = { userId: identity.userId, sessionId: identity.sessionId };
   else {
     const { membership, waiting, ...viewer } = identity;
     const person = { ...viewer, isMember: premiumAccess(membership, systemClock.epochMs()) };
@@ -119,9 +123,10 @@ async function whoAsks(event: RequestEvent): Promise<string[]> {
   return session.setCookies;
 }
 
-/** The one page that someone held or waiting is sent to, or null. */
+/** The one page that someone held, too young or waiting is sent to, or null. */
 function sentTo({ locals, route, url }: RequestEvent) {
   if (locals.held && !HELD_PAGES.test(route.id ?? "")) return "/held";
+  if (locals.young && !HELD_PAGES.test(route.id ?? "")) return "/locked";
   // Signing in or up again would only bring someone who waits back here. A step says they are still filling in their account.
   return locals.waiting && SIGN_INS.test(route.id ?? "") && !url.searchParams.has("step") ? "/waiting" : null;
 }

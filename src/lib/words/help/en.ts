@@ -283,7 +283,7 @@ export const words = {
         "The feed never ends. When you have seen every game, it goes round again.",
         "Games made for adults aren't in the feed.",
         "You're in charge of it. Tap More or less like this on a clip. On You, open Your feed to change what it learns. In Settings, open Cookies to choose separately whether we can learn what you like and whether we can see what breaks.",
-        "Nothing before you say yes. If you're under 18, your feed doesn't learn from what you do until a parent says yes too.",
+        "Nothing before you say yes.",
         "For makers. You can add more than one clip for a game. If people watch your clip but don't tap Play, we'll tell you.",
         "What we keep to ourselves. We keep the exact numbers to ourselves so the feed can't be cheated.",
       ],

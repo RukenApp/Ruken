@@ -22,7 +22,7 @@ Read on 2026-12-23. The forms can change.
 
 Open the chat at [help.openai.com](https://help.openai.com) and ask for a person. Keep the answer in writing, with its date.
 
-> We run ruken.io, a games website for people aged 13 and up (14 and up in Quebec, 18 and up in Australia, New Zealand and Japan). It is open in the United States, Canada, Australia, New Zealand and Japan. We want to use the API only on our own servers, to check posts, pictures, stills from clips and the words spoken in clips against our safety rules. No user can use it or see its answers.
+> We run ruken.io, a games website for people aged 18 and up. It is open in the United States, Canada, Australia, New Zealand and Japan. We want to use the API only on our own servers, to check posts, pictures, stills from clips and the words spoken in clips against our safety rules. No user can use it or see its answers.
 >
 > 1. Do your terms allow this without asking each teen's parent? We mean section 3.3(c) of the Services Agreement and your Under-18 API guidance.
 > 2. May we send pictures that members uploaded, before we know what they show? We never send one we already suspect.
@@ -77,7 +77,7 @@ Only you know the ones in brackets. Say what is true on the day you send it. Ope
 
 **What Ruken is, and how it would use the tool** (for all three, under OpenAI's 1,000 characters):
 
-> Ruken is a website where people aged 13 and up play games in the browser, watch short game clips and follow the makers. Members can post a profile picture and a banner, and later their own clips. Makers post pictures and clips of their games. We want to check each new picture at upload, before our other checks. If one matches or scores high, it will be hidden and locked away. Only the Owner of Ruken can open it. The Owner looks the same day, reports apparent child sexual abuse material to NCMEC's CyberTipline and records the report number. The file is kept, not deleted, so that the police can ask for it. Members can also report any picture, and staff can lock one. We don't use the result alone to report anyone: a person always looks first.
+> Ruken is a website where people aged 18 and up play games in the browser, watch short game clips and follow the makers. Members can post a profile picture and a banner, and later their own clips. Makers post pictures and clips of their games. We want to check each new picture at upload, before our other checks. If one matches or scores high, it will be hidden and locked away. Only the Owner of Ruken can open it. The Owner looks the same day, reports apparent child sexual abuse material to NCMEC's CyberTipline and records the report number. The file is kept, not deleted, so that the police can ask for it. Members can also report any picture, and staff can lock one. We don't use the result alone to report anyone: a person always looks first.
 
 For OpenAI, add which parts are only planned. For Microsoft, the reporting answer is: "The Owner reviews each match and reports it through your reporting API within 72 hours."
 

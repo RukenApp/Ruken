@@ -73,7 +73,7 @@ const COUNTS: {
       n:
         (await limitAsks(access)).length +
         lostToOwner(await team()).length +
-        (access.inviteOnly ? await waitCount() : 0),
+        (access.inviteOnly ? await waitCount(access.adultsOnly) : 0),
       since: null,
     }),
   },

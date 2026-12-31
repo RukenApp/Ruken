@@ -1,10 +1,10 @@
 // Shared by the account checks and the public explanation of their limits.
+// While `ADULTS_ONLY` is on, as it is on ruken.io, ADULT_AGE stands in for both youngest ages (docs/superpowers/adults-only.md).
 export const MIN_AGE = 13;
 /** Quebec asks for an older age to make an account (owner 2026-12-23). */
 export const MIN_AGE_QUEBEC = 14;
 export const ADULT_AGE = 18;
-/** How the Terms, Privacy, About and Help say where under-18s can join. In English: the other languages write these
- * places out in `words/company` and `words/site`, so change them there too. */
+/** Where people can join with a phone number, as the Terms say it, and where under-18s could join. */
 export const YOUNGER_PLACES = "the United States and Canada";
 export const DELETION_WAIT_DAYS = 14;
 export const PENDING_MS = 10 * 60 * 1000;
