@@ -122,8 +122,15 @@ export function chips(words: Record<string, string>) {
   return Object.entries(words).map(([value, label]) => ({ value, label }));
 }
 
-/** A save here may ask GitHub or move files first, so it gets longer than a page does. A file takes as long as it takes. */
+/** A save here may ask GitHub first, so it gets longer than a page does. A file takes as long as it takes. */
 const SAVE_MS = 30_000;
+/** These bring or copy all of a game's files, up to 500 MB, before they answer. One given up on would have to start again. */
+const MOVE_MS = 5 * 60_000;
+const MOVES = /\/(?:state|send|ok|zip\/[^/]+|versions\/(?:new|[^/]+\/files))(?:\?|$)/;
+
+/** How long this waits for its answer. */
+export const waitFor = (path: string, input: unknown) =>
+  MOVES.test(path) || (input as { question?: string } | null)?.question === "files" ? MOVE_MS : SAVE_MS;
 
 export async function post<T>(
   path: string,
@@ -137,7 +144,7 @@ export async function post<T>(
     input instanceof Blob
       ? { body: input }
       : { body: JSON.stringify(input), headers: { "content-type": "application/json" } };
-  const ask = input instanceof Blob ? fetch : fetchWithin(SAVE_MS);
+  const ask = input instanceof Blob ? fetch : fetchWithin(waitFor(path, input));
   const response = await ask(path, { method, ...sent, signal }).catch(() => null);
   if (!response) throw new Error(fallback);
   if (response.status === 204) return undefined as T;

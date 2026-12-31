@@ -56,7 +56,11 @@ export function updatesOf(owner: MakerGame, clock: Clock = systemClock) {
         if (!old) {
           // Pressed again after the answer got lost, it doesn't go up twice. The game is held, so two at once can't either.
           const [last] = await store.updates();
-          if (last && saysTheSame(post, last) && +now - +last.publishedAt < AGAIN_MS) return last;
+          if (last && saysTheSame(post, last) && +now - +last.publishedAt < AGAIN_MS) {
+            if (post.tellFollowers === last.tellFollowers || game.hand?.edits) return last;
+            await store.saveTell(last.id, post.tellFollowers, now);
+            return { ...last, tellFollowers: post.tellFollowers };
+          }
           return store.createPost(post, live, now);
         }
         const held = live && !old.waiting;

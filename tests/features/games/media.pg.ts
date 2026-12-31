@@ -228,6 +228,10 @@ it("hides held clips, pictures, new posts and edits until the same approval, kee
     const news = await updates.save({ title: "News", body: "Read me" });
     // Pressed again after the answer got lost.
     expect((await updates.save({ title: "News", body: "Read me" })).id).toBe(news.id);
+    const told = await updates.save({ title: "News", body: "Read me", tellFollowers: true });
+    expect(told).toMatchObject({ id: news.id, tellFollowers: true });
+    await updates.save({ title: "News", body: "Read me", tellFollowers: false });
+    expect(await updates.list()).toHaveLength(1);
     expect(news.waiting).toBe(true);
     expect((await page()).updates).toEqual(before.updates);
     expect((await page()).media).toEqual(before.media);
