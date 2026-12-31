@@ -18,6 +18,7 @@
   import type { TeamRole } from "../../accounts/accounts.browser.ts";
   import RoomTop from "../../shell/RoomTop.svelte";
   import "../studio.css";
+  import { timedFetch } from "../../../lib/machines/budget.ts";
 
   interface Key {
     id: string;
@@ -84,7 +85,7 @@
   async function send(body: object): Promise<{ key?: string } | null> {
     problem = "";
     try {
-      const response = await fetch("/api/keys", {
+      const response = await timedFetch("/api/keys", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ as, ...body }),

@@ -75,4 +75,5 @@ model PlayBeat {
   session PlaySession @relation(fields: [sessionId], references: [id], onDelete: Restrict)
 
   @@index([sessionId, receivedAt])
+  @@index([receivedAt, sessionId])
 }

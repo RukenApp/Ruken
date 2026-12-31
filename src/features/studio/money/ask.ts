@@ -1,6 +1,7 @@
 import type { MoneyPageWords } from "../../../lib/words/moneypages/index.ts";
 import { localeOf } from "../../../lib/words/format.ts";
 import type { PayPage, ShareAskView } from "../../money/money.browser.ts";
+import { fetchWithin } from "../../../lib/machines/budget.ts";
 
 /** What a press about someone's money was answered. `offline` never got there, `gone` is someone who is signed out by now, and `missing` isn't there for them. */
 export interface Said {
@@ -41,10 +42,13 @@ export const HOME = "/studio/money";
 /** Where someone signs in again, to come back to this page of theirs. */
 export const signInTo = (path: string) => "/sign-in?next=" + encodeURIComponent(path);
 
+/** A change to the books takes its turn after others, which can be a month going final (`inLedger`). */
+const BOOKS_MS = 75_000;
+
 export async function ask(method: "POST" | "PUT", path: string, body: object): Promise<Said> {
   let response: Response;
   try {
-    response = await fetch("/api/money/" + path, {
+    response = await fetchWithin(BOOKS_MS)("/api/money/" + path, {
       method,
       headers: { "content-type": "application/json" },
       body: JSON.stringify(body),

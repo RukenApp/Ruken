@@ -53,6 +53,41 @@ afterAll(async () => {
   await database?.stop();
 });
 
+it("does a change again when Postgres ended it to free another, and keeps it once", async () => {
+  let tries = 0;
+  const [here, there] = [Promise.withResolvers<void>(), Promise.withResolvers<void>()];
+  const lock = (tx: Pick<PrismaClient, "$executeRaw">, id: number) =>
+    tx.$executeRaw`SELECT pg_advisory_xact_lock(918273, ${id}::int)`;
+  // The other one waits a long time before it looks for a deadlock, so it is always the change that is ended.
+  const other = db().$transaction(
+    async tx => {
+      await tx.$executeRaw`SET LOCAL deadlock_timeout = '20s'`;
+      await lock(tx as never, 2);
+      there.resolve();
+      await here.promise;
+      await lock(tx as never, 1);
+    },
+    { timeout: 20_000 },
+  );
+  await inside(async () => {
+    const answer = await receipted(
+      { userId: two, id: key(), kind: "save", fingerprint: "a".repeat(64) },
+      async tx => {
+        tries += 1;
+        await lock(tx as never, 1);
+        here.resolve();
+        await there.promise;
+        await lock(tx as never, 2);
+        return { result: { saved: true } };
+      },
+      clock,
+    );
+    expect(answer).toEqual({ result: { saved: true } });
+  });
+  await other;
+  expect(tries).toBe(2);
+}, 30_000);
+
 it("shows only an active listed maker’s handle and identifies the game owner", () =>
   inside(async () => {
     const handle = MAKERS[0].handle;

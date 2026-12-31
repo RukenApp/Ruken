@@ -2,7 +2,7 @@ export { posterOf, addedTo } from "./store/rows.ts";
 export * from "./store/page.ts";
 export * from "./store/files.ts";
 export * from "./store/reports.ts";
-export { type StillOpen, mayChange, gamesRepository } from "./store/game.ts";
+export { type StillOpen, mayChange, mayUpload, gamesRepository } from "./store/game.ts";
 export * from "./store/encodes.ts";
 export * from "./store/media.ts";
 export * from "./store/numbers.ts";

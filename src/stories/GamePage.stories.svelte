@@ -175,6 +175,7 @@
 <Story asChild name="GrownUpGate passed">{@render gate("passed")}</Story>
 <Story asChild name="GrownUpGate failed">{@render gate("failed")}</Story>
 <Story asChild name="GrownUpGate didn't load">{@render gate("unavailable")}</Story>
+<Story asChild name="GrownUpGate used up today">{@render gate("many")}</Story>
 
 <Story asChild name="GamePageScreen custom"><GamePageScreen game={custom} onback={() => {}} /></Story>
 {#snippet edit(initial: EditorState, rejected = false)}

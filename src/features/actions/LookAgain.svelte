@@ -70,7 +70,9 @@
   onMount(async () => {
     if (known !== undefined) return;
     try {
-      const response = await fetch("/api/appeals?" + new URLSearchParams({ kind, ...(id ? { id } : { as: as()! }) }));
+      const response = await timedFetch(
+        "/api/appeals?" + new URLSearchParams({ kind, ...(id ? { id } : { as: as()! }) }),
+      );
       if (response.ok) standing = ((await response.json()) as { state: AppealState }).state;
     } catch {
       /* The page says what happened without it, and offers it the next time it opens. */

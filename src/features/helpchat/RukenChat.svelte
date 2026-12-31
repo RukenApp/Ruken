@@ -16,6 +16,7 @@
   import { pickTalkWords } from "../../lib/words/talks/index.ts";
   import { destination, HelpReport, Refused, retryableSend } from "../gethelp/gethelp.browser.ts";
   import { WORDS_MOST, type Chat, type ChatMessage } from "./kinds.ts";
+  import { fetchWithin } from "../../lib/machines/budget.ts";
 
   type Sample =
     "loading" | "writing" | "sending" | "not-sent" | "thinking" | "no-answer" | "report" | "reported" | "report-failed";
@@ -91,6 +92,8 @@
   const words = $derived(draft.trim()),
     size = $derived([...words].length);
 
+  /** Ruken waits 25 seconds for the helper, and saves what it said after that. */
+  const ANSWER_MS = 40_000;
   /** Asks for the helper's answer. Another tab may be asking already, so it looks again for a while before it gives up. */
   async function askHelper() {
     if (!chat || asking) return;
@@ -99,7 +102,7 @@
     const to = "/api/ruken/" + chat.id + "/answer";
     try {
       for (let tries = 0; tries < 20 && !gone; tries++) {
-        const { ok, status } = await fetch(to, { method: "POST" });
+        const { ok, status } = await fetchWithin(ANSWER_MS)(to, { method: "POST" });
         if (!ok) break;
         if (status !== 202) {
           await onrefresh?.();

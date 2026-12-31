@@ -10,9 +10,9 @@ export const waitBudget = () => AbortSignal.timeout(WAIT_BUDGET_MS);
  * is over. `AbortSignal.any` does the same, but the oldest browsers Ruken is built for don't have it (Safari 16.4,
  * Chrome 111, Firefox 114).
  */
-export function waitOrLeave(leaving: AbortSignal): AbortSignal {
+export function waitOrLeave(leaving: AbortSignal, ms = WAIT_BUDGET_MS): AbortSignal {
   const either = new AbortController();
-  for (const signal of [leaving, waitBudget()]) {
+  for (const signal of [leaving, AbortSignal.timeout(ms)]) {
     const stop = () => {
       either.abort(signal.reason);
     };
@@ -23,11 +23,15 @@ export function waitOrLeave(leaving: AbortSignal): AbortSignal {
 }
 
 /**
- * `fetch` that gives up after `ms`. The time starts with each request, not when this is called. Pass it to `send` when an
+ * `fetch` that gives up after `ms`, or when its own signal says so. The time starts with each request, not when this is called. Pass it to `send` when an
  * answer can take longer than the wait budget.
  */
 export const fetchWithin = (ms: number) =>
-  ((url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(ms) })) as typeof fetch;
+  ((url, init) =>
+    fetch(url, {
+      ...init,
+      signal: init?.signal ? waitOrLeave(init.signal, ms) : AbortSignal.timeout(ms),
+    })) as typeof fetch;
 
 /** `fetch` that gives up when the wait budget is over: what a screen loads and saves with. */
 export const timedFetch = fetchWithin(WAIT_BUDGET_MS);
