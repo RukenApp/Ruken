@@ -298,7 +298,7 @@ export const words = {
         "Didit checks ages.",
         "Twilio sends our texts and checks phone numbers.",
         "Resend sends our emails: codes, notes about your account, and a teen's ask to their parent.",
-        "GitHub, for makers only, lets Ruken read the repositories they pick.",
+        "GitHub lets Ruken read the repositories makers pick. Its computers also make the nightly copy of our database.",
         "Sentry helps us find errors.",
         "PostHog counts visits in the EU.",
       ],
@@ -343,6 +343,8 @@ export const words = {
         "Some records stay, with no phone number or email on them: payments, play time, which agreement a maker agreed to, and that texts went out. We need them to keep our money records right. What staff decided about your account and why, and the notes staff wrote about it, stay too. They name the account by a code.",
         "If you made games, each game's name and line, the GitHub repository it came from, and staff notes about it stay too. A repository's name often holds your GitHub name.",
         "Twilio keeps its own records under its own rules.",
+        // The owner said yes to this on 2026-12-31.
+        "Safety copies. Each night we make a locked copy of our database, and a second copy of the files on Ruken, so a failure can't lose them. GitHub's computers make the first, and Cloudflare stores both. Something you delete can stay in these copies for up to 14 more days. We use them only to check them and to put Ruken back after a failure.",
       ],
     },
     changes: {

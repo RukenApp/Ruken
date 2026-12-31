@@ -607,6 +607,42 @@ describe("uptime.yml", () => {
   });
 });
 
+describe("backup.yml", () => {
+  const backup = load("backup.yml"),
+    job = jobOf(backup, "database"),
+    secretsOf = (one: { env?: Record<string, string> }) =>
+      Object.values(one.env ?? {}).flatMap(value => /secrets\.(\w+)/.exec(String(value))?.[1] ?? []);
+  test("runs every night on this repository's main, reads only the code and keeps no artifact", () => {
+    expect(backup.on.schedule).toHaveLength(1);
+    expect(backup.permissions).toEqual({ contents: "read" });
+    expect(job.if).toBe("github.repository == 'RukenApp/Ruken' && github.ref == 'refs/heads/main'");
+    expect(readFileSync(join(WORKFLOWS, "backup.yml"), "utf8")).not.toContain("upload-artifact");
+  });
+  test("gives each secret only to the step that needs it", () => {
+    expect((job.steps ?? []).flatMap(one => (secretsOf(one).length ? [[one.name, secretsOf(one)]] : []))).toEqual([
+      ["Take the copy and put it back into an empty database", ["DIRECT_DATABASE_URL"]],
+      ["Lock the copy, and prove that the key opens it", ["BACKUP_KEY"]],
+      ["Store it", ["CLOUDFLARE_API_TOKEN"]],
+    ]);
+  });
+  test("stops with no key, and stores nothing that wasn't tried first", () => {
+    const names = (job.steps ?? []).map(({ name }) => name);
+    expect(names.slice(-3)).toEqual([
+      "Take the copy and put it back into an empty database",
+      "Lock the copy, and prove that the key opens it",
+      "Store it",
+    ]);
+    const dir = scratch(),
+      r = runStep(
+        step(job, names.at(-2)!).run!,
+        dir,
+        { BACKUP_KEY: "", RUNNER_TEMP: dir },
+        fakeBin(dir, { age: "true" }),
+      );
+    expect(r.code).not.toBe(0);
+  });
+});
+
 describe("windows-app.yml", () => {
   const app = load("windows-app.yml");
   test("runs only by hand, reads only the code, holds no secret and publishes nothing", () => {

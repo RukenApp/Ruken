@@ -9,7 +9,11 @@ interface R2Object {
 export interface R2Bucket {
   head(key: string): Promise<R2Object | null>;
   get(key: string, options?: { range: ByteRange }): Promise<(R2Object & { body: ReadableStream<Uint8Array> }) | null>;
-  put(key: string, body: Uint8Array | ReadableStream<Uint8Array>): Promise<unknown>;
+  put(
+    key: string,
+    body: Uint8Array | ReadableStream<Uint8Array>,
+    options?: { customMetadata: Record<string, string> },
+  ): Promise<unknown>;
   delete(key: string | string[]): Promise<void>;
   list(options: { prefix: string; cursor?: string; limit?: number }): Promise<{
     objects: { key: string }[];
@@ -45,6 +49,8 @@ const pause = (ms: number) => new Promise<void>(done => setTimeout(done, ms));
 /** `wait` is how a retry pauses; tests pass one that does not. */
 export function r2FileStore(bucket: R2Bucket, options: { wait?: (ms: number) => Promise<void> } = {}): FileStore {
   const wait = options.wait ?? pause;
+  const put = (key: string, body: Uint8Array | ReadableStream<Uint8Array>, of?: string) =>
+    of === undefined ? bucket.put(key, body) : bucket.put(key, body, { customMetadata: { of } });
 
   return {
     async head(key) {
@@ -55,11 +61,11 @@ export function r2FileStore(bucket: R2Bucket, options: { wait?: (ms: number) => 
       const object = await bucket.get(key, range === undefined ? undefined : { range });
       return object === null ? null : { file: describe(object), body: object.body };
     },
-    async put(key, bytes) {
+    async put(key, bytes, of) {
       // Only buffered writes can be safely replayed on transient errors.
       for (let attempt = 1; ; attempt++) {
         try {
-          await bucket.put(key, bytes);
+          await put(key, bytes, of);
           return;
         } catch (problem) {
           if (attempt >= PUT_TRIES || !passes(problem)) throw problem;
@@ -67,12 +73,12 @@ export function r2FileStore(bucket: R2Bucket, options: { wait?: (ms: number) => 
         }
       }
     },
-    async putStream(key, body, size) {
+    async putStream(key, body, size, of) {
       // R2 needs a stream with a known length. A failed upload must stop reading the tar too.
       const stream = new FixedLengthStream(size);
       const abort = new AbortController();
       try {
-        await Promise.all([body.pipeTo(stream.writable, { signal: abort.signal }), bucket.put(key, stream.readable)]);
+        await Promise.all([body.pipeTo(stream.writable, { signal: abort.signal }), put(key, stream.readable, of)]);
       } finally {
         abort.abort();
       }
