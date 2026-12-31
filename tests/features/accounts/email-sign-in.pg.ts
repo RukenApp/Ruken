@@ -505,6 +505,6 @@ it("forgets the address and everything kept by it when the account is gone", asy
   expect(await db.user.findUnique({ where: { id }, select: { email: true, emailVerified: true } })).not.toMatchObject({
     email,
   });
-  expect(await db.verification.count({ where: { identifier: { startsWith: email } } })).toBe(0);
+  expect(await db.verification.count({ where: { identifier: { endsWith: email } } })).toBe(0);
   expect(await isTaken(db, email, bannedPhoneKey(secret))).toBe(false);
 });

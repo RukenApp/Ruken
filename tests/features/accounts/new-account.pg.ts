@@ -1,6 +1,7 @@
 import { Temporal } from "@js-temporal/polyfill";
 import { afterAll, beforeAll, describe, expect, it, spyOn } from "bun:test";
 import { accountsOf, newBrowserValue } from "../../../src/features/accounts/accounts.ts";
+import { codeKeys } from "../../../src/features/accounts/codes.ts";
 import { POST as gettingIn } from "../../../src/routes/api/accounts/getting-in/+server.ts";
 import { chicagoDayOf } from "../../../src/lib/clock.ts";
 import { databasePerRequest, type PrismaClient } from "../../../src/lib/server/db.ts";
@@ -151,7 +152,7 @@ describe("a new account that picks Quebec first", () => {
       stays = [other.phone, other.id];
     await db.verification.createMany({
       data: [
-        ...[phone, `${phone}-request-password-reset`, email, stays[0]!].map(identifier => ({
+        ...[...codeKeys(phone), email, stays[0]!].map(identifier => ({
           identifier,
           value: "123456",
           expiresAt,
