@@ -683,6 +683,7 @@
 <Story asChild name="live with files to try"><GameHome {game} trying /></Story>
 <Story asChild name="live for someone who sees numbers"><GameLooks {game} /></Story>
 <Story asChild name="waiting for someone who sees numbers"><GameLooks game={{ ...game, state: "waiting" }} /></Story>
+<Story asChild name="live with asks to playtest"><GameHome {game} askers={3} /></Story>
 <Story asChild name="live after its playtest"><GameHome {game} testing={false} /></Story>
 <Story asChild name="live playing now off"><GameHome {game} pulse="off" /></Story>
 <Story asChild name="live fans"><GameHome {game} fans={{ kind: "both", on: true, count: 12 }} pulse="off" /></Story>

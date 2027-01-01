@@ -6,7 +6,7 @@ export * from "./ladders.ts";
 export { default as GamePageScreen } from "./GamePageScreen.svelte";
 export const loadAchievementsList = () => import("./AchievementsList.svelte").then(module => module.default);
 export { default as LazyGrownUpGate } from "./LazyGrownUpGate.svelte";
-export { loadGamePageScreen, loadGrownUpGate, loadVersionPick } from "./load-gate.ts";
+export { loadGamePageScreen, loadGrownUpGate, loadTranslated, loadVersionPick } from "./load-gate.ts";
 export type { Age, GamePage, GameScreen, Gate } from "./page.ts";
 export * from "./questions.ts";
 export * from "./fields.ts";
@@ -21,6 +21,8 @@ export * from "./test-play.ts";
 export * from "./agreement.ts";
 export { clipLength } from "./clip-length.ts";
 export { duration } from "./page.ts";
+/** Only a game that isn't out, or came out this week, counts. */
+export const loadUntilOut = () => import("./until-out.ts").then(module => module.untilOut);
 export type { Actor, HistoryList, HistoryRow, Joined } from "./history-rows.ts";
 export { GITHUB } from "./asked.ts";
 export type { AskedOwner, Hand, MediaToOk, OwnerAsk } from "./asked.ts";

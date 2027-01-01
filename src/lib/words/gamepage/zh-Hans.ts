@@ -2,6 +2,7 @@ import { agoIn } from "../relative-time.ts";
 import type { GamePageWords } from "./shape.ts";
 
 export const words = {
+  translated: { from: "翻译自英语", original: "显示原文", again: "显示译文" },
   gameReport: {
     title: "举报这款游戏",
     signedOut: "登录后才能举报游戏。",

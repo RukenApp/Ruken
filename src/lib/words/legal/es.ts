@@ -197,6 +197,8 @@ export const words = {
       resend:
         "Resend envía nuestros emails: códigos, avisos sobre tu cuenta, respuestas cuando nos escribes y noticias sobre los juegos que haces o tu estudio.",
     },
+    translations:
+      "Cuando alguien lee Ruken en otro idioma, enviamos las palabras públicas de esa página, como la página de un juego, una reseña o una conversación, a Anthropic, cuya IA las traduce. No enviamos quién las escribió. Guardamos la traducción hasta que las palabras se cambien o se eliminen. Anthropic no entrena su IA con ellas. Las elimina en un plazo de 30 días, salvo que tenga que conservarlas más tiempo por ley o porque incumplen sus reglas.",
     playerEmails: {
       keep: "Si tienes 18 años o más y hay un email en tu cuenta, te enviamos un email cuando entras en la prueba de un juego, sale un juego de tu lista de deseos o un autor que sigues publica un juego nuevo. Puedes desactivar cada uno en Ajustes. Guardamos qué elegiste y cuándo, y cuándo te enviamos estas noticias por última vez. Eliminamos todo eso con tu cuenta.",
       resend:
@@ -272,7 +274,7 @@ export const words = {
     },
     wish: {
       title: "Juegos que quieres",
-      text: "Antes de que Ruken abra, puedes agregar juegos a una lista. Guardamos tu lista.",
+      text: "En un juego que aún no ha salido, puedes tocar Lista de deseos. Guardamos qué juegos elegiste y cuándo, y te avisamos cuando salen. Nadie más ve tu lista. Los autores ven cuántas personas agregaron su juego, nunca quiénes. Un juego se borra cuando lo quitas de tu lista, y toda la lista se borra cuando eliminas tu cuenta.",
     },
     reviews: {
       title: "Reseñas y conversaciones",
@@ -283,7 +285,7 @@ export const words = {
     },
     testing: {
       title: "Pruebas de juegos",
-      text: "Antes de que Ruken abra, puedes pedir probar un juego, y un autor puede invitarte o enviarte un enlace. Guardamos quién pidió o recibió invitación para probar qué juego, cómo (una petición, una invitación o el enlace), la respuesta del autor y cuándo. También se guardan los enlaces de invitación de un autor, incluso los viejos, para que un enlace viejo siga abriendo el juego. Todo se guarda hasta que se elimina tu cuenta o la del autor.",
+      text: "Cuando un juego aún no ha salido, puedes pedir ser tester, y su autor puede invitarte o enviarte un enlace. Guardamos que lo pediste o que entraste, cómo, qué respondió el autor y cuándo. El autor ve tu nombre, la dirección de tu página, tu foto y cuándo lo pediste o entraste. Si retiras tu solicitud o sales de la prueba, lo borramos. Si el autor dijo que no o terminó tu prueba, lo guardamos hasta que elimines tu cuenta. También guardamos los enlaces de invitación de los autores, incluso los viejos, para que un enlace viejo siga abriendo la página del juego.",
     },
     makers: {
       title: "Si haces juegos",

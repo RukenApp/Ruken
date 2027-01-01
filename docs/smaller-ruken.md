@@ -13,7 +13,6 @@ On 2026-12-31 the owner chose to do less and do it well: "I'm willing to cut any
 | `friends` | Followed and Your turn, sending a game, what friends play, follower lists |
 | `taste` | More or less like this, and Your feed. Everyone gets the same feed, and nothing is learned |
 | `pictures` | A player's own new photo or banner. One that is up stays up, and they can take it down. Makers keep theirs |
-| `early` | Playtests, wishlists, and choosing a day to come out. A day chosen before holds |
 | `store` | Membership, extras, season passes, achievements, prices, and how makers are paid. Achievements a game reports are still kept, and nothing shows |
 | `apps` | The downloads page and its links |
 | `unreal` | Unreal 5 as a choice for a new game, and its guide |
@@ -30,6 +29,10 @@ On 2026-12-31 the owner chose to do less and do it well: "I'm willing to cut any
 Nobody can join with a phone number, and Ruken sends no texts: `offTexter` (`src/lib/server/text.ts`) stands in for Twilio. Every code goes by email. Someone who joined with a phone still gets in: Sign in has "I joined with a phone number", which takes the number and the password and sends nothing. If they have no email here, they are asked for one next. If they have one, a code asked for with the number goes to that email.
 
 Someone who joined with a phone, never added an email and forgot the password can't get a code. Staff have to help them.
+
+## Back again
+
+- **Playtests, wishlists and choosing a day to come out** (`early`), the first thing the owner asked back on 2026-12-31: "playtest and wishlist is first". Its line in `HIDDEN` stays, at `false`, so it can be hidden again in one word. While `friends` is hidden, a maker invites people by link only.
 
 ## Bring one back
 

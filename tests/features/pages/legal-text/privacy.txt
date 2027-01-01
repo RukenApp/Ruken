@@ -81,12 +81,12 @@ People you block, mute or restrict. We keep your choices in the People list in S
 Blocking hides your page from their account, stops you following each other and clears the games and talks you shared with each other. Unblocking brings none of them back. A block only applies to a signed-in account. Signed-out visitors can still see public adult pages.
 Games friends send you. When a friend sends you a game, we keep who sent which game to whom, when, and when you first saw it. When you remove a game from Your turn, we never tell the sender. All of it goes when either of you deletes your account.
 Games you want
-Before Ruken opens, you can add games to a list. We keep your list.
+On a game that isn't out yet, you can press Wishlist. We keep which games you picked and when, and we tell you when they come out. Nobody else sees your list. Makers see how many people wishlisted their game, never who. A game goes when you take it off your list, and the whole list goes when you delete your account.
 Reviews and talks
 We show your stars and words, your answers, talks and replies with your name.
 We keep reports you make on a review, an answer, a talk or a reply, and reports made on yours. Staff see what was reported, why and when.
 Playtesting
-Before Ruken opens, you can ask to playtest a game, and a maker can invite you or send you a link. We keep who asked or was invited to playtest which game, how (an ask, an invite or the link), the maker's answer, and when. A maker's invite links are kept too, old ones included, so an old link still opens the game. All of it is kept until your account, or the maker's, is deleted.
+When a game isn't out yet, you can ask to playtest it, and its maker can invite you or send you a link. We keep that you asked or joined, how, what the maker answered, and when. The maker sees your name, your page's address, your picture and when you asked or joined. If you stop asking or leave, we delete it. If the maker said no or ended your playtest, we keep that until you delete your account. We keep makers' invite links too, old ones included, so an old link still opens the game's page.
 If you make games
 Your page: its address, your name, one line about you, your photo, your links and your colours. The same age limits apply as on a member page.
 We count visits to your page and taps on your links. We keep the counts, not who.

@@ -108,12 +108,7 @@
   </GamePageScreen>
 {/snippet}
 {#snippet onPage(name: string, themed = false)}
-  <GamePageScreen
-    Achievements={AchievementsList}
-    game={{ ...game, look: themed ? look : null }}
-    inner="store"
-    onback={() => {}}
-  >
+  <GamePageScreen game={{ ...game, look: themed ? look : null }} inner="store" onback={() => {}}>
     {#snippet store()}<StorePage store={view(name, pageOf)} {retry} />{/snippet}
   </GamePageScreen>
 {/snippet}

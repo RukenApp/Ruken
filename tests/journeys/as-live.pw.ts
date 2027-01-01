@@ -10,6 +10,9 @@ import { layoutProblems } from "../support/layout.ts";
 import { openApp } from "../support/phone.ts";
 import { settingsFixture } from "../support/settings.ts";
 import { waitForState } from "../support/wait.ts";
+import { words as gamePage } from "../../src/lib/words/gamepage/en.ts";
+import { words as askToPlay } from "../../src/lib/words/asktoplay/en.ts";
+import { words as makerWords } from "../../src/lib/words/maker/en.ts";
 
 const w = words.gettingIn,
   by = emailWords.gettingIn;
@@ -199,6 +202,8 @@ test("on ruken.io a hidden page leads to the nearest one that is there, and ever
       "/help",
       "/help/topic/safety",
       "/help/topic/making",
+      "/help/topic/playing",
+      "/me/games",
       "/rules",
       "/for-makers",
     ]) {
@@ -215,9 +220,8 @@ test("on ruken.io a hidden page leads to the nearest one that is there, and ever
       const answer = await page.request.get(link, { maxRedirects: 0 });
       expect(answer.status(), `${link}, on ${from}`).toBe(200);
     }
-    // Playtests and wishlists are hidden, so the one email left to pick is about makers they follow.
     await openApp(page, "/settings/emails");
-    await expect(page.getByRole("switch")).toHaveCount(1);
+    await expect(page.getByRole("switch")).toHaveCount(3);
     await openApp(page, "/feed");
     await expect(page.getByRole("tab")).toHaveCount(0);
     // Where the buttons are in a row, each round one is level with the next and has its word or count under it.
@@ -231,6 +235,127 @@ test("on ruken.io a hidden page leads to the nearest one that is there, and ever
       }));
     if (rail.row) expect(rail).toEqual({ ...rail, tops: rail.tops.map(() => rail.tops[0]), bare: 0 });
   } finally {
+    await finish();
+  }
+});
+
+test("on ruken.io a player wishlists a game that isn't out, playtests it, and plays it the moment it comes out", async ({
+  page,
+  browser,
+  baseURL,
+}, info) => {
+  const { db, id, finish } = await settingsFixture(page, info, "844");
+  const studioPage = await browser.newPage({ viewport: page.viewportSize(), baseURL });
+  await studioPage.context().addCookies([{ name: AS_LIVE_COOKIE, value: "1", url: baseURL! }]);
+  const maker = await settingsFixture(studioPage, info, "845");
+  const n = askToPlay,
+    m = makerWords.playtest,
+    publicId = Array.from(
+      crypto.getRandomValues(new Uint8Array(10)),
+      x => "abcdefghijklmnopqrstuvwxyz234567"[x % 32],
+    ).join(""),
+    slug = "early-" + publicId;
+  const button = (on: Page, name: string) => on.getByRole("button", { name, exact: true });
+  const fits = async (on: Page) => expect(await layoutProblems(on)).toEqual([]);
+  try {
+    for (const [who, name] of [
+      [id, "Dana"],
+      [maker.id, "Fern"],
+    ] as const) {
+      await db.user.update({ where: { id: who }, data: { emailVerified: true, termsVersion: TERMS_VERSION } });
+      await db.makerPage.create({ data: { userId: who, name, handle: "early-" + who.slice(0, 8), listed: true } });
+    }
+    const { id: gameId } = await db.game.create({
+      data: {
+        makerUserId: maker.id,
+        slug,
+        publicId,
+        name: "Fern Hollow",
+        oneLine: "Grow a quiet wood.",
+        playsOn: "phone_and_computer",
+        repoFullName: "preview-maker/game",
+        ageRating: "age_3",
+        playtestAsking: true,
+      },
+    });
+    const pull = await db.gamePull.create({
+      data: {
+        id: crypto.randomUUID(),
+        gameId,
+        commitSha: "a".repeat(40),
+        fileCount: 1,
+        totalBytes: 10n,
+        connectHosts: [],
+        pulledAt: new Date(),
+      },
+    });
+    await db.game.update({
+      where: { id: gameId },
+      data: { state: "live", livePullId: pull.id, releasedAt: new Date(Date.now() + 5 * 86_400_000) },
+    });
+    const comesOut = (at: number) =>
+      db.game.update({ where: { id: gameId }, data: { releasedAt: new Date(Date.now() + at) } });
+    // Out since they opened the page, and pressed too late: Play takes the place of Wishlist.
+    await openApp(page, "/g/" + slug);
+    await expect(button(page, words.play.wishlist)).toBeVisible();
+    await comesOut(-1000);
+    await button(page, words.play.wishlist).click();
+    await expect(button(page, words.play.play)).toBeVisible();
+    await expect(page.locator(".toast[data-state=failed]")).toHaveCount(0);
+    await comesOut(5 * 86_400_000);
+    await openApp(page, "/g/" + slug);
+    await expect(page.getByText(/^Comes out /)).toBeVisible();
+    await expect(page.getByText("Released", { exact: true })).toHaveCount(0);
+    await expect(button(page, words.play.play)).toHaveCount(0);
+    await fits(page);
+    await button(page, words.play.wishlist).click();
+    await expect(button(page, words.play.wishlisted)).toBeVisible();
+    await button(page, n.ask).click();
+    await expect(page.getByText(n.asked)).toBeVisible();
+    await fits(page);
+
+    await openApp(studioPage, "/make/" + slug);
+    await expect(studioPage.getByText(makerWords.rooms.askers("1", 1))).toBeVisible();
+    await fits(studioPage);
+    await openApp(studioPage, "/make/" + slug + "/playtesters");
+    await fits(studioPage);
+    await button(studioPage, m.yes("Dana")).click();
+    await expect(studioPage.getByText(m.let("Dana"))).toBeVisible();
+    await button(studioPage, m.invite).click();
+    await expect(studioPage.getByRole("dialog").locator("code")).toHaveText(/^ruken\.io\/p\/[\w-]{22}$/);
+    // Friends are out of sight, so nothing asks a maker to invite them.
+    await expect(studioPage.getByText(m.friends)).toHaveCount(0);
+    await fits(studioPage);
+
+    await openApp(page, "/me/games");
+    for (const tab of ["Wishlist", "Playtests"]) {
+      await page.getByRole("tab", { name: tab }).click();
+      await expect(page.getByText("Fern Hollow").first()).toBeVisible();
+      await fits(page);
+    }
+    await openApp(page, "/g/" + slug);
+    await expect(page.getByText(n.picked)).toBeVisible();
+    await expect(button(page, words.play.startPlaytesting)).toBeVisible();
+    await fits(page);
+
+    await comesOut(4000);
+    await openApp(page, "/g/" + slug);
+    await expect(button(page, words.play.play)).toBeVisible();
+    await expect(page.getByText(gamePage.outNow)).toBeVisible();
+    await expect(button(page, n.ask)).toHaveCount(0);
+    await openApp(studioPage, "/make/" + slug + "/playtesters");
+    await expect(studioPage).toHaveURL("/make/" + slug);
+    await expect(studioPage.getByText(makerWords.rooms.testers)).toHaveCount(0);
+  } finally {
+    await db.wishlist.deleteMany({ where: { game: { slug } } });
+    await db.playtester.deleteMany({ where: { game: { slug } } });
+    await db.playtestLink.deleteMany({ where: { game: { slug } } });
+    await db.game.updateMany({
+      where: { slug },
+      data: { state: "thrown_away", livePullId: null, makerUserId: "seed-maker-pixel" },
+    });
+    await studioPage.close();
+    await maker.finish();
     await finish();
   }
 });

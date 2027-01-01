@@ -3,6 +3,7 @@ import { ADULT_AGE } from "../../account-rules.ts";
 import type { CompanyWordsShape } from "./shape.ts";
 
 const plays = "每款游戏上线前都有真人玩过。";
+const ages = `Ruken只供${ADULT_AGE}岁及以上的人使用。`;
 const floorFifty = "《Floor Fifty》：黄昏时分，赛手们在城市上空的平台间向上弹跳";
 
 export const words = {
@@ -21,7 +22,7 @@ export const words = {
     headline: "Ruken是什么？",
     intro: `在Ruken，你可以找到轻快有趣的游戏，直接在浏览器里玩。${plays}`,
     anyone: "不是游戏迷也没关系。",
-    ages: `Ruken只供${ADULT_AGE}岁及以上的人使用。`,
+    ages,
     short: "短小好玩的游戏，适合坐公交、窝沙发或休息时玩。先看几秒，喜欢再玩。玩五分钟或一小时都行，随时可以停。",
     /** The sentence from `looks` comes before `getsIn`. */
     picky: "我们为什么挑剔",
@@ -43,60 +44,20 @@ export const words = {
     github: "https://github.com/RukenApp/Ruken",
     close: "自己来看看吧。",
   },
-  news: {
-    title: "新闻 - Ruken",
-    headline: "新闻",
-    intro: "Ruken的新鲜事。",
-    postTitle: (name: string) => `${name} - Ruken`,
-    /** `main` is what each post's blue button says, and `more` its last link. posts.ts says where both go. */
-    posts: {
-      friends: {
-        title: "你自己的页面，还有好友",
-        line: "你和对方互相关注，就是好友。",
-        main: "创建你的页面",
-        text: [
-          "Ruken上的每个人现在都有自己的页面，上面有你的名字、一张图片和一句介绍。你可以随时撤下自己的页面。",
-          "你和对方互相关注，就是好友。好友之间可以互相发送游戏，也能看到你正在玩什么。你可以在“设置”里关闭这一项。",
-          "你可以屏蔽或拉黑任何人。我们绝不会告诉对方。",
-        ],
-      },
-      open: {
-        title: "Ruken开放了",
-        line: "在浏览器里玩轻快有趣的游戏，每款上线前都有真人玩过。",
-        main: "查看游戏",
-        more: "我们如何挑选",
-        text: [
-          "Ruken已在ruken.io开放。在这里，你可以找到轻快有趣的游戏，用手机、平板或电脑直接在浏览器里玩。",
-          `${plays}没有广告，也无需下载。`,
-          "第一款游戏是《Floor Fifty》。弹得更高，一起竞速。",
-          "正式上线前免费加入，我们不会要你的银行卡。",
-        ],
-      },
-      studio: {
-        title: "从工作室提交你的游戏",
-        line: "一步一步添加你的游戏，先试玩，再提交审核。",
-        main: "提交你的游戏",
-        more: "阅读制作者指南",
-        text: [
-          "制作者现在可以从工作室提交游戏。它一次只问一件事：游戏的名字、GitHub上的文件、玩游戏的片段，以及里面有什么内容。",
-          "你可以先试玩自己的游戏，然后按“提交审核”。没有真人玩过，任何内容都不会上线。如果有需要修改的地方，反馈里会说明。",
-        ],
-      },
-    },
-  },
   press: {
     title: "媒体资料 - Ruken",
     headline: "媒体资料",
     intro: "我们的名字、颜色和截图，拿来就能用。",
     short: "一段话介绍Ruken",
     copy: "复制这段文字",
-    paragraph: `Ruken是一个玩轻快有趣的游戏的网站。你找到一款游戏，就能用手机、平板或电脑直接在浏览器里玩。${plays}没有广告。Ruken在正式上线前免费。Ruken也在制作八款自己的游戏。上线后永久免费，无需登录。`,
+    paragraph: `Ruken是一个玩轻快有趣的游戏的网站。你找到一款游戏，就能用手机、平板或电脑直接在浏览器里玩。${plays}${ages}没有广告。Ruken在正式上线前免费。Ruken也在制作八款自己的游戏。上线后永久免费，无需登录。`,
     know: "基本信息",
     facts: {
       name: { label: "名字", text: "Ruken" },
       where: { label: "网址", text: "ruken.io" },
       since: "开放于",
       first: { label: "第一款游戏", text: "《Floor Fifty》" },
+      age: { label: "年龄", text: `${ADULT_AGE}岁及以上` },
       getsIn: "游戏怎样通过",
       price: { label: "价格", text: "正式上线前免费" },
     },
@@ -117,9 +78,17 @@ export const words = {
       chalk: "白色",
     },
     screens: "截图",
-    taken: "2026年12月22日截自ruken.io",
-    computer: { line: "电脑上的推荐", alt: "电脑上的推荐，显示《Floor Fifty》" },
-    phone: { line: "手机上的推荐", alt: "手机上的推荐，显示《Floor Fifty》" },
+    taken: (day: string) => `${day}截自ruken.io`,
+    shots: {
+      "home-computer": { line: "电脑上的首页", alt: "电脑上的首页，我们的选择是《Floor Fifty》" },
+      "feed-computer": { line: "电脑上的推荐", alt: "电脑上的推荐，显示《Floor Fifty》" },
+      "game-computer": { line: "电脑上的游戏页面", alt: "电脑上的《Floor Fifty》页面" },
+      "maker-computer": { line: "电脑上的制作者页面", alt: "电脑上的《Floor Fifty》制作者页面" },
+      "home-phone": { line: "手机上的首页", alt: "手机上的首页，我们的选择是《Floor Fifty》" },
+      "feed-phone": { line: "手机上的推荐", alt: "手机上的推荐，显示《Floor Fifty》" },
+      "game-phone": { line: "手机上的游戏页面", alt: "手机上的《Floor Fifty》页面" },
+      "maker-phone": { line: "手机上的制作者页面", alt: "手机上的《Floor Fifty》制作者页面" },
+    },
   },
   licenses: {
     title: "许可证 - Ruken",

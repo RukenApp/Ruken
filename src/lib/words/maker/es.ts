@@ -1,4 +1,4 @@
-import { countsIn } from "../counts.ts";
+import { countsIn, type Counted } from "../counts.ts";
 import { agoIn } from "../relative-time.ts";
 import type { MakerWordsShape } from "./shape.ts";
 
@@ -271,6 +271,11 @@ export const words = {
     look: "Tus colores, letra y portada",
     numbers: "Números",
     testers: "Testers",
+    askers: ((shown, n) =>
+      counts(n, {
+        one: `${shown} jugador quiere ser tester`,
+        other: `${shown} jugadores quieren ser testers`,
+      })) as Counted,
     visits: "Mira quién vuelve",
     played: (people: string, n: number) => (n === 1 ? `${people} jugó esta semana` : `${people} jugaron esta semana`),
     playedFew: "Menos de 10 jugaron esta semana",
@@ -562,10 +567,11 @@ export const words = {
     made: "Enlace nuevo creado. El anterior ya no funciona.",
     empty: "Aún no hay testers",
     hint: "Invita a un amigo o deja que los jugadores lo pidan.",
+    hintLink: "Envía un enlace o deja que los jugadores lo pidan.",
     asking: "Solicitudes",
     wants: (name: string) => `${name} quiere ser tester`,
     yes: (name: string) => `Dejar jugar a ${name}`,
-    noHint: "Si dices que no, se aplica al instante. No se le avisará.",
+    noHint: "Si dices que no, no enviamos ningún aviso, pero la página del juego dice que elegiste a otras personas.",
     no: "No",
     playing: "Jugando",
     since: (day: string) => `Desde el ${day}`,
@@ -574,7 +580,7 @@ export const words = {
     keep: (name: string) => `Mantener a ${name}`,
     explain: (name: string) => `${name} vuelve al juego que ve todo el mundo. No se le avisará.`,
     let: (name: string) => `${name} ya puede jugar. Le avisamos a ${name}.`,
-    declined: (name: string) => `La solicitud de ${name} ya no está. ${name} no recibe ningún aviso.`,
+    declined: (name: string) => `Dijiste que no a ${name}.`,
     stopped: (name: string) => `${name} ya no está en la prueba. ${name} no recibe ningún aviso.`,
   },
   questions: {

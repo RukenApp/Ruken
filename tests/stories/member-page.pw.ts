@@ -44,3 +44,18 @@ for (const story of stories) {
     }
   });
 }
+
+test("the shapes of a list on its way stand side by side, so that what is below hardly moves when it comes", async ({
+  page,
+}) => {
+  const story = stories.find(entry => entry.name === "player reposts loading")!;
+  for (const { viewport } of Object.values(LAYOUTS)) {
+    await page.setViewportSize(viewport);
+    await page.goto(storyPath(story.id));
+    await storyHasSettled(page);
+    const tiles = page.locator('[data-person-tab="reposts"] [role="status"] > *');
+    const [first, second] = [await tiles.nth(0).boundingBox(), await tiles.nth(1).boundingBox()];
+    expect(second!.y).toBe(first!.y);
+    expect(second!.x).toBeGreaterThan(first!.x + first!.width);
+  }
+});

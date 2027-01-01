@@ -5,7 +5,7 @@ import type { LookRow } from "./look.ts";
 
 export type Player = Pick<Viewer, "userId" | "ageBand" | "teams">;
 export type PlayerAction = "ask" | "leave" | "withdraw";
-export type Decision = "yes" | "no" | "stop";
+export type Decision = "yes" | "no" | "stop" | "undo";
 export type MakerAction = { asking: boolean } | { link: "get" | "new" } | { action: Decision; id: string };
 
 export type InviteFriend = Friend & { invited: boolean };
@@ -18,12 +18,17 @@ export interface Person {
   at: string;
 }
 
+/** The longest either list gets. */
+export const MOST_SHOWN = 1000;
+
 export interface Room {
   name: string;
   slug: string;
   asking: boolean;
   waiting: Person[];
   playing: Person[];
+  /** Whether there are more of either than these. */
+  more: { waiting: boolean; playing: boolean };
 }
 
 export interface Game {
@@ -43,7 +48,21 @@ export interface PlaytestStore {
   /** `undated`: a game with no day of its own can be playtested too, because Ruken isn't open yet. */
   badges(ids: string[], viewer: Player | null, now: Date, undated: boolean): Promise<string[]>;
   change(gameId: string, userId: string, action: PlayerAction | "link", now: Date): Promise<void>;
-  people(gameId: string, handles?: boolean): Promise<Pick<Room, "waiting" | "playing">>;
+  /** The newest `show` who ask and the newest `show` who play. `by`: the maker, and who opened it for them. */
+  people(
+    gameId: string,
+    by: string[],
+    show: number,
+    handles?: boolean,
+  ): Promise<Pick<Room, "waiting" | "playing" | "more">>;
+  /** Which of these handles play it. */
+  playingOf(gameId: string, handles: string[]): Promise<Set<string>>;
+  /** How many wait for an answer. */
+  waiting(gameId: string, by: string[]): Promise<number>;
+  /** The row of the one with this handle. */
+  idOf(gameId: string, handle: string, state: "asked" | "in", by: string[]): Promise<string | null>;
+  /** Whether either of the two blocked the other. */
+  apart(userId: string, otherId: string): Promise<boolean>;
   decide(gameId: string, id: string, action: Decision, now: Date): Promise<void>;
   link(gameId: string, rotate: boolean, now: Date, token: string): Promise<string>;
   resolve(token: string): Promise<{ game: Game; active: boolean } | null>;

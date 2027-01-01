@@ -27,7 +27,7 @@
     width: 100%;
   }
   .skeleton.tile {
-    grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(10rem, 40%), 1fr));
   }
   .skeleton > .row {
     display: flex;
@@ -56,7 +56,7 @@
   .lines .short {
     width: 55%;
   }
-  .tile {
+  .skeleton > .tile {
     display: block;
     aspect-ratio: 16 / 9;
     border-radius: var(--radius-field);

@@ -1,8 +1,10 @@
-// About, News and the Press kit in the built app (public pages spec, Unit 6; public.html #about, #news and #press), at every layout.
+// About, the changelog and the Press kit in the built app (public pages spec, Unit 6; public.html #about and #press), at every layout.
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { shown } from "../../src/features/pages/company/colours.ts";
-import { dayOf, newestFirst, posts } from "../../src/features/pages/company/posts.ts";
+import { changes, days, dayText, OLD_POSTS, OPENED } from "../../src/features/pages/changelog/changes.ts";
+import { words as log } from "../../src/lib/words/changelog/en.ts";
+import { fileOf, screens, TAKEN } from "../../src/features/pages/company/screens.ts";
 import { words as w } from "../../src/lib/words/company/en.ts";
 import { words as frame } from "../../src/lib/words/public/en.ts";
 import { focused, layoutProblems } from "../support/layout.ts";
@@ -12,13 +14,11 @@ import { player } from "../support/playing.ts";
 import { pageHasSettled } from "../support/wait.ts";
 
 const ABOUT = "/about",
-  NEWS = "/news",
-  POST = "/news/open",
+  CHANGELOG = "/changelog",
   PRESS = "/press";
 const PAGES = [
   [ABOUT, w.about.headline],
-  [NEWS, w.news.headline],
-  [POST, w.news.posts.open.title],
+  [CHANGELOG, log.title],
   [PRESS, w.press.headline],
 ] as const;
 const body = (page: Page) => page.locator("#the-page");
@@ -47,6 +47,12 @@ async function picturesLoad(page: Page) {
       .poll(() => picture.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0))
       .toBe(true);
   }
+}
+/** Presses a link, and gets the very file that is in `folder`. */
+async function keeps(page: Page, name: string, file: string, folder: string) {
+  const [download] = await Promise.all([page.waitForEvent("download"), link(page, name).click()]);
+  expect(download.suggestedFilename()).toBe(file);
+  expect(readFileSync(await download.path()).equals(readFileSync(folder + file)), file).toBe(true);
 }
 /** Keeps what the page copies on its body, where a test can read it in every browser. */
 const catchCopies = (page: Page) =>
@@ -84,38 +90,39 @@ test("a stranger reads what Ruken is on About's own page, and goes to see the ga
   await expect(page).toHaveURL("/feed");
 });
 
-test("a reader opens a post from News, and goes back to the list", async ({ page }) => {
-  await open(page, NEWS, w.news.title);
-  await expect(body(page).locator("li h2")).toHaveText(newestFirst.map(id => w.news.posts[id].title));
+test("a reader sees what changed on Ruken, day by day, and follows a link under a change", async ({ page }) => {
+  await open(page, CHANGELOG, log.title + " - Ruken");
+  await expect(heading(page, log.title)).toBeVisible();
+  await expect(body(page).locator("h2")).toHaveText(days.map(({ on }) => dayText(on, "en")));
+  await expect(body(page).locator("h3")).toHaveText(changes.map(({ id }) => log.changes[id].title));
+  await expect(body(page).locator("li > p")).toHaveText(changes.map(({ id }) => log.changes[id].line));
+  await expect(body(page).locator("li > span")).toHaveText(changes.map(({ kind }) => log.kinds[kind]));
   await expect(link(page, w.see)).toHaveAttribute("href", "/feed");
-  await expect(body(page).locator("li time")).toHaveText(newestFirst.map(id => dayOf(id, "en")));
-  for (const id of newestFirst) {
-    const post = w.news.posts[id];
-    await body(page).getByRole("link", { name: post.title }).click();
-    await expect(page).toHaveURL("/news/" + id);
-    await expect(heading(page, post.title)).toBeVisible();
-    await expect(body(page).locator("time")).toHaveAttribute("datetime", posts[id].on);
-    await expect(body(page).locator("article > p")).toHaveText([...post.text]);
-    await expect(link(page, post.main)).toHaveAttribute("href", posts[id].main);
-    await link(page, w.news.headline).click();
-    await expect(page).toHaveURL(NEWS);
-    await expect(heading(page, w.news.headline)).toBeVisible();
-  }
+  for (const { way } of changes) if (way) await expect(link(page, log.ways[way.says])).toHaveAttribute("href", way.to);
+  await link(page, log.ways.contact).click();
+  await expect(page).toHaveURL("/contact");
 });
 
-test("a post says its name and day to search engines, and a post that isn't there is not found", async ({ page }) => {
-  await open(page, POST, w.news.postTitle(w.news.posts.open.title));
-  await picturesLoad(page);
-  const facts = page.locator('script[type="application/ld+json"]');
-  await expect(facts).toHaveCount(1);
-  expect(JSON.parse((await facts.textContent())!)).toEqual({
-    "@context": "https://schema.org",
-    "@type": "NewsArticle",
-    headline: w.news.posts.open.title,
-    datePublished: posts.open.on,
-    author: { "@type": "Organization", name: "Ruken", url: "https://ruken.io/" },
-    image: expect.stringMatching(/^https:\/\/ruken\.io\//),
-  });
+test("a link to the old News page, or to a post on it, opens the changelog where that is told", async ({ page }) => {
+  await openApp(page, "/news");
+  await expect(page).toHaveURL(CHANGELOG);
+  await expect(heading(page, log.title)).toBeVisible();
+  for (const [post, change] of Object.entries(OLD_POSTS)) {
+    await openApp(page, "/news/" + post);
+    await expect(page).toHaveURL(CHANGELOG + "#" + change);
+    await expect(
+      body(page)
+        .locator("#" + change)
+        .locator("h3"),
+    ).toBeInViewport({ ratio: 1 });
+  }
+  expect((await page.request.get("/news", { maxRedirects: 0 })).status()).toBe(308);
+  // A link may name the language to read it in, as search engines kept them.
+  for (const [old, now] of [
+    ["/news?lang=es", CHANGELOG + "?lang=es"],
+    ["/news/studio?lang=es", CHANGELOG + "?lang=es#studio"],
+  ] as const)
+    expect((await page.request.get(old, { maxRedirects: 0 })).headers()["location"]).toBe(now);
   expect((await page.request.get("/news/no-such-post")).status()).toBe(404);
 });
 
@@ -132,8 +139,9 @@ test("a reporter copies the paragraph about Ruken and downloads each logo", asyn
   await expect(body(page).locator("dd")).toHaveText([
     w.press.facts.name.text,
     w.press.facts.where.text,
-    dayOf("open", "en"),
+    dayText(OPENED, "en"),
     w.press.facts.first.text,
+    w.press.facts.age.text,
     w.looks.person,
     w.press.facts.price.text,
   ]);
@@ -146,12 +154,18 @@ test("a reporter copies the paragraph about Ruken and downloads each logo", asyn
     [w.press.logos.green.get, "ruken-logo-green.svg"],
     [w.press.logos.icon.get, "ruken-icon.png"],
   ] as const) {
-    const [download] = await Promise.all([page.waitForEvent("download"), link(page, name).click()]);
-    expect(download.suggestedFilename()).toBe(file);
-    expect(
-      readFileSync(await download.path()).equals(readFileSync("src/features/pages/company/art/" + file)),
-      file,
-    ).toBe(true);
+    await keeps(page, name, file, "src/features/pages/company/art/");
+  }
+  await expect(page).toHaveURL(PRESS);
+});
+
+// Apart from the logos: Chromium stops a page's downloads after ten, with no person there to allow more.
+test("a reporter downloads every picture of Ruken, and sees the day they were taken", async ({ page }) => {
+  await openApp(page, PRESS);
+  await expect(body(page).getByText(w.press.taken(dayText(TAKEN, "en")), { exact: true })).toBeVisible();
+  for (const name of screens) {
+    await expect(body(page).getByRole("img", { name: w.press.shots[name].alt, exact: true })).toBeVisible();
+    await keeps(page, w.press.shots[name].line, fileOf(name), "static/press/");
   }
   await expect(page).toHaveURL(PRESS);
 });
@@ -183,7 +197,7 @@ test("the Press kit's colours are the ones Ruken is drawn in", async ({ page }) 
   }
 });
 
-test("keys reach everything on About, News, a post and the Press kit, and nothing hides under a bar", async ({
+test("keys reach everything on About, the changelog and the Press kit, and nothing hides under a bar", async ({
   page,
 }) => {
   for (const [path] of PAGES) {
@@ -228,11 +242,11 @@ test("a gamepad's first press lands on each blue button, and Choose copies the P
   await expect(page.locator("body")).toHaveAttribute("data-copied", w.press.paragraph);
 });
 
-test("the blue button of About, News, a post and the Press kit is on the first screen at every size", async ({
+test("the blue button of About, the changelog and the Press kit is on the first screen at every size", async ({
   page,
 }) => {
   const own = page.viewportSize()!;
-  for (const path of [...PAGES.map(([path]) => path), "/news/friends", "/news/studio"]) {
+  for (const [path] of PAGES) {
     await page.setViewportSize(own);
     await openApp(page, path);
     await pageHasSettled(page);
@@ -252,7 +266,7 @@ test("the blue button of About, News, a post and the Press kit is on the first s
   }
 });
 
-test("a member reads About, News, a post and the Press kit, and goes back to the feed", async ({ page }) => {
+test("a member reads About, the changelog and the Press kit, and goes back to the feed", async ({ page }) => {
   const account = await player(page);
   try {
     for (const [path, name] of PAGES) {
@@ -262,12 +276,10 @@ test("a member reads About, News, a post and the Press kit, and goes back to the
         await expect(page.getByRole("link", { name: way, exact: true })).toHaveCount(0);
       const menu = page.getByRole("button", { name: frame.menu.open, exact: true });
       if (await menu.isVisible()) await menu.click();
-      if (path !== POST) {
-        const here = page
-          .getByRole("navigation", { name: frame.menu.name, exact: true })
-          .locator('[aria-current="page"]');
-        await expect(here).toHaveAttribute("href", path);
-      }
+      const here = page
+        .getByRole("navigation", { name: frame.menu.name, exact: true })
+        .locator('[aria-current="page"]');
+      await expect(here).toHaveAttribute("href", path);
       await page.getByRole("link", { name: frame.back, exact: true }).click();
       await expect(page).toHaveURL("/feed");
     }
@@ -276,8 +288,8 @@ test("a member reads About, News, a post and the Press kit, and goes back to the
   }
 });
 
-test("every link on About, News, its posts and the Press kit goes somewhere", async ({ page }) => {
-  for (const path of [ABOUT, NEWS, PRESS, ...newestFirst.map(id => "/news/" + id)]) {
+test("every link on About, the changelog and the Press kit goes somewhere", async ({ page }) => {
+  for (const path of [ABOUT, CHANGELOG, PRESS]) {
     await openApp(page, path);
     const links = await body(page)
       .locator("a")
@@ -292,7 +304,7 @@ test("every link on About, News, its posts and the Press kit goes somewhere", as
   }
 });
 
-test("About, News, a post and the Press kit still fit a phone with words at twice their size", async ({ page }) => {
+test("About, the changelog and the Press kit still fit a phone with words at twice their size", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 640 });
   for (const [path] of PAGES) {
     await openApp(page, path);

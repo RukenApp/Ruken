@@ -217,6 +217,7 @@ model Game {
   achievementDrafts AchievementDraft[]
   gameLanguages GameLanguage[]
   languageDrafts LanguageDraft[]
+  pageTranslations PageTranslation[]
   signals           GameSignal[]
   extras            GameExtra[]
   extraDrafts       ExtraDraft[]

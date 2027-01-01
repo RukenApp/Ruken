@@ -6,6 +6,7 @@ on:
   push:
     branches: [main]
   # Every test, on a branch, before it merges: gh workflow run ci.yml --ref <branch>. Only a push to main ever deploys.
+  # A push to main runs them all again, unless such a run already passed on exactly the same files (the `tested` job).
   workflow_dispatch:
 
 permissions: { contents: read }
@@ -15,8 +16,45 @@ concurrency:
   cancel-in-progress: ${{ github.event_name != 'push' }}
 
 jobs:
+  # Did every test already pass on exactly these files? It compares the git tree, which names every file's contents, and not
+  # the commit, which a merge always changes. Any doubt, or an answer that doesn't come, means no, and every test runs.
+  # Only a run by hand counts: its gate passes only when no job was skipped, and a push's own run may have skipped them all.
+  tested:
+    name: tested already
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # Should this job itself break, every test runs, and their result alone decides whether the push is green and deploys.
+    continue-on-error: true
+    permissions: { contents: read, actions: read }
+    outputs:
+      passed: ${{ steps.look.outputs.passed }}
+    steps:
+      - name: Look for a full run that passed on the same files
+        id: look
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          run_all() {
+            echo "Running every test: $1"
+            echo "passed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          }
+          tree=$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$GITHUB_SHA" | jq -r .tree.sha) || run_all "GitHub didn't say what $GITHUB_SHA holds."
+          [[ "$tree" =~ ^[0-9a-f]{40}$ ]] || run_all "GitHub didn't say what $GITHUB_SHA holds."
+          found=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?event=workflow_dispatch&per_page=100" |
+            jq -r --arg tree "$tree" '[.workflow_runs[]
+              | select(.event == "workflow_dispatch" and .status == "completed" and .conclusion == "success" and .head_commit.tree_id == $tree)
+              | .html_url] | first // ""') || run_all "GitHub didn't list the runs before this one."
+          [ -n "$found" ] || run_all "no full run passed on exactly these files ($tree)."
+          echo "::notice::Every test already passed on exactly these files: $found"
+          echo "passed=true" >> "$GITHUB_OUTPUT"
+
   actionlint:
     name: actionlint
+    needs: tested
+    if: ${{ !cancelled() && needs.tested.outputs.passed != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -29,6 +67,8 @@ jobs:
         run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12 -shellcheck= -pyflakes=
 
   fast:
+    needs: tested
+    if: ${{ !cancelled() && needs.tested.outputs.passed != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -51,7 +91,8 @@ jobs:
 
   postgres:
     name: postgres (${{ matrix.piece }}/2)
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    needs: tested
+    if: ${{ !cancelled() && needs.tested.outputs.passed != 'true' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
@@ -95,7 +136,8 @@ jobs:
 
   stories:
     name: stories (${{ matrix.engine }} ${{ matrix.piece }})
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    needs: tested
+    if: ${{ !cancelled() && needs.tested.outputs.passed != 'true' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     container:
@@ -157,9 +199,11 @@ jobs:
 
   journeys:
     name: journeys (${{ matrix.engine }} ${{ matrix.piece }}/6)
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    needs: tested
+    if: ${{ !cancelled() && needs.tested.outputs.passed != 'true' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # WebKit takes up to twice as long, and a slow machine needed more than 30 minutes with every test passing.
+    timeout-minutes: ${{ matrix.engine == 'webkit' && 45 || 30 }}
     container:
       image: mcr.microsoft.com/playwright@sha256:34fd38488e4367bb217f88795119f8f07eb2822ee8684d7f24d3430945319bbe # v1.66.0-noble
       options: --ipc=host
@@ -215,7 +259,8 @@ jobs:
   # The Android app (apps/phone): it builds, and its own tests pass on an emulated phone. Nothing is signed or kept.
   phone:
     name: phone
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    needs: tested
+    if: ${{ !cancelled() && needs.tested.outputs.passed != 'true' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -274,7 +319,8 @@ jobs:
   # Mac and Windows are built by hand until there are keys to sign them with.
   desktop:
     name: desktop
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    needs: tested
+    if: ${{ !cancelled() && needs.tested.outputs.passed != 'true' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     defaults:
@@ -314,7 +360,7 @@ jobs:
 
   gate:
     name: gate
-    needs: [actionlint, fast, postgres, stories, journeys, phone, desktop]
+    needs: [tested, actionlint, fast, postgres, stories, journeys, phone, desktop]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -326,15 +372,20 @@ jobs:
         run: |
           node <<'NODE'
           const assert = require('node:assert/strict')
-          const results = JSON.parse(process.env.RESULTS)
+          const { tested, ...results } = JSON.parse(process.env.RESULTS)
           const actual = Object.fromEntries(Object.entries(results).map(([job, value]) => [job, value.result]))
           const event = process.env.GITHUB_EVENT_NAME
           const ref = process.env.GITHUB_REF
-          assert.ok(event === 'pull_request' || event === 'workflow_dispatch' || (event === 'push' && ref === 'refs/heads/main'), `unexpected event ${event} on ${ref}`)
-          const everyTest = event === 'pull_request' ? 'skipped' : 'success'
+          const main = event === 'push' && ref === 'refs/heads/main'
+          assert.ok(event === 'pull_request' || event === 'workflow_dispatch' || main, `unexpected event ${event} on ${ref}`)
+          if (!main) assert.equal(tested.result, 'skipped')
+          // Only a clear yes lets a push to main go on without its tests. Should that job itself fail, every test ran.
+          const already = main && tested.result === 'success' && tested.outputs.passed === 'true'
+          const quick = already ? 'skipped' : 'success'
+          const everyTest = already || event === 'pull_request' ? 'skipped' : 'success'
           assert.deepEqual(actual, {
-            actionlint: 'success',
-            fast: 'success',
+            actionlint: quick,
+            fast: quick,
             postgres: everyTest,
             stories: everyTest,
             journeys: everyTest,

@@ -1,5 +1,5 @@
 export const notices = {
-  usage: "notices | notices set <help|reports|checks|oks|reviews|sales|team|talks> <on|off>",
+  usage: "notices | notices set <help|reports|checks|oks|playtesters|reviews|sales|team|talks> <on|off>",
   summary: "See what Ruken emails you about, and turn each on or off.",
   /** @param {string} email */
   to: email => `What we email to ${email}. It all stays in your Studio too.`,

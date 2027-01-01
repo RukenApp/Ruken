@@ -70,7 +70,7 @@ export async function detailsOf(db: AccountDatabase, id: string) {
       sentTalks: { select: { sentAt: true, talk, to: person } },
       receivedTalks: { select: { sentAt: true, talk, from: person } },
       textChoices: { select: { kind: true, yes: true, at: true } },
-      playerNotices: { select: { playtest: true, wishlist: true, changedAt: true } },
+      playerNotices: { select: { playtest: true, wishlist: true, follow: true, changedAt: true } },
       makerNotices: {
         select: {
           ...{
@@ -78,6 +78,7 @@ export async function detailsOf(db: AccountDatabase, id: string) {
             reports: true,
             checks: true,
             oks: true,
+            playtesters: true,
             reviews: true,
             sales: true,
             team: true,

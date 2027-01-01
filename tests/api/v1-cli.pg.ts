@@ -98,6 +98,16 @@ import * as pick from "../../src/routes/api/v1/games/[game]/picks/[pick]/+server
 import { POST as sendPick } from "../../src/routes/api/v1/games/[game]/picks/[pick]/send/+server.ts";
 import { MAKER_AGREEMENT_VERSION } from "../../src/features/games/agreement.ts";
 
+/**
+ * The tool under test. Makers keep the version they installed, so before a change to what /api/v1 answers, run this file with the newest one on npm
+ * too: `npm pack @ruken/cli`, unpack it, and name its bin.js in RUKEN_BIN.
+ */
+const BIN = Bun.env.RUKEN_BIN ?? "packages/ruken/bin.js";
+/** 0.2.0 can't ask whose game it is and sends its maker to ruken.io/make, so there the answer is given beside the tool. */
+const answeredOnSite = async () => {
+  if (Bun.env.RUKEN_BIN) await db.prisma.game.updateMany({ where: { mineAt: null }, data: { mineAt: new Date() } });
+};
+
 const tasks: (() => Promise<void>)[] = [];
 let db: TestDatabase;
 let userId: string;
@@ -277,7 +287,7 @@ it("runs the CLI from sign-in through review, live changes, removal and sign-out
   const server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: dispatch });
   const origin = "http://localhost:" + server.port;
   async function cli(command: string, input = "", exit = 0) {
-    const child = Bun.spawn(["node", "packages/ruken/bin.js", ...command.split(" ")], {
+    const child = Bun.spawn(["node", BIN, ...command.split(" ")], {
       env: {
         PATH: process.env.PATH,
         RUKEN_URL: origin,
@@ -354,7 +364,7 @@ it("says a new picture is being checked, and answers the page's old fields as be
   const server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: dispatch });
   const origin = "http://localhost:" + server.port;
   async function cli(...command: string[]) {
-    const child = Bun.spawn(["node", "packages/ruken/bin.js", ...command], {
+    const child = Bun.spawn(["node", BIN, ...command], {
       env: { PATH: process.env.PATH, RUKEN_URL: origin, RUKEN_KEY_FILE: join(dir, "key") },
       stdout: "pipe",
       stderr: "pipe",
@@ -600,7 +610,7 @@ preview-maker/unfinished (main branch: main)
   expect(await cli("post change moon-run " + postId + " News Updated")).toContain("Saved post");
   expect(await cli("post moon-run")).toContain("Updated");
   expect(await cli("post delete moon-run " + postId)).toContain("Removed");
-  expect(await cli("agree moon-run", "yes")).toBe(`Ruken maker agreement, version 5
+  expect((await cli("agree moon-run", "yes")).replace(/ +$/gm, "")).toBe(`Ruken maker agreement, version 5
 1. It's still your game. You keep it, and you can take it off Ruken any time.
 2. You let Ruken keep your game, run it for players, and show its name, pictures and clips on Ruken and in posts about Ruken. This is free, works everywhere, and ends when you take the game off. Posts already out can stay.
 3. You promise you made everything in your game, or may use it: the code, art, music, names and people's faces. If that isn't true and someone makes a claim against Ruken because of it, you help us fix it and pay what it fairly costs us.
@@ -619,6 +629,7 @@ Thank you. You have agreed. Now send it: npx @ruken/cli send moon-run
     state: "draft",
     mineAt: null,
   });
+  await answeredOnSite();
   expect(await cli("send moon-run", "yes")).toBe(
     "Sent. Moon Run waits for review. See it with: npx @ruken/cli game moon-run\n",
   );
@@ -1145,7 +1156,7 @@ it("runs npx @ruken/cli mcp over stdio from draft to live, keeping personal acti
     return result.content[0].text as string;
   }
   async function terminal(command: string, input: string) {
-    const process = Bun.spawn(["node", "packages/ruken/bin.js", command, "sun-run"], {
+    const process = Bun.spawn(["node", BIN, command, "sun-run"], {
       env,
       stdin: new TextEncoder().encode(input + "\n"),
       stdout: "pipe",
@@ -1205,6 +1216,7 @@ it("runs npx @ruken/cli mcp over stdio from draft to live, keeping personal acti
     expect(await terminal("agree", "yes")).toContain("You have agreed");
     // A helper can't say whose game it is.
     expect(await call("send_for_review", { game }, true)).toContain("Only you can say yes, in a terminal");
+    await answeredOnSite();
     expect(await terminal("send", "yes")).toContain("waits for review");
     const waiting = await call("show_game", { game });
     expect(waiting).toContain("Waiting for review");
@@ -1392,7 +1404,7 @@ it("refuses a reserved page address from the API and the CLI, and keeps one the 
 
   const server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: dispatch });
   try {
-    const child = Bun.spawn(["node", "packages/ruken/bin.js", "page", "set", "address", "People"], {
+    const child = Bun.spawn(["node", BIN, "page", "set", "address", "People"], {
       env: {
         PATH: process.env.PATH,
         RUKEN_URL: "http://localhost:" + server.port,
@@ -1434,7 +1446,7 @@ it("makes an extra from the terminal and sends it until it is on sale, and only 
   writeFileSync(file, pngFile({ before: [chunk("tEXt", PLACE)] }));
   const server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: dispatch });
   async function cli(exit: number, ...command: string[]) {
-    const child = Bun.spawn(["node", "packages/ruken/bin.js", "extras", ...command], {
+    const child = Bun.spawn(["node", BIN, "extras", ...command], {
       env: {
         PATH: process.env.PATH,
         RUKEN_URL: "http://localhost:" + server.port,
@@ -1576,7 +1588,7 @@ it("adds a stat and an event from the terminal, and stops one only when its code
   const server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: dispatch });
   let typed = "";
   async function cli(exit: number, ...command: string[]) {
-    const child = Bun.spawn(["node", "packages/ruken/bin.js", "kit", ...command], {
+    const child = Bun.spawn(["node", BIN, "kit", ...command], {
       env: {
         PATH: process.env.PATH,
         RUKEN_URL: "http://localhost:" + server.port,
@@ -1658,7 +1670,7 @@ it("makes an achievement from the terminal and sends it until it is live, and re
   const server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: dispatch });
   let typed = "";
   async function cli(exit: number, ...command: string[]) {
-    const child = Bun.spawn(["node", "packages/ruken/bin.js", "achievements", ...command], {
+    const child = Bun.spawn(["node", BIN, "achievements", ...command], {
       env: {
         PATH: process.env.PATH,
         RUKEN_URL: "http://localhost:" + server.port,
@@ -1780,7 +1792,7 @@ it("writes a language from the terminal, sends it, and takes it off once it is o
   const { id: gameId } = await db.prisma.game.findUniqueOrThrow({ where: { slug: "fog-cave" } });
   const server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: dispatch });
   async function cli(exit: number, ...command: string[]) {
-    const child = Bun.spawn(["node", "packages/ruken/bin.js", "languages", ...command], {
+    const child = Bun.spawn(["node", BIN, "languages", ...command], {
       env: {
         PATH: process.env.PATH,
         RUKEN_URL: "http://localhost:" + server.port,
@@ -1852,7 +1864,7 @@ async function socialCommands(
   });
   const { id: talk } = await db.prisma.talk.create({ data: { ...data, title: "Shortcuts", body: key } });
   async function cli(...args: string[]) {
-    const child = Bun.spawn(["node", "packages/ruken/bin.js", ...args], { env, stdout: "pipe", stderr: "pipe" });
+    const child = Bun.spawn(["node", BIN, ...args], { env, stdout: "pipe", stderr: "pipe" });
     const [code, out, err] = await Promise.all([
       child.exited,
       new Response(child.stdout).text(),
@@ -1898,7 +1910,7 @@ it("adds a version players pick from the terminal, with its own .zip and answers
   const server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: dispatch });
   let typed = "";
   async function cli(exit: number, ...command: string[]) {
-    const child = Bun.spawn(["node", "packages/ruken/bin.js", "picks", ...command], {
+    const child = Bun.spawn(["node", BIN, "picks", ...command], {
       env: {
         PATH: process.env.PATH,
         RUKEN_URL: "http://localhost:" + server.port,
@@ -2285,7 +2297,7 @@ it("takes one answer at a time for a live game from before the questions, and sa
   // The same from the terminal, which says what is left as it goes.
   const server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: dispatch });
   const cli = async (...command: string[]) => {
-    const child = Bun.spawn(["node", "packages/ruken/bin.js", ...command], {
+    const child = Bun.spawn(["node", BIN, ...command], {
       env: {
         PATH: process.env.PATH,
         RUKEN_URL: "http://localhost:" + server.port,

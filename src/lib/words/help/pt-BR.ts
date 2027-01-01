@@ -152,6 +152,14 @@ export const words = {
       ],
       action: { href: "/feed", label: "Ir para o feed" },
     },
+    "not-out-yet": {
+      title: "Como jogo um jogo que ainda não saiu?",
+      lines: [
+        "A página dele diz quando ele sai. Toque em Lista de desejos, e avisamos quando ele sair.",
+        "Alguns autores deixam testar o jogo antes. Se aparecer Pedir para testar, toque ali. Se escolherem você, avisamos, e você joga antes de todo mundo.",
+        "Tudo o que você pôs na lista de desejos ou pediu para testar está na sua Biblioteca de jogos, em Você.",
+      ],
+    },
     apad: {
       title: "Como uso um controle?",
       lines: [
@@ -210,6 +218,16 @@ export const words = {
       lines: ["É assim que o Ruken escolhe os jogos que você vê."],
     },
     "get-your-game-on-ruken": { title: "Coloque seu jogo no Ruken", lines: [first], action: studio },
+    "try-it-early": {
+      title: "Deixar as pessoas testarem meu jogo antes",
+      lines: [
+        "Em “Quando as pessoas podem jogar?”, escolha “No dia que eu escolher”. Primeiro analisamos seu jogo, e ele sai sozinho nesse dia.",
+        "Até lá, abra o Estúdio, depois seu jogo e depois Testadores. Envie o link ou deixe os jogadores pedirem.",
+        "Quando alguém pedir, responda ali. Avisamos as pessoas para quem você disser sim.",
+        "O teste acaba assim que seu jogo sai.",
+      ],
+      action: studio,
+    },
     github: {
       title: "Coloque seu jogo no GitHub",
       lines: ["O GitHub é um site grátis que guarda os arquivos do seu jogo. O Ruken copia seu jogo de lá."],
@@ -414,6 +432,7 @@ export const words = {
         "Abra o Estúdio. Dê um nome ao seu estúdio e aperte Adicionar um jogo.",
         "Dê ao seu jogo um nome e uma linha sobre ele. Depois, adicione os arquivos. Estão no seu computador? Escolha um .zip com o index.html na pasta principal. Estão no GitHub? Conecte, escolha seu projeto e diga ao Ruken qual branch e qual pasta têm o index.html.",
         "Adicione clipes e imagens, conte aos jogadores sobre seu jogo e escolha de que tipo ele é. Diga como se joga, quais sites ele usa e o que há nele. Nenhum jogo pode ter pornografia, jogos de azar ou anúncios.",
+        "Escolha quando as pessoas podem jogar. Para deixar alguém testar antes, abra Testadores no seu jogo e envie o link.",
       ],
     },
     {

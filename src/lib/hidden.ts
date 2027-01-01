@@ -15,7 +15,7 @@ export const HIDDEN = {
   /** A player's own photo and banner. Makers keep theirs. */
   pictures: true,
   /** Playtests, wishlists and games that aren't out yet. */
-  early: true,
+  early: false,
   /** Memberships, extras, season passes and achievements. */
   store: true,
   apps: true,

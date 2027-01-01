@@ -168,10 +168,20 @@ function press(
 it("starts as drawn, saves each switch, and says only what can happen to them", () =>
   inside(async () => {
     const who = await person(),
-      on = { help: true, reports: true, checks: true, oks: true, reviews: true, sales: true, team: true, talks: false };
+      on = {
+        help: true,
+        reports: true,
+        checks: true,
+        oks: true,
+        playtesters: true,
+        reviews: true,
+        sales: true,
+        team: true,
+        talks: false,
+      };
     expect(await noticesOf(who.id, { sells: false })).toEqual({
       on,
-      offered: ["help", "reports", "checks", "reviews", "talks"],
+      offered: ["help", "reports", "checks", "playtesters", "reviews", "talks"],
       email: who.email.slice(0, 2) + "•••@example.com",
     });
     const id = crypto.randomUUID();
@@ -197,6 +207,64 @@ it("starts as drawn, saves each switch, and says only what can happen to them", 
       press(who, { kind: "likes", on: true }),
     ];
     expect((await Promise.all(statuses)).map(({ status }) => status)).toEqual([401, 403, 403, 400]);
+  }));
+
+it("tells a maker once a day that players asked to playtest, never who, and only while an answer still helps", () =>
+  inside(async () => {
+    const maker = await person(),
+      askers = [await person(), await person(), await person(), await person()],
+      [soon, out] = [await game(maker.id, "Fern Hollow"), await game(maker.id, "Fern Field")],
+      ask = (gameId: string, userId: string, more: object = {}) =>
+        db().playtester.create({ data: { gameId, userId, state: "asked", via: "ask", askedAt: ago(30), ...more } });
+    await db().game.update({ where: { id: soon.id }, data: { releasedAt: new Date("2027-06-01") } });
+    await db().game.update({ where: { id: out.id }, data: { releasedAt: ago(600) } });
+    await ask(soon.id, askers[0]!.id);
+    await ask(soon.id, askers[1]!.id);
+    // One was answered already, one is blocked, and one game came out.
+    await ask(soon.id, askers[2]!.id, { state: "declined", decidedAt: ago(10) });
+    await ask(soon.id, askers[3]!.id);
+    await db().personLimit.create({
+      data: { userId: maker.id, otherId: askers[3]!.id, kind: "block", madeAt: ago(5) },
+    });
+    await ask(out.id, askers[0]!.id);
+    await run();
+    expect(told(maker)).toEqual([]);
+    clock.set("2026-12-10T15:00:00Z");
+    const due = () => dueNews(null, clock, new Set<Hidden>(["early"]));
+    expect((await due()).filter(({ userId }) => userId === maker.id)).toEqual([]);
+    await run();
+    expect(told(maker)).toEqual([["2 players asked to playtest Fern Hollow."]]);
+    const mail = sent.find(({ to }) => to === maker.email)!;
+    expect(mail.text).toContain(origin + "/make/" + soon.slug + "/playtesters");
+    for (const { name } of askers) expect(mail.text).not.toContain(name);
+    clock.set("2026-12-11T15:00:00Z");
+    await run();
+    expect(told(maker)).toHaveLength(1);
+    expect((await noticesOf(maker.id, { sells: true, hides: new Set<Hidden>(["early"]) })).offered).not.toContain(
+      "playtesters",
+    );
+  }));
+
+it("tells a studio's Owner of nobody who is apart from the studio, whoever of the two said so", () =>
+  inside(async () => {
+    const maker = await person(),
+      [kept, blocks, blocked] = [await person(), await person(), await person()],
+      fern = await studio(maker.id, "Pixel Fern"),
+      soon = await game(fern, "Fern Hollow");
+    await db().game.update({ where: { id: soon.id }, data: { releasedAt: new Date("2027-06-01") } });
+    for (const { id } of [kept, blocks, blocked])
+      await db().playtester.create({
+        data: { gameId: soon.id, userId: id, state: "asked", via: "ask", askedAt: ago(30) },
+      });
+    await db().personLimit.createMany({
+      data: [
+        { userId: blocks.id, otherId: fern, kind: "block", madeAt: ago(5) },
+        { userId: fern, otherId: blocked.id, kind: "block", madeAt: ago(5) },
+      ],
+    });
+    clock.set("2026-12-10T15:00:00Z");
+    const mine = (await dueNews(null, clock)).filter(({ userId }) => userId === maker.id);
+    expect(mine.flatMap(({ news }) => news.map(({ kind, n }) => [kind, n]))).toEqual([["playtesters", 1]]);
   }));
 
 it("tells what can't wait within the hour, once, and the rest once a day from nine in Chicago", () =>

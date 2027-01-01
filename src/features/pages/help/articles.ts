@@ -6,11 +6,12 @@ export type Topic = (typeof topics)[number];
 
 export const byTopic = {
   "signing-in": ["acode", "aforgot", "get-into-ruken", "atries", "anewnum", "anemail"],
-  playing: ["astart", "apad", "how-the-feed-works"],
+  playing: ["astart", "not-out-yet", "apad", "how-the-feed-works"],
   safety: ["report-something", "block-someone", "got-a-warning", "account-paused", "delete-my-account"],
   buying: ["what-does-ruken-cost"],
   making: [
     "get-your-game-on-ruken",
+    "try-it-early",
     "github",
     "record-screen",
     "ruken-kit",
@@ -35,7 +36,13 @@ export const isGuide = (article: Article): article is Guide => Object.values(gui
 type Off = (what: Hidden) => boolean;
 const none: Off = () => false;
 /** What each answer is about, where that can be out of sight. */
-const about: Partial<Record<Article, Hidden>> = { "what-does-ruken-cost": "store", anewnum: "phone", unreal: "unreal" };
+const about: Partial<Record<Article, Hidden>> = {
+  "what-does-ruken-cost": "store",
+  anewnum: "phone",
+  unreal: "unreal",
+  "not-out-yet": "early",
+  "try-it-early": "early",
+};
 /**
  * `When do I get paid?` is here only where somebody can be paid (`moneyOn`), and an answer about something out of sight goes with it.
  * Until then no list, no search and no address has it.

@@ -37,6 +37,8 @@ export function clipActions(
 ) {
   const changes = $state<Record<string, { on: boolean; count: number }>>({});
   const progress = $state<Record<string, Progress>>({});
+  /** The games that came out since the feed was read. They can be played now, and not wishlisted. */
+  const out = $state<Record<string, true>>({});
   const commands = new SvelteMap<string, ReturnType<typeof startCommand>>();
   let notice = $state.raw<Notice>();
   let latest = 0;
@@ -57,7 +59,8 @@ export function clipActions(
     }
     const following = changes[key(clip, "follow")]?.on ?? clip.maker?.following ?? false;
     const wishlisted = changes[key(clip, "wishlist")]?.on ?? clip.wishlisted;
-    return { ...clip, marks, pending, wishlisted, maker: clip.maker && { ...clip.maker, following } };
+    const soon = out[clip.slug] ? undefined : clip.soon;
+    return { ...clip, soon, marks, pending, wishlisted, maker: clip.maker && { ...clip.maker, following } };
   }
 
   function tap(clip: FeedClip, kind: Action, setOn = false, write?: typeof markGame) {
@@ -85,6 +88,7 @@ export function clipActions(
         : kind === "wishlist"
           ? wishlist(slug, token, on)
           : (write ?? mark)(clip.post?.id ?? slug, kind, token, on));
+      if (kind === "wishlist" && response.status === 409) out[slug] = true;
       if (!response.ok) return false;
       saved = await response.json();
       return saved.on === on;
@@ -93,6 +97,11 @@ export function clipActions(
     command.machine.subscribe(state => {
       if (state === "idle") return;
       if (state === "queued" || state === "sending" || state === "failed") progress[id] = state;
+      if (state === "failed" && out[slug] && kind === "wishlist") {
+        commands.delete(id);
+        delete progress[id];
+        return;
+      }
       if (state === "failed") {
         latest++;
         notice = { kind: "failed", message: failure, onretry: () => tap(clip, kind) };

@@ -22,7 +22,8 @@ async function retryFromToast(page: Page, name: "Wishlist" | "Follow") {
 test("the release-day countdown keeps the actions at their first-paint position", async ({ page }) => {
   await presetConsent(page);
   // The preview game comes out at 17:00 UTC. Compare the styled server page with a hydrated load.
-  await page.clock.setFixedTime(new Date("2027-06-01T14:46:00Z"));
+  // The page counts by the server's clock, which is months before that, so the hydrated page waits until the day.
+  await page.clock.install();
   const row = page.locator(".heading .actions");
   const top = () =>
     row.evaluate(async el => {
@@ -36,7 +37,10 @@ test("the release-day countdown keeps the actions at their first-paint position"
   const before = await top();
   await page.unroute("**/*.js");
   await page.reload();
-  await expect(page.locator(".release")).toHaveText(/Out today at .+ · in 2 hours 14 minutes/);
+  await expect(page.locator(".release")).toHaveText(/^Comes out June 1/);
+  expect(await top()).toBe(before);
+  await page.clock.fastForward(Date.parse("2027-06-01T14:46:00Z") - Date.now());
+  await expect(page.locator(".release")).toHaveText(/Out today at .+ · in 2 hours 1[45] minutes/);
   expect(await top()).toBe(before);
 });
 

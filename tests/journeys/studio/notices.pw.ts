@@ -32,7 +32,7 @@ test("a maker picks what Ruken emails them, is told when it didn't save, and fin
       one = (name: string) => page.getByRole("switch", { name });
     await waitForState(room, "ready");
     await expect(room).toContainText(id.slice(0, 2) + "•••@test.ruken.invalid");
-    await expect(room.getByRole("switch")).toHaveCount(6);
+    await expect(room.getByRole("switch")).toHaveCount(7);
     await expect(one("New talks")).not.toBeChecked();
     await checkPage(page);
     const kept = () => db.makerNotices.findUnique({ where: { userId: id }, select: { talks: true, reviews: true } });

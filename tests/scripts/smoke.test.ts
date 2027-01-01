@@ -2,7 +2,6 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { runSmoke } from "../../scripts/smoke.ts";
 import { hiddenNow, type Hidden } from "../../src/lib/hidden.ts";
-import { postsOf } from "../../src/features/pages/company/posts.ts";
 import { articlesOf, topicsOf } from "../../src/features/pages/help/articles.ts";
 import { words as help } from "../../src/lib/words/help/en.ts";
 import { words as pages } from "../../src/lib/words/public/en.ts";
@@ -31,8 +30,7 @@ function responses(origin: string, also?: string) {
     "/for-makers",
     ...(off("store") ? [] : ["/how-makers-are-paid"]),
     "/press",
-    "/news",
-    ...postsOf(off).map(id => "/news/" + id),
+    "/changelog",
     "/terms",
     "/privacy",
     "/cookies",

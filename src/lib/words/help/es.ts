@@ -150,6 +150,14 @@ export const words = {
       lines: ["Revisa tu Wi-Fi o tus datos.", "Toca Reintentar.", "Si aún no empieza, toca Avisar al autor."],
       action: { href: "/feed", label: "Ir al feed" },
     },
+    "not-out-yet": {
+      title: "¿Cómo juego a algo que aún no ha salido?",
+      lines: [
+        "Su página dice cuándo sale. Toca «Lista de deseos» y te avisaremos cuando salga.",
+        "Algunos autores dejan probar su juego antes. Si ves «Pedir ser tester», tócalo. Si te eligen, te avisaremos y jugarás antes que nadie.",
+        "Todo lo que agregaste a tu lista de deseos o pediste probar está en tu Biblioteca de juegos, en Tú.",
+      ],
+    },
     apad: {
       title: "¿Cómo uso un control?",
       lines: [
@@ -208,6 +216,16 @@ export const words = {
       lines: ["Así elige Ruken los juegos que ves."],
     },
     "get-your-game-on-ruken": { title: "Pon tu juego en Ruken", lines: [first], action: studio },
+    "try-it-early": {
+      title: "Deja que prueben mi juego antes",
+      lines: [
+        "En «¿Cuándo se puede jugar?», elige «El día que yo elija». Primero revisamos tu juego, y ese día sale solo.",
+        "Hasta entonces, abre Estudio, luego tu juego y luego Testers. Envía el enlace o deja que los jugadores lo pidan.",
+        "Cuando alguien lo pida, responde ahí. Avisamos a las personas a las que les digas que sí.",
+        "La prueba termina en cuanto sale tu juego.",
+      ],
+      action: studio,
+    },
     github: {
       title: "Pon tu juego en GitHub",
       lines: ["GitHub es un sitio web gratis que guarda los archivos de tu juego. Ruken copia tu juego desde ahí."],
@@ -412,6 +430,7 @@ export const words = {
         "Abre Estudio. Ponle un nombre a tu estudio y presiona Agregar un juego.",
         "Ponle a tu juego un nombre y una línea que lo describa. Luego agrega sus archivos. ¿Están en tu computadora? Elige un .zip con index.html en la carpeta principal. ¿Están en GitHub? Conéctalo, elige tu proyecto y dile a Ruken qué rama y qué carpeta tienen index.html.",
         "Agrega clips e imágenes, cuenta a los jugadores de qué trata tu juego y elige de qué tipo es. Di cómo se juega, qué sitios web usa y qué contiene. Ningún juego puede tener pornografía, apuestas ni anuncios.",
+        "Elige cuándo se puede jugar. Para que lo prueben antes, abre Testers en tu juego y envía el enlace.",
       ],
     },
     {

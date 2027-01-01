@@ -90,7 +90,7 @@ export const words = {
     settings: "설정",
     sound: "소리",
     message: (name: string) => `Ruken에서 ${name} 해 보세요`,
-    ask: "Ruken은 내가 고른 것을 보관해요. 좋아하거나 저장한 게임과 팔로우한 제작자가 여기에 들어가요.",
+    ask: "Ruken은 내가 고른 것을 보관해요. 좋아하거나 저장한 게임, 위시리스트에 담은 게임과 팔로우한 제작자가 여기에 들어가요.",
     back: "피드로 돌아가기",
     playing: (people => `${people}명 플레이 중`) as Counted,
     playingNow: (people => `지금 약 ${people}명이 플레이 중`) as Counted,
@@ -450,7 +450,7 @@ export const words = {
   progress: { label: "진행 정도" },
   signInAsk: {
     title: "먼저 로그인해 주세요",
-    line: "Ruken은 내가 고른 것을 보관해요. 좋아하거나 저장한 게임과 팔로우한 제작자가 여기에 들어가요.",
+    line: "Ruken은 내가 고른 것을 보관해요. 좋아하거나 저장한 게임, 위시리스트에 담은 게임과 팔로우한 제작자가 여기에 들어가요.",
     make: "계정 만들기",
   },
   share: {

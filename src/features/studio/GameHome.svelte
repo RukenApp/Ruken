@@ -42,6 +42,7 @@
     fans,
     fanQuestion,
     testing = true,
+    askers = 0,
     trying = false,
     version,
     editions = [],
@@ -63,6 +64,8 @@
     asked?: Asked;
     /** Whether it can be playtested. Not once it is out. */
     testing?: boolean;
+    /** How many asked to playtest it and wait for an answer. Null when they didn't load. */
+    askers?: number | null;
     /** Whether it has files that players can't play yet. */
     trying?: boolean;
     fanQuestion?: boolean;
@@ -201,7 +204,15 @@
           ...speaks,
           uses,
           ...(testing && !edits && !hides("early")
-            ? ([["pad", r.testers, r.invite, base + "/playtesters"]] as const)
+            ? ([
+                [
+                  "pad",
+                  r.testers,
+                  askers ? r.askers(whole.format(askers), askers) : r.invite,
+                  base + "/playtesters",
+                  askers ?? 0,
+                ],
+              ] as const)
             : []),
         ] as const),
   );

@@ -91,8 +91,9 @@ export function pageCommands(
       return path + "?next=" + encodeURIComponent(address);
     },
     resume() {
-      if (!signedIn) return;
       const press = takePress();
+      // They came back without signing in, so this press is over and never comes true later by itself.
+      if (!signedIn) return;
       if (press?.address === address && press.game === address) controls[press.kind]?.resume();
       else if (press) rememberPress(press.game, press.kind, press.address);
     },

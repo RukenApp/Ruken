@@ -6,6 +6,7 @@ import { inAsked } from "../../lib/words/asked.ts";
 import { pickLanguagesWords } from "../../lib/words/gamelanguages/index.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { GameError, gamesRepository, hasPlayable, type MakerGame } from "../games/games.ts";
+import { aiCallsAbout, settle, type AiHold } from "../record/record.ts";
 import type { DraftLine, GameText, Pair } from "./lines.ts";
 
 const w = inAsked(language => pickMakerWords(language).questions),
@@ -27,6 +28,68 @@ export async function languageOf(slug: string, codes: readonly string[]) {
   const row = codes.flatMap(code => rows.find(one => one.code === code) ?? [])[0];
   return row ? { code: row.code, words: row.words as unknown as Pair[] } : null;
 }
+
+/** One ask at a time for a page in one language, also after one that failed. */
+const ONCE = { max: 1, windowMs: 2 * 60_000 },
+  /** Calls a day for one game, since one that failed can cost too. Those are counted, so an ask that never got to our AI uses none up. */
+  DAY_MS = 24 * 60 * 60_000,
+  A_DAY = 24;
+export async function mayTranslate(gameId: string, code: string, clock: Clock) {
+  if (!(await createRateLimiter(prisma(), clock).hit(`api:page-words:${gameId}:${code}`, ONCE)).allowed) return false;
+  return (await aiCallsAbout(gameId, "languages", new Date(clock.epochMs() - DAY_MS))) < A_DAY;
+}
+
+/** What a live game's maker wrote in each of these languages, and what our AI did. */
+export async function wordsFor(slug: string, codes: readonly string[]) {
+  // One ask, since a page waits for every trip to the database.
+  const rows = await prisma().$queryRaw<{ code: string; words: Pair[] | null; from: string; to: string | null }[]>`
+    SELECT one."code", one."words", '' AS "from", NULL AS "to"
+    FROM "GameLanguage" one JOIN "Game" game ON game."id" = one."gameId"
+    WHERE game."slug" = ${slug} AND one."code" = ANY(${codes}::text[])
+    UNION ALL
+    SELECT one."code", NULL::jsonb, one."from", one."to"
+    FROM "PageTranslation" one JOIN "Game" game ON game."id" = one."gameId"
+    WHERE game."slug" = ${slug} AND one."code" = ANY(${codes}::text[])`;
+  return {
+    makers: rows.flatMap(({ code, words }) => (words ? [{ code, words }] : [])),
+    ours: rows.flatMap(({ code, words, from, to }) => (words ? [] : [{ code, from, to }])),
+  };
+}
+
+/** The id of a game that is out, or null. */
+export const liveGameId = async (slug: string) =>
+  (await prisma().game.findFirst({ where: { slug, state: "live" }, select: { id: true } }))?.id ?? null;
+
+/**
+ * Counts what one ask cost, whatever became of it, and keeps what our AI said about words that the game still says. The game is held, as it
+ * is for every change to them, so none can change between the look and the write.
+ */
+export const keepTranslations = (
+  gameId: string,
+  code: string,
+  madeAt: Date,
+  paid: { hold: AiHold; costMicros: number } | null,
+  lines: readonly { from: string; to: string | null }[],
+) =>
+  prisma().$transaction(async tx => {
+    const [game] = await tx.$queryRaw<{ state: string }[]>`SELECT state FROM "Game" WHERE id = ${gameId} FOR UPDATE`;
+    if (paid)
+      await settle(tx, paid.hold, {
+        at: madeAt,
+        port: "writer",
+        adapter: "vendor",
+        purpose: "languages",
+        subjectKind: "game",
+        subjectId: gameId,
+        costMicros: paid.costMicros,
+      });
+    if (game?.state !== "live") return;
+    const { said } = await textIn(tx, gameId, { awards: true, sells: false });
+    await tx.pageTranslation.createMany({
+      data: lines.filter(({ from }) => said.has(from)).map(line => ({ gameId, code, ...line, madeAt })),
+      skipDuplicates: true,
+    });
+  });
 
 /** What a player can meet of a game's own now: `awards` where one can be earned, and `sells` where one can buy. */
 export interface Shown {

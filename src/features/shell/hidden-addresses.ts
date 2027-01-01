@@ -67,7 +67,6 @@ export const ADDRESSES: Readonly<Record<Hidden, readonly Door[]>> = {
   ],
   friends: [
     ...pages(feed, "/feed/followed", "/feed/your-turn"),
-    only("/(public)/news/[story=story]", () => "/news", "story", "friends"),
     only("/settings/[section]", settings, "section", "friends"),
     only("/me/[collection]", you, "collection", "sent"),
     only("/api/v1/player/library/[collection]", null, "collection", "sent"),
@@ -103,6 +102,7 @@ export const ADDRESSES: Readonly<Record<Hidden, readonly Door[]>> = {
   pictures: [],
   early: [
     ...pages(studioGame, "/make/[game]/playtesters"),
+    only("/(public)/help/[article=article]", () => "/help", "article", "not-out-yet", "try-it-early"),
     ...calls(
       "/api/games/[slug]/wishlist",
       "/api/playtest",

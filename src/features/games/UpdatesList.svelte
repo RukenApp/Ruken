@@ -2,8 +2,8 @@
 <script lang="ts">
   import { getWords } from "../../lib/ui/words.ts";
   import { makeFormat } from "../../lib/words/format.ts";
-  import type { GamePage } from "./page.ts";
-  let { game, preview = false }: { game: GamePage; preview?: boolean } = $props();
+  import type { GamePage, NoteKind } from "./page.ts";
+  let { game, note: Note, preview = false }: { game: GamePage; note?: NoteKind; preview?: boolean } = $props();
   const words = getWords(),
     w = words.gamePage;
   const format = makeFormat({ language: words.locale, timeZone: "America/Chicago" });
@@ -12,8 +12,9 @@
 {#each game.updates.slice(0, preview ? 1 : undefined) as post, i (i)}
   <article class:preview>
     <small>{format.date(post.date)}</small>
-    <strong lang={post.in} dir={post.in ? "auto" : undefined}>{post.title}</strong>
+    <strong id="update-{i}" lang={post.in} dir={post.in ? "auto" : undefined}>{post.title}</strong>
     <p lang={post.in} dir={post.in ? "auto" : undefined}>{post.body}</p>
+    <Note {game} part={i} of="update-{i}" />
     {#if post.picture}<img src={post.picture} alt={post.title} loading="lazy" />{/if}
   </article>
 {:else}

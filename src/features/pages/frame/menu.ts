@@ -31,7 +31,7 @@ export function publicMenu({ menu: w }: PublicWordsShape, apps = true): PublicMe
         label: w.ruken,
         links: [
           { label: w.about, href: "/about" },
-          { label: w.news, href: "/news" },
+          { label: w.changelog, href: "/changelog" },
           { label: w.press, href: "/press" },
           ...(apps ? [{ label: w.apps, href: "/apps" } as const] : []),
           { label: w.contact, href: "/contact" },

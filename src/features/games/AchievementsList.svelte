@@ -4,8 +4,8 @@
   import Icon from "../../lib/ui/Icon.svelte";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickGamePageWords } from "../../lib/words/gamepage/index.ts";
-  import type { GamePage } from "./page.ts";
-  let { game, preview = false }: { game: GamePage; preview?: boolean } = $props();
+  import type { GamePage, NoteKind } from "./page.ts";
+  let { game, note: Note, preview = false }: { game: GamePage; note?: NoteKind; preview?: boolean } = $props();
   const words = getWords(),
     w = words.gamePage,
     copy = pickGamePageWords(words.locale);
@@ -46,6 +46,7 @@
 {:else}
   <span>{!game.achievements.length ? w.none : selected[0] === "mine" ? w.noneEarned : w.done}</span>
 {/each}
+<Note game={{ ...game, achievements: rows }} part="achievements" />
 
 <style>
   .award {

@@ -142,6 +142,14 @@ export const words = {
       lines: ["Check your Wi-Fi or data.", "Tap Try again.", "If it still won't start, tap Tell the maker about it."],
       action: { href: "/feed", label: "Go to the feed" },
     },
+    "not-out-yet": {
+      title: "How do I play a game that isn't out yet?",
+      lines: [
+        "Its page says when it comes out. Tap Wishlist, and we tell you when it does.",
+        "Some makers let people try a game early. If you see Ask to playtest, tap it. If they pick you, we tell you, and you play before everyone else.",
+        "Everything you wishlisted or asked for is in your Game library, on You.",
+      ],
+    },
     apad: {
       title: "How do I use a gamepad?",
       lines: [
@@ -200,6 +208,16 @@ export const words = {
       lines: ["This is how Ruken picks the games you see."],
     },
     "get-your-game-on-ruken": { title: "Get your game on Ruken", lines: [first], action: studio },
+    "try-it-early": {
+      title: "Let people try my game early",
+      lines: [
+        "Under “When can people play it?”, choose “On a day I pick”. We check your game first, and it comes out by itself on that day.",
+        "Until then, open Studio, then your game, then Playtesters. Send people the link, or let players ask.",
+        "When somebody asks, answer there. We tell the people you say yes to.",
+        "The playtest ends the moment your game comes out.",
+      ],
+      action: studio,
+    },
     github: {
       title: "Put your game on GitHub",
       lines: ["GitHub is a free website that keeps your game's files. Ruken copies your game from there."],
@@ -402,6 +420,7 @@ export const words = {
         "Open Studio. Give your studio a name and press Add a game.",
         "Give your game a name and one line about it. Then add its files. On your computer? Pick a .zip with index.html at the top. On GitHub? Connect it, choose your project and tell Ruken which branch and folder hold index.html.",
         "Add clips and pictures, tell players about your game and pick what kind it is. Say how to play, what websites it uses and what's in it. No game may have pornography, gambling or ads.",
+        "Choose when people can play. To let people try it early, open Playtesters in your game and send them the link.",
       ],
     },
     {

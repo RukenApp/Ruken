@@ -2,6 +2,7 @@ import { ADULT_AGE } from "../../account-rules.ts";
 import type { CompanyWordsShape } from "./shape.ts";
 
 const plays = "すべてのゲームを、公開前に人が遊んで確認します。";
+const ages = `Rukenは${ADULT_AGE}歳以上の方が対象です。`;
 const floorFifty = "Floor Fifty：夕暮れの街の上で、足場を跳ねながら登っていくレーサーたち";
 
 export const words = {
@@ -19,7 +20,7 @@ export const words = {
     headline: "Rukenとは？",
     intro: `Rukenは、すぐに遊べる楽しいゲームを見つけて、ブラウザでそのまま遊べる場所です。${plays}`,
     anyone: "ゲーマーでなくても大丈夫。",
-    ages: `Rukenは${ADULT_AGE}歳以上の方が対象です。`,
+    ages,
     short:
       "バスでも、ソファでも、休憩中でも遊べる、短くて良いゲーム。まず数秒見て、気に入ったものを遊びましょう。5分でも1時間でも、いつでもやめられます。",
     picky: "厳選する理由",
@@ -42,59 +43,20 @@ export const words = {
     github: "https://github.com/RukenApp/Ruken",
     close: "実際に見てみましょう。",
   },
-  news: {
-    title: "ニュース - Ruken",
-    headline: "ニュース",
-    intro: "Rukenの新しい情報です。",
-    postTitle: (name: string) => `${name} - Ruken`,
-    posts: {
-      friends: {
-        title: "自分のページとフレンド",
-        line: "お互いにフォローすると、フレンドになれます。",
-        main: "自分のページを作る",
-        text: [
-          "Rukenの全員がページを持てるようになりました。名前、画像、ひとこと自己紹介を載せられます。自分のページはいつでも非公開にできます。",
-          "お互いにフォローすると、フレンドになれます。フレンド同士はゲームを送り合えます。今遊んでいるゲームもフレンドに見えますが、「設定」でオフにできます。",
-          "どの相手でも、ミュートやブロックができます。相手に知らせることはありません。",
-        ],
-      },
-      open: {
-        title: "Rukenを公開しました",
-        line: "ブラウザですぐに遊べる楽しいゲーム。公開前に、すべて人が遊んで確認しています。",
-        main: "ゲームを見る",
-        more: "ゲームの選び方",
-        text: [
-          "Rukenをruken.ioで公開しました。すぐに遊べる楽しいゲームを見つけて、スマホ、タブレット、パソコンのブラウザでそのまま遊べる場所です。",
-          `${plays}広告はなく、ダウンロードも不要です。`,
-          "最初のゲームはFloor Fiftyです。もっと高く跳ねて、みんなで競争しましょう。",
-          "正式公開までは無料で参加でき、カードの情報も必要ありません。",
-        ],
-      },
-      studio: {
-        title: "スタジオからゲームを送ろう",
-        line: "手順に沿ってゲームを追加し、試してから、審査に出せます。",
-        main: "ゲームを送る",
-        more: "制作者ガイドを読む",
-        text: [
-          "制作者は、スタジオからゲームを送れるようになりました。ゲームの名前、GitHubにあるファイル、実際に遊んでいるクリップ、含まれる表現を、1つずつ順番に答えていきます。",
-          "先にゲームを試してから、「審査に出す」を押してください。人が遊んで確認するまで、何も公開されません。直すところがあれば、メモでお伝えします。",
-        ],
-      },
-    },
-  },
   press: {
     title: "プレスキット - Ruken",
     headline: "プレスキット",
     intro: "すぐに使える、Rukenの名前、色、画面です。",
     short: "Rukenの紹介文",
     copy: "コピー",
-    paragraph: `Rukenは、すぐに遊べる楽しいゲームのウェブサイトです。見つけたゲームを、スマホ、タブレット、パソコンのブラウザでそのまま遊べます。${plays}広告はありません。正式公開までは無料です。Rukenも自分たちのゲームを8本作っています。公開後はずっと無料で、ログインもいりません。`,
+    paragraph: `Rukenは、すぐに遊べる楽しいゲームのウェブサイトです。見つけたゲームを、スマホ、タブレット、パソコンのブラウザでそのまま遊べます。${plays}${ages}広告はありません。正式公開までは無料です。Rukenも自分たちのゲームを8本作っています。公開後はずっと無料で、ログインもいりません。`,
     know: "基本情報",
     facts: {
       name: { label: "名前", text: "Ruken" },
       where: { label: "場所", text: "ruken.io" },
       since: "公開した日",
       first: { label: "最初のゲーム", text: "Floor Fifty" },
+      age: { label: "年齢", text: `${ADULT_AGE}歳以上` },
       getsIn: "公開の基準",
       price: { label: "料金", text: "正式公開までは無料" },
     },
@@ -114,9 +76,23 @@ export const words = {
       chalk: "白",
     },
     screens: "画面",
-    taken: "2026年12月22日にruken.ioで撮影",
-    computer: { line: "パソコンのフィード", alt: "パソコンのフィードに、Floor Fiftyが表示されている" },
-    phone: { line: "スマホのフィード", alt: "スマホのフィードに、Floor Fiftyが表示されている" },
+    taken: (day: string) => `${day}にruken.ioで撮影`,
+    shots: {
+      "home-computer": {
+        line: "パソコンのトップページ",
+        alt: "パソコンのトップページに、RukenのおすすめのFloor Fiftyが表示されている",
+      },
+      "feed-computer": { line: "パソコンのフィード", alt: "パソコンのフィードに、Floor Fiftyが表示されている" },
+      "game-computer": { line: "パソコンのゲームページ", alt: "パソコンで見たFloor Fiftyのページ" },
+      "maker-computer": { line: "パソコンの制作者ページ", alt: "パソコンで見たFloor Fiftyの制作者のページ" },
+      "home-phone": {
+        line: "スマホのトップページ",
+        alt: "スマホのトップページに、RukenのおすすめのFloor Fiftyが表示されている",
+      },
+      "feed-phone": { line: "スマホのフィード", alt: "スマホのフィードに、Floor Fiftyが表示されている" },
+      "game-phone": { line: "スマホのゲームページ", alt: "スマホで見たFloor Fiftyのページ" },
+      "maker-phone": { line: "スマホの制作者ページ", alt: "スマホで見たFloor Fiftyの制作者のページ" },
+    },
   },
   licenses: {
     title: "ライセンス - Ruken",

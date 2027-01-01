@@ -4,7 +4,7 @@
   import { makeFormat } from "../../lib/words/format.ts";
   import { pickGamePageWords } from "../../lib/words/gamepage/index.ts";
   import type { GamePage } from "./page.ts";
-  let { game }: { game: GamePage } = $props();
+  let { game, soon = false }: { game: GamePage; soon?: boolean } = $props();
   const words = getWords(),
     w = words.gamePage,
     copy = pickGamePageWords(words.locale);
@@ -32,7 +32,8 @@
       [copy.also, list.format(game.also)],
       [w.players, list.format(game.players)],
       [w.languages, list.format(game.languages)],
-      [w.released, game.released && format.date(game.released) + " · " + format.release(game.released).time],
+      // Before its day, the top of the page says when it comes out, in the player's own time.
+      [w.released, !soon && game.released && format.date(game.released) + " · " + format.release(game.released).time],
     ].filter(([, value]) => value),
   );
 </script>

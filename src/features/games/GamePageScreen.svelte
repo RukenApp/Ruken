@@ -24,7 +24,7 @@
   import type { ReportPreview } from "./GameReport.svelte";
   import { pickGamePageWords } from "../../lib/words/gamepage/index.ts";
   import GoodToKnow from "./GoodToKnow.svelte";
-  import type { GameScreen, Gate } from "./page.ts";
+  import type { GameScreen, Gate, NoteKind } from "./page.ts";
   import { playAddress } from "../../lib/play-address.ts";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
 
@@ -52,6 +52,7 @@
     feedback,
     onshare,
     asking,
+    note: Note,
     ...controls
   }: GameControls & {
     fansSlot?: Snippet;
@@ -64,6 +65,7 @@
     Achievements?: typeof AchievementsList;
     feedback?: Snippet;
     asking?: boolean;
+    note?: NoteKind;
     initialReport?: ReportPreview;
     editing?: boolean;
     notes?: Snippet<[() => void]>;
@@ -223,7 +225,10 @@
           {#if inner === "store"}{@render store?.()}
           {:else}
             <Tile title={w[inner]} more={w.back} onmore={onback}>
-              {#if inner === "updates"}<UpdatesList {game} />{:else if Achievements}<Achievements {game} />{/if}
+              {#if inner === "updates"}<UpdatesList {game} note={Note} />{:else if Achievements}<Achievements
+                  {game}
+                  note={Note}
+                />{/if}
             </Tile>
           {/if}
         </main>
@@ -252,13 +257,14 @@
             <div class="column">
               <Tile title={w.about}>
                 <p lang={game.aboutIn} dir={game.aboutIn ? "auto" : undefined}>{game.about}</p>
+                <Note {game} part="about" />
               </Tile>
               {@render reviews?.()}
               {#if !store}{@render news()}{/if}
             </div>
             <div class="column">
               <Tile title={w.facts} more={reportWords.title} onmore={() => (reporting = true)} actions={help}>
-                <GoodToKnow {game} />
+                <GoodToKnow {game} {soon} />
               </Tile>
               {#if !store}{@render talks?.()}{/if}
               {#if Achievements}<Tile
@@ -266,7 +272,7 @@
                   more={w.allAchievements}
                   onmore={() => visit?.(path + "/achievements")}
                 >
-                  <Achievements {game} preview />
+                  <Achievements {game} note={Note} preview />
                 </Tile>{/if}
             </div>
           </div>
@@ -284,7 +290,7 @@
               more={game.updates.length ? w.allUpdates : undefined}
               onmore={() => visit?.(path + "/updates")}
             >
-              <UpdatesList {game} preview />
+              <UpdatesList {game} note={Note} preview />
             </Tile>
           {/snippet}
           {@render fansSlot?.()}
@@ -507,7 +513,7 @@
     .bento {
       padding-inline: var(--space-3);
     }
-    .screen :global(.top) {
+    .top-wrap :global(.top) {
       gap: var(--space-1);
       padding-inline: var(--space-2);
     }

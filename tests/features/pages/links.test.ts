@@ -3,7 +3,6 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { match as article } from "../../../src/params/article.ts";
 import { match as contact } from "../../../src/params/contact.ts";
-import { match as story } from "../../../src/params/story.ts";
 import { match as topic } from "../../../src/params/topic.ts";
 import { createFeedService } from "../../../src/features/feed/service.ts";
 import { wall } from "../../../src/features/pages/landing/wall.ts";
@@ -44,11 +43,9 @@ test("every public page link has a destination, including Help's matched routes"
         ? "/help/topic/[topic=topic]"
         : path.startsWith("/help/") && article(id)
           ? "/help/[article=article]"
-          : path.startsWith("/news/") && story(id)
-            ? "/news/[story=story]"
-            : path.startsWith("/contact/") && contact(id)
-              ? "/contact/[kind=contact]"
-              : path;
+          : path.startsWith("/contact/") && contact(id)
+            ? "/contact/[kind=contact]"
+            : path;
     // Files to keep, which are addresses and not pages.
     if (path === "/apps/get/" || route === "/(public)/apps/get/[file]") {
       expect(existsSync("src/routes/(public)/apps/get/[file]/+server.ts")).toBe(true);

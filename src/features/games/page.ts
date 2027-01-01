@@ -1,3 +1,4 @@
+import type { Component } from "svelte";
 import { offNow } from "../../lib/hidden.ts";
 import type { Viewer } from "../accounts/accounts.browser.ts";
 
@@ -13,6 +14,10 @@ export type Media = {
   folder?: string;
   ladder?: number[];
 };
+/** What has its own note when our AI translated it: an update by its place, and all the achievements together. */
+export type TranslatedPart = "about" | "achievements" | number;
+/** What stands under those words. It comes only with a page for somebody who reads another language. */
+export type NoteKind = Component<{ game: GamePage; part: TranslatedPart; of?: string }>;
 export interface GamePage {
   state: "ready";
   look?: import("../../lib/ui/PageColours.svelte").PageLook | null;
@@ -27,6 +32,8 @@ export interface GamePage {
   about: string;
   /** The language it is in, when its maker added this person's: "fr". English says nothing. */
   aboutIn?: string;
+  /** The English, when our AI wrote what it says here and nobody looked at that. */
+  aboutWas?: string;
   age: Age;
   marks: Mark[];
   /** Why it has that age: what its maker said is in it, then what they added in their own words. */
@@ -45,14 +52,24 @@ export interface GamePage {
   /** The versions this person can pick beside the one for everyone. */
   versions: { code: string; name: string; line: string }[];
   media: Media[];
-  updates: { title: string; body: string; date: Date; picture: string | null; in?: string }[];
+  updates: {
+    title: string;
+    body: string;
+    date: Date;
+    picture: string | null;
+    in?: string;
+    was?: { title: string; body: string };
+  }[];
   achievements: {
     title: string | null;
     description: string | null;
     earned: boolean;
     retired: boolean;
+    /** Only who earned it sees what it says. */
+    secret?: true;
     percent: Rarity;
     in?: string;
+    was?: { title: string | null; description: string | null };
   }[];
   more: { name: string; slug: string; poster: string | null }[];
 }
@@ -86,6 +103,7 @@ export function achievement(
   return {
     earned,
     retired: row.retired,
+    ...(row.hidden && { secret: true as const }),
     title: hide ? null : row.title,
     description: hide ? null : row.description,
     percent: percentOf(count, players),

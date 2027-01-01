@@ -8,6 +8,7 @@
     loadThemeEditor,
     GamePageScreen,
     loadAchievementsList,
+    loadTranslated,
     loadGrownUpGate,
     loadVersionPick,
     type Gate,
@@ -101,6 +102,33 @@
       at ? award : ({ ...award, title: "أول ضوء", description: "التقط نجمة.", in: "ar" } as typeof award),
     ),
   };
+  /** Our AI put it in Spanish, so each part says so and has its original one press away. */
+  const translated: GamePage = {
+    ...game,
+    about: "Guía tu platillo volador entre estrellas que caen. ¿Atraparás diez seguidas?",
+    aboutIn: "es",
+    aboutWas: game.about,
+    updates: [
+      {
+        ...game.updates[0]!,
+        title: "Caídas más rápidas",
+        body: "Cada estrella que atrapas hace que la siguiente caiga más rápido.",
+        in: "es",
+        was: { title: game.updates[0]!.title, body: game.updates[0]!.body },
+      },
+    ],
+    achievements: game.achievements.map((award, at) =>
+      at
+        ? award
+        : ({
+            ...award,
+            title: "Primera luz",
+            description: "Atrapa una estrella.",
+            in: "es",
+            was: { title: award.title, description: award.description },
+          } as typeof award),
+    ),
+  };
   const release = new Date(2027, 0, 30, 12);
   const soonGame = { ...game, signedIn: true, released: new Date("2027-03-12T18:00Z") };
   const live = [{ name: "Rosa", post: "live".padEnd(24, "x"), watching: 1200, place: "twitch" as const }];
@@ -135,6 +163,16 @@
 {/snippet}
 <Story asChild name="GamePageScreen in Arabic">
   <GamePageScreen Achievements={AchievementsList} {reviewWords} game={arabic} />
+</Story>
+<Story asChild name="GamePageScreen translated for its reader">
+  {#await loadTranslated() then part}
+    <GamePageScreen
+      Achievements={AchievementsList}
+      {reviewWords}
+      note={part?.note}
+      game={part?.asAsked(translated) ?? translated}
+    />
+  {/await}
 </Story>
 <Story asChild name="GamePageScreen needs a gamepad">
   <GamePageScreen
@@ -211,21 +249,11 @@
   />
 </Story>
 <Story asChild name="GamePageScreen as live own">
-  <AsLive>
-    <GamePageScreen
-      Achievements={AchievementsList}
-      {reviewWords}
-      game={plain}
-      own
-      handle="pixelfern"
-      onback={() => {}}
-    />
-  </AsLive>
+  <AsLive><GamePageScreen {reviewWords} game={plain} own handle="pixelfern" onback={() => {}} /></AsLive>
 </Story>
 <Story asChild name="GamePageScreen as live long words">
   <AsLive>
     <GamePageScreen
-      Achievements={AchievementsList}
       {reviewWords}
       game={{ ...game, about: Array(12).fill(game.about).join("\n\n") }}
       handle="pixelfern"
@@ -234,50 +262,25 @@
   </AsLive>
 </Story>
 <Story asChild name="GamePageScreen as live one picture">
-  <AsLive>
-    <GamePageScreen
-      Achievements={AchievementsList}
-      {reviewWords}
-      game={{ ...plain, media: game.media.slice(1, 2) }}
-      onback={() => {}}
-    />
-  </AsLive>
+  <AsLive><GamePageScreen {reviewWords} game={{ ...plain, media: game.media.slice(1, 2) }} onback={() => {}} /></AsLive>
 </Story>
 <Story asChild name="GamePageScreen as live no pictures">
-  <AsLive>
-    <GamePageScreen
-      Achievements={AchievementsList}
-      {reviewWords}
-      game={{ ...plain, media: [] }}
-      own
-      onback={() => {}}
-    />
-  </AsLive>
+  <AsLive><GamePageScreen {reviewWords} game={{ ...plain, media: [] }} own onback={() => {}} /></AsLive>
 </Story>
 <Story asChild name="GamePageScreen get help">
   <GamePageScreen Achievements={AchievementsList} {reviewWords} game={{ ...game, signedIn: true }} onback={() => {}}>
     {#snippet help()}<Button variant="quiet">{pickGamePageWords("en").help(game.maker)}</Button>{/snippet}
   </GamePageScreen>
 </Story>
-<Story asChild name="GamePageScreen updates">
-  <GamePageScreen Achievements={AchievementsList} {game} inner="updates" onback={() => {}} />
-</Story>
+<Story asChild name="GamePageScreen updates"><GamePageScreen {game} inner="updates" onback={() => {}} /></Story>
 <Story asChild name="GamePageScreen achievements">
   <GamePageScreen Achievements={AchievementsList} {game} inner="achievements" onback={() => {}} />
 </Story>
 <Story asChild name="GamePageScreen gone">
-  <GamePageScreen
-    Achievements={AchievementsList}
-    onback={() => {}}
-    game={{ state: "gone", name: game.name, maker: game.maker, removed: false }}
-  />
+  <GamePageScreen onback={() => {}} game={{ state: "gone", name: game.name, maker: game.maker, removed: false }} />
 </Story>
-<Story asChild name="GamePageScreen missing">
-  <GamePageScreen Achievements={AchievementsList} onback={() => {}} game={{ state: "missing" }} />
-</Story>
-<Story asChild name="GamePageScreen offline">
-  <GamePageScreen Achievements={AchievementsList} onback={() => {}} game={{ state: "offline" }} />
-</Story>
+<Story asChild name="GamePageScreen missing"><GamePageScreen onback={() => {}} game={{ state: "missing" }} /></Story>
+<Story asChild name="GamePageScreen offline"><GamePageScreen onback={() => {}} game={{ state: "offline" }} /></Story>
 {#snippet gate(initial: Gate)}
   {#await loadGrownUpGate() then GrownUpGate}
     <GrownUpGate {initial} marks={initial === "start" ? ["gore", "drugs"] : ["gore"]} />

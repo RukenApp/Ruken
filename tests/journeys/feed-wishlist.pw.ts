@@ -29,6 +29,11 @@ test("a game not out yet shows Wishlist on its clip with no day and cannot be pl
     await expect(button).toHaveText("Wishlist");
     expect(await db.wishlist.count({ where: { userId: id } })).toBe(0);
     expect(plays).toEqual([]);
+    // It came out while the clip was on screen: the server refuses the wishlist, and the clip offers Play instead.
+    await page.route("**/wishlist", route => route.fulfill({ status: 409 }), { times: 1 });
+    await button.click();
+    await expect(button).toHaveText("Play");
+    await expect(page.locator(".toast[data-state=failed]")).toHaveCount(0);
   } finally {
     await finish();
   }

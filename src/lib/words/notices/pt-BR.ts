@@ -22,6 +22,7 @@ export const words = {
     reports: "O que decidimos sobre denúncias",
     checks: "O Ruken analisou algo seu",
     oks: "Uma mudança precisa do seu sim",
+    playtesters: "Alguém pediu para testar",
     reviews: "Novas avaliações",
     sales: "Vendas",
     team: "Alguém entrou na sua equipe",
@@ -43,6 +44,8 @@ export const words = {
         }),
       checks: (_count: number, name: string) => `Há notícias do Ruken sobre ${name}.`,
       oks: (_count: number, game: string) => `Alguém mudou ${game}, e a mudança precisa do seu sim.`,
+      playtesters: (count: number, game: string) =>
+        n(count, { one: `# jogador pediu para testar ${game}.`, other: `# jogadores pediram para testar ${game}.` }),
       reviews: (count: number, game: string) =>
         n(count, { one: `${game} tem # nova avaliação.`, other: `${game} tem # novas avaliações.` }),
       sales: (count: number, game: string) =>

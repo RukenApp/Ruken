@@ -7,7 +7,7 @@ Unit H follows the Slice 6 design. Get the owner's explicit approval in this sit
 Tick each item in the cutover issue with sanitized evidence, a run link or dated owner approval. Stop if any box is empty. Commands below are read-only.
 
 1. [ ] Confirm Slice 5 merged. Confirm 5b merged or the owner deferred it and a search of all words files finds no inbox promise.
-2. [ ] Check the [stability record](flaky/README.md). Require 20 consecutive completed CI pushes on main green on attempt one.
+2. [ ] Check the [stability record](flaky/README.md). Require 20 consecutive completed CI pushes on main green on attempt one. A push that skipped its tests, because they already passed on the same files, counts only if that full run passed on attempt one. The command below doesn't check that: open the run that its `tested already` job names.
 3. [ ] Confirm A through G merged and the latest workers.dev deploy green.
 4. [ ] Record the owner's approval after reading `/`, `/terms`, `/privacy`, `/cookies`, `/help`, every help page and `/legal/maker-agreement` on workers.dev. Resolve §15 decisions 1–3 on drafts, contact and joining.
 5. [ ] Confirm production `encode` and `verify` from `scripts/reencode-clips.ts` completed and every feed clip plays as MP4. Defer `clean-hls` if needed. It always needs separate approval.

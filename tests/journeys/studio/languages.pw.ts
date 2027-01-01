@@ -74,7 +74,9 @@ test("a maker adds a language, looks over what our AI wrote, sends it for a chec
       ],
     ]);
     await openApp(reader, "/g/" + slug);
-    await expect(reader.getByText("Jump to the stars.", { exact: true }).first()).toBeVisible();
+    // Until then players read what our AI made of the page, and not a word of what its maker wrote.
+    await expect(reader.locator("[lang=fr]").getByText("French: Jumps go higher now.")).toBeVisible();
+    await expect(reader.getByText("On saute plus haut.")).toHaveCount(0);
 
     // A person at Ruken let it in.
     await db.languageDraft.delete({ where: { id } });

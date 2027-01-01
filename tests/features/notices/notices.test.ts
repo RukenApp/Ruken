@@ -21,8 +21,9 @@ import { load } from "../../../src/routes/(public)/privacy/+page.server.ts";
 import { load as page } from "../../../src/routes/studio/notices/+page.server.ts";
 import { TestClock } from "../../support/test-clock.ts";
 
-const production = { auth: { production: true } },
-  preview = { auth: { production: false } };
+const translator = { name: "off" },
+  production = { auth: { production: true }, translator },
+  preview = { auth: { production: false }, translator };
 /** Changing a letter of these, or what is kept, needs the owner's yes. */
 const KEEP =
   "If you make games, we email you when something happens with them or your studio, like a question, a review, a sale, someone joining your team or news from Ruken. You pick what we send in your Studio. We keep what you picked and when, and when we last sent you news. We delete all of it with your account.";

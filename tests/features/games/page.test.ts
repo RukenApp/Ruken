@@ -16,6 +16,7 @@ it("withholds hidden words until earned, and rarity until the 50th player and th
     percent: null,
     earned: false,
     retired: false,
+    secret: true,
   });
   expect(achievement(row, true, 3, 50)).toEqual({
     title: row.title,
@@ -23,6 +24,7 @@ it("withholds hidden words until earned, and rarity until the 50th player and th
     percent: "few",
     earned: true,
     retired: false,
+    secret: true,
   });
   // Nobody can work a small group out of a percent, however many play. Nobody at all reads the same.
   const percent = (count: number, players: number) => achievement(row, false, count, players).percent;

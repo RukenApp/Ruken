@@ -27,8 +27,13 @@ test("tapping a clip opens the bento game page with about, facts, updates, achie
   await current.locator("video").click();
   await waitForState(game(page), "ready");
   await expect(page).toHaveURL("/g/" + slug);
-  for (const title of ["About", "Good to know", "What's new", "Achievements"])
-    await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
+  for (const title of ["About", "Good to know", "What's new", "Achievements"]) {
+    const heading = page.getByRole("heading", { name: title, exact: true });
+    await expect(heading).toBeVisible();
+    // It starts where the words under it start.
+    const body = page.locator("section").filter({ has: heading }).locator(".body");
+    expect((await heading.boundingBox())!.x, title).toBe((await body.boundingBox())!.x);
+  }
   await expect(game(page)).toContainText("Gamepad");
   await expect(game(page)).toContainText("First light");
   await expect(game(page)).toContainText("A faster fall");

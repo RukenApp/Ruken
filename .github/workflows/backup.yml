@@ -45,9 +45,10 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -euo pipefail
-          # When Cloudflare can't say, a copy too many is better than none.
+          # `db-done` is written only once a stored copy was read back the same. When Cloudflare can't say, a copy too many is better
+          # than none.
           newest=$(curl --silent --fail --max-time 30 --header "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
-            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/r2/buckets/ruken-backups/objects?prefix=db/&per_page=1000" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/r2/buckets/ruken-backups/objects?prefix=db-done" \
             | jq -r '[.result[].last_modified] | max // empty') || newest=""
           if [ -n "$newest" ] && [ $(($(date -u +%s) - $(date -u -d "$newest" +%s))) -lt 43200 ]; then
             echo "made=true" >> "$GITHUB_OUTPUT"
@@ -120,4 +121,7 @@ jobs:
           pnpm exec wrangler r2 object put "$name" --remote --file "$RUNNER_TEMP/copy.dump.age"
           pnpm exec wrangler r2 object get "$name" --remote --file "$RUNNER_TEMP/stored.age"
           cmp "$RUNNER_TEMP/stored.age" "$RUNNER_TEMP/copy.dump.age"
+          # Outside `db/`, whose lock would refuse the next one.
+          echo "$name" > "$RUNNER_TEMP/done"
+          pnpm exec wrangler r2 object put ruken-backups/db-done --remote --file "$RUNNER_TEMP/done"
           echo "Stored, and read back the same."

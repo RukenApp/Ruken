@@ -338,7 +338,13 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 ## Playtests (slice 4)
 
 - Ask to playtest, the maker's yes, and playing free: `tests/journeys/playtest.pw.ts` › `a player asks to playtest, the maker lets them play, and they play free as a playtester`
+- `tests/journeys/playtest.pw.ts` › `asked signed out, and closed to asks by the time they are signed in, a playtest is never asked for later by itself`
 - The invite link, a new link, No, Stop, and Leave: `tests/journeys/playtest.pw.ts` › `the invite link makes a playtester, a new link ends the old one, and No, Stop, and Leave each show the right page`
+- Undo after No and after Stop, and how many ask on the game's Playtesters tile: the first two of these. Who may be put back: `tests/features/playtest/playtest.pg.ts`.
+- Fifty at a time, More, and answering someone from further down: `tests/journeys/playtest.pw.ts` › `a maker sees fifty who ask at a time, and answers one from further down`
+- Someone the maker blocked isn't on the list and the invite link does nothing for them, and only adults' photos show: `tests/features/playtest/playtest.pg.ts`.
+- A maker is emailed when people ask to playtest, once a day at most, until they turn it off: `tests/features/notices/notices.pg.ts`. Its migration and rollback: `tests/scripts/playtester-emails.pg.ts`.
+- All of it as ruken.io shows it, while other things are hidden: `tests/journeys/as-live.pw.ts` › `on ruken.io a player wishlists a game that isn't out, playtests it, and plays it the moment it comes out`
 - A playtest is over the moment its game comes out: nobody can ask, be let in or be invited, the invite link and the maker's old room lead to the game, and who took part is kept (slice 11c). A game with no day of its own comes out when Ruken opens: `tests/features/playtest/playtest.pg.ts`.
 - On that same moment the game is in its wishlisters' inbox, and in a text to those who asked: `tests/features/texts/texts.pg.ts`.
 - A game that comes off Ruken before it is out: `tests/journeys/studio/playtest-off.pw.ts` › `a playtest stops while its game is off Ruken, and goes on when the game is back`
@@ -414,7 +420,10 @@ The [CLI and MCP tests](../tests/api/v1-cli.pg.ts) cover the same submission and
 - Several of one game's languages are read on one page and let in with one yes, each with its own answer in the record, and one that can't go in is named and stops none of the others: `tests/journeys/staff/listings.pw.ts` › `a checker sends one of a game's languages back, lets the others in with one yes, and hears which one didn't go in`, and `tests/features/checks/listings.pg.ts`
 - What a line may say, that a changed English line has no translation until its maker writes one, that nothing goes for a check before every line was looked at, what our AI may write and how often, the answer in the Studio inbox, and an Owner's OK: `tests/features/languages/making.pg.ts`. Which language someone reads, and that two lines that belong together are in one language: `names.test.ts` and `lines.test.ts` beside it.
 - What gets translated is what the game is about, its three newest updates, its achievements and what it sells. Its name, its one line in the feed and older updates stay in English, and so does what is said elsewhere, such as an achievement on a profile or in the note a game shows. The store over a running game says the same as the store's page: `tests/features/store/store.pg.ts` › `says what a game sells in the player's language, over the game too, and in English when that can't be read`.
-- Our AI is off in production until the owner's Gate 3 yes (`src/lib/server/translator.ts`), so makers write each line there. Previews have a made-up one that puts the language's name before the English.
+- Whoever reads Ruken in another of its languages reads a game's page in it by itself, told that it is a translation, with the original one press away: `tests/journeys/translated-page.pw.ts` › `a page is read in the reader's language by itself, and the original is one press away`. A maker's own words come first and carry no note. Nobody at Ruken checks what our AI wrote.
+- A translation that comes late keeps a person's place: `tests/journeys/translated-page.pw.ts` › `a translation that comes while the clip under the page is on screen moves nobody, and Back still leads to the clip`.
+- Our AI is asked once for each language, for what the page is about, its ten newest updates and its achievements, and the answer is kept for everyone until the English is changed or deleted. What it cost, the month's limit, how often it is asked and what it leaves in English: `tests/features/languages/readers.pg.ts`. Who may ask, and that only live games and public words are sent: `tests/routes/translation.pg.ts`. The table, its triggers and the rollback: `tests/scripts/page-translations.pg.ts`.
+- It is off in production until `ANTHROPIC_API_KEY` is set and the month has a limit at `/staff/ai`. A maker's first try is never written by a vendor. Previews have a made-up one that puts the language's name before the English. Reviews and talks aren't translated yet.
 - Every state at the four layouts, with one main button at most: the stories of `Studio/Languages`, checked by `tests/stories/studio-languages.pw.ts`.
 - `languages` in the terminal and its AI tools, which send the same requests: `tests/packages/ruken-parity.test.ts`. The migration and its rollback: `tests/scripts/slice4b-languages.pg.ts`.
 
@@ -489,9 +498,12 @@ The [CLI and MCP tests](../tests/api/v1-cli.pg.ts) cover the same submission and
 - Wishlist in place of Play on the feed: `tests/journeys/feed-wishlist.pw.ts` › `a game not out yet shows Wishlist on its clip with no day and cannot be played`
 - Release-day layout on the game page: `tests/journeys/game-actions.pw.ts` › `the release-day countdown keeps the actions at their first-paint position`
 - Wishlist, the day, and coming out on the game page: `tests/journeys/game-actions.pw.ts` › `a game page shows Comes out with Wishlist, takes it off with Undo, and offers Play when the day arrives`
+- The day is counted by the server's clock, and a page with no connection waits for it: `tests/features/games/until-out.test.ts`
+- Wishlist pressed after the game came out turns into Play: on a clip, `a game not out yet shows Wishlist on its clip with no day and cannot be played`, and on the game page, the ruken.io journey under Playtests.
 - Follow, the bell, and Repost on the game page: `tests/journeys/game-actions.pw.ts` › `a player follows the maker, turns the game's updates on and off, and reposts from the game page`
 - Follow on a maker's page: `tests/journeys/game-actions.pw.ts` › `a player follows a maker from the maker's page and the two become friends when followed back`
 - Signed out on the game page: `tests/journeys/game-page-edges.pw.ts` › `signed out, each button on the game page asks first, and the one pressed is kept after signing in`
+- `tests/journeys/game-page-edges.pw.ts` › `a press that someone came back from without signing in doesn't come true when they sign in later`
 
 ## The You page (slice 5)
 
@@ -1367,20 +1379,23 @@ The gates are shut in production. The journeys use preview games, channels and m
 - The pay examples add up, and none rests on a payment fee: `tests/features/pages/money.test.ts`.
 - How we choose and For makers also stand ready for the day the AI looks first: `tests/stories/maker-pages.pw.ts`.
 - Open the guide for the tool a game is made with: `tests/journeys/maker-pages.pw.ts` › `each tool a game can be made with leads to how to send one in`
-- About, News and the Press kit: `src/features/pages/company/`, with their words in `src/lib/words/company/`. A post needs an id in `src/params/story.ts`, its day and links in `posts.ts`, and its words.
+- About and the Press kit: `src/features/pages/company/`, with their words in `src/lib/words/company/`.
+- The changelog: `src/features/pages/changelog/`. A change needs its line in `changes.ts` (the day it went live, and whether it is new, changed or fixed) and its words in `src/lib/words/changelog/`, in every language. It names only what ruken.io shows: `tests/features/pages/changelog.test.ts`.
 - `tests/journeys/company.pw.ts` › `a stranger reads what Ruken is on About's own page, and goes to see the games`
-- `tests/journeys/company.pw.ts` › `a reader opens a post from News, and goes back to the list`
-- `tests/journeys/company.pw.ts` › `a post says its name and day to search engines, and a post that isn't there is not found`
+- `tests/journeys/company.pw.ts` › `a reader sees what changed on Ruken, day by day, and follows a link under a change`
+- `tests/journeys/company.pw.ts` › `a link to the old News page, or to a post on it, opens the changelog where that is told`
 - `tests/journeys/company.pw.ts` › `a reporter copies the paragraph about Ruken and downloads each logo`
+- `tests/journeys/company.pw.ts` › `a reporter downloads every picture of Ruken, and sees the day they were taken`
 - `tests/journeys/company.pw.ts` › `the Press kit's colours are the ones Ruken is drawn in`
-- `tests/journeys/company.pw.ts` › `keys reach everything on About, News, a post and the Press kit, and nothing hides under a bar`
+- `tests/journeys/company.pw.ts` › `keys reach everything on About, the changelog and the Press kit, and nothing hides under a bar`
 - `tests/journeys/company.pw.ts` › `a gamepad's first press lands on each blue button, and Choose copies the Press kit's paragraph`
-- `tests/journeys/company.pw.ts` › `the blue button of About, News, a post and the Press kit is on the first screen at every size`
-- `tests/journeys/company.pw.ts` › `a member reads About, News, a post and the Press kit, and goes back to the feed`
-- `tests/journeys/company.pw.ts` › `every link on About, News, its posts and the Press kit goes somewhere`
-- `tests/journeys/company.pw.ts` › `About, News, a post and the Press kit still fit a phone with words at twice their size`
-- Their sentences, the order of the news, and the colours read from `tokens.css`: `tests/features/pages/company.test.ts`.
-- Both ways of saying who looks at a game, and a copy the browser refuses: `tests/stories/company.pw.ts`.
+- `tests/journeys/company.pw.ts` › `the blue button of About, the changelog and the Press kit is on the first screen at every size`
+- `tests/journeys/company.pw.ts` › `a member reads About, the changelog and the Press kit, and goes back to the feed`
+- `tests/journeys/company.pw.ts` › `every link on About, the changelog and the Press kit goes somewhere`
+- `tests/journeys/company.pw.ts` › `About, the changelog and the Press kit still fit a phone with words at twice their size`
+- Their sentences, the colours read from `tokens.css`, and both sizes of every picture: `tests/features/pages/company.test.ts`.
+- The Press kit's pictures are of ruken.io itself. `node scripts/press-screens.ts` takes all eight again, as a visitor sees them, and writes the day they were taken.
+- Both ways of saying who looks at a game, the Press kit while Ruken is invite only, and a copy the browser refuses: `tests/stories/company.pw.ts`.
 - `tests/journeys/public-pages.pw.ts` › `Help and the legal pages open in the public frame for a visitor`
 - `tests/journeys/public-pages.pw.ts` › `Help and the legal pages open in the public frame for a member, with the way back to the feed`
 - `tests/journeys/public-pages.pw.ts` › `the legal pages say every word they said before they moved`

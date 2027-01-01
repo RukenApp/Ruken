@@ -171,6 +171,10 @@ export const playedBy = async (db: Tx, actorId: string, since: Date, gameId: str
   }));
 };
 
+/** How many times our AI was called for one purpose about one game since a moment. */
+export const aiCallsAbout = (gameId: string, purpose: string, since: Date) =>
+  prisma().aiCall.count({ where: { subjectKind: "game", subjectId: gameId, purpose, at: { gt: since } } });
+
 /** Whether the send-back made at this moment was Ruken AI's own. */
 export const sentBackByAi = async (db: Tx, gameId: string, at: Date) =>
   !!(await db.staffRecord.count({
@@ -478,7 +482,7 @@ export async function setAiLimit(
 export const lockAiLimit = (tx: Tx) =>
   tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended('staff:ai-limit', 0))`;
 
-export const STOPS: readonly Stopped[] = ["words", "pictures", "staff", "help", "rest_money", "rest_key"];
+export const STOPS: readonly Stopped[] = ["words", "pictures", "staff", "help", "languages", "rest_money", "rest_key"];
 /** The switch each turns off by itself, and why. They aren't in Set up: only `startAgain` turns one on again. */
 const switchOf = (what: Stopped): { name: string; why?: string } =>
   what === "rest_money"

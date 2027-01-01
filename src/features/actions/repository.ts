@@ -658,7 +658,7 @@ export async function gameTaste(viewer: Player, slug: string) {
   return { rows: tasteRows(game, chips) };
 }
 
-// Called after gamePage has checked the viewer's age. Never expose an unlisted handle or a user id.
+// It looks only at whether the game is out: whoever calls it shows the answer only after gamePage has checked the viewer's age. Never expose an unlisted handle or a user id.
 export async function pageActions(slug: string, viewer: Player | null | undefined) {
   const where = { userId: viewer?.userId ?? { in: [] } };
   const game = await prisma().game.findFirst({

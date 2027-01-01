@@ -5,17 +5,20 @@
   import { send } from "../actions/actions.browser.ts";
   import { waitOrLeave } from "../../lib/machines/budget.ts";
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
+  import { giveLostFocus } from "../../lib/ui/give-focus.ts";
+  import { hides } from "../../lib/ui/hides.ts";
   import { getWords } from "../../lib/ui/words.ts";
   import Button from "../../lib/ui/Button.svelte";
   import Card from "../../lib/ui/Card.svelte";
   import CopyButton from "../../lib/ui/CopyButton.svelte";
   import Face from "../../lib/ui/Face.svelte";
   import Icon from "../../lib/ui/Icon.svelte";
+  import LoadMore from "../../lib/ui/LoadMore.svelte";
   import Switch from "../../lib/ui/Switch.svelte";
   import Toast from "../../lib/ui/Toast.svelte";
   import TopRow from "../../lib/ui/TopRow.svelte";
   import LanguagePicker from "../shell/LanguagePicker.svelte";
-  import type { InviteFriend, MakerAction, Person, Room } from "./ports.ts";
+  import { MOST_SHOWN, type InviteFriend, type MakerAction, type Person, type Room } from "./ports.ts";
 
   let {
     initial,
@@ -55,6 +58,18 @@
   let language = $state(false),
     made = $state(false),
     message = $state("");
+  /** Whose no or stop the toast can take back. */
+  let undo = $state<string>();
+  /** Whose no or stop couldn't be taken back. Nothing else on the page can, so this stays until it is done or something else is. */
+  let undoFailed = $state<string>();
+  /** How many of each list are shown, or nothing for as many as a room starts with. */
+  let show = $state(0);
+  let more = $state<"ready" | "loadingMore" | "moreFailed">("ready");
+  let heading = $state<HTMLElement>(),
+    box = $state<HTMLElement>();
+  const button = (within: string) => box?.querySelector<HTMLElement>(within + " button");
+  const LISTS = ["waiting", "playing"] as const;
+  type List = (typeof LISTS)[number];
   let saving = $state<MakerAction>(),
     failed = $state(untrack(() => inviteFailed));
   let sending = $state(""),
@@ -98,6 +113,46 @@
     if (added.length) onchanged?.();
   }
 
+  const address = () => "/api/make/" + room.slug + "/playtesters" + (show ? "?show=" + show : "");
+
+  /** Fifty more of whoever there are more of. */
+  async function showMore(list: List) {
+    if (more === "loadingMore" || saving) return;
+    more = "loadingMore";
+    const before = show,
+      saves = saved,
+      had = new Set(room[list].map(person => person.id));
+    show = Math.max(room.waiting.length, room.playing.length) + 50;
+    try {
+      const response = await fetch(address(), { signal: waitOrLeave(life.signal) });
+      if (!response.ok) throw new Error();
+      const read: Room = await response.json();
+      // What was answered meanwhile came back with the longer lists, and later than these.
+      if (saves === saved) room = read;
+      more = "ready";
+      const first = room[list].find(person => !had.has(person.id));
+      if (first) void giveLostFocus(() => rowOf(first.id));
+    } catch {
+      // An answer given meanwhile brought them after all.
+      if (saves !== saved) return void (more = "ready");
+      show = before;
+      more = "moreFailed";
+      void giveLostFocus(() => button(`[data-list="${list}"] .more`));
+    }
+  }
+
+  const rowOf = (id: string) => button(`[data-person="${CSS.escape(id)}"]`);
+  let saved = 0;
+
+  /** Where the maker goes on after an answer: whoever took that person's place in the list, or the person an Undo put back. */
+  function nextTo(action: MakerAction, before: Room) {
+    if (!("action" in action)) return;
+    if (action.action === "undo") return action.id;
+    const list = action.action === "stop" ? "playing" : "waiting",
+      at = before[list].findIndex(person => person.id === action.id);
+    return (room[list][at] ?? room[list].at(-1))?.id;
+  }
+
   async function save(action: MakerAction, toast = "") {
     if (saving) {
       checked = room.asking;
@@ -106,9 +161,10 @@
     saving = action;
     failed = false;
     message = "";
+    undo = undoFailed = undefined;
     try {
       const method = "asking" in action ? "PATCH" : "action" in action && action.action === "stop" ? "DELETE" : "POST";
-      const response = await fetch("/api/make/" + room.slug + "/playtesters", {
+      const response = await fetch(address(), {
         method,
         headers: { "content-type": "application/json" },
         body: JSON.stringify(action),
@@ -121,13 +177,21 @@
         made = action.link === "new";
         inviting = true;
       } else {
+        const before = room;
+        saved++;
         room = result;
         stopping = undefined;
         message = toast;
+        if ("action" in action && (action.action === "no" || action.action === "stop")) undo = action.id;
+        const next = nextTo(action, before);
+        void giveLostFocus(() => (next && rowOf(next)) || heading);
       }
     } catch {
       checked = room.asking;
-      failed = true;
+      if ("action" in action && action.action === "undo") {
+        undoFailed = action.id;
+        void giveLostFocus(() => button(".toast"));
+      } else failed = true;
     } finally {
       saving = undefined;
     }
@@ -142,6 +206,7 @@
 <div
   class="room rk-solid"
   data-playtesters
+  bind:this={box}
   data-state={sending ? "sending" : saving ? "saving" : failed ? "failed" : empty ? "empty" : "ready"}
 >
   <div inert={inviting || !!stopping || language}>
@@ -149,7 +214,7 @@
     <main>
       <header>
         <div>
-          <h1>{w.title}</h1>
+          <h1 tabindex="-1" bind:this={heading}>{w.title}</h1>
           <p>{w.line}</p>
         </div>
         {#if !empty}{@render invite()}{/if}
@@ -168,18 +233,19 @@
         <div class="empty">
           <Icon name="pad" />
           <h2>{w.empty}</h2>
-          <p>{w.hint}</p>
+          <p>{hides("friends") ? w.hintLink : w.hint}</p>
           {@render invite()}
         </div>
       {/if}
-      {#each [room.waiting, room.playing] as people, index (index)}
+      {#each LISTS as list, index (list)}
+        {@const people = room[list]}
         {#if people.length}
-          <section class="panel">
+          <section class="panel" data-list={list}>
             <h2>{index ? w.playing : w.asking}</h2>
             {#each people as person (person.id)}
               {@const name = person.name ?? w.someone}
               {@const date = day.format(new Date(person.at))}
-              <div class="person">
+              <div class="person" data-person={person.id}>
                 <Face {name} src={person.photo ?? undefined} />
                 <div class="who">
                   <b>{index ? name : w.wants(name)}</b>
@@ -208,12 +274,27 @@
               </div>
             {/each}
             {#if !index}<p>{w.noHint}</p>{/if}
+            {#if room.more[list] && people.length < MOST_SHOWN}
+              <LoadMore now={more} onmore={() => showMore(list)} onretry={() => showMore(list)} />
+            {/if}
           </section>
         {/if}
       {/each}
     </main>
   </div>
-  {#if message}<Toast {message} ongone={() => (message = "")} />{/if}
+  {#if message}
+    {@const id = undo}
+    <Toast
+      {message}
+      kind={id ? "undo" : "plain"}
+      onundo={() => id && save({ id, action: "undo" })}
+      ongone={() => (message = "")}
+    />
+  {/if}
+  {#if undoFailed}
+    {@const id = undoFailed}
+    <Toast stays kind="failed" message={words.common.didntSave} onretry={() => save({ id, action: "undo" })} />
+  {/if}
   {#if language}<LanguagePicker bind:open={language} />{/if}
   {#if inviting}
     {@const address = "ruken.io/p/" + token}

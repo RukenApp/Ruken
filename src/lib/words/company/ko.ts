@@ -2,6 +2,7 @@ import { ADULT_AGE } from "../../account-rules.ts";
 import type { CompanyWordsShape } from "./shape.ts";
 
 const plays = "모든 게임은 공개하기 전에 사람이 플레이해 봐요.";
+const ages = `Ruken은 ${ADULT_AGE}세 이상이 쓸 수 있어요.`;
 const floorFifty = "Floor Fifty: 해 질 녘 도시 위에서 발판을 튀어 오르는 레이서들";
 
 export const words = {
@@ -20,7 +21,7 @@ export const words = {
     headline: "Ruken이란?",
     intro: `Ruken은 짧고 재미있는 게임을 찾아 브라우저에서 바로 플레이하는 곳이에요. ${plays}`,
     anyone: "게임을 잘 몰라도 괜찮아요.",
-    ages: `Ruken은 ${ADULT_AGE}세 이상이 쓸 수 있어요.`,
+    ages,
     short:
       "버스에서, 소파에서, 쉬는 시간에 하기 좋은 짧고 좋은 게임이에요. 먼저 몇 초만 보고, 마음에 드는 게임을 해 보세요. 5분이든 한 시간이든, 언제든 멈출 수 있어요.",
     /** The sentence from `looks` comes before `getsIn`. */
@@ -44,60 +45,20 @@ export const words = {
     github: "https://github.com/RukenApp/Ruken",
     close: "직접 확인해 보세요.",
   },
-  news: {
-    title: "소식 - Ruken",
-    headline: "소식",
-    intro: "Ruken의 새로운 소식이에요.",
-    postTitle: (name: string) => `${name} - Ruken`,
-    /** `main` is what each post's blue button says, and `more` its last link. posts.ts says where both go. */
-    posts: {
-      friends: {
-        title: "나만의 페이지, 그리고 친구",
-        line: "나를 팔로우하는 사람을 팔로우하면 친구가 돼요.",
-        main: "내 페이지 만들기",
-        text: [
-          "이제 Ruken의 모든 사람에게 이름, 사진, 한 줄 소개가 있는 페이지가 생겼어요. 내 페이지는 언제든 내릴 수 있어요.",
-          "나를 팔로우하는 사람을 팔로우하면 친구가 돼요. 친구끼리는 게임을 보낼 수 있어요. 지금 무엇을 플레이하는지도 볼 수 있는데, 설정에서 끌 수 있어요.",
-          "누구든 뮤트하거나 차단할 수 있어요. 상대에게는 절대 알리지 않아요.",
-        ],
-      },
-      open: {
-        title: "Ruken이 열렸어요",
-        line: "브라우저에서 하는 짧고 재미있는 게임. 공개하기 전에 사람이 모두 플레이해 봐요.",
-        main: "게임 보기",
-        more: "게임을 고르는 방법",
-        text: [
-          "Ruken이 ruken.io 에서 열렸어요. 짧고 재미있는 게임을 찾아 휴대폰, 태블릿, 컴퓨터의 브라우저에서 바로 플레이하는 곳이에요.",
-          `${plays} 광고도 없고 다운로드할 것도 없어요.`,
-          "첫 게임은 Floor Fifty예요. 더 높이 튀어 오르고, 함께 달려 보세요.",
-          "정식 출시 전까지 무료로 가입할 수 있고, 카드를 요구하지 않아요.",
-        ],
-      },
-      studio: {
-        title: "스튜디오에서 게임을 보내세요",
-        line: "한 단계씩 게임을 추가하고, 해 보고, 검토를 요청하세요.",
-        main: "내 게임 보내기",
-        more: "제작자 안내서 읽기",
-        text: [
-          "이제 제작자가 스튜디오에서 게임을 보낼 수 있어요. 게임 이름, GitHub에 있는 파일, 플레이하는 클립, 포함된 내용을 하나씩 물어봐요.",
-          "먼저 게임을 해 본 다음 ‘검토 요청하기’를 누르면 돼요. 사람이 플레이해 보기 전에는 아무것도 공개되지 않아요. 고칠 것이 있으면 무엇을 고쳐야 하는지 메모에 적혀 있어요.",
-        ],
-      },
-    },
-  },
   press: {
     title: "언론 자료 - Ruken",
     headline: "언론 자료",
     intro: "바로 쓸 수 있는 이름, 색상, 화면이에요.",
     short: "한 문단으로 보는 Ruken",
     copy: "이 글 복사",
-    paragraph: `Ruken은 짧고 재미있는 게임을 위한 웹사이트예요. 게임을 찾아 휴대폰, 태블릿, 컴퓨터의 브라우저에서 바로 플레이해요. ${plays} 광고는 없어요. Ruken은 정식 출시 전까지 무료예요. Ruken도 직접 게임 8개를 만들고 있어요. 출시되면 로그인 없이 영원히 무료예요.`,
+    paragraph: `Ruken은 짧고 재미있는 게임을 위한 웹사이트예요. 게임을 찾아 휴대폰, 태블릿, 컴퓨터의 브라우저에서 바로 플레이해요. ${plays} ${ages} 광고는 없어요. Ruken은 정식 출시 전까지 무료예요. Ruken도 직접 게임 8개를 만들고 있어요. 출시되면 로그인 없이 영원히 무료예요.`,
     know: "기본 정보",
     facts: {
       name: { label: "이름", text: "Ruken" },
       where: { label: "주소", text: "ruken.io" },
       since: "문을 연 날",
       first: { label: "첫 게임", text: "Floor Fifty" },
+      age: { label: "나이", text: `${ADULT_AGE}세 이상` },
       getsIn: "게임이 통과하는 방법",
       price: { label: "가격", text: "정식 출시 전까지 무료" },
     },
@@ -118,9 +79,23 @@ export const words = {
       chalk: "흰색",
     },
     screens: "화면",
-    taken: "2026년 12월 22일 ruken.io 에서 찍음",
-    computer: { line: "컴퓨터에서 본 피드", alt: "Floor Fifty가 나오는 컴퓨터의 피드 화면" },
-    phone: { line: "휴대폰에서 본 피드", alt: "Floor Fifty가 나오는 휴대폰의 피드 화면" },
+    taken: (day: string) => `${day} ruken.io 에서 찍음`,
+    shots: {
+      "home-computer": {
+        line: "컴퓨터에서 본 첫 페이지",
+        alt: "Ruken의 추천 게임 Floor Fifty가 나오는 컴퓨터의 첫 페이지",
+      },
+      "feed-computer": { line: "컴퓨터에서 본 피드", alt: "Floor Fifty가 나오는 컴퓨터의 피드 화면" },
+      "game-computer": { line: "컴퓨터에서 본 게임 페이지", alt: "컴퓨터에서 본 Floor Fifty 페이지" },
+      "maker-computer": { line: "컴퓨터에서 본 제작자 페이지", alt: "컴퓨터에서 본 Floor Fifty 제작자의 페이지" },
+      "home-phone": {
+        line: "휴대폰에서 본 첫 페이지",
+        alt: "Ruken의 추천 게임 Floor Fifty가 나오는 휴대폰의 첫 페이지",
+      },
+      "feed-phone": { line: "휴대폰에서 본 피드", alt: "Floor Fifty가 나오는 휴대폰의 피드 화면" },
+      "game-phone": { line: "휴대폰에서 본 게임 페이지", alt: "휴대폰에서 본 Floor Fifty 페이지" },
+      "maker-phone": { line: "휴대폰에서 본 제작자 페이지", alt: "휴대폰에서 본 Floor Fifty 제작자의 페이지" },
+    },
   },
   licenses: {
     title: "라이선스 - Ruken",

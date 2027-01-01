@@ -1,12 +1,12 @@
 <script lang="ts">
   import { loadFanTile, type GameFans } from "../../../features/creators/creators.browser.ts";
-  import { afterNavigate, beforeNavigate, goto, invalidateAll } from "$app/navigation";
+  import { afterNavigate, beforeNavigate, goto, invalidate, invalidateAll } from "$app/navigation";
   import { getContext, onDestroy } from "svelte";
   import { match, resolve } from "$app/paths";
   import { page } from "$app/state";
   import { FRAME, type FrameContext } from "../../../features/shell/connection.ts";
   import { FeedScreen, shareVia } from "../../../features/feed/feed.browser.ts";
-  import { GamePageScreen, loadThemeEditor } from "../../../features/games/games.browser.ts";
+  import { GamePageScreen, loadThemeEditor, loadUntilOut } from "../../../features/games/games.browser.ts";
   import { followGame, followMaker, mark, wishlist } from "../../../features/actions/actions.browser.ts";
   import { forgetPress } from "../../../lib/sign-in-press.ts";
   import SignInAskCard from "../../../lib/ui/SignInAskCard.svelte";
@@ -79,7 +79,12 @@
     const wish = commands.toggle(
       "wishlist",
       actions.wishlisted,
-      (id, on) => wishlist(slug, id, on),
+      async (id, on) => {
+        const response = await wishlist(slug, id, on);
+        // It came out since this page was read, so there is nothing to wait for: the page shows Play instead.
+        if (response.status === 409) await invalidateAll();
+        return response;
+      },
       copy.removed,
       copy.wishlist(name),
     );
@@ -128,16 +133,28 @@
     if (game.state !== "ready" || !game.released) return;
     const deadline = game.released.getTime() + (soon ? 0 : 7 * 86400000);
     if (deadline <= start.getTime() || (!soon && !data.actions?.wishlisted)) return;
-    let timer: ReturnType<typeof setTimeout>;
-    function update() {
-      const current = new Date(Date.now());
-      now = current;
-      const left = deadline - current.getTime();
-      if (left > 0) timer = setTimeout(update, left % 60000 || 60000);
-      else if (soon) void invalidateAll();
+    const read = Date.now();
+    let stop: (() => void) | undefined,
+      left = false;
+    async function count() {
+      const untilOut = await loadUntilOut().catch(() => undefined);
+      if (left || stop) return;
+      // Without a connection the day still shows. It is counted once there is one.
+      if (!untilOut) return window.addEventListener("online", count, { once: true });
+      stop = untilOut({
+        deadline: new Date(deadline),
+        server: start,
+        read,
+        tell: current => (now = current),
+        out: soon ? () => void invalidateAll() : undefined,
+      });
     }
-    update();
-    return () => clearTimeout(timer);
+    void count();
+    return () => {
+      left = true;
+      window.removeEventListener("online", count);
+      stop?.();
+    };
   });
   // Asked signed out, and once they were signed in there was nothing left to ask for.
   $effect(() => {
@@ -161,6 +178,15 @@
   }
   const navigation = $derived(page.state);
   const revealed = $derived(!preparing && !!navigation.revealed);
+  // Asks for what isn't in their language yet, if they read another one than English.
+  let translated = $state(false);
+  $effect(() => data.translated?.ask(page.params.slug!, data.translate, () => (translated = true)));
+  $effect(() => {
+    // Read again with the clip on screen, the feed would begin anew. It waits until they are back on this page.
+    if (!translated || revealed || preparing) return;
+    translated = false;
+    void invalidate("game:words", true);
+  });
   let feed: FeedScreen | undefined = $state();
   export const snapshot = {
     capture: () => (revealed ? feed?.capture() : undefined),
@@ -293,7 +319,8 @@
   {#if !revealed || !data.first}
     {#key data.game.state === "ready" ? data.game.slug : data.game.state}
       <GamePageScreen
-        game={data.game}
+        game={data.translated?.asAsked(data.game) ?? data.game}
+        note={data.translated?.note}
         store={data.parts.store ? store : undefined}
         reviews={data.parts.reviews ? reviews : undefined}
         reviewWords={data.parts.pickReviews?.(words.locale)}

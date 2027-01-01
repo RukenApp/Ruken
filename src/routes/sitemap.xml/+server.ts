@@ -1,6 +1,6 @@
 import { listedPlaces } from "../../features/feed/feed.ts";
 import { COOKIES_CHANGED, PRIVACY_CHANGED, TERMS_CHANGED } from "../../features/pages/changed.ts";
-import { posts, postsOf } from "../../features/pages/company/posts.ts";
+import { changes } from "../../features/pages/changelog/changes.ts";
 import { KINDS } from "../../features/letters/letters.browser.ts";
 import { answerLink, articlesOf, topicsOf } from "../../features/pages/help/articles.ts";
 import { PUBLIC_ORIGIN } from "../../features/shell/host.ts";
@@ -23,8 +23,7 @@ const pagesWithout = (off: (what: Hidden) => boolean): Place[] => [
   { path: "/about" },
   { path: "/press" },
   ...(off("apps") ? [] : [{ path: "/apps" }]),
-  { path: "/news", changed: postsOf(off).map(post => posts[post].on)[0] },
-  ...postsOf(off).map(post => ({ path: "/news/" + post, changed: posts[post].on })),
+  { path: "/changelog", changed: changes[0]!.on },
   { path: "/rules" },
   { path: "/contact" },
   ...KINDS.map(kind => ({ path: "/contact/" + kind })),

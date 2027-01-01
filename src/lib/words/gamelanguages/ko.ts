@@ -7,7 +7,7 @@ const count = countsIn("ko");
 export const words = {
   locale: "ko",
   title: "언어",
-  lede: "언어를 추가하면 플레이어가 자기 언어로 페이지를 볼 수 있어요.",
+  lede: "언어를 추가하면 그 언어의 페이지를 직접 쓸 수 있어요.",
   add: "언어 추가",
   english: { name: "영어", line: "직접 쓴 글 · 페이지와 스토어", pill: "원문" },
   foot: {

@@ -5,6 +5,7 @@ import type { GamePageWords } from "./shape.ts";
 const counts = countsIn("es");
 
 export const words = {
+  translated: { from: "Traducido del inglés", original: "Ver original", again: "Ver traducción" },
   gameReport: {
     title: "Denunciar este juego",
     signedOut: "Inicia sesión para denunciar un juego.",

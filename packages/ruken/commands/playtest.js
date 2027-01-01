@@ -25,6 +25,7 @@ async function run(args, ctx) {
   for (const group of /** @type {const} */ (["waiting", "playing"])) {
     ctx.out(words[group]);
     for (const person of room[group]) ctx.out(`@${person.handle} · ${person.name ?? ""}`);
+    if (room.more?.[group]) ctx.out(words.more);
   }
 }
 

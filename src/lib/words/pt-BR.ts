@@ -95,7 +95,7 @@ export const words = {
     settings: "Ajustes",
     sound: "Som",
     message: (name: string) => `Jogue ${name} no Ruken`,
-    ask: "O Ruken guarda o que você escolhe: os jogos que você curte e salva, e os autores que você segue.",
+    ask: "O Ruken guarda o que você escolhe: os jogos que você curte, salva e põe na lista de desejos, e os autores que você segue.",
     back: "Voltar ao feed",
     playing: (people: string) => `${people} jogando`,
     playingNow: (people: string, count: number) =>
@@ -469,7 +469,7 @@ export const words = {
   progress: { label: "Progresso" },
   signInAsk: {
     title: "Entre primeiro",
-    line: "O Ruken guarda o que você escolhe: os jogos que você curte e salva, e os autores que você segue.",
+    line: "O Ruken guarda o que você escolhe: os jogos que você curte, salva e põe na lista de desejos, e os autores que você segue.",
     make: "Criar uma conta",
   },
   share: {

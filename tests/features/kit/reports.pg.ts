@@ -171,8 +171,14 @@ it("shows no achievement on a game's page in production until Privacy covers the
     expect(await report(one, await play(one))).toMatchObject({ title: FIRST });
     const shown = async (production: boolean) => {
       const { game } = (await pageOfGame({
-        locals: { viewer: { userId: one, ageBand: "adult" }, root: { auth: { production } } },
+        locals: {
+          viewer: { userId: one, ageBand: "adult" },
+          root: { auth: { production }, translator: { name: "off" } },
+        },
         params: { slug },
+        depends() {},
+        cookies: { get: () => undefined },
+        request: new Request("https://app.test/g/" + slug),
         setHeaders() {},
         parent: async () => ({ languages: ["en"] }),
         url: new URL("https://app.test/g/" + slug),
