@@ -227,7 +227,8 @@ test("the invite link makes a playtester, a new link ends the old one, and No, S
     const friend = studio.getByRole("dialog").locator(".person").filter({ hasText: other.name });
     await expect(friend.getByRole("button", { name: m.inviteFriend, exact: true })).toBeVisible();
     await openApp(page, current);
-    await notes(page, "none");
+    await waitForState(page.locator("[data-game-page]"), "ready");
+    await expect(page.locator("[data-playtest]")).toHaveCount(0);
     await expect(button(page, w.ask)).toHaveCount(0);
   } finally {
     await studio.close();
