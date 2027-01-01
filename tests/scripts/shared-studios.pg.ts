@@ -24,7 +24,14 @@ const act = (what = "follow", maker = "'leo'", game = "null") =>
   `INSERT INTO "StudioAct" ("studioId","byId",what,"on","makerId","gameId",at) VALUES ('fern','mia','${what}',true,${maker},${game},now());`;
 
 it("only adds: one table, one column that is empty in every sign-in there is, and what holds them", () => {
-  const kinds = statementsOf(sql(unit)).map(statement =>
+  const [begin, timeout, once, commit, ...more] = statementsOf(sql(unit));
+  expect([begin, timeout, commit, more]).toEqual(["BEGIN", "SET LOCAL lock_timeout = '5s'", "COMMIT", []]);
+  // Where it is in place already, it stops before the first of them.
+  const inside =
+    /^DO \$once\$\s+BEGIN\s+IF to_regclass\('"StudioAct"'\) IS NOT NULL THEN\s+RETURN;\s+END IF;([^]*)END\s+\$once\$$/.exec(
+      once!,
+    );
+  const kinds = statementsOf(inside![1]!).map(statement =>
     statement
       .replace(/\s+/g, " ")
       .replace(/^(CREATE (?:TABLE|TYPE) "\w+").*/, "$1")
@@ -32,12 +39,9 @@ it("only adds: one table, one column that is empty in every sign-in there is, an
       .replace(/^(ALTER TABLE "\w+" ADD CONSTRAINT).*/, "$1"),
   );
   expect(kinds.filter(kind => kind !== "CREATE INDEX" && !kind.endsWith("ADD CONSTRAINT"))).toEqual([
-    "BEGIN",
-    "SET LOCAL lock_timeout = '5s'",
     'ALTER TABLE "Session" ADD COLUMN "usingId" TEXT',
     'CREATE TYPE "StudioActKind"',
     'CREATE TABLE "StudioAct"',
-    "COMMIT",
   ]);
 });
 
@@ -93,6 +97,12 @@ it("goes in under people who are signed in, keeps each rule, and comes out again
 
     const forward = await whole(db);
     await db.query(act() + `UPDATE "Session" SET "usingId" = 'fern';`);
+    // Where it ran under its first name it runs once more. It changes nothing, and waits for nobody.
+    const used = await whole(db);
+    await second.query(`BEGIN; LOCK TABLE "Session", "StudioAct" IN ACCESS EXCLUSIVE MODE`);
+    await db.query(sql(unit));
+    await second.query("ROLLBACK");
+    expect(await whole(db)).toEqual(used);
     await db.query(rollback);
     expect(await whole(db)).toEqual(before);
     // It goes in again. A column that was dropped keeps its number, so the new one has the next.
