@@ -5,7 +5,7 @@ import { ADULT_AGE, MIN_AGE, YOUNGER_PLACES } from "../../../src/lib/account-rul
 import { words as legal } from "../../../src/lib/words/legal/en.ts";
 import { words as inbox } from "../../../src/lib/words/inbox/en.ts";
 import { colourCodes, shown } from "../../../src/features/pages/company/colours.ts";
-import { dayOf, newestFirst, posts } from "../../../src/features/pages/company/posts.ts";
+import { dayOf, longDay, newestFirst, posts } from "../../../src/features/pages/company/posts.ts";
 import { devices, fileOf, screens, TAKEN, type Device } from "../../../src/features/pages/company/screens.ts";
 import { publicMenu } from "../../../src/features/pages/frame/menu.ts";
 import { homeFacts } from "../../../src/features/pages/facts.ts";
@@ -129,6 +129,12 @@ it("has each picture of the Press kit twice, sharp to keep and small to show, an
     expect(sizeOf("src/features/pages/" + folder + name + ".jpg"), name).toEqual({ ...small });
   }
   expect(TAKEN).toMatch(/^202\d-\d\d-\d\d$/);
+});
+
+it("writes the first of a month the French way", () => {
+  expect(longDay("2027-01-01", "fr")).toBe("1er janvier 2027");
+  expect(longDay("2027-01-11", "fr")).toBe("11 janvier 2027");
+  expect(longDay("2027-01-01", "en")).toBe("January 1, 2027");
 });
 
 it("says in the Press kit how old someone must be", () => {

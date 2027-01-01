@@ -1380,7 +1380,7 @@ The gates are shut in production. The journeys use preview games, channels and m
 - `tests/journeys/company.pw.ts` › `About, News, a post and the Press kit still fit a phone with words at twice their size`
 - Their sentences, the order of the news, the colours read from `tokens.css`, and both sizes of every picture: `tests/features/pages/company.test.ts`.
 - The Press kit's pictures are of ruken.io itself. `node scripts/press-screens.ts` takes all eight again, as a visitor sees them, and writes the day they were taken.
-- Both ways of saying who looks at a game, and a copy the browser refuses: `tests/stories/company.pw.ts`.
+- Both ways of saying who looks at a game, the Press kit while Ruken is invite only, and a copy the browser refuses: `tests/stories/company.pw.ts`.
 - `tests/journeys/public-pages.pw.ts` › `Help and the legal pages open in the public frame for a visitor`
 - `tests/journeys/public-pages.pw.ts` › `Help and the legal pages open in the public frame for a member, with the way back to the feed`
 - `tests/journeys/public-pages.pw.ts` › `the legal pages say every word they said before they moved`

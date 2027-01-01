@@ -1,7 +1,7 @@
 // Takes the Press kit's pictures again, on ruken.io as a visitor sees it:
 //   node scripts/press-screens.ts [--only feed-phone]
 // Each comes out twice: a sharp one to keep in static/press, and a small one the pages show. Then it writes the day in
-// src/features/pages/company/screens.ts. Look at every picture before it goes in: they must show what is true on that day.
+// src/features/pages/company/screens.ts. With --only the day stays as it was, for a picture taken again on the same day. Look at every picture before it goes in: they must show what is true on that day.
 // It only reads: anything a page would send is stopped, so nobody is counted who wasn't there.
 import { chromium, type Page } from "@playwright/test";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -15,7 +15,9 @@ const SITE = "https://ruken.io",
   /** What one picture on a public page may weigh (tests/features/pages/links.test.ts). */
   MOST_BYTES = 120_000,
   /** The moment of Floor Fifty's clip to stop at, in seconds: racers in the air, on both shapes. */
-  MOMENT = 6.5;
+  MOMENT = 6.5,
+  /** How long a page has to start its clip, in milliseconds. */
+  CLIP_STARTS_IN = 20_000;
 
 const pages: Readonly<Record<Pictured, string>> = {
   home: "/",
@@ -28,6 +30,8 @@ const { only } = parseArgs({ options: { only: { type: "string" } } }).values;
 const wanted = screens.filter(name => !only || name === only);
 if (!wanted.length) throw new Error(`No picture is called ${only}. There are ${screens.join(", ")}.`);
 
+/** Every file, kept until all of them are there, so a run that fails halfway changes nothing. */
+const taken = new Map<string, Buffer>();
 const smallPath = (name: string) =>
   `src/features/pages/${name.startsWith("feed-") ? "makerpages/art" : "company/art/screens"}/${name}.jpg`;
 function keep(path: string, bytes: Buffer) {
@@ -39,22 +43,26 @@ function keep(path: string, bytes: Buffer) {
 /** Takes every clip on the page to one moment and all but stops it, so a picture taken again shows the same thing. A paused one has a Play
  * button over it. */
 const holdClips = (page: Page) =>
-  page.evaluate(async at => {
-    // A page starts its clip from the beginning in its own time, so wait until one runs. The feed has the next one ready, held still.
-    const running = () =>
-      [...document.querySelectorAll("video")].filter(
-        clip => clip.getClientRects().length > 0 && !clip.paused && clip.currentTime > 0,
+  page.evaluate(
+    async ([at, most]) => {
+      // A page starts its clip from the beginning in its own time, so wait until one runs. The feed has the next one ready, held still.
+      const running = () =>
+        [...document.querySelectorAll("video")].filter(
+          clip => clip.getClientRects().length > 0 && !clip.paused && clip.currentTime > 0,
+        );
+      for (const end = performance.now() + most; !running().length; await new Promise(done => setTimeout(done, 100)))
+        if (performance.now() > end) throw new Error("No clip started on " + location.pathname);
+      await Promise.all(
+        running().map(async clip => {
+          clip.playbackRate = 0.0625;
+          const there = new Promise(done => clip.addEventListener("seeked", done, { once: true }));
+          clip.currentTime = at;
+          await there;
+        }),
       );
-    while (!running().length) await new Promise(done => setTimeout(done, 100));
-    await Promise.all(
-      running().map(async clip => {
-        clip.playbackRate = 0.0625;
-        const there = new Promise(done => clip.addEventListener("seeked", done, { once: true }));
-        clip.currentTime = at;
-        await there;
-      }),
-    );
-  }, MOMENT);
+    },
+    [MOMENT, CLIP_STARTS_IN] as const,
+  );
 
 /** The same picture at the size the page shows it, as light as it has to be. */
 async function shrink(page: Page, picture: Buffer, { width, height }: { width: number; height: number }) {
@@ -119,8 +127,8 @@ try {
       if (address !== pages.maker) await holdClips(page);
       await page.waitForTimeout(1500);
       const picture = await page.screenshot({ type: "jpeg", quality: 90 });
-      keep(`static/press/${fileOf(name)}`, picture);
-      keep(smallPath(name), await shrink(bench, picture, small));
+      taken.set(`static/press/${fileOf(name)}`, picture);
+      taken.set(smallPath(name), await shrink(bench, picture, small));
     }
     await context.close();
   };
@@ -128,6 +136,7 @@ try {
 } finally {
   await browser.close();
 }
+for (const [path, bytes] of taken) keep(path, bytes);
 if (!only) {
   const day = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago" }).format();
   writeFileSync(LIST, readFileSync(LIST, "utf8").replace(/(TAKEN = ")[^"]*/, `$1${day}`));

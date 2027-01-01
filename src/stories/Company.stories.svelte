@@ -12,6 +12,7 @@
   import Ticks from "../features/pages/Ticks.svelte";
   import CopyButton from "../lib/ui/CopyButton.svelte";
   import tokens from "../lib/ui/tokens.css?raw";
+  import PrivateBeta from "./PrivateBeta.svelte";
   import Stage from "./Stage.svelte";
 
   // The pages stand in their frame, as on Ruken: today, with a person looking first, and later, once the AI does.
@@ -40,6 +41,9 @@
 </Story>
 <Story asChild name="Press, today">
   <main><PublicFrame path="/press" signedIn={false}><Press {colours} aiFirst={false} /></PublicFrame></main>
+</Story>
+<Story asChild name="Press, invite only">
+  <PrivateBeta><main><PublicFrame path="/press" signedIn={false}><Press {colours} /></PublicFrame></main></PrivateBeta>
 </Story>
 <Story asChild name="Press, later">
   <main><PublicFrame path="/press" signedIn={false}><Press {colours} aiFirst /></PublicFrame></main>
