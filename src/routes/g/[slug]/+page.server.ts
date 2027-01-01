@@ -86,12 +86,15 @@ const fansOf = (root: App.Locals["root"], slug: string) =>
 const editorIn = (person: App.Locals["person"], url: URL) => (url.searchParams.get("edit") === "1" ? person : null);
 const NO_PARTS = { actions: null, reviews: null, talks: null, thread: null, noHelp: false, aiChecks: null };
 
-export const load: PageServerLoad = async ({ locals, params, parent, request, cookies, url }) => {
+export const load: PageServerLoad = async ({ locals, params, parent, request, cookies, url, untrack }) => {
+  // Read again each time they come to this address, as the game above is.
+  void url.pathname;
   const { slug } = params,
     { viewer, person, root } = locals,
     edits = editorIn(person, url),
     begun = edits ? null : begin(slug, locals);
-  const { game, languages } = await parent(),
+  // Words that are read again once they are translated leave all of this as it is, with whatever they are doing on the page.
+  const { game, languages } = await untrack(parent),
     now = new Date(systemClock.epochMs()),
     ready = game.state === "ready" ? game : null,
     adult = ready?.age === "age_18";

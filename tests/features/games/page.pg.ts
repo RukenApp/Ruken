@@ -51,6 +51,7 @@ it("filters the feed behind a shared game for under-16 viewers even without anal
         request: new Request("https://ruken.test/g/" + slug),
         params: { slug },
         parent: async () => ({ game }),
+        untrack: <T>(read: () => T) => read(),
         locals: {
           viewer: { ...viewer, ageBand },
           consent: { analytics: false },

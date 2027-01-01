@@ -122,6 +122,7 @@ async function open(
             url: new URL(baseURL + path),
             depends() {},
             setHeaders() {},
+            untrack: <T>(read: () => T) => read(),
             isDataRequest: true,
           };
           const above: Promise<unknown>[] = [];
