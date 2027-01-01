@@ -5,6 +5,7 @@ import { openApp, pageRoot, presetConsent, tabKey } from "../support/phone.ts";
 import { PAD, plugInPad, pressPad } from "../support/pad.ts";
 import { lookAgain, waitForState } from "../support/wait.ts";
 
+type Box = { x: number; y: number; width: number; height: number };
 const feed = (page: Page) => page.locator("[data-feed]");
 const current = (page: Page) => page.locator("[data-current=true]");
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
@@ -449,13 +450,17 @@ test("feed controls fit short portraits and landscape tablets with browser bars"
       const sideways = width > height && height <= 500;
       const upright = width <= height && width <= 600;
       const tablet = !desktop && !sideways && !upright;
-      // The menu moves to the page's other end when it moves to the screen's, so it can be on its way.
-      await lookAgain(async () => expect(await page.locator("nav.menu").boundingBox()).not.toBeNull());
-      const nav = (await page.locator("nav.menu").boundingBox())!;
+      // The menu moves to the page's other end when it moves to the screen's, so it can be on its way, Search with it.
+      let nav!: Box, search!: Box;
+      await lookAgain(async () => {
+        const boxes = [await page.locator("nav.menu").boundingBox(), await button(page, "Search").boundingBox()];
+        expect(boxes).not.toContain(null);
+        [nav, search] = boxes as [Box, Box];
+        expect(nav.y < height / 2).toBe(desktop || sideways);
+      });
       const tabs = (await page.getByRole("tablist").boundingBox())!;
       const info = (await page.locator(".info").boundingBox())!;
       const rail = (await page.locator(".rail").boundingBox())!;
-      const search = (await button(page, "Search").boundingBox())!;
       const labels = await page
         .getByRole("tab")
         .evaluateAll(els => els.map(el => [el.getBoundingClientRect().top, el.scrollWidth <= el.clientWidth]));

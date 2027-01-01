@@ -236,6 +236,25 @@ test("a page that couldn't be asked for says so, and Try again opens it", async 
   await expect(page).toHaveURL(/\/studio/);
   await expect(again).toHaveCount(0);
 });
+test("a lost page that the browser doesn't name still gets its Try again", async ({ page }) => {
+  await openApp(page, "/inbox");
+  const ask = await hold(page, "**/studio/__route.js");
+  const menu = page.getByRole("navigation", { name: words.menu.label });
+  await menu.getByRole("button", { name: words.menu.studio, exact: true }).click();
+  await ask.asked;
+  // What Safari says, without the address.
+  await page.evaluate(() => {
+    const reason = new TypeError("Importing a module script failed."),
+      promise = Promise.reject(reason);
+    promise.catch(() => {});
+    dispatchEvent(new PromiseRejectionEvent("unhandledrejection", { promise, reason }));
+  });
+  const again = page.getByRole("button", { name: words.common.tryAgain, exact: true });
+  await expect(again).toBeVisible();
+  await again.click();
+  await ask.release();
+  await expect(page).toHaveURL(/\/studio/);
+});
 test("fonts come from the app's own address", async ({ page, baseURL }) => {
   const fonts: string[] = [];
   page.on("request", request => {
