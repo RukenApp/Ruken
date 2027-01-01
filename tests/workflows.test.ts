@@ -21,6 +21,8 @@ type Step = {
   env?: Record<string, string>;
 };
 type Job = {
+  "continue-on-error"?: boolean;
+  outputs?: Record<string, string>;
   "timeout-minutes"?: number;
   name?: string;
   needs?: string[] | string;
@@ -261,6 +263,11 @@ describe("ci.yml: tests that already passed on the same files", () => {
     expect(job.needs).toBeUndefined();
   });
 
+  test("the script's own answer is what the other jobs read, and a break in it leaves the run to the tests", () => {
+    expect(job.outputs).toEqual({ passed: "${{ steps.look.outputs.passed }}" });
+    expect(job["continue-on-error"]).toBe(true);
+  });
+
   test("a full run that passed on the same files is enough, and is named", () => {
     const r = ask([{ ...full, head_commit: { tree_id: "c".repeat(40) } }, full]);
     expect(r.code).toBe(0);
@@ -353,7 +360,8 @@ describe("ci.yml: gate", () => {
   });
 
   test("a push to main whose look at earlier runs broke passes only with every test green", () => {
-    expect(run("push", main, { tested: "failure" }, "")).toBe(0);
+    // GitHub calls a job that may fail a success, so an empty answer has to be enough.
+    for (const tested of ["failure", "success"]) expect(run("push", main, { tested }, "")).toBe(0);
     expect(run("push", main, { tested: "failure", journeys: "skipped" }, "")).toBe(1);
   });
 

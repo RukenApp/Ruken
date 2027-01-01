@@ -24,6 +24,8 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    # Should this job itself break, every test runs, and their result alone decides whether the push is green and deploys.
+    continue-on-error: true
     permissions: { contents: read, actions: read }
     outputs:
       passed: ${{ steps.look.outputs.passed }}
