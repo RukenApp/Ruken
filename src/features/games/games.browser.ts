@@ -6,7 +6,7 @@ export * from "./ladders.ts";
 export { default as GamePageScreen } from "./GamePageScreen.svelte";
 export const loadAchievementsList = () => import("./AchievementsList.svelte").then(module => module.default);
 export { default as LazyGrownUpGate } from "./LazyGrownUpGate.svelte";
-export { loadGamePageScreen, loadGrownUpGate, loadVersionPick } from "./load-gate.ts";
+export { loadGamePageScreen, loadGrownUpGate, loadTranslated, loadVersionPick } from "./load-gate.ts";
 export type { Age, GamePage, GameScreen, Gate } from "./page.ts";
 export * from "./questions.ts";
 export * from "./fields.ts";

@@ -19,13 +19,12 @@
   import LazyCard from "./LazyCard.svelte";
   import { loadVersionPick } from "./load-gate.ts";
   import type AchievementsList from "./AchievementsList.svelte";
-  import TranslatedNote from "./TranslatedNote.svelte";
   import UpdatesList from "./UpdatesList.svelte";
   import Later from "../../lib/ui/Later.svelte";
   import type { ReportPreview } from "./GameReport.svelte";
   import { pickGamePageWords } from "../../lib/words/gamepage/index.ts";
   import GoodToKnow from "./GoodToKnow.svelte";
-  import type { GameScreen, Gate } from "./page.ts";
+  import type { GameScreen, Gate, NoteKind } from "./page.ts";
   import { playAddress } from "../../lib/play-address.ts";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
 
@@ -53,6 +52,7 @@
     feedback,
     onshare,
     asking,
+    note: Note,
     ...controls
   }: GameControls & {
     fansSlot?: Snippet;
@@ -65,6 +65,7 @@
     Achievements?: typeof AchievementsList;
     feedback?: Snippet;
     asking?: boolean;
+    note?: NoteKind;
     initialReport?: ReportPreview;
     editing?: boolean;
     notes?: Snippet<[() => void]>;
@@ -99,7 +100,6 @@
       return file;
     });
   let language = $state(false);
-  let aboutOriginal = $state(false);
   let picking = $state(false),
     version = $state<string | null>(null);
   let share = $state(false),
@@ -225,7 +225,10 @@
           {#if inner === "store"}{@render store?.()}
           {:else}
             <Tile title={w[inner]} more={w.back} onmore={onback}>
-              {#if inner === "updates"}<UpdatesList {game} />{:else if Achievements}<Achievements {game} />{/if}
+              {#if inner === "updates"}<UpdatesList {game} note={Note} />{:else if Achievements}<Achievements
+                  {game}
+                  note={Note}
+                />{/if}
             </Tile>
           {/if}
         </main>
@@ -253,9 +256,8 @@
             />
             <div class="column">
               <Tile title={w.about}>
-                {#if game.aboutWas && aboutOriginal}<p lang="en" dir="auto">{game.aboutWas}</p>
-                {:else}<p lang={game.aboutIn} dir={game.aboutIn ? "auto" : undefined}>{game.about}</p>{/if}
-                {#if game.aboutWas}<TranslatedNote bind:original={aboutOriginal} />{/if}
+                <p lang={game.aboutIn} dir={game.aboutIn ? "auto" : undefined}>{game.about}</p>
+                <Note {game} part="about" />
               </Tile>
               {@render reviews?.()}
               {#if !store}{@render news()}{/if}
@@ -270,7 +272,7 @@
                   more={w.allAchievements}
                   onmore={() => visit?.(path + "/achievements")}
                 >
-                  <Achievements {game} preview />
+                  <Achievements {game} note={Note} preview />
                 </Tile>{/if}
             </div>
           </div>
@@ -288,7 +290,7 @@
               more={game.updates.length ? w.allUpdates : undefined}
               onmore={() => visit?.(path + "/updates")}
             >
-              <UpdatesList {game} preview />
+              <UpdatesList {game} note={Note} preview />
             </Tile>
           {/snippet}
           {@render fansSlot?.()}

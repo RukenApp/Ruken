@@ -1,7 +1,9 @@
 // A game's page puts itself in its reader's language, says so, and shows the original at a press (the owner, 2026-12-31).
 import { expect, test } from "@playwright/test";
 import { accountFixture } from "../support/accounts.ts";
+import { clipLiesUnder } from "../support/game-page.ts";
 import { openApp } from "../support/phone.ts";
+import { waitForState } from "../support/wait.ts";
 import { checkPage } from "./inbox/check-page.ts";
 
 const ABOUT = "Hop over the clouds.",
@@ -86,5 +88,65 @@ test("a page is read in the reader's language by itself, and the original is one
       where: { id },
       data: { state: "thrown_away", livePullId: null, makerUserId: "ruken-custodian" },
     });
+  }
+});
+
+test("a translation that comes while the clip under the page is on screen moves nobody, and Back still leads to the clip", async ({
+  browser,
+  page: anyone,
+}, info) => {
+  const { db } = accountFixture(anyone, info, "506"),
+    slug = "test-orbit-hop",
+    { id } = await db.game.findUniqueOrThrow({ where: { slug }, select: { id: true } }),
+    // The four layouts run side by side on one game, so each reads its own language.
+    code = { phone: "es", tablet: "ja", sideways: "ko", computer: "ru" }[info.project.name.split(" ")[1]!]!;
+  await db.pageTranslation.deleteMany({ where: { gameId: id, code } });
+  await db.rateLimit.deleteMany({ where: { key: `api:page-words:${id}:${code}` } });
+  const context = await browser.newContext({
+      baseURL: info.project.use.baseURL,
+      locale: code,
+      viewport: anyone.viewportSize(),
+    }),
+    page = await context.newPage(),
+    arrives = Promise.withResolvers<void>();
+  const game = page.locator("[data-game-page]"),
+    clip = page.locator("[data-current=true] .clip"),
+    translated = game.locator(`p[lang=${code}]`).first();
+  let reads = 0;
+  page.on("request", request => {
+    if (request.url().includes("__data.json")) reads++;
+  });
+  await page.route("**/translation", async route => {
+    await arrives.promise;
+    await route.continue();
+  });
+  try {
+    await openApp(page, "/g/" + slug);
+    await clipLiesUnder(page);
+    await page.goBack();
+    await waitForState(clip, "playing");
+    const before = reads,
+      answer = page.waitForResponse("**/translation");
+    arrives.resolve();
+    expect((await answer).status()).toBe(200);
+    await expect.poll(() => db.pageTranslation.count({ where: { gameId: id, code } })).toBeGreaterThan(0);
+    // It came, and the clip stays.
+    await page.evaluate(async () => {
+      for (let turn = 0; turn < 20; turn++) await new Promise(requestAnimationFrame);
+    });
+    expect(reads).toBe(before);
+    await expect(clip).toBeVisible();
+    await expect(game).toHaveCount(0);
+
+    await page.goForward();
+    await waitForState(game, "ready");
+    await expect(translated).toBeVisible();
+    await game.locator("[data-pad-back]").first().click();
+    await waitForState(clip, "playing");
+    await expect(page).toHaveURL("/g/" + slug);
+  } finally {
+    arrives.resolve();
+    await context.close();
+    await db.pageTranslation.deleteMany({ where: { gameId: id, code } });
   }
 });

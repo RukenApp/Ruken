@@ -8,6 +8,7 @@
     loadThemeEditor,
     GamePageScreen,
     loadAchievementsList,
+    loadTranslated,
     loadGrownUpGate,
     loadVersionPick,
     type Gate,
@@ -164,7 +165,14 @@
   <GamePageScreen Achievements={AchievementsList} {reviewWords} game={arabic} />
 </Story>
 <Story asChild name="GamePageScreen translated for its reader">
-  <GamePageScreen Achievements={AchievementsList} {reviewWords} game={translated} />
+  {#await loadTranslated() then part}
+    <GamePageScreen
+      Achievements={AchievementsList}
+      {reviewWords}
+      note={part?.note}
+      game={part?.asAsked(translated) ?? translated}
+    />
+  {/await}
 </Story>
 <Story asChild name="GamePageScreen needs a gamepad">
   <GamePageScreen

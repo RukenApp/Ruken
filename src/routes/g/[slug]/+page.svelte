@@ -1,6 +1,6 @@
 <script lang="ts">
   import { loadFanTile, type GameFans } from "../../../features/creators/creators.browser.ts";
-  import { afterNavigate, beforeNavigate, goto, invalidateAll } from "$app/navigation";
+  import { afterNavigate, beforeNavigate, goto, invalidate, invalidateAll } from "$app/navigation";
   import { getContext, onDestroy } from "svelte";
   import { match, resolve } from "$app/paths";
   import { page } from "$app/state";
@@ -178,6 +178,15 @@
   }
   const navigation = $derived(page.state);
   const revealed = $derived(!preparing && !!navigation.revealed);
+  // Asks for what isn't in their language yet, if they read another one than English.
+  let translated = $state(false);
+  $effect(() => data.translated?.ask(page.params.slug!, data.translate, () => (translated = true)));
+  $effect(() => {
+    // Read again with the clip on screen, the feed would begin anew. It waits until they are back on this page.
+    if (!translated || revealed || preparing) return;
+    translated = false;
+    void invalidate("game:words", true);
+  });
   let feed: FeedScreen | undefined = $state();
   export const snapshot = {
     capture: () => (revealed ? feed?.capture() : undefined),
@@ -310,7 +319,8 @@
   {#if !revealed || !data.first}
     {#key data.game.state === "ready" ? data.game.slug : data.game.state}
       <GamePageScreen
-        game={data.game}
+        game={data.translated?.asAsked(data.game) ?? data.game}
+        note={data.translated?.note}
         store={data.parts.store ? store : undefined}
         reviews={data.parts.reviews ? reviews : undefined}
         reviewWords={data.parts.pickReviews?.(words.locale)}
