@@ -12,8 +12,8 @@ const game = (page: Page) => page.locator("[data-game-page]");
 test("a kind of game on the game page finds more of that kind, and Back returns to the game", async ({ page }) => {
   await openApp(page, "/g/test-orbit-hop");
   const kinds = page.getByRole("group", { name: w.tags });
-  await expect(kinds.getByRole("radio")).toHaveText(["Jumping", "Cozy"]);
-  await kinds.getByRole("radio", { name: "Cozy" }).click();
+  await expect(kinds.getByRole("button")).toHaveText(["Jumping", "Cozy"]);
+  await kinds.getByRole("button", { name: "Cozy" }).click();
   await expect(page).toHaveURL("/search?q=Cozy");
   const screen = page.getByRole("region", { name: words.common.search });
   await waitForState(screen, "results");

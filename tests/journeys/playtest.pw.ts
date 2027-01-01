@@ -5,11 +5,11 @@ import { openApp } from "../support/phone.ts";
 import { playing } from "../support/playing.ts";
 import { waitForState } from "../support/wait.ts";
 import { words } from "../../src/lib/words/en.ts";
-import { words as gamePage } from "../../src/lib/words/gamepage/en.ts";
+import { words as askToPlay } from "../../src/lib/words/asktoplay/en.ts";
 import { words as makerWords } from "../../src/lib/words/maker/en.ts";
 import type { PrismaClient } from "../support/generated/prisma/client.ts";
 
-const w = gamePage.playtestNotes,
+const w = askToPlay,
   m = makerWords.playtest;
 const maker = "seed-maker-pixel";
 const notes = (page: Page, state: string) => waitForState(page.locator("[data-playtest]"), state);

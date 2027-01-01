@@ -1,5 +1,4 @@
 <script module lang="ts">
-  import AchievementsList from "../features/games/AchievementsList.svelte";
   import { defineMeta } from "@storybook/sveltekit";
   import { words as reviewWords } from "../lib/words/reviews/en.ts";
   import { loadFanTile, type GameFans } from "../features/creators/creators.browser.ts";
@@ -8,6 +7,7 @@
     type EditorState,
     loadThemeEditor,
     GamePageScreen,
+    loadAchievementsList,
     loadGrownUpGate,
     loadVersionPick,
     type Gate,
@@ -151,6 +151,8 @@
       { code: "uncensored", name: "Uncensored version", line: "More blood and scarier bosses." },
     ],
   };
+
+  const AchievementsList = await loadAchievementsList();
 </script>
 
 {#snippet fanPage(tile: GameFans)}

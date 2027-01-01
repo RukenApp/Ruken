@@ -1,9 +1,8 @@
 <script module lang="ts">
-  import AchievementsList from "../features/games/AchievementsList.svelte";
   import { defineMeta } from "@storybook/sveltekit";
   import { words as reviewWords } from "../lib/words/reviews/en.ts";
   import { page } from "$app/state";
-  import { GamePageScreen, previewLook, type GamePage } from "../features/games/games.browser.ts";
+  import { GamePageScreen, loadAchievementsList, previewLook, type GamePage } from "../features/games/games.browser.ts";
   import ReviewsPlayStage from "./ReviewsPlayStage.svelte";
   import sets from "./game-sets.json";
   import shot from "../../tests/support/sample-game/0.jpg";
@@ -94,6 +93,8 @@
   function withScore() {
     Object.assign(page.data, { reviews: scored });
   }
+
+  const AchievementsList = await loadAchievementsList();
 </script>
 
 <Story asChild name="cant-yet" tags={["display"]}><ReviewForm data={{ ...data, seconds: 540 }} ondone={noop} /></Story>

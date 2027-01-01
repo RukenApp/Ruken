@@ -11,6 +11,7 @@ import { openApp } from "../support/phone.ts";
 import { settingsFixture } from "../support/settings.ts";
 import { waitForState } from "../support/wait.ts";
 import { words as gamePage } from "../../src/lib/words/gamepage/en.ts";
+import { words as askToPlay } from "../../src/lib/words/asktoplay/en.ts";
 import { words as makerWords } from "../../src/lib/words/maker/en.ts";
 
 const w = words.gettingIn,
@@ -247,7 +248,7 @@ test("on ruken.io a player wishlists a game that isn't out, playtests it, and pl
   const studioPage = await browser.newPage({ viewport: page.viewportSize(), baseURL });
   await studioPage.context().addCookies([{ name: AS_LIVE_COOKIE, value: "1", url: baseURL! }]);
   const maker = await settingsFixture(studioPage, info, "845");
-  const n = gamePage.playtestNotes,
+  const n = askToPlay,
     m = makerWords.playtest,
     publicId = Array.from(
       crypto.getRandomValues(new Uint8Array(10)),

@@ -1,8 +1,7 @@
 <script module lang="ts">
-  import AchievementsList from "../features/games/AchievementsList.svelte";
   import { defineMeta } from "@storybook/sveltekit";
   import { words as reviewWords } from "../lib/words/reviews/en.ts";
-  import { GamePageScreen, previewLook, type GamePage } from "../features/games/games.browser.ts";
+  import { GamePageScreen, loadAchievementsList, previewLook, type GamePage } from "../features/games/games.browser.ts";
   import { failedStore, pageOf, StorePage, StoreTile, tileOf } from "../features/store/store.browser.ts";
   import { words as w } from "../lib/words/store/en.ts";
   import sets from "./game-sets.json";
@@ -94,6 +93,8 @@
   };
   const look = previewLook({ set: 263, order: [0, 1, 2, 3], font: "young" }, sets);
   const retry = () => new Promise<void>(() => {});
+
+  const AchievementsList = await loadAchievementsList();
 </script>
 
 {#snippet onGame(name: string, themed = false)}
