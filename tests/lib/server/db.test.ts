@@ -10,6 +10,7 @@ import {
   prisma,
   type RequestConnection,
 } from "../../../src/lib/server/db.ts";
+import { finishFirst } from "../../../src/lib/server/finish-first.ts";
 
 const never = new Promise<never>(() => {});
 
@@ -119,6 +120,24 @@ describe("the request's database", () => {
     await failing.catch(() => {});
     await closing();
     expect(opened[0]?.closed).toBe(true);
+  });
+
+  it("answers at once, and closes the connection only after work that was told to finish first", async () => {
+    const { opened, request, after } = setUp();
+    let go = () => {};
+    const gate = new Promise<void>(open => (go = open));
+    const late: unknown[] = [];
+    await request(async () => {
+      await (prisma() as unknown as FakeClient).whoAnswers();
+      finishFirst(gate.then(async () => late.push(await (prisma() as unknown as FakeClient).whoAnswers())));
+      finishFirst(Promise.reject(new Error("no")));
+    });
+    await Bun.sleep(1);
+    expect(opened[0]!.closed).toBe(false);
+    go();
+    await Promise.all(after);
+    expect(late).toEqual(["connection 1"]);
+    expect(opened).toEqual([expect.objectContaining({ closed: true })]);
   });
 
   it("answers without waiting for a connection that never opens", async () => {

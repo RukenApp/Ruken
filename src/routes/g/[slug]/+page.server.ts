@@ -10,6 +10,7 @@ import { storeSlot } from "./store-slot.server.ts";
 import { talksSlot } from "./talks-slot.server.ts";
 import { tileOf } from "../../../features/store/store.ts";
 import { isOff } from "../../../lib/hidden.ts";
+import { finishFirst } from "../../../lib/server/finish-first.ts";
 import { systemClock } from "../../../lib/clock.ts";
 import { eligible, playtests } from "../../../features/playtest/playtest.ts";
 import { feedViewer, withBadges } from "../../feed/viewer.server.ts";
@@ -28,18 +29,37 @@ const apart = <T, U>(part: Promise<T>, instead: U): Promise<T | U> =>
 const feedBehind = async (slug: string, locals: App.Locals) =>
   withBadges(await feedOf(locals.root).pageForSlug(slug, ...(await feedViewer(locals))), locals);
 
-/** What people do on the page: their marks, reviews, talks and help. */
-async function partsOf(slug: string, locals: App.Locals) {
+/**
+ * Begins what the page shows beside the game while the game itself is still being read, so nobody waits for one after the other.
+ * Nothing of it is shown, and no fault in it told of, unless the game turns out to be one this person can see.
+ */
+function begin(slug: string, locals: App.Locals) {
   const { viewer, root } = locals,
     helps = !isOff(root, "help");
+  const begun = {
+    behind: feedBehind(slug, locals),
+    actions: pageActions(slug, viewer),
+    reviews: isOff(root, "reviews") ? null : reviewsSlot(slug, locals),
+    talks: isOff(root, "talks") ? null : talksSlot(slug, locals),
+    thread: helps && viewer ? openThreadId(viewer, slug) : null,
+    noHelp: helps ? helpShut(viewer, slug) : null,
+    aiChecks: helps && viewer ? checksMessages(root.looker) : null,
+  };
+  // This also hears of each one that fails, so none is left unheard.
+  finishFirst(Promise.allSettled(Object.values(begun)));
+  return begun;
+}
+
+/** What people do on the page: their marks, reviews, talks and help. */
+async function partsOf(begun: ReturnType<typeof begin>) {
   const [actions, reviews, talks, thread, noHelp, aiChecks] = await Promise.all([
-    pageActions(slug, viewer),
-    isOff(root, "reviews") ? null : apart(reviewsSlot(slug, locals), null),
-    isOff(root, "talks") ? null : apart(talksSlot(slug, locals), null),
+    begun.actions,
+    begun.reviews && apart(begun.reviews, null),
+    begun.talks && apart(begun.talks, null),
     // While nobody can say whether they have a thread open or may ask, the page doesn't offer help: a second thread could begin.
-    helps && viewer ? apart(openThreadId(viewer, slug), undefined) : null,
-    helps ? apart(helpShut(viewer, slug), true) : true,
-    helps && viewer ? checksMessages(root.looker) : null,
+    begun.thread && apart(begun.thread, undefined),
+    begun.noHelp ? apart(begun.noHelp, true) : true,
+    begun.aiChecks,
   ]);
   return { actions, reviews, talks, thread: thread ?? null, noHelp: noHelp || thread === undefined, aiChecks };
 }
@@ -56,20 +76,24 @@ const helpFor = (
 /** The store's tile, while the store is in sight. */
 const storeOf = (root: App.Locals["root"], ...given: Parameters<typeof storeSlot>) =>
   isOff(root, "store") ? null : storeSlot(...given);
+/** Whose fans' clips the page shows, while those are open. */
+const fansOf = (root: App.Locals["root"], slug: string) =>
+  gate(root, "/api/games/[slug]/fan-clips") ? { fans: slug } : {};
+/** Who asks to edit the page's look, which is for someone signed in. */
+const editorIn = (viewer: App.Locals["viewer"], url: URL) => (url.searchParams.get("edit") === "1" ? viewer : null);
 const NO_PARTS = { actions: null, reviews: null, talks: null, thread: null, noHelp: false, aiChecks: null };
 
 export const load: PageServerLoad = async ({ locals, params, parent, request, cookies, url }) => {
-  const { game, languages } = await parent(),
-    { slug } = params,
+  const { slug } = params,
     { viewer, root } = locals,
+    edits = editorIn(viewer, url),
+    begun = edits ? null : begin(slug, locals);
+  const { game, languages } = await parent(),
     now = new Date(systemClock.epochMs()),
     ready = game.state === "ready" ? game : null,
     adult = ready?.age === "age_18";
   const result = adult && viewer && url.searchParams.has("checked") ? await checkResult(viewer) : undefined;
-  const editor =
-    ready && viewer && url.searchParams.get("edit") === "1"
-      ? await themeEditor(slug, editsAs(viewer), ownsAs(viewer))
-      : null;
+  const editor = ready && edits ? await themeEditor(slug, editsAs(edits), ownsAs(edits)) : null;
   const soon = !!ready?.released && ready.released > now;
   const early = !!ready && !isOff(root, "early");
   // By a try link they can't use. Its card says the game isn't out, so an old address says nothing once it is.
@@ -77,21 +101,21 @@ export const load: PageServerLoad = async ({ locals, params, parent, request, co
     early && url.searchParams.has("try") && eligible({ state: "live", releasedAt: ready.released }, now, root.opensAt);
   // The page as players see it. While its maker edits the look, the rest of the page isn't read.
   const shown = ready && !editor ? ready : null;
+  const beside = shown && (begun ?? begin(slug, locals));
   const [look, behind, parts, store] = await Promise.all([
     early ? playtests(root).viewOf(slug, viewer) : null,
-    shown && !adult ? apart(feedBehind(slug, locals), null) : null,
-    shown ? partsOf(slug, locals) : NO_PARTS,
+    beside && !adult ? apart(beside.behind, null) : null,
+    beside ? partsOf(beside) : NO_PARTS,
     shown && storeOf(root, tileOf, slug, shown.maker, languages, { locals, request, cookies }),
   ]);
   const { actions, reviews, talks } = parts;
   const unseenLabel = behind?.unseen ? pickSendWords(languages).yourTurn.unseenLabel : undefined;
   const asks = !!actions && !actions.own;
-  const fans = !!shown && !soon && gate(root, "/api/games/[slug]/fan-clips");
   const counts = deeperOpen(root);
   return {
     counts,
     by: counts ? handedOn(request.headers.get("referer"), url.origin) : null,
-    ...(fans && { fans: slug }),
+    ...(shown && !soon && fansOf(root, slug)),
     ...helpFor(asks, parts),
     editor,
     first: behind,
