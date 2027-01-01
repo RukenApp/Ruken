@@ -134,6 +134,8 @@ test("a press that someone came back from without signing in doesn't come true w
     await button(page, words.follow.follow).click();
     await inCard(words.common.signIn).click();
     await expect(page).toHaveURL("/sign-in?next=%2Fg%2Ftest-orbit-hop");
+    // The address changes first. Back before the page does leaves the card over the game's page.
+    await expect(page.getByLabel(words.gettingIn.password).and(page.locator("input"))).toBeVisible();
     await page.goBack();
     await expect(page).toHaveURL("/g/test-orbit-hop");
     await page.locator("header").getByRole("button", { name: words.common.signIn, exact: true }).click();

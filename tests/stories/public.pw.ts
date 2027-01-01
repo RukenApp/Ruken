@@ -109,21 +109,21 @@ test("More opens beside the menu on a computer, and closes by keys, by a press o
 }) => {
   await open(page, "signed-out", COMPUTER);
   const summary = more(page).locator("summary"),
-    news = menu(page).getByRole("link", { name: "News" });
+    changelog = menu(page).getByRole("link", { name: "Changelog" });
   await summary.press("Enter");
-  await expect(news).toBeVisible();
-  expect((await news.boundingBox())!.x).toBeGreaterThan(256);
-  await news.focus();
+  await expect(changelog).toBeVisible();
+  expect((await changelog.boundingBox())!.x).toBeGreaterThan(256);
+  await changelog.focus();
   await page.keyboard.press("Escape");
-  await expect(news).toBeHidden();
+  await expect(changelog).toBeHidden();
   await expect(summary).toBeFocused();
   await summary.click();
   await page.mouse.click(1200, 500);
-  await expect(news).toBeHidden();
+  await expect(changelog).toBeHidden();
   await summary.press("Enter");
-  await expect(news).toBeVisible();
+  await expect(changelog).toBeVisible();
   await page.getByRole("button", { name: "Read more" }).first().focus();
-  await expect(news).toBeHidden();
+  await expect(changelog).toBeHidden();
 });
 
 for (const size of [
