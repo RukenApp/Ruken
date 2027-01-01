@@ -1,3 +1,4 @@
+import { placeOf } from "../../lib/server/rate-limit.ts";
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import type { Clock } from "../../lib/clock.ts";
 import { mayPlay, type PlayViewer } from "./may-play.ts";
@@ -52,7 +53,7 @@ export async function startPlay(
   const decision = mayPlay(found, input.viewer, new Date(clock.epochMs()));
   if ("refused" in decision) return decision;
   const { game, basis, pullId, userId } = decision;
-  const limit = await deps.rateLimiter.hit(`api:play-start:${input.clientAddress}`, PLAY_STARTS_PER_ADDRESS);
+  const limit = await deps.rateLimiter.hit(`api:play-start:${placeOf(input.clientAddress)}`, PLAY_STARTS_PER_ADDRESS);
   if (!limit.allowed) return { refused: "busy" } as const;
 
   const url = gameAddress(deps, game.publicId);

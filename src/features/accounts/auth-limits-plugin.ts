@@ -1,6 +1,6 @@
 import type { BetterAuthPlugin } from "better-auth";
 import { APIError, createAuthMiddleware, isAPIError } from "better-auth/api";
-import { RATE_LIMIT_ROWS_KEPT_MS, type RateLimiter, type RateLimitRule } from "../../lib/server/rate-limit.ts";
+import { RATE_LIMIT_ROWS_KEPT_MS, type RateLimiter, type RateLimitRule, placeOf } from "../../lib/server/rate-limit.ts";
 import { inboxOf, isEmail } from "./email.ts";
 import { hashNumber } from "./phone.ts";
 
@@ -131,7 +131,7 @@ export async function hitPasswordChangeLimit(
   number: string,
   clientAddress: string,
 ): Promise<boolean> {
-  const key = `api:auth:/account/change:${clientAddress}:${hashNumber(number, deps.secret)}`;
+  const key = `api:auth:/account/change:${placeOf(clientAddress)}:${hashNumber(number, deps.secret)}`;
   return (await deps.limiter.hit(key, { max: 5, windowMs: ONE_MINUTE_MS })).allowed;
 }
 
@@ -170,7 +170,7 @@ export function authLimitsPlugin(options: AuthLimitsOptions): BetterAuthPlugin {
             const path = ctx.path + (ctx.headers?.has(signedInHeader) ? ":signed-in" : "");
             for (const limit of limits) {
               const key = limit.perClientAddress
-                ? `api:auth:${path}:${clientAddress}:${numberKey}`
+                ? `api:auth:${path}:${placeOf(clientAddress)}:${numberKey}`
                 : `api:auth:${path}:${numberKey}${limit.suffix === undefined ? "" : `:${limit.suffix}`}`;
               const result = await limiter.hit(key, limit.rule);
               if (!result.allowed) {

@@ -3,7 +3,7 @@ import { asked, inAsked } from "../../lib/words/asked.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { pickHistoryWords } from "../../lib/words/history/index.ts";
 import { pickChangesWords } from "../../lib/words/changes/index.ts";
-import { GameError, text } from "./fields.ts";
+import { AGAIN_MS, GameError, text } from "./fields.ts";
 import { hasUndo, same, undoneAtOnce } from "./history.ts";
 import { forOwner } from "./own-game.ts";
 import type { MakerGame } from "./ports.ts";
@@ -53,7 +53,16 @@ export function updatesOf(owner: MakerGame, clock: Clock = systemClock) {
         const post = { ...asks, tellFollowers: tellFollowers ?? old?.tellFollowers ?? false };
         const now = new Date(clock.epochMs());
         const live = game.state === "live";
-        if (!old) return store.createPost(post, live, now);
+        if (!old) {
+          // Pressed again after the answer got lost, it doesn't go up twice. The game is held, so two at once can't either.
+          const [last] = await store.updates();
+          if (last && saysTheSame(post, last) && +now - +last.publishedAt < AGAIN_MS) {
+            if (post.tellFollowers === last.tellFollowers || game.hand?.edits) return last;
+            await store.saveTell(last.id, post.tellFollowers, now);
+            return { ...last, tellFollowers: post.tellFollowers };
+          }
+          return store.createPost(post, live, now);
+        }
         const held = live && !old.waiting;
         // Whether followers hear of it is no part of what an Owner is asked about, so it can't change on news that is out.
         if (held && game.hand?.edits && post.tellFollowers !== old.tellFollowers)

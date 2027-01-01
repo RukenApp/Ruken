@@ -1,5 +1,6 @@
 import type { Choices } from "../shell/consent.ts";
 import type { TeamRole } from "./teams.ts";
+import { timedFetch } from "../../lib/machines/budget.ts";
 
 export const sections = [
   "name",
@@ -60,7 +61,7 @@ export interface ComputerAsk {
 }
 
 export async function change(step: string, values: Record<string, string> = {}, signal?: AbortSignal) {
-  const response = await fetch("/api/accounts/settings", {
+  const response = await timedFetch("/api/accounts/settings", {
     method: "POST",
     headers: { "content-type": "application/json" },
     signal,

@@ -67,6 +67,7 @@ export const words = {
     passed: "Todo listo.",
     failed: "No pudimos confirmar que tengas 18 años o más.",
     unavailable: "La comprobación de edad no cargó.",
+    many: "Ya usaste todas las comprobaciones de edad de hoy. Inténtalo de nuevo mañana.",
   },
   feed: {
     feeds: "Feeds",
@@ -218,6 +219,7 @@ export const words = {
     sent: "Enviamos lo que falló, así que no tienes que escribir nada.",
   },
   common: {
+    central: "hora central de EE. UU.",
     back: "Atrás",
     close: "Cerrar",
     done: "Listo",

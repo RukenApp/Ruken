@@ -62,6 +62,7 @@ export const words = {
     passed: "確認できました。",
     failed: "18歳以上であることを確認できませんでした。",
     unavailable: "年齢確認を読み込めませんでした。",
+    many: "今日できる年齢確認はここまでです。明日、もう一度お試しください。",
   },
   feed: {
     feeds: "フィード",
@@ -212,6 +213,7 @@ export const words = {
     sent: "起きた問題の内容を送ったので、何も入力しなくて大丈夫です。",
   },
   common: {
+    central: "米国中部時間",
     back: "戻る",
     close: "閉じる",
     done: "完了",

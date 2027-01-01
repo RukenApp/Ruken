@@ -1,6 +1,6 @@
 import type { RequestHandler } from "./$types";
 import { clipsOf, clipShape, text } from "../../../../../../features/games/games.ts";
-import { bodyOf, makerRequest } from "../../maker.server.ts";
+import { bodyOf, makerRequest, makerUpload } from "../../maker.server.ts";
 import { notFromElsewhere, signedIn } from "../../../../../../lib/server/from-here.ts";
 
 export const GET: RequestHandler = notFromElsewhere(async ({ locals, params }) => {
@@ -11,7 +11,7 @@ export const GET: RequestHandler = notFromElsewhere(async ({ locals, params }) =
 });
 
 export const POST: RequestHandler = signedIn(async ({ request, locals, params }) => {
-  return makerRequest(params.game, locals, async (_, game) =>
+  return makerUpload(params.game, locals, async game =>
     clipsOf(locals.root, game, clipShape(params.shape)).upload(request),
   );
 });

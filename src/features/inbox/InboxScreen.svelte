@@ -17,6 +17,7 @@
   import InboxRow from "./InboxRow.svelte";
   import { notice, type InboxPage, type InboxFilter, type InboxRow as Row } from "./rows.ts";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
+  import { timedFetch } from "../../lib/machines/budget.ts";
 
   type More = "idle" | "loading" | "failed";
   let {
@@ -121,7 +122,7 @@
     const { signal } = controller;
     status = "loading";
     try {
-      const response = await fetch("/api/inbox?" + new URLSearchParams({ filter, cursor: next }), {
+      const response = await timedFetch("/api/inbox?" + new URLSearchParams({ filter, cursor: next }), {
         signal,
         headers: { [AS_HEADER]: shownAccount() },
       }).then(checkAccount);

@@ -27,7 +27,8 @@
     overClip?: boolean;
     /** The studio they use Ruken as, which stands in the place of You on every page. */
     using?: { name: string; photo: string | null } | null;
-    onpick?: (place: Place, button: HTMLButtonElement) => void;
+    /** Answers with a promise when it opens a page, and the pressed place is lit until that has come. */
+    onpick?: (place: Place, button: HTMLButtonElement) => unknown;
     onsearch?: () => void;
   } = $props();
 
@@ -37,6 +38,21 @@
     { place: "inbox", icon: "bell" },
     { place: "you", icon: "you" },
   ];
+  let asked = $state.raw<{ place: Place }>();
+  function pick(place: Place, button: HTMLButtonElement) {
+    const answer = onpick?.(place, button);
+    if (!(answer instanceof Promise)) return;
+    const mine = (asked = { place });
+    // One that fails stays unanswered, so OnTheWay.svelte hears of it.
+    void answer.finally(() => {
+      if (asked === mine) asked = undefined;
+    });
+  }
+  // Another page opened first.
+  $effect(() => {
+    void current;
+    asked = undefined;
+  });
   const named = (place: Place) =>
     place === "inbox" && inboxNew > 0
       ? words.menu.inboxNew(inboxNew)
@@ -63,11 +79,11 @@
     {/if}
     <button
       class="item"
-      class:on={place === current}
+      class:on={place === (asked?.place ?? current)}
       type="button"
       aria-label={named(place)}
       aria-current={place === current ? "page" : undefined}
-      onclick={event => onpick?.(place, event.currentTarget)}
+      onclick={event => pick(place, event.currentTarget)}
     >
       {#if place === "you" && using}
         <span class="as" aria-hidden="true">

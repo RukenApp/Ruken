@@ -85,6 +85,8 @@ it("keeps only the session, tier and result, and requires an adult and liveness"
   expect(await parse({})).toEqual({ ok: true, sessionId, tier: "face", outcome: "passed" });
   expect(await parse({ status: "In Review" })).toMatchObject({ outcome: "borderline" });
   expect(await parse({ status: "Declined" })).toMatchObject({ outcome: "failed" });
+  // News that says nothing yet is theirs all the same, so they needn't send it again.
+  expect(await parse({ status: "In Progress" })).toEqual({ ok: false, heard: true });
   const id = { status: "Approved", age: 19, portrait_image: "discarded" };
   expect(await parse({ decision: { ...decision, id_verifications: [id] } })).toEqual({
     ok: true,

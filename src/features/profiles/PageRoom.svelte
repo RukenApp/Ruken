@@ -24,6 +24,7 @@
   import RefusedPicture from "./RefusedPicture.svelte";
   import { PHOTO_MAX_BYTES, photoProblem } from "./photo.ts";
   import type { EditorPage, EditorProblem, EditorRoom } from "./ports.ts";
+  import { timedFetch } from "../../lib/machines/budget.ts";
 
   let {
     profile,
@@ -128,11 +129,14 @@
   async function upload(button: HTMLElement | null, signal: AbortSignal) {
     const remove = button?.dataset.remove !== undefined;
     const body = remove ? undefined : await cropBanner(photo!, size, x, y);
-    const response = await fetch(resolve("/api/make/page/banner") + "?as=" + String(page.data.as ?? "me"), {
-      method: remove ? "DELETE" : "PUT",
-      body,
-      signal,
-    });
+    const response = await (body ? fetch : timedFetch)(
+      resolve("/api/make/page/banner") + "?as=" + String(page.data.as ?? "me"),
+      {
+        method: remove ? "DELETE" : "PUT",
+        body,
+        signal,
+      },
+    );
     // Signed out or suspended since the page opened: its load sends them where they belong.
     if (response.status === 401) await invalidateAll();
     if (!response.ok) return { problem: response.status === 400 ? await response.text() : w.failed };

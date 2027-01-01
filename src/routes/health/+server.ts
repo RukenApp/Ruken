@@ -2,7 +2,10 @@
 import { json, type RequestHandler } from "@sveltejs/kit";
 import { healthOf } from "../../features/shell/health.ts";
 
-export const GET: RequestHandler = async ({ locals }) => {
+export const GET: RequestHandler = async ({ locals, url }) => {
+  const headers = { "cache-control": "no-store" };
+  // For a check every few minutes: the database sleeps when nobody asks, and its free plan counts the hours it is awake.
+  if (url.searchParams.get("only") === "site") return json({ ok: true }, { headers });
   const { status, body } = await healthOf(() => locals.root.askDatabase());
-  return json(body, { status, headers: { "cache-control": "no-store" } });
+  return json(body, { status, headers });
 };

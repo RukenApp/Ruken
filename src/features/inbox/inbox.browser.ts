@@ -1,4 +1,5 @@
 import { AS_HEADER, shownAccount } from "../../lib/machines/account.ts";
+import { timedFetch } from "../../lib/machines/budget.ts";
 export { default as AlertsPage } from "./AlertsPage.svelte";
 export { default as InboxScreen } from "./InboxScreen.svelte";
 export { default as InboxRow } from "./InboxRow.svelte";
@@ -27,7 +28,7 @@ export function afterVisiblePaint(mark: () => void) {
 
 export async function markInboxSeen(asOf: string, /** The Studio inbox of this studio, or of `me`. */ studio?: string) {
   try {
-    const response = await fetch("/api/inbox/seen", {
+    const response = await timedFetch("/api/inbox/seen", {
       method: "POST",
       headers: { "content-type": "application/json", [AS_HEADER]: shownAccount() },
       body: JSON.stringify(studio ? { asOf, studio } : { asOf }),

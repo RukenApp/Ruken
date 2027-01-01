@@ -14,6 +14,7 @@
   import { kept } from "../profiles/profiles.browser.ts";
   import type { MoneyNotice } from "./money/notices.ts";
   import "./studio.css";
+  import { timedFetch } from "../../lib/machines/budget.ts";
 
   let {
     inbox,
@@ -58,7 +59,7 @@
     loading = true;
     failed = false;
     try {
-      const response = await fetch(
+      const response = await timedFetch(
         "/api/inbox/studio?" + new URLSearchParams({ show, before: next, as: String(shown.data.as ?? "me") }),
         { signal },
       );

@@ -2,6 +2,7 @@
 // Everything else asks the request's Root for what it needs, so no other code needs Cloudflare and every test can
 // build its own. SvelteKit 3 hands a Worker's bindings to no hook (there is no `platform.env`): they belong to the
 // running request and are read from Cloudflare's own module.
+import { floods, type FloodCount } from "./flood.ts";
 import { env as platformEnv, waitUntil } from "cloudflare:workers";
 import { captureException } from "@sentry/sveltekit";
 import { PrismaClient } from "./generated/prisma/client.ts";
@@ -137,6 +138,8 @@ export interface AppRoot extends Root {
   mailer: Mailer;
   /** The language this request is answered in (hooks.server.ts). English for a job, which nobody asked for. */
   language: string;
+  /** Whether whoever asks for this path is over what one place may ask for in a minute (flood.ts). */
+  floods(path: string, address: () => string): Promise<boolean>;
   placeOf(request: Request): Place;
   /** The last text to a made-up number, or mail to a made-up address. Null in production. */
   lastText(to: string): { body: string; code?: string } | null;
@@ -219,6 +222,7 @@ interface Env {
   FEED_PUBLIC?: string;
   BACKUPS?: Backups;
   PRIVATE?: { feed: PrivateFeed; sendLimits(): Promise<SendLimits> };
+  FLOOD?: FloodCount;
   HYPERDRIVE: { connectionString: string };
   SENTRY_DSN?: string;
   PUBLIC_POSTHOG_KEY?: string;
@@ -410,6 +414,7 @@ export function rootOf(
       sendLimits: () => sendLimits(env.PRIVATE),
       privateFeed: () => env.PRIVATE?.feed ?? null,
       backups: () => env.BACKUPS ?? null,
+      floods: (path, address) => floods(env.FLOOD, path, address),
       askDatabase: async () => {
         await prisma().$queryRaw`SELECT 1`;
       },

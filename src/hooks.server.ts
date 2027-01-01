@@ -27,9 +27,12 @@ import { CONSENT_COOKIE, readConsent } from "./features/shell/consent.ts";
 import { sentryOptions } from "./features/shell/error-options.ts";
 import { environmentOf, cacheHandles } from "./features/shell/errors.ts";
 import { hiddenAt, offLine } from "./features/shell/hidden-addresses.ts";
+import { withinLimit } from "./features/shell/body-limit.ts";
 import { atBackDoor, httpsAddress, isPublicHost, publicAddress, unlisted } from "./features/shell/host.ts";
 import { copyLanguage, LANGUAGE_COOKIE, languageHere, languageOfRequest } from "./features/shell/languages.ts";
 import { pagePolicy, SAFE_HEADERS } from "./features/shell/page-policy.ts";
+import { alarm } from "./lib/server/alarm.ts";
+import { pickWords } from "./lib/words/index.ts";
 import { speak, spoken } from "./lib/words/every.ts";
 import { oldAddress } from "./features/shell/old-addresses.ts";
 import { telemetryOf } from "./features/shell/telemetry.ts";
@@ -362,6 +365,9 @@ const serve: Handle = async ({ event, resolve }) => {
   const location = publicAddress(event.url, event.request.method, event.route.id, root.play.siteOrigin);
   if (location) return moved(location);
   if (atBackDoor(event.url, event.route.id, root.play.siteOrigin)) return new Response(null, { status: 404 });
+  const request = withinLimit(event.request, event.route.id);
+  if (request instanceof Response) return request;
+  Object.assign(event, { request });
   // Whatever answers this request can say it in the person's language from here on.
   root.language = languageOfRequest(event.request, event.cookies);
   await speak(root.language);
@@ -383,7 +389,16 @@ const serve: Handle = async ({ event, resolve }) => {
         },
       });
     });
-  const app = sequence(scope, identify);
+  // Before anything asks the database, and once Sentry listens.
+  const crowd: Handle = async ({ event, resolve }) => {
+    if (!(await root.floods(event.url.pathname, event.getClientAddress))) return resolve(event);
+    alarm("flood: one place asked for too much and was told to wait");
+    return new Response(pickWords(root.language).gettingIn.many, {
+      status: 429,
+      headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store", "retry-after": "60" },
+    });
+  };
+  const app = sequence(crowd, scope, identify);
   // Staff rooms, jobs, the command line and what other programs ask are in English.
   const english = staffRoute(event.route.id) !== null || /^\/(?:api\/v1|jobs)\//.test(event.url.pathname);
   return answering(

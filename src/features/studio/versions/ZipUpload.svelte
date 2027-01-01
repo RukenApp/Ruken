@@ -12,6 +12,7 @@
   import { pickVersionWords } from "../../../lib/words/versions/index.ts";
   import { megabytes } from "../../gamefiles/gamefiles.browser.ts";
   import { post, type Zip } from "../answers.ts";
+  import { timedFetch } from "../../../lib/machines/budget.ts";
 
   type Going = { name: string; size: number; sent: number };
   type State = "none" | "going" | "opening" | "failed" | "refused";
@@ -124,7 +125,7 @@
 
   function stop() {
     stopping?.abort();
-    if (upload) void fetch(path + "/" + upload.id, { method: "DELETE" }).catch(() => {});
+    if (upload) void timedFetch(path + "/" + upload.id, { method: "DELETE" }).catch(() => {});
     clear();
   }
   function clear() {

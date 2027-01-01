@@ -848,6 +848,31 @@ it("never uses AbortSignal.any, which the oldest browsers Ruken is built for don
   expect(sourceFiles.filter(path => /AbortSignal\s*\.\s*any\s*\(/.test(readFileSync(path, "utf8")))).toEqual([]);
 });
 
+it("gives up on everything a page asks for: a bare fetch in the browser says itself when it ends", () => {
+  // The feed and sign-up have a clock around the whole of what they do. Nobody waits for the others.
+  const others = [
+    "src/features/feed/FeedScreen.svelte",
+    "src/features/accounts/GettingInSheets.svelte",
+    "src/features/profiles/FollowsCard.svelte",
+    "src/features/shell/Frame.svelte",
+    "src/lib/machines/budget.ts",
+    "src/lib/ui/GamepadHelp.svelte",
+    "src/routes/g/[slug]/+page.svelte",
+  ];
+  const browser = sourceFiles.filter(
+    path =>
+      /\.(?:svelte|ts)$/.test(path) &&
+      !/^src\/(?:lib\/server|stories)\/|\+server\.ts$|\.server\.ts$/.test(path) &&
+      !others.includes(path),
+  );
+  const endless = browser.filter(path =>
+    [...readFileSync(path, "utf8").matchAll(/(?<![\w.$])fetch\((?!\))[^;]*/g)].some(
+      ([call]) => !/waitOrLeave\(|waitBudget\(|keepalive: true/.test(call),
+    ),
+  );
+  expect(endless).toEqual([]);
+});
+
 it("asks what is drawn, and shows things over everything, only through the helpers that also work in Safari 16.4", () => {
   const helpers = ["src/lib/is-shown.ts", "src/lib/ui/on-top.ts"];
   expect(

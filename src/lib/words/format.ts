@@ -1,4 +1,4 @@
-import { pickMakerWords } from "./maker/index.ts";
+import { pickWords } from "./index.ts";
 import { shortCount } from "./short.ts";
 
 // Dates, times, numbers and prices in the person's language and country, and a game's release time in Central
@@ -68,7 +68,7 @@ export function makeFormat(place: Place, now: () => Date = () => new Date()) {
       return {
         today: centralDay(at) === centralDay(now()),
         day: new Intl.DateTimeFormat(locale, { timeZone: CENTRAL, month: "long", day: "numeric" }).format(at),
-        time: time + " " + pickMakerWords(place.language).questions.central,
+        time: time + " " + pickWords(place.language).common.central,
       };
     },
   };
