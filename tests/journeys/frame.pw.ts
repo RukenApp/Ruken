@@ -7,7 +7,7 @@ import { countScript, FEED_SCRIPT_LIMIT } from "../support/first-load.ts";
 import { hold } from "../support/hold.ts";
 import { layoutProblems, viewportProblems } from "../support/layout.ts";
 import { PAD, padReachesEverything, plugInPad, pressPad } from "../support/pad.ts";
-import { openApp, pageRoot, tabKey } from "../support/phone.ts";
+import { openApp, pageRoot, presetConsent, tabKey } from "../support/phone.ts";
 import { pageHasSettled, waitForState } from "../support/wait.ts";
 
 test("the frame opens Fresh with the top row, tabs and menu", async ({ page }) => {
@@ -236,6 +236,14 @@ test("a page that couldn't be asked for says so, and Try again opens it", async 
   await expect(page).toHaveURL(/\/studio/);
   await expect(again).toHaveCount(0);
 });
+/** A page gets lost, and the browser says so as Safari does, without the address. */
+const loseUnnamed = (page: Page) =>
+  page.evaluate(() => {
+    const reason = new TypeError("Importing a module script failed."),
+      promise = Promise.reject(reason);
+    promise.catch(() => {});
+    dispatchEvent(new PromiseRejectionEvent("unhandledrejection", { promise, reason }));
+  });
 test("a lost page that the browser doesn't name still gets its Try again", async ({ page }) => {
   for (const [from, to, press] of [
     ["/inbox", "/studio", (page: Page) => page.getByRole("link", { name: words.menu.studio, exact: true })],
@@ -248,19 +256,36 @@ test("a lost page that the browser doesn't name still gets its Try again", async
     const again = page.getByRole("button", { name: words.common.tryAgain, exact: true });
     // It gets lost the second time as well.
     for (let time = 0; time < 2; time++) {
-      // What Safari says, without the address.
-      await page.evaluate(() => {
-        const reason = new TypeError("Importing a module script failed."),
-          promise = Promise.reject(reason);
-        promise.catch(() => {});
-        dispatchEvent(new PromiseRejectionEvent("unhandledrejection", { promise, reason }));
-      });
+      await loseUnnamed(page);
       await expect(again).toBeVisible();
       await again.click();
       await expect(again).toHaveCount(0);
     }
     await ask.release();
     await expect(page).toHaveURL(url => url.pathname === to);
+  }
+});
+test("a lost page gets its Try again after a game's page put the clip under it", async ({ page }) => {
+  await presetConsent(page);
+  // A link from elsewhere often brings a search of its own.
+  for (const from of ["/g/test-orbit-hop", "/g/test-orbit-hop?utm_source=chat"]) {
+    const clip = await hold(page, "**/g/test-orbit-hop/__route.js");
+    // WebKit counts the page as loading for as long as the clip's address is held.
+    await page.goto(from, { waitUntil: "commit" });
+    await waitForState(pageRoot(page), "ready");
+    await clip.asked;
+    const ask = await hold(page, "**/search/__route.js");
+    await page.getByRole("radio", { name: "Cozy" }).click();
+    await ask.asked;
+    await clip.release();
+    await page.waitForFunction(() => JSON.stringify(history.state).includes("shared"));
+    await loseUnnamed(page);
+    const again = page.getByRole("button", { name: words.common.tryAgain, exact: true });
+    await expect(again).toBeVisible();
+    await again.click();
+    await ask.release();
+    await expect(page).toHaveURL(url => url.pathname === "/search");
+    await expect(again).toHaveCount(0);
   }
 });
 test("fonts come from the app's own address", async ({ page, baseURL }) => {
