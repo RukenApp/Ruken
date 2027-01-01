@@ -95,6 +95,7 @@ function fakeBin(dir: string, commands: Record<string, string>) {
   return bin;
 }
 
+const quick = ["actionlint", "fast"];
 const heavy = ["postgres", "stories", "journeys", "phone", "desktop"];
 const prTypes = ["opened", "synchronize", "reopened"];
 
@@ -107,18 +108,21 @@ describe("ci.yml: fast PR checks and full main builds", () => {
       workflow_dispatch: null,
     } as never);
     expect(ci.permissions).toEqual({ contents: "read" });
-    expect(Object.keys(ci.jobs).sort()).toEqual(["actionlint", "fast", ...heavy, "gate"].sort());
+    expect(Object.keys(ci.jobs).sort()).toEqual(["tested", ...quick, ...heavy, "gate"].sort());
     for (const name of heavy) {
+      expect(jobOf(ci, name).needs).toBe("tested");
       expect(jobOf(ci, name).if).toBe(
-        "github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')",
+        "${{ !cancelled() && needs.tested.outputs.passed != 'true' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) }}",
       );
     }
   });
 
-  test("actionlint and every fast check are mandatory", () => {
-    expect(jobOf(ci, "actionlint").if).toBeUndefined();
+  test("actionlint and every fast check are mandatory unless these files already passed", () => {
+    for (const name of quick) {
+      expect(jobOf(ci, name).needs).toBe("tested");
+      expect(jobOf(ci, name).if).toBe("${{ !cancelled() && needs.tested.outputs.passed != 'true' }}");
+    }
     const fast = jobOf(ci, "fast");
-    expect(fast.if).toBeUndefined();
     expect(fast.steps.filter(s => s.run).map(s => s.run)).toEqual([
       "pnpm install --frozen-lockfile",
       "pnpm lint",
@@ -226,18 +230,91 @@ describe("ci.yml: the computer app", () => {
   });
 });
 
+describe("ci.yml: tests that already passed on the same files", () => {
+  const job = jobOf(ci, "tested");
+  const look = step(job, "look");
+  const tree = "a".repeat(40);
+  type Run = { event: string; status: string; conclusion: string | null; head_commit: { tree_id: string } | null };
+  const full: Run = {
+    event: "workflow_dispatch",
+    status: "completed",
+    conclusion: "success",
+    head_commit: { tree_id: tree },
+  };
+  const ask = (runs: Run[], answers: { commit?: string; list?: string } = {}) => {
+    const dir = scratch();
+    writeFileSync(join(dir, "commit"), JSON.stringify({ sha: "b".repeat(40), tree: { sha: tree } }));
+    const listed = runs.map((run, at) => ({ ...run, html_url: `https://github.com/o/r/actions/runs/${at + 1}` }));
+    writeFileSync(join(dir, "list"), JSON.stringify({ workflow_runs: listed }));
+    const gh = `case "$2" in
+      repos/o/r/git/commits/${"b".repeat(40)}) ${answers.commit ?? 'cat "$HOME/commit"'} ;;
+      "repos/o/r/actions/workflows/ci.yml/runs?event=workflow_dispatch&per_page=100") ${answers.list ?? 'cat "$HOME/list"'} ;;
+      *) echo "asked for $2" >&2; exit 9 ;;
+    esac`;
+    const env = { GITHUB_REPOSITORY: "o/r", GITHUB_SHA: "b".repeat(40) };
+    return runStep(look.run!, dir, env, fakeBin(dir, { gh }));
+  };
+
+  test("only a push to main asks, and it can only read", () => {
+    expect(job.if).toBe("github.event_name == 'push' && github.ref == 'refs/heads/main'");
+    expect(job.permissions).toEqual({ contents: "read", actions: "read" });
+    expect(job.needs).toBeUndefined();
+  });
+
+  test("a full run that passed on the same files is enough, and is named", () => {
+    const r = ask([{ ...full, head_commit: { tree_id: "c".repeat(40) } }, full]);
+    expect(r.code).toBe(0);
+    expect(r.outputs).toEqual({ passed: "true" });
+    expect(r.stdout).toContain("https://github.com/o/r/actions/runs/2");
+  });
+
+  const no: Record<string, Run[]> = {
+    "no run at all": [],
+    "other files": [{ ...full, head_commit: { tree_id: "c".repeat(40) } }],
+    "a run that failed": [{ ...full, conclusion: "failure" }],
+    "a run that was cancelled": [{ ...full, conclusion: "cancelled" }],
+    "a run that still goes": [{ ...full, status: "in_progress", conclusion: null }],
+    "a pull request's fast checks": [{ ...full, event: "pull_request" }],
+    "a push, which may have skipped its tests": [{ ...full, event: "push" }],
+    "a run with no commit": [{ ...full, head_commit: null }],
+  };
+  for (const [what, runs] of Object.entries(no)) {
+    test(`every test runs after ${what}`, () => {
+      const r = ask(runs);
+      expect(r.code).toBe(0);
+      expect(r.outputs).toEqual({ passed: "false" });
+    });
+  }
+
+  test("every test runs when GitHub doesn't answer, or answers something else", () => {
+    for (const bad of ["exit 1", "echo '{}'", "echo nonsense", "true"]) {
+      for (const answers of [{ commit: bad }, { list: bad }]) {
+        const r = ask([full], answers);
+        expect(r.code).toBe(0);
+        expect(r.outputs).toEqual({ passed: "false" });
+      }
+    }
+  });
+});
+
 describe("ci.yml: gate", () => {
   const gate = jobOf(ci, "gate");
   const check = step(gate, "Check job results");
   const main = "refs/heads/main";
   const pr = "refs/pull/1/merge";
-  function run(event: string, ref: string, overrides: Record<string, string> = {}) {
+  function run(event: string, ref: string, overrides: Record<string, string> = {}, passed = "false") {
+    const asked = event === "push";
+    const already = asked && passed === "true";
     const results = Object.fromEntries(
-      ["actionlint", "fast", ...heavy].map(name => {
-        const expected = event === "pull_request" && heavy.includes(name) ? "skipped" : "success";
-        return [name, { result: overrides[name] ?? expected }];
+      [...quick, ...heavy].map(name => {
+        const expected = already || (event === "pull_request" && heavy.includes(name)) ? "skipped" : "success";
+        return [name, { result: overrides[name] ?? expected, outputs: {} }];
       }),
     );
+    results.tested = {
+      result: overrides.tested ?? (asked ? "success" : "skipped"),
+      outputs: asked && passed ? { passed } : {},
+    };
     return runStep(check.run!, scratch(), {
       GITHUB_EVENT_NAME: event,
       GITHUB_REF: ref,
@@ -260,7 +337,27 @@ describe("ci.yml: gate", () => {
     expect(run("merge_group", main)).toBe(1);
   });
 
-  for (const name of ["actionlint", "fast", ...heavy]) {
+  test("accepts a push to main with every job skipped only after a clear yes", () => {
+    const skipped = Object.fromEntries([...quick, ...heavy].map(name => [name, "skipped"]));
+    expect(run("push", main, {}, "true")).toBe(0);
+    for (const passed of ["false", ""]) expect(run("push", main, skipped, passed)).toBe(1);
+    for (const tested of ["failure", "cancelled", "skipped"]) {
+      expect(run("push", main, { ...skipped, tested }, "true")).toBe(1);
+    }
+    expect(run("workflow_dispatch", "refs/heads/topic", skipped)).toBe(1);
+    expect(run("pull_request", pr, skipped)).toBe(1);
+    for (const name of [...quick, ...heavy]) {
+      for (const result of ["failure", "cancelled", "success"])
+        expect(run("push", main, { [name]: result }, "true")).toBe(1);
+    }
+  });
+
+  test("a push to main whose look at earlier runs broke passes only with every test green", () => {
+    expect(run("push", main, { tested: "failure" }, "")).toBe(0);
+    expect(run("push", main, { tested: "failure", journeys: "skipped" }, "")).toBe(1);
+  });
+
+  for (const name of [...quick, ...heavy]) {
     test(`rejects unexpected ${name} outcomes`, () => {
       for (const result of ["failure", "cancelled", "skipped", "success"]) {
         if (result !== (heavy.includes(name) ? "skipped" : "success")) {

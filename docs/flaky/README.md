@@ -1,6 +1,6 @@
 # Flaky tests
 
-Keep one file per flake. Record the test, the run, the cause and the fix. Close the record after the affected job passes on two consecutive pushes. Keep the evidence here in case the failure returns.
+Keep one file per flake. Record the test, the run, the cause and the fix. Close the record after the affected job passes on the first try in two consecutive full runs, on a branch or on main. A push to main that skips its tests, because they already passed on the same files, is not a run of them. Keep the evidence here in case the failure returns.
 
 ## Slice 6 audit through 37c955c
 

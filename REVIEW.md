@@ -57,7 +57,7 @@ Check acceptance criteria, affected callers and journey coverage in the [feature
 - Check public text and logs for private names, secrets, credentials and session links. Verify author and committer identities.
 - Inspect permissions, checkout refs and bypass paths. Only run the base-commit validator in the write-enabled identity job.
 - PR edits rerun `commit-authors` independently without replacing `gate`. Verify mandatory fast checks and failure handling.
-- Postgres and browser suites run once per push to `main` and stay out of PR CI. Check that failed or skipped required jobs block deployment.
+- Postgres and browser suites stay out of PR CI. They run once per push to `main`, unless a full run already passed on the same git tree. Check that failed or skipped required jobs block deployment.
 - Review check results for the exact commit and inspect failures before passing it.
 
 ## Re-check

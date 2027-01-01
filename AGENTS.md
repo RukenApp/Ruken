@@ -63,7 +63,9 @@ contract compatible with `RukenApp/RukenPrivate`.
   Test locally before pushing, get independent review per [REVIEW.md](REVIEW.md) and wait for green `gate` and fail-closed `commit-authors`.
   Merge with a merge commit, never squash, and delete merged branches.
 - PR CI runs fast checks only. PR text edits rerun `commit-authors` independently. A push to `main` runs
-  fast checks, Postgres and Chromium/WebKit Storybook and journey tests once, all on Linux.
+  fast checks, Postgres and Chromium/WebKit Storybook and journey tests once, all on Linux, unless a full run by hand
+  (`gh workflow run ci.yml --ref <branch>`) already passed on exactly the same files. Then it skips them and deploys in minutes.
+  For that, join the newest `main` into the branch before its full run, and merge before `main` moves.
   Run the affected WebKit tests on a Mac before merging a screen change: Linux WebKit is close to Safari, not the same. Investigate failures immediately.
   Green `CI` on `main` automatically
   triggers `deploy.yml` to deploy `ruken` to `workers.dev`. `ruken.io` is served by `ruken` via Custom Domain.
