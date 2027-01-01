@@ -149,9 +149,9 @@
     >
       {#if shown === tab}
         {#if list.now === "loading"}
-          <!-- As tall as a list with nothing in it, or what is below would move from under a finger when that comes. -->
+          <!-- As tall as a list with nothing in it, or what is below would move from under a finger when that comes. Three shapes would be taller. -->
           <div class="coming">
-            <Skeleton shape={tab === "reposts" ? "tile" : "row"} />
+            <Skeleton shape={tab === "reposts" ? "tile" : "row"} count={2} />
             <div class="room" aria-hidden="true">{@render none(tab)}</div>
           </div>
         {:else if list.now === "failed"}

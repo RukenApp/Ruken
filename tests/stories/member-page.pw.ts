@@ -48,21 +48,26 @@ for (const story of stories) {
 test("a list on its way is as tall as one with nothing in it, so what is below stays under a finger", async ({
   page,
 }) => {
-  const panelOf = async (state: string) => {
-    await page.goto(storyPath(stories.find(entry => entry.name === "player reposts " + state)!.id));
+  const panelOf = async (tab: string, state: string) => {
+    await page.goto(storyPath(stories.find(entry => entry.name === `player ${tab} ${state}`)!.id));
     await storyHasSettled(page);
-    const panel = page.locator('[data-person-tab="reposts"]');
+    const panel = page.locator(`[data-person-tab="${tab}"]`);
     await waitForState(panel, state);
     return panel;
   };
-  for (const { viewport } of Object.values(LAYOUTS)) {
+  // Between a phone and a tablet the shapes are at their tallest.
+  for (const viewport of [...Object.values(LAYOUTS).map(layout => layout.viewport), { width: 520, height: 900 }]) {
     await page.setViewportSize(viewport);
-    const loading = await panelOf("loading");
-    const shapes = loading.locator('[role="status"] > *');
-    const [first, second] = [await shapes.nth(0).boundingBox(), await shapes.nth(1).boundingBox()];
-    expect(second!.y).toBe(first!.y);
-    expect(second!.x).toBeGreaterThan(first!.x + first!.width);
-    const { height } = (await loading.boundingBox())!;
-    expect((await (await panelOf("empty")).boundingBox())!.height).toBeCloseTo(height, 0);
+    for (const tab of ["reposts", "reviews"]) {
+      const loading = await panelOf(tab, "loading");
+      const { height } = (await loading.boundingBox())!;
+      if (tab === "reposts") {
+        const shapes = loading.locator('[role="status"] > *');
+        const [first, second] = [await shapes.nth(0).boundingBox(), await shapes.nth(1).boundingBox()];
+        expect(second!.y).toBe(first!.y);
+        expect(second!.x).toBeGreaterThan(first!.x + first!.width);
+      }
+      expect((await (await panelOf(tab, "empty")).boundingBox())!.height).toBeCloseTo(height, 0);
+    }
   }
 });
