@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { accountFixture, somewhereElse } from "../support/accounts.ts";
+import { accountFixture, birthdayOf, somewhereElse } from "../support/accounts.ts";
 import { settingsFixture } from "../support/settings.ts";
 import { openApp } from "../support/phone.ts";
 import { waitForState } from "../support/wait.ts";
@@ -36,9 +36,10 @@ test("a teen joins with an email, asks a parent by email, forgets the password a
     await byEmail(page);
     await field(page, words.field.email).fill("river@");
     await field(page, w.pickPassword).fill("eight123");
-    await pick(page, words.field.month, "January");
-    await pick(page, words.field.day, "1");
-    await pick(page, words.field.year, String(new Date().getFullYear() - 15));
+    const born = birthdayOf(15);
+    await pick(page, words.field.month, born.month);
+    await pick(page, words.field.day, born.day);
+    await pick(page, words.field.year, born.year);
     await pick(page, new RegExp("^" + emailWords.live), "United States");
     await button(by.text).click();
     await state("signup", "badphone");
@@ -178,9 +179,10 @@ test("an adult in Australia joins with an email, and someone of 17 can't", async
     const fill = async (years: number) => {
       await field(page, words.field.email).fill(email);
       await field(page, w.pickPassword).fill("eight123");
-      await pick(page, words.field.month, "January");
-      await pick(page, words.field.day, "1");
-      await pick(page, words.field.year, String(new Date().getFullYear() - years));
+      const born = birthdayOf(years);
+      await pick(page, words.field.month, born.month);
+      await pick(page, words.field.day, born.day);
+      await pick(page, words.field.year, born.year);
       await button(by.text).click();
     };
     await fill(17);
