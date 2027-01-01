@@ -511,7 +511,7 @@
     .bento {
       padding-inline: var(--space-3);
     }
-    .screen :global(.top) {
+    .top-wrap :global(.top) {
       gap: var(--space-1);
       padding-inline: var(--space-2);
     }
