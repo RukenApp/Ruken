@@ -40,6 +40,8 @@ test("a friend's game shows in Your turn with a dot, Remove takes it away only a
       }
       await route.continue();
     });
+    // Undo leaves after four seconds, and a slow computer can take longer than that to get to it.
+    await page.evaluate(() => document.documentElement.style.setProperty("--toast-stay", "60000ms"));
     const remove = page.getByRole("button", { name: "Remove from Your turn" });
     if (info.project.name.endsWith(" phone")) {
       const more = page.locator('[data-action="more"]');
