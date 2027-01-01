@@ -72,10 +72,8 @@
   // A page that is not the feed names itself in the top row, with Back.
   const title = $derived(page.data.title as string | undefined);
   // Missing games render their own game-page navigation, too.
-  const fullBleed = $derived(
-    (page.status === 404 && (page.route.id?.startsWith("/g/") || page.route.id === "/play/[slug]")) ||
-      (page.status === 200 && page.data.fullBleed === true),
-  );
+  const noGame = $derived(page.status === 404 && /^\/(g\/|play\/\[slug\]$)/.test(page.route.id ?? ""));
+  const fullBleed = $derived(noGame || (page.status === 200 && page.data.fullBleed === true));
   let way = $state<OnTheWay>();
   setContext<FrameContext>(FRAME, {
     get now() {
@@ -84,6 +82,9 @@
     back,
     retry: () => watch.retry(),
     language: () => (language = true),
+    get menu() {
+      return fullBleed && besideOnly && atFirst.beside ? bar : undefined;
+    },
     onTheWay: path => way?.ask(path),
     lost: (path, again) => way?.miss(path, again),
     // The clip behind a sign-in sheet isn't one that somebody watches.
@@ -95,8 +96,9 @@
   // `own` is a row the page draws itself, which goes with the page when there is no connection.
   const topRow = $derived(page.data.topRow !== false && (now !== "on" || page.data.topRow !== "own"));
   const menu = $derived(page.data.menu !== false);
-  // "computer": only where the menu stands down the left edge. On a phone or tablet the page keeps the whole screen (Search).
-  const besideOnly = $derived(page.data.menu === "computer");
+  // "computer": only where the menu stands down the left edge. On a phone or tablet the page keeps the whole screen (Search,
+  // a game's page, the Studio's rooms).
+  const besideOnly = $derived(noGame || page.data.menu === "computer");
   let room = $state(0);
   const publicPage = $derived(page.data.sideMenu === true);
   const current = $derived(
@@ -121,7 +123,9 @@
         "choose",
         "back",
         ...(fullBleed ? (["tabs"] as const) : []),
-        ...((menu && (!besideOnly || atFirst.now)) || publicPage ? (["menu-l", "menu-r"] as const) : []),
+        ...((menu && (!besideOnly || fullBleed || atFirst.beside)) || publicPage
+          ? (["menu-l", "menu-r"] as const)
+          : []),
         "help",
       ] as const
     ).map(job => ({
@@ -243,7 +247,8 @@
 <div
   class="page"
   class:bare={!menu}
-  class:beside={besideOnly}
+  class:beside={besideOnly && !fullBleed}
+  class:inside={besideOnly && fullBleed}
   class:headless={!topRow}
   class:bleed={fullBleed}
   style:--notice-room={notice && (publicPage || !fullBleed) ? `${room}px` : undefined}
@@ -287,17 +292,15 @@
             </div>
           {/if}
         </main>
-        {#if menu}
-          {#if !atFirst.now}{@render bar()}{/if}
-          {#if ask}<SignInAskCard
-              bind:open={ask}
-              onclose={closeAsk}
-              onsignin={() => location.assign("/sign-in?next=/me")}
-              onmake={() => location.assign("/sign-up?next=/me")}
-            />{/if}
-        {/if}
+        {#if menu && !atFirst.now}{@render bar()}{/if}
       </AppShell>
     {/if}
+    {#if ask}<SignInAskCard
+        bind:open={ask}
+        onclose={closeAsk}
+        onsignin={() => location.assign("/sign-in?next=/me")}
+        onmake={() => location.assign("/sign-up?next=/me")}
+      />{/if}
     <GamepadHelpCard jobs={padJobs} />
   </div>
   <OnTheWay bind:this={way} />
@@ -375,7 +378,7 @@
     .page {
       --menu-clear: var(--space-3);
     }
-    .page:not(.bare, .bleed) :global(header.top[data-state]) {
+    .page:not(.bare, .beside, .bleed) :global(header.top[data-state]) {
       padding-left: calc(2 * var(--space-3) + var(--feed-menu));
     }
   }
@@ -394,7 +397,11 @@
     .page.bare :global(header.top[data-state]) {
       padding-inline: max(var(--edge), (100% - var(--top-width, var(--reading-width))) / 2);
     }
-    .page:not(.bare, .bleed) :global(.top .wordmark) {
+    /* A page that draws itself takes that room inside its own background, and puts the menu there (PageMenu.svelte). */
+    .page.inside {
+      --menu-beside: var(--rail-clear);
+    }
+    .page:is(:not(.bare, .bleed), .inside) :global(.top .wordmark) {
       visibility: hidden;
     }
   }

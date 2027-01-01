@@ -23,7 +23,7 @@ export const load: PageServerLoad = async event => {
   if (!links.has(game)) redirect(303, "/make/" + game.slug);
   const { token, until } = await links.linkOf(game);
   return {
-    menu: false,
+    menu: "computer",
     slug: game.slug,
     name: game.name,
     link: event.url.origin + tryPath(token),

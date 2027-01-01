@@ -2,6 +2,7 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import LanguagePicker from "../shell/LanguagePicker.svelte";
+  import PageMenu from "../shell/PageMenu.svelte";
   import Button from "../../lib/ui/Button.svelte";
   import Icon from "../../lib/ui/Icon.svelte";
   import PageColours, { type PageLook } from "../../lib/ui/PageColours.svelte";
@@ -31,10 +32,11 @@
 </script>
 
 <PageColours {look}>
-  <div class="screen rk-solid" data-themed={!!look && look.main === look.text}>
+  <div class="screen rk-solid" class:playing={fromPlay} data-themed={!!look && look.main === look.text}>
     {#if fromPlay}
       <div class="pausebar"><Button onclick={onkeep}><Icon name="play" filled />{w.keepPlaying}</Button></div>
     {:else}
+      <PageMenu />
       <TopRow title={name} {onback} onlanguage={() => (language = true)} />
       {#if language}<LanguagePicker bind:open={language} />{/if}
     {/if}
@@ -53,7 +55,12 @@
     background: var(--pg-bg);
     color: var(--pg-text);
     min-height: 100dvh;
+    padding-left: var(--menu-beside);
     overflow-wrap: anywhere;
+  }
+  /* From a paused game the one way on is back to it: no menu, and no room for one. */
+  .screen.playing {
+    padding-left: 0;
   }
   .pausebar {
     position: sticky;

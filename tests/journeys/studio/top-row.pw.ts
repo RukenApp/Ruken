@@ -10,10 +10,10 @@ test("a studio page's own top row stays clear of the menu, and the app's row tak
 }, info) => {
   const { finish } = await question(page, info, undefined, ["956"]);
   try {
-    // One page with the menu, and one without it.
+    // One page with the menu, and one that has it only on a computer.
     for (const [path, menu] of [
       ["/make", true],
-      ["/studio/creator", false],
+      ["/studio/creator", info.project.name.endsWith("computer")],
     ] as const) {
       await openApp(page, path);
       await waitForState(pageRoot(page), "ready");
@@ -23,7 +23,7 @@ test("a studio page's own top row stays clear of the menu, and the app's row tak
       await expect(page.locator("header.top")).toHaveCount(1);
       const link = (await back.boundingBox())!,
         bar = page.locator("[data-pad-menubar]");
-      await expect(bar).toHaveCount(menu ? 1 : 0);
+      await expect(bar).toBeVisible({ visible: menu });
       if (menu) {
         const places = (await bar.boundingBox())!;
         const apart =
@@ -32,6 +32,12 @@ test("a studio page's own top row stays clear of the menu, and the app's row tak
           link.y >= places.y + places.height ||
           link.y + link.height <= places.y;
         expect(apart, "Back is clear of the menu").toBe(true);
+      } else {
+        const [left, right] = await own.evaluate(row => {
+          const { paddingLeft, paddingRight } = getComputedStyle(row);
+          return [paddingLeft, paddingRight];
+        });
+        expect(left, "the row keeps no room for a menu that isn't there").toBe(right);
       }
       await context.setOffline(true);
       await waitForState(pageRoot(page), "offline");

@@ -16,6 +16,6 @@ export const load: LayoutServerLoad = async ({ locals, params, setHeaders, url, 
   if (game.state === "missing") error(404);
   // Nobody can earn one yet, so none is shown.
   if (game.state === "ready" && !reportsOpen(locals.root)) game.achievements = [];
-  if (game.state !== "ready") return { game, fullBleed: true, address: url.pathname };
-  return { game: pageIn(game, language), tabName: game.name, fullBleed: true, address: url.pathname };
+  if (game.state !== "ready") return { game, fullBleed: true, menu: "computer", address: url.pathname };
+  return { game: pageIn(game, language), tabName: game.name, fullBleed: true, menu: "computer", address: url.pathname };
 };

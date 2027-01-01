@@ -19,7 +19,7 @@ export async function extraPage(event: RequestEvent) {
     earnedPerExtra(event.locals, game, [extra]),
   ]);
   return {
-    menu: false,
+    menu: "computer",
     slug: game.slug,
     extra,
     yours: yours[extra.id],

@@ -178,6 +178,8 @@
   --rail-width: 96px;
   /* Where a page starts beside the computer's menu. */
   --rail-clear: calc(var(--rail-width) + 2 * var(--space-5));
+  /* What a page that draws its own background keeps free on the left for the menu (Frame.svelte sets it). */
+  --menu-beside: 0px;
   --edge: 16px;
   /* The strip at the top that isn't ours: the clock and battery in the phone apps, the window's own buttons in the computer
      app, which sets this itself (apps/desktop). Pages and clips run behind it, and what a person reads or presses starts

@@ -220,7 +220,7 @@ test("the page that goes stays whole until the next one is over it", async ({ pa
 test("the menu keeps its shape and place between the feed and the other pages", async ({ page }, info) => {
   const account = await settingsFixture(page, info, "238");
   const places = async () => {
-    await expect(page.locator("nav.menu")).toBeVisible();
+    await expect(page.locator("nav.menu:visible")).toHaveCount(1);
     return page.locator("nav.menu :is(a, button):visible").evaluateAll(all =>
       all.map(one => {
         const { x, y, width, height } = one.getBoundingClientRect();
@@ -243,6 +243,35 @@ test("the menu keeps its shape and place between the feed and the other pages", 
       await expect(lit).toHaveCount(1);
       await expect(lit).toHaveAccessibleName(words.common.search);
     } else await expect(page.locator("nav.menu")).toBeHidden();
+    // So do a game's page and the Studio's rooms. A form that asks one thing after another has no menu anywhere.
+    for (const path of [
+      "/g/test-orbit-hop",
+      "/g/test-orbit-hop/reviews",
+      "/g/test-orbit-hop/talks",
+      "/g/no-such-game",
+      "/studio/creator",
+      "/studio/notices",
+      "/studio/switch",
+    ]) {
+      await openApp(page, path);
+      if (info.project.name.endsWith("computer")) {
+        expect(await places(), path).toEqual(onFeed);
+        // In the page's own colours, so it can be read on any of them.
+        const colour = (one: string) =>
+          page
+            .locator(one + ":visible")
+            .first()
+            .evaluate(node => getComputedStyle(node).color);
+        expect(await colour("nav.menu button"), path).toBe(await colour("header.top"));
+        // The feed stays loaded, out of sight, under a game's page, with a menu of its own.
+      } else await expect(page.locator("nav.menu:visible"), path).toHaveCount(0);
+    }
+    // Reviews opened from a paused game have one way on, back to the game.
+    for (const path of ["/studio/new", "/g/test-orbit-hop/reviews?fromPlay=1"]) {
+      await openApp(page, path);
+      await expect(page.locator("nav.menu"), path).toHaveCount(0);
+    }
+    expect(await page.locator("main").evaluate(main => getComputedStyle(main.parentElement!).paddingLeft)).toBe("0px");
   } finally {
     await account.finish();
   }
