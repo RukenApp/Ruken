@@ -137,3 +137,32 @@ test("a maker adds a version for grown-ups, a checker lets it in, and only a gro
     await fixture.finish();
   }
 });
+
+test("a maker takes a version's files from GitHub, and the game's own files stay as they were", async ({
+  page,
+}, info) => {
+  const fixture = await studio(page, info, "257"),
+    { db, slug, button, pick } = fixture,
+    screen = page.locator("[data-edition-screen]");
+  try {
+    const { base, pull } = await completeGame(page, fixture),
+      own = () => db.game.findUniqueOrThrow({ where: { slug }, select: { livePullId: true, pendingPullId: true } }),
+      before = await own();
+    const at = new Date(),
+      edition = { code: "short-one", name: "Short one", line: "Three levels.", adults: false };
+    await db.gameEdition.create({ data: { gameId: pull.gameId, ...edition, createdAt: at, changedAt: at } });
+    await openApp(page, base + "/versions/short-one");
+    await waitForState(screen, "draft");
+    await page.getByRole("link", { name: "Change: Its files" }).click();
+    await pick("star-quest");
+    await button("Get these files").click();
+    await waitForState(screen, "draft");
+    await expect(screen).toContainText("star-quest");
+    await openApp(page, base + "/versions/short-one");
+    await expect(screen).toContainText("star-quest");
+    await expect(screen).not.toContainText("Add its files.");
+    expect(await own()).toEqual(before);
+  } finally {
+    await fixture.finish();
+  }
+});

@@ -156,12 +156,18 @@
     else if (index === undefined || index !== previous) depth++;
     previous = index;
   });
+  /** Says first which page is asked for: Safari doesn't when one gets lost, and then Try again has nowhere to go. */
+  function go(path: string) {
+    way?.ask(path);
+    // eslint-disable-next-line svelte/no-navigation-without-resolve -- every caller resolves its path
+    return goto(path);
+  }
   function back(): void {
     if (depth > 0) history.back();
     else {
       const from = safeFromPath(page.url.searchParams.get("from"));
       const backTo = safeFromPath(page.data.backTo as string | undefined);
-      void goto(resolve((from ?? backTo ?? "/feed") as PathnameWithSearchOrHash));
+      void go(resolve((from ?? backTo ?? "/feed") as PathnameWithSearchOrHash));
     }
   }
 
@@ -297,12 +303,12 @@
   <MenuBar
     {current}
     inboxNew={page.data.inboxNew ?? 0}
-    onsearch={() => goto(resolve("/search"))}
+    onsearch={() => go(resolve("/search"))}
     onpick={(place, button) => {
-      if (place === "studio") return goto(resolve("/studio"));
-      else if (place === "inbox") return goto(resolve("/inbox"));
-      else if (place !== "you") return goto(resolve("/feed"));
-      else if (page.data.signedIn) return goto(resolve("/me"));
+      if (place === "studio") return go(resolve("/studio"));
+      else if (place === "inbox") return go(resolve("/inbox"));
+      else if (place !== "you") return go(resolve("/feed"));
+      else if (page.data.signedIn) return go(resolve("/me"));
       else {
         opener = button;
         ask = true;
@@ -357,7 +363,7 @@
       --menu-clear: var(--space-3);
     }
     .page:not(.bare, .bleed) :global(header.top[data-state]) {
-      padding-left: calc(2 * var(--space-3) + 4 * var(--target) + 5 * var(--space-1));
+      padding-left: calc(2 * var(--space-3) + var(--feed-menu));
     }
   }
   /* A computer has the menu as a rail down the left edge, with Ruken's mark atop it: the whole page starts after it,
@@ -367,7 +373,7 @@
       --menu-clear: var(--space-5);
     }
     .page:not(.bare, .bleed) {
-      padding-left: calc(var(--rail-width) + 2 * var(--space-5));
+      padding-left: var(--rail-clear);
     }
     .page:not(.bare, .bleed) :global(header.top[data-state]) {
       padding-left: var(--edge);

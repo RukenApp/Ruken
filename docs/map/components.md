@@ -107,7 +107,7 @@ Typing has two extra shapes on every field: with the phone's own keyboard up, th
 | Component | What it is | Drawn as |
 |---|---|---|
 | **Tile** | a solid felt-raised block on a page with its own small top row (title, a link at the right) and bottom row (one button, left aligned, arrow at the far right) | game page `.t` with `.tbot`; `.card` with `.ctop` `.cbot` (Ib St Sf Jn); landing `.lcard`, `.lband` |
-| **Row** | a picture or icon, a title, a line under it, a value or count, and an arrow. The staple of Settings, Studio rooms, the inbox and every staff list | `.rw`, `.ri`, `.room`, `.krow`, `.ib`, `.mrow`, `.hist` |
+| **Row** | a picture or icon, a title, a line under it, a value or count, and an arrow. One that is pressed is a solid button; one that only tells is plain, with a straight line above it. The staple of Settings, Studio rooms, the inbox and every staff list | `.rw`, `.ri`, `.room`, `.krow`, `.ib`, `.mrow`, `.hist` |
 | **PersonRow** | face, name, address, tick, Follow | followers, friends, team, staff, search results |
 | **GameTile** | a game's clip or picture, name, maker, a mark (New, Playtest, Live) | feed search, profile grid, More like this, game library |
 | **GameRow** | small clip, name, state pill, one line | Studio's Your games, staff To check, What you own |

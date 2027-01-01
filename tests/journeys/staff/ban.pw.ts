@@ -128,3 +128,45 @@ test("gone for good waits for a second person", async ({ page }, info) => {
     await checker.finish();
   }
 });
+
+test("an ask to close an account is taken back, and nobody can say yes to it any more", async ({ page }, info) => {
+  const checker = await settingsFixture(page, info, "247"),
+    { db, id } = checker,
+    member = "t" + crypto.randomUUID().replaceAll("-", "").slice(0, 23);
+  try {
+    await passStaffDoor(db, page.context(), id, { id: checker.sessionId }, "checker");
+    await db.user.create({
+      data: { id: member, name: "Robin", email: member + "@test.ruken.invalid", adultOn: new Date("2020-01-01") },
+    });
+    await openApp(page, "/staff/accounts/" + member);
+    await page.getByRole("button", { name: "Gone for good", exact: true }).click();
+    const asking = page.getByRole("dialog", { name: "Close Robin's account for good?" });
+    await asking.getByRole("radio", { name: "Fraud" }).click();
+    await asking.getByRole("textbox").fill("Three stolen cards.");
+    await asking.getByRole("button", { name: "Ask for a second yes" }).click();
+    await waitForState(call(page), "done");
+    const { id: askId } = await db.staffAsk.findFirstOrThrow({ where: { subjectId: member } }),
+      mine = page.locator(`[data-ask="${askId}"]`);
+    await mine.getByRole("button", { name: "Take it back" }).click();
+    const sure = page.getByRole("dialog");
+    await pageHasSettled(page, "dialog[open]");
+    await checkPage(page);
+    await sure.getByRole("button", { name: "Take it back" }).click();
+    await expect(mine).toHaveCount(0);
+    await expect(page.getByText("Taken back. Nothing changed.")).toBeVisible();
+
+    // It is gone for good from the page and from Safety, and it can be asked again.
+    await openApp(page, "/staff/accounts/" + member);
+    await expect(mine).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Gone for good", exact: true })).toBeVisible();
+    await openApp(page, "/staff/safety");
+    await expect(page.locator('[data-staff-room="safety"]')).toHaveAttribute("data-state", /^(ready|empty)$/);
+    await expect(mine).toHaveCount(0);
+    expect(await db.accountHold.count({ where: { userId: member } })).toBe(0);
+  } finally {
+    await db.staffAsk.deleteMany({ where: { subjectId: member } });
+    await db.user.deleteMany({ where: { id: member } });
+    await takeOffStaff(db, id);
+    await checker.finish();
+  }
+});

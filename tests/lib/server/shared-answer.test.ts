@@ -27,6 +27,12 @@ it("asks again after an empty answer", async () => {
   expect(await sharedAnswer("home", 900, read, store)).toBe("there");
 });
 
+it("asks again when what was kept can't be read", async () => {
+  const store = memory();
+  store.kept.set("https://shared.ruken.internal/home", new Response("half an ans"));
+  expect(await sharedAnswer("home", 900, async () => "there", store)).toBe("there");
+});
+
 it("still answers with no store, or with one that fails", async () => {
   const broken = { match: () => Promise.reject(new Error("no")), put: () => Promise.reject(new Error("no")) };
   expect(await sharedAnswer("home", 900, async () => 1, undefined)).toBe(1);

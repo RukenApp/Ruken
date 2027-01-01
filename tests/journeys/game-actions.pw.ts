@@ -149,6 +149,13 @@ test("a player follows the maker, turns the game's updates on and off, and repos
     await pressed(page, "Repost", true);
     await openApp(page, "/g/test-orbit-hop");
     for (const name of ["Following", bell, "Repost"]) await pressed(page, name, true);
+    await button(page, "Following").click();
+    await expect(page.getByText("Stopped following Test Maker Pixel")).toBeVisible();
+    await button(page, bell).click();
+    await expect(page.getByText("No more updates about Test Orbit Hop")).toBeVisible();
+    await openApp(page, "/g/test-orbit-hop");
+    await pressed(page, "Follow", false);
+    await waitForState(button(page, bell), "off");
     await button(page, "Repost").click();
     await pressed(page, "Repost", false);
     await button(page, "Undo").click();

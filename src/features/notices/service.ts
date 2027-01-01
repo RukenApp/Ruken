@@ -138,7 +138,7 @@ interface Post<One> {
 
 /** Emails each of them once, as long as there is room today. What surely didn't go waits for the next hour. */
 async function tell<One>(
-  who: string,
+  who: Side,
   mailer: Mailer,
   dues: One[],
   { claim, unclaim, mail }: Post<One>,
@@ -149,7 +149,7 @@ async function tell<One>(
   for (const due of dues) {
     if (!(await claim(due, clock))) continue;
     // Counted after, or two runs at once would use up the day's emails on people the other one told.
-    const room = await roomForNews(clock).catch(async (error: unknown) => {
+    const room = await roomForNews(clock, who).catch(async (error: unknown) => {
       await unclaim(due);
       throw error;
     });

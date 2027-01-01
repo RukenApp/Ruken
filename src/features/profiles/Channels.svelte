@@ -64,6 +64,7 @@
   }
   a,
   .channels :global(.row) {
+    margin: 0;
     background: var(--pg-card);
     color: var(--pg-text);
     overflow-wrap: anywhere;

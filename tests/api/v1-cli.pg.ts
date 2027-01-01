@@ -418,7 +418,7 @@ it("pins start, pending, slow, declined, incorrect and expired answers", async (
     const started = await post("start", {});
     expect(started.status).toBe(200);
     const input = await started.json();
-    expect(input.link).toBe("http://localhost/me/link?code=" + input.code);
+    expect(input.link).toBe("http://localhost/me/link");
     expect(input.secondsLeft).toBeGreaterThan(598);
     expect(input.wait).toBe(COMPUTER_WORDS.slowDown);
     if (scenario === "no") await service.answerSignIn({ code: input.code, userId, yes: false });

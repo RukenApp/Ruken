@@ -182,5 +182,9 @@
       min-height: var(--target-big);
       gap: var(--space-1);
     }
+    /* What a computer's menu has already (Search). */
+    .end :global([data-in-menu]) {
+      display: none;
+    }
   }
 </style>

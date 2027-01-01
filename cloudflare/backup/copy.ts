@@ -37,6 +37,10 @@ const NOW = "files/",
   DONE = "files-done";
 /** One run may ask 10,000 things of Cloudflare, and a copy takes up to four. What is left goes with the next run. */
 export const MOST_A_RUN = 2_000;
+/** Cloudflare stops a timed run after 15 minutes. One that stops by itself before that can say what is left. */
+export const RUN_MS = 12 * 60_000;
+/** Files on their way at once. One after another, a run managed about 600. A Worker may have six connections open. */
+const AT_ONCE = 5;
 
 async function all(bucket: Bucket, prefix?: string): Promise<Map<string, Stored>> {
   const found = new Map<string, Stored>();
@@ -82,7 +86,14 @@ export interface Copied {
   left: number;
 }
 
-export async function copyFiles(from: Bucket, to: Bucket, now: Date, most = MOST_A_RUN): Promise<Copied> {
+/** `hasTime` says whether the run may begin another file. */
+export async function copyFiles(
+  from: Bucket,
+  to: Bucket,
+  now: Date,
+  most = MOST_A_RUN,
+  hasTime = () => true,
+): Promise<Copied> {
   const [source, copies, was] = await Promise.all([all(from), all(to, NOW), all(to, WAS)]);
   const locked = new Set([...source.values()].filter(({ key }) => key.startsWith(LOCKED)).map(written));
   const did: Copied = { copied: 0, moved: 0, removed: 0, left: 0 };
@@ -107,7 +118,7 @@ export async function copyFiles(from: Bucket, to: Bucket, now: Date, most = MOST
   if (copies.size > FEW && ![...copies.keys()].some(key => source.has(keyOf(key))))
     throw new Error("Every file is gone. Nothing was set aside.");
 
-  let steps = 0;
+  const work: (() => Promise<void>)[] = [];
   const day = now.toISOString().slice(0, 10);
   /** Keeps the copy of what is gone or was replaced for a while. */
   const keep = async (copy: Stored) => {
@@ -125,36 +136,36 @@ export async function copyFiles(from: Bucket, to: Bucket, now: Date, most = MOST
     const copy = copies.get(NOW + key);
     copies.delete(NOW + key);
     if (copy && sameAs(copy) === sameAs(file)) continue;
-    if (steps >= most) {
-      did.left++;
-      continue;
-    }
-    steps++;
-    try {
+    work.push(async () => {
       if (copy) await keep(copy);
       const object = await from.get(key);
       // It went, or was locked, since the list was read. The next run sees that.
-      if (!object || object.etag !== file.etag) continue;
+      if (!object || object.etag !== file.etag) return;
       await to.put(NOW + key, object.body, {
         customMetadata: { ...object.customMetadata, "copy-of": object.etag },
         httpMetadata: object.httpMetadata,
       });
       did.copied++;
-    } catch {
-      // One that can't be copied doesn't stop the others. While one is left, no run counts as done, and the owner is told.
-      did.left++;
-    }
+    });
   }
   // What is left in `copies` isn't in the games' bucket any more.
-  for (const copy of copies.values()) {
-    if (steps >= most) {
-      did.left++;
-      continue;
-    }
-    steps++;
-    await keep(copy);
-    await to.delete(copy.key);
-  }
+  for (const copy of copies.values())
+    work.push(async () => {
+      await keep(copy);
+      await to.delete(copy.key);
+    });
+
+  did.left = Math.max(0, work.length - most);
+  const todo = work.slice(0, most).values();
+  await Promise.all(
+    Array.from({ length: AT_ONCE }, async () => {
+      for (const one of todo) {
+        // One that can't be done doesn't stop the others. While one is left, no run counts as done, and the owner is told.
+        if (!hasTime()) did.left++;
+        else await one().catch(() => did.left++);
+      }
+    }),
+  );
   if (!did.left) await to.put(DONE, now.toISOString());
   return did;
 }

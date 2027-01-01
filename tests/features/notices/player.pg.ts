@@ -401,6 +401,19 @@ it("sends again only what surely didn't go, and shares the day's room with news 
     }
   }));
 
+it("leaves room for makers' own news on a day when a maker with many followers puts up a game", () =>
+  inside(async () => {
+    await db().rateLimit.deleteMany();
+    const moss = await game("Moss Runner", { releasedAt: ago(60) });
+    for (let i = 0; i < 27; i++) await follow(moss.makerUserId, (await person()).id);
+    expect(await run()).toBe(25);
+    expect(await run()).toBe(0);
+    for (let i = 0; i < 15; i++) expect(await roomForNews(clock)).toBe(true);
+    expect(await roomForNews(clock)).toBe(false);
+    await db().rateLimit.deleteMany();
+    expect(await run()).toBe(2);
+  }));
+
 it("goes with the account", () =>
   inside(async () => {
     const who = await person(),

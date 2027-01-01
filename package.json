@@ -64,7 +64,11 @@
     ],
     "overrides": {
       "@prisma/config>deepmerge-ts": "8.0.2",
-      "prisma>mysql2": "3.24.5"
+      "@prisma/config>effect": "3.22.1",
+      "@sentry/bundler-plugins>glob": "15.0.14",
+      "minimatch@11": "11.0.25",
+      "prisma>mysql2": "3.25.0",
+      "ws@8": "8.23.4"
     }
   }
 }

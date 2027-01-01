@@ -5,7 +5,16 @@ import { heldAt } from "../../accounts/accounts.ts";
 import { receipted } from "../../actions/actions.ts";
 import { appendRecord, blot, recordLines, type Detail, type Press, type StaffJob } from "../../record/record.ts";
 import { inJob, rolesOf, TICK_ROOMS, type Tick } from "../jobs.ts";
-import { accessRows, endStaffSessions, resetCodeApp, stillOnStaff, type Presser } from "./access.ts";
+import type { CodeProblem } from "../rooms/asks.browser.ts";
+import {
+  accessRows,
+  endStaffSessions,
+  freshCode,
+  resetCodeApp,
+  stillOnStaff,
+  type Presser,
+  type TypedCode,
+} from "./access.ts";
 
 // Who is on staff, and every change to it. A person's job and the roles the features below staff read are written together.
 
@@ -120,6 +129,34 @@ export const pressOnce = <No extends string>(
     const no = await run(tx, at);
     return no ? refuse(no) : { result: { on: true } };
   });
+
+/**
+ * Runs a press that gives someone more on the staff pages, with the six numbers from the presser's own code app. They are asked last, so a
+ * press refused for anything else uses none up.
+ * Numbers that didn't count are counted on their own after it, since everything a refused press did is taken back.
+ */
+export async function pressWithCode(
+  receipt: Parameters<typeof receipted>[0],
+  by: Presser,
+  about: string,
+  refuse: (no: TeamRefusal) => 404,
+  code: TypedCode,
+  run: (tx: Tx, at: Date) => Promise<TeamRefusal | null>,
+) {
+  let no: Awaited<ReturnType<typeof freshCode>> = null;
+  const answer = await pressOnce(receipt, by, about, refuse, async (tx, at) => {
+    const refused = await run(tx, at);
+    if (refused) return refused;
+    no = await freshCode(tx, by, code);
+    return no && "missing";
+  });
+  const problem = no as CodeProblem | "missing" | null;
+  if (!problem || problem === "missing") return { answer };
+  const counted = await prisma().$transaction(async tx =>
+    (await stillOnStaff(tx, by)) ? await freshCode(tx, by, code) : "missing",
+  );
+  return { answer, problem: counted === "missing" ? undefined : (counted ?? problem) };
+}
 
 /** Asked again before an answer that shows the team. A press whose key was used before runs no transaction. */
 export const stillHere = (by: Presser) => stillOnStaff(prisma(), by);

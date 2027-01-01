@@ -1,6 +1,6 @@
 import { createHmac } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
-import { accountFixture, phoneOf, secret } from "../support/accounts.ts";
+import { accountFixture, birthdayOf, phoneOf, secret } from "../support/accounts.ts";
 import { openApp, pageRoot } from "../support/phone.ts";
 import { waitForState } from "../support/wait.ts";
 import { words } from "../../src/lib/words/en.ts";
@@ -121,10 +121,10 @@ test("a 13-year-old in Quebec sees the age refusal, which says 14, and nothing i
     // first clears the province.
     await pick(page, words.field.countryCode("+1"), "United States");
     await pick(page, words.field.countryCode("+1"), "Canada");
-    // Born on 1 January, so they are 13 for the whole of this year.
-    await pick(page, words.field.month, "January");
-    await pick(page, words.field.day, "1");
-    await pick(page, words.field.year, String(new Date().getFullYear() - 13));
+    const born = birthdayOf(13);
+    await pick(page, words.field.month, born.month);
+    await pick(page, words.field.day, born.day);
+    await pick(page, words.field.year, born.year);
     await button(w.text).click();
     await state("signup", "noprovince");
     await expect(page.getByRole("alert")).toHaveText(w.noprovince);
@@ -148,9 +148,10 @@ async function thirteenPicksQuebec(page: Page, { phone, readCode, button, state 
   await signup(page, phone);
   await page.getByLabel(w.pickPassword).and(page.locator("input")).fill("eight123");
   await pick(page, words.field.countryCode("+1"), "United States");
-  await pick(page, words.field.month, "January");
-  await pick(page, words.field.day, "1");
-  await pick(page, words.field.year, String(new Date().getFullYear() - 13));
+  const born = birthdayOf(13);
+  await pick(page, words.field.month, born.month);
+  await pick(page, words.field.day, born.day);
+  await pick(page, words.field.year, born.year);
   await button(w.text).click();
   await state("code", "waiting");
   await page.getByLabel(words.code.label, { exact: true }).fill(await readCode());

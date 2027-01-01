@@ -33,6 +33,13 @@ export const words = {
     body: (site: string) =>
       `Ruken: 你的账号将在14天后删除。想保留账号，或不是你本人操作？请在此之前登录： ${site}/sign-in`,
   },
+  newSignIn: {
+    subject: "你的Ruken有新的登录",
+    button: "设置新密码",
+    device: { phone: "手机", tablet: "平板", computer: "电脑" },
+    body: (site: string, where: string) =>
+      `Ruken: 你的账号有新的登录（${where}）。不是你本人？请设置新密码： ${site}/forgot-password`,
+  },
   signInPaused: {
     subject: "Ruken登录已暂停",
     button: "设置新密码",

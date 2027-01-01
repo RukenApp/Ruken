@@ -22,6 +22,11 @@ async function open(page: Page, name: string) {
   );
   return page.locator("[data-play-note]");
 }
+test("the card over a game that is getting ready plays its clip once the page is in", async ({ page }) => {
+  await open(page, "game");
+  await expect(page.locator("[data-game-loading] video")).toHaveAttribute("src", /\.mp4$|^data:|^\//);
+});
+
 /** How long a note stays. */
 const STAYS_MS = 5000;
 

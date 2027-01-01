@@ -9,7 +9,7 @@ import { visibleAges } from "../games/games.ts";
 import { apartSql } from "../people/people.ts";
 import { untilSql } from "../playtest/playtest.ts";
 import { NOTICE_KINDS, quietKinds, SOON, type NoticeChoices, type NoticeKind } from "./kinds.ts";
-import type { Stop } from "./stop.ts";
+import type { Side, Stop } from "./stop.ts";
 import { PLAYER_KINDS, type PlayerChoices, type PlayerKind } from "./player-kinds.ts";
 
 const { sql } = Prisma;
@@ -20,6 +20,8 @@ const FRESH_MS = 2 * 86_400_000;
 const SETTLE_MS = 60_000;
 /** Resend sends 100 emails a UTC day for free, and sign-in codes are among them. This many are for news, so a busy day never keeps anyone out. */
 const MOST_A_DAY = { max: 40, windowMs: 86_400_000 };
+/** How many of those may go to players, so one game by a maker with many followers leaves room for what makers need to hear. */
+const MOST_TO_PLAYERS = { ...MOST_A_DAY, max: 25 };
 /** What is told once a day goes from this hour on, in Chicago. */
 const DAILY_FROM = 9;
 
@@ -205,13 +207,12 @@ export async function dueNews(
 }
 
 /** Whether one more email about news may go today. */
-export const roomForNews = async (clock: Clock = systemClock) =>
-  (
-    await createRateLimiter(prisma(), clock).hit(
-      "mail:maker-notices:" + new Date(clock.epochMs()).toISOString().slice(0, 10),
-      MOST_A_DAY,
-    )
-  ).allowed;
+export async function roomForNews(clock: Clock = systemClock, side: Side = "maker") {
+  const limits = createRateLimiter(prisma(), clock),
+    day = new Date(clock.epochMs()).toISOString().slice(0, 10);
+  if (side === "player" && !(await limits.hit("mail:player-notices:" + day, MOST_TO_PLAYERS)).allowed) return false;
+  return (await limits.hit("mail:maker-notices:" + day, MOST_A_DAY)).allowed;
+}
 
 /**
  * Keeps that they are told, before the email goes. False when someone else told them, or when they picked something, changed their

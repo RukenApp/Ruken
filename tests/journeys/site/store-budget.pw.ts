@@ -7,10 +7,10 @@ import { waitForState } from "../../support/wait.ts";
 // The most script each page may bring once the store and the kit are on it: the browser's reading on `main` before Slice 9.
 // The store and the kit fit in that since the picture viewer and the report card come late, and the play page got a sixth smaller
 // once the page for a game that is gone came late too, and the game page left the Studio's words behind. Lower them when a page gets smaller; never raise them.
-const GAME_PAGE_SCRIPT_LIMIT = 178_000;
+const GAME_PAGE_SCRIPT_LIMIT = 172_000;
 /** The same page on ruken.io, where reviews, talks and playtests are off and their script stays away (src/routes/g/[slug]/+page.ts). */
-const LIVE_GAME_PAGE_SCRIPT_LIMIT = 166_000;
-const PLAY_SCRIPT_LIMIT = 133_000;
+const LIVE_GAME_PAGE_SCRIPT_LIMIT = 160_000;
+const PLAY_SCRIPT_LIMIT = 127_500;
 
 test("the game page's script stays within its limit", async ({ page }) => {
   const script = countScript(page);

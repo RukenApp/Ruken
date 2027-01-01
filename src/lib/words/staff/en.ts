@@ -487,6 +487,22 @@ export const words = {
       over: "Our AI stopped itself until the owner starts it again. This one is yours to decide.",
     },
   },
+  /** A game's languages, read together. A name is a language's, such as "Spanish (Español)". */
+  spoken: {
+    count: (n: number) => (n === 1 ? "1 language" : `${n} languages`),
+    ask: "Read each line beside its English. Does it say the same, with nothing rude in it?",
+    accept: (n: number) => (n === 1 ? "Let it in" : `Let all ${n} in`),
+    sure: (n: number, game: string) =>
+      n === 1
+        ? `Let this language in? People who play ${game} read it right away.`
+        : `Let these ${n} languages in? People who play ${game} read them right away.`,
+    back: (name: string) => `Send ${name} back`,
+    allIn: (n: number) => (n === 1 ? "It's in." : `All ${n} are in.`),
+    someIn: (n: number) => `${n} ${n === 1 ? "is" : "are"} in.`,
+    out: (names: string) => `These didn't go in: ${names}.`,
+    unsure: "We lost the connection, so this may or may not be in. To check still lists it if it isn't.",
+    unsureOf: (names: string) => `We can't tell if these went in: ${names}. Look in To check.`,
+  },
   queue: {
     yours: "Yours",
     everything: "Everything",
@@ -567,7 +583,7 @@ export const words = {
     play: "Open its page and play it",
     playLine: "As players see it. Come back here to decide.",
     off: "It isn't on Ruken right now, so there's no page to open.",
-    unlisted: "It talks to a website the maker didn't list",
+    unlisted: "It uses a website the maker didn't list",
     sites: (hosts: string) => "The maker says: uses " + (hosts || "no other websites"),
     decided: "What was decided",
     goesOut: (day: string) => `It goes out on ${day}. The maker hears then.`,
@@ -2017,6 +2033,7 @@ export const words = {
     owner: "Nobody can change the owner's job.",
     own: "This is you. Someone else has to change your job, your ticks or your sign-in.",
     ownPhone: 'Lost your phone? Follow "Owner lost their phone" in the Ruken guide.',
+    codeLine: "Giving someone more on the staff pages needs new numbers each time, even when you're signed in.",
     change: "Change job",
     changing: (name: string) => `Change ${name}'s job`,
     now: "Now",
@@ -2041,6 +2058,9 @@ export const words = {
     isPaused: (name: string) => `${name} is paused and can't sign in. It's in the record.`,
     pausedOn: (date: string) => `Paused since ${date}`,
     letBack: "Let them back in",
+    lettingBack: (name: string) => `Let ${name} back in?`,
+    letBackLine: "They can sign in to the staff pages again, with the ticks they had. " + inRecord,
+    letBackGo: (name: string) => `Let ${name} back in`,
     letBackDone: (name: string) => `${name} can sign in again. It's in the record.`,
     sayWhy,
     off: "Take off staff",
@@ -2053,6 +2073,8 @@ export const words = {
     isOff: (name: string) => `${name} is off staff. It's in the record.`,
     offSince: (date: string, name: string, why: string) => `Left staff ${date} · taken off by ${name} · "${why}"`,
     putBack: "Put them back",
+    puttingBack: (name: string) => `Put ${name} back on staff?`,
+    putBackGo: (name: string) => `Put ${name} back`,
     putBackLine: (job: string) => `They come back as ${job}, with nothing ticked.`,
     putBackDone: (name: string) => `${name} is back on staff. It's in the record.`,
     held: "This account is suspended or gone, so it can't be on staff.",
