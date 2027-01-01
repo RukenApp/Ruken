@@ -3,7 +3,7 @@ import { decodeCursor, empty, inboxLimit, inboxOptions, inboxPage, noStore } fro
 
 export const GET: RequestHandler = async ({ locals, url }) => {
   if (!locals.viewer) return empty(401);
-  const limit = await inboxLimit(locals.viewer.userId, "read");
+  const limit = await inboxLimit(locals.viewer, "read");
   if (!limit.allowed) return empty(429, limit.retryAfterSeconds);
   const params = url.searchParams;
   const filter = params.get("filter") ?? "everything";

@@ -1,4 +1,5 @@
 import { browseFeed, SEARCH_LONGEST, searchFeed } from "../../features/feed/feed.ts";
+import { pageAs } from "../../features/studios/studios.ts";
 import { lastPlayed } from "../../features/you/you.ts";
 import type { PageServerLoad } from "./$types";
 
@@ -9,23 +10,31 @@ export const load: PageServerLoad = async ({ url, locals, setHeaders }) => {
   setHeaders({ "cache-control": "no-store", "x-robots-tag": "noindex" });
   const query = (url.searchParams.get("q") ?? "").slice(0, SEARCH_LONGEST).trim();
   const longest = SEARCH_LONGEST;
-  const viewer = locals.viewer;
+  // Nobody plays as a studio, so what they played last is their own.
+  const { viewer, person } = locals;
   if (!query) {
     // Without either, the page still says what to type.
     const [browse, played] = await Promise.all([
-      browseFeed(viewer?.ageBand ?? null, viewer?.userId ?? null).catch(() => null),
-      viewer ? lastPlayed(viewer, LAST_PLAYED).catch(() => []) : [],
+      browseFeed(viewer?.ageBand ?? null, viewer?.userId ?? null, viewer?.personId).catch(() => null),
+      person ? lastPlayed(person, LAST_PLAYED).catch(() => []) : [],
     ]);
-    return { query, longest, found: null, browse, played };
+    return { ...pageAs(locals), query, longest, found: null, browse, played };
   }
   try {
     return {
+      ...pageAs(locals),
       query,
       longest,
-      found: await searchFeed(query, viewer?.ageBand ?? null, viewer?.userId ?? null, locals.root.hides),
+      found: await searchFeed(
+        query,
+        viewer?.ageBand ?? null,
+        viewer?.userId ?? null,
+        locals.root.hides,
+        viewer?.personId,
+      ),
     };
   } catch {
     // A nonempty query with no answer is retryable. Never serialize database errors.
-    return { query, longest, found: null };
+    return { ...pageAs(locals), query, longest, found: null };
   }
 };

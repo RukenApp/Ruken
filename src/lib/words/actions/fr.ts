@@ -24,6 +24,12 @@ export const words = {
     back: "Retour à Nouveau",
   },
   unfollowed: (name: string) => `Tu ne suis plus ${name}`,
+  /** After a press made as a studio. */
+  as: {
+    like: (name: string) => `Aimé en tant que ${name}`,
+    save: (name: string) => `Enregistré en tant que ${name}`,
+    follow: (name: string) => `Suivi en tant que ${name}`,
+  },
   wishlist: (game: string) => `On te préviendra à la sortie ${de(game)}`,
   removed: "Retiré de ta liste de souhaits",
   updates: (game: string) => `Les nouveautés ${de(game)} arriveront dans ta boîte de réception`,

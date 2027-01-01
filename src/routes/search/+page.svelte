@@ -20,7 +20,12 @@
   const actions = pickActionWords(locale);
   const people = $derived.by(() => {
     // Makers are found signed out too, and Follow then asks to sign in first.
-    const commands = pageCommands("/search?q=" + encodeURIComponent(data.query), !!data.signedIn, actions.failed);
+    const commands = pageCommands(
+      "/search?q=" + encodeURIComponent(data.query),
+      !!data.signedIn,
+      actions.failed,
+      data.using,
+    );
     const follows = new Map(
       [...(data.found?.makers ?? []), ...(data.found?.members ?? [])].flatMap(({ handle, name, following }) =>
         following === undefined
@@ -28,7 +33,13 @@
           : [
               [
                 handle,
-                commands.toggle(handle, following, (id, on) => followMaker(handle, id, on), actions.unfollowed(name)),
+                commands.toggle(
+                  handle,
+                  following,
+                  (id, on) => followMaker(handle, id, on),
+                  actions.unfollowed(name),
+                  data.using ? actions.as.follow(data.using.name) : undefined,
+                ),
               ] as const,
             ],
       ),

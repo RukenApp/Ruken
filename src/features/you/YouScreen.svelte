@@ -1,5 +1,6 @@
 <!-- Your own things alone, for someone who has no page of their own to put them on yet. -->
 <script lang="ts">
+  import NameButton from "../../lib/ui/NameButton.svelte";
   import IconButton from "../../lib/ui/IconButton.svelte";
   import Row from "../../lib/ui/Row.svelte";
   import { getWords } from "../../lib/ui/words.ts";
@@ -7,7 +8,16 @@
   import OwnLibrary from "./OwnLibrary.svelte";
   import { visit as navigate, words, type Home } from "./controls.svelte.ts";
 
-  let { visit = navigate, ...home }: Home & { visit?: (path: string) => void } = $props();
+  let {
+    visit = navigate,
+    name,
+    onswitch,
+    ...home
+  }: Home & {
+    visit?: (path: string) => void;
+    /** The studio they use Ruken as. */ name?: string;
+    /** Opens the list of accounts they may use Ruken as. */ onswitch?: (near: { x: number; y: number }) => void;
+  } = $props();
   const w = words(),
     settings = getWords();
   const lists = (["saved", "liked", "reposts"] as const).filter(list => list !== "reposts" || !hides("reposts"));
@@ -15,7 +25,9 @@
 
 <section>
   <header>
-    <h1>{w.title}</h1>
+    <h1>
+      {#if onswitch}<NameButton name={name ?? w.title} onpress={onswitch} />{:else}{name ?? w.title}{/if}
+    </h1>
     <IconButton icon="gear" label={settings.feed.settings} onclick={() => visit("/settings")} />
   </header>
   <OwnLibrary {...home} {visit} />

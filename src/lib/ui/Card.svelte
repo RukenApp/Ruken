@@ -38,6 +38,7 @@
     beside = false,
     scrolls = false,
     lightFields = false,
+    near,
     onback,
     onlanguage,
     onclose,
@@ -58,6 +59,8 @@
     scrolls?: boolean;
     /** Its text boxes are white, where the mockups draw them so (`.rk-light-fields`, tokens.css). */
     lightFields?: boolean;
+    /** On a computer it stands here, in pixels, beside what opened it, and nothing behind it dims. */
+    near?: { x: number; y: number };
     onback?: () => void;
     onlanguage?: () => void;
     onclose?: () => void;
@@ -262,6 +265,9 @@
   class:typing
   class:rk-light-fields={lightFields}
   class:beside
+  class:near={!!near}
+  style:--near-x={near && `${near.x}px`}
+  style:--near-y={near && `${near.y}px`}
   style:--keyboard-up={typing ? `${keysUp / 16}rem` : undefined}
   onpointerdown={startPress}
   onmousedown={startPress}
@@ -604,6 +610,18 @@
       bottom: calc(var(--keyboard-up) + var(--space-2));
       transform: translateX(-50%);
       max-height: calc(100dvh - var(--keyboard-up) - var(--space-3) - var(--window-top));
+    }
+  }
+  @media (min-width: 68.75rem) and (min-height: 37.5rem) {
+    .card.near:not(.typing) {
+      inset: var(--near-y) auto auto var(--near-x);
+      transform: none;
+      width: var(--card-width-upright);
+      max-height: calc(100vh - var(--near-y) - var(--space-3));
+      padding: var(--space-5);
+    }
+    .card.near::backdrop {
+      background: none;
     }
   }
   @keyframes rise {

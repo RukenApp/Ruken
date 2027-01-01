@@ -1,5 +1,6 @@
 <!-- Instagram Reels private collections. -->
 <script lang="ts">
+  import { page } from "$app/state";
   import LanguagePicker from "../shell/LanguagePicker.svelte";
   import Card from "../../lib/ui/Card.svelte";
   import Tabs from "../../lib/ui/Tabs.svelte";
@@ -19,7 +20,7 @@
 
 <Card open onlanguage={() => (language = true)} look="solid" title={w.title} onclose={() => visit("/me")}>
   <section data-you="lists" data-tab={tab} data-state={load ?? (games.length ? "ready" : "empty")}>
-    <PrivateLine />
+    <PrivateLine studio={!!page.data.using} />
     <Tabs manual {tabs} label={w.title} value={tab} onchange={next => visit("/me/" + next)} />
     <MarkGrid {load} {tab} {games} />
   </section>

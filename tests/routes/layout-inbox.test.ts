@@ -23,7 +23,7 @@ async function layout(viewer: typeof member | null, more: object = {}, productio
     depends,
     url,
     request: new Request(url),
-    locals: { viewer, person: viewer, choiceOf: viewer?.userId ?? null, root, ...more },
+    locals: { viewer, person: viewer, choiceOf: viewer?.userId ?? null, root, hides: root.hides, ...more },
     cookies: { get: () => undefined },
   } as never);
   expect(depends).toHaveBeenCalledWith("inbox:new");

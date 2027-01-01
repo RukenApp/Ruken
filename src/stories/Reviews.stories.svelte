@@ -2,7 +2,7 @@
   import { defineMeta } from "@storybook/sveltekit";
   import { words as reviewWords } from "../lib/words/reviews/en.ts";
   import { page } from "$app/state";
-  import { GamePageScreen, previewLook, type GamePage } from "../features/games/games.browser.ts";
+  import { GamePageScreen, loadAchievementsList, previewLook, type GamePage } from "../features/games/games.browser.ts";
   import ReviewsPlayStage from "./ReviewsPlayStage.svelte";
   import sets from "./game-sets.json";
   import shot from "../../tests/support/sample-game/0.jpg";
@@ -93,6 +93,8 @@
   function withScore() {
     Object.assign(page.data, { reviews: scored });
   }
+
+  const AchievementsList = await loadAchievementsList();
 </script>
 
 <Story asChild name="cant-yet" tags={["display"]}><ReviewForm data={{ ...data, seconds: 540 }} ondone={noop} /></Story>
@@ -140,10 +142,10 @@
 </Story>
 {#snippet reviews()}<ReviewsTile data={scored} />{/snippet}
 <Story asChild name="GamePageScreen felt reviews" beforeEach={withScore}>
-  <GamePageScreen {reviewWords} {game} {reviews} onback={noop} />
+  <GamePageScreen Achievements={AchievementsList} {reviewWords} {game} {reviews} onback={noop} />
 </Story>
 <Story asChild name="GamePageScreen Wada reviews" beforeEach={withScore}>
-  <GamePageScreen {reviewWords} game={{ ...game, look }} {reviews} onback={noop} />
+  <GamePageScreen Achievements={AchievementsList} {reviewWords} game={{ ...game, look }} {reviews} onback={noop} />
 </Story>
 <Story asChild name="ReviewShell Wada list">
   <ReviewShell {...shell} heading="3 reviews"><ReviewsTile full data={scored} /></ReviewShell>

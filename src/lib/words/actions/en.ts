@@ -19,6 +19,12 @@ export const words = {
     back: "Back to Fresh",
   },
   unfollowed: (name: string) => `Stopped following ${name}`,
+  /** After a press made as a studio. */
+  as: {
+    like: (name: string) => `Liked as ${name}`,
+    save: (name: string) => `Saved as ${name}`,
+    follow: (name: string) => `Followed as ${name}`,
+  },
   wishlist: (game: string) => `We'll tell you when ${game} comes out`,
   removed: "Taken off your wishlist",
   updates: (game: string) => `Updates about ${game} will come to your inbox`,

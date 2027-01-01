@@ -2,7 +2,7 @@ import { isTheirs, type Team } from "../accounts/accounts.ts";
 import { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { escapeLike, type Candidate } from "./search.ts";
-import { apartSql, apartOf, notApart } from "../people/people.ts";
+import { apartSql, apartOf, notApart, type Askers } from "../people/people.ts";
 import { chicagoDayOf, CALENDAR_ZONE, systemClock, type Clock } from "../../lib/clock.ts";
 import { prisma } from "../../lib/server/db.ts";
 import type { Counts, EncodedClip, FeedRepository, ListedGame, Maker, PlayDayRow } from "./ports.ts";
@@ -10,7 +10,7 @@ import type { Counts, EncodedClip, FeedRepository, ListedGame, Maker, PlayDayRow
 // V1 play/time.ts: only sessions started at most one day before the window can still send beats.
 const PLAY_SESSION_LIFE_MS = 24 * 60 * 60 * 1000;
 
-async function discovery(viewerId: string | null, ids: string[]) {
+async function discovery(viewerId: Askers, ids: string[]) {
   const [{ muted }, rows] = await Promise.all([
     apartOf(viewerId),
     prisma().user.findMany({
@@ -27,8 +27,9 @@ const memberRule = { max: 30, windowMs: 60_000 };
 export function feedRepository(
   clock: Clock = systemClock,
   pulse: () => boolean = () => false,
+  /** Who uses Ruken as the studio that reads. Their blocks and mutes hold as well. */ personId?: string,
 ): FeedRepository & {
-  discovery: typeof discovery;
+  discovery: (viewerId: string | null, ids: string[]) => ReturnType<typeof discovery>;
   members: (
     viewerId: string,
     wanted: string,
@@ -39,6 +40,7 @@ export function feedRepository(
   grownMakers: (userIds: readonly string[]) => Promise<string[]>;
 } {
   const db = prisma();
+  const both = (viewerId: string | null): Askers => (viewerId && personId ? [viewerId, personId] : viewerId);
 
   async function games(slugs: readonly string[] | null, soon = false): Promise<ListedGame[]> {
     const now = new Date(clock.epochMs());
@@ -182,13 +184,13 @@ export function feedRepository(
           EXISTS (SELECT FROM "MakerFollow" f WHERE f."makerId" = u.id AND f."followerId" = ${viewerId}) AS following
         FROM "MakerPage" p JOIN "User" u ON u.id = p."userId"
         WHERE p.listed AND u.status = 'active' AND u.id NOT IN (${viewerId}, 'ruken-custodian')
-          AND ${apartSql(viewerId, Prisma.sql`u.id`)}
+          AND ${apartSql(both(viewerId), Prisma.sql`u.id`)}
           AND u.id <> ALL(${muted}::text[]) AND p.handle <> ALL(${omit}::text[])
           AND (p.handle = ${address} OR (${adult} AND
             (p.handle LIKE ${prefix} OR lower(p.name) LIKE ${prefix} OR lower(p.name) LIKE ${"% " + prefix})))
         ORDER BY (p.handle = ${address}) DESC, p.handle LIMIT 200`);
     },
-    discovery,
+    discovery: (viewerId, ids) => discovery(both(viewerId), ids),
     soonGames: () => games(null, true),
     liveGames: () => games(null),
     liveGameBySlug: async slug => (await games([slug]))[0] ?? null,

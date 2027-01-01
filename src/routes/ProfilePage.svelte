@@ -1,5 +1,6 @@
 <!-- One page for everyone, your own included: `/me` leads to it. -->
 <script lang="ts">
+  import { UseAs } from "../features/studios/studios.browser.ts";
   import { afterNavigate } from "$app/navigation";
   import { page } from "$app/state";
   import { MakerPageScreen, markMine } from "../features/profiles/profiles.browser.ts";
@@ -11,6 +12,7 @@
   import PageColours from "../lib/ui/PageColours.svelte";
   import { makerFacts } from "../features/pages/facts.ts";
   import PageHead from "../features/pages/PageHead.svelte";
+  import Later from "../lib/ui/Later.svelte";
   import PageFeedback from "./PageFeedback.svelte";
   import { pageCommands } from "./page-actions.svelte.ts";
   import type { PageData as Loaded } from "./[handle=at]/$types";
@@ -26,14 +28,17 @@
   const { locale } = getWords(),
     words = pickActionWords(locale),
     you = pickYouWords(locale);
+  let near = $state<{ x: number; y: number }>(),
+    switching = $state(false);
   const actions = $derived.by(() => {
     const { handle, signedIn, name } = data.profile;
-    const commands = pageCommands("/@" + handle, signedIn, words.failed);
+    const commands = pageCommands("/@" + handle, signedIn, words.failed, page.data.using);
     const follow = commands.toggle(
       "follow",
       data.following,
       (id, on) => followMaker(handle, id, on),
       words.unfollowed(name),
+      page.data.using ? words.as.follow(page.data.using.name) : undefined,
     );
     return { commands, follow };
   });
@@ -43,12 +48,12 @@
   });
 </script>
 
-{#snippet library()}{#if data.own}<OwnLibrary {...data.own.home} />{/if}{/snippet}
+{#snippet library()}{#if data.own?.home}<OwnLibrary {...data.own.home} />{/if}{/snippet}
 {#snippet saved()}{#if data.own}<div class="list">
-      <PrivateLine /><MarkGrid tall tab="saved" {...data.own.saved} />
+      <PrivateLine studio={!!page.data.using} /><MarkGrid tall tab="saved" {...data.own.saved} />
     </div>{/if}{/snippet}
 {#snippet liked()}{#if data.own}<div class="list">
-      <PrivateLine /><MarkGrid tall tab="liked" {...data.own.liked} />
+      <PrivateLine studio={!!page.data.using} /><MarkGrid tall tab="liked" {...data.own.liked} />
     </div>{/if}{/snippet}
 
 <PageHead
@@ -73,9 +78,15 @@
       inboxNew={page.data.inboxNew}
       mine={data.own
         ? {
-            library: { label: you.tabName, list: library },
+            library: data.own.home ? { label: you.tabName, list: library } : undefined,
             saved: { label: you.lists.saved, list: saved },
             liked: { label: you.lists.liked, list: liked },
+          }
+        : undefined}
+      onswitch={page.data.switches
+        ? at => {
+            near = at;
+            switching = true;
           }
         : undefined}
     >
@@ -83,6 +94,7 @@
     </MakerPageScreen>
   </PageColours>
 {/key}
+<Later bind:open={switching} load={UseAs} {near} />
 
 <style>
   .list {

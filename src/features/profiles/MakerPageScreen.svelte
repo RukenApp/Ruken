@@ -4,6 +4,7 @@
   import FriendActivity from "./FriendActivity.svelte";
   import { getContext, tick, untrack, type Snippet } from "svelte";
   import { resolve } from "$app/paths";
+  import { page } from "$app/state";
   import { FRAME, type FrameContext } from "../shell/connection.ts";
   import LanguagePicker from "../shell/LanguagePicker.svelte";
   import Button from "../../lib/ui/Button.svelte";
@@ -30,6 +31,7 @@
   import TakenDown from "./TakenDown.svelte";
   import { kept } from "./keep.ts";
   import Channels from "./Channels.svelte";
+  import NameButton from "../../lib/ui/NameButton.svelte";
   import NoConnectionCard from "../../lib/ui/NoConnectionCard.svelte";
   import PersonTabs from "./PersonTabs.svelte";
   import { hides } from "../../lib/ui/hides.ts";
@@ -62,11 +64,14 @@
     tab,
     read,
     mine,
+    onswitch,
     inboxNew = 0,
     team = [],
   }: {
     /** Your own page's private lists, in the tabs beside Reposts and Reviews. */
     mine?: OwnTabs;
+    /** Opens the list of accounts they may use Ruken as, beside their name. Left out when there is only their own. */
+    onswitch?: (near: { x: number; y: number }) => void;
     inboxNew?: number;
     /** Who is on the team, on a studio's page. */ team?: readonly {
       handle: string;
@@ -248,10 +253,10 @@
           <div class="offline"><NoConnectionCard now={frame.now} onretry={() => frame.retry()} /></div>
         {:else}
           {#if profile.takenDown}<TakenDown reason={profile.takenDown} {languages} />
-          {:else if profile.privacy === "hidden"}
+          {:else if profile.privacy === "hidden" && profile.edits}
             <Tile title={people.page.private}>
               {#snippet actions()}
-                <form method="post" action={resolve("/make/page") + "?as=me"}>
+                <form method="post" action={resolve("/make/page") + "?as=" + (page.data.using?.id ?? "me")}>
                   <Button type="submit">{people.page.publish}</Button>
                 </form>
               {/snippet}
@@ -281,7 +286,12 @@
                   <Face size="big" src={details.photo ?? undefined} name={profile.name} />
                 </div>{/if}
               {#if details?.checks?.photo?.state === "held"}<div data-check="held">{@render held()}</div>{/if}
-              <h1>{profile.name}</h1>
+              <h1>
+                {#if profile.own && onswitch}<NameButton
+                    name={profile.name}
+                    onpress={onswitch}
+                  />{:else}{profile.name}{/if}
+              </h1>
               {#if handle}<span class="address">{"ruken.io/@" + handle}</span>{/if}
               <div class="acts">
                 {#if blocked}
@@ -291,7 +301,9 @@
                       {people.menu.unmute}
                     </Button>{/if}
                   {#if profile.own}
-                    <a class="edit" href={resolve(kept("/make/page"))}><Icon name="edit" size="small" />{m.edit}</a>
+                    {#if profile.edits}<a class="edit" href={resolve(kept("/make/page"))}>
+                        <Icon name="edit" size="small" />{m.edit}
+                      </a>{/if}
                   {:else}
                     <FollowButton {following} state={followState} onclick={onfollow} />
                   {/if}
@@ -468,6 +480,7 @@
       <MenuBar
         current={profile.own ? "you" : undefined}
         {inboxNew}
+        using={page.data.using}
         onsearch={() => goto(resolve("/search"))}
         onpick={go}
       />

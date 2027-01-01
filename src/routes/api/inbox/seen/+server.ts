@@ -38,13 +38,13 @@ async function readMoment(request: Request) {
 
 export const POST: RequestHandler = fromHerePrivately(async ({ request, locals }) => {
   if (!locals.viewer) return empty(401);
-  const limit = await inboxLimit(locals.viewer.userId, "seen");
+  const limit = await inboxLimit(locals.viewer, "seen");
   if (!limit.allowed) return empty(429, limit.retryAfterSeconds);
   const asOf = await readMoment(request);
   if (!asOf) return empty(400);
-  // The Studio inbox that was read: a studio's of theirs, or `me`. They may work in another one by now.
-  const { viewer } = locals,
-    { studio } = asOf,
+  // The Studio inbox that was read: a studio's of theirs, or `me`. They may work in another one by now, and only its Owners read one.
+  const { studio } = asOf,
+    viewer = studio === null ? locals.viewer : locals.person!,
     userId = studio === null || studio === "me" ? viewer.userId : ownsAs(viewer).find(id => id === studio);
   if (!userId) return empty(403);
   await markSeen({ ...viewer, userId }, asOf.at, undefined, studio !== null);

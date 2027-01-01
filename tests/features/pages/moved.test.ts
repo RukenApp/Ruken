@@ -73,6 +73,7 @@ it.each([
         team: true,
         editors: true,
         history: true,
+        asStudio: true,
         deeper: true,
         notices: true,
         playerEmails: true,

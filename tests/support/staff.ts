@@ -102,7 +102,8 @@ export async function typeNumbers(db: PrismaClient, page: Page, userId: string) 
 
 /** Staff rows hold on to their account, so they go before it does. */
 export async function takeOffStaff(db: PrismaClient, userId: string) {
-  for (const rows of [db.staffSession, db.staffCodeApp, db.staffMember, db.staffAssignment])
+  // Being staff goes first: a page still on its way would set up a new code app for staff who aren't signed in.
+  for (const rows of [db.staffMember, db.staffSession, db.staffCodeApp, db.staffAssignment])
     await (rows as typeof db.staffSession).deleteMany({ where: { userId } });
   await db.rateLimit.deleteMany({ where: { key: { startsWith: "staff:code:" + userId } } });
 }

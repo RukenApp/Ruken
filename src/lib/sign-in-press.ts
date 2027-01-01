@@ -8,3 +8,7 @@ export function takePress() {
   waiting = null;
   return press;
 }
+/** Drops a press that its page has no place for any more, so it never comes true later by itself. */
+export function forgetPress(kind: string, address: string) {
+  if (waiting?.kind === kind && waiting.address === address) waiting = null;
+}

@@ -1,7 +1,7 @@
 import type { LimitKind } from "../people/people.browser.ts";
 import type { Viewer } from "../accounts/accounts.browser.ts";
 
-export type Player = Pick<Viewer, "userId" | "ageBand" | "teams">;
+export type Player = Pick<Viewer, "userId" | "ageBand" | "teams" | "personId">;
 export type Mark = "like" | "save" | "repost";
 export type TasteKind = "game" | "maker" | "genre" | "mood";
 export type Direction = "more" | "less" | "none";

@@ -4,6 +4,7 @@ import { prisma } from "../../lib/server/db.ts";
 import { Prisma as values } from "../../lib/server/generated/prisma/browser.ts";
 import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
+import type { Act } from "./rules.ts";
 import {
   closeStudio,
   heldAt,
@@ -14,6 +15,7 @@ import {
   notForGood,
   roleOf,
   saidReason,
+  stopUsing,
   unsign,
   RESERVED_HANDLES,
   validHandle,
@@ -167,6 +169,81 @@ export function workIn(userId: string, studioId: string | null, clock: Clock = s
     if (studioId) await tx.studioMember.updateMany({ where: { userId, studioId }, data: { working: true } });
     return done;
   });
+}
+
+/**
+ * Uses Ruken as this studio from now on, on the phone or computer that is signed in with this session. Null is as themselves. Nobody else's
+ * session, and none of their other ones, changes.
+ */
+export function useAs(
+  { userId, sessionId }: { userId: string; sessionId: string },
+  studioId: string | null,
+  clock: Clock = systemClock,
+): Promise<Outcome> {
+  return prisma().$transaction(async tx => {
+    // Every change to a team holds the studio's account first, so someone who is being let go can't get in behind it.
+    if (studioId) {
+      await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${studioId} FOR NO KEY UPDATE`;
+      const member = await tx.studioMember.findFirst({
+        where: { userId, studioId, studio: up(at(clock)) },
+        select: { role: true, edits: true },
+      });
+      if (!member || roleOf(member) === "numbers") return gone;
+    }
+    const { count } = await tx.session.updateMany({ where: { id: sessionId, userId }, data: { usingId: studioId } });
+    return count ? done : gone;
+  });
+}
+
+/** What the team did as the studio, the newest first: at most `most` after the one that is `before`, and whether there is more. */
+export async function actsOf(
+  studioId: string,
+  me: string,
+  most: number,
+  before?: number,
+  clock: Clock = systemClock,
+): Promise<{ acts: Act[]; more: boolean }> {
+  const now = at(clock);
+  const rows = await prisma().studioAct.findMany({
+    where: { studioId, ...(before !== undefined && { id: { lt: before } }) },
+    orderBy: { id: "desc" },
+    take: most + 1,
+    select: {
+      id: true,
+      at: true,
+      what: true,
+      on: true,
+      by: { select: { id: true, ...face } },
+      maker: { select: { ...named, status: true } },
+      game: { select: { name: true, slug: true, state: true } },
+    },
+  });
+  return {
+    more: rows.length > most,
+    acts: rows.slice(0, most).map(({ id, at, what, on, by, maker, game }) => ({
+      id,
+      at,
+      what,
+      on,
+      by: by && { name: nameOf(by), me: by.id === me, photo: photoOf(by, now) },
+      about: game ? game.name : nameOf(maker!),
+      href: game
+        ? game.state === "live"
+          ? "/g/" + game.slug
+          : null
+        : maker!.status === "active" && maker!.makerPage?.listed
+          ? "/@" + maker!.makerPage.handle
+          : null,
+    })),
+  };
+}
+
+/** Forgets what was done as a studio more than this many days ago. */
+export async function sweepActs(now: Date, days: number) {
+  const { count } = await prisma().studioAct.deleteMany({
+    where: { at: { lt: new Date(now.getTime() - days * 86_400_000) } },
+  });
+  return count;
 }
 
 /**
@@ -351,6 +428,7 @@ export const setRole = (byId: string, studioId: string, handle: string, role: Te
       data: { ...keptRole(role), handedAt: role === "owner" ? now : null },
     });
     if (role !== "owner") await tx.studioInvite.deleteMany({ where: { studioId, byId: member.userId } });
+    if (role === "numbers") await stopUsing(tx, studioId, member.userId);
     return done;
   });
 
@@ -546,7 +624,12 @@ export async function peopleOn(studioHandle: string, viewerId: string | null, cl
 }
 
 /** Every studio someone can work in: their own, then those they are on the team of. One that Ruken paused is there too, and can't be worked in. */
-export async function studiosOf(userId: string, clock: Clock = systemClock): Promise<StudioRow[]> {
+export async function studiosOf(
+  userId: string,
+  clock: Clock = systemClock,
+  /** The one they use on this phone or computer, which comes before the one they work in everywhere. */ usingId:
+    string | null = null,
+): Promise<StudioRow[]> {
   const now = at(clock);
   const [me, teams] = await Promise.all([
     prisma().user.findUniqueOrThrow({ where: { id: userId }, select: face }),
@@ -579,7 +662,7 @@ export async function studiosOf(userId: string, clock: Clock = systemClock): Pro
       listed: !!me.makerPage?.listed,
       role: null,
       games: games(userId),
-      now: !teams.some(team => team.working && !team.studio.user.holds.length),
+      now: !usingId && !teams.some(team => team.working && !team.studio.user.holds.length),
       paused: false,
     },
     ...teams.map(({ studioId: id, role, edits, working, studio: { user } }) => ({
@@ -590,7 +673,7 @@ export async function studiosOf(userId: string, clock: Clock = systemClock): Pro
       listed: !!user.makerPage?.listed,
       role: roleOf({ role, edits }),
       games: games(id),
-      now: working && !user.holds.length,
+      now: usingId ? id === usingId : working && !user.holds.length,
       paused: !!user.holds.length,
     })),
   ];

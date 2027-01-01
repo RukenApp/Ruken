@@ -14,6 +14,7 @@
   import { pickWords } from "../lib/words/index.ts";
   import Frame from "../features/shell/Frame.svelte";
   import { inApp } from "../lib/in-app.ts";
+  import { onOutdated, showAccount } from "../lib/machines/account.ts";
   import type { LayoutData } from "./$types";
 
   let { children, data }: { children: Snippet; data: LayoutData } = $props();
@@ -47,6 +48,10 @@
       },
     );
   });
+  // The account this page was opened for goes with every press on it.
+  $effect.pre(() => showAccount(page.data.using?.id));
+  let outdated = $state(false);
+  onOutdated(() => (outdated = true));
   const address = $derived(page.shallow?.url ?? page.url);
   const path = $derived(address.pathname);
   const entry = $derived(
@@ -82,6 +87,11 @@
       <Frame signingIn={!!entry}>
         {@render children()}
         {#snippet account()}
+          {#if outdated}
+            {#await import("../features/studios/studios.browser.ts").then( studios => studios.outdatedCard() ) then card}<card.default
+                bind:open={outdated}
+              />{/await}
+          {/if}
           {#if inApp()?.kind === "computer"}
             {#await import("../features/app-version/AppVersion.svelte") then version}<version.default
                 {path}

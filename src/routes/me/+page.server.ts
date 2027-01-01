@@ -1,5 +1,6 @@
 import { redirect } from "@sveltejs/kit";
 import type { PageServerLoad } from "./$types";
+import { pageAs } from "../../features/studios/studios.ts";
 import { viewerOf } from "./private.server.ts";
 import { ownHome } from "../own-page.server.ts";
 
@@ -7,5 +8,5 @@ import { ownHome } from "../own-page.server.ts";
 export const load: PageServerLoad = async event => {
   const viewer = viewerOf(event);
   if (viewer.handle) redirect(303, "/@" + viewer.handle);
-  return { screen: await ownHome(event, viewer) };
+  return { ...pageAs(event.locals), screen: await ownHome(event, viewer) };
 };

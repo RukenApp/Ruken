@@ -6,6 +6,7 @@ import { dropOldUploads } from "../../../features/gamefiles/gamefiles.ts";
 import { HISTORY_DAYS, keepOff, sweepHistory } from "../../../features/games/games.ts";
 import { finishRefunds, refundsOf } from "../../../features/membership/membership.ts";
 import { forgetAsks } from "../../../features/money/money.ts";
+import { sweepActs } from "../../../features/studios/studios.ts";
 import { systemClock } from "../../../lib/clock.ts";
 import { alarm } from "../../../lib/server/alarm.ts";
 import { hasJobSecret } from "../../../lib/server/job-secret.ts";
@@ -30,6 +31,10 @@ export const POST: RequestHandler = async ({ request, locals }) => {
   // What changed in a game more than a year ago. The next hour tries again.
   await sweepHistory(new Date(systemClock.epochMs()), HISTORY_DAYS).catch(error =>
     alarm(`history:sweep ${error instanceof Error ? error.name : typeof error}`),
+  );
+  // What was done as a studio more than a year ago. The next hour tries again.
+  await sweepActs(new Date(systemClock.epochMs()), HISTORY_DAYS).catch(error =>
+    alarm(`acts:sweep ${error instanceof Error ? error.name : typeof error}`),
   );
   // Who was asked for shares, and said no, in an ask that was taken back, once that counts for nothing any more. The next hour tries again.
   await forgetAsks().catch(error => alarm(`shares:forget ${error instanceof Error ? error.name : typeof error}`));

@@ -36,6 +36,7 @@ const show = new Set([
   "/make/[game]/try",
   "/make/[game]/report",
   "/make/studio",
+  "/make/studio/did",
   "/make/studio/history",
   "/make/studio/keys",
   "/make/[game]/check",

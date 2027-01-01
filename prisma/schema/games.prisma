@@ -232,6 +232,7 @@ model Game {
   ownerAsks OwnerAsk[]
   // Its history, and the newest commit that was looked at for it; the tables are in history.prisma.
   changes    GameChange[]
+  studioActs StudioAct[]
   githubSeen GitHubSeen?
   // Every version that was sent, and when players had it; the tables are in versions.prisma.
   versions     GameVersion[]

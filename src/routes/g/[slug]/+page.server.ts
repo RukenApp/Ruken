@@ -26,7 +26,10 @@ const apart = <T, U>(part: Promise<T>, instead: U): Promise<T | U> =>
 
 /** The feed that starts with this game, behind its page. */
 const feedBehind = async (slug: string, locals: App.Locals) =>
-  withBadges(await feedOf(locals.root).pageForSlug(slug, ...(await feedViewer(locals))), locals);
+  withBadges(
+    await feedOf(locals.root, undefined, locals.viewer?.personId).pageForSlug(slug, ...(await feedViewer(locals))),
+    locals,
+  );
 
 /** What people do on the page: their marks, reviews, talks and help. */
 async function partsOf(slug: string, locals: App.Locals) {
@@ -61,14 +64,15 @@ const NO_PARTS = { actions: null, reviews: null, talks: null, thread: null, noHe
 export const load: PageServerLoad = async ({ locals, params, parent, request, cookies, url }) => {
   const { game, languages } = await parent(),
     { slug } = params,
-    { viewer, root } = locals,
+    { viewer, person, root } = locals,
     now = new Date(systemClock.epochMs()),
     ready = game.state === "ready" ? game : null,
     adult = ready?.age === "age_18";
-  const result = adult && viewer && url.searchParams.has("checked") ? await checkResult(viewer) : undefined;
+  const result = adult && person && url.searchParams.has("checked") ? await checkResult(person) : undefined;
+  // Changing its look is the person's, by what they are on its team, and never a studio's own right.
   const editor =
-    ready && viewer && url.searchParams.get("edit") === "1"
-      ? await themeEditor(slug, editsAs(viewer), ownsAs(viewer))
+    ready && person && url.searchParams.get("edit") === "1"
+      ? await themeEditor(slug, editsAs(person), ownsAs(person))
       : null;
   const soon = !!ready?.released && ready.released > now;
   const early = !!ready && !isOff(root, "early");

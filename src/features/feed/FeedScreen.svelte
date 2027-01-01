@@ -157,10 +157,17 @@
       }
       return { ...clip, marks, maker, wishlisted, playing: undefined, post };
     });
-    return { index: Math.min(index, clips.length - 1), items: clips, next: list.next, end: list.end, signedIn };
+    return {
+      index: Math.min(index, clips.length - 1),
+      items: clips,
+      next: list.next,
+      end: list.end,
+      signedIn,
+      as: page.data.using?.id,
+    };
   }
   export function restore(saved?: ReturnType<typeof capture>) {
-    if (!saved?.items.length || signedIn !== saved.signedIn) return;
+    if (!saved?.items.length || signedIn !== saved.signedIn || page.data.using?.id !== saved.as) return;
     // A first page still on its way is not for this list.
     request?.abort();
     request = undefined;
@@ -189,7 +196,7 @@
   }
   let pager: FeedPager | undefined = $state();
   const events = feedEvents(frame.capture);
-  const actions = clipActions(words.locale, words.common.didntSave, events.followed);
+  const actions = clipActions(words.locale, words.common.didntSave, events.followed, () => page.data.using);
   const target = (c: FeedClip) => (c.post ? (c.maker?.handle ? "@" + c.maker.handle : c.id) : c.slug);
   const visible = $derived(list.items.filter(c => !(unavailable && c.post) && !hidden.includes(target(c))));
   const waiting = $derived(!extra && !unavailable && (data.first?.posts?.length || list.items.some(c => c.post)));
@@ -265,7 +272,8 @@
   const search = () => go(resolve("/search"));
   async function go(path: string, options?: Parameters<typeof goto>[1]) {
     const mine = stay();
-    let to = path;
+    let to = path,
+      moved = false;
     notice = undefined;
     frame.onTheWay(path);
     try {
@@ -280,6 +288,9 @@
           // Kit keeps one page that is on its way, and by now it may be a later press's.
           if (mine !== moves || answer.type !== "redirect" || !answer.location.startsWith("/")) return;
           to = answer.location;
+          // They switched account in another tab, and this one has no such feed. The page is still the last account's, so all of it is read again.
+          moved = path.startsWith("/feed");
+          if (moved) return;
           asked.push(to);
           return preloadData(to);
         }),
@@ -295,7 +306,7 @@
     if (item) sound.leave();
     if (path.startsWith("/feed")) landing = mine;
     // eslint-disable-next-line svelte/no-navigation-without-resolve -- every caller resolves its path
-    await goto(to, options);
+    await goto(to, moved ? { ...options, invalidateAll: true } : options);
     if (landing === mine) landing = 0;
   }
   /** The game's page is on its way while a finger may still tap again. */
@@ -701,6 +712,7 @@
         current="feed"
         overClip
         inboxNew={data.inboxNew ?? page.data.inboxNew ?? 0}
+        using={page.data.using}
         onsearch={search}
         onpick={place => (place === "feed" ? choose("fresh") : press(place))}
       />
