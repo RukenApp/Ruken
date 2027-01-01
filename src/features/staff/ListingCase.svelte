@@ -31,6 +31,7 @@
   import PlayItYourself from "./PlayItYourself.svelte";
   import PressError from "./PressError.svelte";
   import { pressed } from "./rooms/waiting.browser.ts";
+  import SpokenLines from "./SpokenLines.svelte";
   import StaffPage from "./StaffPage.svelte";
   import { dayOf, dollars, visit, type Listing, type LockAsk } from "./views.ts";
   let {
@@ -223,18 +224,7 @@
   {#if view.kind === "language"}
     <Tile title={spoken.count(view.asked.lines.length)}>
       <p>{spoken.ask(view.asked.name)}</p>
-      <ul class="spoken">
-        {#each view.asked.lines as { from, to, was } (from)}
-          <li>
-            <small>{spoken.english}</small>
-            <p lang="en">{from}</p>
-            <small>{view.asked.name}</small>
-            <p lang={view.code} dir="auto"><b>{to}</b></p>
-            {#if was !== null}<small>{spoken.now}</small>
-              <p lang={view.code} dir="auto">{was}</p>{/if}
-          </li>
-        {/each}
-      </ul>
+      <SpokenLines name={view.asked.name} code={view.code} lines={view.asked.lines} />
     </Tile>
   {:else}<div class="listing" data-listing="waiting">
       <Tile title={s.check.waiting}>
@@ -359,26 +349,6 @@
   .reasons {
     display: grid;
     gap: var(--space-2);
-  }
-  .spoken {
-    display: grid;
-    gap: var(--space-4);
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-  .spoken li {
-    display: grid;
-    gap: var(--space-1);
-  }
-  .spoken li + li {
-    padding-top: var(--space-4);
-    border-top: var(--thin-line) solid var(--wash);
-  }
-  .spoken p {
-    margin: 0;
-    white-space: pre-line;
-    overflow-wrap: anywhere;
   }
   img {
     width: 100%;

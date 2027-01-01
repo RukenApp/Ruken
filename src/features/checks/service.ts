@@ -233,6 +233,14 @@ export function createChecks(
     return found;
   }
 
+  /** Every language of one game that waits, for whoever reads them together, and who wrote them. */
+  async function languages(userId: string, slug: string) {
+    await requireStaff(userId);
+    const found = await rows.waitingLanguages(slug);
+    if (!found) throw new GameError(words.missing, 404);
+    return found;
+  }
+
   /** Whether this person played what waits in a game, so its page asks for that before it offers a yes. */
   async function played(userId: string, game: Case) {
     await requireStaff(userId);
@@ -511,6 +519,7 @@ export function createChecks(
     decide,
     listings,
     listing,
+    languages,
     played,
     playedListing,
     lookListing,

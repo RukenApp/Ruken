@@ -2,6 +2,7 @@ import { GAMES } from "../../../../scripts/seed-preview.ts";
 import { rolesOf, type StaffJob, type Tick } from "../../../../src/features/staff/jobs.ts";
 import { teamMember } from "../../../../src/features/staff/repository.ts";
 import { databasePerRequest } from "../../../../src/lib/server/db.ts";
+import { codeApps, numbersNow } from "../../../support/code-app.ts";
 import type { Drive, Made } from "./drive.ts";
 
 type Db = Parameters<Drive["make"]>[0];
@@ -66,21 +67,26 @@ export async function callBy(
   return (await db.staffRecord.create({ data: { ...call, ...line, id: id(), actorId } })).id;
 }
 
+/** Whoever the presses are made by, each with a code app. */
+const pressers = ["jobowner", "joblead", "jobread_only"];
 const change = (
   action: string,
   order: object,
   says: Pick<Made, "why" | "detail"> = {},
   who: Parameters<typeof onStaff>[2] = {},
+  numbers = true,
 ): Drive => ({
   press: "PUT /api/staff/people/[id=id]",
   action,
   room: "people",
   make: async db => {
     const userId = await onStaff(db, "help", who);
+    if (numbers) await codeApps(db, ...pressers);
+    const code = numbers ? await numbersNow() : undefined;
     return {
       params: { id: userId },
-      body: { ...order, version: await versionOf(db, userId) },
-      stale: { ...order, version: "old" },
+      body: { ...order, code, version: await versionOf(db, userId) },
+      stale: { ...order, code, version: "old" },
       subject: { kind: "account", id: userId },
       ...says,
     };
@@ -119,10 +125,12 @@ export const drives: Drive[] = [
     room: "people",
     make: async db => {
       const account = await member(db);
+      await codeApps(db, ...pressers);
+      const code = await numbersNow();
       return {
         params: {},
-        body: { account, job: "help" },
-        stale: { account: await onStaff(db, "help"), job: "help" },
+        body: { account, job: "help", code },
+        stale: { account: await onStaff(db, "help"), job: "help", code },
         subject: { kind: "account", id: account },
         detail: { job: "help" },
       };
@@ -130,16 +138,24 @@ export const drives: Drive[] = [
   },
   change("staff.job", { do: "job", job: "checker" }, { detail: { job: "checker", was: "help" } }, { ticks: ["money"] }),
   change("staff.tick", { do: "tick", tick: "money", on: true }, { detail: { tick: "money" } }),
-  change("staff.untick", { do: "tick", tick: "money", on: false }, { detail: { tick: "money" } }, { ticks: ["money"] }),
+  change(
+    "staff.untick",
+    { do: "tick", tick: "money", on: false },
+    { detail: { tick: "money" } },
+    { ticks: ["money"] },
+    false,
+  ),
   change("staff.reset", { do: "reset" }),
-  change("staff.pause", { do: "pause", why: "Away until May" }, { why: "Away until May" }),
+  change("staff.pause", { do: "pause", why: "Away until May" }, { why: "Away until May" }, {}, false),
   change("staff.let_back", { do: "let-back" }, {}, { pausedAt: new Date() }),
   change("staff.alone", { do: "alone" }),
-  change("staff.end", { do: "end", reason: "left" }, { why: "Left", detail: { why: "left" } }),
+  change("staff.end", { do: "end", reason: "left" }, { why: "Left", detail: { why: "left" } }, {}, false),
   change(
     "staff.end",
     { do: "end", reason: "other", why: "Found a new job" },
     { why: "Found a new job", detail: { why: "other" } },
+    {},
+    false,
   ),
   change("staff.put_back", { do: "put-back" }, {}, { endedAt: new Date(), endedWhy: "Left" }),
   {

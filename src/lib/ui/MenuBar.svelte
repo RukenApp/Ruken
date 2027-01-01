@@ -109,7 +109,7 @@
   }
   /* It stays while the pages change behind it (moves.css). A named part is drawn over everything else, so with a card over
      the page it goes with the page. */
-  :global(:root:not([data-cards], :has(dialog[open]))) .menu {
+  :global(:root:not([data-cards], :has(dialog:is([open], [data-arrives="drawn"])))) .menu {
     view-transition-name: menu;
   }
   .item {

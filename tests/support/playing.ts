@@ -65,6 +65,11 @@ export async function player(page: Page) {
   return {
     showsAge: () => db.user.update({ where: { id }, data: { ageVerifiedAt: new Date(), ageCheckTier: "face" } }),
     earns: (achievementId: string) => db.playerAchievement.create({ data: { userId: id, achievementId } }),
+    /** Each time Ruken noted that they had the game open, and whether they looked at it. */
+    beats: async () =>
+      (await db.playBeat.findMany({ where: { session: { userId: id } }, select: { attentive: true } })).map(
+        ({ attentive }) => attentive,
+      ),
     reports: () => db.gameReport.findMany({ where: { userId: id }, select: { reason: true, note: true } }),
     bought: () =>
       db.extraPurchase.findMany({

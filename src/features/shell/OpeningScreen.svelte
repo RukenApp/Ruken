@@ -1,5 +1,6 @@
-<!-- Game Pass opening screen, drawn whole in Ruken's own apps. In a browser the page the server drew is there to read already,
-     so all that shows over it is a thin line along the top, until it can be pressed or has failed. Both states ship in the HTML so retry works even if hydration never starts. -->
+<!-- Game Pass opening screen, drawn whole only as someone opens one of Ruken's own apps. In a browser, and from one page to the next
+     (app.html says `data-inside`), the page the server drew is there to read already, so all that shows over it is a thin line along
+     the top, until it can be pressed or has failed. Both states ship in the HTML so retry works even if hydration never starts. -->
 <script lang="ts">
   import Button from "../../lib/ui/Button.svelte";
   import ProgressBar from "../../lib/ui/ProgressBar.svelte";
@@ -124,25 +125,25 @@
       font-size: var(--title-sm);
     }
   }
-  :global(html:not([data-app])) .live[data-state="opening"] {
+  :global(html:is([data-inside], :not([data-app]))) .live[data-state="opening"] {
     inset: 0 0 auto;
     display: block;
     justify-items: normal;
     background: none;
     pointer-events: none;
   }
-  :global(html:not([data-app])) .live[data-state="opening"] .mark {
+  :global(html:is([data-inside], :not([data-app]))) .live[data-state="opening"] .mark {
     display: block;
     justify-items: normal;
   }
-  :global(html:not([data-app])) .live[data-state="opening"] .name {
+  :global(html:is([data-inside], :not([data-app]))) .live[data-state="opening"] .name {
     display: none;
   }
-  :global(html:not([data-app])) .live[data-state="opening"] .progress {
+  :global(html:is([data-inside], :not([data-app]))) .live[data-state="opening"] .progress {
     width: 100%;
     margin-top: var(--window-top);
   }
-  :global(html:not([data-app])) .live[data-state="opening"] :global(.bar) {
+  :global(html:is([data-inside], :not([data-app]))) .live[data-state="opening"] :global(.bar) {
     height: var(--space-1);
     border-radius: var(--radius-none);
     background: none;

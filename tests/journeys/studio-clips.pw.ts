@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { openApp } from "../support/phone.ts";
-import { studio } from "../support/studio.ts";
+import { completeGame, studio } from "../support/studio.ts";
 import { waitForState } from "../support/wait.ts";
 
 test("clips of 15 to 60 seconds and three pictures go up, a long clip is refused, and the fifth is the most", async ({
@@ -33,6 +33,35 @@ test("clips of 15 to 60 seconds and three pictures go up, a long clip is refused
     await expect(slot("pictures")).toContainText("Choose a picture at least 640 pixels wide and tall.");
     await pictures();
     await next("about");
+  } finally {
+    await finish();
+  }
+});
+
+test("a picture of a game that is out is removed, brought back, and removed for good", async ({ page }, info) => {
+  const fixture = await studio(page, info, "256"),
+    { slot, picture, finish } = fixture;
+  try {
+    const { base } = await completeGame(page, fixture),
+      remove = slot("pictures").getByRole("button", { name: "Remove" });
+    const open = async (pictures: number) => {
+      await openApp(page, base + "/clips");
+      await waitForState(page.locator("#clips"), "ready");
+      await expect(remove).toHaveCount(pictures);
+    };
+    // It keeps at least three, so one goes on top.
+    await open(3);
+    await picture();
+    await expect(remove).toHaveCount(4);
+    await remove.last().click();
+    await expect(remove).toHaveCount(3);
+    await slot("pictures").getByRole("button", { name: "Undo" }).click();
+    await expect(remove).toHaveCount(4);
+    // Each is as it was left when the page opens again.
+    await open(4);
+    await remove.last().click();
+    await expect(remove).toHaveCount(3);
+    await open(3);
   } finally {
     await finish();
   }

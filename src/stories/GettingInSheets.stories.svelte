@@ -343,6 +343,12 @@
 <Story asChild name="newpw email typing">
   <Stage clip><GettingInSheets start="newpw" sample={{ ...mailCode, state: "typing" }} /></Stage>
 </Story>
+<Story asChild name="newpw email long">
+  <Stage clip><GettingInSheets start="newpw" sample={{ ...long, state: "waiting" }} /></Stage>
+</Story>
+<Story asChild name="newpw email resent">
+  <Stage clip><GettingInSheets start="newpw" sample={{ ...long, state: "resent" }} /></Stage>
+</Story>
 <Story asChild name="nocountry email">
   <Stage clip><GettingInSheets start="nocountry" sample={{ ...mail, state: "country-closed" }} /></Stage>
 </Story>

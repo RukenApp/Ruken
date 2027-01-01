@@ -143,7 +143,8 @@ export interface AppRoot extends Root {
   placeOf(request: Request): Place;
   /** The last text to a made-up number, or mail to a made-up address. Null in production. */
   lastText(to: string): { body: string; code?: string } | null;
-  auth: { production: boolean; baseURL: string; secret: string };
+  /** `lasting` is what the keys that must outlive a change of `secret` are made from (keys.ts), once the two differ. */
+  auth: { production: boolean; baseURL: string; secret: string; lasting?: string };
   ageCheck: { apiKey: string; workflowId: string; webhookSecret: string };
   payments: { apiKey: string; merchantId: string; webhookSecret: string; environment: string };
   play: { passSecret: string; gameAddressPattern: string; siteOrigin: string; pathHost: string };
@@ -191,6 +192,8 @@ interface Env {
   INVITE_ONLY?: string;
   ADULTS_ONLY?: string;
   BETTER_AUTH_SECRET?: string;
+  /** What BETTER_AUTH_SECRET was before it was changed for the first time (docs/incidents.md). */
+  LASTING_SECRET?: string;
   BETTER_AUTH_URL?: string;
   JOBS_SECRET?: string;
   PLAY_PASS_SECRET?: string;
@@ -324,7 +327,7 @@ function previewPorts() {
   } satisfies Partial<AppRoot>;
 }
 
-/** The keys that are made from the Worker's one secret. Worked out only when read: few requests need any of them. */
+/** The keys that must stay as they are when the secret of sign-ins changes. Worked out only when read: few requests need any of them. */
 const keysFrom = (secret: string) => ({
   staff: {
     get sealKey() {
@@ -373,19 +376,20 @@ export function rootOf(
   const text = textsIn(env),
     hides = hiddenNow(production || asLive),
     secret = env.BETTER_AUTH_SECRET || (production ? "" : "ruken-synthetic-preview-accounts-only"),
+    lasting = env.LASTING_SECRET || secret,
     siteOrigin = env.SITE_ORIGIN || origin;
   return {
     client: sharedClient,
     afterAnswer: waitUntil,
     root: {
       ...(production ? livePorts(env, siteOrigin) : previewPorts()),
-      ...keysFrom(secret),
+      ...keysFrom(lasting),
       opensAt: opensAt(env),
       inviteOnly: env.INVITE_ONLY === "yes",
       ...(hides.has("phone") && { texter: offTexter }),
       hides,
       adultsOnly: env.ADULTS_ONLY === "yes",
-      auth: { production, baseURL: env.BETTER_AUTH_URL || origin, secret },
+      auth: { production, baseURL: env.BETTER_AUTH_URL || origin, secret, lasting },
       language: "en",
       placeOf,
       runInBackground: task => waitUntil(task()),

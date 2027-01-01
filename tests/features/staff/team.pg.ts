@@ -61,14 +61,23 @@ const eventOf = (
     },
   } as never;
 };
+/** The numbers their app shows now, which count again, so a test needn't wait 30 seconds between two presses. */
+const numbers = async (by: By) => {
+  await db.staffCodeApp.updateMany({ where: { userId: by.id }, data: { lastStep: null } });
+  return door.code();
+};
+/** What takes something away needs no numbers. */
+const takes = ({ do: act, on }: { do?: string; on?: unknown }) =>
+  act === "pause" || act === "end" || (act === "tick" && on === false);
 const add = async (by: By, account: string, job: string, key?: string) => {
+  const code = await numbers(by);
   const { POST } = await import("../../../src/routes/api/staff/people/+server.ts");
-  return door.inside(async () => POST(eventOf(by, "POST", {}, { account, job }, key)));
+  return door.inside(async () => POST(eventOf(by, "POST", {}, { account, job, code }, key)));
 };
 const versionOf = (id: string) => door.inside(async () => (await teamMember(id))?.version ?? "none");
 const change = async (by: By, id: string, order: object, key?: string) => {
   const { PUT } = await import("../../../src/routes/api/staff/people/[id=id]/+server.ts");
-  const body = { version: await versionOf(id), ...order };
+  const body = { version: await versionOf(id), ...(!takes(order) && { code: await numbers(by) }), ...order };
   return door.inside(async () => PUT(eventOf(by, "PUT", { id }, body, key)));
 };
 const page = async (by: By, id: string) => {
@@ -243,12 +252,12 @@ it("refuses someone suspended, gone or leaving at add, let back in and put back,
   for (const id of ["new", "off", "paused"]) await door.person(id, id === "new" ? {} : { job: "help" });
   await db.staffMember.update({ where: { userId: "off" }, data: { endedAt: new Date() } });
   await db.staffMember.update({ where: { userId: "paused" }, data: { pausedAt: new Date() } });
-  const tries = () =>
-    Promise.all([
-      add(owner, "new", "help"),
-      change(owner, "off", { do: "put-back" }),
-      change(owner, "paused", { do: "let-back" }),
-    ]);
+  // One after another: the same numbers count for one press.
+  const tries = async () => [
+    await add(owner, "new", "help"),
+    await change(owner, "off", { do: "put-back" }),
+    await change(owner, "paused", { do: "let-back" }),
+  ];
   const held = async () => await Promise.all((await tries()).map(says));
   for (const id of ["new", "off", "paused"]) await hold(id);
   expect((await held()).map(([status, said]) => [status, /suspended or gone/.test(String(said))])).toEqual([
@@ -409,7 +418,8 @@ it("ends their sign-ins on a reset, a pause and when they are taken off, and nev
     /example\.test|0100/,
   );
   await change(owner, "kai", { do: "let-back" });
-  door.clock.advance(60_000);
+  // The wrong try above counted, and the numbers after it do too.
+  await db.staffCodeApp.updateMany({ where: { userId: "kai" }, data: { lastStep: null } });
   await door.signedIn(kai);
   expect((await change(owner, "kai", { do: "reset" })).status).toBe(200);
   expect(await live("kai")).toBe(0);
@@ -642,4 +652,60 @@ it("counts a ticked person as someone else who could decide the Owner's own case
   expect(await alone("to_check")).toBe(false);
   await change(owner, "kai", { do: "tick", tick: "to_check", on: false });
   expect(await alone("to_check")).toBe(true);
+});
+
+it("asks for new numbers before anyone gets more, and never before something is taken away", async () => {
+  await door.person("kai", { app: true });
+  const { POST } = await import("../../../src/routes/api/staff/people/+server.ts");
+  const adding = (code?: unknown, key?: string) =>
+    door.inside(async () => POST(eventOf(owner, "POST", {}, { account: "kai", job: "help", code }, key)));
+  for (const none of [undefined, "", "12345", 123456]) expect((await adding(none)).status).toBe(400);
+  const wrong = await adding(await door.wrongCode());
+  expect([wrong.status, await wrong.json()]).toEqual([409, { code: "wrong" }]);
+  expect(await db.staffMember.count({ where: { userId: "kai" } })).toBe(0);
+  const once = crypto.randomUUID();
+  expect((await adding(await door.code(), once)).status).toBe(200);
+  // The same press sent again only gets its answer again.
+  expect((await adding(await door.code(), once)).status).toBe(200);
+
+  // The numbers that added them were used up, so they do nothing else.
+  const version = await versionOf("kai"),
+    used = await door.code();
+  await db.staffCodeApp.updateMany({ where: { userId: "owner" }, data: { lastStep: BigInt(2) ** 40n } });
+  for (const order of [
+    { do: "job", job: "lead" },
+    { do: "tick", tick: "money", on: true },
+    { do: "alone" },
+    { do: "reset" },
+  ]) {
+    expect((await change(owner, "kai", { ...order, version, code: undefined })).status).toBe(400);
+    const { PUT } = await import("../../../src/routes/api/staff/people/[id=id]/+server.ts");
+    await db.staffCodeApp.updateMany({ where: { userId: "owner" }, data: { lastStep: BigInt(2) ** 40n } });
+    await db.rateLimit.deleteMany();
+    const again = await door.inside(async () =>
+      PUT(eventOf(owner, "PUT", { id: "kai" }, { ...order, version, code: used })),
+    );
+    expect([again.status, await again.json()]).toEqual([409, { code: "used" }]);
+  }
+  expect(await versionOf("kai")).toBe(version);
+  // Taking away takes none.
+  expect((await change(owner, "kai", { do: "pause", why: "Away" })).status).toBe(200);
+  expect((await change(owner, "kai", { do: "end", reason: "left" })).status).toBe(200);
+});
+
+it("locks the presses and the door after five wrong tries, and a refused press uses no numbers up", async () => {
+  await door.person("kai", { job: "help" });
+  const { PUT } = await import("../../../src/routes/api/staff/people/[id=id]/+server.ts");
+  const version = await versionOf("kai"),
+    reset = async (code: string, about = version) =>
+      door.inside(async () => PUT(eventOf(owner, "PUT", { id: "kai" }, { do: "alone", version: about, code })));
+  expect((await reset(await door.code(), "old")).status).toBe(409);
+  expect((await db.staffCodeApp.findUniqueOrThrow({ where: { userId: "owner" } })).lastStep).toBeNull();
+  const said = [];
+  for (let n = 0; n < 5; n++)
+    said.push(((await (await reset(await door.wrongCode())).json()) as { code: string }).code);
+  expect(said).toEqual(["wrong", "wrong", "wrong", "wrong", "locked"]);
+  expect(await (await reset(await door.code())).json()).toEqual({ code: "locked" });
+  expect((await db.staffMember.findUniqueOrThrow({ where: { userId: "kai" } })).aloneAt).toBeNull();
+  expect((await db.staffRecord.findMany({ where: { room: "people" } })).length).toBe(0);
 });

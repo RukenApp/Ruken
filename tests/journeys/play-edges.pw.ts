@@ -237,6 +237,8 @@ test("time in a game counts only while someone plays, and brings it to Keep play
     const paused = beats.length;
     await beat(() => expect(beats.length).toBeGreaterThan(paused));
     expect(beats.slice(paused)).not.toContain(true);
+    // Ruken keeps both, so the time counts for the player and for the game's maker.
+    expect(new Set(await member.beats())).toEqual(new Set([true, false]));
     await openApp(page, "/me");
     await expect(page.getByRole("link", { name: /Orbit Hop/ })).toHaveAttribute("href", "/play/test-orbit-hop");
   } finally {
@@ -264,6 +266,23 @@ test("a game that needs a gamepad asks for one first, and starts by itself once 
     await card.getByRole("button", { name: words.gameLoading.back, exact: true }).click();
     await expect(page).toHaveURL("/g/test-bloom");
   } finally {
+    await member.cleanup();
+  }
+});
+
+test("a clip that doesn't come leaves the play page loaded", async ({ page }) => {
+  const member = await player(page);
+  const held = Promise.withResolvers<void>();
+  try {
+    await page.route("**/*.mp4", async route => {
+      await held.promise;
+      await route.abort();
+    });
+    // Opening a page waits for the browser to say it is loaded, and in WebKit a clip that had begun kept it from that.
+    await openApp(page, "/play/test-bloom");
+    await waitForState(screen(page), "needs-pad");
+  } finally {
+    held.resolve();
     await member.cleanup();
   }
 });

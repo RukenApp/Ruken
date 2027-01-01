@@ -3,6 +3,7 @@ import { match } from "../../../params/id.ts";
 import { send } from "../send.ts";
 import type { StaffWords } from "../../../lib/words/staff/index.ts";
 import type { StaffJob, Tick } from "../jobs.ts";
+import type { CodeProblem } from "./asks.browser.ts";
 
 /** Someone on staff now or before, as the list shows them. */
 export interface TeamRow {
@@ -66,12 +67,17 @@ export async function pressTeam<T extends object>(
   body: object,
   { shell: says, failed }: StaffWords,
   wait = WAIT_BUDGET_MS,
-): Promise<{ now: T; says?: string } | { now?: undefined; says: string; gone?: boolean; late?: boolean }> {
+): Promise<
+  { now: T; says?: string } | { now?: undefined; says: string; gone?: boolean; late?: boolean; code?: CodeProblem }
+> {
   try {
     const response = await send("/api/staff/" + address, { method, id, body }, fetchWithin(wait));
     if (response.ok) return { now: (await response.json()) as T };
     if (response.status === 409) {
-      const { says: why = says.changed, now } = (await response.json()) as { says?: string; now?: T };
+      type No = { says?: string; now?: T; code?: CodeProblem };
+      const { says: why = says.changed, now, code } = (await response.json()) as No;
+      // The box for the numbers says why they didn't count.
+      if (code) return { says: "", code };
       return now ? { now, says: why } : { says: why };
     }
     // Out of this person's reach since the page was read. Only the page itself says what is there now.

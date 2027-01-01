@@ -111,3 +111,40 @@ test("a maker adds a language, looks over what our AI wrote, sends it for a chec
     await finish();
   }
 });
+
+test("a maker asks our AI for the lines a language is still missing", async ({ page }, info) => {
+  const {
+      db,
+      base: { gameId },
+      finish,
+    } = await question(page, info, undefined, ["258"]),
+    lines = page.locator("[data-line]");
+  try {
+    const { slug } = await db.game.findUniqueOrThrow({ where: { id: gameId } });
+    // Added before the maker's news, so the news has no French yet.
+    await db.languageDraft.create({
+      data: {
+        gameId,
+        code: "fr",
+        lines: [{ from: "Jump to the stars.", to: "Saute vers les étoiles.", by: "maker", seen: true }],
+      },
+    });
+    await db.gameUpdate.create({
+      data: { gameId, title: "Low gravity", body: "Jumps go higher now.", publishedAt: new Date(), waiting: false },
+    });
+    await openApp(page, `/make/${slug}/languages/fr`);
+    await expect(lines).toHaveCount(3);
+    await expect(page.getByText("French: Low gravity")).toHaveCount(0);
+    await page.getByRole("button", { name: "Ask our AI for the rest" }).click();
+    await expect(page.getByText("French: Low gravity")).toBeVisible();
+    // What the maker wrote stays, and all of it is there the next time.
+    await openApp(page, `/make/${slug}/languages/fr`);
+    await expect(page.getByText("Saute vers les étoiles.")).toBeVisible();
+    await expect(page.getByText("French: Jumps go higher now.")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Ask our AI for the rest" })).toHaveCount(0);
+  } finally {
+    await db.languageDraft.deleteMany({ where: { gameId } });
+    await db.gameUpdate.deleteMany({ where: { gameId } });
+    await finish();
+  }
+});

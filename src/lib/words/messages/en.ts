@@ -33,6 +33,14 @@ export const words = {
     body: (site: string) =>
       `Ruken: your account will be deleted in 14 days. To keep it, or if it wasn't you, sign in before then: ${site}/sign-in`,
   },
+  /** By email only, after a sign-in on a kind of device, or in a country, where they were not signed in. `where` is both. */
+  newSignIn: {
+    subject: "New sign-in to your Ruken",
+    button: "Choose a new password",
+    device: { phone: "Phone", tablet: "Tablet", computer: "Computer" },
+    body: (site: string, where: string) =>
+      `Ruken: new sign-in to your account (${where}). Not you? Choose a new password: ${site}/forgot-password`,
+  },
   signInPaused: {
     subject: "Sign-in to Ruken is paused",
     button: "Choose a new password",

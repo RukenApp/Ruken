@@ -43,6 +43,12 @@ export interface ListedLanguage {
   name: string;
   lines: { from: string; to: string; was: string | null }[];
 }
+/** Every language of one game that waits, the oldest first, for a checker who reads them together. Each is still answered by itself. */
+export interface LanguagesToCheck {
+  game: { slug: string; name: string };
+  maker: string;
+  languages: (ListedLanguage & { id: string; code: string; version: number })[];
+}
 /** What players read of a version they can pick, and who it is for. */
 export interface ListedEdition {
   name: string;

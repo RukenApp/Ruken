@@ -317,7 +317,7 @@ describe("preview.yml: the app with the catalogue", () => {
     expect(job.if).toContain("head.repo.full_name == github.repository");
     const build = step(job, "Build what the preview shows").run!;
     expect(build).toContain("$site/catalogue/");
-    expect(build).toContain("--dry-run --outdir preview/worker");
+    expect(build).toContain('--dry-run --outdir "$PWD/preview/worker"\ntest -s preview/worker/worker.js\n');
     const migrate = step(job, "Migrate and seed the preview database");
     expect(migrate.env!.DIRECT_DATABASE_URL).toBe("${{ secrets.PREVIEW_DIRECT_DATABASE_URL }}");
     expect(migrate.run).toContain("prisma migrate deploy");
