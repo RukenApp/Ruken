@@ -46,7 +46,7 @@
 {:else}
   <span>{!game.achievements.length ? w.none : selected[0] === "mine" ? w.noneEarned : w.done}</span>
 {/each}
-<Note {game} part="achievements" />
+<Note game={{ ...game, achievements: rows }} part="achievements" />
 
 <style>
   .award {

@@ -5,7 +5,7 @@
   import type { PageProps } from "./$types";
   let { data, params }: PageProps = $props();
   // Asks for what isn't in their language yet, if they read another one than English.
-  $effect(() => data.translated?.ask(params.slug, data.translate, () => invalidate("game:words")));
+  $effect(() => data.translated?.ask(params.slug, data.translate, () => invalidate("game:words", true)));
 </script>
 
 <GamePageScreen

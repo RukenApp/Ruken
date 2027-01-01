@@ -160,8 +160,8 @@
 {/snippet}
 <Story asChild name="GamePageScreen in Arabic"><GamePageScreen {reviewWords} game={arabic} /></Story>
 <Story asChild name="GamePageScreen translated for its reader">
-  {#await loadTranslated() then { note, asAsked }}
-    <GamePageScreen {reviewWords} {note} game={asAsked(translated)} />
+  {#await loadTranslated() then part}
+    <GamePageScreen {reviewWords} note={part?.note} game={part?.asAsked(translated) ?? translated} />
   {/await}
 </Story>
 <Story asChild name="GamePageScreen needs a gamepad">

@@ -38,8 +38,6 @@
       .catch(() => {});
     return () => controller.abort();
   });
-  // Asks for what isn't in their language yet, if they read another one than English.
-  $effect(() => data.translated?.ask(page.params.slug!, data.translate, () => invalidate("game:words")));
   let look = $derived(data.look);
   // The game whose try card they have read. Kept when the page's data is read again.
   let read = $state<string>();
@@ -158,6 +156,15 @@
   }
   const navigation = $derived(page.state);
   const revealed = $derived(!preparing && !!navigation.revealed);
+  // Asks for what isn't in their language yet, if they read another one than English.
+  let translated = $state(false);
+  $effect(() => data.translated?.ask(page.params.slug!, data.translate, () => (translated = true)));
+  $effect(() => {
+    // Read again with the clip on screen, the feed would begin anew. It waits until they are back on this page.
+    if (!translated || revealed || preparing) return;
+    translated = false;
+    void invalidate("game:words", true);
+  });
   let feed: FeedScreen | undefined = $state();
   export const snapshot = {
     capture: () => (revealed ? feed?.capture() : undefined),

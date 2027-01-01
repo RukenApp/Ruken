@@ -4,7 +4,9 @@ import { SvelteSet } from "svelte/reactivity";
 import type { GamePage, GameScreen, TranslatedPart } from "./page.ts";
 
 const originals = new SvelteSet<string>();
-const nameOf = ({ slug }: GamePage, part: TranslatedPart) => slug + " " + part;
+/** An update goes by its time, since a newer one takes its place. */
+const nameOf = ({ slug, updates }: GamePage, part: TranslatedPart) =>
+  slug + " " + (typeof part === "number" ? updates[part]?.date.getTime() : part);
 
 export const showsOriginal = (game: GamePage, part: TranslatedPart) => originals.has(nameOf(game, part));
 export function swap(game: GamePage, part: TranslatedPart) {
