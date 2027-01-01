@@ -7,6 +7,7 @@
     type EditorState,
     loadThemeEditor,
     GamePageScreen,
+    loadAchievementsList,
     loadGrownUpGate,
     loadVersionPick,
     type Gate,
@@ -123,16 +124,21 @@
       { code: "uncensored", name: "Uncensored version", line: "More blood and scarier bosses." },
     ],
   };
+
+  const AchievementsList = await loadAchievementsList();
 </script>
 
 {#snippet fanPage(tile: GameFans)}
-  <GamePageScreen {reviewWords} game={tile.mine ? custom : game} own={tile.mine}>
+  <GamePageScreen Achievements={AchievementsList} {reviewWords} game={tile.mine ? custom : game} own={tile.mine}>
     {#snippet fansSlot()}<div class="fans"><FanTile {poster} fans={tile} visit={() => {}} /></div>{/snippet}
   </GamePageScreen>
 {/snippet}
-<Story asChild name="GamePageScreen in Arabic"><GamePageScreen {reviewWords} game={arabic} /></Story>
+<Story asChild name="GamePageScreen in Arabic">
+  <GamePageScreen Achievements={AchievementsList} {reviewWords} game={arabic} />
+</Story>
 <Story asChild name="GamePageScreen needs a gamepad">
   <GamePageScreen
+    Achievements={AchievementsList}
     {reviewWords}
     game={{ ...game, controls: ["gamepad"], released: null, players: [], also: [], why: [] }}
   />
@@ -147,6 +153,7 @@
 <Story asChild name="Fan clips maker off">{@render fanPage({ ...fans, mine: true, clips: [], on: false })}</Story>
 {#snippet playtest(action: "ask" | "asked" | "play")}
   <GamePageScreen
+    Achievements={AchievementsList}
     {reviewWords}
     game={soonGame}
     soon
@@ -163,26 +170,62 @@
 <Story asChild name="GamePageScreen asked">{@render playtest("asked")}</Story>
 <Story asChild name="GamePageScreen picked">{@render playtest("play")}</Story>
 <Story asChild name="GamePageScreen ready">
-  <GamePageScreen {reviewWords} {game} now={new Date("2026-12-11T12:00Z")} handle="pixelfern" onback={() => {}} />
+  <GamePageScreen
+    Achievements={AchievementsList}
+    {reviewWords}
+    {game}
+    now={new Date("2026-12-11T12:00Z")}
+    handle="pixelfern"
+    onback={() => {}}
+  />
 </Story>
 <Story asChild name="GamePageScreen signed out">
-  <GamePageScreen {reviewWords} game={{ ...game, signedIn: false }} handle="pixelfern" onback={() => {}} />
+  <GamePageScreen
+    Achievements={AchievementsList}
+    {reviewWords}
+    game={{ ...game, signedIn: false }}
+    handle="pixelfern"
+    onback={() => {}}
+  />
 </Story>
 <Story asChild name="GamePageScreen own">
-  <GamePageScreen {reviewWords} {game} own handle="pixelfern" onback={() => {}} />
+  <GamePageScreen Achievements={AchievementsList} {reviewWords} {game} own handle="pixelfern" onback={() => {}} />
 </Story>
 <Story asChild name="GamePageScreen own Wada">
-  <GamePageScreen {reviewWords} game={custom} own handle="pixelfern" onback={() => {}} />
+  <GamePageScreen
+    Achievements={AchievementsList}
+    {reviewWords}
+    game={custom}
+    own
+    handle="pixelfern"
+    onback={() => {}}
+  />
 </Story>
 <Story asChild name="GamePageScreen hidden players">
-  <GamePageScreen {reviewWords} game={{ ...game, week: null }} handle="pixelfern" onback={() => {}} />
+  <GamePageScreen
+    Achievements={AchievementsList}
+    {reviewWords}
+    game={{ ...game, week: null }}
+    handle="pixelfern"
+    onback={() => {}}
+  />
 </Story>
 <Story asChild name="GamePageScreen as live own">
-  <AsLive><GamePageScreen {reviewWords} game={plain} own handle="pixelfern" onback={() => {}} /></AsLive>
+  <AsLive>
+    <GamePageScreen
+      Achievements={AchievementsList}
+      {reviewWords}
+      game={plain}
+      own
+      handle="pixelfern"
+      onback={() => {}}
+    />
+  </AsLive>
 </Story>
 <Story asChild name="GamePageScreen as live long words">
   <AsLive>
     <GamePageScreen
+      Achievements={AchievementsList}
       {reviewWords}
       game={{ ...game, about: Array(12).fill(game.about).join("\n\n") }}
       handle="pixelfern"
@@ -191,25 +234,50 @@
   </AsLive>
 </Story>
 <Story asChild name="GamePageScreen as live one picture">
-  <AsLive><GamePageScreen {reviewWords} game={{ ...plain, media: game.media.slice(1, 2) }} onback={() => {}} /></AsLive>
+  <AsLive>
+    <GamePageScreen
+      Achievements={AchievementsList}
+      {reviewWords}
+      game={{ ...plain, media: game.media.slice(1, 2) }}
+      onback={() => {}}
+    />
+  </AsLive>
 </Story>
 <Story asChild name="GamePageScreen as live no pictures">
-  <AsLive><GamePageScreen {reviewWords} game={{ ...plain, media: [] }} own onback={() => {}} /></AsLive>
+  <AsLive>
+    <GamePageScreen
+      Achievements={AchievementsList}
+      {reviewWords}
+      game={{ ...plain, media: [] }}
+      own
+      onback={() => {}}
+    />
+  </AsLive>
 </Story>
 <Story asChild name="GamePageScreen get help">
-  <GamePageScreen {reviewWords} game={{ ...game, signedIn: true }} onback={() => {}}>
+  <GamePageScreen Achievements={AchievementsList} {reviewWords} game={{ ...game, signedIn: true }} onback={() => {}}>
     {#snippet help()}<Button variant="quiet">{pickGamePageWords("en").help(game.maker)}</Button>{/snippet}
   </GamePageScreen>
 </Story>
-<Story asChild name="GamePageScreen updates"><GamePageScreen {game} inner="updates" onback={() => {}} /></Story>
+<Story asChild name="GamePageScreen updates">
+  <GamePageScreen Achievements={AchievementsList} {game} inner="updates" onback={() => {}} />
+</Story>
 <Story asChild name="GamePageScreen achievements">
-  <GamePageScreen {game} inner="achievements" onback={() => {}} />
+  <GamePageScreen Achievements={AchievementsList} {game} inner="achievements" onback={() => {}} />
 </Story>
 <Story asChild name="GamePageScreen gone">
-  <GamePageScreen onback={() => {}} game={{ state: "gone", name: game.name, maker: game.maker, removed: false }} />
+  <GamePageScreen
+    Achievements={AchievementsList}
+    onback={() => {}}
+    game={{ state: "gone", name: game.name, maker: game.maker, removed: false }}
+  />
 </Story>
-<Story asChild name="GamePageScreen missing"><GamePageScreen onback={() => {}} game={{ state: "missing" }} /></Story>
-<Story asChild name="GamePageScreen offline"><GamePageScreen onback={() => {}} game={{ state: "offline" }} /></Story>
+<Story asChild name="GamePageScreen missing">
+  <GamePageScreen Achievements={AchievementsList} onback={() => {}} game={{ state: "missing" }} />
+</Story>
+<Story asChild name="GamePageScreen offline">
+  <GamePageScreen Achievements={AchievementsList} onback={() => {}} game={{ state: "offline" }} />
+</Story>
 {#snippet gate(initial: Gate)}
   {#await loadGrownUpGate() then GrownUpGate}
     <GrownUpGate {initial} marks={initial === "start" ? ["gore", "drugs"] : ["gore"]} />
@@ -222,7 +290,9 @@
 <Story asChild name="GrownUpGate didn't load">{@render gate("unavailable")}</Story>
 <Story asChild name="GrownUpGate used up today">{@render gate("many")}</Story>
 
-<Story asChild name="GamePageScreen custom"><GamePageScreen {reviewWords} game={custom} onback={() => {}} /></Story>
+<Story asChild name="GamePageScreen custom">
+  <GamePageScreen Achievements={AchievementsList} {reviewWords} game={custom} onback={() => {}} />
+</Story>
 {#snippet edit(initial: EditorState, rejected = false)}
   {#await loadThemeEditor() then ThemeEditor}
     <ThemeEditor
@@ -247,29 +317,40 @@
 <Story asChild name="ThemeEditor rejected">{@render edit("banner", true)}</Story>
 
 <Story asChild name="GamePageScreen report">
-  <GamePageScreen {reviewWords} game={{ ...game, signedIn: true }} initialReport={{ phase: "rest" }} />
+  <GamePageScreen
+    Achievements={AchievementsList}
+    {reviewWords}
+    game={{ ...game, signedIn: true }}
+    initialReport={{ phase: "rest" }}
+  />
 </Story>
 <Story asChild name="GamePageScreen custom report">
   <GamePageScreen
+    Achievements={AchievementsList}
     {reviewWords}
     game={{ ...custom, signedIn: true }}
     initialReport={{ phase: "rest", saved: { reason: "ads", note: "An ad after every level." } }}
   />
 </Story>
 <Story asChild name="GamePageScreen report signed out">
-  <GamePageScreen {reviewWords} game={{ ...game, signedIn: false }} initialReport={{ phase: "signedOut" }} />
+  <GamePageScreen
+    Achievements={AchievementsList}
+    {reviewWords}
+    game={{ ...game, signedIn: false }}
+    initialReport={{ phase: "signedOut" }}
+  />
 </Story>
 <Story asChild name="GamePageScreen report own game">
-  <GamePageScreen {reviewWords} {game} initialReport={{ phase: "own" }} />
+  <GamePageScreen Achievements={AchievementsList} {reviewWords} {game} initialReport={{ phase: "own" }} />
 </Story>
 <Story asChild name="GamePageScreen report limited">
-  <GamePageScreen {reviewWords} {game} initialReport={{ phase: "limited" }} />
+  <GamePageScreen Achievements={AchievementsList} {reviewWords} {game} initialReport={{ phase: "limited" }} />
 </Story>
 <Story asChild name="GamePageScreen report failed">
-  <GamePageScreen {reviewWords} {game} initialReport={{ phase: "failed" }} />
+  <GamePageScreen Achievements={AchievementsList} {reviewWords} {game} initialReport={{ phase: "failed" }} />
 </Story>
 <Story asChild name="GamePageScreen report thanks">
-  <GamePageScreen {reviewWords} {game} initialReport={{ phase: "thanks" }} />
+  <GamePageScreen Achievements={AchievementsList} {reviewWords} {game} initialReport={{ phase: "thanks" }} />
 </Story>
 
 {#snippet actions(
@@ -291,6 +372,7 @@
   {@const soon = ["own", "staff", "soon", "wished", "unwished", "wishfail", "today"].includes(state)}
   {@const now = state === "today" ? new Date(2027, 0, 30, 9, 46) : new Date(2027, 0, soon ? 28 : 31)}
   <GamePageScreen
+    Achievements={AchievementsList}
     {reviewWords}
     onback={() => {}}
     game={{ ...game, look: themed ? custom.look : null, released: release, signedIn: true }}

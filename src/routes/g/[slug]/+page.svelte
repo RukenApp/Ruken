@@ -8,6 +8,7 @@
   import { FeedScreen, shareVia } from "../../../features/feed/feed.browser.ts";
   import { GamePageScreen, loadThemeEditor } from "../../../features/games/games.browser.ts";
   import { followGame, followMaker, mark, wishlist } from "../../../features/actions/actions.browser.ts";
+  import { forgetPress } from "../../../lib/sign-in-press.ts";
   import SignInAskCard from "../../../lib/ui/SignInAskCard.svelte";
   import Card from "../../../lib/ui/Card.svelte";
   import Button from "../../../lib/ui/Button.svelte";
@@ -137,6 +138,10 @@
     }
     update();
     return () => clearTimeout(timer);
+  });
+  // Asked signed out, and once they were signed in there was nothing left to ask for.
+  $effect(() => {
+    if (data.game.state === "ready" && !data.parts.notes) forgetPress("playtest", "/g/" + page.params.slug);
   });
   let editor = $state<{ confirmLeave(): boolean }>();
   let preparing = $state<Promise<boolean>>();
@@ -293,6 +298,7 @@
         reviews={data.parts.reviews ? reviews : undefined}
         reviewWords={data.parts.pickReviews?.(words.locale)}
         talks={data.parts.talks ? talks : undefined}
+        Achievements={data.parts.achievements ?? undefined}
         {by}
         result={data.result}
         ondismiss={dismissResult}
