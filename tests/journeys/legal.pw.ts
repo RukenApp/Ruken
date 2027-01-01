@@ -378,6 +378,7 @@ for (const theirs of [legalEs, legalPtBr, legalJa, legalKo, legalZhHans, legalFr
           "href",
           "mailto:hello@ruken.io",
         );
-      await page.screenshot({ path: info.outputPath(path.slice(1) + ".png"), fullPage: true });
+      // At the two or three dots to a pixel of a tablet or phone these pages are longer than the longest picture WebKit takes.
+      await page.screenshot({ path: info.outputPath(path.slice(1) + ".png"), fullPage: true, scale: "css" });
     }
   });

@@ -159,12 +159,18 @@
     else if (index === undefined || index !== previous) depth++;
     previous = index;
   });
+  /** Says first which page is asked for: Safari doesn't when one gets lost, and then Try again has nowhere to go. */
+  function go(path: string) {
+    way?.ask(path);
+    // eslint-disable-next-line svelte/no-navigation-without-resolve -- every caller resolves its path
+    return goto(path);
+  }
   function back(): void {
     if (depth > 0) history.back();
     else {
       const from = safeFromPath(page.url.searchParams.get("from"));
       const backTo = safeFromPath(page.data.backTo as string | undefined);
-      void goto(resolve((from ?? backTo ?? "/feed") as PathnameWithSearchOrHash));
+      void go(resolve((from ?? backTo ?? "/feed") as PathnameWithSearchOrHash));
     }
   }
 
@@ -302,12 +308,12 @@
   <MenuBar
     {current}
     inboxNew={page.data.inboxNew ?? 0}
-    onsearch={() => goto(resolve("/search"))}
+    onsearch={() => go(resolve("/search"))}
     onpick={(place, button) => {
-      if (place === "studio") return goto(resolve("/studio"));
-      else if (place === "inbox") return goto(resolve("/inbox"));
-      else if (place !== "you") return goto(resolve("/feed"));
-      else if (page.data.signedIn) return goto(resolve("/me"));
+      if (place === "studio") return go(resolve("/studio"));
+      else if (place === "inbox") return go(resolve("/inbox"));
+      else if (place !== "you") return go(resolve("/feed"));
+      else if (page.data.signedIn) return go(resolve("/me"));
       else {
         opener = button;
         ask = true;
