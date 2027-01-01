@@ -378,7 +378,7 @@
     .page {
       --menu-clear: var(--space-3);
     }
-    .page:not(.bare, .bleed) :global(header.top[data-state]) {
+    .page:not(.bare, .beside, .bleed) :global(header.top[data-state]) {
       padding-left: calc(2 * var(--space-3) + var(--feed-menu));
     }
   }

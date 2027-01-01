@@ -319,6 +319,10 @@
   .preview {
     overflow: hidden;
   }
+  /* The editor has no menu, so the page in it keeps no room for one. */
+  .preview :global(.screen) {
+    padding-left: 0;
+  }
   .preview :global(.bento) {
     padding-top: var(--space-3);
   }
