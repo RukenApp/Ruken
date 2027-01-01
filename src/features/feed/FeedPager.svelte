@@ -30,7 +30,7 @@
     /** Two taps on the clip. */
     onlike: () => void;
     /** A finger held on the clip. */
-    onhold: () => void;
+    onhold?: () => void;
     playing: (id: string) => void;
     /** The frame the current clip was left on. */
     held?: Held;
@@ -144,6 +144,7 @@
         onlike();
       },
       held() {
+        if (!onhold) return;
         navigator.vibrate?.(10);
         onhold();
       },

@@ -35,6 +35,17 @@ for (const size of SIZES)
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
   });
 
+test("the locked page keeps its buttons whole at 400% zoom", async ({ page }) => {
+  await open(page, "pages-pages--locked-page", [320, 256]);
+  const buttons = page.locator("[data-locked] .actions").getByRole("button");
+  const boxes = await buttons.evaluateAll(all => all.map(el => [el.getBoundingClientRect().width, el.scrollWidth]));
+  expect(boxes).toHaveLength(3);
+  for (const [width, needs] of boxes) {
+    expect(width).toBeGreaterThan(200);
+    expect(needs).toBeLessThanOrEqual(Math.ceil(width!));
+  }
+});
+
 test("the locked page names no day when the age isn't known", async ({ page }) => {
   await open(page, "pages-pages--locked-page-age-not-known", SIZES[0]);
   await expect(page.getByText(locked.kept)).toBeVisible();

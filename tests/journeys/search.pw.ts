@@ -249,6 +249,11 @@ test("before anything is typed, Search shows the newest games and the kinds to p
   await page.getByRole("searchbox").fill("");
   await waitForState(screen, "blank");
   await expect(kind).toBeVisible();
+  // Picked with a key, the chip goes and the focus is not lost with it.
+  await kind.focus();
+  await page.keyboard.press("Space");
+  await expect(page.getByRole("searchbox")).toBeFocused();
+  await waitForState(screen, "results");
 });
 
 test("a player goes straight back into the game they played last, from the top of Search", async ({ page }, info) => {

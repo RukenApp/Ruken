@@ -242,16 +242,20 @@ test("a lost page that the browser doesn't name still gets its Try again", async
   const menu = page.getByRole("navigation", { name: words.menu.label });
   await menu.getByRole("button", { name: words.menu.studio, exact: true }).click();
   await ask.asked;
-  // What Safari says, without the address.
-  await page.evaluate(() => {
-    const reason = new TypeError("Importing a module script failed."),
-      promise = Promise.reject(reason);
-    promise.catch(() => {});
-    dispatchEvent(new PromiseRejectionEvent("unhandledrejection", { promise, reason }));
-  });
   const again = page.getByRole("button", { name: words.common.tryAgain, exact: true });
-  await expect(again).toBeVisible();
-  await again.click();
+  // It gets lost the second time as well.
+  for (let time = 0; time < 2; time++) {
+    // What Safari says, without the address.
+    await page.evaluate(() => {
+      const reason = new TypeError("Importing a module script failed."),
+        promise = Promise.reject(reason);
+      promise.catch(() => {});
+      dispatchEvent(new PromiseRejectionEvent("unhandledrejection", { promise, reason }));
+    });
+    await expect(again).toBeVisible();
+    await again.click();
+    await expect(again).toHaveCount(0);
+  }
   await ask.release();
   await expect(page).toHaveURL(/\/studio/);
 });

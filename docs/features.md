@@ -449,7 +449,7 @@ The [CLI and MCP tests](../tests/api/v1-cli.pg.ts) cover the same submission and
 
 ## Actions on a clip (slice 5)
 
-- Like a clip with two taps, open its game with one, and hold a finger on it for the taste card: `tests/journeys/feed-actions.pw.ts` › `two taps on a clip like it and never take a like back, one tap opens the game, and a held finger opens the taste card`
+- Like a clip with two taps, open its game with one, and hold a finger on it for the taste card, except where `taste` is hidden, as on ruken.io: `tests/journeys/feed-actions.pw.ts` › `two taps on a clip like it and never take a like back, one tap opens the game, and a held finger opens the taste card`
 - Like, Save, and Repost save once and go back when they fail: `tests/journeys/feed-actions.pw.ts` › `a player likes, saves, and reposts a clip, a failed save goes back, and a double tap saves once`
 - A tap made offline goes through when the connection is back: `tests/journeys/feed-actions.pw.ts` › `a like made with no connection waits and is saved once when the connection returns`
 - More or less like this, and Report this game: `tests/journeys/feed-actions.pw.ts` › `the taste card keeps more and less of a game and its maker and reports the game`

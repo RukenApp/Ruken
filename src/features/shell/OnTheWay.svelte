@@ -60,7 +60,7 @@
     pressed = undefined;
   }
   function again(address: string) {
-    lost = undefined;
+    ask(address);
     // eslint-disable-next-line svelte/no-navigation-without-resolve -- the address was asked for as it is
     void goto(address);
   }

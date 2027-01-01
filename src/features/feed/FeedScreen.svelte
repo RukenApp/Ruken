@@ -682,7 +682,7 @@
               covered={covered || watching}
               onclip={openGame}
               onlike={() => item && !item.marks.liked && press("like", true)}
-              onhold={() => press("more")}
+              onhold={hides("taste") ? undefined : () => press("more")}
               bind:this={pager}
               {items}
               bind:index={() => (finite ? tabIndex : index), changeIndex}

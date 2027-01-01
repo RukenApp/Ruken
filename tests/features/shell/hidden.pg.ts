@@ -58,7 +58,7 @@ async function person(emailVerified = true, termsVersion: string | null = TERMS_
 }
 
 /** Where someone signed in is led when they open an address, or null when it is just shown. */
-async function led(who: string, path: string, { asLive = true, isDataRequest = false } = {}) {
+async function led(who: string, path: string, { asLive = true, isDataRequest = false, method = "GET" } = {}) {
   const url = new URL(origin + path),
     token = who + "-s",
     session = token + "." + createHmac("sha256", secret).update(token).digest("base64"),
@@ -70,7 +70,7 @@ async function led(who: string, path: string, { asLive = true, isDataRequest = f
     route: { id: url.pathname },
     isDataRequest,
     locals: {} as App.Locals,
-    request: new Request(url, { headers: { origin, cookie: "rk_session=" + encodeURIComponent(session) } }),
+    request: new Request(url, { method, headers: { origin, cookie: "rk_session=" + encodeURIComponent(session) } }),
     setHeaders: () => {},
     cookies: {
       get: (name: string) => jar.get(name),
@@ -107,6 +107,9 @@ it("asks someone who hasn't agreed to the Terms that hold now when they open the
     expect(await led(who, "/feed")).toBe("/agree");
     expect(await led(who, "/feed?g=orbit-hop")).toBe("/agree?next=%2Ffeed%3Fg%3Dorbit-hop");
     expect(await led(who, "/feed", { isDataRequest: true })).toBeNull();
+    // A page that was open already saves what is in it. Opening it is what asks.
+    expect(await led(who, "/make/page/links", { method: "POST" })).toBeNull();
+    expect(await led(who, "/make/page/links")).toBe("/agree?next=%2Fmake%2Fpage%2Flinks");
     expect(await led(who, "/agree")).toBeNull();
     expect(await led(who, "/settings")).toBeNull();
     expect(await led(who, "/feed", { asLive: false })).toBeNull();
