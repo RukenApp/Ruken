@@ -9,6 +9,7 @@
   import PersonRow from "../../lib/ui/PersonRow.svelte";
   import SearchField from "../../lib/ui/SearchField.svelte";
   import Spinner from "../../lib/ui/Spinner.svelte";
+  import { giveLostFocus } from "../../lib/ui/give-focus.ts";
   import { getWords } from "../../lib/ui/words.ts";
   import type { Browse, Found } from "./ports.ts";
 
@@ -103,6 +104,13 @@
     else timer = setTimeout(() => void run(), 250);
   }
 
+  /** The kinds go when one is picked. A key or the gamepad goes on from the field, and a finger opens no keyboard. */
+  function pickKind(kind: string) {
+    request(kind, true);
+    const { pad, way } = document.documentElement.dataset;
+    if (pad === "on" || way === "keys") void giveLostFocus(() => form.querySelector("input"));
+  }
+
   onMount(() => {
     if (onsearch) form.querySelector("input")?.focus();
   });
@@ -162,7 +170,7 @@
               label={copy.kinds}
               value={[]}
               chips={browse.kinds.map(word => ({ value: word, label: word }))}
-              onpick={word => request(word, true)}
+              onpick={pickKind}
             />
           </div>
         {/if}

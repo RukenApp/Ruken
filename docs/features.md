@@ -176,6 +176,7 @@ What is hidden there, and how it comes back: [A smaller Ruken](smaller-ruken.md)
 - Pull the first clip down for a new feed: `tests/journeys/feed-touch.pw.ts` › `pulling the first clip down asks for the feed again, and a short pull doesn't`
 - Say whose fault it is when clips don't load: `tests/journeys/feed-touch.pw.ts` › `clips that Ruken itself couldn't send say so, without blaming the connection`
 - Leave a game's page with one Back after loading it again: `tests/journeys/feed-touch.pw.ts` › `a game's page loaded again takes one Back to leave, as it did before`
+- The second tap may be slow to lift: `tests/journeys/feed-touch.pw.ts` › `a second tap that is slow to lift still likes the clip`
 - Press another button right after tapping a clip: `tests/journeys/feed-touch.pw.ts` › `a button pressed right after one tap on a clip wins over the game`
 - `tests/journeys/site/feed-budget.pw.ts` › `the phone feed stays under 125 KiB and starts within 2.5 seconds on 4G`
 - `tests/journeys/site/feed-budget.pw.ts` › `on a phone, a vertical finger swipe advances one clip and a sideways swipe opens Followed`
@@ -457,7 +458,7 @@ The [CLI and MCP tests](../tests/api/v1-cli.pg.ts) cover the same submission and
 
 ## Actions on a clip (slice 5)
 
-- Like a clip with two taps, open its game with one, and hold a finger on it for the taste card: `tests/journeys/feed-actions.pw.ts` › `two taps on a clip like it and never take a like back, one tap opens the game, and a held finger opens the taste card`
+- Like a clip with two taps, open its game with one, and hold a finger on it for the taste card, except where `taste` is hidden, as on ruken.io: `tests/journeys/feed-actions.pw.ts` › `two taps on a clip like it and never take a like back, one tap opens the game, and a held finger opens the taste card`
 - Like, Save, and Repost save once and go back when they fail: `tests/journeys/feed-actions.pw.ts` › `a player likes, saves, and reposts a clip, a failed save goes back, and a double tap saves once`
 - A tap made offline goes through when the connection is back: `tests/journeys/feed-actions.pw.ts` › `a like made with no connection waits and is saved once when the connection returns`
 - More or less like this, and Report this game: `tests/journeys/feed-actions.pw.ts` › `the taste card keeps more and less of a game and its maker and reports the game`

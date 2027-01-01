@@ -718,7 +718,7 @@
               onfirst={fetchGame}
               ondropped={dropGame}
               onlike={() => item && !item.marks.liked && press("like", true)}
-              onhold={() => press("more")}
+              onhold={hides("taste") ? undefined : () => press("more")}
               onpull={tab === "fresh" && !offline ? again : undefined}
               bind:this={pager}
               {items}

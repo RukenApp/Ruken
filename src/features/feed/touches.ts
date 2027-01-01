@@ -37,6 +37,9 @@ export function watchTouches(clips: HTMLElement, does: Touches) {
     pointerdown(event: PointerEvent) {
       letGo();
       finger = event.pointerType === "touch" && onClip(event);
+      // A second finger is down in time, however long it stays. Anywhere else, the tap before it is over.
+      if (finger) clearTimeout(waiting);
+      else drop();
       wasHeld = false;
       if (!finger) return;
       from = { x: event.clientX, y: event.clientY };
@@ -47,7 +50,11 @@ export function watchTouches(clips: HTMLElement, does: Touches) {
       }, HELD_MS);
     },
     pointermove(event: PointerEvent) {
-      if (Math.hypot(event.clientX - from.x, event.clientY - from.y) > STILL_PX) letGo();
+      if (Math.hypot(event.clientX - from.x, event.clientY - from.y) > STILL_PX) {
+        letGo();
+        // A finger that scrolls is no second tap. A mouse that passes by changes nothing.
+        if (event.pointerType === "touch") drop();
+      }
     },
     pointerup: letGo,
     // The browser has started to scroll.

@@ -39,7 +39,7 @@
     /** Two taps on the clip. */
     onlike: () => void;
     /** A finger held on the clip. */
-    onhold: () => void;
+    onhold?: () => void;
     /** Asks for the feed again: a finger pulled the first clip down. */
     onpull?: () => void;
     playing: (id: string) => void;
@@ -162,6 +162,7 @@
         onlike();
       },
       held() {
+        if (!onhold) return;
         navigator.vibrate?.(10);
         onhold();
       },

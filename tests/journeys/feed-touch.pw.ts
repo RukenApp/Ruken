@@ -123,6 +123,31 @@ test("a game's page loaded again takes one Back to leave, as it did before", asy
   await back();
 });
 
+test("a second tap that is slow to lift still likes the clip", async ({ page }, info) => {
+  await page.clock.install();
+  const { finish } = await player(page, info, "727");
+  try {
+    await clip(page, "test-orbit-hop");
+    const finger = (type: "pointerdown" | "pointerup" | "click") =>
+      page.locator("[data-current=true] .clip video").evaluate((video, type) => {
+        const how = { bubbles: true, pointerType: "touch" };
+        video.dispatchEvent(type === "click" ? new MouseEvent(type, how) : new PointerEvent(type, how));
+      }, type);
+    await page.clock.pauseAt(Date.now() + 60_000);
+    await tap(page, 1);
+    await page.clock.runFor(200);
+    await finger("pointerdown");
+    await page.clock.runFor(200);
+    await finger("pointerup");
+    await finger("click");
+    await page.clock.resume();
+    await waitForState(like(page), "on");
+    await expect(page).toHaveURL(/\/feed$/);
+  } finally {
+    await finish();
+  }
+});
+
 test("a button pressed right after one tap on a clip wins over the game", async ({ page }) => {
   await page.clock.install();
   await openApp(page, "/feed");

@@ -1,9 +1,10 @@
 <script lang="ts">
   import { loadFanTile, type GameFans } from "../../../features/creators/creators.browser.ts";
   import { afterNavigate, beforeNavigate, goto, invalidateAll } from "$app/navigation";
-  import { onDestroy } from "svelte";
+  import { getContext, onDestroy } from "svelte";
   import { match, resolve } from "$app/paths";
   import { page } from "$app/state";
+  import { FRAME, type FrameContext } from "../../../features/shell/connection.ts";
   import { FeedScreen, shareVia } from "../../../features/feed/feed.browser.ts";
   import { GamePageScreen, loadThemeEditor } from "../../../features/games/games.browser.ts";
   import { followGame, followMaker, mark, wishlist } from "../../../features/actions/actions.browser.ts";
@@ -20,6 +21,7 @@
   import type { PageProps } from "./$types";
   import type { Go } from "./go.ts";
   let { data }: PageProps = $props();
+  const frame = getContext<FrameContext>(FRAME);
   // Ask only after the page is on screen. A missing tile never holds up Play.
   let fans = $state.raw<GameFans>();
   $effect(() => {
@@ -161,6 +163,7 @@
   /** What brought them to this page, for Play to hand on. */
   let by = $state<string | null>(null);
   async function visit(path: string, options?: Parameters<Go>[1]) {
+    frame.onTheWay(path);
     // The next page's address first, so a press never waits behind the history while that is still on its way.
     await match(new URL(path, page.url.href)).catch(() => null);
     if (writing && writing === preparing) await writing;
