@@ -104,7 +104,7 @@ test("You goes to your own username, and Back leaves it with one press", async (
   const { db, id, finish } = await player(page, info, "701");
   const handle = "fern-" + id.slice(0, 8),
     renamed = "moss-" + id.slice(0, 8);
-  const you = page.locator("nav.menu").getByRole("button", { name: words.menu.you, exact: true });
+  const you = page.locator("nav.menu").getByRole("link", { name: words.menu.you, exact: true });
   const guest = await browser.newPage({ baseURL: info.project.use.baseURL! });
   try {
     // Without a page of their own, You stands at its plain address.
@@ -144,7 +144,7 @@ test("You goes to your own username, and Back leaves it with one press", async (
     expect(new URL(guest.url()).searchParams.get("next")).toBe("/me");
 
     // A new username while the old one is one Back away, from another page of the app and from a whole new one.
-    const feed = page.locator("nav.menu").getByRole("button", { name: words.menu.feed, exact: true });
+    const feed = page.locator("nav.menu").getByRole("link", { name: words.menu.feed, exact: true });
     await feed.click();
     // The address changes before the page does, and Back in between never leaves the old one.
     await expect(feed).toHaveAttribute("aria-current", "page");

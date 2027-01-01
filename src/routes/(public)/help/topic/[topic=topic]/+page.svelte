@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { wayFacts } from "../../../../../features/pages/json-ld.ts";
+  import { wayFacts } from "../../../../../features/pages/facts.ts";
   import { getWords } from "../../../../../lib/ui/words.ts";
   import { pickHelpWords } from "../../../../../lib/words/help/index.ts";
   import PageHead from "../../../../../features/pages/PageHead.svelte";

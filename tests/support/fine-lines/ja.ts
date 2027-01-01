@@ -9,8 +9,8 @@ const months = Object.fromEntries(
 
 export const fine: Fine = {
   ...months,
-  ":cardForm.applePay": { "left in English": "Apple Pay is the name of the service in Japan too" },
-  ":cardForm.googlePay": { "left in English": "Google Pay is the name of the service in Japan too" },
+  "paying:cardForm.applePay": { "left in English": "Apple Pay is the name of the service in Japan too" },
+  "paying:cardForm.googlePay": { "left in English": "Google Pay is the name of the service in Japan too" },
   ":song.from": { "left in English": "Spotify is a company's name" },
   ":share.ways.text": { "left in English": "SMS is what Japanese calls a text message" },
   "inbox:care.help.JP.line": {

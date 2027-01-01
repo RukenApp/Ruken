@@ -60,6 +60,12 @@
     lost = { again };
     pressed = undefined;
   }
+  function retry() {
+    // Read before the line goes, because the way back goes with it.
+    const again = lost?.again;
+    lost = undefined;
+    again?.();
+  }
   function open(address: string) {
     // eslint-disable-next-line svelte/no-navigation-without-resolve -- the address was asked for as it is
     void goto(address);
@@ -68,14 +74,10 @@
 
 {#if slow}<span class="way" role="progressbar" aria-label={words.common.loading}></span>{/if}
 {#if lost}
-  {@const { again } = lost}
   <Toast
-    kind={again ? "failed" : "note"}
+    kind={lost.again ? "failed" : "note"}
     message={words.list.didntLoad}
-    onretry={() => {
-      lost = undefined;
-      again?.();
-    }}
+    onretry={retry}
     ongone={() => (lost = undefined)}
   />
 {/if}

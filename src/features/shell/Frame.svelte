@@ -24,7 +24,7 @@
   import OnTheWay from "./OnTheWay.svelte";
   import OpeningScreen from "./OpeningScreen.svelte";
   import LanguagePicker from "./LanguagePicker.svelte";
-  import { consentRoute } from "./consent-routes.ts";
+  import { noticeAway } from "./notice-away.ts";
   import { readConsent, type Choices } from "./consent.ts";
   import { SERVICES } from "./services.ts";
   import { hideVisits } from "./analytics-storage.ts";
@@ -65,9 +65,8 @@
   let started = $state(false);
   let language = $state(false);
   let needsConsent = $state(false);
-  const routeClass = $derived(consentRoute(page.route.id ?? "/"));
   // Not over a sign-in sheet: it asks once that is done.
-  const notice = $derived(started && needsConsent && !signingIn && routeClass !== "defer" && routeClass !== "machine");
+  const notice = $derived(started && needsConsent && !signingIn && !noticeAway(page.route.id ?? "/"));
   let now = $state<ConnectionState>("on");
   const pageState = $derived(!started ? "loading" : now === "on" ? "ready" : "offline");
   // A page that is not the feed names itself in the top row, with Back.

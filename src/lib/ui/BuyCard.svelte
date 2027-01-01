@@ -14,6 +14,7 @@
   import type { PaymentState } from "../machines/payment.ts";
   import { payment } from "../machines/payment.ts";
   import { getWords } from "./words.ts";
+  import { pickPayingWords } from "../words/paying/index.ts";
   import { giveFocus } from "./give-focus.ts";
 
   const words = getWords();
@@ -80,7 +81,7 @@
     onplay?: () => void;
     onclose?: () => void;
   } = $props();
-  const b = words.buy;
+  const { buy: b, cardForm } = pickPayingWords(words.locale);
   const send = (event: PaymentEvent, how?: PayNow) => onevent?.(event, how);
   const form = $derived(
     now === "formLoading"
@@ -141,10 +142,10 @@
         {#if saved}<p class="saved"><Icon name="card" size="small" /><span>{b.payWith} {saved}</span></p>{/if}
         <div class="ways first">
           <Button variant="quiet" onclick={() => send("payNow", "apple")}>
-            <Icon name="apple" size="small" />{words.cardForm.applePay}
+            <Icon name="apple" size="small" />{cardForm.applePay}
           </Button>
           <Button variant="quiet" onclick={() => send("payNow", "google")}>
-            <Icon name="gpay" size="small" />{words.cardForm.googlePay}
+            <Icon name="gpay" size="small" />{cardForm.googlePay}
           </Button>
           <Button variant="quiet" onclick={() => send("crypto")}><Icon name="coin" size="small" />{b.crypto}</Button>
           <Button variant="quiet" onclick={() => send("card")}>

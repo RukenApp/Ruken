@@ -11,6 +11,7 @@ const tap = (page: Page, times: number) =>
   page.locator("[data-current=true] .clip video").evaluate((video, times) => {
     for (let i = 0; i < times; i++) {
       video.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerType: "touch" }));
+      video.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, pointerType: "touch" }));
       video.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     }
   }, times);

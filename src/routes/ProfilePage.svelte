@@ -9,7 +9,7 @@
   import { pickActionWords } from "../lib/words/actions/index.ts";
   import { pickYouWords } from "../lib/words/you/index.ts";
   import PageColours from "../lib/ui/PageColours.svelte";
-  import { makerFacts } from "../features/pages/json-ld.ts";
+  import { makerFacts } from "../features/pages/facts.ts";
   import PageHead from "../features/pages/PageHead.svelte";
   import PageFeedback from "./PageFeedback.svelte";
   import { pageCommands } from "./page-actions.svelte.ts";

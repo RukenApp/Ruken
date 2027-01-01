@@ -16,8 +16,8 @@ const months = Object.fromEntries(
 export const fine: Fine = {
   ...months,
   "joining:quarterly": { "number English doesn't, 3": "A plan for a quarter is sold as 3개월 (3 months) in Korean" },
-  ":cardForm.applePay": brand,
-  ":cardForm.googlePay": brand,
+  "paying:cardForm.applePay": brand,
+  "paying:cardForm.googlePay": brand,
   ":song.from": brand,
   "maker:checks.noReview": {
     "word list's word": "The review here is Ruken's own check of a game, 검토, not a player's review",

@@ -1,0 +1,53 @@
+import type { PayingWords } from "./shape.ts";
+
+export const words: PayingWords = {
+  cardForm: {
+    number: "Número de tarjeta",
+    expires: "Vence",
+    code: "Código del reverso",
+    name: "Nombre en la tarjeta",
+    applePay: "Apple Pay",
+    googlePay: "Google Pay",
+    crypto: "Pagar con cripto",
+    loading: "Cargando el formulario de la tarjeta",
+    failed: "El formulario de la tarjeta no cargó.",
+    wrongNumber: "Ese número de tarjeta no parece correcto. Revísalo e inténtalo de nuevo.",
+    orCard: "O paga con tarjeta",
+  },
+  buy: {
+    title: (name: string) => `Comprar ${name}`,
+    how: "Cómo pagas",
+    addCard: "Agregar una tarjeta",
+    payWith: "Pagar con",
+    change: "Cambiar",
+    total: "Total",
+    pay: (price: string) => `Pagar ${price}`,
+    paying: "Pagando",
+    otherCard: "Usar otra tarjeta",
+    crypto: "Pagar con cripto",
+    declined: "Tu tarjeta fue rechazada, así que no se cobró nada. Inténtalo de nuevo o usa otra tarjeta.",
+    offline: "Sin conexión, así que no se cobró nada. Revisa tu Wi\u2011Fi o tus datos e inténtalo de nuevo.",
+    safe: "Coinflow protege tu tarjeta.",
+    walletWhere: "Elige dónde está tu billetera.",
+    walletHere: {
+      phone: "Una billetera en este teléfono",
+      tablet: "Una billetera en esta tableta",
+      computer: "Una billetera en esta computadora",
+    },
+    walletOther: {
+      phone: "Una billetera en otro teléfono",
+      tablet: "Una billetera en mi teléfono",
+      computer: "Una billetera en mi teléfono",
+    },
+    walletWaiting: "Acepta en tu billetera",
+    walletScan: "Escanea esto con el teléfono que tiene tu billetera.",
+    walletNo:
+      "Tu billetera rechazó el pago, así que no se cobró nada. Elige otra vez una billetera o paga de otra forma.",
+    walletSafe: "Coinflow protege tu billetera. Esto no se puede reembolsar.",
+    storeWaiting: "Acepta en la ventana de la tienda",
+    storeCancelled: "No lo compraste. No se cobró nada.",
+    storeFailed: "La tienda no lo aceptó. No se cobró nada.",
+    bought: (name: string) => `Ya tienes ${name}`,
+    playNow: "Jugar ahora",
+  },
+};

@@ -9,8 +9,8 @@ import { waitForState } from "../../support/wait.ts";
 // once the page for a game that is gone came late too, and the game page left the Studio's words behind. Lower them when a page gets smaller; never raise them.
 const GAME_PAGE_SCRIPT_LIMIT = 178_000;
 /** The same page on ruken.io, where reviews, talks and playtests are off and their script stays away (src/routes/g/[slug]/+page.ts). */
-const LIVE_GAME_PAGE_SCRIPT_LIMIT = 166_000;
-const PLAY_SCRIPT_LIMIT = 133_000;
+const LIVE_GAME_PAGE_SCRIPT_LIMIT = 165_500;
+const PLAY_SCRIPT_LIMIT = 132_000;
 
 test("the game page's script stays within its limit", async ({ page }) => {
   const script = countScript(page);

@@ -14,7 +14,7 @@
   import { pickActionWords } from "../../../lib/words/actions/index.ts";
   import { pickGamePageWords } from "../../../lib/words/gamepage/index.ts";
   import PageHead from "../../../features/pages/PageHead.svelte";
-  import { gameFacts } from "../../../features/pages/json-ld.ts";
+  import { gameFacts } from "../../../features/pages/game-facts.ts";
   import PageFeedback from "../../PageFeedback.svelte";
   import { pageCommands } from "../../page-actions.svelte.ts";
   import type { PageProps } from "./$types";
@@ -282,6 +282,7 @@
         game={data.game}
         store={data.parts.store ? store : undefined}
         reviews={data.parts.reviews ? reviews : undefined}
+        reviewWords={data.parts.pickReviews?.(words.locale)}
         talks={data.parts.talks ? talks : undefined}
         {by}
         result={data.result}

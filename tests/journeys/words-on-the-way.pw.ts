@@ -9,7 +9,7 @@ import { openApp } from "../support/phone.ts";
 test.use({ locale: "es-ES" });
 
 test("a second place pressed before the first opens is in the person's language too", async ({ page }, info) => {
-  const { finish } = await player(page, info, "725");
+  const { finish, id, db } = await player(page, info, "725");
   try {
     await openApp(page, "/me");
     const place = (name: string) => page.locator("nav.menu").getByRole("link", { name, exact: true });
@@ -19,6 +19,8 @@ test("a second place pressed before the first opens is in the person's language 
     await place(spanish.menu.inbox).click();
     await expect(page).toHaveURL(/\/inbox$/);
     await expect(page.locator("main")).toContainText(inbox.emptyHint);
+    // The inbox writes down that it was opened, which mustn't happen while the account is taken away.
+    await expect.poll(() => db.inboxState.count({ where: { userId: id } })).toBe(1);
   } finally {
     await finish();
   }

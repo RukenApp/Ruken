@@ -208,7 +208,7 @@ test("a page closed while it loads opens ready next time", async ({ context }) =
 test("a page that takes its time lights its place at once and says that it's coming", async ({ page }) => {
   await openApp(page, "/inbox");
   const menu = page.getByRole("navigation", { name: words.menu.label });
-  const studio = menu.getByRole("button", { name: words.menu.studio, exact: true });
+  const studio = menu.getByRole("link", { name: words.menu.studio, exact: true });
   const way = page.getByRole("progressbar", { name: words.common.loading });
   const ask = await hold(page, "**/studio/__route.js");
   const data = await hold(page, "**/studio/__data.json*");
@@ -228,7 +228,7 @@ test("a page that couldn't be asked for says so, and Try again opens it", async 
   const address = "**/studio/__route.js";
   await page.route(address, route => route.abort());
   const menu = page.getByRole("navigation", { name: words.menu.label });
-  await menu.getByRole("button", { name: words.menu.studio, exact: true }).click();
+  await menu.getByRole("link", { name: words.menu.studio, exact: true }).click();
   await expect(page.getByText(words.list.didntLoad)).toBeVisible();
   await page.unroute(address);
   const again = page.getByRole("button", { name: words.common.tryAgain, exact: true });
