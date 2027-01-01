@@ -129,7 +129,10 @@ test("a studio follows back, its team sees who did it, and no press lands on an 
     await jo.page.locator("[data-maker-page] .follow").click();
     await expect(jo.page.getByRole("dialog", { name: "This page is out of date" })).toBeVisible();
     expect(await follows()).toEqual([fern.id, mia.id].toSorted());
+    // The next page can't be opened while this one is still on its way.
+    const loaded = jo.page.waitForEvent("load");
     await jo.page.getByRole("button", { name: "Load it again" }).click();
+    await loaded;
     await expect(jo.page.getByRole("link", { name: "You", exact: true })).toBeVisible();
     await openApp(jo.page, "/me");
     await expect(jo.page.getByRole("heading", { level: 1 })).toHaveText("Jo");

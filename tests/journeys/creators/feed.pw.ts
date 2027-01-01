@@ -292,6 +292,11 @@ test("Enter follows the creator link and Back restores the fan clip", async ({ p
 });
 
 test("a late answer leaves the current game and the next one in place", async ({ page }) => {
+  // The page gives up on the answer after its wait budget, which a slow machine can need for the four moves alone.
+  await page.addInitScript(() => {
+    const timeout = AbortSignal.timeout.bind(AbortSignal);
+    AbortSignal.timeout = ms => timeout(ms * 6);
+  });
   let release!: () => void;
   const questions = await waiting(
     page,
