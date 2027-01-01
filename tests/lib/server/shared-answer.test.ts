@@ -41,19 +41,18 @@ it("still answers with no store, or with one that fails", async () => {
   expect(await sharedAnswer("home", 900, async () => 1, now, broken as never)).toBe(1);
 });
 
-it("keeps an answer that came too late for one visitor for the next", async () => {
+it("keeps what the slower read says for the next visitor, and starts it only in the background", async () => {
   const store = memory(),
-    tasks: Promise<void>[] = [];
-  let wake!: (answer: string) => void;
-  const asleep = new Promise<string>(done => (wake = done));
-  const read = mock(async (late: (answer: Promise<string>) => void): Promise<string | null> => {
-    late(asleep);
+    tasks: (() => Promise<void>)[] = [],
+    again = mock(async () => "there");
+  const read = mock(async (late: (slower: typeof again) => void): Promise<string | null> => {
+    late(again);
     return null;
   });
-  const background = (task: () => Promise<void>) => void tasks.push(task());
+  const background = (task: () => Promise<void>) => void tasks.push(task);
   expect(await sharedAnswer("home", 900, read, background, store)).toBeNull();
-  wake("there");
-  await Promise.all(tasks);
+  expect(again).not.toHaveBeenCalled();
+  await tasks[0]!();
   expect(await sharedAnswer("home", 900, read, background, store)).toBe("there");
   expect(read).toHaveBeenCalledTimes(1);
 });

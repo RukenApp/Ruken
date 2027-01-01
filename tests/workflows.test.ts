@@ -699,7 +699,7 @@ describe("backup.yml", () => {
       expect(r.code).toBe(0);
       return r.outputs.made;
     };
-    expect([made(3), made(17), made(19), made(null)]).toEqual(["true", "true", undefined, undefined]);
+    expect([made(3), made(11), made(13), made(null)]).toEqual(["true", "true", undefined, undefined]);
   });
   test("stops with no key, and stores nothing that wasn't tried first", () => {
     const names = (job.steps ?? []).map(({ name }) => name);

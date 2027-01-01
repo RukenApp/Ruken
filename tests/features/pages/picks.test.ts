@@ -132,7 +132,7 @@ it("stops waiting after 800 ms, and never leaves a timer behind", async () => {
 it("hands on a game that came too late, and writes a line only when that read fails too", async () => {
   const timer = { setTimeout: (then: () => void) => void then(), clearTimeout: () => {} };
   for (const fails of [false, true]) {
-    let late: ReturnType<typeof homePick> | undefined;
+    let late: (() => ReturnType<typeof homePick>) | undefined;
     const slow = deps(all, {
       timer,
       shown: async slugs => {
@@ -140,11 +140,11 @@ it("hands on a game that came too late, and writes a line only when that read fa
         if (fails) throw new Error("the database is down");
         return slugs.map(game);
       },
-      late: answer => (late = answer),
+      late: again => (late = again),
     });
     expect(await homePick(slow.deps)).toBeNull();
     expect(slow.lines).toEqual([]);
-    expect((await late)?.slug).toBe(fails ? undefined : "second");
+    expect((await late!())?.slug).toBe(fails ? undefined : "second");
     expect(slow.lines).toHaveLength(fails ? 1 : 0);
   }
 });

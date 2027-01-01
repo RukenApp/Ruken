@@ -49,9 +49,9 @@ jobs:
           newest=$(curl --silent --fail --max-time 30 --header "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
             "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/r2/buckets/ruken-backups/objects?prefix=db/&per_page=1000" \
             | jq -r '[.result[].last_modified] | max // empty') || newest=""
-          if [ -n "$newest" ] && [ $(($(date -u +%s) - $(date -u -d "$newest" +%s))) -lt 64800 ]; then
+          if [ -n "$newest" ] && [ $(($(date -u +%s) - $(date -u -d "$newest" +%s))) -lt 43200 ]; then
             echo "made=true" >> "$GITHUB_OUTPUT"
-            echo "The newest copy is less than 18 hours old, so none is made."
+            echo "The newest copy is less than 12 hours old, so none is made."
           fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: steps.due.outputs.made != 'true'
