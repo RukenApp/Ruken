@@ -73,7 +73,7 @@
     cursor: pointer;
     white-space: nowrap;
   }
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     :global(.rk-tab) {
       padding: 0 var(--space-1);
       font-size: var(--text-sm);
@@ -103,13 +103,13 @@
     color: var(--felt-deep);
     text-shadow: none;
   }
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     :global(.rk-tabs.rk-glass .rk-tab) {
       font-size: var(--feed-tab-small);
       padding: 0 var(--space-1);
     }
   }
-  @media (max-height: 31.25rem) and (orientation: landscape),
+  @media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape),
     (orientation: landscape) and (max-width: 44rem),
     (min-width: 37.5625rem) and (max-width: 44rem) {
     :global(.rk-tabs.rk-glass .rk-tab) {
@@ -117,7 +117,7 @@
     }
   }
   /* Other languages have longer words. Equal parts too, until one needs more of the row than its share, or a second row. Over a clip
-     the row stays one row, so a name of two words may take two lines. */
+     the row stays one row in every language, so on a narrow screen or with large letters a name of two words may take two lines. */
   :global(.rk-tabs:not(.rk-glass):not(:lang(en))) {
     display: flex;
     flex-wrap: wrap;
@@ -126,15 +126,14 @@
     flex: 1 1 0;
     min-width: min-content;
   }
-  :global(.rk-tabs.rk-glass:not(:lang(en))) {
+  :global(.rk-tabs.rk-glass) {
     grid-template-columns: repeat(var(--count), minmax(min-content, 1fr));
   }
-  :global(.rk-tabs.rk-glass .rk-tab:not(:lang(en))) {
-    min-width: 0;
+  :global(.rk-tabs.rk-glass .rk-tab) {
     padding-inline: var(--thin-line);
     white-space: normal;
   }
-  :global(.rk-tabs.rk-glass .rk-tab:not(:lang(en))) span {
+  :global(.rk-tabs.rk-glass .rk-tab) span {
     white-space: normal;
   }
 </style>

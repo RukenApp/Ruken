@@ -10,6 +10,7 @@ import { padReachesEverything, plugInPad } from "../support/pad.ts";
 import { contrast } from "../../src/features/profiles/themes.ts";
 import wada from "../../src/stories/wada-2.json" with { type: "json" };
 import { CONTROLS, layoutProblems as problems } from "../support/layout.ts";
+import { rowProblems } from "../support/rows.ts";
 
 const LAYOUTS = [
   { name: "small phone", width: 360, height: 640 },
@@ -44,6 +45,18 @@ function glassElements(page: Page, selector: string): Promise<string[]> {
   );
 }
 
+/** Presses Tab onto a control. A page that starts on its last control lets the first press out, as a browser does. */
+async function firstTab(page: Page) {
+  const onLast = await page.evaluate(() => {
+    const shown = [...document.querySelectorAll<HTMLElement>("a[href], button, input, textarea, select, [tabindex]")];
+    const stops = shown.filter(el => el.tabIndex >= 0 && !el.matches(":disabled") && el.checkVisibility());
+    return stops.at(-1) === document.activeElement;
+  });
+  await page.keyboard.press(tabKey(page));
+  if (onLast && (await page.evaluate(() => document.activeElement === document.body)))
+    await page.keyboard.press(tabKey(page));
+}
+
 for (const story of stories) {
   async function settled(page: Page) {
     // Lazy cards can arrive after the screen behind them has already drawn a state.
@@ -61,7 +74,6 @@ for (const story of stories) {
       const states = new Map([
         ["pmenu open", "rest"],
         ["person member menu", "rest"],
-        ["person restrict", "asking"],
         ["person block", "asking"],
         ["person maker block", "asking"],
         ["person block long", "asking"],
@@ -121,7 +133,7 @@ for (const story of stories) {
     }
     if (story.name.startsWith("smail ")) {
       await expect(page.locator("[data-player-emails]")).toHaveAttribute("data-state", story.name.split(" ")[1]!);
-      await expect(page.getByRole("switch")).toHaveCount(2);
+      await expect(page.getByRole("switch")).toHaveCount(3);
     }
     if (story.name === "player friend" || story.name === "player friend long")
       await expect(page.getByRole("region", { name: "What friends see" }).getByRole("link")).toHaveCount(3);
@@ -261,6 +273,7 @@ for (const story of stories) {
           );
         }
         expect(await problems(page), layout.name).toEqual([]);
+        expect(await rowProblems(page), "a row someone presses is a solid button").toEqual([]);
         if (story.name.startsWith("GamePageScreen custom")) {
           const screen = page.locator('[data-themed="true"]');
           await expect(screen).toBeVisible();
@@ -425,7 +438,7 @@ for (const story of stories) {
           }
           if (feedBadge || !story.name.endsWith("picked")) {
             const control = feedBadge
-              ? page.getByRole("button", { name: /Orbit/ })
+              ? page.getByRole("link", { name: /Orbit/ })
               : page.locator("[data-playtest] button");
             expect(await control.evaluate(el => el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(
               story.name.endsWith("can-ask") ? 56 : 48,
@@ -569,7 +582,7 @@ for (const story of stories) {
         await page.setViewportSize(LAYOUTS[3]);
         await page.goto(storyPath(story.id));
         await settled(page);
-        await page.keyboard.press(tabKey(page));
+        await firstTab(page);
         const ring = await page.evaluate(() => {
           const focused = document.activeElement;
           if (!(focused instanceof HTMLElement) || focused === document.body) return null;
@@ -599,7 +612,7 @@ for (const story of stories) {
       for (const key of ["Enter", " "]) {
         await page.goto(storyPath(story.id));
         await settled(page);
-        await page.keyboard.press(tabKey(page));
+        await firstTab(page);
         // Tabs choose as the focus moves (the arrows, as a tab list works), so Enter and Space have nothing left to
         // do there: an arrow must choose the next tab instead.
         const onTab = await page.evaluate(() => document.activeElement?.getAttribute("role") === "tab");

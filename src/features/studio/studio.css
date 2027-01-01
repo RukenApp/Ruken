@@ -12,7 +12,7 @@
 .page .main:has(> .studio) {
   padding-inline: 0;
 }
-@media (max-height: 31.25rem) and (orientation: landscape) {
+@media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
   .studio {
     --top-row-height: calc(var(--target-small) + 2 * var(--space-2) + var(--window-top));
   }
@@ -37,6 +37,7 @@
 }
 .studio .panel {
   --field-bg: var(--felt);
+  --row-bg: var(--felt);
   padding: var(--space-5);
   background: var(--felt-raised);
   border-radius: var(--radius-tile);
@@ -180,9 +181,12 @@
   align-items: center;
   gap: var(--space-4);
 }
-.studio .row + .row {
+.studio .row + .row:not(.rk-row) {
   border-top: var(--line) solid var(--wash);
   padding-top: var(--space-3);
+}
+.studio :is(.group, .stack) > .rk-row {
+  margin-top: 0;
 }
 .studio .issue,
 .studio .panel .remove {
@@ -248,7 +252,9 @@
 .studio > .foot > :is([role="alert"], .hint) {
   flex: 1 0 100%;
 }
-@media (max-width: 37.5rem) and (orientation: portrait), (max-height: 31.25rem) and (orientation: landscape) {
+@media (max-width: 37.5rem) and (orientation: portrait),
+  (max-width: 29.99rem),
+  (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
   .studio:has(> .foot) {
     display: flex;
     flex-direction: column;
@@ -283,12 +289,12 @@
     scroll-padding-bottom: calc(4 * var(--target));
   }
 }
-@media (max-width: 37.5rem) and (orientation: portrait) {
+@media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
   .studio > .foot > .main {
     flex: 1;
   }
 }
-@media (max-height: 31.25rem) and (orientation: landscape) {
+@media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
   .studio > .foot {
     justify-content: end;
   }

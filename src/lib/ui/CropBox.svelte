@@ -5,9 +5,11 @@
 <script lang="ts">
   import Button from "./Button.svelte";
   import { getWords } from "./words.ts";
+  import { pickPickingWords } from "../words/picking/index.ts";
   import { together } from "../words/together.ts";
 
   const words = getWords();
+  const w = pickPickingWords(words.locale);
 
   let {
     src,
@@ -56,7 +58,7 @@
     type="button"
     class="frame"
     class:wide
-    aria-label={together(words.common.sentence(words.crop.label), words.crop.move)}
+    aria-label={together(words.common.sentence(w.crop.label), w.crop.move)}
     aria-pressed={moving}
     data-pad-scope={moving ? "" : undefined}
     onkeydown={nudge}
@@ -86,14 +88,14 @@
   </button>
   <div class="row">
     <Button variant="quiet" state={size <= 1 ? "disabled" : "rest"} onclick={() => (size = Math.max(1, size - STEP))}>
-      {words.crop.smaller}
+      {w.crop.smaller}
     </Button>
     <Button
       variant="quiet"
       state={size >= MOST ? "disabled" : "rest"}
       onclick={() => (size = Math.min(MOST, size + STEP))}
     >
-      {words.crop.bigger}
+      {w.crop.bigger}
     </Button>
   </div>
 </div>

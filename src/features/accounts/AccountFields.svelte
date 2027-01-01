@@ -14,13 +14,16 @@
   import SwitchList from "../../lib/ui/SwitchList.svelte";
   import TextField from "../../lib/ui/TextField.svelte";
   import TwoWays from "../../lib/ui/TwoWays.svelte";
+  import { hides } from "../../lib/ui/hides.ts";
   import { getWords } from "../../lib/ui/words.ts";
+  import { pickSettingsWords } from "../../lib/words/settings/index.ts";
   import { pickEmailWords } from "../../lib/words/email/index.ts";
   import { pickYouWords } from "../../lib/words/you/index.ts";
   import { change, type Settings } from "./settings.ts";
   import { dialedNumber } from "./getting-in.ts";
   import { COUNTRIES, countriesIn, countryName, textsReach } from "./countries.ts";
   import { validHandle } from "./handle.ts";
+  import { timedFetch } from "../../lib/machines/budget.ts";
 
   type Edit = "name" | "phone" | "email" | "password" | "feed";
   type Step = Edit | "current" | "forgot" | "check" | "reset" | "confirm" | "ask";
@@ -40,7 +43,7 @@
     onlanguage: () => void;
   } = $props();
   const words = getWords(),
-    w = words.settings,
+    w = pickSettingsWords(words.locale),
     a = words.gettingIn,
     e = pickEmailWords(words.locale),
     feed = pickYouWords(words.locale);
@@ -58,13 +61,15 @@
   let phone = $state(untrack(() => (sample === "confirm" ? "3125550142" : "")));
   let email = $state(untrack(() => (sample === "confirm" ? "rosa@example.com" : "")));
   /** A new phone number or email, or a parent's: which one is being typed. */
-  let way = $state<"phone" | "email">(untrack(() => (section === "email" ? "email" : "phone")));
+  let way = $state<"phone" | "email">(untrack(() => (section === "email" || hides("phone") ? "email" : "phone")));
   const ways = [
     { value: "phone", label: e.ways.phone },
     { value: "email", label: e.ways.email },
   ] as const;
   /** Their codes go to the phone, or to the email of someone who has no phone. */
   const phoneless = !initial.ending;
+  /** Nobody is texted, so a code can only go to an email. */
+  const mailOnly = hides("phone");
   const adds = $derived(way === "email" ? !initial.email : phoneless);
   let country = $state(COUNTRIES.find(c => textsReach(c) && c.code === initial.country) ?? COUNTRIES[0]!);
   let picking = $state(false);
@@ -117,8 +122,11 @@
     (
       {
         wrongpw: a.wrongpw,
-        locked: a.locked,
+        // No text goes out while phone numbers are off, and without an email there is nowhere to send a code.
+        locked: !mailOnly ? a.locked : initial.email ? e.gettingIn.locked : a.many,
         short: a.short,
+        easy: a.easy,
+        ourname: a.ourname,
         many: a.many,
         old: words.code.tooOld,
         wrong: codeWords.wrong,
@@ -205,7 +213,7 @@
   }
 
   async function askParent(cancel: boolean) {
-    const response = await fetch("/api/accounts/parent-ask", {
+    const response = await timedFetch("/api/accounts/parent-ask", {
       method: cancel ? "DELETE" : "POST",
       headers: { "content-type": "application/json" },
       body: cancel
@@ -340,12 +348,22 @@
         />
         {#if settings.addressNote}<p data-address-note>{settings.addressNote}</p>{/if}
       {:else if step === "current"}
-        <p>{way === "email" ? (adds ? e.settings.why : e.settings.whyChange) : adds ? e.settings.whyNoPhone : w.why}</p>
+        <p>
+          {way === "email"
+            ? adds
+              ? mailOnly
+                ? e.settings.whyNow
+                : e.settings.why
+              : e.settings.whyChange
+            : adds
+              ? e.settings.whyNoPhone
+              : w.why}
+        </p>
         <PasswordField label={a.yourPassword} bind:value={password} />
       {:else if step === "phone" || step === "email" || step === "ask"}
         {#if step === "ask"}
           <p>{w.ask}</p>
-          <TwoWays label={e.way} {ways} bind:value={way} onchange={() => (reason = "")} />
+          {#if !mailOnly}<TwoWays label={e.way} {ways} bind:value={way} onchange={() => (reason = "")} />{/if}
         {:else}<p>
             {step === "email"
               ? adds
@@ -405,7 +423,7 @@
           >
             {primary}
           </Button>
-          {#if step === "password" || step === "current"}
+          {#if (step === "password" || step === "current") && !(mailOnly && !initial.email)}
             <Button variant="link" onclick={() => show("forgot")}>{a.title.forgot}</Button>
           {:else if checking}
             <Button variant="link" onclick={() => submit(step === "confirm" ? way : "forgot")}>
@@ -440,7 +458,7 @@
   .locked :global(.track) {
     opacity: 0.5;
   }
-  @media (orientation: landscape) and (max-height: 31.25rem) {
+  @media (min-width: 30rem) and (orientation: landscape) and (max-height: 31.25rem) {
     .buttons:has(> :global(:nth-child(2))) {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }

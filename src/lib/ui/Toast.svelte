@@ -5,6 +5,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { cssTimeMs } from "./css-time.ts";
+  import Face from "./Face.svelte";
   import Icon from "./Icon.svelte";
   import { getWords } from "./words.ts";
 
@@ -15,6 +16,7 @@
     kind = "plain",
     stays = false,
     place = "bottom",
+    by,
     onundo,
     onretry,
     ongone,
@@ -25,6 +27,10 @@
     stays?: boolean;
     /** At the bottom, unless a card or a keyboard holds the bottom (components.md section 10). */
     place?: "bottom" | "top";
+    /** The studio they did it as: its photo stands where the tick is. */ by?: {
+      name: string;
+      photo: string | null;
+    } | null;
     onundo?: () => void;
     onretry?: () => void;
     ongone?: () => void;
@@ -51,7 +57,10 @@
     aria-label={words.toast.label}
     data-state={kind}
   >
-    {#if kind === "plain" || kind === "undo"}<Icon name="check" size="small" />{/if}
+    {#if by && kind === "plain"}<span class="by" aria-hidden="true">
+        <Face size="small" name={by.name} src={by.photo ?? undefined} />
+      </span>
+    {:else if kind === "plain" || kind === "undo"}<Icon name="check" size="small" />{/if}
     <span class="line">{message}</span>
     {#if kind === "undo"}
       <button type="button" onclick={onundo}><Icon name="restart" size="small" />{words.common.undo}</button>
@@ -89,6 +98,10 @@
   }
   .toast > :global(.icon) {
     color: var(--pay-light);
+  }
+  .by {
+    display: grid;
+    margin-left: calc(-1 * var(--space-2));
   }
   .line {
     flex: 1 1 auto;

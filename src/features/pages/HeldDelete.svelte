@@ -3,6 +3,7 @@
   import Button from "../../lib/ui/Button.svelte";
   import Card from "../../lib/ui/Card.svelte";
   import { getWords } from "../../lib/ui/words.ts";
+  import { pickSettingsWords } from "../../lib/words/settings/index.ts";
   import { LazyLastPayLines, type loadLastPayLines, type LastPay } from "../money/money.browser.ts";
   import { together } from "../../lib/words/together.ts";
 
@@ -22,7 +23,7 @@
     onlanguage: () => void;
   } = $props();
   const words = getWords(),
-    w = words.settings;
+    w = pickSettingsWords(words.locale);
   const day = $derived(
     new Intl.DateTimeFormat(words.locale, { day: "numeric", month: "long", timeZone: "America/Chicago" }).format(date),
   );
@@ -104,7 +105,7 @@
     display: grid;
     gap: var(--space-2);
   }
-  @media (orientation: landscape) and (max-height: 31.25rem) {
+  @media (min-width: 30rem) and (orientation: landscape) and (max-height: 31.25rem) {
     .pair {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }

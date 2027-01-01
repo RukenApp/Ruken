@@ -54,6 +54,11 @@ test("every public page link has a destination, including Help's matched routes"
       expect(existsSync("src/routes/(public)/apps/get/[file]/+server.ts")).toBe(true);
       continue;
     }
+    if (/^\/licenses-(?:site|computer|phone)\.txt$/.test(path)) {
+      // scripts/licenses.ts writes the first at each build, and the second into the repository.
+      expect(path === "/licenses-site.txt" || existsSync("static" + path), path).toBe(true);
+      continue;
+    }
     if (path === "/locked/details") {
       expect(existsSync("src/routes/locked/details/+server.ts")).toBe(true);
       continue;
@@ -70,7 +75,14 @@ test("public words contain no contact details or private hosts", () => {
     const text = sources(folder);
     expect(text).not.toMatch(/[\w.+-]+@[\w.-]+\.[a-z]+|(?:\d[ ()+.-]*){10}|GAME_ADDRESS_PATTERN|GAMES_ROUTE/i);
     for (const host of text.matchAll(/\b[\w.-]+\.(?:dev|io|com|net|games|app|org)\b/gi))
-      expect(["github.com", "itch.io", "ruken.io", "thebevyflock.github.io", "dev.epicgames.com"]).toContain(host[0]);
+      expect([
+        "github.com",
+        "itch.io",
+        "nodejs.org",
+        "ruken.io",
+        "thebevyflock.github.io",
+        "dev.epicgames.com",
+      ]).toContain(host[0]);
   }
 });
 

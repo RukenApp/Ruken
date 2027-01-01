@@ -104,6 +104,21 @@ export function accountBy(db: AccountDatabase, name: string) {
   });
 }
 
+/** Who a session belongs to, with every other session of theirs, so a sign-in can be told from one they make every day. */
+export function whoSignedIn(db: AccountDatabase, id: string, sessionId: string) {
+  return db.user.findUnique({
+    where: { id },
+    select: {
+      ...waysIn,
+      paperEmail: true,
+      language: true,
+      createdAt: true,
+      accounts: { where: { providerId: "credential" }, select: { updatedAt: true } },
+      sessions: { where: { id: { not: sessionId } }, select: { userAgent: true } },
+    },
+  });
+}
+
 export function recordBirthday(db: AccountDatabase, id: string, adultOn: Date) {
   return db.user.updateMany({ where: { id, adultOn: null }, data: { adultOn } });
 }

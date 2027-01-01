@@ -139,7 +139,9 @@
     mask-image: none;
   }
   /* Where a card is narrow or low, its globe alone gives the title the rest of the first line. */
-  @media (max-width: 37.5rem) and (orientation: portrait), (max-height: 31.25rem) and (orientation: landscape) {
+  @media (max-width: 37.5rem) and (orientation: portrait),
+    (max-width: 29.99rem),
+    (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
     :global(body:has(.staff) .card.solid .top) {
       flex-wrap: nowrap;
     }
@@ -166,7 +168,7 @@
     --card-beside-actions: 18.75rem;
   }
   /* A sideways phone has room for a low box. Under a keyboard it has room for that box and the button beside it. */
-  @media (max-height: 31.25rem) and (orientation: landscape) {
+  @media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
     :global(.card.beside textarea) {
       height: calc(var(--field-height) * 1.25);
       min-height: 0;

@@ -1,4 +1,4 @@
-import { pickMakerWords } from "../../lib/words/maker/index.ts";
+import { pickKindWords } from "../../lib/words/kinds/index.ts";
 import { systemClock } from "../../lib/clock.ts";
 import { chipsOf, markedGames, wishlistOf, type Player } from "../actions/actions.ts";
 import { gameCards, makerGameCount } from "../games/games.ts";
@@ -8,11 +8,17 @@ import { sentBy } from "../sends/sends.ts";
 import { ownedExtras } from "../store/store.ts";
 import { markedPosts } from "../creators/creators.ts";
 
-export async function library(viewer: Player, opensAt: Date | null, now = new Date(systemClock.epochMs())) {
+/** `early` is whether wishlists and playtests are there. */
+export async function library(
+  viewer: Player,
+  opensAt: Date | null,
+  now = new Date(systemClock.epochMs()),
+  early = true,
+) {
   const [history, wishes, playtests] = await Promise.all([
     playedBy(viewer.userId),
-    wishlistOf(viewer),
-    playtestsOf(viewer, opensAt, now),
+    early ? wishlistOf(viewer) : [],
+    early ? playtestsOf(viewer, opensAt, now) : [],
   ]);
   const ids = [...history.map(row => row.gameId), ...wishes.map(row => row.game.id), ...playtests.map(row => row.id)];
   const cards = await gameCards(viewer, [...new Set(ids)], true);
@@ -32,6 +38,21 @@ export async function library(viewer: Player, opensAt: Date | null, now = new Da
     wishlist,
     playtests: playtests.map(({ id, ...game }) => ({ ...game, poster: cards.get(id)?.poster ?? null })),
   };
+}
+
+/** The games they played last that can still be played, newest first. */
+export async function lastPlayed(viewer: Player, most: number) {
+  const history = await playedBy(viewer.userId);
+  const cards = await gameCards(
+    viewer,
+    history.map(({ gameId }) => gameId),
+  );
+  return history
+    .flatMap(({ gameId }) => {
+      const { name, slug, poster } = cards.get(gameId) ?? {};
+      return name && slug ? [{ name, slug, poster: poster ?? null }] : [];
+    })
+    .slice(0, most);
 }
 
 /**
@@ -56,9 +77,9 @@ export async function ownedRow(viewer: Player, buying: boolean) {
   return mine && { count: mine.rows.length || (mine.older ? null : 0) };
 }
 
-export async function home(viewer: Player, opensAt: Date | null) {
+export async function home(viewer: Player, opensAt: Date | null, early = true) {
   const [{ played, wishlist, playtests }, games] = await Promise.all([
-    library(viewer, opensAt),
+    library(viewer, opensAt, undefined, early),
     makerGameCount(viewer.userId),
   ]);
   const recent = played.filter(game => game.slug).slice(0, 6);
@@ -95,7 +116,7 @@ export async function list(
 }
 
 export async function preferences(viewer: Player, languages: string[] = []) {
-  const labels: Record<string, string> = pickMakerWords(languages).questions.kinds;
+  const labels: Record<string, string> = pickKindWords(languages);
   return (await chipsOf(viewer)).flatMap(({ id, direction, kind, value, game, maker }) => {
     const name = kind === "game" ? game?.name : kind === "maker" ? maker?.makerPage?.name : (labels[value] ?? value);
     return name ? [{ id, name, direction }] : [];

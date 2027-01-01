@@ -301,9 +301,14 @@ describe("commit-authors.yml", () => {
 
 describe("preview.yml: the app with the catalogue", () => {
   test("metadata edits do not rebuild previews", () => {
-    expect(preview.on.pull_request?.types).toEqual(prTypes);
+    expect(preview.on.pull_request?.types).toEqual([...prTypes, "labeled"]);
   });
   const job = jobOf(preview, "preview");
+  test("a preview is made only for a pull request with its label, and another label starts none", () => {
+    expect(job.if).toContain("contains(github.event.pull_request.labels.*.name, 'preview')");
+    expect(job.if).toContain("(github.event.action != 'labeled' || github.event.label.name == 'preview')");
+    expect(load("preview-publish.yml").jobs.publish!.if).toContain("conclusion != 'skipped'");
+  });
   test("the half that runs a pull request's code builds, migrates and seeds, and never holds a Cloudflare key", () => {
     const text = readFileSync(join(WORKFLOWS, "preview.yml"), "utf8");
     expect([...text.matchAll(/secrets\.(\w+)/g)].map(m => m[1])).toEqual(["PREVIEW_DIRECT_DATABASE_URL"]);
@@ -312,7 +317,7 @@ describe("preview.yml: the app with the catalogue", () => {
     expect(job.if).toContain("head.repo.full_name == github.repository");
     const build = step(job, "Build what the preview shows").run!;
     expect(build).toContain("$site/catalogue/");
-    expect(build).toContain("--dry-run --outdir preview/worker");
+    expect(build).toContain('--dry-run --outdir "$PWD/preview/worker"\ntest -s preview/worker/worker.js\n');
     const migrate = step(job, "Migrate and seed the preview database");
     expect(migrate.env!.DIRECT_DATABASE_URL).toBe("${{ secrets.PREVIEW_DIRECT_DATABASE_URL }}");
     expect(migrate.run).toContain("prisma migrate deploy");
@@ -459,6 +464,13 @@ describe("deploy.yml", () => {
       const r = pick({ EVENT: "workflow_run", RUN_SHA: "aaa", TIP: "bbb", RUNS: "completed success" });
       expect(r.outputs.deploy).toBe("true");
       expect(r.outputs.sha).toBe("bbb");
+    });
+    test("while deploys are paused a merge deploys nothing, and a run by hand still does", () => {
+      const merge = pick({ EVENT: "workflow_run", RUN_SHA: "aaa", TIP: "aaa", PAUSED: "true" });
+      expect([merge.code, merge.outputs.deploy]).toEqual([0, "false"]);
+      expect(merge.stdout).toContain("DEPLOYS_PAUSED");
+      const hand = pick({ EVENT: "workflow_dispatch", TIP: "aaa", RUNS: "completed success", PAUSED: "true" });
+      expect(hand.outputs.deploy).toBe("true");
     });
     test("a rollback by hand names the version and deploys nothing", () => {
       const r = pick({ EVENT: "workflow_dispatch", ROLLBACK: "0f2c6a1e-1111-4222-8333-944445555666", TIP: "bbb" });
@@ -656,17 +668,38 @@ describe("backup.yml", () => {
     secretsOf = (one: { env?: Record<string, string> }) =>
       Object.values(one.env ?? {}).flatMap(value => /secrets\.(\w+)/.exec(String(value))?.[1] ?? []);
   test("runs every night on this repository's main, reads only the code and keeps no artifact", () => {
-    expect(backup.on.schedule).toHaveLength(1);
+    expect(backup.on.schedule).toHaveLength(4);
     expect(backup.permissions).toEqual({ contents: "read" });
     expect(job.if).toBe("github.repository == 'RukenApp/Ruken' && github.ref == 'refs/heads/main'");
     expect(readFileSync(join(WORKFLOWS, "backup.yml"), "utf8")).not.toContain("upload-artifact");
   });
   test("gives each secret only to the step that needs it", () => {
     expect((job.steps ?? []).flatMap(one => (secretsOf(one).length ? [[one.name, secretsOf(one)]] : []))).toEqual([
+      ["Is there a copy of today already?", ["CLOUDFLARE_API_TOKEN"]],
       ["Take the copy and put it back into an empty database", ["DIRECT_DATABASE_URL"]],
       ["Lock the copy, and prove that the key opens it", ["BACKUP_KEY"]],
       ["Store it", ["CLOUDFLARE_API_TOKEN"]],
     ]);
+  });
+  test("makes one copy a day however often GitHub starts it, and one too many when Cloudflare can't say", () => {
+    const [due, ...rest] = job.steps ?? [];
+    expect(due!.if).toBe("github.event_name == 'schedule'");
+    for (const one of rest) expect(one.if).toBe("steps.due.outputs.made != 'true'");
+    const ago = (hours: number) => ({ last_modified: new Date(Date.now() - hours * 3_600_000).toISOString() });
+    const made = (hours: number | null) => {
+      const dir = scratch(),
+        listed = JSON.stringify({ result: [ago(200), ago(hours ?? 0), ago(100)] });
+      const curl = hours === null ? "exit 22" : `echo '${listed}'`;
+      const r = runStep(
+        due!.run!,
+        dir,
+        { CLOUDFLARE_API_TOKEN: "x", CLOUDFLARE_ACCOUNT_ID: "x" },
+        fakeBin(dir, { curl }),
+      );
+      expect(r.code).toBe(0);
+      return r.outputs.made;
+    };
+    expect([made(3), made(11), made(13), made(null)]).toEqual(["true", "true", undefined, undefined]);
   });
   test("stops with no key, and stores nothing that wasn't tried first", () => {
     const names = (job.steps ?? []).map(({ name }) => name);
@@ -704,13 +737,15 @@ describe("windows-app.yml", () => {
 
 describe("every workflow", () => {
   const files = readdirSync(WORKFLOWS).filter(f => f.endsWith(".yml"));
-  test("only deploy and uptime may name the public health endpoint", () => {
+  test("only deploy and uptime may name the public site", () => {
     const health = "https://ruken.io/health";
     for (const f of files) {
       const text = readFileSync(join(WORKFLOWS, f), "utf8");
       if (f === "deploy.yml" || f === "uptime.yml") {
         expect(text).toContain(health);
-        expect(text.replaceAll(health, "")).not.toContain("ruken.io");
+        // After a deploy each public page is opened once, too.
+        const opened = "scripts/smoke.ts https://ruken.io --also";
+        expect(text.replaceAll(health, "").replaceAll(opened, "")).not.toContain("ruken.io");
       } else expect(text).not.toContain("ruken.io");
     }
     for (const f of readdirSync(join(ROOT, "cloudflare/preview"))) {

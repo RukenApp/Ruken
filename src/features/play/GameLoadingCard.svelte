@@ -34,11 +34,16 @@
     w = words.gameLoading;
   let wide = $state(false);
   const clip = $derived(game.clips.find(c => c.shape === (wide ? "wide" : "upright")) ?? game.clips[0]);
+  /** Its picture stands there until the page is in: a slow clip must not keep the browser loading (WebKit can stall on one). */
+  let plays = $state(false);
   let progress = $state(0);
   let sending = $state<"rest" | "busy" | "failed">("rest");
   const cancel = new AbortController();
   onMount(() => {
     wide = innerWidth > innerHeight;
+    const begin = () => (plays = true);
+    if (document.readyState === "complete") begin();
+    else addEventListener("load", begin, { once: true, signal: cancel.signal });
     return () => cancel.abort();
   });
   $effect(() => {
@@ -67,7 +72,8 @@
 <svelte:window onresize={() => (wide = innerWidth > innerHeight)} />
 <div class="loading" data-game-loading="" data-state={now}>
   {#if clip}
-    <video muted autoplay playsinline loop aria-hidden="true" src={clip.src} poster={clip.poster}></video>
+    <video muted autoplay playsinline loop aria-hidden="true" src={plays ? clip.src : undefined} poster={clip.poster}
+    ></video>
   {/if}
   {#if now === "getting-ready"}
     <div class="back">
@@ -77,7 +83,7 @@
   <section class="rk-solid" aria-live="polite">
     {#if now === "getting-ready"}
       <h1>{game.name}</h1>
-      <strong><Face name={game.maker} size="small" />{game.maker}</strong>
+      <strong><Face name={game.maker} src={game.makerPhoto ?? undefined} size="small" />{game.maker}</strong>
       <ProgressBar value={progress} label={w.gettingReady} />
       <p>{slow ? w.slow : w.gettingReady}</p>
     {:else if now === "told-maker"}
@@ -179,7 +185,7 @@
       gap: var(--space-3);
     }
   }
-  @media (max-height: 31.25rem) and (orientation: landscape) {
+  @media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
     section {
       padding-block: var(--space-4);
       width: min(var(--card-width-sideways), 100% - 4 * var(--target-small));

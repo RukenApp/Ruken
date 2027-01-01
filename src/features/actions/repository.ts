@@ -3,7 +3,7 @@ import { systemClock, type Clock } from "../../lib/clock.ts";
 import { prisma } from "../../lib/server/db.ts";
 import type { Prisma, ReportOutcomeKind, ReportOutcomeResult } from "../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter, type RateLimitResult } from "../../lib/server/rate-limit.ts";
-import { isTheirs, isAdultOn } from "../accounts/accounts.ts";
+import { editsAs, isTheirs, isAdultOn, teamsOf } from "../accounts/accounts.ts";
 import { visibleAges } from "../games/games.ts";
 import { fingerprint } from "./fingerprint.ts";
 import { actionLimit } from "./limits.ts";
@@ -54,6 +54,25 @@ class Refused {
   }
 }
 
+/** Postgres ends one of two transactions that wait for each other, and keeps nothing of it. */
+const isDeadlock = (error: unknown) =>
+  error instanceof Error &&
+  "code" in error &&
+  (error.code === "P2034" || (error.code === "P2010" && error.message.includes("40P01")));
+
+/** One transaction, done again when Postgres ended it to free another. So `work` changes nothing but the database. */
+export async function afterDeadlock<T>(
+  db: Pick<ReturnType<typeof prisma>, "$transaction">,
+  work: (tx: Tx) => Promise<T>,
+) {
+  for (let tries = 1; ; tries++)
+    try {
+      return await db.$transaction(work);
+    } catch (error) {
+      if (tries === 3 || !isDeadlock(error)) throw error;
+    }
+}
+
 /** A committed replay costs no quota. A concurrent insert waits for the winning transaction. */
 export async function receipted(
   input: Receipt,
@@ -75,7 +94,7 @@ export async function receipted(
   if (!limit.allowed) return { limited: limit.retryAfterSeconds };
 
   try {
-    return await db.$transaction(async tx => {
+    return await afterDeadlock(db, async tx => {
       const now = new Date(clock.epochMs());
       const inserted = await tx.$executeRaw`
         INSERT INTO "CommandReceipt" ("userId", id, kind, fingerprint, "madeAt")
@@ -120,6 +139,30 @@ async function limitChange(userId: string, clock: Clock) {
   return action;
 }
 
+/** What someone does as a studio counts as theirs too, so having a studio lets nobody do more. */
+async function limitAsStudio(studioId: string, personId: string, clock: Clock) {
+  const limiter = createRateLimiter(prisma(), clock);
+  const own = await actionLimit(limiter, personId);
+  return own.allowed ? actionLimit(limiter, studioId) : own;
+}
+
+/**
+ * Whether they may still do this as the studio. Every change to a team holds the studio's account, and so does this until the press is saved:
+ * someone let go a moment ago does nothing more as it, and leaves no name behind. Always true for someone who is themselves.
+ */
+async function stillOnTeam({ tx, viewer: { userId, personId }, clock }: Turn) {
+  if (!personId) return true;
+  await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR NO KEY UPDATE`;
+  return editsAs({ userId: personId, teams: await teamsOf(personId, clock, tx) }).includes(userId);
+}
+/** Writes down who on the team did what as the studio, for its Owners and the people who can edit. */
+async function noteAct(
+  { tx, viewer: { userId, personId }, now }: Turn,
+  act: { what: "follow" | "like" | "save"; on: boolean; makerId?: string; gameId?: string },
+) {
+  if (personId) await tx.studioAct.create({ data: { studioId: userId, byId: personId, at: now, ...act } });
+}
+
 export function actionRepository(clock = systemClock): ActionRepository {
   return {
     game: (viewer, slug) => prisma().game.findFirst({ where: { slug, ...visible(viewer) }, select: target }),
@@ -134,8 +177,14 @@ export function actionRepository(clock = systemClock): ActionRepository {
         userId: viewer.userId,
         id,
         kind,
-        fingerprint: await fingerprint(kind, fields),
-        limit: kind === "person-limit" ? () => limitChange(viewer.userId, clock) : undefined,
+        // A press is its person's: nobody else on the team can send it again.
+        fingerprint: await fingerprint(kind, viewer.personId ? { ...fields, by: viewer.personId } : fields),
+        limit:
+          kind === "person-limit"
+            ? () => limitChange(viewer.userId, clock)
+            : viewer.personId
+              ? () => limitAsStudio(viewer.userId, viewer.personId!, clock)
+              : undefined,
       };
       return receipted(input, (tx, now) => apply(tx, viewer, change, now, clock), clock);
     },
@@ -194,21 +243,31 @@ async function limitPerson({ tx, viewer: { userId }, now }: Turn, change: Asked<
   return { result: { on }, undo: { type: "person_limit", otherId: saved.otherId, limit, on: !on } };
 }
 
-async function followMaker(
-  { tx, viewer: { userId }, now }: Turn,
-  { makerId, on }: Asked<"follow-maker">,
-): Promise<Effect> {
+async function followMaker(turn: Turn, { makerId, on }: Asked<"follow-maker">): Promise<Effect> {
+  const {
+    tx,
+    viewer: { userId, personId },
+    now,
+  } = turn;
   if (makerId === userId) return 403;
   await tx.$queryRaw`SELECT id FROM "User" WHERE id IN (${userId}, ${makerId}) ORDER BY id FOR NO KEY UPDATE`;
   if (
     !(await tx.makerPage.count({
-      where: { userId: makerId, listed: true, user: { status: "active", ...notApart(userId) } },
+      where: {
+        userId: makerId,
+        listed: true,
+        // Nobody gets round a block by following as a studio.
+        user: { status: "active", AND: [notApart(userId), on && personId ? notApart(personId) : {}] },
+      },
     }))
   )
     return 404;
+  if (!(await stillOnTeam(turn))) return 403;
   const where = { followerId: userId, makerId };
-  if (on) await tx.makerFollow.createMany({ data: [{ ...where, followedAt: now }], skipDuplicates: true });
-  else await tx.makerFollow.deleteMany({ where });
+  const { count } = on
+    ? await tx.makerFollow.createMany({ data: [{ ...where, followedAt: now }], skipDuplicates: true })
+    : await tx.makerFollow.deleteMany({ where });
+  if (count) await noteAct(turn, { what: "follow", on, makerId });
   return { result: { on } };
 }
 
@@ -257,6 +316,7 @@ async function onGame(turn: Turn, change: OnGame): Promise<Effect> {
   const { tx, viewer } = turn;
   const game = await tx.game.findFirst({ where: { id: change.gameId, ...visible(viewer) }, select: target });
   if (!game) return 404;
+  if (!(await stillOnTeam(turn))) return 403;
   switch (change.kind) {
     case "taste":
       return tasteGame(turn, change, game);
@@ -300,23 +360,31 @@ async function tasteGame(
   return { result: { on: direction !== "none" } };
 }
 
-async function markGame({ tx, viewer: { userId }, now }: Turn, { gameId, mark, on }: Asked<"mark">): Promise<Effect> {
+async function markGame(turn: Turn, { gameId, mark, on }: Asked<"mark">): Promise<Effect> {
+  const {
+    tx,
+    viewer: { userId, personId },
+    now,
+  } = turn;
+  // A studio likes and saves. It reposts nothing.
+  if (personId && mark === "repost") return 403;
   const key = { userId, gameId, kind: mark };
-  if (on) await tx.gameMark.createMany({ data: [{ ...key, madeAt: now }], skipDuplicates: true });
-  else await tx.gameMark.deleteMany({ where: key });
+  const { count: changed } = on
+    ? await tx.gameMark.createMany({ data: [{ ...key, madeAt: now }], skipDuplicates: true })
+    : await tx.gameMark.deleteMany({ where: key });
+  if (changed && mark !== "repost") await noteAct(turn, { what: mark, on, gameId });
   const count = await tx.gameMark.count({ where: { gameId, kind: mark, user: { status: "active" } } });
   return { result: { on, count } };
 }
 
-async function followGame(
-  { tx, viewer, now }: Turn,
-  { gameId, on }: Asked<"follow-game">,
-  game: Target,
-): Promise<Effect> {
+async function followGame(turn: Turn, { gameId, on }: Asked<"follow-game">, game: Target): Promise<Effect> {
+  const { tx, viewer, now } = turn;
   if (isTheirs(viewer, game.makerUserId)) return 403;
   const where = { userId: viewer.userId, gameId };
-  if (on) await tx.gameFollow.createMany({ data: [{ ...where, followedAt: now }], skipDuplicates: true });
-  else await tx.gameFollow.deleteMany({ where });
+  const { count } = on
+    ? await tx.gameFollow.createMany({ data: [{ ...where, followedAt: now }], skipDuplicates: true })
+    : await tx.gameFollow.deleteMany({ where });
+  if (count) await noteAct(turn, { what: "follow", on, gameId });
   return { result: { on } };
 }
 
@@ -501,6 +569,7 @@ export async function friendLikesOf(viewerId: string | null, gameIds: readonly s
           makerPage: { listed: true },
           followers: { some: { followerId: viewerId } },
           follows: { some: { makerId: viewerId } },
+          studio: null,
         },
       },
       select: {

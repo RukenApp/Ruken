@@ -26,7 +26,7 @@ export * from "./store/computers.ts";
 export * from "./store/helpers.ts";
 export * from "./store/standing.ts";
 export { beginDeletion, cancelDeletion, dueDeletions, startPurge } from "./store/deletion.ts";
-export { closeStudio, unsign, notForGood, mayOwn, leaveStudios } from "./store/studios.ts";
+export { closeStudio, stopUsing, unsign, notForGood, mayOwn, leaveStudios } from "./store/studios.ts";
 export {
   notLive,
   noFiles,

@@ -13,11 +13,15 @@ export const GET: RequestHandler = async event => {
   // The page asks for it, so nobody is sent to sign in: that page would be saved as the file.
   if (!locals.viewer) error(401);
   const wanted = languageOfRequest(request, cookies);
-  const { name, body } = numbersFile(await shownNumbers(event), {
-    maker: pickMakerWords(wanted),
-    selling: pickSellingWords(wanted),
-    deep: pickNumbersWords(wanted),
-  });
+  const { name, body } = numbersFile(
+    await shownNumbers(event),
+    {
+      maker: pickMakerWords(wanted),
+      selling: pickSellingWords(wanted),
+      deep: pickNumbersWords(wanted),
+    },
+    locals.root.hides,
+  );
   // `owned` has said that nothing keeps it.
   return new Response(body, {
     headers: { "content-type": "text/csv; charset=utf-8", "content-disposition": `attachment; filename="${name}"` },

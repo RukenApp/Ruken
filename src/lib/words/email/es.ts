@@ -11,6 +11,9 @@ export const words = {
   emailOnly: "Solo correo",
   texts: "Los SMS a menudo no llegan en China.",
   useEmail: "Usar correo",
+  byPhone: "Me uní con un número de teléfono",
+  phoneWrong:
+    "Esa contraseña no coincide. Inténtalo de nuevo. ¿La olvidaste? Por ahora no podemos enviar códigos por SMS, así que usa el correo que agregaste.",
   /** The getting-in cards for someone who picked Email. What isn't here reads the same. */
   gettingIn: {
     title: {
@@ -23,6 +26,9 @@ export const words = {
     hint: (age: number) => `Te enviaremos un código por correo. Debes tener ${age} años o más.`,
     sent: (email: string) =>
       `Enviamos un código de 6 números a ${email}. ¿No lo ves? Mira en tu correo no deseado o spam.`,
+    sentIf: (email: string) =>
+      `Si una cuenta de Ruken usa ${email}, enviamos allí un código de 6 números. ¿No lo ves? Mira en tu correo no deseado o spam, o prueba con otro correo.`,
+    resentIf: "Si una cuenta lo usa, enviamos un código nuevo. Usa el correo más reciente.",
     taken: "Este correo ya tiene una cuenta.",
     nophone: "Ninguna cuenta usa este correo todavía. Revísalo o crea una cuenta.",
     locked:
@@ -37,15 +43,16 @@ export const words = {
   },
   /** The same, for a code that was emailed. */
   code: {
-    label: "El código que enviamos a tu correo",
+    label: "El código del correo",
     wrong: "Ese código no coincide. Revisa el correo e inténtalo de nuevo.",
     resent: "Enviamos un código nuevo. Usa el correo más reciente.",
     changeNumber: "Cambiar correo",
   },
   settings: {
     why: "Así nadie más puede agregar un correo.",
+    whyNow: "Desde ahora, en Ruken inicias sesión con tu correo. Escribe tu contraseña y luego agrega tu correo.",
     whyChange: "Así nadie más puede cambiar tu correo.",
-    none: "Agrega tu correo y luego inicia sesión con tu teléfono o tu correo.",
+    none: "Agrega tu correo y luego inicia sesión con él.",
     now: (email: string) => `Tu correo actual es ${email}. Escribe el nuevo.`,
     field: "Tu correo",
     check: "Te enviamos un código por correo para comprobar que es tuyo.",
@@ -61,7 +68,7 @@ export const words = {
     whyNoPhone: "Así nadie más puede agregar un número de teléfono.",
     addedPhone: "Número de teléfono agregado",
     addedLine: {
-      phone: (email: string) => `Ya puedes iniciar sesión con tu número de teléfono o con ${email}.`,
+      phone: (email: string) => `Ya puedes iniciar sesión con ${email}.`,
       email: (phone: string) => `Ya puedes iniciar sesión con tu correo o con ${phone}.`,
     },
   },

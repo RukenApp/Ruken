@@ -5,6 +5,7 @@
   import GameTile from "../../../lib/ui/GameTile.svelte";
   import Icon from "../../../lib/ui/Icon.svelte";
   import { getWords } from "../../../lib/ui/words.ts";
+  import { hides } from "../../../lib/ui/hides.ts";
   import { page } from "$app/state";
   import { pickPublicWords } from "../../../lib/words/public/index.ts";
   import type { RukenGameTile } from "../../games/games.ts";
@@ -39,6 +40,8 @@
     why?: string;
   } = $props();
   const note = $derived(why ?? (pick ? w.why[pick.slug] : undefined));
+
+  const box = $derived(signedIn ? undefined : page.data.beta?.box);
 
   const drawings = import.meta.glob<string>("./art/*-wide.svg", { eager: true, query: "?url", import: "default" });
 </script>
@@ -83,23 +86,23 @@
     </ul>
   </section>
 
-  <section>
-    <h2>{w.cost.title}</h2>
-    <div class="cost">
-      {#each cost as { when, price, line } (when)}<div>
-          <small>{when}</small><b>{price}</b>
-          <p>{line}</p>
-        </div>{/each}
-    </div>
-  </section>
+  {#if !hides("store")}<section>
+      <h2>{w.cost.title}</h2>
+      <div class="cost">
+        {#each cost as { when, price, line } (when)}<div>
+            <small>{when}</small><b>{price}</b>
+            <p>{line}</p>
+          </div>{/each}
+      </div>
+    </section>{/if}
 
-  <section class="getapps">
-    <div>
-      <h2>{w.apps.title}</h2>
-      <p>{w.apps.line}</p>
-    </div>
-    <LinkButton href={resolve("/(public)/apps")}>{w.apps.title}</LinkButton>
-  </section>
+  {#if !hides("apps")}<section class="getapps">
+      <div>
+        <h2>{w.apps.title}</h2>
+        <p>{w.apps.line}</p>
+      </div>
+      <LinkButton href={resolve("/(public)/apps")}>{w.apps.title}</LinkButton>
+    </section>{/if}
 
   <section class="promises" aria-label={w.promises.label}>
     {#each w.promises.list as { title, line } (title)}<div>
@@ -107,6 +110,17 @@
         <p>{line}</p>
       </div>{/each}
   </section>
+
+  <!-- Someone who read this far on a phone would have to go back up, or into the menu, for the way in. -->
+  {#if box}
+    <section class="getapps">
+      <div>
+        <h2>{box.title}</h2>
+        <p>{box.line}</p>
+      </div>
+      <LinkButton look="main" href={box.href}>{box.button}</LinkButton>
+    </section>
+  {/if}
 </div>
 
 <style>
@@ -160,7 +174,6 @@
   }
   .big {
     text-wrap: balance;
-    color: var(--pay-light);
     font: var(--weight-text) 1.625rem / 1.18 var(--font-display);
   }
   .go {
@@ -256,7 +269,9 @@
     }
   }
   /* A phone or a short window: the picked game's Play has to be on the first screen, so its section comes sooner. */
-  @media (max-width: 37.5rem) and (orientation: portrait), (max-height: 41.25rem) and (orientation: landscape) {
+  @media (max-width: 37.5rem) and (orientation: portrait),
+    (max-width: 29.99rem),
+    (max-height: 41.25rem) and (min-width: 30rem) and (orientation: landscape) {
     h1 {
       font-size: 2.125rem;
     }
@@ -282,12 +297,12 @@
       font-size: 1.5rem;
     }
   }
-  @media (max-height: 31.25rem) and (orientation: landscape) {
+  @media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
     .go {
       display: none;
     }
   }
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     header,
     .good,
     .cost {
@@ -330,7 +345,7 @@
   }
   /* Longer words take a line more, so they are smaller where Play would go off the first screen. */
   @media (max-width: 37.5rem) and (max-height: 46rem) and (orientation: portrait),
-    (max-height: 31.25rem) and (orientation: landscape) {
+    (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
     header:not(:lang(en)) {
       gap: var(--space-2) var(--space-5);
       margin-bottom: calc(var(--space-4) - var(--site-gap));

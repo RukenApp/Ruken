@@ -19,6 +19,16 @@ export function phoneOf(info: Pick<TestInfo, "parallelIndex" | "config" | "proje
 }
 /** Six numbers that aren't the code. */
 export const notTheCode = (code: string) => code.slice(0, 5) + ((Number(code[5]) + 1) % 10);
+/** What to pick for somebody who is `years` old, with a birthday half a year back: near one, how old they are goes by the time zone. */
+export function birthdayOf(years: number) {
+  const day = new Date();
+  day.setUTCMonth(day.getUTCMonth() - 6, 1);
+  return {
+    month: day.toLocaleString("en", { month: "long", timeZone: "UTC" }),
+    day: "1",
+    year: String(day.getUTCFullYear() - years),
+  };
+}
 /** Somewhere no other journey is. Joining and codes are counted by the place they are asked from, too. */
 export const somewhereElse = (page: Page) => {
   const [a, b, c] = crypto.getRandomValues(new Uint8Array(3));

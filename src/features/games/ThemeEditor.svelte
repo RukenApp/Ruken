@@ -14,11 +14,13 @@
   import ConfirmCard from "../../lib/ui/ConfirmCard.svelte";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
+  import { pickReviewWords } from "../../lib/words/reviews/index.ts";
   import { pickChangesWords } from "../../lib/words/changes/index.ts";
   import GamePageScreen from "./GamePageScreen.svelte";
   import { fonts, preview, original, type Editor, type Look } from "./game-theme.ts";
   import type { GamePage } from "./page.ts";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
+  import { timedFetch } from "../../lib/machines/budget.ts";
 
   let {
     game,
@@ -121,7 +123,7 @@
     now = file ? "adding" : "saving";
     const json = JSON.stringify(draft);
     try {
-      const response = await fetch("/api/make/" + game.slug + "/look" + (file ? "/banner" : ""), {
+      const response = await (file ? fetch : timedFetch)("/api/make/" + game.slug + "/look" + (file ? "/banner" : ""), {
         method: "POST",
         body: file ?? json,
         headers: file ? { "x-game-look": json } : { "content-type": "application/json" },
@@ -171,7 +173,7 @@
 <svelte:window onkeydown={back} />
 <div class="editor" data-theme-editor="" data-state={now}>
   <div class="preview" inert>
-    <GamePageScreen game={shown} own editing {soon} />
+    <GamePageScreen game={shown} reviewWords={pickReviewWords(words.locale)} own editing {soon} />
   </div>
   <aside class="rk-solid" aria-label={w.title} inert={now === "leave"}>
     <header>
@@ -464,19 +466,25 @@
       max-height: clamp(var(--target-small), calc(100dvh - 34rem), 15dvh);
     }
   }
-  @media (max-height: 31.25rem) and (orientation: landscape) {
+  @media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
     aside {
       padding: var(--space-2);
       gap: var(--space-1);
     }
-    .preview :global(.bento) {
-      grid-template-columns: minmax(0, 1fr);
+    .preview :global(.hero) {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: var(--space-3);
+    }
+    .preview :global(.hero > section) {
+      align-self: stretch;
+      margin-bottom: 0;
     }
     .preview :global(.heading) {
       order: -1;
     }
     .preview :global(.banner) {
-      order: -2;
       max-height: 30dvh;
     }
     .body {
@@ -486,7 +494,7 @@
       min-height: var(--target-small);
     }
   }
-  @media (max-height: 22rem) and (orientation: landscape) {
+  @media (max-height: 22rem) and (min-width: 30rem) and (orientation: landscape) {
     .body {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));

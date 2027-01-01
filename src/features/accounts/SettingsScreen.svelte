@@ -4,10 +4,13 @@
   import Button from "../../lib/ui/Button.svelte";
   import Card from "../../lib/ui/Card.svelte";
   import FieldError from "../../lib/ui/FieldError.svelte";
+  import PasswordField from "../../lib/ui/PasswordField.svelte";
   import Row from "../../lib/ui/Row.svelte";
   import Switch from "../../lib/ui/Switch.svelte";
   import SwitchList from "../../lib/ui/SwitchList.svelte";
   import { getWords } from "../../lib/ui/words.ts";
+  import { pickSettingsWords } from "../../lib/words/settings/index.ts";
+  import { hides } from "../../lib/ui/hides.ts";
   import { consentCookie, consentValue, readConsent } from "../shell/consent.ts";
   import { forgetEvents } from "../shell/forget-events.ts";
   import LanguagePicker from "../shell/LanguagePicker.svelte";
@@ -76,7 +79,7 @@
   let moving = $state(true);
   onMount(() => (moving = moves()));
   const words = getWords();
-  const w = words.settings;
+  const w = pickSettingsWords(words.locale);
   const date = $derived(
     new Intl.DateTimeFormat(words.locale, { day: "numeric", month: "long", timeZone: "America/Chicago" }).format(
       settings.date,
@@ -92,6 +95,13 @@
   let analytics = $state(untrack(() => settings.consent.analytics && settings.consent.answered !== false));
   let busy = $state(false);
   let failure = $state("");
+  /** Asked again before the account goes, so nobody deletes it from a screen that was left open. */
+  let password = $state("");
+  const them: Record<string, string> = {
+    wrongpw: words.gettingIn.wrongpw,
+    many: words.gettingIn.many,
+    locked: words.gettingIn.locked,
+  };
   /** They were signed out meanwhile, so the button leads there. */
   let signedOut = $state(false);
   // Another choice hasn't failed yet, so the button is Save again.
@@ -110,8 +120,10 @@
     busy = true;
     try {
       if (section === "cookies") {
+        const before = readConsent(undefined, document.cookie);
         document.cookie = consentCookie(
-          consentValue({ errors, analytics }, new Date()),
+          // A yes that stands as it was isn't a new answer.
+          consentValue({ errors, analytics }, new Date(), analytics && before.answered ? before : undefined),
           location.protocol === "https:",
         );
         const saved = readConsent(undefined, document.cookie);
@@ -123,10 +135,14 @@
           return;
         }
       } else {
-        const result = await change("delete");
+        const result = await change("delete", { password });
         if (result.outcome === "deleting") return onback();
         if (result.outcome === "staff") {
           failure = w.staff;
+          return;
+        }
+        if (them[result.outcome]) {
+          failure = them[result.outcome]!;
           return;
         }
       }
@@ -147,13 +163,13 @@
           {#if lastPay}{@render lastPay(date)}{:else}<strong>{w.goes(date)}</strong>{gapIn(words.locale)}{w.until}{/if}
         </div>
       {:else if kept}<p role="status">{w.kept}</p>{/if}
-      <div class="rows">
+      <div class="rows" class:still={settings.deleting}>
         <Row title={w.name} value={settings.name} onclick={navigate("/settings/name")} />
-        <Row
-          title={w.phone}
-          value={settings.ending ? "•••• " + settings.ending : w.add}
-          onclick={navigate("/settings/phone")}
-        />
+        {#if !hides("phone")}<Row
+            title={w.phone}
+            value={settings.ending ? "•••• " + settings.ending : w.add}
+            onclick={navigate("/settings/phone")}
+          />{/if}
         <Row title={words.field.email} value={settings.email || w.add} onclick={navigate("/settings/email")} />
         <Row title={words.gettingIn.password} onclick={navigate("/settings/password")} />
         <Row title={w.devices} value={w.places(settings.count)} onclick={navigate("/settings/devices")} />
@@ -170,7 +186,7 @@
           />{/if}
         {#if textsLabel}<Row title={textsLabel} value={textsValue} onclick={navigate("/settings/texts")} />{/if}
         {#if emailsLabel}<Row title={emailsLabel} value={emailsValue} onclick={navigate("/settings/emails")} />{/if}
-        {#if settings.teen}<Row title={w.feed} onclick={navigate("/settings/feed")} />{/if}
+        {#if settings.teen && !hides("taste")}<Row title={w.feed} onclick={navigate("/settings/feed")} />{/if}
         {#if friendsLabel}<Row title={friendsLabel} onclick={navigate("/settings/friends")} />{/if}
         {#if peopleLabel}
           <div bind:this={peopleRow}>
@@ -189,9 +205,9 @@
       {#if movesWords}
         <div class="rows moves"><Switch {...movesWords} bind:checked={moving} onchange={keepMoves} /></div>
       {/if}
-      <div class="rows">
+      <div class="rows" class:still={settings.deleting}>
         <Row title={w.help} onclick={navigate("/help")} />
-        <Row title={w.about} onclick={navigate("/about")} />
+        <Row title={words.gettingIn.about} onclick={navigate("/about")} />
         <Row title={w.terms} onclick={navigate("/terms")} />
         <Row title={words.gettingIn.privacy} onclick={navigate("/privacy")} />
       </div>
@@ -232,6 +248,7 @@
       {:else}
         {#if lastPay}{@render lastPay(date)}{:else}<p>{together(w.goes(date), w.lost)}</p>{/if}
         {#if settings.maker}<p>{w.maker}</p>{/if}
+        <PasswordField label={words.gettingIn.yourPassword} bind:value={password} />
       {/if}
       {#if failure}<FieldError text={failure} />{/if}
     </div>
@@ -266,22 +283,33 @@
     display: grid;
     gap: var(--space-3);
   }
-  .rows,
+  .rows.moves,
+  .rows.still,
   .banner {
     background: var(--felt-raised);
     border-radius: var(--radius-box);
   }
   .rows {
-    overflow: hidden;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+  }
+  /* While the account is going, its rows open nothing: one box that only tells. */
+  .rows.still {
+    gap: 0;
   }
   .rows.moves {
     display: block;
     padding: 0 var(--space-4);
   }
+  /* Only this device knows that the switch is off, so the server draws it on. Not shown until the page's script has read it. */
+  :global(:root[data-motion="off"] dialog[data-arrives="drawn"]) .moves :global(.track) {
+    visibility: hidden;
+  }
   .rows :global(.row) {
     min-height: var(--row-dense);
+    margin: 0;
     padding: var(--space-2) var(--space-4);
-    border-radius: var(--radius-none);
   }
   .rows :global(.value) {
     flex: 0 1 auto;
@@ -295,9 +323,6 @@
   .rows :global(.title) {
     overflow-wrap: break-word;
     line-height: var(--line-tight);
-  }
-  .rows > :global(.row:first-child) {
-    border-top: 0;
   }
   .rows > div {
     display: contents;
@@ -324,7 +349,7 @@
     padding: 0 var(--space-2);
     line-height: var(--line-tight);
   }
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     .out {
       grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
     }
@@ -335,7 +360,6 @@
   /* More rows show at once: two in a line on a computer, three on a sideways phone, which leaves out the values. */
   @media (min-width: 68.75rem) and (min-height: 37.5rem) {
     .rows {
-      display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
     .rows :global(.row) {
@@ -344,9 +368,8 @@
       border-top: 0;
     }
   }
-  @media (orientation: landscape) and (max-height: 31.25rem) {
+  @media (min-width: 30rem) and (orientation: landscape) and (max-height: 31.25rem) {
     .rows {
-      display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
     }
     .rows :global(.row) {

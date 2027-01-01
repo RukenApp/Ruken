@@ -1,5 +1,5 @@
 import { words as maker } from "../maker/zh-Hans.ts";
-import { words as app } from "../zh-Hans.ts";
+import { words as joining } from "../joining/zh-Hans.ts";
 import type { HelpWordsShape } from "./shape.ts";
 
 const clips = [maker.studio.play, maker.media.clipsFull, maker.media.types, maker.media.videoSize, maker.media.rules];
@@ -19,8 +19,8 @@ export const words = {
   none: "没有找到相关内容",
   reset: "返回主题",
   more: "更多相关内容",
-  topics: { "signing-in": "登录", playing: "玩游戏", buying: "购买和会员", making: "制作游戏" },
-  pay: "制作者协议里的付款日期",
+  topics: { "signing-in": "登录", playing: "玩游戏", buying: "购买和会员", making: "制作游戏", safety: "安全使用" },
+  pay: "了解制作者怎么获得收入",
   home: "前往帮助",
   missing: "我们找不到这个答案",
   moved: "它可能换了位置。请搜索帮助，或选择一个主题。",
@@ -34,23 +34,19 @@ export const words = {
   answers: {
     acode: {
       title: "我没有收到验证码",
-      lines: ["检查手机号码或邮箱是否正确。", "如果我们发的是邮件，请看看垃圾邮件文件夹。", "点“重新发送”。"],
+      lines: ["检查邮箱是否正确。", "如果我们发的是邮件，请看看垃圾邮件文件夹。", "点“重新发送”。"],
       note: code,
       action: signIn,
     },
     aforgot: {
       title: "我忘记了密码",
-      lines: [
-        "在登录页面，点“忘记密码？”。",
-        "输入你的手机号码或邮箱，我们会给你发送验证码。",
-        "输入验证码，然后设置新密码。",
-      ],
+      lines: ["在登录页面，点“忘记密码？”。", "输入你的邮箱，我们会给你发送验证码。", "输入验证码，然后设置新密码。"],
       note: code,
       action: signIn,
     },
     atries: {
       title: "提示尝试次数太多",
-      lines: ["请稍等一会儿再试。", "发送验证码之前，先检查手机号码或邮箱是否正确。"],
+      lines: ["请稍等一会儿再试。", "发送验证码之前，先检查邮箱是否正确。"],
       note: "这样可以防止有人猜你的密码，保护你的账号安全。",
       action: signIn,
     },
@@ -69,9 +65,9 @@ export const words = {
       lines: [
         "打开“设置”，然后打开“邮箱”。",
         "输入你的密码，再输入邮箱和我们发到邮箱的验证码。",
-        "从那时起，手机号码和邮箱都可以用来登录。",
+        "从那时起，用邮箱登录。",
       ],
-      note: "当初是用邮箱加入的？用同样的方法添加手机号码。",
+      note: "当初是用手机号码加入的？先在登录页面点“我是用手机号码加入的”，然后添加你的邮箱。",
       action: settings,
     },
     "account-paused": {
@@ -80,7 +76,57 @@ export const words = {
         "你暂时不能使用你的账号。打开Ruken，可以看到原因和结束日期。",
         "到了那一天，账号会自动恢复。你不需要做任何事。",
         "你制作的内容会留在原处。",
+        "觉得我们判断错了？点“请我们重新审核”。",
       ],
+    },
+    "get-into-ruken": {
+      title: "怎样加入Ruken？",
+      lines: [
+        "Ruken正在进行非公开测试，所以需要邀请才能创建账号。",
+        "点“加入候补名单”，留下联系方式。轮到你时，我们会给你发送邀请。",
+        "收到邀请了？打开链接，在那里注册。",
+        "等待的时候，你可以看推荐里的片段。",
+      ],
+      action: { href: "/sign-up", label: "加入候补名单" },
+    },
+    "report-something": {
+      title: "怎样举报？",
+      lines: [
+        "举报游戏：打开它的页面，点“举报这款游戏”。正在玩的时候，打开菜单，点“报告问题”。",
+        "举报页面：打开它，点“更多”，再点“举报这个页面”。",
+        "选择哪里有问题，然后点“提交举报”。",
+        "我们绝不会告诉任何人是谁举报的。",
+        "没有账号？也可以点下面的按钮给我们留言。",
+      ],
+      note: "如果有人正处于危险之中，请先拨打当地的紧急电话。",
+      action: { href: "/contact", label: "联系 Ruken" },
+    },
+    "block-someone": {
+      title: "怎样拉黑或屏蔽别人？",
+      lines: [
+        "打开对方的页面，点“更多”。",
+        "点“拉黑”。如果只是想少看到对方，点“屏蔽”。对方不会收到通知。",
+        "想撤销的话，打开设置，再点“用户”。",
+      ],
+    },
+    "got-a-warning": {
+      title: "我收到了警告",
+      lines: [
+        "警告表示你发布的内容违反了Ruken守则。我们的通知会说明是什么以及为什么。",
+        "目前没有任何暂停。下一次，账号会暂停7天，再下一次暂停30天。之后，账号可能会被永久关闭。",
+        "每一次在一年后不再计算。",
+        "觉得我们判断错了？在通知里点“请我们重新审核”。可以申请一次。",
+      ],
+      action: { href: "/rules", label: "阅读Ruken守则" },
+    },
+    "delete-my-account": {
+      title: "怎样删除我的账号？",
+      lines: [
+        "打开设置，点“删除我的账号”。",
+        "你有14天时间可以改变主意。想保留账号，就在这之前重新登录。",
+        "之后，你的账号会永久消失，我们无法恢复。",
+      ],
+      action: settings,
     },
     astart: {
       title: "游戏无法启动",
@@ -97,8 +143,8 @@ export const words = {
     },
     "what-does-ruken-cost": {
       title: "Ruken要多少钱？",
-      lines: [app.join.beta, app.join.price],
-      action: { href: "/join", label: app.join.title },
+      lines: [joining.beta, joining.price],
+      action: { href: "/join", label: joining.title },
     },
     mblack: {
       title: "我的游戏黑屏",
@@ -139,13 +185,35 @@ export const words = {
     "how-the-feed-works": {
       title: "推荐是怎样运作的",
       lines: ["Ruken就是这样挑选你看到的游戏的。"],
-      action: { href: "/cookies", label: "打开Cookie" },
     },
     "get-your-game-on-ruken": { title: "把你的游戏放到Ruken上", lines: [first], action: studio },
     github: {
       title: "把你的游戏放到GitHub上",
       lines: ["GitHub是一个免费网站，可以存放你的游戏文件。Ruken会从那里复制你的游戏。"],
       action: { href: "https://github.com/new", label: "在GitHub上创建仓库" },
+    },
+    "ruken-kit": {
+      title: "让Ruken暂停你的游戏、关掉声音",
+      lines: [
+        "Ruken工具包是一小段脚本。它会告诉你的游戏什么时候停下、什么时候关掉声音。",
+        "把下面第一行放进index.html，放在游戏自己的脚本之前。",
+        "把其他几行放进游戏，并补上让游戏停下和关掉声音的代码。",
+        "打开工作室，再打开你的游戏。在“先试一试”下面点“玩一玩”。按下暂停，游戏应该会停下。",
+      ],
+      note: "就算工具包没能加载，游戏也照样能运行。",
+      action: studio,
+    },
+    terminal: {
+      title: "从终端发送你的游戏",
+      lines: [
+        "从nodejs.org安装Node 22或更新的版本。它是免费的。",
+        "运行下面第一行。浏览器会打开，在那里按一次“是”。",
+        "把第二行换成你的游戏名称再运行。它会告诉你游戏在Ruken上的地址。",
+        "把第三行换成这个地址和你自己的.zip文件再运行。index.html要放在.zip的最上层。",
+        "运行npx @ruken/cli help all，看看在终端里还能做什么。",
+      ],
+      note: "你可以随时在ruken.io/me/computers取消某台电脑的权限。",
+      action: studio,
     },
     "record-screen": { title: "录制屏幕", lines: [record, ...clips] },
     // What each engine needs was read in its makers' own pages in December 2026.
@@ -212,9 +280,9 @@ export const words = {
     title: "用游戏引擎做的？",
     then: "然后放到Ruken上",
     ship: [
-      "把那个文件夹里的所有内容放到GitHub上。GitHub网站接受最大25 MB的文件。更大的文件请使用GitHub Desktop。",
-      "在工作室选择你的项目。在“哪个文件夹？”下面，写上含有index.html的文件夹。",
-      "按“复制我的游戏”。然后在“先试一试”下面按“玩一玩”。",
+      "把那个文件夹里的所有内容做成一个.zip，index.html要在最上层。",
+      "在工作室里，当它询问游戏文件在哪里时，选择“在我的电脑上”。然后选择那个.zip。你的游戏在GitHub上？那就选择“在GitHub上”，再选择你的项目和含有index.html的文件夹。",
+      "在“先试一试”下面按“玩一玩”。",
     ],
     /** Unreal's files are too big for GitHub. */
     zip: [
@@ -238,7 +306,10 @@ export const words = {
         "在Player Settings里，关闭native C/C++ multithreading，然后重新构建。Ruken无法运行需要它的游戏。",
         "检查Build文件夹是否和index.html一起提交了。",
       ],
-      gamemaker: ["请提交压缩包里面的内容，而不是压缩包本身。", "不要使用show_message。它的对话框在Ruken上打不开。"],
+      gamemaker: [
+        "检查index.html是否在.zip的最上层，而不是在另一个文件夹里。",
+        "不要使用show_message。它的对话框在Ruken上打不开。",
+      ],
       bevy: [
         "检查构建时是否用了--bundle。它会把index.html和你的assets文件夹放在一起。",
         "有文件超过50 MB？关闭游戏没有用到的Bevy功能，然后重新构建。",
@@ -259,20 +330,17 @@ export const words = {
     {
       title: "现在是怎样运作的",
       lines: [
-        "你的推荐属于你自己。如果你同意，它会从你玩的和看的内容中了解你的喜好。如果你没有同意，或我们无法为你挑选游戏，所有人看到的推荐都一样。",
+        "所有人看到的推荐都一样。",
         "每款新游戏都有公平的起点。新游戏会排在靠前的位置，让大家看到。好游戏因为有人玩而上升。",
         "只有真正在玩才算数。游戏在你的屏幕上，而且你正在操作。留在隐藏标签页里的游戏不会增加任何分量。",
         "制作者玩自己的游戏，不会增加任何分量。Ruken的工作人员玩也一样。",
         "不相上下的游戏，每天会互换位置。",
-        "推荐没有尽头。看完所有游戏后，会从头再来一轮。",
+        "看完所有游戏后，推荐会从头再来一轮。Ruken只有一款游戏时，看完它就结束。",
         "推荐里没有面向成年人的游戏。",
-        "它由你掌控。在片段上点“多看或少看这类”。在“我”页面打开“你的推荐”，可以调整它了解的内容。在“设置”里打开“Cookie”，可以分别选择是否让我们了解你喜欢什么，以及是否让我们看到哪里出了问题。",
-        "在你同意之前，它不会了解你的任何喜好。",
-        "写给制作者。你可以为一款游戏添加多个片段。如果有人看了你的片段却没有点“开始玩”，我们会告诉你。",
+        "写给制作者。你可以为一款游戏添加多个片段。如果有人看了你的片段却没有点“开始玩”，我们会告诉你。在工作室的“数据”里，可以看到哪个片段吸引最多人开始玩。",
         "我们不公开的内容。我们不公开具体数值，这样就没有人能在推荐上作弊。",
       ],
     },
-    { title: "即将推出", lines: ["对于制作者，我们会展示哪个片段吸引最多人开始玩。"] },
     {
       title: "我们绝不会做的事",
       lines: [
@@ -288,21 +356,21 @@ export const words = {
   read: "阅读提示词",
   copied: "已复制。请粘贴到你的AI助手里。",
   manual: "如果无法复制，请打开“阅读提示词”，然后自己选中文字并复制。",
-  intro: "你在用AI编程助手吗？复制这段话，粘贴给它。它会准备好你的游戏并放到GitHub上，然后告诉你在Ruken上还要做什么。",
+  intro: "你在用AI编程助手吗？复制这段话，粘贴给它。它会准备好你的游戏，方便你提交，然后告诉你在Ruken上还要做什么。",
   prompt: [
-    "请帮我把我的游戏放到Ruken（ruken.io）上。Ruken是一个让人们发现并玩网页游戏的网站。它从GitHub复制游戏，并在手机和电脑的网页浏览器里运行。",
-    "请把我的游戏准备好，并放到GitHub上。不要改变游戏的玩法。删除任何内容或公开发布之前，请先问我。",
+    "请帮我把我的游戏放到Ruken（ruken.io）上。Ruken是一个让人们发现并玩网页游戏的网站。它接收.zip文件或GitHub上的游戏，并在手机和电脑的网页浏览器里运行。",
+    "请把我的游戏准备好，方便提交。不要改变游戏的玩法。删除任何内容或公开发布之前，请先问我。",
     "让游戏能在网页浏览器里运行，并从名为index.html的文件启动。如果它是用游戏引擎做的，请导出网页版（HTML5或WebGL）。",
     "让它在手机上（触屏，屏幕高大于宽）和电脑上（鼠标和键盘，屏幕宽大于高）都能用。无论窗口多大，它都应该适应窗口。",
     "把index.html放在游戏文件夹的最上层。使用game.js这样的相对路径。只使用真实的文件，不要使用链接或Git LFS。告诉我游戏会使用哪些网站，包括脚本、字体或其他内容。",
-    "把游戏放到GitHub上它自己的仓库里。然后告诉我仓库的名称、分支，以及含有index.html的文件夹。",
+    "把游戏做成一个.zip，index.html要放在最上层。如果游戏已经在GitHub上，就改为告诉我仓库的名称、分支，以及含有index.html的文件夹。",
     `帮我录制游戏的片段。${clips.join("")}${maker.questions.pictures}`,
     "完成后，告诉我怎样在浏览器里做完剩下的步骤：在ruken.io登录，在ruken.io/make打开工作室，按“添加游戏”，回答问题，试玩游戏，阅读制作者协议，然后按“提交审核”。",
   ].join("\n\n"),
   need: "你需要准备",
   needs: [
     "你的游戏，能在网页浏览器里运行，并从名为index.html的文件启动。",
-    "你的游戏已放到GitHub上。",
+    "你的游戏，做成.zip文件，或放在GitHub上。",
     "一个玩游戏的片段。竖屏片段用于手机，横屏片段用于电脑。",
     maker.questions.pictures,
     ...clips,
@@ -311,15 +379,14 @@ export const words = {
   guide: [
     {
       title: "1. 加入Ruken",
-      lines: ["用手机号码或邮箱加入Ruken。我们会发送验证码，确认是你本人。已经加入了？请登录。"],
+      lines: ["用邮箱加入Ruken。我们会发送验证码，确认是你本人。已经加入了？请登录。"],
     },
     {
       title: "2. 添加你的游戏",
       lines: [
         "打开工作室。给你的工作室起个名字，然后按“添加游戏”。",
-        "给游戏起个名字，再写一句话介绍它。按“连接GitHub”，选择你的项目，并告诉Ruken，index.html在哪个分支和文件夹里。按“复制我的游戏”。",
+        "给游戏起个名字，再写一句话介绍它。然后添加游戏文件。文件在电脑上？选择一个最上层有index.html的.zip。文件在GitHub上？连接GitHub，选择你的项目，并告诉Ruken，index.html在哪个分支和文件夹里。",
         "添加片段和图片，向玩家介绍你的游戏，并选择类型。说明怎么玩、使用哪些网站，以及游戏里有什么内容。任何游戏都不能有色情、赌博或广告内容。",
-        "选择什么时候开放给玩家。想让好友提前试玩，请在你的游戏里打开“测试者”，邀请他们。",
       ],
     },
     {

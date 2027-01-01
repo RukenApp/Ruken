@@ -1,11 +1,12 @@
 import type { Fine } from "../fine-lines.ts";
 
 export const fine: Fine = {
-  ":join.total": { "left in English": "Total is the Portuguese word too" },
-  ":buy.total": { "left in English": "Total is the Portuguese word too" },
-  ":settings.device.tablet": { "left in English": "Brazil calls it a tablet" },
-  ":cardForm.applePay": { "left in English": "Apple Pay is the name of a way to pay" },
-  ":cardForm.googlePay": { "left in English": "Google Pay is the name of a way to pay" },
+  "joining:total": { "left in English": "Total is the Portuguese word too" },
+  "paying:buy.total": { "left in English": "Total is the Portuguese word too" },
+  "settings:device.tablet": { "left in English": "Brazil calls it a tablet" },
+  "messages:newSignIn.device.tablet": { "left in English": "Brazil calls it a tablet" },
+  "paying:cardForm.applePay": { "left in English": "Apple Pay is the name of a way to pay" },
+  "paying:cardForm.googlePay": { "left in English": "Google Pay is the name of a way to pay" },
   ":time.am": { "left in English": "The two halves of a 12-hour clock are AM and PM in Brazil too" },
   ":time.pm": { "left in English": "The two halves of a 12-hour clock are AM and PM in Brazil too" },
   ":cookies.title": { "left in English": "Brazil calls them cookies" },
@@ -49,4 +50,6 @@ export const fine: Fine = {
     "has English in it": "The name of Unity's own setting",
     "players?": "Player Settings is a room in Unity, and no player",
   },
+  "legal:privacy.cookiesLink": { "left in English": "Brazil calls them cookies" },
+  "legal:cookiePage.title": { "left in English": "Brazil calls them cookies" },
 };

@@ -328,7 +328,7 @@
   .opens {
     grid-template-columns: minmax(0, 1fr) auto auto;
   }
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     .opens:not(:lang(en)) {
       grid-template-columns: minmax(0, 1fr) auto;
     }

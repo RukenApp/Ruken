@@ -362,6 +362,7 @@ test("a tab whose address could not be asked for goes out, and works when presse
   await turn.click();
   await failed;
   await expect(page.getByRole("tab", { name: "Fresh" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByText(words.list.didntLoad)).toBeVisible();
   await page.unroute(address);
   await turn.click();
   await expect(page.getByRole("heading", { name: signedOut["Your turn"] })).toBeVisible();

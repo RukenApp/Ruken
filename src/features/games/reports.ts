@@ -5,6 +5,9 @@ import { isTheirs, type Viewer } from "../accounts/accounts.ts";
 import { reportRepository } from "./repository.ts";
 
 export const REPORT_REASONS = [
+  "child_harm",
+  "private_picture",
+  "danger",
   "sexual",
   "gambling",
   "ads",
@@ -16,6 +19,10 @@ export const REPORT_REASONS = [
   "other",
 ] as const;
 export type ReportReason = (typeof REPORT_REASONS)[number];
+/** What can't wait: staff see these before everything else. */
+const URGENT: readonly string[] = ["child_harm", "private_picture", "danger"];
+export const isUrgent = (reports: readonly { reason: string }[]) =>
+  reports.some(({ reason }) => URGENT.includes(reason));
 export interface ReportInput {
   reason: ReportReason;
   note: string | null;

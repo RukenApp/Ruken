@@ -2,6 +2,7 @@
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { hashPassword, makeSignature } from "better-auth/crypto";
 import { words } from "../../../src/lib/words/en.ts";
+import { words as joining } from "../../../src/lib/words/joining/en.ts";
 import { accountFixture, secret } from "../../support/accounts.ts";
 import { openApp } from "../../support/phone.ts";
 import { playing } from "../../support/playing.ts";
@@ -39,10 +40,10 @@ async function cameFrom(page: Page, info: TestInfo, area: string, slug: string) 
       const query = "?next=" + encodeURIComponent(address);
       await waitForState(screen, "pick");
       await expect(page).toHaveURL("/join" + query);
-      await screen.getByRole("button", { name: words.join.free, exact: true }).click();
+      await screen.getByRole("button", { name: joining.free, exact: true }).click();
       await waitForState(screen, "done");
       await expect(page).toHaveURL("/join/done" + query);
-      const go = screen.getByRole("link", { name: words.join.play(game.name) });
+      const go = screen.getByRole("link", { name: joining.play(game.name) });
       await expect(go).toHaveAttribute("href", address);
       // It is kept once the game opens, and not before.
       expect(await db.playerBrought.count({ where: { playerUserId: id } })).toBe(0);

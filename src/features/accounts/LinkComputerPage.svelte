@@ -5,6 +5,7 @@
   import Card from "../../lib/ui/Card.svelte";
   import ChoiceList from "../../lib/ui/ChoiceList.svelte";
   import FieldError from "../../lib/ui/FieldError.svelte";
+  import PasswordField from "../../lib/ui/PasswordField.svelte";
   import TextField from "../../lib/ui/TextField.svelte";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickComputersWords } from "../../lib/words/computers/index.ts";
@@ -14,6 +15,9 @@
 
   const words = getWords();
   const w = pickComputersWords(words.locale);
+  const by = words.gettingIn;
+  /** Why their password didn't let it in. */
+  const them = { wrongpw: by.wrongpw, many: by.many, locked: by.locked, failed: words.common.didntSave };
   let {
     ask,
     result = null,
@@ -21,7 +25,7 @@
     picked = "all",
   }: {
     ask: ComputerAsk | null;
-    result?: "yes" | "no" | keyof typeof w.problem | null;
+    result?: "yes" | "no" | keyof typeof w.problem | keyof typeof them | null;
     /** It got a key with a role. */ key?: boolean;
     /** For the catalogue. */ picked?: string;
   } = $props();
@@ -47,7 +51,8 @@
       : [],
   );
   let language = $state(false);
-  let busy = $state(false);
+  let busy = $state(false),
+    password = $state("");
   const done = $derived(result === "yes" || result === "no");
   const title = $derived(result === "yes" ? words.common.done : result === "no" ? w.refused : ask ? w.title : w.type);
   const back = () => location.assign("/settings");
@@ -70,13 +75,14 @@
         {/if}
         {#if ask.reads && (can === "all" || (can === "owner" && ask.for?.own))}<p>{ask.reads}</p>{/if}
         <p>{w.caution}</p>
+        <PasswordField label={by.yourPassword} bind:value={password} />
       {:else}
         <p>{w.instructions}</p>
-        <form id="link-code" method="get" action="/me/link">
+        <form id="link-code" method="post" action="?/look">
           <TextField label={w.code} name="code" most={9} />
         </form>
       {/if}
-      {#if result && result !== "yes" && result !== "no"}<FieldError text={w.problem[result]} />{/if}
+      {#if result && result !== "yes" && result !== "no"}<FieldError text={{ ...w.problem, ...them }[result]} />{/if}
     {/if}
   </div>
   {#snippet actions()}
@@ -85,7 +91,8 @@
         {result === "no" ? w.back : key || result === "too_many_keys" ? h.let.see : w.see}
       </Button>
     {:else if ask}
-      <form method="post" onsubmit={() => (busy = true)}>
+      <form method="post" action="?/answer" onsubmit={() => (busy = true)}>
+        <input type="hidden" name="code" value={ask.code} /><input type="hidden" name="password" value={password} />
         {#if ask.for}<input type="hidden" name="can" value={can} /><input
             type="hidden"
             name="for"
@@ -122,7 +129,7 @@
   strong {
     font-size: var(--text-xl);
   }
-  @media (orientation: landscape) and (max-height: 31.25rem) {
+  @media (min-width: 30rem) and (orientation: landscape) and (max-height: 31.25rem) {
     form[method="post"] {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }

@@ -3,9 +3,9 @@ import { createHmac } from "node:crypto";
 import { type Clock, systemClock } from "../../../lib/clock.ts";
 import { prisma } from "../../../lib/server/db.ts";
 import { Prisma } from "../../../lib/server/generated/prisma/client.ts";
-import { createRateLimiter } from "../../../lib/server/rate-limit.ts";
+import { createRateLimiter, placeOf } from "../../../lib/server/rate-limit.ts";
 import { ladderFolderOf, visibleAges } from "../../games/games.ts";
-import { apartSql, friendsSee, relationTo } from "../../people/people.ts";
+import { apartSql, askersOf, friendsSee, relationTo } from "../../people/people.ts";
 import { activityWindows } from "../activity.ts";
 import type { ActivityLine, FollowCursor, FollowTab, PageReport, PersonTab, Visitor } from "../ports.ts";
 import { newPictures } from "./pictures.ts";
@@ -23,7 +23,7 @@ export function itemLimit(
 ) {
   const key = viewer
     ? "user:" + viewer.userId
-    : "address:" + createHmac("sha256", secret).update(getClientAddress()).digest("hex");
+    : "address:" + createHmac("sha256", secret).update(placeOf(getClientAddress())).digest("hex");
   return profileRepository().limiter.hit("api:pages:" + read + ":" + key, viewer ? memberReads : guestReads);
 }
 
@@ -198,7 +198,7 @@ export function profileRepository(clock: Clock = systemClock, db = prisma()) {
           SELECT handle, name, "photoKey" FROM "MakerPage" WHERE "userId" = u.id AND listed LIMIT 1
         ) p ON true
         WHERE ${owner} = ${userId} AND u.id <> 'ruken-custodian'
-          AND ${apartSql(viewer?.userId ?? null, other, true)} ${cursor} ${prefix}
+          AND ${apartSql(askersOf(viewer), other, true)} ${cursor} ${prefix}
         ORDER BY f."followedAt" DESC, ${other} DESC LIMIT 21`);
     },
     async items(userId: string, viewer: Visitor, tab: PersonTab, skip: number) {

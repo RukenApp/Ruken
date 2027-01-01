@@ -1,12 +1,13 @@
 // Every page knows which languages the person's browser asks for; the root layout picks the words from them. It is
 // also told the two outside services' public settings, which the frame starts only after the person's yes (the
 // consent record), and the record itself, so a page draws the person's choices as they are.
-import { inboxNew } from "../features/inbox/inbox.ts";
+import { inboxNew, inboxOptions } from "../features/inbox/inbox.ts";
 import { accountsOf, WELCOME_BACK_COOKIE } from "../features/accounts/accounts.ts";
 import { eventsMark, reportsOpen } from "../features/kit/kit.ts";
 import { version } from "$app/env";
 import { CONSENT_COOKIE, readConsent } from "../features/shell/consent.ts";
 import { languageOfRequest } from "../features/shell/languages.ts";
+import { asStudio, mayUse, shownAs, usingOpen } from "../features/studios/studios.ts";
 import { telemetryOf } from "../features/shell/telemetry.ts";
 import { betaWords } from "../lib/words/invites/front.ts";
 import type { LayoutServerLoad } from "./$types";
@@ -18,21 +19,27 @@ export const load: LayoutServerLoad = async ({ depends, request, locals, cookies
   depends("inbox:new");
   const invite = url.searchParams.get("invite");
   let count = 0;
-  // Whoever is signed in, also while they work in a studio.
-  if (locals.person) {
+  // Whoever is signed in, also while they work in a studio. While they use Ruken as one, the inbox is the studio's.
+  const { person, using } = locals;
+  if (person) {
     try {
-      count = await inboxNew(locals.person, { opensAt: locals.root.opensAt, production: locals.root.auth.production });
+      count = await inboxNew(using ? asStudio(person, using) : person, inboxOptions(locals.root));
     } catch (error) {
       console.error("inbox:new", error instanceof Error ? error.name : typeof error);
     }
   }
   return {
     inboxNew: count,
+    using: shownAs(using),
+    /** Whether there is a studio they may use Ruken as. */
+    switches: usingOpen(locals.root) && !!person?.teams?.some(mayUse),
     country,
     regionCode,
     welcome,
     signedIn: !!locals.viewer,
     inviteOnly: locals.root.inviteOnly,
+    // The features that are off, so nothing on a page leads to one.
+    hides: [...locals.hides],
     adultsOnly: locals.root.adultsOnly,
     // Asked again with the page, as a link can stop working after it was opened.
     invite:

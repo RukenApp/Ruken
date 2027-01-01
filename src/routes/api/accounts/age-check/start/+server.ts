@@ -9,7 +9,8 @@ export const POST: RequestHandler = fromHere(async ({ locals, request, url }) =>
   const body = await request.json().catch(() => null);
   const next = safeNext(typeof body?.next === "string" ? body.next : null);
   try {
-    return Response.json(await accountsOf(root).startAgeCheck(viewer.userId, url.origin + next));
+    const session = await accountsOf(root).startAgeCheck(viewer.userId, url.origin + next);
+    return session ? Response.json(session) : new Response(null, { status: 429 });
   } catch {
     return new Response(null, { status: 503 });
   }

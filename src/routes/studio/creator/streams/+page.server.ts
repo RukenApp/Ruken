@@ -20,5 +20,5 @@ export const load: PageServerLoad = async event => {
       (result === "linked" && channels[place]))
       ? ({ place, result } as const)
       : null;
-  return { menu: false, channels, stopped, adult: ageBand === "adult", answer };
+  return { menu: "computer", channels, stopped, adult: ageBand === "adult", answer };
 };

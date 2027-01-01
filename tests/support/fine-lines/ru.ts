@@ -10,8 +10,8 @@ const command =
   "The command is kept whole, npx @ruken/cli studios or invites: the English words after it are the sentence";
 
 export const fine: Fine = {
-  ":cardForm.applePay": { "left in English": brand },
-  ":cardForm.googlePay": { "left in English": brand },
+  "paying:cardForm.applePay": { "left in English": brand },
+  "paying:cardForm.googlePay": { "left in English": brand },
   ":play.wishlisted": {
     "word list's word": "«В желаемом» is short for «В списке желаний», which doesn't fit the button on a small phone",
   },
@@ -24,9 +24,15 @@ export const fine: Fine = {
   "studios:cli.ownStudio": { "npx @ruken/cli studios to see": command },
   "studios:cli.noStudio": { "npx @ruken/cli studios to see": command },
   "studios:cli.noInvite": { "npx @ruken/cli invites to see": command },
+  "messages:onList.body": {
+    "has English in it: feed": "It is the end of the page's address, /feed",
+    "word list's word for \\bfeeds": "It is the end of the page's address, /feed",
+  },
   "messages:letIn.body": { "English in it: sign": address },
+  "messages:deleting.body": { "English in it: sign": address },
   "messages:already.body": { "English in it: sign": address },
   "messages:passwordChanged.body": { "forgot, password": address },
+  "messages:newSignIn.body": { "forgot, password": address },
   "messages:signInPaused.body": { "forgot, password": address },
   "maker:checks.noReview": {
     "word for \\breviews?\\b": "Here review is the check by staff, which is проверка. A player's review is отзыв",
@@ -64,6 +70,7 @@ export const fine: Fine = {
     "left in English": "It is a file's name, in Latin letters so that every computer can open it",
   },
   "company:press.facts.first.text": { "left in English": "Floor Fifty is the name of a game" },
+  "help:answers.terminal.lines.0": { "has English in it": "nodejs.org is an address" },
   "help:answers.mblack.lines.2": { "English in it": "/game.js is an example of a file's name" },
   "help:answers.web-game.lines.0": { "English in it": "npm run build is typed as it stands" },
   "help:answers.web-game.lines.1": { "English in it": "dist is a folder's name" },

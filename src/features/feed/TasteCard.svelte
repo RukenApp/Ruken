@@ -6,6 +6,7 @@
   import { waitOrLeave } from "../../lib/machines/budget.ts";
   import { pickActionWords } from "../../lib/words/actions/index.ts";
   import { getWords } from "../../lib/ui/words.ts";
+  import { hides } from "../../lib/ui/hides.ts";
   import Card from "../../lib/ui/Card.svelte";
   import Button from "../../lib/ui/Button.svelte";
   import Icon from "../../lib/ui/Icon.svelte";
@@ -31,13 +32,15 @@
   const words = getWords(),
     w = pickActionWords(words.locale).taste;
   const reasons = Object.entries(words.moderation.reasons);
-  const initial = untrack(() => preview);
+  /** With More and Less off, all that is left is to report the game. */
+  const only = hides("taste");
+  const initial = untrack(() => preview ?? (only ? "report" : undefined));
   let rows = $state<Row[]>(Array.isArray(initial) ? initial : []);
   let phase = $state<"loading" | "ready" | "saving" | "failed" | "not-learning">(initial ? "ready" : "loading");
   let report = $state<"rest" | "sending" | "failed" | "thanks" | undefined>(
     initial === "report" ? "rest" : initial === "thanks" ? "thanks" : undefined,
   );
-  let hidden = $state(true),
+  let hidden = $state(!only),
     open = $state(true);
   let pending: ReturnType<typeof startCommand> | undefined;
   const controller = new AbortController();
@@ -117,8 +120,9 @@
       now={report}
       bind:hidden
       reasons={reasons.filter(([code]) => code !== "other").map(([, label]) => label)}
-      hide={{ title: w.stop, line: w.stopLine }}
+      hide={only ? undefined : { title: w.stop, line: w.stopLine }}
       gone={w.gone}
+      about={"/g/" + game.slug}
       onsend={submit}
       onclose={() => (report === "thanks" && hidden ? onhide(game.slug) : onclose())}
     >
@@ -188,7 +192,7 @@
   .remove {
     display: none;
   }
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     .remove {
       display: block;
     }
@@ -232,13 +236,13 @@
       font-size: var(--text-sm);
     }
   }
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     .row:not(:lang(en)) {
       grid-template-columns: minmax(0, 1fr) repeat(2, 33%);
     }
   }
   /* Sideways the small line stands beside the name, so the rows and Report fit under each other. */
-  @media (max-height: 31.25rem) and (orientation: landscape) {
+  @media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
     .row :global(.button),
     .foot :global(.button) {
       min-height: var(--feed-round-compact);

@@ -6,9 +6,23 @@
   import Row from "../../lib/ui/Row.svelte";
   import Face from "../../lib/ui/Face.svelte";
   import { loadLookAgain } from "../actions/actions.browser.ts";
+  import { pickUsingWords } from "../../lib/words/using/index.ts";
+  import { getWords } from "../../lib/ui/words.ts";
+  import Button from "../../lib/ui/Button.svelte";
   import type { notice } from "./rows.ts";
 
-  let { item, fresh }: { item: ReturnType<typeof notice>; fresh: boolean } = $props();
+  let {
+    item,
+    fresh,
+    follow,
+  }: {
+    item: ReturnType<typeof notice>;
+    fresh: boolean;
+    /** On who follows them: following back, and taking it back. */
+    follow?: { on: boolean; phase: "rest" | "saving"; tap: () => void };
+  } = $props();
+  const words = getWords(),
+    { followBack } = pickUsingWords(words.locale);
 </script>
 
 {#snippet face()}<Face name={item.name} src={item.photo} />{/snippet}
@@ -35,9 +49,10 @@
   />
 {/snippet}
 
-<li tabindex="-1">
+<li tabindex="-1" class:follows={!!follow}>
   {#if item.href}
     <a
+      class="rk-row"
       href={resolve(item.href as PathnameWithSearchOrHash)}
       onkeydown={event => {
         if (event.key === " ") {
@@ -48,8 +63,18 @@
     >
       {@render content()}
     </a>
+    {#if follow}<Button
+        variant={follow.on ? "quiet" : "main"}
+        state={follow.phase === "saving" ? "busy" : "rest"}
+        busyWord={follow.on ? words.follow.following : followBack}
+        aria-pressed={follow.on}
+        aria-label={`${follow.on ? words.follow.following : followBack}: ${item.name}`}
+        onclick={follow.tap}
+      >
+        {follow.on ? words.follow.following : followBack}
+      </Button>{/if}
   {:else}
-    {@render content()}
+    <div class="still">{@render content()}</div>
     {#if item.strike}{#await loadLookAgain() then LookAgain}<LookAgain kind="strike" id={item.strike} />{/await}{/if}
   {/if}
 </li>
@@ -59,13 +84,41 @@
   a {
     scroll-margin-block: calc(var(--top-row-height) + var(--space-3)) var(--space-3);
   }
-  li {
-    border-top: var(--thin-line) solid var(--wash);
-  }
   a {
     display: block;
+    padding-inline: var(--space-4);
+    border-radius: var(--radius-tile);
     text-decoration: none;
-    border-radius: var(--radius-chip);
+  }
+  li > a:first-child {
+    margin-top: 0;
+  }
+  .still {
+    padding-inline: var(--space-4);
+    border-radius: var(--radius-tile);
+    background: var(--pg-card);
+  }
+  /* Two things to press beside each other, so the card round them is the solid one. */
+  .follows {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    padding-inline-end: var(--space-3);
+    border-radius: var(--radius-tile);
+    background: var(--row-bg, var(--pg-card));
+  }
+  .follows > a {
+    background: none;
+  }
+  .follows > :global(.button) {
+    max-width: 9.5rem;
+    min-height: var(--target-small);
+    padding: var(--space-2) var(--space-4);
+    border-radius: var(--radius-field);
+    font-size: var(--text-md);
+  }
+  .follows > :global(.button.quiet) {
+    background: var(--pg-bg);
   }
   .care {
     display: grid;
@@ -89,7 +142,6 @@
   }
   li :global(.row) {
     padding: var(--space-3) 0;
-    border: 0;
     line-height: 1.3;
   }
   li :global([data-look-again]) {
@@ -113,7 +165,7 @@
   li :global(.dot) {
     corner-shape: var(--corner-round);
   }
-  @media (min-width: 37.5625rem), (orientation: landscape) {
+  @media (min-width: 37.5625rem), (min-width: 30rem) and (orientation: landscape) {
     li :global(.row) {
       display: grid;
       grid-template-columns: var(--face) minmax(0, 1fr) auto;
@@ -140,7 +192,7 @@
       grid-column: 2 / -1;
     }
   }
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     li :global(.row) {
       display: grid;
       grid-template-columns: var(--face) minmax(0, 1fr);
@@ -149,6 +201,9 @@
     li :global(.value) {
       grid-column: 2;
       text-align: right;
+    }
+    .follows :global(.value) {
+      text-align: start;
     }
   }
 </style>

@@ -1,4 +1,5 @@
 // The versions of a game that players pick from (editions.ts).
+import { offNow } from "../../../lib/hidden.ts";
 import type { Clock } from "../../../lib/clock.ts";
 import { prisma } from "../../../lib/server/db.ts";
 import type { Prisma } from "../../../lib/server/generated/prisma/client.ts";
@@ -64,6 +65,7 @@ export async function acceptEdition(tx: Prisma.TransactionClient, id: string, at
     });
   // Asked again, as for a game: a maker's age can be put right while theirs waits.
   if (adults && !isAdultOn(game.maker.adultOn, clock)) throw new GameError(words.content.adult);
+  if (adults && offNow("adults")) throw new GameError(words.content.notNow);
   await tx.gameEdition.update({
     where: { id },
     data: {

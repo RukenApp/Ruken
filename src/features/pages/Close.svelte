@@ -32,7 +32,7 @@
     font: var(--weight-text) var(--text-md) / var(--line-text) var(--font-text);
     text-wrap: pretty;
   }
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     section {
       padding: var(--space-6) var(--space-5);
       border-radius: var(--menu-radius);
@@ -41,7 +41,7 @@
       font-size: 1.625rem;
     }
   }
-  @media (max-height: 31.25rem) and (orientation: landscape) {
+  @media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
     h2 {
       font-size: 1.625rem;
     }

@@ -6,7 +6,7 @@ import type { OwnState, Place } from "../creators/creators.browser.ts";
 import type { LinkInput } from "./links.ts";
 import type { SocialSite } from "./social.ts";
 
-export type Visitor = Pick<Viewer, "userId" | "ageBand"> | null;
+export type Visitor = (Pick<Viewer, "userId" | "ageBand"> & Partial<Pick<Viewer, "personId" | "personRole">>) | null;
 
 export type PersonTab = "reposts" | "reviews";
 export type PersonItem = {
@@ -16,7 +16,9 @@ export type PersonItem = {
   review?: { stars: number; text: string };
 };
 /** The lists only you see, on your own page. */
-export type OwnTabs = Record<"library" | "saved" | "liked", { label: string; list: Snippet }>;
+type OwnTab = { label: string; list: Snippet };
+/** A studio has no Library, as nobody plays as one. */
+export type OwnTabs = Record<"saved" | "liked", OwnTab> & { library?: OwnTab };
 export type PersonList = { items: PersonItem[]; next: number | null };
 export type ProfileClip = { id: string; name: string } & (
   { state: OwnState; poster: string | null } | { state: null; poster: string; watched: number }
@@ -66,6 +68,8 @@ export interface MakerPage {
   name: string;
   handle: string;
   own: boolean;
+  /** Your own page, and you may change it: a studio's is its Owners' to change. */
+  edits: boolean;
   signedIn: boolean;
   look: PageLook | null;
   games: { slug: string; name: string; poster: string | null }[];
@@ -82,20 +86,26 @@ export interface MakerPage {
 }
 
 export type MakerScreen = MakerPage | { state: "loading" } | { state: "gone" } | { state: "failed" };
-export type PageReason = "sexual" | "hateful" | "copied" | "scam" | "other";
+/** What a page can be taken down for. */
+export type PageDownReason = "sexual" | "hateful" | "copied" | "scam" | "other";
+export type PageReason = PageDownReason | "child_harm" | "private_picture" | "danger";
 export interface PageReport {
   reason: PageReason;
   note: string | null;
 }
 /** What a person decides on a reported page. `why` is for staff and goes in the record. The owner is told `reason` alone. */
-export type PageCall = { why?: string } & ({ do: "leave-up" } | { do: "take-down"; reason: PageReason });
+export type PageCall = { why?: string } & ({ do: "leave-up" } | { do: "take-down"; reason: PageDownReason });
 /** Only `done` changed anything. `changed`: the page or its reports moved on. `missing`: there is no such page, or it is their own. */
 export type PageResult = "done" | "changed" | "missing";
 
 export type EditorRoom = "banner" | "sections" | "address" | "name" | "about" | "photo" | "colours" | "take-down";
 export type EditorProblem = { problem: string; suggestions?: string[] };
+/** The game at the top of a page, as its preview shows it. */
+export type PreviewGame = MakerPage["games"][number];
 export interface EditorPage {
-  maker: boolean;
+  /** They have a game that is live. */ maker: boolean;
+  /** They have a game, live or not, or it is a studio. They keep a photo and a banner while a player's are off. */ makes: boolean;
+  /** It is a studio's page, not a person's. */ studio?: boolean;
   sections: Section[];
   checks: PictureChecks;
   /** Set while others stand in for the words they wrote. */
@@ -106,6 +116,8 @@ export interface EditorPage {
   oneLine: string;
   photo: string | null;
   themeId: number;
+  /** The colours of `themeId`, or null for Ruken's own. */
+  look: PageLook | null;
   listed: boolean;
   /** Why Ruken took the page down. Its owner can't put it back up while this is set. */
   takenDown: string | null;

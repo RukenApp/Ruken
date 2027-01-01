@@ -15,5 +15,5 @@ export const load: PageServerLoad = async event => {
   const viewer = maker(event, "private, no-store");
   const studio = await creatorStudio(root, viewer, fileReader(locals, cookies).cookie());
   if (!studio) error(404);
-  return { menu: false, studio, streams: await studioStreams(root, viewer) };
+  return { menu: "computer", studio, streams: await studioStreams(root, viewer) };
 };

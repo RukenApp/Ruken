@@ -1,4 +1,4 @@
-export { followsPage, followCursor, makerPage, openPageOf, personItems, outgoing } from "./page.ts";
+export { followsPage, followCursor, makerPage, openPageOf, personItems, outgoing, topGameOf } from "./page.ts";
 export { pageEditor } from "./editor.ts";
 export {
   dropTaken,
@@ -29,7 +29,7 @@ export {
   itemLimit,
   MAX_ITEM_OFFSET,
 } from "./repository.ts";
-export { pageReports, readPageReport } from "./page-reports.ts";
+export { pageReports, readPageDownReason, readPageReport } from "./page-reports.ts";
 export { RESERVED_HANDLES } from "./handle.ts";
 export { themes, offeredThemes, pageLook, offeredTheme } from "./themes.ts";
 export * from "./photo.ts";

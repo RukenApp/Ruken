@@ -139,8 +139,11 @@ test("a stranger sees no more of someone under 18", async ({ page }, info) => {
     for (const path of [`/@${handle}`, `/@${handle}/__data.json`]) {
       const response = await page.request.get(path);
       expect(response.status(), path).toBe(200);
-      const body = await response.text();
+      // A page carries its own styles, and their names ("channels") say nothing about a person.
+      const whole = await response.text(),
+        body = whole.replace(/<style[^>]*>.*?<\/style>/gs, "");
       expect(body).toContain(handle);
+      expect(whole, path).not.toContain(oneLine);
       for (const value of [oneLine, clip, "fanClips", "channels"]) expect(body, path).not.toContain(value);
     }
     for (const tab of ["reviews", "reposts"])

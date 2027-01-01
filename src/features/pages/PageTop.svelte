@@ -54,7 +54,7 @@
       font-size: 3.75rem;
     }
   }
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     h1 {
       font-size: 2.375rem;
     }
@@ -62,7 +62,7 @@
       font-size: 1.125rem;
     }
   }
-  @media (max-height: 31.25rem) and (orientation: landscape) {
+  @media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
     h1 {
       font-size: 2.375rem;
     }

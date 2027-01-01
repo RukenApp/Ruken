@@ -610,8 +610,11 @@
   dl div,
   li {
     padding: var(--space-2) 0;
-    border-top: var(--thin-line) solid var(--wash);
     overflow-wrap: anywhere;
+  }
+  /* A row brings its own line, or is a button and needs none. */
+  li:not(:has(> :global(.row:first-child))) {
+    border-top: var(--thin-line) solid var(--wash);
   }
   dt,
   small,

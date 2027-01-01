@@ -23,7 +23,7 @@ const NUMBERS =
  * Owner. Not its files, prices, playtesters or signals, nor adding a game or taking one off. The features refuse what an address alone can't tell.
  */
 const EDIT =
-  /^\/make\/\[game\]\/(?:\[question=question\]|achievements|check|clips|kit|languages|page|play|report|talks)(?:\/|$)|^\/make\/(?:inbox|studio|studio\/(?:history|keys))$|^\/api\/make\/history$|^\/api\/v1\/history$|^\/api\/inbox\/studio$|^\/api\/make\/\[game\]\/(?:answers|clips|pictures|look|send|state|updates|achievements|languages|talks)(?:\/|$)|^\/api\/v1\/games\/\[game\](?:$|\/(?:clips|pictures|look|banner|colours|updates|achievements|languages|send|state|talks|videos|waiting)(?:\/|$))/;
+  /^\/make\/\[game\]\/(?:\[question=question\]|achievements|check|clips|kit|languages|page|play|report|talks)(?:\/|$)|^\/make\/(?:inbox|studio|studio\/(?:did|history|keys))$|^\/api\/make\/(?:did|history)$|^\/api\/v1\/history$|^\/api\/inbox\/studio$|^\/api\/make\/\[game\]\/(?:answers|clips|pictures|look|send|state|updates|achievements|languages|talks)(?:\/|$)|^\/api\/v1\/games\/\[game\](?:$|\/(?:clips|pictures|look|banner|colours|updates|achievements|languages|send|state|talks|videos|waiting)(?:\/|$))/;
 
 /**
  * Which studio someone acts for at this address. At a game's own it is the studio that made it, whichever they work in now.
@@ -74,13 +74,16 @@ export function keyMay(
 }
 
 /** The person as that studio: what they open and change there is its own, as if it had signed in. Staff and team rights stay with the person. */
-export const asStudio = (viewer: Viewer, { id, name, handle }: Team): Viewer => ({
+export const asStudio = (viewer: Viewer, { id, name, handle, role }: Team): Viewer => ({
   ...viewer,
   userId: id,
   name,
   handle,
   isStaff: false,
   teams: [],
+  usingId: null,
+  personId: viewer.userId,
+  personRole: role,
 });
 
 /**

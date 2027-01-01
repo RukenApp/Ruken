@@ -1,4 +1,5 @@
 import type { StudiosWords } from "../../../lib/words/studios/index.ts";
+import { timedFetch } from "../../../lib/machines/budget.ts";
 
 /** What a press about a team was answered. */
 export interface Said {
@@ -10,7 +11,7 @@ export interface Said {
 
 export async function press(path: "" | `/${string}`, body: object, method: "POST" | "PUT" = "POST"): Promise<Said> {
   try {
-    const response = await fetch("/api/studios" + path, {
+    const response = await timedFetch("/api/studios" + path, {
       method,
       headers: { "content-type": "application/json" },
       body: JSON.stringify(body),

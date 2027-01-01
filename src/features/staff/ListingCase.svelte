@@ -29,7 +29,9 @@
   import LockCard from "./LockCard.svelte";
   import LockFile from "./LockFile.svelte";
   import PlayItYourself from "./PlayItYourself.svelte";
+  import PressError from "./PressError.svelte";
   import { pressed } from "./rooms/waiting.browser.ts";
+  import SpokenLines from "./SpokenLines.svelte";
   import StaffPage from "./StaffPage.svelte";
   import { dayOf, dollars, visit, type Listing, type LockAsk } from "./views.ts";
   let {
@@ -39,7 +41,7 @@
   }: { onback?: () => void; view: Listing; /** The answer whose card is open. */ initial?: ListingCall["decision"] } =
     $props();
   const { locale } = getWords(),
-    { staff: w } = pickMakerWords(locale),
+    { staff: w, checks } = pickMakerWords(locale),
     {
       held: { harm },
       own,
@@ -139,12 +141,24 @@
         ],
   );
 
+  // svelte-ignore state_referenced_locally
+  let played = $state(view.played),
+    player = $state<PlayItYourself>();
+  /** Nobody lets in what they haven't played, and nobody plays a language. */
+  const unplayed = $derived(!played && view.kind !== "language");
   const opened = () => {
+    played = true;
     if (phase === "failed") phase = "ready";
   };
   function close() {
     asking = undefined;
-    opened();
+    if (phase === "failed") phase = "ready";
+  }
+  /** The card goes first: the game covers the whole screen, and gives the focus back to its own button. */
+  async function playFirst() {
+    close();
+    await tick();
+    await player?.playNow();
   }
   async function decide(decision: ListingCall["decision"]) {
     if (busy) return;
@@ -210,18 +224,7 @@
   {#if view.kind === "language"}
     <Tile title={spoken.count(view.asked.lines.length)}>
       <p>{spoken.ask(view.asked.name)}</p>
-      <ul class="spoken">
-        {#each view.asked.lines as { from, to, was } (from)}
-          <li>
-            <small>{spoken.english}</small>
-            <p lang="en">{from}</p>
-            <small>{view.asked.name}</small>
-            <p lang={view.code} dir="auto"><b>{to}</b></p>
-            {#if was !== null}<small>{spoken.now}</small>
-              <p lang={view.code} dir="auto">{was}</p>{/if}
-          </li>
-        {/each}
-      </ul>
+      <SpokenLines name={view.asked.name} code={view.code} lines={view.asked.lines} />
     </Tile>
   {:else}<div class="listing" data-listing="waiting">
       <Tile title={s.check.waiting}>
@@ -263,6 +266,7 @@
       </Tile>
       {#if view.plays && !view.own && !answered}
         <PlayItYourself
+          bind:this={player}
           title={view.asked.name}
           {address}
           version={view.version}
@@ -280,7 +284,7 @@
             <Button wide onclick={() => visit("/staff/games")}>{w.queue}</Button>
           {:else if view.own}<p>{own[view.own]}</p>
           {:else}
-            {#if phase === "failed" && !asking}<p role="alert">{message}</p>{/if}
+            {#if phase === "failed" && !asking}<PressError text={message} />{/if}
             {#if view.stop}<p>{view.stop === "over" ? s.check.over : s.check.noGame}</p>
             {:else}<Button wide state={busy ? "disabled" : "rest"} onclick={() => (asking = "accepted")}>
                 {w.accept}
@@ -300,11 +304,16 @@
   {/snippet}
 </StaffPage>
 <LockCard bind:ask={locking} lock={view.lock} />
-{#if asking === "accepted"}
+{#if asking === "accepted" && unplayed}
+  <Card open scrolls look="solid" title={w.play} onclose={close} onlanguage={() => (language = true)}>
+    <p>{checks.unplayed}</p>
+    {#snippet actions()}<Button wide onclick={playFirst}>{w.play}</Button>{/snippet}
+  </Card>
+{:else if asking === "accepted"}
   <Card open scrolls look="solid" title={shell.sure} onclose={close} onlanguage={() => (language = true)}>
     <p>{s.check[view.kind === "edition" ? "letInVersion" : "letIn"][view.out ? "change" : "new"](view.asked.name)}</p>
     {#snippet actions()}
-      {#if phase === "failed"}<p role="alert">{message}</p>{/if}
+      {#if phase === "failed"}<PressError text={message} />{/if}
       <Button wide state={busy ? "busy" : "rest"} onclick={() => decide("accepted")}>{w.accept}</Button>
     {/snippet}
   </Card>
@@ -319,7 +328,7 @@
       <TextArea label={s.check.note} bind:value={note} most={NOTE_LETTERS} rows={2} />
     </div>
     {#snippet actions()}
-      {#if phase === "failed"}<p role="alert">{message}</p>{/if}
+      {#if phase === "failed"}<PressError text={message} />{/if}
       <Button wide state={busy ? "busy" : "rest"} onclick={() => decide("sent_back")}>{w.send}</Button>
     {/snippet}
   </Card>
@@ -340,26 +349,6 @@
   .reasons {
     display: grid;
     gap: var(--space-2);
-  }
-  .spoken {
-    display: grid;
-    gap: var(--space-4);
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-  .spoken li {
-    display: grid;
-    gap: var(--space-1);
-  }
-  .spoken li + li {
-    padding-top: var(--space-4);
-    border-top: var(--thin-line) solid var(--wash);
-  }
-  .spoken p {
-    margin: 0;
-    white-space: pre-line;
-    overflow-wrap: anywhere;
   }
   img {
     width: 100%;

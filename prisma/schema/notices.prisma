@@ -28,6 +28,8 @@ model PlayerNotices {
   userId    String    @id
   playtest  Boolean   @default(true)
   wishlist  Boolean   @default(true)
+  /// A new game from a maker they follow.
+  follow    Boolean   @default(true)
   /// When they last picked something.
   changedAt DateTime? @db.Timestamptz
   /// Everything was told up to here.

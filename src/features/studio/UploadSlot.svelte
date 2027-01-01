@@ -8,6 +8,7 @@
   import { getWords } from "../../lib/ui/words.ts";
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
   import { clipLength, duration, ladderFolderOf } from "../games/games.browser.ts";
+  import { timedFetch } from "../../lib/machines/budget.ts";
 
   type Item = { key: string; position: number; state?: string; held?: boolean; poster?: string; durationMs?: number };
   let {
@@ -62,9 +63,10 @@
   let timer: ReturnType<typeof setTimeout>;
   const status = $derived(pending || problem || (items.length >= limit ? "full" : items.length ? "added" : "empty"));
   async function request(options?: Parameters<typeof fetch>[1]) {
-    const response = await fetch(path + (undo && options?.method === "DELETE" ? "?undo" : ""), options).catch(
-      () => null,
-    );
+    const response = await (options?.body ? fetch : timedFetch)(
+      path + (undo && options?.method === "DELETE" ? "?undo" : ""),
+      options,
+    ).catch(() => null);
     if (!response?.ok) {
       const error = await response?.json().catch(() => null);
       throw new Error(error?.problem ?? w.mediaFailed);

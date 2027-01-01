@@ -35,7 +35,13 @@ export function editorRepository(userId: string, db = prisma(), clock = systemCl
         where: { userId },
         include: {
           links: { orderBy: [...orderBy] },
-          user: { select: { _count: { select: { games: { where: { state: "live" } } } } } },
+          user: {
+            select: {
+              _count: { select: { games: { where: { state: "live" } } } },
+              games: { take: 1, select: { id: true } },
+              studio: { select: { userId: true } },
+            },
+          },
         },
       });
       const held = await heldLinks(
@@ -46,6 +52,7 @@ export function editorRepository(userId: string, db = prisma(), clock = systemCl
         ...page,
         links: page.links.map(link => ({ ...link, check: held.get(link.id) ?? null })),
         maker: user._count.games > 0,
+        makes: user.games.length > 0 || !!user.studio,
         ...(await extras(db, page.id)),
         fresh: await newPictures(db, userId),
         hid: await labelsHid(userId, db),
@@ -150,6 +157,7 @@ export function editorRepository(userId: string, db = prisma(), clock = systemCl
       INSERT INTO "PageExtra" ("pageId", sections, "changedAt")
       SELECT id, ${sections}::"PageSectionKind"[], NOW() FROM "MakerPage" WHERE "userId" = ${userId}
       ON CONFLICT ("pageId") DO UPDATE SET sections = EXCLUDED.sections, "changedAt" = NOW()`,
+    nameNow: async () => (await db.makerPage.findUnique({ where: { userId }, select: { name: true } }))?.name,
     free: async (handle: string) => !(await db.makerPage.count({ where: { handle, userId: { not: userId } } })),
     /** With a `looker`, a new name, line or address waits for a look. The same one again doesn't, and a name or a line that is hidden stays so. */
     async update(

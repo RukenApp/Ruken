@@ -50,7 +50,7 @@ export const load: PageServerLoad = async event => {
   try {
     // Money is on the first page, as the news is, and so is what an Owner is asked.
     const [inbox, money, asks] = await Promise.all([
-      forMaker(userId, { ...query, edits }),
+      forMaker(userId, { ...query, edits, hides: event.locals.root.hides }),
       query.cursor || edits
         ? { notices: [], failed: false, canPass: false }
         : moneyNotices(event.locals, userId, languages, pool),

@@ -2,10 +2,22 @@ import { startCommand } from "../lib/machines/command.ts";
 import { rememberPress, takePress } from "../lib/sign-in-press.ts";
 
 type Phase = "rest" | "saving";
-type Notice = { message: string; kind: "failed" | "undo" | "plain"; onundo?: () => void; onretry?: () => void };
+type By = { name: string; photo: string | null } | null;
+type Notice = {
+  message: string;
+  kind: "failed" | "undo" | "plain";
+  onundo?: () => void;
+  onretry?: () => void;
+  by?: By;
+};
 type Request = (id: string, on: boolean) => Promise<Response>;
 
-export function pageCommands(address: string, signedIn: boolean, failed: string) {
+export function pageCommands(
+  address: string,
+  signedIn: boolean,
+  failed: string,
+  /** The studio they press as. */ by?: By,
+) {
   let notice = $state<Notice>();
   let ask = $state<string>();
   const controls: Record<string, { resume: () => void; leave: () => void }> = {};
@@ -41,7 +53,7 @@ export function pageCommands(address: string, signedIn: boolean, failed: string)
           on = next;
           phase = "rest";
           if (!on) notice = { message: off, kind: "undo", onundo: tap };
-          else if (added) notice = { message: added, kind: "plain" };
+          else if (added) notice = { message: added, kind: "plain", by };
         }
       });
       command.tap();

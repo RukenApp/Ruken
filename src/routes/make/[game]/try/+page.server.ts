@@ -1,5 +1,6 @@
 import { error, redirect } from "@sveltejs/kit";
 import { tries, tryPath } from "../../../../features/playtest/playtest.ts";
+import { isOff } from "../../../../lib/hidden.ts";
 import { owned } from "../../studio.server.ts";
 import type { Actions, PageServerLoad } from "./$types";
 import { needsFromHere } from "../../../../lib/server/from-here.ts";
@@ -22,12 +23,12 @@ export const load: PageServerLoad = async event => {
   if (!links.has(game)) redirect(303, "/make/" + game.slug);
   const { token, until } = await links.linkOf(game);
   return {
-    menu: false,
+    menu: "computer",
     slug: game.slug,
     name: game.name,
     link: event.url.origin + tryPath(token),
     stopped: !until,
-    playtesters: links.toPlaytesters(game),
+    playtesters: !isOff(event.locals.root, "early") && links.toPlaytesters(game),
     studio: !!event.locals.studio,
   };
 };

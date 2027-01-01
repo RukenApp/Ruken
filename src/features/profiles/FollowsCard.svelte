@@ -222,7 +222,7 @@
       height: min(60rem, 100dvh - 10rem);
     }
   }
-  @media (orientation: portrait) and (max-width: 37.5rem) {
+  @media (orientation: portrait) and (max-width: 37.5rem), (max-width: 29.99rem) {
     :global(dialog.card:has([data-follows])) {
       height: 88dvh;
     }
@@ -236,7 +236,7 @@
   .done {
     width: 100%;
   }
-  @media (orientation: landscape) and (max-height: 31.25rem) {
+  @media (min-width: 30rem) and (orientation: landscape) and (max-height: 31.25rem) {
     .done {
       display: none;
     }
@@ -250,12 +250,14 @@
     margin-top: calc(-1 * var(--space-1));
     background: var(--felt);
   }
-  @media (max-width: 37.5rem) and (orientation: portrait), (max-height: 31.25rem) and (orientation: landscape) {
+  @media (max-width: 37.5rem) and (orientation: portrait),
+    (max-width: 29.99rem),
+    (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
     [data-follows] {
       --inset: var(--space-3);
     }
   }
-  @media (max-height: 31.25rem) and (orientation: landscape) {
+  @media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
     .tabs {
       margin-top: 0;
     }

@@ -21,6 +21,12 @@ export const words = {
     back: "Назад к разделу «Новое»",
   },
   unfollowed: name => `Больше не отслеживаете: ${name}`,
+  /** After a press made as a studio. */
+  as: {
+    like: name => `Нравится от имени ${name}`,
+    save: name => `Сохранено от имени ${name}`,
+    follow: name => `Отслеживаете от имени ${name}`,
+  },
   wishlist: game => `Мы сообщим, когда выйдет «${game}»`,
   removed: "Убрано из вашего списка желаний",
   updates: game => `Новости о «${game}» будут приходить во «Входящие»`,

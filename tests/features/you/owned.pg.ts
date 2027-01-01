@@ -237,7 +237,7 @@ it("draws the rest of the You page when only the store can't be read, and hints 
         expect(production!.screen).toMatchObject({ owned: null });
         for (const { screen } of [preview!, production!]) expect(screen).not.toHaveProperty("load");
       }
-      expect(await youLoad(event(buyer, false))).toEqual({ screen: { ...rest, owned: { count: null } } });
+      expect(await youLoad(event(buyer, false))).toEqual({ hides: [], screen: { ...rest, owned: { count: null } } });
     } finally {
       await database.prisma.$executeRawUnsafe('ALTER TABLE "ExtraPurchaseAway" RENAME TO "ExtraPurchase"');
     }

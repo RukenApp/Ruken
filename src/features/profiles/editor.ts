@@ -3,9 +3,10 @@ import { cleanPicture } from "../../lib/files/picture.ts";
 import type { FileStore } from "../../lib/files/store.ts";
 import { askCheck } from "../../lib/server/picture-check.ts";
 import { pickProfileWords } from "../../lib/words/profiles/index.ts";
-import { validHandle, suggestHandles } from "../accounts/accounts.ts";
+import { posesAsRuken, suggestHandles, validHandle } from "../accounts/accounts.ts";
 import { bannerKeyFor, bannerUrl } from "./banner.ts";
-import { sectionOrder, validSections } from "./sections.ts";
+import { sectionOrder, sectionsHere, validSections } from "./sections.ts";
+import { isOff, type Hidden } from "../../lib/hidden.ts";
 import { RESERVED_HANDLES } from "./handle.ts";
 import { readLink, type LinkInput } from "./links.ts";
 import { ownPictures, type Checkers } from "./checks.ts";
@@ -18,7 +19,7 @@ type Result = { problem: string; suggestions?: string[] } | null;
 export function pageEditor(
   userId: string,
   files: FileStore,
-  checkers: Checkers,
+  checkers: Checkers & { hides?: ReadonlySet<Hidden> },
   rows = editorRepository(userId),
   languages: readonly string[] = [],
 ) {
@@ -36,6 +37,8 @@ export function pageEditor(
       await discard(kind, await rows.clearPicture(kind));
       return null;
     }
+    // Only a maker's page has a picture of its own for now. What someone has up already stays until they take it off.
+    if (isOff(checkers, "pictures") && !(await rows.read()).makes) return { problem: words.makersOnly };
     const problem = photoProblem(upload, words);
     if (problem || !isPhotoContentType(upload.contentType)) return { problem: problem ?? words.photoType };
     // Cleaned of extra data first, so what is checked is what is stored.
@@ -67,7 +70,12 @@ export function pageEditor(
     async read() {
       const { fresh, ...page } = await rows.read();
       const up = { photo: photoUrl(page.photoKey), banner: bannerUrl(page.bannerKey) };
-      return { ...page, ...up, own: ownPictures(up, fresh), sections: sectionOrder(page.sections, page.maker) };
+      return {
+        ...page,
+        ...up,
+        own: ownPictures(up, fresh),
+        sections: sectionOrder(page.sections, page.maker, checkers.hides),
+      };
     },
     async section(id: string, action: string): Promise<Result> {
       const page = await rows.read();
@@ -80,7 +88,10 @@ export function pageEditor(
       } else if (action === "hide") {
         if (index >= 0) next.splice(index, 1);
       } else if (action === "up" || action === "down") {
-        const to = index + (action === "up" ? -1 : 1);
+        // It goes past the next one that shows. A section that is off for now keeps its place in the list.
+        const seen = sectionsHere(next, checkers.hides ?? new Set()),
+          other = seen[seen.indexOf(section) + (action === "up" ? -1 : 1)],
+          to = other ? next.indexOf(other) : -1;
         if (index < 0 || !next[to]) return { problem: words.sections };
         next.splice(index, 1);
         next.splice(to, 0, section);
@@ -102,6 +113,7 @@ export function pageEditor(
     async name(raw: string): Promise<Result> {
       const name = raw.replace(/[\u200B-\u200D\u2060\uFEFF]/g, "").trim();
       if (!name || name.includes("\0") || [...name].length > 40) return { problem: words.name };
+      if (name !== (await rows.nameNow()) && posesAsRuken(name)) return { problem: words.ourname };
       await write({ name });
       return null;
     },

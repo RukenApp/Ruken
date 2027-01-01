@@ -17,5 +17,5 @@ export async function editionPage(event: RequestEvent) {
   const game = await editable(event),
     edition = (await myEditions(game)).find(({ code }) => code === event.params.edition);
   if (!edition) error(404);
-  return { menu: false, slug: game.slug, name: game.name, room: roomOf(game), edition };
+  return { menu: "computer", slug: game.slug, name: game.name, room: roomOf(game), edition };
 }

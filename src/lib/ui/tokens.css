@@ -154,8 +154,8 @@
   --menu-on: rgb(255 255 255 / 0.18);
   --help-lit: #bfe3ff;
   --hint-wash: rgb(0 0 0 / 0.22);
-  --switch-off: rgb(255 255 255 / 0.2);
-  --field-edge: rgb(255 255 255 / 0.22);
+  --switch-off: rgb(255 255 255 / 0.45);
+  --field-edge: rgb(255 255 255 / 0.45);
   --wrong: #ffaa9b;
   --keys-bg: #0b2421;
   --key: #17433d;
@@ -176,6 +176,10 @@
   --card-beside-actions: 180px;
   --page-width: 1120px;
   --rail-width: 96px;
+  /* Where a page starts beside the computer's menu. */
+  --rail-clear: calc(var(--rail-width) + 2 * var(--space-5));
+  /* What a page that draws its own background keeps free on the left for the menu (Frame.svelte sets it). */
+  --menu-beside: 0px;
   --edge: 16px;
   /* The strip at the top that isn't ours: the clock and battery in the phone apps, the window's own buttons in the computer
      app, which sets this itself (apps/desktop). Pages and clips run behind it, and what a person reads or presses starts
@@ -251,6 +255,7 @@
   --move-press: 90ms;
   --move-page: 180ms;
   --move-spring: 320ms;
+  --move-heart: 700ms;
   --move-wait: 1.2s;
   --sound-ring: 0 0 0 2px var(--ring);
   --sound-start: var(--sound-ring), 0 0 0 4px rgb(255 255 255 / 0.45);
@@ -287,6 +292,7 @@
     --move-press: 0ms;
     --move-page: 0ms;
     --move-spring: 0ms;
+    --move-heart: 0ms;
     --move-wait: 0ms;
     --move-sound: none;
     --move-fill: none;
@@ -308,6 +314,7 @@
   --move-press: 0ms;
   --move-page: 0ms;
   --move-spring: 0ms;
+  --move-heart: 0ms;
   --move-wait: 0ms;
   --move-sound: none;
   --move-fill: none;
@@ -326,7 +333,7 @@
     --title-studio: 3.4rem;
   }
 }
-@media (max-width: 37.5rem) and (orientation: portrait) {
+@media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
   :root {
     --viewer-thumb: 72px;
     --viewer-radius: 0;
@@ -338,7 +345,7 @@
     --title-accepted: 2.4rem;
   }
 }
-@media (max-height: 31.25rem) and (orientation: landscape) {
+@media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
   :root {
     --search-title: 1.4rem;
     --title-room: 2rem;
@@ -348,14 +355,14 @@
     --room-width: 820px;
   }
 }
-@media (max-width: 37.5rem) and (orientation: portrait) {
+@media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
   :root {
     --site-row: calc(64px + var(--window-top));
     --site-edge: 16px;
     --site-gap: 44px;
   }
 }
-@media (max-height: 31.25rem) and (orientation: landscape) {
+@media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
   :root {
     --site-row: calc(56px + var(--window-top));
     --site-edge: 24px;
@@ -464,6 +471,18 @@ body::before {
   background: none;
 }
 
+/* A row someone presses is a solid button, never glass or a bare line (owner, 2026-12-31). It takes the colour a button
+   has on a page; a panel has that colour itself, so it names the page's as `--row-bg`. Rows stand a little apart. */
+.rk-row {
+  border: 0;
+  border-radius: var(--radius-field);
+  background: var(--row-bg, var(--pg-card));
+}
+.rk-row + .rk-row,
+:where(li + li) > .rk-row:first-child {
+  margin-top: var(--space-2);
+}
+
 /* The focus ring (components.md section 8, FocusRing): one thick white ring with a pale blue glow, for keys and the
    gamepad only, never for a tap. On a solid card it is a plain white line that hugs the thing (owner, 2026-12-05). */
 :focus {
@@ -479,8 +498,9 @@ body::before {
 }
 
 /* A field's box (components.md section 5), named once so every field draws the same: while it holds the caret it shows
-   the page's thin typing line (game.html body.typing .area); the white ring and its glow follow the box, never the bare
-   input, and show only for keys and the pad, not for a press or a tap (src/lib/pad/input-way.ts). A wrong field keeps
+   the page's thin typing line (game.html body.typing .area); for keys and the pad, not for a press or a tap
+   (src/lib/pad/input-way.ts), the white ring stands in for that line, round the box and never the bare input: one ring at a
+   time (2026-12-31). A wrong field keeps
    its red line. The box is the card's green with light words (owner, 2026-12-27); inside a green panel the panel names
    the page's own colour as `--field-bg`, so the box still stands out. A maker's page brings its own colours. */
 .rk-field {
@@ -506,9 +526,10 @@ body::before {
   --field-bg: initial;
   --field-ink: initial;
   --field-quiet: initial;
-  --field-edge: rgb(255 255 255 / 0.22);
+  --field-edge: rgb(255 255 255 / 0.45);
   --field-divide: initial;
   --field-on: initial;
+  --row-bg: initial;
 }
 .rk-light-fields {
   --field-bg: rgb(255 255 255 / 0.94);
@@ -530,14 +551,7 @@ textarea.rk-field:focus-visible {
   .rk-field:is(:focus-visible, :has(:is(input, textarea):focus-visible)) {
   outline: var(--ring-width) solid var(--ring);
   outline-offset: var(--ring-gap);
-  box-shadow:
-    inset 0 0 0 var(--line) var(--field-on, var(--pg-accent)),
-    0 0 0 calc(var(--ring-width) * 3) var(--ring-glow);
-}
-:root:is(:not([data-way="pointer"]), [data-pad="on"])
-  .rk-solid
-  .rk-field:is(:focus-visible, :has(:is(input, textarea):focus-visible)) {
-  box-shadow: inset 0 0 0 var(--line) var(--field-on, var(--pg-accent));
+  box-shadow: none;
 }
 .rk-field.rk-field:is([aria-invalid="true"], :has([aria-invalid="true"])) {
   box-shadow: 0 0 0 var(--ring-width) var(--wrong);
@@ -628,7 +642,7 @@ textarea.rk-field:focus-visible {
     --feed-rail-bottom: 14px;
   }
 }
-@media (max-width: 37.5rem) and (orientation: portrait) {
+@media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
   :root {
     --feed-edge: 12px;
     --feed-top: 14px;
@@ -650,7 +664,7 @@ textarea.rk-field:focus-visible {
     --feed-gap: 6px;
   }
 }
-@media (max-height: 31.25rem) and (orientation: landscape) {
+@media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
   :root {
     --feed-menu: calc(4 * var(--target-small) + 5 * var(--space-1));
     --feed-edge: 12px;
@@ -666,7 +680,7 @@ textarea.rk-field:focus-visible {
     --feed-title: 1.9rem;
   }
 }
-@media (orientation: landscape) and (max-height: 22rem) {
+@media (min-width: 30rem) and (orientation: landscape) and (max-height: 22rem) {
   :root {
     --feed-top: 8px;
     --feed-edge: 10px;
@@ -677,7 +691,7 @@ textarea.rk-field:focus-visible {
 }
 @media (min-width: 68.75rem) and (min-height: 37.5rem) {
   :root {
-    --feed-menu: 332px;
+    --feed-menu: var(--rail-width);
     --feed-edge: 24px;
     --feed-top: 24px;
     --feed-bottom: 32px;
@@ -687,11 +701,6 @@ textarea.rk-field:focus-visible {
     --feed-round: 64px;
     --feed-tab-height: 52px;
     --feed-title: 2.4rem;
-  }
-}
-@media (min-width: 68.75rem) and (min-height: 37.5rem) and (max-width: 75rem) {
-  :root {
-    --feed-tabs: 380px;
   }
 }
 @media (max-height: 31.25rem), (max-height: 36rem) and (max-width: 37.5rem) {
@@ -791,7 +800,7 @@ button.button.plain[data-edge][data-dragging="yes"] {
     0 10px 24px rgb(0 0 0 / 0.3);
 }
 
-@media (max-width: 37.5rem) and (orientation: portrait) {
+@media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
   :root {
     --play-action: 60px;
     --play-control: 52px;
@@ -799,11 +808,51 @@ button.button.plain[data-edge][data-dragging="yes"] {
     --play-action-text: 1.2rem;
   }
 }
-@media (max-height: 31.25rem) and (orientation: landscape) {
+@media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
   :root {
     --play-action: 52px;
     --play-control: 52px;
     --play-title: var(--title-sm);
     --play-action-text: 1.1rem;
+  }
+}
+
+/* A device set to more contrast or less see-through gets solid colours where Ruken has glass. */
+@media (prefers-contrast: more), (prefers-reduced-transparency: reduce) {
+  .rk-glass,
+  .rk-glass-heavy {
+    background: var(--felt-raised);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .rk-glass-pay {
+    background: var(--pay);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+/* Windows high contrast takes every fill away, so what a fill said is said with an edge, and what is picked with the system's own pair. */
+@media (forced-colors: active) {
+  button,
+  dialog,
+  .button,
+  .rk-chip,
+  .rk-field,
+  .rk-glass,
+  [role="switch"] {
+    border: var(--thin-line) solid ButtonBorder !important;
+  }
+  button:disabled {
+    border-color: GrayText !important;
+    color: GrayText !important;
+  }
+  [aria-selected="true"],
+  [aria-checked="true"],
+  [aria-pressed="true"],
+  [aria-current="page"],
+  .button.main:not(:disabled) {
+    forced-color-adjust: none;
+    background: Highlight !important;
+    color: HighlightText !important;
   }
 }

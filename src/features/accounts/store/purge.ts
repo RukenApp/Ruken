@@ -152,6 +152,8 @@ export function finishDeletion(
         // Other players' marks, tastes and playtests stay on live games.
         await tx.helpThread.deleteMany({ where: { game: removed } });
         await tx.gameMark.deleteMany({ where: { OR: [{ userId }, { game: removed }] } });
+        // What a studio did about them. What they did as one lost their name when they left its team.
+        await tx.studioAct.deleteMany({ where: { OR: [{ makerId: userId }, { game: removed }] } });
         // Both directions of limits and follows name the account.
         await tx.personLimit.deleteMany({ where: { OR: [{ userId }, { otherId: userId }] } });
         await tx.friendSettings.deleteMany({ where: { userId } });
@@ -197,6 +199,8 @@ export function finishDeletion(
             paperEmail: null,
             language: null,
             waitingSince: null,
+            termsVersion: null,
+            termsAgreedAt: null,
             image: null,
             adultOn: null,
             ageVerifiedAt: null,

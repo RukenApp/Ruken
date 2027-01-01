@@ -157,7 +157,7 @@
     font: var(--weight-strong) var(--title-lg)/1 var(--font-display);
   }
   /* Writing takes the whole screen on a phone and all its width sideways, so every question is there at once. */
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     :global(dialog[data-play-card][data-state="reviews"]:has([data-review-form])) {
       inset: 0;
       width: 100%;
@@ -167,7 +167,7 @@
       padding: calc(var(--space-4) + var(--window-top)) var(--space-4) var(--space-4);
     }
   }
-  @media (max-height: 31.25rem) and (orientation: landscape) {
+  @media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
     :global(dialog[data-play-card][data-state="reviews"]:has([data-review-form])) {
       width: calc(100% - 2 * var(--gap));
     }
@@ -175,7 +175,7 @@
   .short {
     display: none;
   }
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     .short {
       display: inline;
     }

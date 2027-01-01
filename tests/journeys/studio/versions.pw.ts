@@ -39,15 +39,20 @@ test("a maker with no GitHub sends a .zip, sees why one can't be used, stops one
     let hold = true,
       lost = 0;
     await page.route("**/zip/*/0", route => (hold ? undefined : lost++ ? route.continue() : route.abort()));
-    const first = page.waitForRequest("**/zip/*/0");
+    const first = page.waitForRequest("**/zip/*/0"),
+      asked = page.waitForRequest(request => request.method() === "POST" && request.url().endsWith("/zip"));
     await send(page, "moss.zip", [index("Hello")]);
-    await first;
+    const part = await first,
+      { size } = (await asked).postDataJSON();
     await waitForState(zip, "going");
     await expect(button("Next")).toBeDisabled();
     const dropped = page.waitForResponse(response => response.request().method() === "DELETE");
     await button("Stop").click();
     expect((await dropped).status()).toBe(204);
     await waitForState(zip, "none");
+    // Ruken has let go of it too: a part that comes late has nowhere to go.
+    const late = { method: part.method(), headers: { origin: new URL(page.url()).origin }, data: Buffer.alloc(size) };
+    expect((await page.request.fetch(part.url(), late)).status()).toBe(409);
     hold = false;
     await send(page, "moss.zip", [index("Hello"), { path: "__MACOSX/moss/._index.html", content: "x" }]);
     await expect(zip).toContainText("It didn't send");

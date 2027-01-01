@@ -1,3 +1,4 @@
+import { offNow } from "../../lib/hidden.ts";
 import type { FileStore } from "../../lib/files/store.ts";
 import { readLook } from "./look.ts";
 import { PICTURE_MAX_BYTES, storePicture } from "./pictures.ts";
@@ -15,6 +16,7 @@ import {
   factFields,
   factsFrom,
   hasFiles,
+  AGAIN_MS,
   MADE_WITH,
   filesFrom,
   freeSlug,
@@ -294,6 +296,7 @@ function whole(game: MakerGame, clock: Clock, live: boolean, all = !live) {
   if (content && isOtherRating(game, content)) throw new GameError(w.unfinished, 400, "whats-in");
   if ((content ?? preview).ageRating === "age_18" && !isAdultOn(game.adultOn, clock))
     throw new GameError(words.content.adult);
+  if ((content ?? preview).ageRating === "age_18" && offNow("adults")) throw new GameError(words.content.notNow);
   if (game.toFix.length) throw new GameError(w.fix);
   return { ...content, ...facts };
 }
@@ -520,6 +523,8 @@ export function createGames(
     await measured(slug, userId, files);
     return own(slug, userId, (store, game) => send(store, game, clock, live, seen));
   }
+  const justBegun = (userId: string, name: string) =>
+    repository.justBegun(userId, text(name).trim(), new Date(clock.epochMs() - AGAIN_MS));
   return {
     gameForMaker: repository.gameForMaker,
     mustLook: (game: MakerGame) => mustLook(repository, game),
@@ -605,8 +610,18 @@ export function createGames(
     freeSlug: (slug: string) => freeSlug(slug, repository.taken),
     hasAgreed: (userId: string) => hasAgreed(repository, userId),
     recordAgreement: (userId: string) => recordAgreement(repository, clock, userId),
+    /** Keeps that a game's maker said it is theirs to send. It changes nothing in the game, so a page that is open still shows the newest. */
+    sayMine: (slug: string, userId: string) =>
+      own(slug, userId, async (store, game) => {
+        forOwner(game);
+        if (!game.mineAt) await store.save(game.id, { mineAt: now(clock) });
+      }),
+    /** A draft of this name that they just began: asked for again, the first answer got lost. */
+    justBegun,
     async createGame(userId: string, name: string, requested?: string) {
       name = text(name).trim();
+      const begun = await justBegun(userId, name);
+      if (begun && begun.slug === requested) return begun;
       const slug = await address(repository, name, requested);
       if ((await repository.gameCount(userId)) >= MAX_GAMES) throw new GameError(w.tooMany(MAX_GAMES), 409);
       const publicId = Array.from(random(), b => "abcdefghijklmnopqrstuvwxyz234567"[b % 32]).join("");

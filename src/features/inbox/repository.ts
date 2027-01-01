@@ -1,23 +1,55 @@
 import { apartOf, apartSql, restrictedSql } from "../people/people.ts";
 import { visibleReplySql } from "../talks/talks.ts";
 import { chicagoDayOf, systemClock, type Clock } from "../../lib/clock.ts";
+import type { Viewer } from "../accounts/accounts.ts";
+import type { Hidden } from "../../lib/hidden.ts";
 import { prisma } from "../../lib/server/db.ts";
 import { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
+import type { AppRoot } from "../../lib/server/root.ts";
 import { fingerprint, receipted, type Player } from "../actions/actions.ts";
 import { visibleAges } from "../games/games.ts";
 import { untilSql } from "../playtest/playtest.ts";
 import { gate, noticesOf } from "../creators/creators.ts";
-import { encodeCursor, type Cursor, type InboxFilter, type InboxRow } from "./rows.ts";
+import { encodeCursor, type Cursor, type InboxFilter, type InboxRow, type NoticeKind } from "./rows.ts";
 
-type Options = { opensAt: Date | null; clock?: Clock; production?: boolean; since?: Parameters<typeof gate>[3] };
+type Options = {
+  opensAt: Date | null;
+  clock?: Clock;
+  production?: boolean;
+  since?: Parameters<typeof gate>[3];
+  hides?: ReadonlySet<Hidden>;
+};
 const { sql } = Prisma;
 
-export function inboxLimit(userId: string, action: "read" | "seen" | "alerts", clock = systemClock) {
-  return createRateLimiter(prisma(), clock).hit(`api:inbox:${action}:${userId}`, {
-    max: action === "read" ? 120 : 30,
-    windowMs: 60_000,
-  });
+/** What each hidden feature would have said here. It is all kept, and shows again once the feature does. */
+const NEWS_OF: Partial<Record<Hidden, NoticeKind[]>> = {
+  help: ["help_answer"],
+  talks: ["talk_shared", "talk_reply", "talk_liked"],
+  reviews: ["review_answer", "review_liked"],
+  taste: ["parent_answer"],
+  early: ["playtest", "wishlist_out"],
+  store: ["refund"],
+};
+
+/** What an inbox is read with, from what runs this request. */
+export const inboxOptions = ({ opensAt, auth, hides }: Pick<AppRoot, "opensAt" | "auth" | "hides">): Options => ({
+  opensAt,
+  production: auth.production,
+  hides,
+});
+
+/** Someone who uses a studio counts themselves first, so they read no more by having studios, and use up no more of the team's. */
+export async function inboxLimit(
+  { userId, personId }: Pick<Viewer, "userId" | "personId">,
+  action: "read" | "seen" | "alerts",
+  clock = systemClock,
+) {
+  const limiter = createRateLimiter(prisma(), clock),
+    hit = (id: string) =>
+      limiter.hit(`api:inbox:${action}:${id}`, { max: action === "read" ? 120 : 30, windowMs: 60_000 });
+  const own = await hit(personId ?? userId);
+  return own.allowed && personId ? hit(userId) : own;
 }
 
 async function creatorRows(
@@ -45,14 +77,19 @@ async function creatorRows(
 
 async function noticeRows(
   viewer: Player,
-  { opensAt, clock = systemClock, production = true, since: gates }: Options,
+  { opensAt, clock = systemClock, production = true, since: gates, hides = new Set() }: Options,
   filter: InboxFilter = "everything",
 ) {
   const now = new Date(clock.epochMs());
   const since = new Date(now.getTime() - 90 * 86_400_000);
   const me = viewer.userId;
+  // A studio's inbox is read by everyone who can edit there: who follows it, and news of the games it follows. The rest is each Owner's own.
+  const told = viewer.personId ? sql`kind IN ('follower','game_update')` : sql`true`;
+  const quiet = [...hides].flatMap(what => NEWS_OF[what] ?? []);
   const [creators, { muted }] = await Promise.all([
-    filter === "everything" ? creatorRows(me, { auth: { production } }, clock, now, gates) : Prisma.empty,
+    filter === "everything" && !viewer.personId
+      ? creatorRows(me, { auth: { production } }, clock, now, gates)
+      : Prisma.empty,
     apartOf(me),
   ]);
   const allowed = (id: Prisma.Sql) => sql`${apartSql(me, id)} AND ${id} <> ALL(${[...muted]}::text[])`;
@@ -193,7 +230,7 @@ async function noticeRows(
         u."adultOn", target AS "targetId", extra, n
       FROM sources s LEFT JOIN "User" u ON u.id = s.actor
       LEFT JOIN "Game" g ON g.id = s.game
-      WHERE at BETWEEN ${since} AND ${now}
+      WHERE at BETWEEN ${since} AND ${now} AND kind <> ALL(${quiet}::text[]) AND ${told}
         AND (s.actor IS NULL OR (u.status = 'active' AND u.id <> ${me} AND ${allowed(sql`u.id`)}))
         AND (s.game IS NULL OR (g.state = 'live' AND g."ageRating" IN (${Prisma.join(visibleAges(viewer))})
           AND (kind IN ('playtest','wishlist_out','game_update') OR g."livePullId" IS NOT NULL)))
@@ -219,7 +256,10 @@ export async function inboxPage(
     SELECT "seenAt", key, kind, at, game, slug, "targetId", extra, n,
       CASE WHEN n = 1 THEN CASE WHEN actor = maker OR kind = 'studio_invite' THEN coalesce(p.name, member) ELSE member END END AS name,
       CASE WHEN n = 1 AND p.listed AND "adultOn" <= ${chicagoDayOf(now.getTime())}::date THEN p."photoKey" END AS "photoKey",
-      CASE WHEN kind = 'follower' THEN '/@' || p.handle END AS href
+      CASE WHEN kind = 'follower' THEN '/@' || p.handle END AS href,
+      -- Whether they follow back. Null is that they can't: the other has no page up, or one of the two blocked the other.
+      CASE WHEN kind = 'follower' AND p.handle IS NOT NULL AND ${apartSql(viewer.personId ?? null, sql`actor`)} THEN EXISTS (
+        SELECT 1 FROM "MakerFollow" back WHERE back."followerId" = ${viewer.userId} AND back."makerId" = actor) END AS following
     FROM settings LEFT JOIN (
       SELECT * FROM notices WHERE ${where} ${before} ORDER BY at DESC, key DESC LIMIT 21
     ) page ON true
@@ -227,8 +267,25 @@ export async function inboxPage(
     ORDER BY at DESC, key DESC`);
   const rows = records
     .slice(0, 20)
-    .flatMap(({ key, at, kind, name, photoKey, href, game, slug, targetId, n, extra }) =>
-      at ? [{ key, at: at.toISOString(), kind, name, photoKey, href, game, slug, targetId, n, extra }] : [],
+    .flatMap(({ key, at, kind, name, photoKey, href, game, slug, targetId, n, extra, following }) =>
+      at
+        ? [
+            {
+              key,
+              at: at.toISOString(),
+              kind,
+              name,
+              photoKey,
+              href,
+              game,
+              slug,
+              targetId,
+              n,
+              extra,
+              ...(kind === "follower" && { following }),
+            },
+          ]
+        : [],
     );
   return {
     rows,
@@ -241,14 +298,15 @@ export async function inboxPage(
 export async function inboxNew(viewer: Player, options: Options) {
   const { body } = await noticeRows(viewer, options);
   const [row] = await prisma().$queryRaw<{ n: number }[]>(sql`${body}
+    -- What a person is told of is their own choice. A studio has none, and is told of everything in its inbox.
     SELECT count(*)::int AS n FROM (
-      SELECT 1 FROM notices CROSS JOIN settings WHERE at > "seenAt" AND CASE
+      SELECT 1 FROM notices CROSS JOIN settings WHERE at > "seenAt" AND (${!!viewer.personId} OR CASE
         WHEN ${answers} THEN answers
         WHEN kind = 'playtest' THEN playtests
         WHEN kind = 'wishlist_out' THEN wishlist
         WHEN kind = 'game_update' THEN updates
         WHEN kind IN ('parent_answer', 'report_outcome', 'talk_shared', 'moderation', 'refund', 'care', 'creator', 'studio_invite', 'studio_owner') THEN true
-        ELSE likes END LIMIT 100
+        ELSE likes END) LIMIT 100
     ) pinging`);
   return Math.min(99, row!.n);
 }
@@ -293,7 +351,7 @@ export async function setAlert({ userId }: Player, id: string, kind: AlertKind, 
       id,
       kind: "alert",
       fingerprint: await fingerprint("alert", { kind, on }),
-      limit: () => inboxLimit(userId, "alerts", clock),
+      limit: () => inboxLimit({ userId }, "alerts", clock),
     },
     async (tx, changedAt) => {
       // Database defaults supply the other choices on the first write.

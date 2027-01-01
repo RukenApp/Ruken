@@ -14,7 +14,7 @@ export interface MenuProps {
   blocked: boolean;
   languages: readonly string[] | string;
   immediate?: Change;
-  initial?: "block" | "restrict" | "saving" | "failed";
+  initial?: "block" | "saving" | "failed";
   onclose: () => void;
   onreport: () => void;
   onsaved: (change: Change) => Promise<void>;
@@ -22,8 +22,9 @@ export interface MenuProps {
 }
 
 // Actions shares this barrel's types with Feed. Fetch the card and its words only on demand.
-const cards = import.meta.glob<Component<MenuProps>>("./PersonMenu.svelte", { import: "default" });
-export const PersonMenu = cards["./PersonMenu.svelte"]!;
+export const PersonMenu = import.meta.glob<Component<MenuProps>>("./PersonMenu.svelte", { import: "default" })[
+  "./PersonMenu.svelte"
+]!;
 
 export type ListedPerson = { name: string; handle: string; photo: string | null };
 export type ListProps = {

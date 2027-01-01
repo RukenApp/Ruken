@@ -1,6 +1,8 @@
 <!-- Why a maker would put a game on Ruken, and how (public.html #makers): one calm column. Reference: Linktree. -->
 <script lang="ts">
+  import { page } from "$app/state";
   import { getWords } from "../../../lib/ui/words.ts";
+  import { hides } from "../../../lib/ui/hides.ts";
   import { pickMakerPagesWords } from "../../../lib/words/makerpages/index.ts";
   import { aiLooksFirst } from "../check.ts";
   import Close from "../Close.svelte";
@@ -25,7 +27,24 @@
   } = $props();
   const { makers: w, looks } = pickMakerPagesWords(getWords().locale);
   const look = $derived(aiFirst ? looks.ai : looks.person);
-  const steps = $derived([w.join, w.add, w.try, { title: w.wait.title, detail: `${look} ${w.wait.detail}` }, w.out]);
+  const beta = $derived(page.data.beta);
+  const steps = $derived([
+    beta ? { title: beta.join, detail: beta.ask } : w.join,
+    w.add,
+    w.try,
+    { title: w.wait.title, detail: `${look} ${w.wait.detail}` },
+    w.out,
+  ]);
+  /** How to send a game made with each, by its name, which is the same in every language. */
+  const guides: Record<string, MenuLink["href"]> = {
+    "Three.js": "/help/web-game",
+    PixiJS: "/help/web-game",
+    Godot: "/help/godot",
+    Unity: "/help/unity",
+    Unreal: "/help/unreal",
+    GameMaker: "/help/gamemaker",
+    Bevy: "/help/bevy",
+  };
   const start: MenuLink[] = [
     { label: w.send, href: "/make" },
     { label: w.guide, href: "/help/get-your-game-on-ruken" },
@@ -40,7 +59,10 @@
     </Idea>
     <Idea title={w.tools} text={w.anyTools}>
       <ul>
-        {#each w.engines as engine (engine)}<li>{engine}</li>{/each}
+        {#each w.engines.filter(one => one !== "Unreal" || !hides("unreal")) as engine (engine)}
+          <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- Every one is a full address, and links.test.ts checks them. -->
+          <li><a href={guides[engine]}>{engine}</a></li>
+        {/each}
       </ul>
     </Idea>
     <Idea title={w.yours} text={w.keep} />
@@ -51,11 +73,11 @@
       </div>
       <p class="quiet">{w.pictures}</p>
     </Idea>
-    <Idea title={w.paid} way={{ label: w.seePaid, href: "/how-makers-are-paid" }}>
-      <Ticks lines={w.ways} />
-      <p>{w.fees}</p>
-      {#if fans}<p>{w.fan}</p>{/if}
-    </Idea>
+    {#if !hides("store")}<Idea title={w.paid} way={{ label: w.seePaid, href: "/how-makers-are-paid" }}>
+        <Ticks lines={w.ways} />
+        <p>{w.fees}</p>
+        {#if fans}<p>{w.fan}</p>{/if}
+      </Idea>{/if}
     <Idea title={w.how}><Steps {steps} /></Idea>
   </div>
   <Close title={w.close} ways={start} />
@@ -82,8 +104,16 @@
     padding: 0;
     list-style: none;
     gap: var(--space-1) 1.625rem;
-    color: var(--pay-light);
     font: var(--weight-text) 1.75rem / 1.35 var(--font-display);
+  }
+  li a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--target-small);
+    border-radius: var(--radius-chip);
+    color: var(--pay-light);
+    text-decoration-thickness: var(--thin-line);
+    text-underline-offset: var(--space-1);
   }
   /* Each picture's own shape, so both stand the same height. */
   .feeds {
@@ -99,7 +129,7 @@
     border: var(--thin-line) solid var(--site-line);
     border-radius: var(--radius-small);
   }
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     ul {
       gap: var(--space-1) 1.25rem;
       font-size: 1.4375rem;

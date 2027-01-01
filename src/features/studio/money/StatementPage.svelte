@@ -222,7 +222,7 @@
     min-width: var(--target-small);
   }
   /* On a phone, a longer word for Ask leaves the line's own words no room beside it, so it goes under them. */
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     .asks:not(:lang(en)) {
       grid-template-columns: minmax(0, 1fr);
     }

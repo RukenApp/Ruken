@@ -11,6 +11,8 @@ export const words = {
   emailOnly: "只能用邮箱",
   texts: "在中国经常收不到短信。",
   useEmail: "使用邮箱",
+  byPhone: "我是用手机号码加入的",
+  phoneWrong: "密码不对，请重试。忘记了？我们暂时无法用短信发送验证码，请使用你添加的邮箱。",
   /** The getting-in cards for someone who picked Email. What isn't here reads the same. */
   gettingIn: {
     title: { code: "输入邮件里的验证码", parentsent: "我们已给你的家长发邮件" },
@@ -19,6 +21,9 @@ export const words = {
     texting: "正在发送邮件",
     hint: (age: number) => `我们会把验证码发到你的邮箱。你需要年满${age}岁。`,
     sent: (email: string) => `我们已向${email}发送了6位数字。没收到？看看垃圾邮件。`,
+    sentIf: (email: string) =>
+      `如果有Ruken账号使用${email}，我们已向该邮箱发送了6位数字。没收到？看看垃圾邮件，或换一个邮箱试试。`,
+    resentIf: "如果有账号使用这个邮箱，我们已发送新的验证码。请使用最新的邮件。",
     taken: "这个邮箱已经有账号了。",
     nophone: "还没有账号使用这个邮箱。请检查邮箱，或注册账号。",
     locked: "输错次数太多。为了保护你的账号，我们会把验证码发到你的邮箱，然后你可以设置新密码。",
@@ -39,8 +44,9 @@ export const words = {
   },
   settings: {
     why: "这样别人就无法添加邮箱。",
+    whyNow: "从现在起，Ruken用邮箱登录。输入你的密码，然后添加邮箱。",
     whyChange: "这样别人就无法更改你的邮箱。",
-    none: "添加邮箱后，你可以用手机或邮箱登录。",
+    none: "添加邮箱后，你可以用它登录。",
     now: (email: string) => `你现在的邮箱是${email}。请输入新邮箱。`,
     field: "你的邮箱",
     check: "我们会发送邮件验证码，确认邮箱是你的。",
@@ -54,7 +60,7 @@ export const words = {
     whyNoPhone: "这样别人就无法添加手机号码。",
     addedPhone: "手机号码已添加",
     addedLine: {
-      phone: (email: string) => `你现在可以用手机号码或${email}登录。`,
+      phone: (email: string) => `你现在可以用${email}登录。`,
       email: (phone: string) => `你现在可以用邮箱或${phone}登录。`,
     },
   },

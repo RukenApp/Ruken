@@ -2,9 +2,10 @@
 <script lang="ts">
   import Icon from "../../../lib/ui/Icon.svelte";
   import { getWords } from "../../../lib/ui/words.ts";
+  import { hides } from "../../../lib/ui/hides.ts";
   import { pickCompanyWords } from "../../../lib/words/company/index.ts";
   import PageTop from "../PageTop.svelte";
-  import { dayOf, newestFirst, posts } from "./posts.ts";
+  import { dayOf, posts, postsOf } from "./posts.ts";
 
   const { locale } = getWords();
   const { news: w, see } = pickCompanyWords(locale);
@@ -13,7 +14,7 @@
 <div class="read" data-state="ready">
   <PageTop title={w.headline} line={w.intro} ways={[{ label: see, href: "/feed" }]} />
   <ul>
-    {#each newestFirst as id (id)}
+    {#each postsOf(hides) as id (id)}
       <li>
         <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- The list holds the posts the address takes, and links.test.ts checks each. -->
         <a href={"/news/" + id}>
@@ -88,7 +89,7 @@
       column-gap: 1.25rem;
     }
   }
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     a {
       grid-template-columns: minmax(0, 1fr);
     }

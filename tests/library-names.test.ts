@@ -8,7 +8,7 @@ import { join } from "node:path";
 
 const UNIT: "B1" | "B2" | "B3" = "B3";
 
-const MAP = "docs/superpowers/map";
+const MAP = "docs/map";
 const map = readFileSync(join(MAP, "components.md"), "utf8");
 
 /** The text of one numbered section of components.md. */

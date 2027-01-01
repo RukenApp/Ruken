@@ -83,10 +83,14 @@
 </Story>
 <Story asChild name="AddPerson blank"><Team onback={() => {}} {view} sample={{}} /></Story>
 <Story asChild name="AddPerson found">
-  <Team onback={() => {}} {view} sample={{ typed: "ivy", found: ivy, job: "help" }} />
+  <Team onback={() => {}} {view} sample={{ typed: "ivy", found: ivy, job: "help", code: "482913" }} />
 </Story>
 <Story asChild name="AddPerson with strikes">
-  <Team onback={() => {}} {view} sample={{ typed: "ivy", found: { ...ivy, strikeCount: 2 }, job: "checker" }} />
+  <Team
+    onback={() => {}}
+    {view}
+    sample={{ typed: "ivy", found: { ...ivy, strikeCount: 2 }, job: "checker", code: "482913" }}
+  />
 </Story>
 <Story asChild name="AddPerson for a Lead">
   <Team onback={() => {}} view={lead} sample={{ typed: "ivy", found: ivy }} />
@@ -108,13 +112,19 @@
   <Team onback={() => {}} {view} sample={{ typed: "ivy", look: "unsure", says: "This didn't load" }} />
 </Story>
 <Story asChild name="AddPerson saving">
-  <Team onback={() => {}} {view} sample={{ typed: "ivy", found: ivy, job: "help", saving: true }} />
+  <Team onback={() => {}} {view} sample={{ typed: "ivy", found: ivy, job: "help", code: "482913", saving: true }} />
 </Story>
 <Story asChild name="AddPerson failed">
   <Team
     onback={() => {}}
     {view}
-    sample={{ typed: "ivy", found: ivy, job: "help", says: "We couldn’t confirm your decision. Try again." }}
+    sample={{
+      typed: "ivy",
+      found: ivy,
+      job: "help",
+      code: "482913",
+      says: "We couldn’t confirm your decision. Try again.",
+    }}
   />
 </Story>
 <Story asChild name="TeamPerson ready"><TeamPerson onback={() => {}} view={kai} /></Story>
@@ -150,11 +160,11 @@
     sample={{ ask: { do: "tick", tick: "money" } }}
   />
 </Story>
-<Story asChild name="TeamPerson letting back in">
+<Story asChild name="TeamAsk let back in">
   <TeamPerson
     onback={() => {}}
     view={{ ...kai, paused: true, pausedAt: "2026-12-20T18:00Z" }}
-    sample={{ saving: "let-back" }}
+    sample={{ ask: { do: "let-back" }, picked: { code: "482913" }, saving: "let-back" }}
   />
 </Story>
 <Story asChild name="TeamPerson done">
@@ -164,7 +174,11 @@
   <TeamPerson onback={() => {}} view={kai} sample={{ ask: { do: "tick", tick: "safety" } }} />
 </Story>
 <Story asChild name="TeamAsk job">
-  <TeamPerson onback={() => {}} view={kai} sample={{ ask: { do: "job" }, picked: { job: "checker" } }} />
+  <TeamPerson
+    onback={() => {}}
+    view={kai}
+    sample={{ ask: { do: "job" }, picked: { job: "checker", code: "482913" } }}
+  />
 </Story>
 <Story asChild name="TeamAsk job for a Lead">
   <TeamPerson onback={() => {}} view={{ ...kai, makesLeads: false }} sample={{ ask: { do: "job" } }} />
@@ -173,11 +187,17 @@
   <TeamPerson
     onback={() => {}}
     view={{ ...kai, name: "Wolfeschlegelsteinhausenbergerdorff" }}
-    sample={{ ask: { do: "job" }, picked: { job: "read_only" } }}
+    sample={{ ask: { do: "job" }, picked: { job: "read_only", code: "482913" } }}
   />
 </Story>
 <Story asChild name="TeamAsk reset">
   <TeamPerson onback={() => {}} view={kai} sample={{ ask: { do: "reset" } }} />
+</Story>
+<Story asChild name="TeamAsk wrong numbers">
+  <TeamPerson onback={() => {}} view={kai} sample={{ ask: { do: "reset" }, problem: "wrong" }} />
+</Story>
+<Story asChild name="TeamAsk put back">
+  <TeamPerson onback={() => {}} view={gone} sample={{ ask: { do: "put-back" } }} />
 </Story>
 <Story asChild name="TeamAsk pause">
   <TeamPerson onback={() => {}} view={kai} sample={{ ask: { do: "pause" }, picked: { typed: "Away until May" } }} />

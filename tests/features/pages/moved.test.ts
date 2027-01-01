@@ -4,7 +4,7 @@ import { svelte } from "@sveltejs/vite-plugin-svelte";
 import type { Component } from "svelte";
 import { createServer, type ViteDevServer } from "vite";
 import { aiLooksFirst } from "../../../src/features/pages/check.ts";
-import { articles, topics } from "../../../src/features/pages/help/articles.ts";
+import { articlesOf, topics } from "../../../src/features/pages/help/articles.ts";
 import { words } from "../../../src/lib/words/en.ts";
 import { words as help } from "../../../src/lib/words/help/en.ts";
 import { params } from "../../../src/params/index.ts";
@@ -73,6 +73,7 @@ it.each([
         team: true,
         editors: true,
         history: true,
+        asStudio: true,
         deeper: true,
         notices: true,
         playerEmails: true,
@@ -118,7 +119,7 @@ it("draws every Help page to stand in the frame", async () => {
     expect(textOf(html)).toContain(help.home);
     expect(html).toContain('href="/help"');
   }
-  for (const article of articles)
+  for (const article of articlesOf())
     fitsTheFrame(
       await draw(PUBLIC + "help/[article=article]/+page.svelte", { data: { ...data, article, from: null } }),
       article,

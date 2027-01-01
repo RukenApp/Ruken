@@ -17,6 +17,7 @@ const BINDING_KEYS = [
   "hyperdrive",
   "r2_buckets",
   "media",
+  "ratelimits",
   "services",
   "durable_objects",
   "kv_namespaces",
@@ -99,12 +100,20 @@ describe("wrangler.jsonc", () => {
       "hyperdrive",
       "media",
       "r2_buckets",
+      "ratelimits",
       "services",
       "vars",
     ]);
+    expect(production.ratelimits).toEqual([
+      { name: "FLOOD", namespace_id: "4101", simple: { limit: 1500, period: 60 } },
+    ]);
     // The private beta is open, so new accounts need an invite. Only the owner's yes to end it takes this out.
     // Ruken is 18+ for now. Only the owner's yes to let younger people in takes that out.
-    expect(production.vars).toEqual({ INVITE_ONLY: "yes", ADULTS_ONLY: "yes" });
+    expect(production.vars).toEqual({
+      INVITE_ONLY: "yes",
+      ADULTS_ONLY: "yes",
+      PUBLIC_VISITS_TOKEN: "78a38684c6b746adb7712ecd7456b5ce",
+    });
     expect(production.hyperdrive).toEqual(HYPERDRIVE);
     expect(production.r2_buckets).toEqual(GAME_FILES);
     expect(production.media).toEqual(MEDIA);

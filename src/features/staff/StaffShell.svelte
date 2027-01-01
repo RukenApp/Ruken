@@ -35,6 +35,7 @@
     desk: "home",
     find: "search",
     owner: "star",
+    numbers: "bars",
     child_safety: "lock",
     games: "check",
     letters: "mail",

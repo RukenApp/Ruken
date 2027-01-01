@@ -14,6 +14,8 @@
   import PhoneField from "../../lib/ui/PhoneField.svelte";
   import PickerList from "../../lib/ui/PickerList.svelte";
   import QRBox from "../../lib/ui/QRBox.svelte";
+  import TextField from "../../lib/ui/TextField.svelte";
+  import { hides } from "../../lib/ui/hides.ts";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickEmailWords } from "../../lib/words/email/index.ts";
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
@@ -23,6 +25,7 @@
   import StaffPage from "./StaffPage.svelte";
   import { visit } from "./views.ts";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
+  import { timedFetch } from "../../lib/machines/budget.ts";
 
   let {
     door,
@@ -34,7 +37,8 @@
     sample?: { problem?: DoorProblem | "noconn"; busy?: true; asking?: true; typing?: true; code?: string };
   } = $props();
   const words = getWords(),
-    a = words.gettingIn;
+    a = words.gettingIn,
+    e = pickEmailWords(words.locale);
   const s = pickStaffWords(words.locale),
     w = s.signIn;
   const initial = untrack(() => sample);
@@ -42,13 +46,14 @@
   const choices = COUNTRIES.map(c => ({
     value: c.code,
     label: c.name,
-    aside: [c.dialing, c.emailOnly ? pickEmailWords(words.locale).emailOnly : !c.open && a.closed]
-      .filter(Boolean)
-      .join(" · "),
+    aside: [c.dialing, c.emailOnly ? e.emailOnly : !c.open && a.closed].filter(Boolean).join(" · "),
   }));
 
   let country = $state(COUNTRIES.find(c => c.open) ?? COUNTRIES[0]!);
+  /** Staff sign in as members do: by email, and by phone for someone who joined with one. */
+  let byEmail = $state(hides("phone"));
   let phone = $state(""),
+    email = $state(""),
     password = $state(""),
     code = $state(initial?.code ?? "");
   let picking = $state(false),
@@ -69,9 +74,13 @@
     !problem || wrong || problem === "locked"
       ? undefined
       : problem === "badphone"
-        ? words.field.phoneTooShort
+        ? byEmail
+          ? e.wrong
+          : words.field.phoneTooShort
         : problem === "wrongpw"
-          ? w.wrongPassword
+          ? byEmail
+            ? w.wrongPair
+            : w.wrongPassword
           : problem === "many"
             ? a.many
             : problem === "noconn"
@@ -111,7 +120,7 @@
     if (door.state === "password") {
       if (door.name === null) {
         formData.set("country", country.code);
-        formData.set("phone", phone);
+        formData.set(...((byEmail ? ["email", email] : ["phone", phone]) as [string, string]));
       }
       formData.set("password", password);
     } else if (!asking) formData.set("code", code);
@@ -128,7 +137,7 @@
     if (busy) return;
     busy = true;
     problem = undefined;
-    const response = await fetch("/sign-out", { method: "POST" }).catch(() => null);
+    const response = await timedFetch("/sign-out", { method: "POST" }).catch(() => null);
     if (response?.ok) return location.reload();
     await failed(response ? "failed" : "noconn");
   }
@@ -176,9 +185,18 @@
         onaction={() => visit("/feed")}
       />
     {:else if door.state === "password"}
-      {@render head(w.title, door.name === null ? w.first : w.setUp.again)}
+      {@render head(w.title, door.name === null ? (byEmail ? w.firstEmail : w.first) : w.setUp.again)}
       <form method="post" action="?/sign-in" use:enhance={submit} inert={busy}>
-        {#if door.name === null}
+        {#if door.name === null && byEmail}
+          <TextField
+            label={words.field.email}
+            type="email"
+            inputmode="email"
+            autocomplete="email"
+            bind:value={email}
+            error={phoneError}
+          />
+        {:else if door.name === null}
           <PhoneField
             label={a.phoneHint}
             bind:value={phone}
@@ -193,7 +211,18 @@
       </form>
       <div class="links" inert={busy}>
         <Button variant="link" onclick={newPassword}>{a.title.forgot}</Button>
-        {#if door.name !== null}{@render notMe(door.name)}{/if}
+        {#if door.name !== null}{@render notMe(door.name)}
+        {:else if hides("phone")}
+          <Button
+            variant="link"
+            onclick={() => {
+              byEmail = !byEmail;
+              problem = undefined;
+            }}
+          >
+            {byEmail ? e.byPhone : e.useEmail}
+          </Button>
+        {/if}
       </div>
     {:else if door.state === "set-up"}
       {@render head(w.setUp.title, typing ? w.setUp.typed : w.setUp.line, w.setUp.welcome(door.name))}

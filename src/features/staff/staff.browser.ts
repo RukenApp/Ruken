@@ -17,6 +17,7 @@ export * from "./rooms/invites.browser.ts";
 export * from "./rooms/letters.browser.ts";
 export * from "./rooms/people.browser.ts";
 export * from "./rooms/first-week.browser.ts";
+export * from "./rooms/numbers.browser.ts";
 export * from "./rooms/how.browser.ts";
 export * from "./rooms/refunds.browser.ts";
 export * from "./rooms/money.browser.ts";

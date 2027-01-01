@@ -1,4 +1,4 @@
-# ruken
+# @ruken/cli
 
 Ruken from your computer. Sign in once, then find games, join in and send your own from a terminal.
 
@@ -139,7 +139,7 @@ sending with `set moon-run address new-address`. For online play choose
 - `library` shows what you played and want to play, and `library saved`, `liked`, `reposts`, `sent` or `bought` the rest.
 - `taste` shows what you told your feed. `taste moon-run less maker` shows you less from that maker.
 - `playtest moon-run` asks to try a game before it's out. `report game moon-run scam` tells us about something wrong.
-- `people` shows who you blocked, muted or restricted, and `people block leo` blocks someone.
+- `people` shows who you blocked or muted, and `people block leo` blocks someone.
 - `settings` shows your settings, and `settings likes off` changes one. `membership` shows your membership, and
   `membership cancel` cancels it. Keep one you canceled on ruken.io, as it costs money again. `computers` shows what can use your Ruken.
 
@@ -147,23 +147,6 @@ Playing and the feed's clips need a screen, so they stay on ruken.io. So do your
 parent's answers, paying for anything and leaving Ruken: those need you, and a key on a computer doesn't prove it's you.
 Commands here only work with a computer that does everything you can, not with a key for one role. A computer you let in
 before it could do this asks you to run `sign-in` again.
-
-## If you work at Ruken
-
-Every `staff` command asks for the six numbers in your staff app, and uses them up. Your computer's key by itself opens nothing here.
-Add `--code 123456` to type them on the same line.
-
-- `staff` shows what waits. `staff game moon-run` shows a game that waits for a check, and `staff report review <id>` a report.
-- Each one ends with a short mark and the lines that decide it. The mark says which version you read: if it changed since,
-  nothing happens and you read it again.
-- `staff game moon-run let-in <mark>` lets a game in, once you've played it on ruken.io/staff. `staff game moon-run send-back
-  <mark> files:breaks` sends it back. Add your own words after another colon: `"about:something_else:Say what you do in it."`
-- `staff report game moon-run leave-up <mark>` leaves it up. `staff report review <id> take-down <mark> hateful` takes it down.
-- `staff chat <id>` reads a question to Ruken, and `staff chat <id> answer <mark> "Try it again now."` answers it. One about money, the law, or somebody
-  in danger or too young is answered on ruken.io/staff.
-
-Pictures, clips and playing need a screen, so look at those on ruken.io/staff first. Anything that could harm a child, money, strikes,
-appeals, and who works at Ruken are only there.
 
 ## Work in a studio with others
 
@@ -188,6 +171,31 @@ appeals, and who works at Ruken are only there.
   Put the key in `RUKEN_KEY` where your script runs. `keys remove "Build computer"` ends it right away.
 - A key with a role works for one studio, or for your own games. In your own games a key that can edit changes them, and
   you send the change for a check yourself.
+- Put `--json` at the end of any command to read its answer in a script. It is one line: `ok`, then `data` with what Ruken
+  answered and `said` with the lines a person would read, or `problem` when it didn't work. The command fails then too.
+
+GitHub can send each new build for you. Make a key with `keys make "GitHub" --role edit`, keep it in your project's secrets as
+`RUKEN_KEY`, and save this as `.github/workflows/ruken.yml`. Your build and your game's address go where `moon-run` is:
+
+```yaml
+name: Send to Ruken
+on:
+  push:
+    branches: [main]
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci && npm run build
+      - run: cd dist && zip -r ../moon-run.zip .
+      - run: npx @ruken/cli files moon-run moon-run.zip --json
+        env:
+          RUKEN_KEY: ${{ secrets.RUKEN_KEY }}
+```
 
 ## See your money
 
@@ -228,3 +236,7 @@ You must run `npx @ruken/cli agree <game>`, `npx @ruken/cli throw-away <game>` a
 `npx @ruken/cli page take-down` yourself. The tools `take_off` and
 `delete_left_files` require `confirm` to match `game` exactly, and
 `retire_achievement` and `stop_signal` require it to match `code`.
+
+## License
+
+[MIT](LICENSE). Its source is in [RukenApp/Ruken](https://github.com/RukenApp/Ruken/tree/main/packages/ruken).

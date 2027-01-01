@@ -137,8 +137,18 @@ it("scopes maker reads and receipts and counts needs independently of Studio new
         await ask(player, key(), slug, "save", "Lost it", clock);
         const id = (await openThreadId(player, slug))!;
         expect((await forMaker(owner, { clock, show: "needs" })).rows).toMatchObject([
-          { id, player: "Ava", quote: "Lost it" },
+          { id, player: "Ava", photo: null, quote: "Lost it" },
         ]);
+        // Their photo comes with their name once they have one, and only a grown-up's does.
+        const face = async (adultOn: string) => {
+          await db.user.update({
+            where: { id: player.userId },
+            data: { adultOn: new Date(adultOn), makerPage: { update: { photoKey: "photos/00000000000000c1.png" } } },
+          });
+          return (await forMaker(owner, { clock, show: "needs" })).rows[0]!.photo;
+        };
+        expect(await face("2099-01-01")).toBeNull();
+        expect(await face("2000-01-01")).toBe("/media/photos/00000000000000c1.png");
         expect(await studioInboxCount(owner, clock)).toBe(1);
         expect(await threadForMaker(player.userId, id)).toBeNull();
         expect(await threadForMaker(owner, id, { gameId: "wrong" })).toBeNull();

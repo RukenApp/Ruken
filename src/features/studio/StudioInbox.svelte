@@ -14,6 +14,7 @@
   import { kept } from "../profiles/profiles.browser.ts";
   import type { MoneyNotice } from "./money/notices.ts";
   import "./studio.css";
+  import { timedFetch } from "../../lib/machines/budget.ts";
 
   let {
     inbox,
@@ -58,7 +59,7 @@
     loading = true;
     failed = false;
     try {
-      const response = await fetch(
+      const response = await timedFetch(
         "/api/inbox/studio?" + new URLSearchParams({ show, before: next, as: String(shown.data.as ?? "me") }),
         { signal },
       );
@@ -102,10 +103,10 @@
     {#if asks.length}
       <div class="panel group" data-needs>
         <h2>{w.filters.needs}</h2>
-        {#each asks as { id, at, title, line, needs, href, icon, face } (id)}
+        {#each asks as { id, at, title, line, needs, href, icon, face, photo } (id)}
           {@const time = at === null ? null : ago(Date.parse(inbox.asOf) - Date.parse(at))}
-          {#snippet picture()}<Face name={face!} size="small" />{/snippet}
-          <a class="told" href={resolve(href as PathnameWithSearchOrHash)}>
+          {#snippet picture()}<Face name={face!} src={photo ?? undefined} size="small" />{/snippet}
+          <a class="told rk-row" href={resolve(href as PathnameWithSearchOrHash)}>
             <Row
               {title}
               line={line && time ? w.line(line, time) : (line ?? time ?? undefined)}
@@ -123,14 +124,14 @@
         {#each rows as row (row.id)}
           {@const needs = row.quote !== null}
           {@const time = ago(Date.parse(inbox.asOf) - Date.parse(row.at))}
-          <a href={resolve(kept(`/make/inbox/help/${row.id}`))}>
+          <a class="rk-row" href={resolve(kept(`/make/inbox/help/${row.id}`))}>
             <Row
               title={needs ? w.needs(row.player, row.game) : w.fixed(row.player)}
               line={w.line(row.quote === null ? row.game : w.quote(row.quote), time)}
               value={needs ? w.answer : undefined}
               fresh={needs}
             >
-              {#snippet picture()}<Face name={row.player} size="small" />{/snippet}
+              {#snippet picture()}<Face name={row.player} src={row.photo ?? undefined} size="small" />{/snippet}
             </Row>
           </a>
         {/each}
@@ -201,6 +202,9 @@
   }
   .studio a {
     text-decoration: none;
+  }
+  .studio a.rk-row {
+    padding-inline: var(--space-1);
   }
   .studio a :global(.row) {
     display: grid;

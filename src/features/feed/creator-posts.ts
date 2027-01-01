@@ -1,6 +1,7 @@
 import { send, type Mark } from "../actions/actions.browser.ts";
 import type { FeedClip, FeedPage, FeedPost } from "./service.ts";
 import type { ListedItem } from "./item-list.ts";
+import { timedFetch } from "../../lib/machines/budget.ts";
 export { default as Info } from "./CreatorInfo.svelte";
 export const loadPanel = () => import("./CreatorPanel.svelte").then(module => module.default);
 
@@ -11,7 +12,7 @@ export { count } from "./post-count.ts";
 
 export async function ask(page: FeedPage) {
   const query = new URLSearchParams({ seed: page.postsSeed!, games: page.clips.map(c => c.gameId).join(",") });
-  const answer = await fetch("/api/feed/posts?" + query.toString());
+  const answer = await timedFetch("/api/feed/posts?" + query.toString());
   return answer.ok ? ((await answer.json()) as FeedPage).posts : undefined;
 }
 

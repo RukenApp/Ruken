@@ -7,15 +7,17 @@
   import EmptyState from "../../lib/ui/EmptyState.svelte";
   import FailedState from "../../lib/ui/FailedState.svelte";
   import Skeleton from "../../lib/ui/Skeleton.svelte";
-  import Tile from "../../lib/ui/Tile.svelte";
   import { getWords } from "../../lib/ui/words.ts";
+  import { hides } from "../../lib/ui/hides.ts";
+  import { AS_HEADER, checkAccount, shownAccount } from "../../lib/machines/account.ts";
   import { page } from "$app/state";
   import { pickInboxWords } from "../../lib/words/inbox/index.ts";
   import { pickProfileWords } from "../../lib/words/profiles/index.ts";
   import { pickTalkWords } from "../../lib/words/talks/index.ts";
   import InboxRow from "./InboxRow.svelte";
-  import { notice, type InboxPage, type InboxFilter } from "./rows.ts";
+  import { notice, type InboxPage, type InboxFilter, type InboxRow as Row } from "./rows.ts";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
+  import { timedFetch } from "../../lib/machines/budget.ts";
 
   type More = "idle" | "loading" | "failed";
   let {
@@ -27,6 +29,7 @@
     onalerts,
     onfilter,
     onretry,
+    follow,
   }: {
     inbox?: InboxPage | null;
     state: "loading" | "ready" | "empty" | "nomatch" | "failed" | "signedout";
@@ -36,12 +39,17 @@
     onalerts?: () => void;
     onfilter?: (value: InboxFilter) => Promise<void>;
     onretry?: () => Promise<void>;
+    /** Following back who this row is about. */
+    follow?: (row: Row) => { on: boolean; phase: "rest" | "saving"; tap: () => void };
   } = $props();
   const { locale, common } = getWords();
   const w = pickInboxWords(locale),
     own = pickProfileWords(locale),
     { ago } = pickTalkWords(locale);
-  const filters = ["everything", "answers", "games"] as const;
+  const filters = (["everything", "answers", "games"] as const).filter(
+    // Nobody can answer them while there are no reviews, talks and questions.
+    one => one !== "answers" || !(["reviews", "talks", "help"] as const).every(hides),
+  );
   let screen: HTMLElement;
   let pending = $state<InboxFilter>();
   let busy = $derived(!!pending || view === "loading");
@@ -114,7 +122,10 @@
     const { signal } = controller;
     status = "loading";
     try {
-      const response = await fetch("/api/inbox?" + new URLSearchParams({ filter, cursor: next }), { signal });
+      const response = await timedFetch("/api/inbox?" + new URLSearchParams({ filter, cursor: next }), {
+        signal,
+        headers: { [AS_HEADER]: shownAccount() },
+      }).then(checkAccount);
       if (!response.ok) throw new Error();
       const page: InboxPage = await response.json();
       if (signal.aborted || initial !== pageKey) return;
@@ -143,7 +154,8 @@
   <header class="heading">
     <IconButton icon="back" label={common.back} data-pad-back="" onclick={onback} />
     <h1>{w.title}</h1>
-    {#if view !== "signedout"}
+    <!-- What Ruken tells someone on their phone is their own, also while they use a studio. -->
+    {#if view !== "signedout" && !page.data.using}
       <Button variant="quiet" onclick={onalerts}><Icon name="gear" size="small" />{w.alerts}</Button>
     {/if}
   </header>
@@ -184,13 +196,18 @@
     {:else if inbox}
       {#each groups as group (group.title)}
         {#if group.items.length}
-          <Tile title={group.title}>
+          <section aria-labelledby="inbox-{group.fresh ? 'new' : 'earlier'}">
+            <h2 id="inbox-{group.fresh ? 'new' : 'earlier'}">{group.title}</h2>
             <ul>
               {#each group.items as row (row.key)}
-                <InboxRow item={notice(row, inbox.asOf, w, own, ago)} fresh={group.fresh} />
+                <InboxRow
+                  item={notice(row, inbox.asOf, w, own, ago)}
+                  fresh={group.fresh}
+                  follow={row.following == null ? undefined : follow?.(row)}
+                />
               {/each}
             </ul>
-          </Tile>
+          </section>
         {/if}
       {/each}
       {#if next}
@@ -270,13 +287,16 @@
     position: absolute;
     clip-path: inset(50%);
   }
-  section :global(.tile) {
+  section > section {
     gap: var(--space-3);
-    padding-bottom: var(--space-2);
-    border-radius: var(--radius-card);
+    width: 100%;
+    margin: 0;
+    padding: 0;
   }
-  section :global(.tile h2) {
-    font-size: var(--text-xl);
+  h2 {
+    margin: 0;
+    color: var(--sage);
+    font: var(--weight-strong) var(--text-md) / var(--line-tight) var(--font-text);
   }
   section :global(.empty .mark) {
     background: var(--felt-raised);
@@ -286,6 +306,8 @@
     scroll-margin-block: var(--top-row-height) var(--space-3);
   }
   ul {
+    display: grid;
+    gap: var(--space-2);
     margin: 0;
     padding: 0;
     list-style: none;
@@ -318,7 +340,7 @@
     width: 100%;
     background: var(--pay);
   }
-  @media (max-height: 31.25rem) and (orientation: landscape) {
+  @media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
     .heading {
       padding-left: calc(4 * var(--target) + 5 * var(--space-1) + var(--space-3));
     }

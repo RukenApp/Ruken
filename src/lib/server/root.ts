@@ -2,6 +2,7 @@
 // Everything else asks the request's Root for what it needs, so no other code needs Cloudflare and every test can
 // build its own. SvelteKit 3 hands a Worker's bindings to no hook (there is no `platform.env`): they belong to the
 // running request and are read from Cloudflare's own module.
+import { floods, type FloodCount } from "./flood.ts";
 import { env as platformEnv, waitUntil } from "cloudflare:workers";
 import { captureException } from "@sentry/sveltekit";
 import { PrismaClient } from "./generated/prisma/client.ts";
@@ -13,7 +14,7 @@ import { RATE_LIMIT_ROWS_KEPT_MS, type RateLimitRule } from "./rate-limit.ts";
 import type { ClipEncoder } from "./encoder.ts";
 import type { FileStore } from "../files/store.ts";
 
-import { createFakeTexter, createTwilioTexter, watchedTexter, type Texter, type TextLine } from "./text.ts";
+import { createFakeTexter, createTwilioTexter, offTexter, watchedTexter, type Texter, type TextLine } from "./text.ts";
 import { createFakeMailer, createResendMailer, watchedMailer, type Mailer } from "./mail.ts";
 import { bannedPhoneKey, lookKey, staffSealKey } from "./keys.ts";
 import { createFakeDecisions, createOffDecisions, type Decisions } from "./ai-decisions.ts";
@@ -26,6 +27,7 @@ import { createFakeLooker, createOffLooker, type Looker } from "./looker.ts";
 import { createFakeTranslator, createOffTranslator, type Translator } from "./translator.ts";
 import { createOpenAiLooker } from "./openai.ts";
 import { POST_LOCK_SINCE } from "./post-lock.ts";
+import { hiddenNow, type Hidden } from "../hidden.ts";
 
 export interface Place {
   city: string | null;
@@ -64,7 +66,7 @@ export interface Root {
    * This Worker's settings for the two outside services: Sentry's address and PostHog's project key (both public,
    * empty when the Worker has none).
    */
-  services: { sentryDsn: string; posthogKey: string };
+  services: { sentryDsn: string; posthogKey: string; visitsToken: string };
 }
 
 export interface SendLimits {
@@ -126,6 +128,8 @@ export interface AppRoot extends Root {
   opensAt: Date | null;
   /** New accounts need the Owner's invite. On for the private beta, by the `INVITE_ONLY` variable in wrangler.jsonc. */
   inviteOnly: boolean;
+  /** The features that are off for this request (src/lib/hidden.ts). */
+  hides: ReadonlySet<Hidden>;
   /** Nobody under 18 can join, and an account of theirs is locked. On by the `ADULTS_ONLY` variable in wrangler.jsonc. */
   adultsOnly: boolean;
   texter: Texter;
@@ -134,10 +138,13 @@ export interface AppRoot extends Root {
   mailer: Mailer;
   /** The language this request is answered in (hooks.server.ts). English for a job, which nobody asked for. */
   language: string;
+  /** Whether whoever asks for this path is over what one place may ask for in a minute (flood.ts). */
+  floods(path: string, address: () => string): Promise<boolean>;
   placeOf(request: Request): Place;
   /** The last text to a made-up number, or mail to a made-up address. Null in production. */
   lastText(to: string): { body: string; code?: string } | null;
-  auth: { production: boolean; baseURL: string; secret: string };
+  /** `lasting` is what the keys that must outlive a change of `secret` are made from (keys.ts), once the two differ. */
+  auth: { production: boolean; baseURL: string; secret: string; lasting?: string };
   ageCheck: { apiKey: string; workflowId: string; webhookSecret: string };
   payments: { apiKey: string; merchantId: string; webhookSecret: string; environment: string };
   play: { passSecret: string; gameAddressPattern: string; siteOrigin: string; pathHost: string };
@@ -185,6 +192,8 @@ interface Env {
   INVITE_ONLY?: string;
   ADULTS_ONLY?: string;
   BETTER_AUTH_SECRET?: string;
+  /** What BETTER_AUTH_SECRET was before it was changed for the first time (docs/incidents.md). */
+  LASTING_SECRET?: string;
   BETTER_AUTH_URL?: string;
   JOBS_SECRET?: string;
   PLAY_PASS_SECRET?: string;
@@ -216,9 +225,11 @@ interface Env {
   FEED_PUBLIC?: string;
   BACKUPS?: Backups;
   PRIVATE?: { feed: PrivateFeed; sendLimits(): Promise<SendLimits> };
+  FLOOD?: FloodCount;
   HYPERDRIVE: { connectionString: string };
   SENTRY_DSN?: string;
   PUBLIC_POSTHOG_KEY?: string;
+  PUBLIC_VISITS_TOKEN?: string;
 }
 
 // The one client the whole Worker uses (db.ts says why), made when the first request needs it. The connection string
@@ -316,7 +327,7 @@ function previewPorts() {
   } satisfies Partial<AppRoot>;
 }
 
-/** The keys that are made from the Worker's one secret. Worked out only when read: few requests need any of them. */
+/** The keys that must stay as they are when the secret of sign-ins changes. Worked out only when read: few requests need any of them. */
 const keysFrom = (secret: string) => ({
   staff: {
     get sealKey() {
@@ -356,23 +367,29 @@ const usesOf = (env: Env, production: boolean): AppRoot["uses"] => ({
 export function rootOf(
   origin = "https://ruken.io",
   production = true,
+  /** Whether a preview hides what ruken.io hides. */
+  asLive = production,
 ): { root: AppRoot; client: () => PrismaClient; afterAnswer: (work: Promise<unknown>) => void } {
   const env = platformEnv as Env | undefined;
   if (env?.HYPERDRIVE === undefined) throw new Error("The Worker has no HYPERDRIVE binding (wrangler.jsonc).");
   if (env.GAME_FILES === undefined) throw new Error("The Worker has no GAME_FILES binding (wrangler.jsonc).");
   const text = textsIn(env),
+    hides = hiddenNow(production || asLive),
     secret = env.BETTER_AUTH_SECRET || (production ? "" : "ruken-synthetic-preview-accounts-only"),
+    lasting = env.LASTING_SECRET || secret,
     siteOrigin = env.SITE_ORIGIN || origin;
   return {
     client: sharedClient,
     afterAnswer: waitUntil,
     root: {
       ...(production ? livePorts(env, siteOrigin) : previewPorts()),
-      ...keysFrom(secret),
+      ...keysFrom(lasting),
       opensAt: opensAt(env),
       inviteOnly: env.INVITE_ONLY === "yes",
+      ...(hides.has("phone") && { texter: offTexter }),
+      hides,
       adultsOnly: env.ADULTS_ONLY === "yes",
-      auth: { production, baseURL: env.BETTER_AUTH_URL || origin, secret },
+      auth: { production, baseURL: env.BETTER_AUTH_URL || origin, secret, lasting },
       language: "en",
       placeOf,
       runInBackground: task => waitUntil(task()),
@@ -401,10 +418,15 @@ export function rootOf(
       sendLimits: () => sendLimits(env.PRIVATE),
       privateFeed: () => env.PRIVATE?.feed ?? null,
       backups: () => env.BACKUPS ?? null,
+      floods: (path, address) => floods(env.FLOOD, path, address),
       askDatabase: async () => {
         await prisma().$queryRaw`SELECT 1`;
       },
-      services: { sentryDsn: text("SENTRY_DSN"), posthogKey: text("PUBLIC_POSTHOG_KEY") },
+      services: {
+        sentryDsn: text("SENTRY_DSN"),
+        posthogKey: text("PUBLIC_POSTHOG_KEY"),
+        visitsToken: text("PUBLIC_VISITS_TOKEN"),
+      },
     },
   };
 }

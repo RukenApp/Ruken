@@ -10,6 +10,7 @@ const swallowed = {
 };
 
 export const fine: Fine = {
+  "messages:onList.body": { "word list's word for \\bfeeds": "It is the end of the page's address, /feed" },
   "inbox:care.canada": {
     "leaves out CONNECT": "Jeunesse, J'écoute answers in French to the word PARLER (jeunessejecoute.ca, 2026-12-29)",
   },
@@ -18,15 +19,15 @@ export const fine: Fine = {
   "contact:kinds.private-picture.young": {
     "has English in it: message Take It Down": "message is French, and Take It Down is a service's name",
   },
-  ":join.total": word,
-  ":buy.total": word,
+  "joining:total": word,
+  "paying:buy.total": word,
   ":gettingIn.province": word,
   ":chat.label": word,
   ":cookies.title": word,
   ":viewer.pause": word,
   ":pad.jobs.game": same('"Menu" is the French word for a game\'s menu too'),
-  ":cardForm.applePay": brand,
-  ":cardForm.googlePay": brand,
+  "paying:cardForm.applePay": brand,
+  "paying:cardForm.googlePay": brand,
   ":song.from": brand,
   "public:menu.open": word,
   "public:menu.cookies": word,
@@ -70,4 +71,10 @@ export const fine: Fine = {
     "has English in it": "the name of Unity's own setting",
     "word list's word": "Player Settings is the name of a Unity menu",
   },
+  "legal:terms.contactLink": word,
+  "legal:privacy.contactLink": word,
+  "legal:privacy.cookiesLink": word,
+  "legal:storage.signup.duration": word,
+  "legal:storage.welcome.duration": word,
+  "legal:cookiePage.title": word,
 };

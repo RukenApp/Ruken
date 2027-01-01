@@ -34,6 +34,10 @@ it("adds a table and its triggers and changes no other column, gives up behind a
     expect(await whole(db)).toEqual(before);
 
     await db.query(sql(unit));
+    // The previews' shared database had it under an older name, so it runs there again.
+    const once = await whole(db);
+    await db.query(sql(unit));
+    expect(await whole(db)).toEqual(once);
     const names = async () =>
       (
         await db.query<{ tgname: string }>(

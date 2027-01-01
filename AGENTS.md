@@ -17,23 +17,14 @@ Use Node 24, pnpm 10, and Bun. Run from the repository root.
 - [ ] For workflow edits, run `actionlint` and verify gate outcomes for PRs, metadata edits, and `main`.
 - [ ] Run `git diff --check`, inspect staged changes, and report what passed or could not run.
 
-## Routing
+## Where things are written
 
-Use global `pstack` (`poteto-mode`) for multi-file changes, shared signatures, design or architecture decisions,
-unknown-cause bugs and performance work. Handle trivial edits directly and verify the result on the real artifact.
-
-Global `# Model preferences` override `pstack` defaults.
-
-- Neon orchestrates and reviews code independently.
-- Opus 5.6 (`xhigh`) creates specs and designs new multi-screen flows.
-- Opus 5.6 (`high`) designs visuals, authors visual-heavy code where art direction matters, and reviews all designs (including multi-screen flows).
-- Astra implements code.
+[docs/development.md](docs/development.md) says how to run Ruken and where the code is. The [feature map](docs/features.md) names the test
+behind each thing a person can do, and the [component map](docs/map/README.md) says what each screen is built from. The owner's plan, rules,
+specs and working notes are in `RukenApp/RukenPrivate`, in `docs/ruken/`. Read `how-we-work.md` there first if you can open it.
 
 ## Never Block on the Human
 
-Follow the [master plan and queue](docs/superpowers/plan.md) and the
-[approved design spec](docs/superpowers/specs/2026-12-04-ruken-fresh-start-design.md).
-Check [owner rules](docs/superpowers/owner-rules.md) and the [feature map](docs/superpowers/features.md).
 Finish reversible work without routine confirmation. At a dead end, report the evidence and the smallest
 decision needed. Continue independent work.
 
@@ -76,11 +67,11 @@ contract compatible with `RukenApp/RukenPrivate`.
   Run the affected WebKit tests on a Mac before merging a screen change: Linux WebKit is close to Safari, not the same. Investigate failures immediately.
   Green `CI` on `main` automatically
   triggers `deploy.yml` to deploy `ruken` to `workers.dev`. `ruken.io` is served by `ruken` via Custom Domain.
-  Roll back to `ruken-offline` per [cutover.md](docs/superpowers/cutover.md) if needed.
+  Roll back to `ruken-offline` per [cutover.md](docs/cutover.md) if needed.
   Before merging, confirm with the owner whether to allow or skip the production deploy.
 - Roll back code manually with `gh workflow run deploy.yml -f rollback=<version id>`. For data, follow the
-  [Neon point-in-time restore procedure](docs/superpowers/rollback.md).
-- Link a playable preview of the current PR head. Protect private previews with Cloudflare Access.
+  [Neon point-in-time restore procedure](docs/rollback.md).
+- When someone will try a PR, put the label `preview` on it, which makes and links a playable preview of its current head. Without it none is made: each one uses up the database's free hours. Protect private previews with Cloudflare Access.
 
 ## Identity and privacy
 

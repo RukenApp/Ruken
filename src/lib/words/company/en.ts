@@ -29,7 +29,7 @@ export const words = {
     getsIn: "Only the good ones go out. Getting in means something.",
     who: "Who makes the games",
     makers:
-      "Makers do. They keep their games. From launch, they get paid when people play. Ruken is making eight games of its own too. When they're out, they're free forever, with no sign-in, and they take nothing from the makers' pool.",
+      "Makers do. They keep their games. Ruken is making eight games of its own too. When they're out, they're free forever, with no sign-in.",
     forMakers: "For makers",
     never: "What we never do",
     // Help says these four in the same words.
@@ -59,7 +59,7 @@ export const words = {
         text: [
           "Everyone on Ruken now has a page, with your name, a picture and one line about you. You can take yours down any time.",
           "Follow someone who follows you back and you're friends. Friends can send each other games. They can also see what you're playing, and you can turn that off in Settings.",
-          "You can mute, restrict or block anyone. We never tell them.",
+          "You can mute or block anyone. We never tell them.",
         ],
       },
       open: {
@@ -71,7 +71,7 @@ export const words = {
           "Ruken is open at ruken.io. It's a place to find quick, fun games and play them right in your browser, on your phone, tablet or computer.",
           `${plays} There are no ads, and there's nothing to download.`,
           "The first game is Floor Fifty. Bounce higher, race together.",
-          "Joining is free until launch, and we don't ask for a card. After that it's $9.99 a month. You won't be charged unless you add a payment method.",
+          "Joining is free until launch, and we don't ask for a card.",
         ],
       },
       studio: {
@@ -92,7 +92,7 @@ export const words = {
     intro: "Our name, colours and screens, ready to use.",
     short: "Ruken in one paragraph",
     copy: "Copy this",
-    paragraph: `Ruken is a website for quick, fun games. You find a game and play it right in your browser, on a phone, tablet or computer. ${plays} There are no ads. Ruken is free until launch, and then costs $9.99 a month. From then on, half of every membership goes to the people who make the games, after tax and payment fees. Ruken is making eight games of its own too. When they're out, they're free forever, with no sign-in.`,
+    paragraph: `Ruken is a website for quick, fun games. You find a game and play it right in your browser, on a phone, tablet or computer. ${plays} There are no ads. Ruken is free until launch. Ruken is making eight games of its own too. When they're out, they're free forever, with no sign-in.`,
     know: "Good to know",
     facts: {
       name: { label: "Name", text: "Ruken" },
@@ -100,7 +100,7 @@ export const words = {
       since: "Open since",
       first: { label: "First game", text: "Floor Fifty" },
       getsIn: "How games get in",
-      price: { label: "Price", text: "Free until launch, then $9.99 a month" },
+      price: { label: "Price", text: "Free until launch" },
     },
     logo: "Logo",
     logos: {
@@ -122,5 +122,36 @@ export const words = {
     taken: "Taken on ruken.io on December 22, 2026",
     computer: { line: "The feed, on a computer", alt: "The feed on a computer, showing Floor Fifty" },
     phone: { line: "The feed, on a phone", alt: "The feed on a phone, showing Floor Fifty" },
+  },
+  licenses: {
+    title: "Licenses - Ruken",
+    description: "The code, fonts and icons other people made that Ruken is built with, and their licenses.",
+    headline: "Made with other people's work",
+    intro:
+      "Ruken is built with code, fonts and icons that other people share. Thank you to all of them. Here are their names and their licenses.",
+    site: {
+      title: "On the website",
+      text: "What your browser downloads when you open Ruken.",
+      way: "Read the website's list",
+    },
+    computer: {
+      title: "In the computer app",
+      text: "What is inside Ruken for Windows, Mac and Linux.",
+      way: "Read the computer app's list",
+    },
+    phone: {
+      title: "In the Android app",
+      text: "What is inside Ruken for Android phones.",
+      way: "Read the Android app's list",
+    },
+    code: {
+      title: "Ruken's own code",
+      text: "Most of it is on GitHub for anyone to read. The license there says what you can do with it.",
+      way: "See the code on GitHub",
+    },
+    names: {
+      title: "Names and logos",
+      text: "Other companies' names and logos on Ruken belong to them. Seeing one here doesn't mean they work with us.",
+    },
   },
 } as const;

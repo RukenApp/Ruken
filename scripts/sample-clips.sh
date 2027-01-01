@@ -40,7 +40,7 @@ for (const name of ["tall", "wide"]) {
 JS
 
 # WebKit on Linux, where the journeys run, freezes on a clip of 3 seconds as it starts over, and trips as it starts one whose width doesn't
-# divide by 16 (docs/superpowers/flaky/2026-12-29-feed-clip-webkit.md). So what a preview's feed plays is made again: 15 seconds, the least
+# divide by 16 (docs/flaky/2026-12-29-feed-clip-webkit.md). So what a preview's feed plays is made again: 15 seconds, the least
 # a maker's clip may be, and a few pixels off a true 9:16. tests/story-clips.test.ts holds them to it.
 size() { ffmpeg -loglevel error -y -f lavfi -i "testsrc2=size=$1:rate=24:duration=15" -f lavfi -i "sine=frequency=$2:duration=15" -c:v libx264 -preset veryslow \
   -profile:v main -crf 36 -pix_fmt yuv420p -bf 0 -g 48 -c:a aac -b:a 24k -map_metadata -1 -movflags +faststart -shortest "ladder/$3.mp4"; }

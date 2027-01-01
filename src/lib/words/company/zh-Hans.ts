@@ -27,8 +27,7 @@ export const words = {
     picky: "我们为什么挑剔",
     getsIn: "只有好游戏才会上线。能通过，本身就是一种认可。",
     who: "游戏是谁做的",
-    makers:
-      "是制作者做的。游戏始终归他们所有。正式上线后，有人玩他们的游戏，他们就有收入。Ruken也在制作八款自己的游戏。上线后永久免费，无需登录，也不从制作者分成池里拿钱。",
+    makers: "是制作者做的。游戏始终归他们所有。Ruken也在制作八款自己的游戏。上线后永久免费，无需登录。",
     forMakers: "面向制作者",
     never: "我们绝不做的事",
     // Help says these four in the same words.
@@ -58,7 +57,7 @@ export const words = {
         text: [
           "Ruken上的每个人现在都有自己的页面，上面有你的名字、一张图片和一句介绍。你可以随时撤下自己的页面。",
           "你和对方互相关注，就是好友。好友之间可以互相发送游戏，也能看到你正在玩什么。你可以在“设置”里关闭这一项。",
-          "你可以屏蔽、限制或拉黑任何人。我们绝不会告诉对方。",
+          "你可以屏蔽或拉黑任何人。我们绝不会告诉对方。",
         ],
       },
       open: {
@@ -70,7 +69,7 @@ export const words = {
           "Ruken已在ruken.io开放。在这里，你可以找到轻快有趣的游戏，用手机、平板或电脑直接在浏览器里玩。",
           `${plays}没有广告，也无需下载。`,
           "第一款游戏是《Floor Fifty》。弹得更高，一起竞速。",
-          "正式上线前免费加入，我们不会要你的银行卡。正式上线后每月US$9.99。除非你添加付款方式，否则不会扣费。",
+          "正式上线前免费加入，我们不会要你的银行卡。",
         ],
       },
       studio: {
@@ -91,7 +90,7 @@ export const words = {
     intro: "我们的名字、颜色和截图，拿来就能用。",
     short: "一段话介绍Ruken",
     copy: "复制这段文字",
-    paragraph: `Ruken是一个玩轻快有趣的游戏的网站。你找到一款游戏，就能用手机、平板或电脑直接在浏览器里玩。${plays}没有广告。Ruken在正式上线前免费，之后每月US$9.99。从那时起，扣除税款和付款手续费后，每份会员费的一半归制作游戏的人。Ruken也在制作八款自己的游戏。上线后永久免费，无需登录。`,
+    paragraph: `Ruken是一个玩轻快有趣的游戏的网站。你找到一款游戏，就能用手机、平板或电脑直接在浏览器里玩。${plays}没有广告。Ruken在正式上线前免费。Ruken也在制作八款自己的游戏。上线后永久免费，无需登录。`,
     know: "基本信息",
     facts: {
       name: { label: "名字", text: "Ruken" },
@@ -99,7 +98,7 @@ export const words = {
       since: "开放于",
       first: { label: "第一款游戏", text: "《Floor Fifty》" },
       getsIn: "游戏怎样通过",
-      price: { label: "价格", text: "正式上线前免费，之后每月US$9.99" },
+      price: { label: "价格", text: "正式上线前免费" },
     },
     logo: "标志",
     logos: {
@@ -121,5 +120,23 @@ export const words = {
     taken: "2026年12月22日截自ruken.io",
     computer: { line: "电脑上的推荐", alt: "电脑上的推荐，显示《Floor Fifty》" },
     phone: { line: "手机上的推荐", alt: "手机上的推荐，显示《Floor Fifty》" },
+  },
+  licenses: {
+    title: "许可证 - Ruken",
+    description: "Ruken 用到的他人制作的代码、字体和图标，以及它们的许可证。",
+    headline: "离不开大家的作品",
+    intro: "Ruken 用到了许多人分享的代码、字体和图标。感谢每一位作者。这里列出它们的名称和许可证。",
+    site: { title: "网站", text: "你打开 Ruken 时浏览器下载的内容。", way: "查看网站的清单" },
+    computer: { title: "电脑应用", text: "Windows、Mac 和 Linux 版 Ruken 里包含的内容。", way: "查看电脑应用的清单" },
+    phone: { title: "Android 应用", text: "Android 手机版 Ruken 里包含的内容。", way: "查看 Android 应用的清单" },
+    code: {
+      title: "Ruken 自己的代码",
+      text: "大部分都在 GitHub 上，谁都可以看。那里的许可证写明了你可以怎么使用。",
+      way: "在 GitHub 上查看代码",
+    },
+    names: {
+      title: "名称和标志",
+      text: "Ruken 上出现的其他公司的名称和标志归它们所有。出现在这里并不代表它们与我们合作。",
+    },
   },
 } satisfies CompanyWordsShape;

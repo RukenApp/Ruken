@@ -1,10 +1,12 @@
+import { checkAccount, pressedAs } from "../../lib/machines/account.ts";
 import { send } from "../../lib/send.ts";
 import type { Mark, Taste } from "./ports.ts";
 export type { Hidden, Mark, Own, Taste, TasteKind, Direction, Waiting } from "./ports.ts";
 
 export { send };
 
-const toggle = (path: string, id: string, on: boolean) => send(path, { method: "PUT", id, body: { on } });
+const toggle = (path: string, id: string, on: boolean) =>
+  send(path, { method: "PUT", id, body: { on }, as: pressedAs(id) }).then(checkAccount);
 export const mark = (slug: string, kind: Mark, id: string, on: boolean) =>
   toggle(`/api/games/${slug}/marks/${kind}`, id, on);
 export const followGame = (slug: string, id: string, on: boolean) => toggle(`/api/games/${slug}/follow`, id, on);

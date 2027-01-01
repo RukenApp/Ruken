@@ -21,6 +21,12 @@ export const words = {
     back: "回到最新",
   },
   unfollowed: (name: string) => `已取消关注${name}`,
+  /** After a press made as a studio. */
+  as: {
+    like: (name: string) => `已以${name}的身份点赞`,
+    save: (name: string) => `已以${name}的身份收藏`,
+    follow: (name: string) => `已以${name}的身份关注`,
+  },
   wishlist: (game: string) => `《${game}》上线时，我们会通知你`,
   removed: "已从愿望单移除",
   updates: (game: string) => `《${game}》的动态会发送到你的收件箱`,

@@ -2,7 +2,6 @@ import type { PeopleWordsShape } from "./shape.ts";
 
 const retry = "もう一度試す";
 const connection = "Wi‑Fiやモバイル通信を確認して、もう一度お試しください。";
-const restrictLine = "この人からの返信は、返信した本人にしか表示されなくなります。";
 
 export const words = {
   locale: "ja",
@@ -12,14 +11,12 @@ export const words = {
     report: "このページを通報",
     mute: "ミュート",
     unmute: "ミュートを解除",
-    restrict: "制限",
     unrestrict: "制限を解除",
     block: "ブロック",
     unblock: "ブロックを解除",
     memberMute: "この人のリポストとレビューを非表示にします。相手には知らせません。",
     makerMute: "この制作者のクリップをフィードに表示しません。持っているゲームは引き続き遊べます。",
     unrestrictLine: "この人からの返信が、また全員に表示されます。",
-    restrictLine,
     memberBlock: "この人は、こちらのページを見ることも、こちらを見つけることもできなくなります。",
     makerBlock: "この制作者のゲームを非表示にし、フォローをやめます。持っているゲームは引き続き遊べます。",
     muteToo: (name: string) => `${name}もミュート`,
@@ -34,10 +31,6 @@ export const words = {
     blockHint: "相手には知らせません。「設定」の「ブロックとミュート」でいつでも解除できます。",
     maker:
       "この制作者のゲームは検索とフィードに出なくなり、フォローも外れます。持っているゲームと追加コンテンツは、ライブラリから引き続き遊べます。",
-    restrict: (name: string) => `${name}を制限しますか？`,
-    restricting: "制限しています",
-    restrictLine:
-      "自分のレビューやトークに付いたこの人の返信は、返信した本人にしか表示されなくなります。この人のページは引き続き見られます。相手には知らせません。",
     cancel: "キャンセル",
     retry,
   },
@@ -46,7 +39,6 @@ export const words = {
     muted: (name: string) => `${name}をミュートしました。`,
     unmuted: "この人のリポストとレビューがまた表示されます。",
     makerUnmuted: "この制作者のクリップがまた表示されます。",
-    restricted: (name: string) => `${name}を制限しました。${restrictLine}`,
     unrestricted: (name: string) => `${name}の制限を解除しました。`,
     blocked: (name: string) => `${name}をブロックしました。`,
     unblocked: (name: string) => `${name}のブロックを解除しました`,
@@ -59,7 +51,7 @@ export const words = {
     restricted: "制限中",
     count: (n: number) => (n === 0 ? "いません" : `${n}人`),
     empty: "誰もいません",
-    hint: "ブロック、ミュート、制限した人がここに表示されます。",
+    hint: "ブロックまたはミュートした人がここに表示されます。",
     failed: "リストを読み込めませんでした",
     connection,
     retry,

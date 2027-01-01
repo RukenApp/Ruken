@@ -297,7 +297,7 @@
     opacity: 0.55;
   }
   /* On an upright phone the picture goes from edge to edge, its buttons stand under it and the strip does the moving. */
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     .frame {
       margin-inline: 0;
     }
@@ -324,7 +324,7 @@
     }
   }
   /* Sideways there is no room for the strip: dots say where you are, and the arrows stand beside the picture. */
-  @media (max-height: 31.25rem) and (orientation: landscape) {
+  @media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
     .top {
       padding-block: var(--space-2);
     }

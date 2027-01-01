@@ -1,12 +1,13 @@
 import { gameFilesOf } from "../../../../../../features/gamefiles/gamefiles.ts";
 import { GameError } from "../../../../../../features/games/games.ts";
 import { pickMakerWords } from "../../../../../../lib/words/maker/index.ts";
+import { needsMine } from "../../../../send-game.server.ts";
 import { newGamesOpen } from "../../../../new-games.server.ts";
-import { gameProblem, problem } from "../../../api.server.ts";
+import { gameProblem, mineProblem, problem, readJson } from "../../../api.server.ts";
 import { onGame } from "../../game-call.server.ts";
 import { liveSend, readGame, unanswered } from "../../game-view.server.ts";
 
-const words = pickMakerWords("en").questions;
+const { questions: words } = pickMakerWords("en");
 
 export const POST = onGame(async ({ service, game, userId, event }) => {
   // From someone who can edit it goes to an Owner first.
@@ -15,6 +16,7 @@ export const POST = onGame(async ({ service, game, userId, event }) => {
   // In a studio others change it too, so this sends the version that has nobody else's work in it.
   const seen = game.hand && game.changedAt;
   if (game.hand) await service.mustLook(game);
+  const said = (await readJson(event.request)) ?? {};
   const settled = () => gameFilesOf(event.locals.root).settle(game, newGamesOpen, true);
   try {
     if (game.state === "live") {
@@ -28,11 +30,14 @@ export const POST = onGame(async ({ service, game, userId, event }) => {
       await service.sendLiveChanges(game.slug, userId, event.locals.root.files, seen);
     } else if (game.state === "draft" || game.state === "sent_back") {
       if (game.state === "draft" && !(await service.hasAgreed(userId))) throw new GameError(words.agreement);
+      await needsMine(service, game, said.mine);
       if (await settled()) return;
       await service.sendForReview(game.slug, userId, event.locals.root.files, seen);
     } else return problem(400, "That game can't be sent right now.");
   } catch (error) {
     if (!(error instanceof GameError)) throw error;
+    const whose = mineProblem(error);
+    if (whose) return whose;
     return gameProblem(error, {
       ...(error.message === words.agreement && { agreement: true }),
       ...(error.message === words.unfinished && (await unanswered(game.slug, userId, error.question))),

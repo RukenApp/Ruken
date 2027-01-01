@@ -19,18 +19,23 @@ const sells = (key: string) => [
 
 // A file can exist before its transaction commits, or after a cleanup fails.
 // Only a published reference makes a picture public.
-export async function pictureAccess(key: string, viewer: Viewer | null): Promise<"public" | "private" | null> {
+/** `staff` is a staff session whose job looks at games. A member's own sign-in opens nothing here, whoever they are. */
+export async function pictureAccess(
+  key: string,
+  viewer: Viewer | null,
+  staff = false,
+): Promise<"public" | "private" | null> {
   const publicId = publicIdOf(key);
   const published = await prisma().game.findFirst({
     where: { publicId, state: "live", OR: shows(key) },
     select: { id: true },
   });
   if (published) return "public";
-  if (!viewer) return null;
+  if (!viewer && !staff) return null;
   const preview = await prisma().game.findFirst({
     where: {
       publicId,
-      ...(viewer.isStaff ? {} : { makerUserId: { in: editsAs(viewer) } }),
+      ...(staff ? {} : { makerUserId: { in: editsAs(viewer!) } }),
       OR: [...shows(key), ...holds(key)],
     },
     select: { id: true },
@@ -187,12 +192,14 @@ export async function holdGameOf(tx: Prisma.TransactionClient, key: string) {
 /**
  * Deletes a clip or a picture that left its game, unless it must stay (`mustStay`), and answers whether it does. Its game is held, so one
  * that was locked by mistake and is back in it isn't deleted. A clip's sizes go either way: anyone is served those, and the encoder can
- * have made them again while the clip was taken out.
+ * have made them again while the clip was taken out. Nothing new can name this file, so what only names the game, as a like or a new
+ * play does, needn't wait for the bucket.
  */
 export const dropRemoved = (key: string, files: FileStore, now: Date) =>
   prisma().$transaction(
     async tx => {
-      if (await holdGameOf(tx, key)) return false;
+      await tx.$queryRaw`SELECT id FROM "Game" WHERE "publicId" = ${publicIdOf(key)} FOR NO KEY UPDATE`;
+      if (await gameOfFile(key, tx)) return false;
       const stays = (await mustStay(files, [key], now, tx)).size > 0;
       if (!stays) await files.delete(key);
       if (isClipKey(key)) await deleteLadderOf(files, key);

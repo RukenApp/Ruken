@@ -14,14 +14,16 @@ export const words = {
       not_this_game: (name: string) => `Cette ligne ne parle pas de ton jeu. Dis ce qu'est ${name}.`,
     },
     files: {
-      wont_start: "Ton jeu n'a pas démarré chez nous. Corrige-le sur GitHub, puis renvoie-le.",
-      breaks: "Ton jeu a cessé de marcher pendant qu'on y jouait. Corrige-le sur GitHub, puis renvoie-le.",
-      past_limit: "Ton jeu est trop chargé pour Ruken. Enlève quelques fichiers sur GitHub, puis renvoie-le.",
+      wont_start: "Ton jeu n'a pas démarré chez nous. Corrige-le, puis renvoie-le.",
+      breaks: "Ton jeu a cessé de marcher pendant qu'on y jouait. Corrige-le, puis renvoie-le.",
+      past_limit: "Ton jeu est trop chargé pour Ruken. Enlève quelques fichiers, puis renvoie-le.",
       pornography: "Ruken n'accepte pas la pornographie.",
       gambling: "Les jeux d'argent ne sont pas autorisés sur Ruken.",
-      ads: "Les jeux sur Ruken ne peuvent pas avoir de pub. Enlève-la sur GitHub, puis renvoie ton jeu.",
+      ads: "Les jeux sur Ruken ne peuvent pas avoir de pub. Enlève-la, puis renvoie ton jeu.",
       not_good_enough: (name: string) =>
         `${name} marche, mais n'est pas encore assez bon pour Ruken. Change d'abord ceci :`,
+      someone_elses: (name: string) =>
+        `${name} utilise le travail de quelqu'un d'autre. Retire-le ou obtiens la permission, puis renvoie-le. Voici ce qu'on a vu :`,
     },
     plays_on: {
       needs_keyboard: (name: string) =>

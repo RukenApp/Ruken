@@ -161,7 +161,7 @@
       <h2>{game.name}</h2>
     </header>
     <div class="body controls">
-      <div class="maker"><Face name={game.maker} size="small" />{game.maker}</div>
+      <div class="maker"><Face name={game.maker} src={game.makerPhoto ?? undefined} size="small" />{game.maker}</div>
       {#if ready || canFull}
         <div class="pair">
           {#if ready}
@@ -404,7 +404,7 @@
       width: min(var(--card-width-upright), 100% - 2 * var(--gap));
     }
   }
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     dialog.small {
       inset: auto 0 0;
       width: 100%;
@@ -476,7 +476,7 @@
       font-size: var(--text-sm);
     }
   }
-  @media (max-height: 31.25rem) and (orientation: landscape) {
+  @media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
     dialog[open] {
       padding: var(--space-3) var(--space-5);
       width: min(var(--play-sideways), 100% - 2 * var(--gap));
@@ -565,7 +565,7 @@
       gap: var(--space-3);
     }
   }
-  @media (max-height: 22rem) and (orientation: landscape) {
+  @media (max-height: 22rem) and (min-width: 30rem) and (orientation: landscape) {
     dialog[open]:has(.report) {
       --gap: var(--space-2);
       padding-block: var(--space-2);

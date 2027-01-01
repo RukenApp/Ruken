@@ -4,6 +4,7 @@
   import FriendActivity from "./FriendActivity.svelte";
   import { getContext, tick, untrack, type Snippet } from "svelte";
   import { resolve } from "$app/paths";
+  import { page } from "$app/state";
   import { FRAME, type FrameContext } from "../shell/connection.ts";
   import LanguagePicker from "../shell/LanguagePicker.svelte";
   import Button from "../../lib/ui/Button.svelte";
@@ -30,8 +31,10 @@
   import TakenDown from "./TakenDown.svelte";
   import { kept } from "./keep.ts";
   import Channels from "./Channels.svelte";
+  import NameButton from "../../lib/ui/NameButton.svelte";
   import NoConnectionCard from "../../lib/ui/NoConnectionCard.svelte";
   import PersonTabs from "./PersonTabs.svelte";
+  import { hides } from "../../lib/ui/hides.ts";
   import { shareVia } from "../feed/feed.browser.ts";
   import { pickPeopleWords } from "../../lib/words/people/index.ts";
   import { pickProfileWords } from "../../lib/words/profiles/index.ts";
@@ -43,7 +46,6 @@
   import { together } from "../../lib/words/together.ts";
 
   type Sheet = "menu" | "ask" | "report" | "share" | null;
-  type View = "member" | "maker" | "creator";
   let {
     profile,
     initialList = null,
@@ -61,14 +63,15 @@
     feedback,
     tab,
     read,
-    view: firstView,
     mine,
+    onswitch,
     inboxNew = 0,
     team = [],
   }: {
     /** Your own page's private lists, in the tabs beside Reposts and Reviews. */
     mine?: OwnTabs;
-    view?: View;
+    /** Opens the list of accounts they may use Ruken as, beside their name. Left out when there is only their own. */
+    onswitch?: (near: { x: number; y: number }) => void;
     inboxNew?: number;
     /** Who is on the team, on a studio's page. */ team?: readonly {
       handle: string;
@@ -88,7 +91,7 @@
     onhome?: () => void;
     onretry?: () => void;
     initial?: Sheet;
-    menuState?: "block" | "restrict" | "saving" | "failed";
+    menuState?: "block" | "saving" | "failed";
     phase?: "rest" | "thanks" | "failed";
     existing?: PageReport;
   } = $props();
@@ -120,38 +123,19 @@
     sheet = next;
   }
 
-  /** What this person is here, one part of the switch each. Nobody is less than a member, and a maker whose games can't be
-   *  shown, because they hid them or the visitor is too young, has no empty part. */
-  const views = $derived.by((): View[] => {
-    if (profile.state !== "ready" || profile.relation === "blocked") return ["member"];
-    const shows =
-      profile.privacy !== "friends" && (profile.fanClips || (profile.channels && profile.relation !== "muted"));
-    return [
-      "member",
-      ...(profile.kinds.includes("maker") && profile.games.length ? ["maker" as const] : []),
-      ...(shows ? ["creator" as const] : []),
-    ];
-  });
-  let picked = $state(untrack(() => firstView ?? (tab ? "member" : undefined)));
-  // A maker's games come first. Without any, your own page opens at your Library and a creator's at their clips.
-  const view = $derived(
-    picked && views.includes(picked) ? picked : views.includes("maker") ? "maker" : mine ? "member" : views.at(-1)!,
-  );
   let open = $state<string | undefined>(untrack(() => tab));
-  function pick(next: View, list?: string) {
-    picked = next;
-    open = list;
-  }
   let content = $state<HTMLElement>();
   async function showReviews() {
-    pick("member", "reviews");
+    open = "reviews";
     await tick();
     giveFocus(content?.querySelector<HTMLElement>('[role="tab"][data-value="reviews"]'));
   }
-  function go(place: "feed" | "studio" | "inbox" | "you", button: HTMLButtonElement) {
+  function go(place: "feed" | "studio" | "inbox" | "you", button: HTMLElement) {
     if (place === "you" && profile.state === "ready" && !profile.signedIn) return show("ask", button, "/me");
-    void goto(
+    return goto(
       resolve(place === "studio" ? "/studio" : place === "inbox" ? "/inbox" : place === "you" ? "/me" : "/feed"),
+      // You, on your own page, stays there and adds nothing for Back to go through.
+      { replace: place === "you" && profile.state === "ready" && profile.own },
     );
   }
   // The pad otherwise skips fixed feedback on its way down to Follow.
@@ -185,15 +169,12 @@
           : maker
             ? toast.makerUnmuted
             : toast.unmuted
-        : kind === "restrict"
-          ? on
-            ? toast.restricted(name)
-            : toast.unrestricted(name)
-          : on
-            ? toast.blocked(name)
-            : toast.unblocked(name);
+        : on
+          ? toast.blocked(name)
+          : toast.unblocked(name);
     await invalidateAll();
-    notice = kind === "block" && on ? undefined : { message, undo: { kind, on: !on } };
+    // A block says it on the page, and nobody can be restricted again.
+    notice = (kind === "block" && on) || kind === "restrict" ? undefined : { message, undo: { kind, on: !on } };
     await close();
   }
   async function close() {
@@ -236,12 +217,11 @@
     {@const fanClips = profile.privacy !== "friends" ? profile.fanClips : undefined}
     {@const channels = !blocked && !muted && profile.privacy !== "friends" ? profile.channels : undefined}
     {@const reads = profile.privacy !== "friends" && !blocked}
-    {@const sections = profile.sections.filter(
-      section => section === "links" || (section === "games") === (view === "maker"),
-    )}
-    {@const first = profile.games[0]}
+    {@const { sections } = profile}
+    {@const first = blocked ? undefined : profile.games[0]}
+    {@const lists = !!(mine || fanClips || channels)}
     <div class="page" data-themed={!!profile.look}>
-      <main class="maker rk-solid" data-view={view} inert={(!!sheet && sheet !== "share") || !!list}>
+      <main class="maker rk-solid" inert={(!!sheet && sheet !== "share") || !!list}>
         <header bind:this={actions}>
           <IconButton icon="back" label={words.common.back} onclick={() => frame?.back()} />
           <span>
@@ -273,10 +253,10 @@
           <div class="offline"><NoConnectionCard now={frame.now} onretry={() => frame.retry()} /></div>
         {:else}
           {#if profile.takenDown}<TakenDown reason={profile.takenDown} {languages} />
-          {:else if profile.privacy === "hidden"}
+          {:else if profile.privacy === "hidden" && profile.edits}
             <Tile title={people.page.private}>
               {#snippet actions()}
-                <form method="post" action={resolve("/make/page") + "?as=me"}>
+                <form method="post" action={resolve("/make/page") + "?as=" + (page.data.using?.id ?? "me")}>
                   <Button type="submit">{people.page.publish}</Button>
                 </form>
               {/snippet}
@@ -306,17 +286,13 @@
                   <Face size="big" src={details.photo ?? undefined} name={profile.name} />
                 </div>{/if}
               {#if details?.checks?.photo?.state === "held"}<div data-check="held">{@render held()}</div>{/if}
-              <h1>{profile.name}</h1>
+              <h1>
+                {#if profile.own && onswitch}<NameButton
+                    name={profile.name}
+                    onpress={onswitch}
+                  />{:else}{profile.name}{/if}
+              </h1>
               {#if handle}<span class="address">{"ruken.io/@" + handle}</span>{/if}
-              {#if views.length > 1}
-                <div class="kinds" role="group" aria-label={m.kinds.label}>
-                  {#each views as kind (kind)}
-                    <button type="button" aria-pressed={kind === view} onclick={() => pick(kind)}>
-                      {m.kinds[kind]}{#if kind === view}<Icon name="check" size="small" />{/if}
-                    </button>
-                  {/each}
-                </div>
-              {/if}
               <div class="acts">
                 {#if blocked}
                   <Button wide onclick={() => apply({ kind: "block", on: false })}>{people.menu.unblock}</Button>
@@ -325,7 +301,9 @@
                       {people.menu.unmute}
                     </Button>{/if}
                   {#if profile.own}
-                    <a class="edit" href={resolve(kept("/make/page"))}><Icon name="edit" size="small" />{m.edit}</a>
+                    {#if profile.edits}<a class="edit" href={resolve(kept("/make/page"))}>
+                        <Icon name="edit" size="small" />{m.edit}
+                      </a>{/if}
                   {:else}
                     <FollowButton {following} state={followState} onclick={onfollow} />
                   {/if}
@@ -335,7 +313,7 @@
               {#if channels}<Channels {channels} {languages} summary />{/if}
               <div class="counts" bind:this={counts}>
                 {#each ["followers", "following"] as const as kind (kind)}
-                  {#if !reads}
+                  {#if !reads || hides("friends")}
                     <span>
                       <b>{profile.counts[kind].toLocaleString(words.locale)}</b>
                       {people.follows[kind](profile.counts[kind])}
@@ -347,7 +325,7 @@
                     </button>
                   {/if}
                 {/each}
-                {#if view === "maker" && profile.games.length}
+                {#if first}
                   <span>
                     <b>{profile.games.length.toLocaleString(words.locale)}</b>
                     {m.gameCount(profile.games.length)}
@@ -357,7 +335,7 @@
                     <b>{profile.counts.reviews.toLocaleString(words.locale)}</b>
                     <span>{people.page.reviewCount(profile.counts.reviews)}</span>
                   </button>
-                {:else}
+                {:else if !hides("reviews")}
                   <span>
                     <b>{profile.counts.reviews.toLocaleString(words.locale)}</b>
                     {people.page.reviewCount(profile.counts.reviews)}
@@ -377,7 +355,7 @@
             <div class="content" bind:this={content}>
               {#if !blocked}
                 {#if profile.privacy === "friends"}<p>{people.page.friends}</p>{/if}
-                {#if view === "maker" && first}
+                {#if first}
                   <div class="top" data-top-game>
                     {#if first.poster}<img src={first.poster} alt="" />{/if}
                     <div>
@@ -388,25 +366,23 @@
                     </div>
                   </div>
                 {/if}
-                {#if view === "creator" || (view === "member" && mine)}
-                  {#key view}
-                    <!-- Your own lists and a creator's clips come before the rest, whatever order was saved. -->
-                    <PersonTabs
-                      {languages}
-                      {handle}
-                      name={profile.name}
-                      copy={people.page}
-                      bind:value={open}
-                      {read}
-                      own={profile.own}
-                      channels={view === "creator" ? channels : undefined}
-                      fanClips={view === "creator" ? fanClips : undefined}
-                      mine={view === "member" ? mine : undefined}
-                      tabs={view === "member" && reads ? sections.filter(isList) : []}
-                    />
-                  {/key}
+                {#if lists}
+                  <!-- Your own lists and a creator's clips come before the rest, whatever order was saved. -->
+                  <PersonTabs
+                    {languages}
+                    {handle}
+                    name={profile.name}
+                    copy={people.page}
+                    bind:value={open}
+                    {read}
+                    own={profile.own}
+                    {channels}
+                    {fanClips}
+                    {mine}
+                    tabs={reads ? sections.filter(isList) : []}
+                  />
                 {/if}
-                {#each view === "creator" ? sections.filter(section => section === "links") : sections as section, index (section)}
+                {#each sections as section, index (section)}
                   {#if section === "links"}
                     {#if details?.links.length}
                       <nav class="links" aria-label={m.links}>
@@ -460,7 +436,7 @@
                         </GameTile>
                       {/each}
                     </section>
-                  {:else if reads && !mine && isList(section) && !isList(sections[index - 1])}
+                  {:else if reads && !lists && isList(section) && !isList(sections[index - 1])}
                     {@const next = sections[index + 1]}
                     <PersonTabs
                       {languages}
@@ -504,6 +480,7 @@
       <MenuBar
         current={profile.own ? "you" : undefined}
         {inboxNew}
+        using={page.data.using}
         onsearch={() => goto(resolve("/search"))}
         onpick={go}
       />
@@ -716,40 +693,6 @@
     margin: 0;
     font-size: var(--text-lg);
   }
-  .kinds {
-    display: grid;
-    grid-auto-flow: column;
-    grid-auto-columns: minmax(0, 1fr);
-    gap: var(--space-1);
-    padding: var(--space-1);
-    border-radius: var(--radius-field);
-    background: var(--pg-card);
-  }
-  .kinds button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: var(--space-2);
-    min-width: calc(var(--target) * 1.7);
-    min-height: var(--target-small);
-    padding: 0 var(--space-2);
-    border: 0;
-    border-radius: var(--radius-chip);
-    background: none;
-    color: var(--pg-text);
-    font: var(--weight-strong) var(--text-md) / 1 var(--font-text);
-    cursor: pointer;
-  }
-  .kinds:not(:lang(en)) button {
-    gap: var(--space-1);
-    padding-inline: var(--space-1);
-    font-size: var(--text-sm);
-  }
-  .kinds [aria-pressed="true"] {
-    background: var(--felt-deep);
-    color: var(--pay-light);
-  }
-  [data-themed="true"] .kinds [aria-pressed="true"],
   [data-themed="true"] .top a {
     background: var(--pg-text);
     color: var(--pg-card);
@@ -954,7 +897,7 @@
       box-shadow: 0 0 0 var(--space-1) var(--pg-bg);
     }
   }
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     .banner {
       height: calc(var(--target) * 2);
     }
@@ -979,7 +922,7 @@
     }
   }
   /* Sideways and on a computer the two stand side by side. The menu is at the top left, or down the left edge. */
-  @media (max-height: 31.25rem) and (orientation: landscape) {
+  @media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
     .maker {
       max-width: none;
       padding-bottom: var(--space-4);
@@ -1009,8 +952,7 @@
     p {
       font-size: var(--text-md);
     }
-    .acts,
-    .kinds {
+    .acts {
       width: 100%;
     }
     .counts {
@@ -1023,18 +965,15 @@
       min-height: var(--target-small);
       font-size: var(--text-md);
     }
-    .kinds button {
-      min-width: 0;
-    }
     .games {
       grid-template-columns: repeat(3, minmax(0, 1fr));
     }
   }
   @media (min-width: 68.75rem) and (min-height: 37.5rem) {
     .maker {
-      max-width: calc(var(--rail-width) + 2 * var(--space-5) + var(--target-big) * 16.4 + var(--edge));
+      max-width: calc(var(--rail-clear) + var(--target-big) * 16.4 + var(--edge));
       margin: 0;
-      padding: 0 var(--edge) var(--space-7) calc(var(--rail-width) + 2 * var(--space-5));
+      padding: 0 var(--edge) var(--space-7) var(--rail-clear);
     }
     .search {
       display: none;
@@ -1064,16 +1003,11 @@
     .banner + .columns .photo {
       margin-top: calc(var(--photo) * -0.8);
     }
-    .acts,
-    .kinds {
+    .acts {
       width: 100%;
     }
-    .kinds,
     .maker :global(.follow.on) {
       background: var(--pg-bg);
-    }
-    .kinds button {
-      min-width: 0;
     }
     .counts {
       justify-content: start;

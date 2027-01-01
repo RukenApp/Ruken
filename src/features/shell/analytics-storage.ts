@@ -1,17 +1,31 @@
 type PostHog = (typeof import("posthog-js"))["default"];
 
+declare global {
+  interface Window {
+    /** What Cloudflare's visit counter reads before each send. Without it the counter sends nothing. */
+    __cfBeacon?: { token: string };
+  }
+}
+
 // Revocation must work immediately, even while the client is loading or the network is offline.
-export const session = { generation: 0, started: null as PostHog | null };
+export const session = { generation: 0, started: null as PostHog | null, ownLink: false };
+
+/** Somebody's own link comes next, so the visit counter stops until a whole new page: it would tell this one's address with the next. */
+export function hideVisits(): void {
+  session.ownLink = true;
+  delete globalThis.window?.__cfBeacon;
+}
 
 /** A name PostHog keeps in the browser: its cookie and stored keys (ph_<key>_posthog, __ph_opt_in_out_<key>, ...). */
 export const isPostHogName = (name: string): boolean => /^(__)?ph_/.test(name);
 
 /**
- * "Shows what people like" is off: PostHog stops sending if it runs on this page, and every cookie and stored key it
+ * "Shows what people like" is off: Cloudflare's visit counter stops, PostHog stops sending if it runs on this page, and every cookie and stored key it
  * left is removed, so nothing of it stays in the browser (the Cookies page says it lasts until turned off).
  */
 export function forgetAnalytics(): void {
   session.generation++;
+  delete globalThis.window?.__cfBeacon;
   const { started } = session;
   if (started !== null) {
     started.opt_out_capturing();

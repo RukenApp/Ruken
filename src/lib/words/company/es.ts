@@ -31,7 +31,7 @@ export const words = {
     getsIn: "Solo se publican los buenos. Entrar significa algo.",
     who: "Quién hace los juegos",
     makers:
-      "Los hacen sus autores. Sus juegos siguen siendo suyos. Desde el lanzamiento, cobran cuando la gente juega. Ruken también está haciendo ocho juegos propios. Cuando salgan, serán gratis para siempre y sin iniciar sesión, y no toman nada del fondo de los autores.",
+      "Los hacen sus autores. Sus juegos siguen siendo suyos. Ruken también está haciendo ocho juegos propios. Cuando salgan, serán gratis para siempre y sin iniciar sesión.",
     forMakers: "Para autores",
     never: "Lo que nunca hacemos",
     // Help says these four in the same words.
@@ -61,7 +61,7 @@ export const words = {
         text: [
           "Ahora todo el mundo en Ruken tiene una página, con su nombre, una imagen y una línea para presentarse. Puedes retirar la tuya cuando quieras.",
           "Sigue a alguien que también te sigue y ya son amigos. Los amigos pueden enviarse juegos. También pueden ver a qué juegas, y eso lo puedes desactivar en Ajustes.",
-          "Puedes silenciar, restringir o bloquear a cualquiera. Nunca se lo decimos.",
+          "Puedes silenciar o bloquear a cualquiera. Nunca se lo decimos.",
         ],
       },
       open: {
@@ -73,7 +73,7 @@ export const words = {
           "Ruken ya está abierto en ruken.io. Es un lugar para encontrar juegos rápidos y divertidos y jugarlos directo en tu navegador, en tu teléfono, tableta o computadora.",
           `${plays} No hay anuncios ni nada que descargar.`,
           "El primer juego es Floor Fifty. Rebota más alto y haz carreras con otros.",
-          "Unirse es gratis hasta el lanzamiento, y no pedimos tarjeta. Desde el lanzamiento cuesta US$9.99 al mes. No se te cobrará nada a menos que agregues una forma de pago.",
+          "Unirse es gratis hasta el lanzamiento, y no pedimos tarjeta.",
         ],
       },
       studio: {
@@ -94,7 +94,7 @@ export const words = {
     intro: "Nuestro nombre, colores y pantallas, listos para usar.",
     short: "Ruken en un párrafo",
     copy: "Copiar esto",
-    paragraph: `Ruken es un sitio web de juegos rápidos y divertidos. Encuentras un juego y lo juegas directo en tu navegador, en un teléfono, tableta o computadora. ${plays} No hay anuncios. Ruken es gratis hasta el lanzamiento y después cuesta US$9.99 al mes. A partir de entonces, la mitad de cada membresía va a las personas que hacen los juegos, después de impuestos y comisiones de pago. Ruken también está haciendo ocho juegos propios. Cuando salgan, serán gratis para siempre y sin iniciar sesión.`,
+    paragraph: `Ruken es un sitio web de juegos rápidos y divertidos. Encuentras un juego y lo juegas directo en tu navegador, en un teléfono, tableta o computadora. ${plays} No hay anuncios. Ruken es gratis hasta el lanzamiento. Ruken también está haciendo ocho juegos propios. Cuando salgan, serán gratis para siempre y sin iniciar sesión.`,
     know: "Datos útiles",
     facts: {
       name: { label: "Nombre", text: "Ruken" },
@@ -102,7 +102,7 @@ export const words = {
       since: "Abierto desde",
       first: { label: "Primer juego", text: "Floor Fifty" },
       getsIn: "Cómo entran los juegos",
-      price: { label: "Precio", text: "Gratis hasta el lanzamiento; después, US$9.99 al mes" },
+      price: { label: "Precio", text: "Gratis hasta el lanzamiento" },
     },
     logo: "Logotipo",
     logos: {
@@ -124,5 +124,36 @@ export const words = {
     taken: "Capturas de ruken.io del 22 de diciembre de 2026",
     computer: { line: "El feed, en una computadora", alt: "El feed en una computadora, con Floor Fifty en pantalla" },
     phone: { line: "El feed, en un teléfono", alt: "El feed en un teléfono, con Floor Fifty en pantalla" },
+  },
+  licenses: {
+    title: "Licencias - Ruken",
+    description: "El código, las letras y los iconos de otras personas con los que está hecho Ruken, y sus licencias.",
+    headline: "Hecho con el trabajo de otras personas",
+    intro:
+      "Ruken está hecho con código, tipos de letra e iconos que otras personas comparten. Gracias a todas. Aquí están sus nombres y sus licencias.",
+    site: {
+      title: "En la web",
+      text: "Lo que descarga tu navegador cuando abres Ruken.",
+      way: "Leer la lista de la web",
+    },
+    computer: {
+      title: "En la app de ordenador",
+      text: "Lo que lleva dentro Ruken para Windows, Mac y Linux.",
+      way: "Leer la lista de la app de ordenador",
+    },
+    phone: {
+      title: "En la app de Android",
+      text: "Lo que lleva dentro Ruken para teléfonos Android.",
+      way: "Leer la lista de la app de Android",
+    },
+    code: {
+      title: "El código de Ruken",
+      text: "Casi todo está en GitHub y cualquiera puede leerlo. La licencia que hay allí dice qué puedes hacer con él.",
+      way: "Ver el código en GitHub",
+    },
+    names: {
+      title: "Nombres y logotipos",
+      text: "Los nombres y logotipos de otras empresas que ves en Ruken son suyos. Que aparezcan aquí no significa que trabajen con nosotros.",
+    },
   },
 } satisfies CompanyWordsShape;

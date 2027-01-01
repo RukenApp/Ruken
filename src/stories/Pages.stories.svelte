@@ -1,5 +1,6 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
+  import AgreePage from "../features/pages/AgreePage.svelte";
   import LockedPage from "../features/pages/LockedPage.svelte";
   import WaitingPage from "../features/pages/WaitingPage.svelte";
   import PrivateBeta from "./PrivateBeta.svelte";
@@ -100,17 +101,22 @@
 <Story asChild name="NoConnectionCard, still off">
   <Stage><NoConnectionCard now="still" onretry={() => {}} /></Stage>
 </Story>
-<Story asChild name="CookiesNotice, choices">
+<Story asChild name="CookiesNotice, ask">
   <Stage><CookiesNotice onsave={() => {}} onwhole={() => {}} /></Stage>
 </Story>
+<Story asChild name="CookiesNotice, choices">
+  <Stage><CookiesNotice view="choices" onsave={() => {}} onwhole={() => {}} /></Stage>
+</Story>
 <Story asChild name="CookiesNotice, saving"><Stage><CookiesNotice now="saving" /></Stage></Story>
-<Story asChild name="CookiesNotice, didn't save"><Stage><CookiesNotice now="failed" onsave={() => {}} /></Stage></Story>
+<Story asChild name="CookiesNotice, didn't save">
+  <Stage><CookiesNotice view="choices" now="failed" onsave={() => {}} /></Stage>
+</Story>
 <Story asChild name="CookiesNotice, what always stays">
   <Stage><CookiesNotice view="keep" onwhole={() => {}} /></Stage>
 </Story>
 
 <Story asChild name="MessagePage, load failed">
-  <Stage><ErrorPage status={500} onhome={() => {}} /></Stage>
+  <Stage><ErrorPage status={500} onhome={() => {}} onretry={() => {}} /></Stage>
 </Story>
 
 <Story asChild name="Page missing, signed out">
@@ -123,7 +129,7 @@
 <Story asChild name="Page didn't load, signed out">
   <main>
     <PublicFrame path="/no-such-place" next="/feed" signedIn={false}>
-      <ErrorPage status={500} onhome={() => {}} />
+      <ErrorPage status={500} onhome={() => {}} onretry={() => {}} />
     </PublicFrame>
   </main>
 </Story>
@@ -138,7 +144,7 @@
   <main style:--notice-room="{room}px">
     <PublicFrame path="/no-such-place" next="/feed" signedIn={false}>
       <ErrorPage status={404} onhome={() => {}} />
-    </PublicFrame><ConsentDialog beside bind:room onsaved={() => {}} onwhole={() => {}} />
+    </PublicFrame><ConsentDialog bind:room onsaved={() => {}} onwhole={() => {}} />
   </main>
 </Story>
 <Story asChild name="OpeningScreen, opening" tags={["display"]}><OpeningScreen state="opening" /></Story>
@@ -162,6 +168,8 @@
 <Story asChild name="WaitingPage, by phone and no name yet">
   <WaitingPage name={null} byEmail={false} date={new Date("2027-01-12T18:00Z")} />
 </Story>
+<Story asChild name="AgreePage"><AgreePage /></Story>
+<Story asChild name="AgreePage, not saved"><AgreePage failed /></Story>
 <Story asChild name="LockedPage"><LockedPage {leaving} opens={new Date("2028-03-01")} /></Story>
 <Story asChild name="LockedPage, age not known"><LockedPage {leaving} opens={null} /></Story>
 <Story asChild name="HeldPage, paused">

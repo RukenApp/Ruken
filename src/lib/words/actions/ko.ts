@@ -21,6 +21,12 @@ export const words = {
     back: "최신 피드로 돌아가기",
   },
   unfollowed: (name: string) => `${name} 님을 언팔로우했어요`,
+  /** After a press made as a studio. */
+  as: {
+    like: (name: string) => `${name} 계정으로 좋아요를 눌렀어요`,
+    save: (name: string) => `${name} 계정으로 저장했어요`,
+    follow: (name: string) => `${name} 계정으로 팔로우했어요`,
+  },
   wishlist: (game: string) => `${game} 게임이 출시되면 알려 드릴게요`,
   removed: "위시리스트에서 뺐어요",
   updates: (game: string) => `${game} 소식을 알림함으로 보내 드려요`,

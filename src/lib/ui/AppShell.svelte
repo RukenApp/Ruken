@@ -48,11 +48,15 @@
       field = (event as CustomEvent).detail;
       load();
     };
-    if (padConnected()) load();
-    addEventListener("gamepadconnected", load);
+    // Ready before it is asked for only where there is something to type in, so the feed doesn't carry it.
+    const early = () => {
+      if (document.querySelector("input, textarea")) load();
+    };
+    if (padConnected()) early();
+    addEventListener("gamepadconnected", early);
     addEventListener(PAD_TYPE, type);
     return () => {
-      removeEventListener("gamepadconnected", load);
+      removeEventListener("gamepadconnected", early);
       removeEventListener(PAD_TYPE, type);
     };
   });

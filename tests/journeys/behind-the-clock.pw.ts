@@ -76,6 +76,7 @@ test("in the apps nothing to read or press is behind the clock, signed out", asy
     "/g/test-orbit-hop",
     "/@test-pixel",
     "/about",
+    "/rules",
     "/terms",
     "/sign-in",
     "/studio",

@@ -1,9 +1,10 @@
 // The app's frame (spec slice 1, criteria 3, 4 and 13; reference: Game Pass, as the feed-a-reels.html frame): the
 // first screen at every layout, its fit measured from boxes, keys and the stand-in gamepad reaching every control,
 // fonts from the app's own address, the first load's script budget, and a page closed while it loads.
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { words } from "../../src/lib/words/en.ts";
 import { countScript, FEED_SCRIPT_LIMIT } from "../support/first-load.ts";
+import { hold } from "../support/hold.ts";
 import { layoutProblems, viewportProblems } from "../support/layout.ts";
 import { PAD, padReachesEverything, plugInPad, pressPad } from "../support/pad.ts";
 import { openApp, pageRoot, tabKey } from "../support/phone.ts";
@@ -17,7 +18,7 @@ test("the frame opens Fresh with the top row, tabs and menu", async ({ page }) =
   await expect(page.getByRole("tab", { name: words.feed.tabs.fresh })).toHaveAttribute("aria-selected", "true");
   const menu = page.getByRole("navigation", { name: words.menu.label });
   await expect(menu).toBeVisible();
-  await expect(menu.getByRole("button", { name: words.menu.feed })).toHaveAttribute("aria-current", "page");
+  await expect(menu.getByRole("link", { name: words.menu.feed })).toHaveAttribute("aria-current", "page");
   await expect(page).toHaveTitle(words.wordmark.title);
 });
 
@@ -173,10 +174,25 @@ test("a card whose code doesn't come still answers the press", async ({ page }) 
   await expect(page.getByRole("dialog", { name: words.language.button })).toBeVisible();
 });
 
+test("a card whose code went away with an update opens the new page", async ({ page }) => {
+  await openApp(page, "/staff/missing");
+  const code = /\/_app\/immutable\/.+\.js$/;
+  await page.route(code, route => route.abort());
+  await page.route("**/_app/version.json", route => route.fulfill({ json: { version: "the one after" } }));
+  await page.getByRole("button", { name: words.language.button }).click();
+  const again = page.getByRole("button", { name: words.common.tryAgain });
+  await expect(again).toBeVisible();
+  await page.unroute(code);
+  const opened = page.waitForEvent("domcontentloaded");
+  await again.click();
+  await opened;
+  await expect(again).toHaveCount(0);
+});
+
 test("signed out, You goes to the sign-in page when its card can't come", async ({ page }) => {
   await openApp(page, "/staff/missing");
   await page.route(/\/_app\/immutable\/.+\.js$/, route => route.abort());
-  await page.getByRole("button", { name: words.menu.you, exact: true }).click();
+  await page.getByRole("link", { name: words.menu.you, exact: true }).click();
   await expect(page).toHaveURL(/\/sign-in\?next=(\/|%2F)me$/);
 });
 
@@ -189,6 +205,64 @@ test("a page closed while it loads opens ready next time", async ({ context }) =
   await expect(pageRoot(page)).toHaveAttribute("data-state", "ready");
 });
 
+test("a page that takes its time lights its place at once and says that it's coming", async ({ page }) => {
+  await openApp(page, "/inbox");
+  const menu = page.getByRole("navigation", { name: words.menu.label });
+  const studio = menu.getByRole("link", { name: words.menu.studio, exact: true });
+  const way = page.getByRole("progressbar", { name: words.common.loading });
+  const ask = await hold(page, "**/studio/__route.js");
+  const data = await hold(page, "**/studio/__data.json*");
+  await studio.click();
+  await ask.asked;
+  await expect(studio).toHaveClass(/\bon\b/);
+  await ask.release();
+  await data.asked;
+  await expect(way).toBeVisible();
+  await expect(studio).toHaveClass(/\bon\b/);
+  await data.release();
+  await expect(page).toHaveURL(/\/studio/);
+  await expect(way).toHaveCount(0);
+});
+test("a page that couldn't be asked for says so, and Try again opens it", async ({ page }) => {
+  await openApp(page, "/inbox");
+  const address = "**/studio/__route.js";
+  await page.route(address, route => route.abort());
+  const menu = page.getByRole("navigation", { name: words.menu.label });
+  await menu.getByRole("link", { name: words.menu.studio, exact: true }).click();
+  await expect(page.getByText(words.list.didntLoad)).toBeVisible();
+  await page.unroute(address);
+  const again = page.getByRole("button", { name: words.common.tryAgain, exact: true });
+  await again.click();
+  await expect(page).toHaveURL(/\/studio/);
+  await expect(again).toHaveCount(0);
+});
+test("a lost page that the browser doesn't name still gets its Try again", async ({ page }) => {
+  for (const [from, to, press] of [
+    ["/inbox", "/studio", (page: Page) => page.getByRole("link", { name: words.menu.studio, exact: true })],
+    ["/g/test-orbit-hop", "/search", (page: Page) => page.getByRole("radio", { name: "Cozy" })],
+  ] as const) {
+    await openApp(page, from);
+    const ask = await hold(page, `**${to}/__route.js`);
+    await press(page).click();
+    await ask.asked;
+    const again = page.getByRole("button", { name: words.common.tryAgain, exact: true });
+    // It gets lost the second time as well.
+    for (let time = 0; time < 2; time++) {
+      // What Safari says, without the address.
+      await page.evaluate(() => {
+        const reason = new TypeError("Importing a module script failed."),
+          promise = Promise.reject(reason);
+        promise.catch(() => {});
+        dispatchEvent(new PromiseRejectionEvent("unhandledrejection", { promise, reason }));
+      });
+      await expect(again).toBeVisible();
+      await again.click();
+      await expect(again).toHaveCount(0);
+    }
+    await ask.release();
+    await expect(page).toHaveURL(url => url.pathname === to);
+  }
+});
 test("fonts come from the app's own address", async ({ page, baseURL }) => {
   const fonts: string[] = [];
   page.on("request", request => {

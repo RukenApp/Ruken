@@ -1,3 +1,4 @@
+import { offNow } from "../../lib/hidden.ts";
 import { systemClock, type Clock } from "../../lib/clock.ts";
 import type { AppRoot } from "../../lib/server/root.ts";
 import { markOff } from "../../lib/files/off.ts";
@@ -13,7 +14,7 @@ import { acceptanceWords } from "./acceptance.ts";
 import { sendDay } from "./decision-day.ts";
 import type { ListingCall } from "./listings.ts";
 import type { Call, ReviewSnapshot } from "./ports.ts";
-import { askable, checksRepository, type Tx } from "./repository.ts";
+import { askable, checksRepository, sentOrChanged, type Tx } from "./repository.ts";
 import { heldParts, lookAnswer, standing, type Case } from "./review.ts";
 import type { ReviewOrder } from "./review-order.ts";
 import { dayWords, decisionDaysDue, nextDecisionDay } from "./seats.ts";
@@ -79,6 +80,8 @@ function decisionFor(game: Case, call: Call): Decision {
   )
     throw new GameError(words.noReview, 409);
   const pullId = game.pendingPull.id;
+  if (call.do === "accept" && (game.heldAgeRating ?? game.ageRating) === "age_18" && offNow("adults"))
+    throw new GameError(pickMakerWords(asked()).content.notNow, 409);
   if (call.do === "accept") return { ...snapshot, pullId, decision: "accepted" };
   const problem = partsProblem(call.parts);
   if (problem) throw new GameError(problem);
@@ -230,6 +233,24 @@ export function createChecks(
     return found;
   }
 
+  /** Every language of one game that waits, for whoever reads them together, and who wrote them. */
+  async function languages(userId: string, slug: string) {
+    await requireStaff(userId);
+    const found = await rows.waitingLanguages(slug);
+    if (!found) throw new GameError(words.missing, 404);
+    return found;
+  }
+
+  /** Whether this person played what waits in a game, so its page asks for that before it offers a yes. */
+  async function played(userId: string, game: Case) {
+    await requireStaff(userId);
+    return rows.played(userId, game);
+  }
+  async function playedListing(userId: string, id: string) {
+    await requireStaff(userId);
+    return rows.playedListing(userId, id);
+  }
+
   /** Where its checker plays the game with it. */
   async function lookListing(by: Decider, id: string, version: number, runs = true) {
     await requireStaff(by.actorId);
@@ -328,11 +349,7 @@ export function createChecks(
       const { kind, day } = standing(game);
       if (day) throw new GameError(words.decided(game.name, dayWords(day)), 409);
       // A person plays everything that gets in, as it was sent in or last changed. The review job has no person.
-      if (
-        by &&
-        call.do === "accept" &&
-        !(await tx.playedBy(by.actorId, game.id, new Date(Math.max(Number(game.pendingSince), Number(game.changedAt)))))
-      )
+      if (by && call.do === "accept" && !(await tx.playedBy(by.actorId, game.id, sentOrChanged(game))))
         throw new GameError(words.unplayed);
       const next = kind === "game" && call.do !== "take-down" ? await nextFreeDay(tx, decidedAt) : null;
       const goesOutOn = next && new Date(next.day);
@@ -502,6 +519,9 @@ export function createChecks(
     decide,
     listings,
     listing,
+    languages,
+    played,
+    playedListing,
     lookListing,
     decideListing,
     review,

@@ -6,7 +6,7 @@ import { openApp, pageRoot, presetConsent } from "../../support/phone.ts";
 import { settingsFixture } from "../../support/settings.ts";
 import { cardGivesFocusBack, passStaffDoor, takeOffStaff } from "../../support/staff.ts";
 import { pageHasSettled, waitForState } from "../../support/wait.ts";
-import { words } from "../../../src/lib/words/en.ts";
+import { words as settingsWords } from "../../../src/lib/words/settings/en.ts";
 import { checkPage } from "../inbox/check-page.ts";
 
 const call = (page: Page) => page.locator("[data-account-call]");
@@ -216,7 +216,7 @@ test("a paused member sees only the paused page", async ({ page }, info) => {
 
 test("a paused member deletes their account, and keeping it leaves the pause as it was", async ({ page }, info) => {
   const { db, id, sessionId, finish } = await settingsFixture(page, info, "206"),
-    w = words.settings;
+    w = settingsWords;
   const card = page.getByRole("dialog", { name: w.question }),
     ask = page.locator("[data-held]").getByRole("button", { name: w.delete });
   const status = async () => (await db.user.findUniqueOrThrow({ where: { id } })).status;

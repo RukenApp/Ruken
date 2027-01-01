@@ -155,7 +155,7 @@
     font-weight: var(--weight-strong);
   }
   /* On a phone, longer words for how far it is leave the name no room beside them, so they go under it. */
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     .studio .list .language:not(:lang(en)) {
       grid-template-columns: minmax(0, 1fr) auto;
     }

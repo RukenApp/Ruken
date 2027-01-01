@@ -1,22 +1,23 @@
 Privacy
 Changed on December 31, 2026
-This is a draft. A lawyer has not checked it yet. It says what Ruken does today, and it will change before Ruken's public launch.
 The short version
 You can watch the feed without an account.
-To make an account, we need your phone number or email, a password and your date of birth.
+To make an account, we need your email, a password and your date of birth.
 We don't keep your birthday. We keep only the day you turn 18.
 Membership is free until Ruken launches. We don't take a card or payment method.
 We count how long members play each game, so we can pay the people who made it.
 Ruken has no ads, and no game on Ruken may have ads. We don't sell what we know about you.
+Some parts of Ruken are switched off for now, like reviews, talks and questions to makers. This page still covers them, because we keep what you left there.
 You can delete your account at any time. 14 days later, we remove your details, except the records listed under Deleting your account.
 What we keep
-Your phone number, your email, or both: whichever you sign in with. We send codes and notes about your account there.
+The email you sign in with, and your phone number if you joined with one. We send codes and notes about your account to your email.
 Your password. We keep it scrambled, so nobody at Ruken can read it.
 Your name. The name you give when you join. People who follow you, your friends and anyone who sees your games see it.
 Your address. We make one from your name, so friends can find you and send you games.
-The language you picked. We keep it with your account, so Ruken, our emails and our texts use it wherever you sign in. We delete it with your account.
+The language you picked. We keep it with your account, so Ruken and our emails use it wherever you sign in. We delete it with your account.
 Your age. We ask for your date of birth to check you're old enough to join. We keep only the day you turn 18, so we know if you're under 18. If you're too young to join, we keep nothing you typed.
-While you sign up. Until you type the code we texted, we keep your number, your scrambled password and the day you turn 18, for up to 10 minutes.
+We keep which Terms you agreed to, and when. We delete that with your account.
+While you sign up. Until you type the code we emailed, we keep your email, your scrambled password and the day you turn 18, for up to 10 minutes.
 Where you're signed in. For each phone or computer you sign in on, we keep its internet address and the name of its browser. A sign-in lasts 30 days after you last used Ruken, or until you sign out.
 Your computers. If you let a computer use your Ruken (npx @ruken/cli sign-in), we keep its name, a scrambled copy of its key, and when it was let in and last used. A key stops working after 90 days unused, or when you remove it. Changing or resetting your password removes every computer.
 While a computer asks to sign in. We keep the city and country it asked from, to show you before you say Yes. The code works for 10 minutes, and old codes are cleared out as new ones come in.
@@ -38,17 +39,17 @@ If you move a game to a studio, we keep that you had it before and when you move
 If you change a studio's game, we keep what you changed and when, and the team can see it was you. If an Owner sends a change back, we keep what they wrote until you send it again. When you leave the team, your name comes off what you changed.
 When you or your team change a game, we keep what changed, when, and who did it. If it was done with a key made for a helper or a script, we keep the key's name too. If we sent new files from GitHub for them, we keep that. For words, answers, prices, colors and where the files came from, we also keep what was there before. We keep who sent it for a check, when players got it, if we checked it, and if it was undone, when and by whom. Each change stays for up to a year. In a studio, its Owners and the people who can edit can see the changes and who made them. When you leave a team, your name and your keys' names come off the changes there.
 If you make a key for an AI helper or a script, we keep its name, a scrambled copy of the key, which games it is for, what it can do, and when it was made and last used. We delete that when you remove the key, change your password, leave that team or delete your account. The key's name stays on the changes it made for up to a year, or until you leave that team. If you ask us to send new versions from GitHub, we keep who turned that on and when, the newest version we saw, and when we looked. We delete that when it's turned off.
+If you use Ruken as a studio, we keep what you follow, like or save, what you undo, and when, for up to a year. Its Owners and the people who can edit can see it was you. When you leave the team, your name comes off it.
+We keep which studio you're using on each phone or computer, until you switch back or sign out.
 If you make games, we email you when something happens with them or your studio, like a question, a review, a sale, someone joining your team or news from Ruken. You pick what we send in your Studio. We keep what you picked and when, and when we last sent you news. We delete all of it with your account.
-If you're 18 or older and have an email on your account, we email you when you get into a playtest or a game on your wishlist comes out. You can turn either off in Settings. We keep what you picked and when, and when we last sent you this news. We delete all of it with your account.
+If you're 18 or older and have an email on your account, we email you when you get into a playtest, a game on your wishlist comes out or a maker you follow puts up a new game. You can turn each off in Settings. We keep what you picked and when, and when we last sent you this news. We delete all of it with your account.
 Keeping your account safe
 We count tries from each internet address for a short time, to slow down people who guess passwords.
-If someone types the wrong password for a number too many times, we pause sign-in for that number for an hour. We keep the number scrambled for this.
-When you reset your password, we ask Twilio, the company that sends our texts, if your number has changed owners since you last proved it was yours.
+If someone types the wrong password for an email or a number too many times, we pause sign-in for it for an hour. We keep it scrambled for this.
 Age checks
-Before your first 18+ game, Didit checks your age with your face, and asks for an ID only if it can't tell. We keep the answer and the day you turn 18, never the picture or ID.
+Games made for adults (18+) are off Ruken for now, so nobody's age is checked with their face. If Didit checked yours before, we keep the answer and the day you turn 18, never the picture or ID.
 Texts
-Twilio sends our texts. We only text codes and notes about your account.
-Reply STOP to stop texts, or HELP for help. Message and data rates may apply.
+Ruken doesn't send texts now. Twilio sent the ones we sent before.
 We keep a note that a text went out and when. That note doesn't hold your number.
 Sign-up is open in the United States, Canada, Australia, New Zealand and Japan.
 Your membership
@@ -64,7 +65,7 @@ What makers see. A game's maker sees totals: how many people played, whether the
 How the feed works
 Your feed
 If you're signed in, you can tell your feed what you want more of and less of: from a game in the feed, from Your feed in your account, or by answering "Good pick?". We keep what you chose, and when.
-You see all of it on Your feed, and you can take any of it off. Start over forgets all of it. Turning off Learn from what I do keeps nothing new, and turning it back on starts fresh.
+You see all of it on Your feed, and you can take any of it off. Start over forgets all of it. Turning off Learn from what I watch keeps nothing new, and turning it back on starts fresh.
 It's gone when you delete your account.
 What you do on a clip
 Games you like, save or repost. When you press Like, Save or Repost on a game, we keep which game, which one you pressed, and when. Everyone sees how many people like a game. Your friends (people you follow who follow you back) also see your name on the games you like, and your picture if you are an adult; nobody else sees who. It's gone when you press it again, or when you delete your account.
@@ -91,7 +92,7 @@ Your page: its address, your name, one line about you, your photo, your links an
 We count visits to your page and taps on your links. We keep the counts, not who.
 Your games: the files we copy from your GitHub, your clips, and your answers about each game. Staff notes about each game are kept too.
 Your GitHub: which of your GitHub accounts and repositories you let Ruken read. We read the game files you pick from them.
-The maker agreement: which version you agreed to, and when.
+The maker agreement: which version you agreed to, and when. And for each game, when you said it's yours or that you have permission.
 If you report a maker's page, we keep which page, your reason, any words you wrote, and when. Only staff read the report.
 Cookies and your browser
 Ruken has no cookies for ads, and none that follow you to other websites. You can change your choices any time on the cookies page.
@@ -106,34 +107,44 @@ Animations. We keep your choice on this device so screens move, or hold still, t
 rk_session
 Keeps you signed in. Up to 30 days after you last used Ruken, or until you sign out.
 rk_signup_browser
-Keeps your sign-up going while you type the code we texted. 10 minutes.
+Keeps your sign-up going while you type the code we emailed. 10 minutes.
 rk_staff
 Staff sign-in. If you work at Ruken, we keep a second sign-in on this device while you use the staff pages. Up to 12 hours, or until you sign out.
 rk_welcome_back
 Says "Welcome back" once, after you undo deleting your account. 5 minutes.
+ph_…_posthog
+Lets PostHog count your browser once. It's there only while Shows what people like is on. One year, or until you turn it off.
 Cookies
 Who we share with
-These companies handle some of your details for us, including Sentry and PostHog only when you choose them.
-Cloudflare runs the website, keeps game files, clips and photos. Its network sees your internet address to bring you each page.
+These companies handle some of your details for us. PostHog does only when you choose it.
+Cloudflare runs the website, keeps game files, clips and photos. Its network sees your internet address to bring you each page. It also counts visits, only when you choose it.
 Neon keeps our database.
-Didit checks ages.
-Twilio sends our texts and checks phone numbers.
-Resend sends our emails: codes, notes about your account, answers when you write to us, news about your playtests and wishlist, and news about games you make or your studio.
+Didit checked ages, while Ruken had 18+ games.
+Twilio sent our texts and checked phone numbers, while Ruken sent texts.
+Resend sends our emails: codes, notes about your account, answers when you write to us, news about your playtests, wishlist and makers you follow, and news about games you make or your studio.
 GitHub lets Ruken read the repositories makers pick. Its computers also make the nightly copy of our database.
 Sentry helps us find errors.
-PostHog counts visits in the EU.
-We don't sell what we know about you, and we don't share it for ads.
+PostHog counts what people watch and press, and keeps it in the EU.
+Zoho holds our mailbox: what you email us, and our answers, until we delete them.
+We don't sell what we know about you, and we don't share it for ads. So if your browser sends a “do not sell” signal, there's nothing to switch off.
+Where your details are
+We keep your details in the United States. Some of the companies that help us work in other countries too. The laws there may differ from yours.
+Police and courts
+We give someone's details to the police or a court only when the law makes us, or when someone could be badly hurt. We tell that person first, unless the law or someone's safety stops us.
 Errors and counting
-Sentry gets error reports only with Finds what breaks on. PostHog counts visits in the EU only with Shows what people like on. Neither starts before you choose. You can use all of Ruken with both off.
+Cloudflare and PostHog count only with Shows what people like on. Cloudflare counts visits. Your browser tells it which page you opened, the page you came from, your kind of browser and device, and how fast the page loaded. It works out your country from your internet address, and doesn't keep the address. It uses no cookies, and we can't tell who you are from it. PostHog counts what people watch and press, and keeps it in the EU. When something breaks on our own computers, Sentry always gets a report, without who you are. Your browser reports what breaks only with Finds what breaks on. You can use all of Ruken with both off.
 Logs
 Cloudflare's network sees your internet address to bring you the page. What we keep about an account is what this page lists above.
 How long we keep it
 While you have an account, we keep what this page lists. After you delete it, the records listed under Deleting your account stay.
 Your choices
-Delete your account: go to You, then "Delete my account".
-Change your password: go to You, then "Change password".
-Remove a computer: go to You, then "Your computers", then "Remove".
-Stop texts: reply STOP.
+Delete your account: open Settings, then "Delete my account".
+Change your password: open Settings, then "Password".
+Remove a computer: open Settings, then "Where you're signed in", then "Remove" under Your computers.
+What you can ask for
+Wherever you live, you can ask to see what we keep about you, get a copy, have it fixed or have it deleted. Ask from the Contact page. We check it's you and answer within 4 weeks. If you don't like our answer, ask us to look again, or tell the privacy office where you live.
+Contact
+hello@ruken.io
 Under 18
 Ruken is for people 18 and up. If you're younger, you can't make an account.
 If you're under 18 and already have an account, it's locked until you turn 18. We keep what's on it. You can still sign in to download your details or delete your account.
@@ -144,7 +155,7 @@ Deleting your account
 When you delete your account, your membership ends at once. You're signed out everywhere, and every computer you let in is removed. You have 14 days to change your mind: just sign in again.
 After 14 days, we remove your phone number, email, name and age, your page, photo and links, your GitHub connection and your list of games. Games that are up on Ruken stay up, with their files, clips and pictures, and Ruken looks after them. Your other games go, with their files, clips and pictures. If we closed your account for good, a scrambled copy of your phone number and email stays. If we locked something of yours because it could harm a child, what we copied for that stays too, unless we got it wrong.
 At the same time, we remove your banner, section choices and What friends see switches. We clear blocks, mutes and restrictions in both directions.
-Some records stay, with no phone number or email on them: payments, play time, which agreement a maker agreed to, and that texts went out. We need them to keep our money records right. What staff decided about your account and why, and the notes staff wrote about it, stay too. They name the account by a code.
+Some records stay, with no phone number or email on them: payments, play time, which agreement a maker agreed to, when they said a game is theirs, and that texts went out. We need them to keep our money records right. What staff decided about your account and why, and the notes staff wrote about it, stay too. They name the account by a code.
 If you made games, each game's name and line, the GitHub repository it came from, and staff notes about it stay too. A repository's name often holds your GitHub name.
 Twilio keeps its own records under its own rules.
 Safety copies. Each night we make a locked copy of our database, and a second copy of the files on Ruken, so a failure can't lose them. GitHub's computers make the first, and Cloudflare stores both. Something you delete can stay in these copies for up to 14 more days. We use them only to check them and to put Ruken back after a failure.

@@ -4,8 +4,10 @@
 <script lang="ts">
   import Hint from "./Hint.svelte";
   import { getWords } from "./words.ts";
+  import { pickPickingWords } from "../words/picking/index.ts";
 
   const words = getWords();
+  const w = pickPickingWords(words.locale);
 
   let {
     label,
@@ -39,12 +41,12 @@
           aria-pressed={one.price === picked}
           onclick={() => (picked = one.price)}
         >
-          {one.price}<small>{words.price.youGet(one.youGet)}</small>
+          {one.price}<small>{w.price.youGet(one.youGet)}</small>
         </button>
       {/each}
     </div>
     {#if hint}<Hint text={hint} />{/if}
-    {#if oncountries}<button class="link" type="button" onclick={oncountries}>{words.price.countries}</button>{/if}
+    {#if oncountries}<button class="link" type="button" onclick={oncountries}>{w.price.countries}</button>{/if}
   {/if}
 </div>
 

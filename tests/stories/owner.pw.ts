@@ -38,12 +38,16 @@ test("the owner gives a room to someone, and takes it back", async ({ page }) =>
   await expect(change).toBeFocused();
   await page.locator('[data-room="money"]').getByRole("button", { name: "Change" }).click();
   await card.getByRole("radio", { name: "Kai" }).click();
-  await card.getByRole("button", { name: "Give it to Kai" }).click();
+  // Giving a room takes six new numbers, and taking one back doesn't.
+  const give = card.getByRole("button", { name: "Give it to Kai" });
+  await expect(give).toBeDisabled();
+  await card.getByRole("textbox", { name: "The 6 numbers from your code app" }).fill("123456");
+  await give.click();
   await expect(page.locator(".toast")).toContainText("Kai has Money now. It's in the record.");
   expect(sent).toEqual([
     ["t", { do: "tick", tick: "help", on: false, version: "checker" }],
     ["t", { do: "tick", tick: "help", on: false, version: "checker" }],
-    ["k", { do: "tick", tick: "money", on: true, version: "help" }],
+    ["k", { do: "tick", tick: "money", on: true, version: "help", code: "123456" }],
   ]);
 });
 

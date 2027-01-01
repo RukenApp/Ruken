@@ -8,7 +8,7 @@
   import Button from "../../lib/ui/Button.svelte";
   import Card from "../../lib/ui/Card.svelte";
   import SignInAskCard from "../../lib/ui/SignInAskCard.svelte";
-  import { pickMakerWords } from "../../lib/words/maker/index.ts";
+  import { pickGamePageWords } from "../../lib/words/gamepage/index.ts";
   import { getWords } from "../../lib/ui/words.ts";
   import { giveLostFocus } from "../../lib/ui/give-focus.ts";
   import { waitOrLeave } from "../../lib/machines/budget.ts";
@@ -39,7 +39,7 @@
     confirm?: boolean;
   } = $props();
   const words = getWords(),
-    w = pickMakerWords(words.locale).playtestNotes;
+    w = pickGamePageWords(words.locale).playtestNotes;
   let pending = $derived(initialPending),
     left = $derived(initialLeft),
     confirm = $derived(initialConfirm);

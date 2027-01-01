@@ -5,6 +5,7 @@
   import Icon from "../../lib/ui/Icon.svelte";
   import StatePill from "../../lib/ui/StatePill.svelte";
   import { getWords } from "../../lib/ui/words.ts";
+  import { hides } from "../../lib/ui/hides.ts";
   import { pickChangesWords } from "../../lib/words/changes/index.ts";
   import { pickLanguagesWords } from "../../lib/words/gamelanguages/index.ts";
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
@@ -107,6 +108,7 @@
             ? "soon"
             : "live",
   );
+  const shop = !hides("store");
   const sells = $derived([
     "bag",
     selling.title,
@@ -114,7 +116,7 @@
     base + "/store",
   ] as const);
   const earns = $derived(
-    awards === undefined
+    awards === undefined || !shop
       ? []
       : ([
           [
@@ -141,7 +143,12 @@
           ],
         ] as const),
   );
-  const uses = $derived(["code", kit.title, awards === undefined ? kit.tileClosed : kit.tile, base + "/kit"] as const);
+  const uses = $derived([
+    "code",
+    kit.title,
+    hides("store") ? kit.pauses : awards === undefined ? kit.tileClosed : kit.tile,
+    base + "/kit",
+  ] as const);
   /** Its store, its files and taking it off are an Owner's. */
   const edits = $derived(!!asked?.edits);
   /** Only an Owner answers a review, so nobody else is told how many wait. */
@@ -150,7 +157,7 @@
   /** While a new game waits, and while it is off, only its try link, its store, its achievements, its languages and the kit have something to open. */
   const rooms = $derived(
     view === "waiting" || view === "off"
-      ? [...tries, ...(edits ? [] : [sells]), ...earns, ...speaks, uses]
+      ? [...tries, ...(edits || !shop ? [] : [sells]), ...earns, ...speaks, uses]
       : ([
           ...tries,
           ["edit", r.page, r.pageHint, base + "/page"],
@@ -161,7 +168,7 @@
               ] as const)
             : []),
           ["bars", r.numbers, visits, base + "/numbers"],
-          ...(game.state === "live"
+          ...(game.state === "live" && !hides("reviews")
             ? ([
                 [
                   "reply",
@@ -176,6 +183,10 @@
                   base + "/reviews",
                   unanswered,
                 ],
+              ] as const)
+            : []),
+          ...(game.state === "live" && !hides("talks")
+            ? ([
                 [
                   "share",
                   social.talks,
@@ -185,11 +196,13 @@
                 ],
               ] as const)
             : []),
-          ...(edits ? [] : [sells]),
+          ...(edits || !shop ? [] : [sells]),
           ...earns,
           ...speaks,
           uses,
-          ...(testing && !edits ? ([["pad", r.testers, r.invite, base + "/playtesters"]] as const) : []),
+          ...(testing && !edits && !hides("early")
+            ? ([["pad", r.testers, r.invite, base + "/playtesters"]] as const)
+            : []),
         ] as const),
   );
 </script>
@@ -217,7 +230,7 @@
         </div>
         <h1>{game.name}</h1>
         {#if game.state === "live"}
-          <p class="hint">{game.soon ? r.wishlist : r.find}</p>
+          <p class="hint">{game.soon && !hides("early") ? r.wishlist : r.find}</p>
           <a class="act main big" href={resolve("/g/[slug]", { slug: game.slug })}><Icon name="play" />{r.see}</a>
         {/if}
         {#if editions.length}
@@ -356,7 +369,7 @@
       width: 100%;
     }
   }
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     .studio .head .cover {
       justify-self: start;
       width: auto;
@@ -364,7 +377,7 @@
       height: 30vh;
     }
   }
-  @media (max-height: 31.25rem) and (orientation: landscape) {
+  @media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
     .head {
       grid-template-columns: auto minmax(0, 1fr);
     }

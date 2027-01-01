@@ -9,6 +9,7 @@
   import { settingsScreen } from "../../../features/accounts/accounts.browser.ts";
   import { LazyLastPayLines } from "../../../features/money/money.browser.ts";
   import Button from "../../../lib/ui/Button.svelte";
+  import { tryAgain } from "../../../lib/ui/try-again.ts";
   import Card from "../../../lib/ui/Card.svelte";
   import Spinner from "../../../lib/ui/Spinner.svelte";
   import { giveLostFocus } from "../../../lib/ui/give-focus.ts";
@@ -28,6 +29,32 @@
     payReady = false;
   });
 </script>
+
+{#snippet settings(Screen: NonNullable<typeof data.screen>)}
+  {#snippet lastPay(day: string)}
+    {#if known}
+      {#key known}
+        <LazyLastPayLines
+          lastPay={known}
+          {day}
+          onfirst={path => location.assign(path)}
+          onready={ready => {
+            payReady = ready;
+          }}
+        />
+      {/key}
+    {/if}
+  {/snippet}
+  {#key data.settings}
+    <Screen
+      settings={data.settings}
+      eventsOf={data.eventsOf}
+      section={data.section}
+      deleteReady={!known || payReady}
+      lastPay={known ? lastPay : undefined}
+    />
+  {/key}
+{/snippet}
 
 {#if data.section === "people"}
   {#await PeopleList() then List}
@@ -94,6 +121,8 @@
   />
 {:else if data.section === "video"}
   <VideoQuality onback={() => goto(resolve("/settings"))} onclose={() => goto(resolve("/feed"))} />
+{:else if data.screen}
+  {@render settings(data.screen)}
 {:else}
   {#key screenTries}
     {#await settingsScreen()}
@@ -108,29 +137,7 @@
         <Spinner />
       </Card>
     {:then screen}
-      {#snippet lastPay(day: string)}
-        {#if known}
-          {#key known}
-            <LazyLastPayLines
-              lastPay={known}
-              {day}
-              onfirst={path => location.assign(path)}
-              onready={ready => {
-                payReady = ready;
-              }}
-            />
-          {/key}
-        {/if}
-      {/snippet}
-      {#key data.settings}
-        <screen.default
-          settings={data.settings}
-          eventsOf={data.eventsOf}
-          section={data.section}
-          deleteReady={!known || payReady}
-          lastPay={known ? lastPay : undefined}
-        />
-      {/key}
+      {@render settings(screen.default)}
     {:catch}
       <Card
         open
@@ -141,7 +148,7 @@
         onlanguage={() => goto(resolve("/settings/[section]", { section: "language" }))}
       >
         <p role="alert">{words.buy.loadFailedLine}</p>
-        <Button wide onclick={retryScreen}>{words.common.tryAgain}</Button>
+        <Button wide onclick={() => tryAgain(retryScreen)}>{words.common.tryAgain}</Button>
       </Card>
     {/await}
   {/key}

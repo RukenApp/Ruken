@@ -145,7 +145,7 @@
   .post span {
     margin-right: auto;
   }
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     .strip {
       grid-auto-columns: 72%;
     }

@@ -1,6 +1,7 @@
 <!-- What someone writing about Ruken needs (public.html #press): a paragraph to copy, facts, logos, colours and screens.
      Reference: Linktree. -->
 <script lang="ts">
+  import { page } from "$app/state";
   import CopyButton from "../../../lib/ui/CopyButton.svelte";
   import Icon from "../../../lib/ui/Icon.svelte";
   import { getWords } from "../../../lib/ui/words.ts";
@@ -23,7 +24,8 @@
   const facts = $derived([
     w.facts.name,
     w.facts.where,
-    { label: w.facts.since, text: dayOf("open", locale) },
+    // While Ruken is invite only it isn't open yet.
+    ...(page.data.beta ? [] : [{ label: w.facts.since, text: dayOf("open", locale) }]),
     w.facts.first,
     { label: w.facts.getsIn, text: aiFirst ? looks.ai : looks.person },
     w.facts.price,
@@ -241,7 +243,7 @@
       grid-template-columns: repeat(3, minmax(0, 1fr));
     }
   }
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     h2 {
       font-size: 1.625rem;
     }
@@ -266,7 +268,7 @@
       justify-self: center;
     }
   }
-  @media (max-height: 31.25rem) and (orientation: landscape) {
+  @media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
     h2 {
       font-size: 1.625rem;
     }

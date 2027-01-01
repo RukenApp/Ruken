@@ -355,7 +355,7 @@
       text-align: center;
     }
   }
-  @media (orientation: landscape) and (max-height: 22.5rem) and (max-width: 37.5rem) {
+  @media (min-width: 30rem) and (orientation: landscape) and (max-height: 22.5rem) and (max-width: 37.5rem) {
     header,
     footer,
     .message {

@@ -11,13 +11,14 @@ export const words = {
       not_this_game: (name: string) => `This line isn't about your game. Say what ${name} is.`,
     },
     files: {
-      wont_start: "Your game didn't start for us. Fix it on GitHub, then send it again.",
-      breaks: "Your game stopped working while we played. Fix it on GitHub, then send it again.",
-      past_limit: "Your game has too much in it for Ruken. Take some files out on GitHub, then send it again.",
+      wont_start: "Your game didn't start for us. Fix it, then send it again.",
+      breaks: "Your game stopped working while we played. Fix it, then send it again.",
+      past_limit: "Your game has too much in it for Ruken. Take some files out, then send it again.",
       pornography: "Ruken doesn't take pornography.",
       gambling: "Gambling isn't allowed on Ruken.",
-      ads: "Games on Ruken can't have ads. Take them out on GitHub, then send it again.",
+      ads: "Games on Ruken can't have ads. Take them out, then send it again.",
       not_good_enough: (name: string) => `${name} works, but it isn't good enough for Ruken yet. Change this first:`,
+      someone_elses: (name: string) => `${name} uses someone else's work. Take it out, or get permission. We saw:`,
     },
     plays_on: {
       needs_keyboard: (name: string) =>

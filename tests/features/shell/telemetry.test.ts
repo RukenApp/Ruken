@@ -3,7 +3,7 @@ import { forgetAnalytics, startAnalytics } from "../../../src/features/shell/ana
 import { feedEvents } from "../../../src/features/feed/feed-events.ts";
 import { capture, reportError, startTelemetry, telemetryOf } from "../../../src/features/shell/telemetry.ts";
 
-const config = telemetryOf({ sentryDsn: "test", posthogKey: "" }, "localhost", "test");
+const config = telemetryOf({ sentryDsn: "test", posthogKey: "", visitsToken: "" }, "localhost", "test");
 const off = { errors: false, analytics: false };
 const on = { ...off, errors: true };
 const descriptors = new Map<string, PropertyDescriptor | undefined>();
@@ -121,8 +121,8 @@ it("sends one view per game and each Play tap only with Shows what people like e
   events.followed();
   await Promise.resolve();
   expect(send.mock.calls).toEqual([
-    ["clip viewed", { id: "orbit" }],
-    ["clip viewed", { id: "tide" }],
+    ["clip viewed", { id: "clip" }],
+    ["clip viewed", { id: "clip" }],
     ["Play tapped", { id: "orbit" }],
     ["Play tapped", { id: "orbit" }],
     ["followed", { id: "maker" }],

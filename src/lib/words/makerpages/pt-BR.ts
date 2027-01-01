@@ -101,10 +101,11 @@ export const words = {
     fan: "Traga um fã e, nos primeiros 12 meses dele, metade da parte dos autores que vem dele é sua, seja qual for o jogo que ele jogar.",
     seePaid: "Ver como os autores recebem",
     how: "Como enviar um jogo",
-    join: { title: "Entre no Ruken", detail: "Com seu número de celular ou e-mail. É grátis." },
+    join: { title: "Entre no Ruken", detail: "Com seu e-mail. É grátis." },
     add: {
       title: "Adicione seu jogo",
-      detail: "Abra o Estúdio, conecte o GitHub e escolha os arquivos do jogo. Adicione clipes de alguém jogando.",
+      detail:
+        "Abra o Estúdio e adicione os arquivos do jogo: um .zip do seu computador ou seu projeto no GitHub. Adicione clipes de alguém jogando.",
     },
     try: { title: "Experimente e envie", detail: "Primeiro, jogue você no Ruken. Depois, aperte Enviar para análise." },
     /** The sentence from `looks` comes before this one. */

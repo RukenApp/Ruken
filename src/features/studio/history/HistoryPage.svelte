@@ -21,6 +21,7 @@
   import { post } from "../answers.ts";
   import { changeOf, inOrder, joinedTitle, lineOf, roomOf, seenOf, titleOf, whenOf } from "./told.ts";
   import "../studio.css";
+  import { timedFetch } from "../../../lib/machines/budget.ts";
 
   let {
     name,
@@ -74,7 +75,7 @@
     if (loading === "loadingMore" || held.more === null) return;
     loading = "loadingMore";
     try {
-      const response = await fetch(address + "&before=" + held.more);
+      const response = await timedFetch(address + "&before=" + held.more);
       if (!response.ok) throw new Error();
       const next = dated(await response.json());
       held = { more: next.more, rows: [...held.rows, ...next.rows], joined: [...held.joined, ...next.joined] };

@@ -104,6 +104,8 @@
     picked.length === 0 ? s.pickFriend : picked.length === 1 ? s.sendTo(first) : s.sendToMany(picked.length),
   );
   const sentWord = $derived(picked.length === 1 ? s.sentTo(first) : s.sentToMany(picked.length));
+  /** The phone's own list, with every app they have. Not every browser has it. */
+  const own = $derived(view === "ways" && !!navigator.canShare?.({ title: name, url: link }));
   const back = () => (view = view === "qr" ? "ways" : "share");
 </script>
 
@@ -177,6 +179,16 @@
       <button type="button" class="way" onclick={() => (view = "qr")}>
         <span class="mark" aria-hidden="true"><Icon name="qr" /></span>{s.qr}
       </button>
+      {#if own}
+        <!-- Closing the list without a pick is no failure. -->
+        <button
+          type="button"
+          class="way"
+          onclick={() => void navigator.share({ title: name, url: link }).catch(() => {})}
+        >
+          <span class="mark" aria-hidden="true"><Icon name="more" /></span>{words.rail.more}
+        </button>
+      {/if}
     </div>
   </Card>
 {:else if view === "qr"}
@@ -334,7 +346,7 @@
   [data-state="sent"] .badge {
     background: var(--done);
   }
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     .faces .face:last-child {
       font-size: var(--feed-tab-small);
     }
@@ -342,7 +354,7 @@
       display: none;
     }
   }
-  @media (max-height: 31.25rem) and (orientation: landscape) {
+  @media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
     :global(.card.beside:has(.share .faces)) {
       width: min(var(--page-width), 100% - var(--space-5));
       --card-beside-actions: calc(6 * var(--target));
@@ -361,7 +373,7 @@
       font-size: var(--feed-tab-small);
     }
   }
-  @media (max-height: 31.25rem) and (orientation: landscape) and (max-width: 50rem) {
+  @media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) and (max-width: 50rem) {
     :global(.card.beside:has(.share .faces)) {
       --card-beside-actions: 44%;
     }
@@ -385,7 +397,7 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: var(--space-3) var(--space-2);
   }
-  @media (max-height: 31.25rem) and (orientation: landscape) {
+  @media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
     .ways {
       grid-template-columns: repeat(8, minmax(0, 1fr));
     }
@@ -417,13 +429,13 @@
   .way[data-app="x"] .mark {
     box-shadow: inset 0 0 0 var(--line) var(--quiet-line);
   }
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     .mark {
       width: var(--field-height-phone);
       height: var(--field-height-phone);
     }
   }
-  @media (max-height: 31.25rem) and (orientation: landscape) {
+  @media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
     .mark {
       width: var(--target-small);
       height: var(--target-small);
@@ -475,7 +487,7 @@
     min-height: var(--target);
     font-size: var(--text-lg);
   }
-  @media (orientation: landscape) and (max-height: 22rem) {
+  @media (min-width: 30rem) and (orientation: landscape) and (max-height: 22rem) {
     .two.out {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }

@@ -2,6 +2,7 @@ import { createHmac } from "node:crypto";
 import { expect, test, type Browser, type Page, type TestInfo } from "@playwright/test";
 import { hashPassword } from "better-auth/crypto";
 import { words } from "../../../src/lib/words/en.ts";
+import { words as joining } from "../../../src/lib/words/joining/en.ts";
 import { accountFixture, secret } from "../../support/accounts.ts";
 import { openApp, pageRoot } from "../../support/phone.ts";
 import { waitForState } from "../../support/wait.ts";
@@ -133,7 +134,7 @@ test("a fan joins from a maker's link and the maker sees one more", async ({ pag
       "half of what you add to the makers' pool goes to Pixel Fern for 12 months. It costs you nothing extra.",
     );
     await checkPage(page);
-    await screen.getByRole("button", { name: words.join.free, exact: true }).click();
+    await screen.getByRole("button", { name: joining.free, exact: true }).click();
     await button(words.common.signIn).click();
     await state("signin", "blank");
     await page.getByLabel(words.field.phone, { exact: true }).fill(phone);
@@ -144,7 +145,7 @@ test("a fan joins from a maker's link and the maker sees one more", async ({ pag
     await expect(page).toHaveURL(link + "?next=%2Ffeed");
     await expect(line).toBeVisible();
     expect((await page.context().cookies()).filter(({ value }) => value.includes(maker))).toEqual([]);
-    await screen.getByRole("button", { name: words.join.free, exact: true }).click();
+    await screen.getByRole("button", { name: joining.free, exact: true }).click();
     await waitForState(screen, "done");
     await expect(page).toHaveURL("/join/done?next=%2Ffeed");
     expect(await db.membershipStart.findMany({ where: { userId: fan }, select: { broughtByUserId: true } })).toEqual([
@@ -172,7 +173,7 @@ test("someone who was a member already doesn't count", async ({ page, browser },
   try {
     const [studio, member] = [await on(maker), await on(fan)],
       screen = member.locator("[data-join]"),
-      free = screen.getByRole("button", { name: words.join.free, exact: true });
+      free = screen.getByRole("button", { name: joining.free, exact: true });
     await openApp(member, "/join");
     await free.click();
     await waitForState(screen, "done");

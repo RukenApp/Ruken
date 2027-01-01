@@ -96,7 +96,7 @@
       {:else if !agreed}
         <a href={resolve(base + "/agreement")}>{w.deal}</a>
       {:else}
-        <SendButton slug={game.slug} seen={game.seen} label={r.send} bind:status />
+        <SendButton slug={game.slug} seen={game.seen} label={r.send} asksMine={game.asksMine} bind:status />
       {/if}
     </div>
     <AnswerList slug={game.slug} {answers} from="check" {edits} />

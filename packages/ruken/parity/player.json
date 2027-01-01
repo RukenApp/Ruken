@@ -154,7 +154,7 @@
   },
   {
     "id": "people",
-    "browser": "see and change who you blocked, muted or restricted",
+    "browser": "see and change who you blocked or muted",
     "command": "people",
     "mcp": null,
     "endpoint": "GET /api/v1/player/people, PUT /api/v1/player/people/[handle]/[kind=limit]",

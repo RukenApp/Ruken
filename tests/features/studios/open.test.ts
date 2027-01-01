@@ -9,6 +9,8 @@ import {
   historyOpen,
   STUDIOS_SINCE,
   studiosOpen,
+  USING_SINCE,
+  usingOpen,
 } from "../../../src/features/studios/gate.ts";
 import { pickLegalWords } from "../../../src/lib/words/legal/index.ts";
 import { load } from "../../../src/routes/(public)/privacy/+page.server.ts";
@@ -17,8 +19,8 @@ import { TestClock } from "../../support/test-clock.ts";
 const translator = { name: "off" },
   production = { auth: { production: true }, translator },
   preview = { auth: { production: false }, translator };
-const keep = (team: boolean, editors = false, history = false) =>
-  privacyParts(pickLegalWords("en"), { team, editors, history }).find(({ id }) => id === "keep")!.bullets!;
+const keep = (team: boolean, editors = false, history = false, asStudio = false) =>
+  privacyParts(pickLegalWords("en"), { team, editors, history, asStudio }).find(({ id }) => id === "keep")!.bullets!;
 /** As the owner approved it on 2026-12-28, the same way. A move keeps this in the staff record, so it may not go without it. */
 const MOVED = "If you move a game to a studio, we keep that you had it before and when you moved it.";
 /** As the owner approved it on 2026-12-28, the same way. */
@@ -28,6 +30,11 @@ const EDITS =
 const HISTORY = [
   "When you or your team change a game, we keep what changed, when, and who did it. If it was done with a key made for a helper or a script, we keep the key's name too. If we sent new files from GitHub for them, we keep that. For words, answers, prices, colors and where the files came from, we also keep what was there before. We keep who sent it for a check, when players got it, if we checked it, and if it was undone, when and by whom. Each change stays for up to a year. In a studio, its Owners and the people who can edit can see the changes and who made them. When you leave a team, your name and your keys' names come off the changes there.",
   "If you make a key for an AI helper or a script, we keep its name, a scrambled copy of the key, which games it is for, what it can do, and when it was made and last used. We delete that when you remove the key, change your password, leave that team or delete your account. The key's name stays on the changes it made for up to a year, or until you leave that team. If you ask us to send new versions from GitHub, we keep who turned that on and when, the newest version we saw, and when we looked. We delete that when it's turned off.",
+];
+/** As the owner approved them on 2026-12-31. */
+const USING = [
+  "If you use Ruken as a studio, we keep what you follow, like or save, what you undo, and when, for up to a year. Its Owners and the people who can edit can see it was you. When you leave the team, your name comes off it.",
+  "We keep which studio you're using on each phone or computer, until you switch back or sign out.",
 ];
 /** As the owner approved it on 2026-12-27. A changed letter needs their new yes. */
 const LINE =
@@ -95,4 +102,23 @@ it("keeps no history and gives no helper a key before the day the live Privacy p
   expect(HISTORY_SINCE >= EDITORS_SINCE!).toBe(true);
   expect(PRIVACY_CHANGED.toISOString().slice(0, 10) >= HISTORY_SINCE).toBe(true);
   expect(OWNER_READ! >= "2026-12-28T21:42:56Z").toBe(true);
+});
+
+it("lets nobody use Ruken as a studio before the day the live Privacy page says what is kept of it, letter for letter", async () => {
+  const before = new TestClock("2027-01-30T23:59:59Z"),
+    first = new TestClock("2027-01-31T00:00:00Z"),
+    since = "2027-01-31";
+  expect([
+    usingOpen(production, null, first),
+    usingOpen(production, since, before),
+    usingOpen(production, since, first),
+    usingOpen(preview, null, before),
+  ]).toEqual([false, false, true, true]);
+  expect(keep(true, true, true, true).filter(line => !keep(true, true, true).includes(line))).toEqual(USING);
+  const says = async (root: object) => ((await load({ locals: { root } } as never)) as { asStudio: boolean }).asStudio;
+  expect([await says(production), await says(preview)]).toEqual([usingOpen(production), true]);
+  if (USING_SINCE === null) return;
+  expect(USING_SINCE >= HISTORY_SINCE!).toBe(true);
+  expect(PRIVACY_CHANGED.toISOString().slice(0, 10) >= USING_SINCE).toBe(true);
+  expect(OWNER_READ! >= "2026-12-31T21:32:54Z").toBe(true);
 });

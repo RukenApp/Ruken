@@ -10,10 +10,12 @@
   import { settingsScreen } from "../../features/accounts/accounts.browser.ts";
   import { LazyLastPayLines } from "../../features/money/money.browser.ts";
   import Button from "../../lib/ui/Button.svelte";
+  import { tryAgain } from "../../lib/ui/try-again.ts";
   import Card from "../../lib/ui/Card.svelte";
   import Spinner from "../../lib/ui/Spinner.svelte";
   import { giveLostFocus } from "../../lib/ui/give-focus.ts";
   import { getWords } from "../../lib/ui/words.ts";
+  import { hides } from "../../lib/ui/hides.ts";
   import type { PageProps } from "./$types";
   let { data }: PageProps = $props();
   const words = getWords();
@@ -47,52 +49,56 @@
   }
 </script>
 
-{#key screenTries}
-  {#await settingsScreen()}
-    <Card
-      open
-      look="solid"
-      title={words.feed.settings}
-      onclose={() => visit("/feed")}
-      onlanguage={() => goto(resolve("/settings/[section]", { section: "language" }))}
-    >
-      <Spinner />
-    </Card>
-  {:then screen}
-    {#snippet lastPay(day: string)}{#if known}<LazyLastPayLines lastPay={known} {day} asked />{/if}{/snippet}
-    {#key data.settings}
-      <screen.default
-        settings={data.settings}
-        games={data.games}
-        gamesLabel={data.games ? studio.mine : studio.add}
-        {visit}
-        {fromPeople}
-        membershipLabel={membership.title}
-        membershipValue={data.free ? membership.now : undefined}
-        peopleLabel={list.title}
-        peopleValue={list.count(data.settings.people ?? 0)}
-        friendsLabel={pickPeopleWords(data.languages).friendsSee.title}
-        textsLabel={data.texts ? texts.title : undefined}
-        textsValue={data.texts ? texts.count(onOf(data.texts.on)) : undefined}
-        emailsLabel={data.emails ? emails.title : undefined}
-        emailsValue={data.emails ? emails.count(onOf(data.emails.on)) : undefined}
-        videoLabel={video.title}
-        videoValue={video[pickedVideoQuality()]}
-        movesWords={pickPeopleWords(data.languages).moves}
-        kept={data.kept}
-        lastPay={known ? lastPay : undefined}
-      />
-    {/key}
-  {:catch}
-    <Card
-      open
-      look="solid"
-      title={words.feed.settings}
-      onclose={() => visit("/feed")}
-      onlanguage={() => goto(resolve("/settings/[section]", { section: "language" }))}
-    >
-      <p role="alert">{words.buy.loadFailedLine}</p>
-      <Button wide onclick={retryScreen}>{words.common.tryAgain}</Button>
-    </Card>
-  {/await}
-{/key}
+{#snippet settings(Screen: NonNullable<typeof data.screen>)}
+  {#snippet lastPay(day: string)}{#if known}<LazyLastPayLines lastPay={known} {day} asked />{/if}{/snippet}
+  {#key data.settings}
+    <Screen
+      settings={data.settings}
+      games={data.games}
+      gamesLabel={data.games ? studio.mine : studio.add}
+      {visit}
+      {fromPeople}
+      membershipLabel={hides("store") ? undefined : membership.title}
+      membershipValue={data.free ? membership.now : undefined}
+      peopleLabel={list.title}
+      peopleValue={list.count(data.settings.people ?? 0)}
+      friendsLabel={hides("friends") ? undefined : pickPeopleWords(data.languages).friendsSee.title}
+      textsLabel={data.texts ? texts.title : undefined}
+      textsValue={data.texts ? texts.count(onOf(data.texts.on)) : undefined}
+      emailsLabel={data.emails ? emails.title : undefined}
+      emailsValue={data.emails ? emails.count(onOf(data.emails.on)) : undefined}
+      videoLabel={video.title}
+      videoValue={video[pickedVideoQuality()]}
+      movesWords={pickPeopleWords(data.languages).moves}
+      kept={data.kept}
+      lastPay={known ? lastPay : undefined}
+    />
+  {/key}
+{/snippet}
+
+{#if data.screen}{@render settings(data.screen)}{:else}{#key screenTries}
+    {#await settingsScreen()}
+      <Card
+        open
+        look="solid"
+        title={words.feed.settings}
+        onclose={() => visit("/feed")}
+        onlanguage={() => goto(resolve("/settings/[section]", { section: "language" }))}
+      >
+        <Spinner />
+      </Card>
+    {:then screen}
+      {@render settings(screen.default)}
+    {:catch}
+      <Card
+        open
+        look="solid"
+        title={words.feed.settings}
+        onclose={() => visit("/feed")}
+        onlanguage={() => goto(resolve("/settings/[section]", { section: "language" }))}
+      >
+        <p role="alert">{words.buy.loadFailedLine}</p>
+        <Button wide onclick={() => tryAgain(retryScreen)}>{words.common.tryAgain}</Button>
+      </Card>
+    {/await}
+  {/key}{/if}

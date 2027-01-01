@@ -4,6 +4,7 @@ import { Prisma } from "./generated/prisma/client.ts";
 import { settingsFixture } from "./settings.ts";
 import { openApp, pageRoot } from "./phone.ts";
 import { waitForState } from "./wait.ts";
+import { MAKER_AGREEMENT_VERSION } from "../../src/features/games/agreement.ts";
 
 export async function studio(page: Page, info: TestInfo, area: string) {
   const fixture = await settingsFixture(page, info, area);
@@ -40,7 +41,7 @@ export async function studio(page: Page, info: TestInfo, area: string) {
     buffer.writeUInt32BE(ms, buffer.indexOf("mvhd") + 20);
     await slot(shape).locator("input").setInputFiles({ name: "fern.mp4", mimeType: "video/mp4", buffer });
   };
-  const pictures = async () => {
+  const picture = async () => {
     const png = await page.evaluate(() => {
       const canvas = document.createElement("canvas");
       canvas.width = canvas.height = 640;
@@ -48,8 +49,11 @@ export async function studio(page: Page, info: TestInfo, area: string) {
       return canvas.toDataURL().split(",")[1]!;
     });
     const buffer = Buffer.from(png, "base64");
+    await slot("pictures").locator("input").setInputFiles({ name: "fern.png", mimeType: "image/png", buffer });
+  };
+  const pictures = async () => {
     for (let i = 1; i <= 3; i++) {
-      await slot("pictures").locator("input").setInputFiles({ name: "fern.png", mimeType: "image/png", buffer });
+      await picture();
       await expect(slot("pictures").locator('[data-state="added"]')).toHaveCount(i);
     }
   };
@@ -81,6 +85,7 @@ export async function studio(page: Page, info: TestInfo, area: string) {
     pick,
     slot,
     video,
+    picture,
     pictures,
     finish,
   };
@@ -104,7 +109,7 @@ export async function completeGame(page: Page, fixture: Awaited<ReturnType<typeo
   const pull = await db.gamePull.findFirstOrThrow({ where: { game: { slug } } });
   const now = new Date();
   if (live) {
-    await db.makerAgreement.create({ data: { userId: id, version: "4", acceptedAt: now } });
+    await db.makerAgreement.create({ data: { userId: id, version: MAKER_AGREEMENT_VERSION, acceptedAt: now } });
     await db.gameVersion.create({ data: { pullId: pull.id, gameId: pull.gameId, number: 0, sentAt: now } });
     await db.gameVersionLive.create({ data: { pullId: pull.id, gameId: pull.gameId, at: now, ageRating: "age_3" } });
   }

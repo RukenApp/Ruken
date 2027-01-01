@@ -328,7 +328,9 @@ it("takes a yes only from someone who played it from here since it was sent, and
     const before = await kept();
     await expect(decide(id, yes())).rejects.toMatchObject(refused);
     expect(await kept()).toBe(before);
+    expect(await checks.playedListing(staff, id)).toBe(false);
     await checks.lookListing(pressBy(staff), id, 1);
+    expect(await checks.playedListing(staff, id)).toBe(true);
     await decide(id, yes());
     await decide(back.id, no(["rude"]));
     // One in a game that isn't out, whose own version they play.
@@ -338,7 +340,9 @@ it("takes a yes only from someone who played it from here since it was sent, and
     });
     try {
       await expect(decide(waits.id, yes())).rejects.toMatchObject(refused);
+      expect(await checks.playedListing(staff, waits.id)).toBe(false);
       await checks.lookListing(pressBy(staff), waits.id, 1);
+      expect(await checks.playedListing(staff, waits.id)).toBe(true);
       await decide(waits.id, yes());
     } finally {
       await db.game.update({ where, data: { state, livePullId, pendingPullId: null, pendingSince: null } });
@@ -897,3 +901,57 @@ it("never accepts words its maker changed at the same moment", () =>
       expect(draft).toMatchObject({ name: "Not checked", state: "draft", extraId: out ? id : null });
     }
   }));
+
+it("reads every language of a game that waits together, and lets each in by itself, so one that changed stops none of the others", async () => {
+  const from = "Hop across the pond.",
+    { slug } = await db.game.findUniqueOrThrow({ where: { id: gameId } });
+  const sentLanguage = (code: string, to: string, data: object = {}) =>
+    db.languageDraft.create({
+      data: {
+        gameId,
+        code,
+        state: "waiting",
+        version: 1,
+        sentAt: at,
+        lines: [{ from, to, by: "maker", seen: true }],
+        ...data,
+      },
+    });
+  const german = await sentLanguage("de", "Hüpf über den Teich.", { sentAt: new Date(+at - 1000) }),
+    italian = await sentLanguage("it", "Salta oltre lo stagno.", { version: 2 });
+  await sentLanguage("pl", "Przeskocz staw.", { state: "draft", sentAt: null });
+  const line = (to: string) => [{ from, to, was: null }];
+  expect(await checks.languages(staff, slug)).toEqual({
+    writer: maker,
+    view: {
+      game: { slug, name: "Test Frog Hop" },
+      maker: (await db.user.findUniqueOrThrow({ where: { id: maker } })).name,
+      languages: [
+        { id: german.id, code: "de", version: 1, name: "German (Deutsch)", lines: line("Hüpf über den Teich.") },
+        { id: italian.id, code: "it", version: 2, name: "Italian (Italiano)", lines: line("Salta oltre lo stagno.") },
+      ],
+    },
+  });
+  await expect(checks.languages(await createUser(db), slug)).rejects.toMatchObject(GONE);
+  await expect(checks.languages(staff, "no-such-game")).rejects.toMatchObject(GONE);
+
+  // Its maker changed the German one after the page was read. Nobody played anything.
+  await db.languageDraft.update({ where: { id: german.id }, data: { version: 2 } });
+  const by = pressBy(staff);
+  await expect(checks.decideListing(by, german.id, yes(1))).rejects.toMatchObject(OLD);
+  expect(await checks.decideListing(by, italian.id, yes(2))).toEqual({ says: "Accepted." });
+  expect(await lines(italian.id)).toMatchObject([{ action: "listing.accept", subjectKind: "language" }]);
+  expect(await lines(german.id)).toEqual([]);
+  expect(await db.gameLanguage.findMany({ where: { gameId, code: { in: ["de", "it"] } } })).toMatchObject([
+    { code: "it" },
+  ]);
+  expect((await checks.languages(staff, slug)).view.languages.map(({ code }) => code)).toEqual(["de"]);
+
+  // A game off Ruken has nothing to check.
+  const { state } = await db.game.findUniqueOrThrow({ where: { id: gameId } });
+  await db.game.update({ where: { id: gameId }, data: { state: "taken_down" } });
+  await expect(checks.languages(staff, slug)).rejects.toMatchObject(GONE);
+  await db.game.update({ where: { id: gameId }, data: { state } });
+  await db.languageDraft.deleteMany({ where: { gameId, code: { in: ["de", "it", "pl"] } } });
+  await db.gameLanguage.deleteMany({ where: { gameId, code: "it" } });
+});

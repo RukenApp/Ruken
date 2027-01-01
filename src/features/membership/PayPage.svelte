@@ -10,6 +10,7 @@
   import Spinner from "../../lib/ui/Spinner.svelte";
   import Tile from "../../lib/ui/Tile.svelte";
   import { getWords } from "../../lib/ui/words.ts";
+  import { pickJoiningWords } from "../../lib/words/joining/index.ts";
   import CryptoCard, { type CryptoState } from "./CryptoCard.svelte";
   import type { WallClip } from "./GameWall.svelte";
   import JoinFrame from "./JoinFrame.svelte";
@@ -33,7 +34,8 @@
     available?: boolean;
     sample?: Sample;
   } = $props();
-  const { join: w, common } = getWords();
+  const { common, locale } = getWords(),
+    w = pickJoiningWords(locale);
   const initial = untrack(() => sample);
   const complete = initial && ["filled", "paying", "failed", "offbuy"].includes(initial);
   let number = $state(complete ? "4242 4242 4242 4242" : initial === "typing" || initial === "bad" ? "4242" : "");

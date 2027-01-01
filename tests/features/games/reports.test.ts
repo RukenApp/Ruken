@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { NOTE_MAX, readReport, REASON_WORDS, REPORT_REASONS } from "../../../src/features/games/games.ts";
+import { isUrgent, NOTE_MAX, readReport, REASON_WORDS, REPORT_REASONS } from "../../../src/features/games/games.ts";
 
 // What a report sends is never believed (report-a-game spec): only a known reason, and a note of 500 characters at most.
 
@@ -9,12 +9,16 @@ describe("readReport", () => {
     expect(REASON_WORDS[reason]).not.toBe("");
   });
 
-  it("puts the owner's three rules first", () => {
-    expect(REPORT_REASONS.slice(0, 3)).toEqual(["sexual", "gambling", "ads"]);
+  it("puts what can't wait first, then the owner's three rules", () => {
+    expect(REPORT_REASONS.filter(reason => isUrgent([{ reason }]))).toEqual(REPORT_REASONS.slice(0, 3));
+    expect(REPORT_REASONS.slice(3, 6)).toEqual(["sexual", "gambling", "ads"]);
   });
 
-  it("shows the nine reasons in order, in plain words", () => {
+  it("shows the twelve reasons in order, in plain words", () => {
     expect(REPORT_REASONS.map(reason => REASON_WORDS[reason])).toEqual([
+      "Harm to a child",
+      "A private picture shared without a yes",
+      "Someone could get hurt",
       "Sexual content",
       "Gambling",
       "Ads",

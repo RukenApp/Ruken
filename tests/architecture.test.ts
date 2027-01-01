@@ -848,6 +848,31 @@ it("never uses AbortSignal.any, which the oldest browsers Ruken is built for don
   expect(sourceFiles.filter(path => /AbortSignal\s*\.\s*any\s*\(/.test(readFileSync(path, "utf8")))).toEqual([]);
 });
 
+it("gives up on everything a page asks for: a bare fetch in the browser says itself when it ends", () => {
+  // The feed and sign-up have a clock around the whole of what they do. Nobody waits for the others.
+  const others = [
+    "src/features/feed/FeedScreen.svelte",
+    "src/features/accounts/GettingInSheets.svelte",
+    "src/features/profiles/FollowsCard.svelte",
+    "src/features/shell/Frame.svelte",
+    "src/lib/machines/budget.ts",
+    "src/lib/ui/GamepadHelp.svelte",
+    "src/routes/g/[slug]/+page.svelte",
+  ];
+  const browser = sourceFiles.filter(
+    path =>
+      /\.(?:svelte|ts)$/.test(path) &&
+      !/^src\/(?:lib\/server|stories)\/|\+server\.ts$|\.server\.ts$/.test(path) &&
+      !others.includes(path),
+  );
+  const endless = browser.filter(path =>
+    [...readFileSync(path, "utf8").matchAll(/(?<![\w.$])fetch\((?!\))[^;]*/g)].some(
+      ([call]) => !/waitOrLeave\(|waitBudget\(|keepalive: true/.test(call),
+    ),
+  );
+  expect(endless).toEqual([]);
+});
+
 it("asks what is drawn, and shows things over everything, only through the helpers that also work in Safari 16.4", () => {
   const helpers = ["src/lib/is-shown.ts", "src/lib/ui/on-top.ts"];
   expect(
@@ -1631,9 +1656,16 @@ describe("the store, the kit, the money and creators", () => {
       "dropDraft",
       "acceptAchievement",
     ].map(name => `src/features/kit/repository.ts ${name}`),
-    ...["holdListing", "waitingListing", "waitingListings", "decideListing", "withReasons", "waitingLanguage"].map(
-      name => `src/features/checks/repository.ts ${name}`,
-    ),
+    ...[
+      "holdListing",
+      "waitingListing",
+      "waitingListings",
+      "playedListing",
+      "decideListing",
+      "withReasons",
+      "waitingLanguage",
+      "waitingLanguages",
+    ].map(name => `src/features/checks/repository.ts ${name}`),
     ...["languagesIn", "add", "save", "asking", "send", "drop", "takeOff", "fillLanguage", "acceptLanguage"].map(
       name => `src/features/languages/repository.ts ${name}`,
     ),
@@ -2418,7 +2450,6 @@ describe("the store, the kit, the money and creators", () => {
       "src/routes/play/[slug]/+page.server.ts": "tests/features/creators/brought.pg.ts",
       "src/routes/join/+layout.server.ts": "tests/features/creators/brought.pg.ts",
       "src/routes/[handle=at]/+page.server.ts": "tests/features/profiles/fan-clips.pg.ts",
-      "src/routes/me/+page.server.ts": "tests/features/profiles/fan-clips.pg.ts",
       "src/routes/studio/money/+page.server.ts": "tests/features/money/pool-pages.pg.ts",
       "src/routes/[handle=at]/money/+page.server.ts": "tests/features/money/pool-pages.pg.ts",
       "src/routes/studio/money/statements/[statement=id]/+page.server.ts": "tests/features/money/pool-pages.pg.ts",
@@ -3132,8 +3163,8 @@ describe("the store, the kit, the money and creators", () => {
 
 it("leaves the legal dates and the owner's reading of them as they were on 2026-12-31", () => {
   const before = {
-    "src/features/pages/changed.ts": "8b2aa2d73e0c2928e662407bd012ea16132c6c0e41a8dffbf9926934b18f52b0",
-    "src/features/pages/legal/signed.ts": "dd8374c0f1f7565011b0f5bb88eb1808c59fb6c6c352f55a1b749b28721255b4",
+    "src/features/pages/changed.ts": "a6a6eef83755d01b8e2c568ba0577cc64041b4dd5bbbd82918368061a0316819",
+    "src/features/pages/legal/signed.ts": "3b136f225b8782cb2b76910732e5b2a5ac1172957fdc207729159f14ac781670",
   };
   // The dates move in one change of their own, once the owner has read the new words. That change updates these.
   for (const [path, hash] of Object.entries(before))

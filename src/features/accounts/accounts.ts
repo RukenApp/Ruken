@@ -1,13 +1,16 @@
+import { isEasyPassword } from "./easy-password.ts";
 import { credentials } from "./credentials.ts";
 import { sessionLabel } from "./session-label.ts";
 import type { Settings } from "./settings.ts";
 import { isSignInPausedFor } from "./sign-in-guards.ts";
 import { systemClock } from "../../lib/clock.ts";
+import { isOff } from "../../lib/hidden.ts";
 import type { AppRoot as Root } from "../../lib/server/root.ts";
 import { createRateLimiter, placeOf } from "../../lib/server/rate-limit.ts";
 import { bannedPhoneKey } from "../../lib/server/keys.ts";
 import { isMadeUpNumber } from "../../lib/server/text.ts";
 import {
+  accountBy,
   birthdayOf,
   database,
   detailsOf,
@@ -36,7 +39,9 @@ import { DiditAgeVerifier } from "./didit.ts";
 import { FakeAgeVerifier } from "./fake-age-check.ts";
 import { COUNTRIES, countryOf, minAgeIn, regionSetsAge } from "./countries.ts";
 import { typedNumber, hashNumber } from "./phone.ts";
-import { isEmail, typedEmail } from "./email.ts";
+import { isEmail, namesOf, signsInWith, typedEmail } from "./email.ts";
+import { said, sendFailureCode, sendNotice } from "./notices.ts";
+import { messagesIn } from "./text-words.ts";
 import { ageBand, ageCheck, isAdultOn, type BirthDate } from "./age.ts";
 import { keepPending, takePending } from "./pending-sign-up.ts";
 import { isKnownAdult } from "./birthday.ts";
@@ -48,6 +53,7 @@ export * from "./accounts.browser.ts";
 export { textCountryOpenThenForget } from "./opening-text.ts";
 export { fitText, messagesIn } from "./text-words.ts";
 export { saidReason } from "./standing.ts";
+export { FACE, faceOf } from "./face.ts";
 export { tellLetIn } from "./let-in.ts";
 export { tellOwner } from "./tell-owner.ts";
 export {
@@ -57,6 +63,7 @@ export {
   closable,
   closeForGood,
   closeStudio,
+  stopUsing,
   heldAt,
   lockComputers,
   mayOwn,
@@ -118,7 +125,7 @@ export function accountsOf(root: Root, db = database(), clock = systemClock, req
   const rows = repository(db, clock);
   const limiter = createRateLimiter(db, clock);
   const deps = { prisma: db, clock, limiter };
-  const { secret, baseURL, production } = root.auth;
+  const { secret, baseURL, production, lasting = secret } = root.auth;
   const pending = { db, clock, secret };
   const verifier = production ? new DiditAgeVerifier(root.ageCheck, clock) : new FakeAgeVerifier();
   let instance: ReturnType<typeof createAuth> | undefined;
@@ -133,6 +140,7 @@ export function accountsOf(root: Root, db = database(), clock = systemClock, req
       mailer: root.mailer,
       cookies: cookiePolicy(baseURL),
       runInBackground: root.runInBackground,
+      emailOnly: isOff(root, "phone"),
       resetGoes: way => {
         resetWent = way;
       },
@@ -169,6 +177,17 @@ export function accountsOf(root: Root, db = database(), clock = systemClock, req
   function finishAnyway<T>(work: () => Promise<T>) {
     return new Promise<T>((done, failed) => root.runInBackground(() => work().then(done, failed)));
   }
+  /** Tells one number or address something about its account, after the answer has gone. */
+  function tell(to: string, what: "deleting" | "onList", language: string | null = null) {
+    root.runInBackground(async () => {
+      try {
+        const w = await messagesIn(language, root.language);
+        await sendNotice(root, to, said(w[what], baseURL, w.locale));
+      } catch (error) {
+        console.warn("Account notice failed", what, sendFailureCode(error));
+      }
+    });
+  }
   async function checkSignUp(
     number: string,
     browser: string,
@@ -177,11 +196,12 @@ export function accountsOf(root: Root, db = database(), clock = systemClock, req
     country = "",
     invite = "",
   ) {
-    if (!(await limiter.hit(`api:signup:${address}`, { max: 10, windowMs: 900_000 })).allowed) return "many" as const;
+    if (!(await limiter.hit(`api:signup:${placeOf(address)}`, { max: 10, windowMs: 900_000 })).allowed)
+      return "many" as const;
     const kept = await takePending(pending, { number, browser });
     // One begun just before Ruken became 18+ starts over, and is told how old they need to be.
     if (kept && root.adultsOnly && !isAdultOn(kept.adultOn, clock)) return "old" as const;
-    if (!kept || (await rows.isTaken(number, bannedPhoneKey(secret)))) return "old" as const;
+    if (!kept || (await rows.isTaken(number, bannedPhoneKey(lasting)))) return "old" as const;
     return finishAnyway(async () => {
       const response = await postPhone("verify", address, { phoneNumber: number, code });
       if (!response.ok) return await codeFailure(response);
@@ -198,6 +218,8 @@ export function accountsOf(root: Root, db = database(), clock = systemClock, req
         await removeHalfMadeAccount(db, user.id);
         return "failed" as const;
       }
+      // By email alone: a text is paid for, and the page they are on says the same.
+      if (waits && root.inviteOnly && isEmail(number)) tell(number, "onList");
       return { ...(await joined(response, user.id, kept.adultOn)), waits };
     });
     async function joined(response: Response, userId: string, adultOn: Date) {
@@ -214,6 +236,8 @@ export function accountsOf(root: Root, db = database(), clock = systemClock, req
    * What the form says somebody signs in with, written one way: the address when it has one, else the number. Null when it can't be
    * one. From here on both are called `number`: every limit, code and pause below holds for either (auth.ts).
    */
+  /** Phone sign-in is off: nobody joins with a number, and none gets a text. Someone who has one can still sign in with it and their password. */
+  const emailOnly = isOff(root, "phone");
   const nameOf = ({ country, phone, email }: { country: string; phone: string; email?: string }) =>
     email ? typedEmail(email, production) : typedNumber(country, phone);
   return {
@@ -235,6 +259,8 @@ export function accountsOf(root: Root, db = database(), clock = systemClock, req
     playerOf: rows.playerOf,
     async settings(id: string, consent: Settings["consent"], country: string | null, date?: Date): Promise<Settings> {
       const { refused, ...summary } = await rows.settings(id);
+      // Their codes go to their email then, so Settings speaks of that one.
+      if (emailOnly && summary.email) summary.ending = "";
       const state = summary.teen ? await this.parents().stateOf(id) : "none";
       return {
         ...summary,
@@ -247,6 +273,7 @@ export function accountsOf(root: Root, db = database(), clock = systemClock, req
     },
     sessions: rows.sessions,
     saveLanguage: rows.saveLanguage,
+    agreeToTerms: rows.agreeToTerms,
     learnerOf: rows.learnerOf,
     saveName: (userId: string, typed: string, handle: string) => rows.saveName(userId, typed, handle, root.looker),
     savePlace: (id: string, country: string, region: string | null) => rows.savePlace(id, country, region, secret),
@@ -260,6 +287,12 @@ export function accountsOf(root: Root, db = database(), clock = systemClock, req
     joinWithInvite: (userId: string, invite: string) => joinWithInvite(db, userId, invite),
     /** Lets someone in who still waits when Ruken opens to all, so that they aren't shut out if it is invite only again. */
     comeIn: (userId: string) => db.$transaction(tx => stopWaiting(tx, userId)),
+    /** They joined with a phone number, which gets no codes now, and have no email here yet. */
+    needsEmail: async (number: string) => {
+      if (!emailOnly || isEmail(number)) return false;
+      const user = await accountBy(db, number);
+      return !!user && !signsInWith(user).email;
+    },
     /** Signed in, but waiting to be let in, which is only while Ruken is invite only. */
     waits: async (number: string) => root.inviteOnly && (await isWaiting(db, number)),
     async beginSignUp(input: {
@@ -279,8 +312,9 @@ export function accountsOf(root: Root, db = database(), clock = systemClock, req
       const age = ageCheck(input.birthDate, clock, root.adultsOnly ? ADULT_AGE : minAgeIn(input.country, input.region));
       if (age.kind === "invalid" || age.kind === "too-young") return age.kind;
       const number = nameOf(input);
-      if (!number || (!production && !isEmail(number) && !isMadeUpNumber(number))) return "bad-phone";
+      if (!number || (!isEmail(number) && (emailOnly || (!production && !isMadeUpNumber(number))))) return "bad-phone";
       if (!input.browser || input.password.length < 8 || input.password.length > 128) return "invalid";
+      if (isEasyPassword(input.password)) return "easy";
       // New addresses are free to make and numbers are not, so one place gets fewer goes at them in a day.
       if (isEmail(number) && !(await limiter.hit(`api:signup-email:${placeOf(input.address)}`, EMAIL_SIGN_UPS)).allowed)
         return "too-many";
@@ -289,7 +323,7 @@ export function accountsOf(root: Root, db = database(), clock = systemClock, req
       await keepPending(pending, { number, browser: input.browser, passwordHash, adultOn: new Date(age.adultOn) });
       const response = await postPhone("send-otp", input.address, { phoneNumber: number });
       if (!response.ok) return response.status === 429 ? "too-many" : "not-sent";
-      return (await rows.isTaken(number, bannedPhoneKey(secret))) ? "taken" : "sent";
+      return (await rows.isTaken(number, bannedPhoneKey(lasting))) ? "taken" : "sent";
     },
     checkSignUp,
     async finishSignUp(number: string, browser: string, code: string, address: string, invite = "") {
@@ -303,6 +337,7 @@ export function accountsOf(root: Root, db = database(), clock = systemClock, req
     },
     async signIn(phoneNumber: string, password: string, address: string, otp?: string) {
       if (otp !== undefined) {
+        if (isEasyPassword(password)) return "easy";
         const reset = await postPhone("reset-password", address, { phoneNumber, otp, newPassword: password });
         if (!reset.ok) return codeFailure(reset);
         await rows.clearPasswordAttempts(hashNumber(phoneNumber, secret), address);
@@ -319,6 +354,7 @@ export function accountsOf(root: Root, db = database(), clock = systemClock, req
       const typed = email ? typedEmail(email, production) : null;
       if (
         !entry ||
+        (emailOnly && !email) ||
         (email
           ? !typed
           : !/^\+[1-9]\d{7,14}$/.test(phone) ||
@@ -326,7 +362,10 @@ export function accountsOf(root: Root, db = database(), clock = systemClock, req
             (!production && !isMadeUpNumber(phone)))
       )
         return 400;
-      if (!(await limiter.hit(`api:waitlist:${hashNumber(address, secret)}`, { max: 10, windowMs: 3600000 })).allowed)
+      if (
+        !(await limiter.hit(`api:waitlist:${hashNumber(placeOf(address), secret)}`, { max: 10, windowMs: 3600000 }))
+          .allowed
+      )
         return 429;
       await rows.waitlist(country, typed ?? phone);
       return 200;
@@ -335,22 +374,36 @@ export function accountsOf(root: Root, db = database(), clock = systemClock, req
       createParentAsks({
         db,
         clock,
+        emailOnly,
         texting: () => ({ secret, texter: root.texter, mailer: root.mailer, production, language: root.language }),
         teenPersonal: () => teenPersonal,
         limits: () => readParentAskLimits(root.parentAsks.limits, console.warn),
       }),
+    /** Null for someone who began too many today: each one costs us money. */
     async startAgeCheck(userId: string, returnUrl: string) {
+      const begun = `api:age-check:${userId}`,
+        daily = { max: 5, windowMs: 86_400_000 };
+      // One that couldn't begin costs nothing and isn't counted for the day. The tries are, so that many at once don't all get by.
+      if ((await limiter.count(begun, daily)) >= daily.max) return null;
+      if (!(await limiter.hit(`api:age-check-try:${userId}`, { max: 10, windowMs: 600_000 })).allowed)
+        throw new Error("Too many age checks at once");
       const session = await verifier.startSession({ userId, returnUrl });
+      await limiter.hit(begun, daily);
       await rows.recordAttempt(userId, production ? "didit" : "fake", session.sessionId);
       return session;
     },
     async webhook(request: Request) {
       const result = await verifier.parseWebhook(request);
-      return result.ok && rows.complete(result);
+      return result.ok ? rows.complete(result) : "heard" in result && !!result.heard;
     },
     fakeResult: (result: Parameters<typeof rows.complete>[0], userId: string) =>
       !production && rows.complete(result, userId),
-    requestDeletion: (userId: string, keepSessionId: string | null) => requestDeletion(deps, userId, keepSessionId),
+    async requestDeletion(userId: string, keepSessionId: string | null) {
+      const user = await rows.credentials(userId),
+        asked = await requestDeletion(deps, userId, keepSessionId);
+      if (user && asked !== "staff") for (const to of namesOf(signsInWith(user))) tell(to, "deleting", user.language);
+      return asked;
+    },
     restoreOnSignIn: (userId: string) => restoreOnSignIn(db, clock, userId),
     purge(money: LeaverMoney, closeCreator: NonNullable<PurgeDeps["closeCreator"]>) {
       if (!secret) throw new Error("Authentication unavailable");

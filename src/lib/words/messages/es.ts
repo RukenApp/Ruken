@@ -9,6 +9,12 @@ export const words = {
     button: "Iniciar sesión",
     body: (site: string) => `Ruken: ya puedes entrar. Inicia sesión y empieza a jugar: ${site}/sign-in`,
   },
+  onList: {
+    subject: "Estás en la lista de espera de Ruken",
+    button: "Ver los clips",
+    body: (site: string) =>
+      `Estás en la lista de espera. Dejamos entrar a la gente poco a poco y te enviaremos un correo cuando te toque. Mientras esperas, puedes ver todos los clips: ${site}/feed`,
+  },
   already: {
     subject: "Ya tienes una cuenta de Ruken",
     button: "Iniciar sesión",
@@ -19,6 +25,19 @@ export const words = {
     button: "Elegir otra contraseña",
     body: (site: string) =>
       `Ruken: tienes una contraseña nueva y cerramos todas tus sesiones. ¿Fue otra persona? Elige otra: ${site}/forgot-password`,
+  },
+  deleting: {
+    subject: "Tu cuenta de Ruken se va a eliminar",
+    button: "Conservar mi cuenta",
+    body: (site: string) =>
+      `Ruken: tu cuenta se eliminará en 14 días. Para conservarla, inicia sesión antes: ${site}/sign-in`,
+  },
+  newSignIn: {
+    subject: "Nuevo inicio de sesión en tu Ruken",
+    button: "Elegir otra contraseña",
+    device: { phone: "Teléfono", tablet: "Tableta", computer: "Computadora" },
+    body: (site: string, where: string) =>
+      `Ruken: nuevo inicio de sesión en tu cuenta (${where}). ¿No fuiste tú? Elige otra contraseña: ${site}/forgot-password`,
   },
   signInPaused: {
     subject: "El acceso a Ruken está en pausa",

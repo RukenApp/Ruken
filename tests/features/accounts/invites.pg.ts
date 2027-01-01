@@ -84,7 +84,7 @@ async function begin(way: "email" | "phone") {
       phone,
       email,
       birthDate: { year: 2000, month: 3, day: 4 },
-      password: "abcdefgh",
+      password: "fernmoss",
       browser,
       address: from,
     }),
@@ -105,6 +105,9 @@ for (const way of ["email", "phone"] as const) {
     expect(answer).toMatchObject({ waits: true, adult: true });
     expect(await since(id)).toEqual(new Date(clock.epochMs()));
     expect(await service.waits(name)).toBe(true);
+    // The email says so too, so that they know which address we write to. A text would cost money and say no more.
+    while (tasks.length) await Promise.all(tasks.splice(0));
+    expect(mailer.last(name)?.subject).toBe(way === "email" ? "You're on the Ruken wait list" : undefined);
     // Once the switch is off, nobody waits.
     inviteOnly = false;
     expect(await service.waits(name)).toBe(false);

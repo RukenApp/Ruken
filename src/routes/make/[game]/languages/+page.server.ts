@@ -7,7 +7,7 @@ export const load: PageServerLoad = async event => {
   const game = await editable(event),
     { slug, name } = game,
     making = makingLanguages(game, event.locals.root);
-  const page = { menu: false, slug, name, ai: making.ai, off: game.state === "taken_off" };
+  const page = { menu: "computer", slug, name, ai: making.ai, off: game.state === "taken_off" };
   try {
     return { ...page, languages: await making.list() };
   } catch (cause) {

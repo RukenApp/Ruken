@@ -90,7 +90,7 @@
   <div class="screen" inert={!!card} class:empty data-plain={empty ? "" : undefined} data-pad="line">
     <TopRow overClip left={empty ? undefined : volume}>
       {#snippet center()}<Tabs {tabs} value={tab} label="Feed" overClip />{/snippet}
-      {#snippet buttons()}<IconButton icon="search" label="Search" overClip />{/snippet}
+      {#snippet buttons()}<IconButton icon="search" label="Search" overClip data-in-menu="" />{/snippet}
     </TopRow>
     {#if empty}
       <FeedEnd {tab} />

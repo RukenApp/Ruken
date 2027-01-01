@@ -8,11 +8,19 @@
   import type { Held } from "../../lib/ui/held-clips.ts";
   import { moves } from "../../lib/ui/moves.ts";
   import { sound } from "./sound.ts";
+  import { watchTouches } from "./touches.ts";
+  import Icon from "../../lib/ui/Icon.svelte";
   let {
     items,
     index = $bindable(),
     covered,
+    still = false,
     onclip,
+    onfirst,
+    ondropped,
+    onlike,
+    onhold,
+    onpull,
     playing,
     held = $bindable(),
     failed = $bindable(),
@@ -22,7 +30,18 @@
     items: ListedItem<Item>[];
     index: number;
     covered: boolean;
+    /** The page is a sheet over the feed, so its pictures are enough and no clip is fetched. */
+    still?: boolean;
     onclip: () => void;
+    /** A first tap, which a second one may follow, and that tap leading nowhere after all. */
+    onfirst: () => void;
+    ondropped: () => void;
+    /** Two taps on the clip. */
+    onlike: () => void;
+    /** A finger held on the clip. */
+    onhold?: () => void;
+    /** Asks for the feed again: a finger pulled the first clip down. */
+    onpull?: () => void;
     playing: (id: string) => void;
     /** The frame the current clip was left on. */
     held?: Held;
@@ -34,6 +53,8 @@
   let moving = $state(false),
     played = $state("");
   let frame = 0;
+  let touches: ReturnType<typeof watchTouches> | undefined;
+  let heart = $state.raw<{ x: number; y: number }>();
   // Where a key, the gamepad or a step button is sliding to. Focus given to a pinned control can stop the slide between two
   // clips, so once the pager is still it slides on from there. A finger or a wheel takes over.
   let target: number | undefined;
@@ -60,9 +81,14 @@
     tries = 3;
     settle();
   }
-  function takeOver() {
+  function takeOver(event: Event) {
     target = undefined;
+    const at = onpull && index === 0 && "touches" in event && (event as TouchEvent).touches[0];
+    // Only the numbers: Safari can use one touch for the whole press, so it moves along with the finger.
+    if (at) from = { clientX: at.clientX, clientY: at.clientY };
   }
+  /** Where a finger came down on the first clip. The browser keeps its own pull for the page, and here the pager is what scrolls. */
+  let from = $state.raw<{ clientX: number; clientY: number }>();
   // Keep the snapped end panel at the first new clip. Leave an in-progress swipe alone.
   let previous = untrack(() => items.length);
   $effect(() => {
@@ -96,6 +122,8 @@
     }
     if (moving) settle();
   }
+  /** Another press wins over a tap that still waits for a second one. */
+  export const dropTap = () => touches?.drop();
   export function restore(at: number) {
     target = undefined;
     height = pager.clientHeight;
@@ -125,6 +153,22 @@
     early = false;
   });
   onMount(() => {
+    const watched = (touches = watchTouches(pager, {
+      once: () => onclip(),
+      first: () => onfirst(),
+      dropped: () => ondropped(),
+      twice(at) {
+        const { left, top } = pager.getBoundingClientRect();
+        heart = { x: at.x - left, y: at.y - top };
+        navigator.vibrate?.(10);
+        onlike();
+      },
+      held() {
+        if (!onhold) return;
+        navigator.vibrate?.(10);
+        onhold();
+      },
+    }));
     if (!covered) height = pager.clientHeight;
     const sizes = new ResizeObserver(resize);
     sizes.observe(pager);
@@ -139,6 +183,7 @@
     const observer = new PerformanceObserver(list => record(list.getEntries()));
     observer.observe({ entryTypes: ["resource"] });
     return () => {
+      watched.stop();
       sizes.disconnect();
       observer.disconnect();
       cancelAnimationFrame(frame);
@@ -156,6 +201,11 @@
   onscroll={scroll}
   onfocusin={resume}
 >
+  {#if from && onpull}
+    {#await import("./PullDown.svelte") then pull}
+      <pull.default pager={() => pager} {from} {onpull} onend={() => (from = undefined)} />
+    {/await}
+  {/if}
   {#each items as item, i (item.entryKey)}
     <section
       data-id={item.id}
@@ -166,9 +216,9 @@
     >
       {#if Math.abs(i - index) <= 1}
         <FeedClip
-          {onclip}
+          onclip={event => touches?.press(event)}
           {item}
-          active={!covered && i === index}
+          active={!covered && !still && i === index}
           ahead={i === index + 1 && played === items[index]?.entryKey}
           next={() => move(1)}
           failure={bad => (failed = bad)}
@@ -196,7 +246,22 @@
     </section>
   {/key}
   <!-- The browser scrolls the pager only for a touch that starts inside it, so the controls stay in it, pinned over the clips. -->
-  {#if controls}<div class="controls"><div>{@render controls()}</div></div>{/if}
+  {#if controls}<div class="controls">
+      <div>
+        {#key heart}
+          {#if heart}<span
+              class="heart"
+              aria-hidden="true"
+              style:left="{heart.x}px"
+              style:top="{heart.y}px"
+              onanimationend={() => (heart = undefined)}
+            >
+              <Icon name="heart" filled />
+            </span>{/if}
+        {/key}
+        {@render controls()}
+      </div>
+    </div>{/if}
 </div>
 
 <style>
@@ -238,12 +303,44 @@
     background: var(--feed-shade);
     pointer-events: none;
   }
+  /* Two taps like the clip, so they mustn't zoom the page, and a held finger opens a card, not the phone's own menu. */
+  section :global(video) {
+    touch-action: manipulation;
+    -webkit-touch-callout: none;
+  }
+  .heart {
+    position: absolute;
+    display: grid;
+    color: var(--chalk);
+    translate: -50% -50%;
+    animation: heart var(--move-heart) var(--move-ease) both;
+  }
+  .heart :global(svg) {
+    width: var(--target-big);
+    height: var(--target-big);
+  }
+  @keyframes heart {
+    from {
+      opacity: 0;
+      scale: 0.6;
+    }
+    30%,
+    60% {
+      opacity: 1;
+      scale: 1.2;
+    }
+    to {
+      opacity: 0;
+      scale: 1;
+    }
+  }
   .last {
     display: grid;
     place-items: center;
     padding: var(--feed-bottom) var(--space-3);
   }
-  @media (max-height: 31.25rem) and (orientation: landscape), (min-width: 68.75rem) and (min-height: 37.5rem) {
+  @media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape),
+    (min-width: 68.75rem) and (min-height: 37.5rem) {
     .last {
       padding-block: var(--target-big) var(--space-2);
     }

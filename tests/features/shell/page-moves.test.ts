@@ -92,9 +92,32 @@ it("a move that the browser refuses doesn't stop its page, or the one after it",
 
 it("the frame the feed was left on is forgotten when a swipe leaves it later", async () => {
   animated = false;
-  await listen(go("/search"));
-  await listen(go("/search", { type: "popstate", delta: -1, event: { hasUAVisualTransition: true } }));
+  await listen(go("/search", { complete: Promise.resolve() }));
+  const swipe = { type: "popstate", delta: -1, event: { hasUAVisualTransition: true }, complete: Promise.resolve() };
+  await listen(go("/search", swipe));
   expect(takeFrame()).toBeUndefined();
   await listen(go("/search"));
   expect(takeFrame()?.at).toBe(3);
+});
+
+it("Back moves the page back while the next page still comes in, when Kit says it leaves the one it goes to", async () => {
+  animated = true;
+  await listen(go("/search"));
+  await listen(go("/feed", { type: "popstate", delta: -1, event: {} }));
+  expect(document.documentElement.dataset.going).toBe("back");
+});
+
+it("a page asked for twice still moves in, and Back out of Settings on its way in still counts as Settings", async () => {
+  animated = true;
+  const page = document as unknown as { startViewTransition: (change: () => unknown) => unknown };
+  const start = page.startViewTransition,
+    cards: unknown[] = [];
+  let started = 0;
+  page.startViewTransition = change => (started++, start(change));
+  document.documentElement.toggleAttribute = (name, on) => name === "data-cards" && !!cards.push(on);
+  await listen(go("/settings"));
+  await listen(go("/settings"));
+  await listen(go("/feed", { type: "popstate", delta: -1, event: {} }));
+  expect(started).toBe(3);
+  expect(cards).toEqual([true, true, true]);
 });

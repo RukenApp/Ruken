@@ -86,7 +86,13 @@ type Opened = {
   preview: { name: string; line: string; picture: string | null };
   fullBleed: boolean;
 };
-const open = (post: string, who: string | null = null, ageBand: Band = "adult", production = false) =>
+const open = (
+  post: string,
+  who: string | null = null,
+  ageBand: Band = "adult",
+  production = false,
+  using: object | null = null,
+) =>
   inside(async () =>
     load({
       params: { post },
@@ -97,6 +103,7 @@ const open = (post: string, who: string | null = null, ageBand: Band = "adult", 
       cookies: { get: () => who },
       locals: {
         root: rootFor(production),
+        using,
         viewer: who === null ? null : { userId: who, ageBand },
         consent: { day: null, analytics: false, errors: false },
       },
@@ -108,6 +115,16 @@ const missing = (...asked: Parameters<typeof open>) =>
     () => "It opened",
     (error: unknown) => JSON.stringify(error),
   );
+
+it("leads whoever uses a studio to the post's game, and never shows them their own likes there as the studio's", async () => {
+  const post = await stream(await person()),
+    who = await person();
+  await expect(open(post, who, "adult", false, { id: "fern" })).rejects.toMatchObject({
+    status: 303,
+    location: "/g/" + orbit.slug,
+  });
+  expect(await missing("nothing-here", who, "adult", false, { id: "fern" })).toContain("404");
+});
 
 it("keeps the local player and channel outside the app shell and out of production", async () => {
   const get = async (page: string, place: string, production: boolean, name = "rosa") => {

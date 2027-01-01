@@ -580,7 +580,7 @@ it("tells a banned number what it tells one that has an account, and sends it no
       country: "US",
       region: null,
       birthDate: { year: 2000, month: 3, day: 4 },
-      password: "abcdefgh",
+      password: "fernmoss",
       browser,
       address,
     };

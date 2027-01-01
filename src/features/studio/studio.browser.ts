@@ -26,6 +26,7 @@ export { default as AchievementScreen } from "./AchievementScreen.svelte";
 export { default as AchievementQuestion } from "./AchievementQuestion.svelte";
 export type { MyAward } from "./awards.ts";
 export { default as KitPage } from "./KitPage.svelte";
+export { default as DidPage } from "./history/DidPage.svelte";
 export { default as HistoryPage } from "./history/HistoryPage.svelte";
 export { default as StudioRooms } from "./helpers/StudioRooms.svelte";
 export { default as HelpersPage } from "./helpers/HelpersPage.svelte";

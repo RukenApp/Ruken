@@ -11,7 +11,9 @@
     type ReportedPost,
     ToCheck,
     CaseScreen,
+    LanguagesCase,
     ListingCase,
+    type Languages,
     type Listing,
     ReportsList,
     ReportCase,
@@ -96,6 +98,7 @@
     plays: "live",
     stop: null,
     own: null,
+    played: true,
     off: false,
     lock: null,
     locks: true,
@@ -200,6 +203,37 @@
       ],
     },
   };
+  const languages: Languages = {
+    game: listed.game,
+    maker: listed.maker,
+    own: null,
+    languages: [
+      { id: "l".repeat(24), code: "ar", version: 1, ...arabic.asked } as Languages["languages"][number],
+      {
+        id: "j".repeat(24),
+        code: "ja",
+        version: 2,
+        name: "Japanese (日本語)",
+        lines: [
+          { from: "Hop across the pond.", to: "池を飛び越えよう。", was: "池を渡ろう。" },
+          { from: "Party hats", to: "パーティー帽子", was: null },
+        ],
+      },
+      {
+        id: "r".repeat(24),
+        code: "ru",
+        version: 1,
+        name: "Russian (Русский)",
+        lines: [{ from: "Hop across the pond.", to: "Перепрыгните через пруд.", was: null }],
+      },
+    ],
+  };
+  const japaneseToo = {
+    ...queue.listings[2]!,
+    id: "j".repeat(24),
+    name: "Japanese (日本語)",
+    since: "2026-12-17T17:01Z",
+  };
   const view: Review = {
     slug: "hop-lab",
     name: "Hop Lab",
@@ -218,6 +252,7 @@
     rest: null,
     canRemove: true,
     canPlay: true,
+    played: true,
     parts: ["name", "one_line", "files", "about", "pictures"],
     rows: [
       { title: "One line", value: "Hop from one lily pad to the next.", before: null },
@@ -515,6 +550,17 @@
     } as Listing}
   />
 </Story>
+<Story asChild name="LanguagesCase ready"><LanguagesCase onback={() => {}} view={languages} /></Story>
+<Story asChild name="LanguagesCase asking"><LanguagesCase onback={() => {}} view={languages} asking /></Story>
+<Story asChild name="LanguagesCase one">
+  <LanguagesCase onback={() => {}} view={{ ...languages, languages: languages.languages.slice(0, 1) }} />
+</Story>
+<Story asChild name="LanguagesCase own">
+  <LanguagesCase onback={() => {}} view={{ ...languages, own: "yours" }} />
+</Story>
+<Story asChild name="ToCheck languages together">
+  <ToCheck onback={() => {}} view={{ ...queue, waiting: [], listings: [...queue.listings, japaneseToo] }} />
+</Story>
 <Story asChild name="ListingCase version"><ListingCase onback={() => {}} view={version} /></Story>
 <Story asChild name="ListingCase version change">
   <ListingCase
@@ -551,6 +597,9 @@
 <Story asChild name="ListingCase own"><ListingCase onback={() => {}} view={{ ...extra, own: "yours" }} /></Story>
 <Story asChild name="ListingCase send back"><ListingCase onback={() => {}} view={extra} initial="sent_back" /></Story>
 <Story asChild name="ListingCase let in"><ListingCase onback={() => {}} view={extra} initial="accepted" /></Story>
+<Story asChild name="ListingCase let in, not played">
+  <ListingCase onback={() => {}} view={{ ...extra, played: false }} initial="accepted" />
+</Story>
 <Story asChild name="ListingCase let a change in">
   <ListingCase onback={() => {}} view={change} initial="accepted" />
 </Story>
@@ -644,6 +693,9 @@
 </Story>
 <Story asChild name="CaseScreen let in">
   <CaseScreen onback={() => {}} view={{ ...view, kind: "game", canRemove: false }} initial="accept" />
+</Story>
+<Story asChild name="CaseScreen let in, not played">
+  <CaseScreen onback={() => {}} view={{ ...view, played: false }} initial="accept" />
 </Story>
 <Story asChild name="CaseScreen picture on news">
   <CaseScreen

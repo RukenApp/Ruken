@@ -18,6 +18,7 @@ export interface MoneyNotice {
   href: string;
   icon: IconName;
   face: string | null;
+  /** Their photo. Money's own rows don't know it yet. */ photo: string | null;
 }
 type Row = Pick<MoneyNotice, "title" | "href"> & Partial<Pick<MoneyNotice, "line" | "needs" | "icon" | "face">>;
 
@@ -121,6 +122,7 @@ export const moneyNotice = (one: MoneyNews, w: MoneyPageWords, f: MoneyFormat): 
   needs: null,
   icon: "coin",
   face: null,
+  photo: null,
   ...rowOf(one, w, f),
   id: `${one.kind}:${one.id}`,
   kind: "money",

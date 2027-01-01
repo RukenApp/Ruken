@@ -54,7 +54,7 @@ afterAll(async () => {
 });
 
 const address = "192.0.2.8",
-  password = "abcdefgh";
+  password = "fernmoss";
 const form = () => ({
   country: "US",
   region: null,
@@ -251,6 +251,44 @@ it("emails a code for a forgotten password, lifts the pause, and tells the inbox
   expect(await service.signIn(email, "newpassword", address)).toBeArray();
 });
 
+it("emails about a sign-in on a kind of device, or in a country, where they weren't signed in", async () => {
+  const { id, email } = await join(),
+    { prisma } = database;
+  const signIn = async (agent: string, country: string, regionCode: string | null = null) => {
+    mailer = createFakeMailer();
+    await prisma.rateLimit.deleteMany();
+    const request = new Request("http://localhost:5173/", { headers: { "user-agent": agent } }),
+      from = Object.assign(Object.create(root), { placeOf: () => ({ country, regionCode, city: null }) });
+    expect(await accountsOf(from, prisma, clock, request).signIn(email, password, address)).toBeArray();
+    await settled();
+    return mailer.last(email);
+  };
+  const iphone = "Mozilla/5.0 (iPhone) Mobile",
+    mac = "Mozilla/5.0 (Macintosh)";
+  // Whoever just joined is told nothing.
+  expect(await signIn(iphone, "US", "TX")).toBeNull();
+  const before = new Date(Date.now() - 86400000);
+  await prisma.user.update({
+    where: { id },
+    data: { createdAt: before, accounts: { updateMany: { where: {}, data: { updatedAt: before } } } },
+  });
+  expect(await signIn(iphone, "US", "TX")).toBeNull();
+  // A trip inside the country is still the same.
+  expect(await signIn(iphone, "US", "CA")).toBeNull();
+  expect(await signIn(mac, "US", "TX")).toEqual({
+    subject: "New sign-in to your Ruken",
+    body: "New sign-in to your account (Computer, TX, US). Not you? Choose a new password: http://localhost:5173/forgot-password",
+  });
+  expect(await signIn(mac, "US", "TX")).toBeNull();
+  expect((await signIn(iphone, "FR"))?.body).toContain("(Phone, FR)");
+});
+
+it("answers a forgotten password the same for an email no account uses, and mails nobody", async () => {
+  expect(await service.forgot("nobody@example.com", address)).toBe("sent");
+  await settled();
+  expect(mailer.last("nobody@example.com")).toBeNull();
+});
+
 it("adds an email to a phone account and a phone to an email account, and tells both", async () => {
   const { id, email } = await join(),
     phone = "+13125550102",
@@ -279,7 +317,7 @@ it("adds an email to a phone account and a phone to an email account, and tells 
   await settled();
   expect([mailer.last(email)?.subject, texter.last(phone)?.body]).toEqual([
     "Your Ruken email changed",
-    expect.stringContaining("email changed"),
+    expect.stringMatching(/email changed\. If this wasn't you, visit \S+\/contact for help/),
   ]);
   expect(await service.signIn(email, password, address)).toBeString();
   for (const name of [next, phone]) expect(await service.signIn(name, password, address)).toBeArray();
@@ -386,6 +424,9 @@ it("says every code and note in the language the person picked, whoever's page a
     expect(await service.forgot(phone, address)).toBe("sent");
     await settled();
     expect(codes.at(-1)).toBe("zz");
+    // Whoever asked to delete it, its owner hears of it in time to keep it.
+    expect(await service.requestDeletion(id, null)).toHaveProperty("purgeAfter");
+    expect(await heard()).toEqual(["zz deleting", "zz deleting"]);
   } finally {
     spoken.splice(1);
   }

@@ -96,6 +96,7 @@ import * as versions from "../../src/routes/api/v1/games/[game]/versions/+server
 import * as picks from "../../src/routes/api/v1/games/[game]/picks/+server.ts";
 import * as pick from "../../src/routes/api/v1/games/[game]/picks/[pick]/+server.ts";
 import { POST as sendPick } from "../../src/routes/api/v1/games/[game]/picks/[pick]/send/+server.ts";
+import { MAKER_AGREEMENT_VERSION } from "../../src/features/games/agreement.ts";
 
 const tasks: (() => Promise<void>)[] = [];
 let db: TestDatabase;
@@ -417,7 +418,7 @@ it("pins start, pending, slow, declined, incorrect and expired answers", async (
     const started = await post("start", {});
     expect(started.status).toBe(200);
     const input = await started.json();
-    expect(input.link).toBe("http://localhost/me/link?code=" + input.code);
+    expect(input.link).toBe("http://localhost/me/link");
     expect(input.secondsLeft).toBeGreaterThan(598);
     expect(input.wait).toBe(COMPUTER_WORDS.slowDown);
     if (scenario === "no") await service.answerSignIn({ code: input.code, userId, yes: false });
@@ -599,18 +600,29 @@ preview-maker/unfinished (main branch: main)
   expect(await cli("post change moon-run " + postId + " News Updated")).toContain("Saved post");
   expect(await cli("post moon-run")).toContain("Updated");
   expect(await cli("post delete moon-run " + postId)).toContain("Removed");
-  expect(await cli("agree moon-run", "yes")).toBe(`Ruken maker agreement, version 4
+  expect(await cli("agree moon-run", "yes")).toBe(`Ruken maker agreement, version 5
 1. It's still your game. You keep it, and you can take it off Ruken any time.
-2. We check every game and every change before players see it.
-3. You keep 70% of each sale of an extra. Card fees and tax come off first.
-4. You get paid when members play. Half of every membership goes into a pool, shared by how long members play each game.
-5. Players can't get refunds on extras, so they must work as you say.
-6. We can take a game off if it breaks the rules. We always tell you why.
+2. You let Ruken keep your game, run it for players, and show its name, pictures and clips on Ruken and in posts about Ruken. This is free, works everywhere, and ends when you take the game off. Posts already out can stay.
+3. You promise you made everything in your game, or may use it: the code, art, music, names and people's faces. If that isn't true and someone makes a claim against Ruken because of it, you help us fix it and pay what it fairly costs us.
+4. If someone says your game copies theirs, we may take it down while we look. We tell you, and you can answer.
+5. We check every game and every change before players see it.
+6. You keep 70% of each sale of an extra. Card fees and tax come off first.
+7. You get paid when members play. Half of every membership goes into a pool, shared by how long members play each game.
+8. Nothing is sold on Ruken yet, so nothing is paid yet. We ask you to agree again before the first sale.
+9. Players can't get refunds on extras, so they must work as you say.
+10. We can take a game off if it breaks the rules. We always tell you why.
 Thank you. You have agreed. Now send it: npx @ruken/cli send moon-run
 `);
-  expect(await cli("send moon-run")).toBe(
+  // Ruken asks once whose game it is, and anything but a yes sends nothing.
+  await cli("send moon-run", "no", 1);
+  expect(await db.prisma.game.findUniqueOrThrow({ where: { slug: "moon-run" } })).toMatchObject({
+    state: "draft",
+    mineAt: null,
+  });
+  expect(await cli("send moon-run", "yes")).toBe(
     "Sent. Moon Run waits for review. See it with: npx @ruken/cli game moon-run\n",
   );
+  expect((await db.prisma.game.findUniqueOrThrow({ where: { slug: "moon-run" } })).mineAt).toEqual(expect.any(Date));
   expect(await cli("game moon-run")).toBe(`Moon Run (moon-run)
 Where it is: Waiting for review
 One line: Run home
@@ -1191,7 +1203,9 @@ it("runs npx @ruken/cli mcp over stdio from draft to live, keeping personal acti
     expect(await call("list_pictures", { game })).toContain("bytes");
     expect(await picturesWith("pictures/", secret)).toEqual([]);
     expect(await terminal("agree", "yes")).toContain("You have agreed");
-    expect(await call("send_for_review", { game })).toContain("waits for review");
+    // A helper can't say whose game it is.
+    expect(await call("send_for_review", { game }, true)).toContain("Only you can say yes, in a terminal");
+    expect(await terminal("send", "yes")).toContain("waits for review");
     const waiting = await call("show_game", { game });
     expect(waiting).toContain("Waiting for review");
     expect(waiting).toContain("Every question is answered.");
@@ -2333,7 +2347,9 @@ it("takes one answer at a time for a live game from before the questions, and sa
         },
       },
     });
-    await db.prisma.makerAgreement.create({ data: { userId: owner, version: "4", acceptedAt: new Date() } });
+    await db.prisma.makerAgreement.create({
+      data: { userId: owner, version: MAKER_AGREEMENT_VERSION, acceptedAt: new Date() },
+    });
     await cli("set", "old-floor", "plays", "touch");
     expect(await cli("update", "old-floor")).toMatchObject({
       code: 1,

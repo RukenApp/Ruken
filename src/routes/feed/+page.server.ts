@@ -2,6 +2,7 @@ import { pickSendWords } from "../../lib/words/sends/index.ts";
 import { feedViewer, withBadges } from "./viewer.server.ts";
 import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
 import { feedOf } from "../../features/feed/feed.ts";
+import { pageAs } from "../../features/studios/studios.ts";
 import type { PageServerLoad } from "./$types";
 
 // A response releases its request-scoped database connection. Return a fast page
@@ -9,7 +10,7 @@ import type { PageServerLoad } from "./$types";
 export const load: PageServerLoad = async ({ locals, setHeaders, isDataRequest, parent }) => {
   setHeaders({ "cache-control": "no-store" });
   const pending = feedViewer(locals)
-    .then(viewer => feedOf(locals.root).page(null, ...viewer))
+    .then(viewer => feedOf(locals.root, undefined, locals.viewer?.personId).page(null, ...viewer))
     .then(page => withBadges(page, locals))
     .catch(() => null);
   // Leave room for hydration and the round trip within the shared budget.
@@ -23,5 +24,5 @@ export const load: PageServerLoad = async ({ locals, setHeaders, isDataRequest, 
   ]);
   clearTimeout(timer);
   const unseenLabel = first?.unseen ? pickSendWords((await parent()).languages).yourTurn.unseenLabel : undefined;
-  return { first, unseenLabel, fullBleed: true };
+  return { ...pageAs(locals), first, unseenLabel, fullBleed: true };
 };

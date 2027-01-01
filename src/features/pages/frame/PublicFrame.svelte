@@ -8,6 +8,7 @@
   import RoomList from "../../../lib/ui/RoomList.svelte";
   import Wordmark from "../../../lib/ui/Wordmark.svelte";
   import { getWords } from "../../../lib/ui/words.ts";
+  import { hides } from "../../../lib/ui/hides.ts";
   import { page } from "$app/state";
   import { pickPublicWords } from "../../../lib/words/public/index.ts";
   import { FRAME, type FrameContext } from "../../shell/connection.ts";
@@ -21,7 +22,7 @@
     next,
     signedIn,
     children,
-    menu = publicMenu(w),
+    menu = publicMenu(w, !hides("apps")),
     sample,
   }: {
     /** The page's own address. */
@@ -80,7 +81,13 @@
 </script>
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- The menu's own list holds full addresses, and links.test.ts checks each. -->
-<div class="frame rk-solid" data-public-frame data-state={open ? "open" : "closed"} {@attach clearFocus}>
+<div
+  class="frame rk-solid"
+  data-public-frame
+  data-state={open ? "open" : "closed"}
+  data-sveltekit-preload-data="tap"
+  {@attach clearFocus}
+>
   <a class="skip" href="#the-page" inert={open}>{w.skip}</a>
   <SiteTopRow home={front} beta={beta?.label} {signIn} menubar={!open} onlanguage={language}>
     {#snippet buttons()}<IconButton
@@ -278,19 +285,19 @@
     text-underline-offset: var(--space-1);
   }
 
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     .body {
       padding-top: var(--space-5);
     }
   }
   /* The cookie card reaches the foot's links on a phone, and on a tablet in a language with longer words, so the foot can be scrolled
      clear of it. */
-  @media (max-width: 62.49rem), (max-height: 31.25rem) and (orientation: landscape) {
+  @media (max-width: 62.49rem), (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
     footer {
       padding-bottom: calc(var(--notice-room) + var(--space-6));
     }
   }
-  @media (max-width: 62.49rem) and (max-height: 31.25rem) and (orientation: landscape) {
+  @media (max-width: 62.49rem) and (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
     .body {
       padding-top: var(--space-5);
     }

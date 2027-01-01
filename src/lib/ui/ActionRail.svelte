@@ -5,6 +5,7 @@
   import Icon from "./Icon.svelte";
   import type { IconName } from "./icons.ts";
   import { getWords } from "./words.ts";
+  import { hides } from "./hides.ts";
 
   const words = getWords();
 
@@ -22,18 +23,22 @@
     sound?: Snippet;
     pending?: Partial<Record<Action, "queued" | "sending" | "failed">>;
     on?: Partial<Record<Action, boolean>>;
+    /** An empty one keeps its room and says nothing. */
     counts?: Partial<Record<Action, string>>;
     failed?: Action;
     onaction?: (action: Action) => void;
   } = $props();
 
-  const items: { action: Action; icon: IconName }[] = [
+  /** More only reports a game while nothing in it changes the feed, so it is one button of its own. */
+  const tunes = $derived(!!sound && !hides("taste"));
+  const all: { action: Action; icon: IconName }[] = [
     { action: "like", icon: "heart" },
     { action: "save", icon: "save" },
     { action: "repost", icon: "repost" },
     { action: "share", icon: "share" },
     { action: "more", icon: "more" },
   ];
+  const items = $derived(all.filter(({ action }) => action !== "repost" || !hides("reposts")));
 </script>
 
 <div class="rail over-clip" data-state={failed ? `failed-${failed}` : "rest"}>
@@ -53,10 +58,11 @@
   {#each items as item (item.action)}
     {@const label = words.rail[item.action]}
     {@const count = counts[item.action]}
+    {@const named = !!sound && !tunes && item.action === "more"}
     <button
       type="button"
       class="item"
-      class:more={!!sound && item.action === "more"}
+      class:more={tunes && item.action === "more"}
       class:on={on[item.action]}
       data-action={item.action}
       data-state={pending[item.action] ?? (on[item.action] ? "on" : "off")}
@@ -67,10 +73,12 @@
       onclick={() => onaction?.(item.action)}
     >
       <span class="round rk-glass"><Icon name={item.icon} filled={on[item.action] ?? false} /></span>
-      {#if count}<span class="count">{count}</span>{/if}
+      {#if count !== undefined || named}<span class="count" class:named class:none={!count && !named}>
+          {count || (named ? label : "0")}
+        </span>{/if}
     </button>
   {/each}
-  {#if sound}
+  {#if tunes}
     <button
       class="item extra"
       type="button"
@@ -79,6 +87,8 @@
     >
       <span class="round rk-glass"><Icon name="taste" /></span><span class="count">{words.feed.settings}</span>
     </button>
+  {/if}
+  {#if sound}
     <span class="item extra">{@render sound()}<span class="count">{words.feed.sound}</span></span>
   {/if}
 </div>
@@ -134,13 +144,22 @@
   .count:not(:lang(en)) {
     margin-inline: calc(-1 * var(--space-3));
   }
+  /* Its room is kept, so the first like moves nothing. */
+  .none {
+    visibility: hidden;
+  }
   .failed .round {
     box-shadow: inset 0 0 0 var(--line) var(--coral);
   }
-  @media (max-height: 31.25rem) and (orientation: landscape), (min-width: 68.75rem) and (min-height: 37.5rem) {
+  @media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape),
+    (min-width: 68.75rem) and (min-height: 37.5rem) {
     .rail {
       flex-direction: row;
       align-items: flex-end;
+    }
+    /* Level with the others, which have a count under them. */
+    [data-action="more"] {
+      align-self: flex-start;
     }
     .count:not(:lang(en)) {
       margin-inline: 0;
@@ -156,11 +175,12 @@
     width: var(--feed-round);
     height: var(--feed-round);
   }
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     .more {
       display: flex;
     }
-    .extra {
+    .extra,
+    .named {
       display: none;
     }
   }

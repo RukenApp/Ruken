@@ -12,6 +12,7 @@ export interface Game {
   soon: Date | null;
   /** When it last changed as this page shows it, so what an Owner sends is this very version. */ seen?: string | null;
   sent: boolean;
+  /** Whether its maker still has to say it is theirs before it goes. */ asksMine?: boolean;
   parts: (keyof HeldAnswers)[];
   other: boolean;
 }
@@ -44,6 +45,7 @@ export interface Summary {
 export interface AskRow {
   id: string;
   by: string | null;
+  /** The photo of whoever the row names. */ photo: string | null;
   slug: string;
   game: string;
   first: boolean;

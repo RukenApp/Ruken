@@ -8,6 +8,7 @@
     game: {
       name: "Moss Runner",
       maker: "Pixel Fern",
+      makerPhoto: null,
       slug: "moss-runner",
       id: "moss",
       controls: ["gamepad", "touch"],

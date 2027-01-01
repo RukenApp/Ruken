@@ -260,7 +260,7 @@
     align-items: center;
     gap: var(--space-2) var(--space-4);
   }
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     ul,
     ul:not(:lang(en)) {
       grid-template-columns: minmax(0, 1fr);
@@ -270,7 +270,7 @@
       padding: var(--space-3) var(--space-4);
     }
   }
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     .presses {
       display: grid;
       width: 100%;
@@ -280,7 +280,7 @@
       justify-content: center;
     }
   }
-  @media (min-width: 43.75rem), (orientation: landscape) {
+  @media (min-width: 43.75rem), (min-width: 30rem) and (orientation: landscape) {
     .two {
       grid-template-columns: minmax(0, 22.5rem) minmax(0, 1fr);
       gap: var(--space-6);
@@ -293,7 +293,7 @@
     }
   }
   /* A phone on its side: the whole clip fits under the top row. */
-  @media (max-height: 31.25rem) and (orientation: landscape) {
+  @media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
     .two:not(.wide) {
       grid-template-columns: auto minmax(0, 1fr);
     }

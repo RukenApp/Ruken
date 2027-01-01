@@ -4,8 +4,10 @@
   import Contact from "../features/pages/contact/Contact.svelte";
   import Copying from "../features/pages/contact/Copying.svelte";
   import Write from "../features/pages/contact/Write.svelte";
+  import StopEmails from "../features/pages/StopEmails.svelte";
   import PublicStage from "./PublicStage.svelte";
 
+  const stop = () => Promise.resolve();
   const { Story } = defineMeta({ title: "Pages/Contact" });
 </script>
 
@@ -35,3 +37,12 @@
 </Story>
 <Story asChild name="copied work"><PublicStage path="/copyright"><Copying /></PublicStage></Story>
 <Story asChild name="with a disability"><PublicStage path="/accessibility"><Access /></PublicStage></Story>
+<Story asChild name="stop a player's emails">
+  <PublicStage path="/stop-emails"><StopEmails side="player" {stop} /></PublicStage>
+</Story>
+<Story asChild name="stop a maker's emails, failed">
+  <PublicStage path="/stop-emails"><StopEmails side="maker" {stop} initial="failed" /></PublicStage>
+</Story>
+<Story asChild name="stopped emails">
+  <PublicStage path="/stop-emails"><StopEmails side="player" {stop} initial="done" /></PublicStage>
+</Story>

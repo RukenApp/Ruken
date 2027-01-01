@@ -13,8 +13,10 @@ export const fine: Fine = {
   ":field.months.9": { "number English doesn't": "Chinese names its months by number: 10月" },
   ":field.months.10": { "number English doesn't": "Chinese names its months by number: 11月" },
   ":field.months.11": { "number English doesn't": "Chinese names its months by number: 12月" },
-  ":cardForm.applePay": { "left in English": "Apple Pay is a product's name, and Chinese Apple devices show it so" },
-  ":cardForm.googlePay": { "left in English": "Google Pay is a product's name" },
+  "paying:cardForm.applePay": {
+    "left in English": "Apple Pay is a product's name, and Chinese Apple devices show it so",
+  },
+  "paying:cardForm.googlePay": { "left in English": "Google Pay is a product's name" },
   ":song.from": { "left in English": "Spotify is a company's name" },
   ":cookies.title": { "left in English": "Mainland sites call them Cookie, with no Chinese word in use" },
   ":cookies.whole": { "has English in it: Cookie": "Mainland sites call them Cookie, with no Chinese word in use" },
@@ -40,9 +42,17 @@ export const fine: Fine = {
   "helpers:page.script": { "has English in it: RUKEN, KEY": "RUKEN_KEY is the name of a setting to type as it is" },
   "helpers:cli.role": { "has English in it: role, edit, numbers": "Options to type after the command as they are" },
   "helpers:cli.noKey": { "has English in it: ruken, keys": "ruken keys is a command to type" },
+  "messages:onList.body": {
+    "has English in it: feed": "It is the end of the page's address, /feed",
+    "word list's word for \\bfeeds": "It is the end of the page's address, /feed",
+  },
   "messages:letIn.body": { "has English in it: sign": "It is the end of an address, /sign-in" },
+  "messages:deleting.body": { "has English in it: sign": "It is the end of an address, /sign-in" },
   "messages:already.body": { "has English in it: sign": "It is the end of an address, /sign-in" },
   "messages:passwordChanged.body": {
+    "has English in it: forgot, password": "It is the end of an address, /forgot-password",
+  },
+  "messages:newSignIn.body": {
     "has English in it: forgot, password": "It is the end of an address, /forgot-password",
   },
   "messages:signInPaused.body": {
@@ -85,12 +95,10 @@ export const fine: Fine = {
   "money:statement.file.name": { "has English in it: ruken, csv": "The name of a file and its ending" },
   "moneypages:statement.file.name": { "has English in it: ruken, csv": "The name of a file and its ending" },
   "you:inMonth": { "left in English": "Chinese puts no word before a month that stands by itself: 12月" },
-  "help:answers.how-the-feed-works.action.label": {
-    "has English in it: Cookie": "Mainland sites call them Cookie, with no Chinese word in use",
-  },
   "help:feed.0.lines.7": {
     "has English in it: Cookie": "Mainland sites call them Cookie, with no Chinese word in use",
   },
+  "help:answers.terminal.lines.0": { "has English in it": "nodejs.org is an address" },
   "help:answers.mblack.lines.2": { "has English in it: game": "/game.js is an example of a file's name" },
   "help:engines.fix.web-game.0": { "has English in it: game": "/game.js is an example of a file's name" },
   "help:answers.web-game.lines.0": { "has English in it: npm, run, build": "A command to type" },
@@ -138,4 +146,14 @@ export const fine: Fine = {
     "has English in it: native, multithreading": "The names in Unity's settings, which are in English",
     "doesn't use the word list's word": "Player Settings is a menu in Unity, not a player",
   },
+  "legal:privacy.cookiesLink": { "left in English": "Chinese writes Cookie as English does" },
+  "legal:cookiePage.title": { "left in English": "Chinese writes Cookie as English does" },
+  "legal:privacy.cookies.title": { "has English in it: Cookie": "Chinese writes Cookie as English does" },
+  "legal:privacy.cookies.text": { "has English in it: Cookie": "Chinese writes Cookie as English does" },
+  "legal:privacy.errors.text": { "has English in it: Cookie": "Chinese writes Cookie as English does" },
+  "legal:cookiePage.short.0": { "has English in it: Cookie": "Chinese writes Cookie as English does" },
+  "legal:cookiePage.short.2": { "has English in it: Cookie": "Chinese writes Cookie as English does" },
+  "legal:cookiePage.working.line": { "has English in it: Cookie": "Chinese writes Cookie as English does" },
+  "legal:cookiePage.use.title": { "has English in it: Cookie": "Chinese writes Cookie as English does" },
+  "legal:cookiePage.use.text": { "has English in it: Cookie": "Chinese writes Cookie as English does" },
 };

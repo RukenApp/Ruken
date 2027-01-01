@@ -1,5 +1,6 @@
 import { notApart } from "../people/people.ts";
-import { systemClock, type Clock } from "../../lib/clock.ts";
+import { chicagoDayOf, systemClock, type Clock } from "../../lib/clock.ts";
+import type { Hidden } from "../../lib/hidden.ts";
 import { prisma } from "../../lib/server/db.ts";
 import { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import type { Looker } from "../../lib/server/looker.ts";
@@ -23,7 +24,7 @@ import {
   type Answer,
   type Result,
 } from "../actions/actions.ts";
-import { isTheirs, livesQuiet, selvesOf, staffRolesOf, isAdultOn } from "../accounts/accounts.ts";
+import { isTheirs, livesQuiet, selvesOf, staffRolesOf, FACE, faceOf } from "../accounts/accounts.ts";
 import { REPORT_LIMITS, visibleAges } from "../games/games.ts";
 import {
   readDecision,
@@ -179,7 +180,7 @@ export async function threadForAsker(viewer: Player, id: string, clock = systemC
           makerUserId: true,
           pictures: { take: 1, orderBy: { position: "asc" }, select: { key: true } },
           maker: {
-            select: { name: true, adultOn: true, makerPage: { select: { name: true, listed: true, photoKey: true } } },
+            select: { name: true, ...FACE },
           },
         },
       },
@@ -193,8 +194,7 @@ export async function threadForAsker(viewer: Player, id: string, clock = systemC
   const { name, slug, maker, makerUserId, pictures } = row.game;
   const picture = pictures[0] ? "/media/" + pictures[0].key : undefined;
   const page = maker.makerPage;
-  const photo =
-    page?.listed && page.photoKey && isAdultOn(maker.adultOn, clock) ? "/media/" + page.photoKey : undefined;
+  const photo = faceOf(maker, clock) ?? undefined;
   const state = threadState(row.state, lastOf(row.messages), clock),
     shut = await apart(prisma(), viewer.userId, makerUserId);
   return {
@@ -322,6 +322,7 @@ function studioRows(userId: string, now: Date) {
   const since = new Date(now.getTime() - 30 * 24 * hour);
   return sql`
     SELECT t.id, coalesce(p.name, u.name) AS player, g.name AS game, t.state = 'open' AS needs,
+      CASE WHEN u."adultOn" <= ${chicagoDayOf(now.getTime())}::date THEN '/media/' || p."photoKey" END AS photo,
       date_trunc('milliseconds', coalesce(t."fixedAt", t."lastAt")) AS at,
       CASE WHEN t.state = 'open' THEN left(m.words, 140) END AS quote
     FROM "HelpThread" t JOIN "Game" g ON g.id = t."gameId"
@@ -365,7 +366,8 @@ function studioNotices(userId: string, now: Date) {
  * the one it has now. A deleted one has only its code, also when the extra it would have changed, or a later one, has that code.
  * A language has the same name whatever became of it.
  */
-function listingNews(userId: string, now: Date) {
+function listingNews(userId: string, now: Date, hides?: ReadonlySet<Hidden>) {
+  const quiet = hides?.has("store") ? ["extra", "achievement"] : [];
   return sql`
     SELECT c.id, 'listing' AS kind, c.at, c.at > coalesce(s."studioSeenAt", 'epoch') AS fresh, c.kind::text AS about, g.name AS game, g.slug,
       CASE WHEN g.state NOT IN ('taken_down', 'thrown_away') THEN CASE c.kind WHEN 'extra' THEN 'store/' || coalesce(x.id, xd."extraId", xd.id)
@@ -379,16 +381,16 @@ function listingNews(userId: string, now: Date) {
     LEFT JOIN "GameAchievement" a ON c.kind = 'achievement' AND a."gameId" = c."gameId" AND a.code = c.code AND (a.id = c."listingId" OR c.decision = 'accepted')
     LEFT JOIN "GameLanguage" l ON c.kind = 'language' AND l."gameId" = c."gameId" AND l.code = c.code
     LEFT JOIN "LanguageDraft" ld ON c.kind = 'language' AND ld."gameId" = c."gameId" AND ld.code = c.code
-    WHERE g."makerUserId" = ${userId} AND c.at BETWEEN ${newsSince(now)} AND ${now}
+    WHERE g."makerUserId" = ${userId} AND c.at BETWEEN ${newsSince(now)} AND ${now} AND c.kind::text <> ALL(${quiet}::text[])
     ORDER BY c.at DESC, c.id DESC`;
 }
 
-export async function studioInboxCount(userId: string, clock = systemClock) {
+export async function studioInboxCount(userId: string, clock = systemClock, hides?: ReadonlySet<Hidden>) {
   const now = new Date(clock.epochMs());
   const [count] = await prisma().$queryRaw<{ n: number }[]>(sql`
     SELECT (SELECT count(*)::int FROM (${studioNotices(userId, now)}) n WHERE fresh)
-      + (SELECT count(*)::int FROM (${listingNews(userId, now)}) l WHERE fresh)
-      + (SELECT count(*)::int FROM (${studioRows(userId, now)}) r WHERE needs OR at > coalesce(s."studioSeenAt", 'epoch')) AS n
+      + (SELECT count(*)::int FROM (${listingNews(userId, now, hides)}) l WHERE fresh)
+      + (SELECT count(*)::int FROM (${studioRows(userId, now)}) r WHERE NOT ${!!hides?.has("help")} AND (needs OR at > coalesce(s."studioSeenAt", 'epoch'))) AS n
     FROM "User" u LEFT JOIN "InboxState" s ON s."userId" = u.id
     WHERE u.id = ${userId} AND u.status = 'active'`);
   return count?.n ?? 0;
@@ -398,11 +400,12 @@ type ListOptions = {
   show?: Show;
   cursor?: Pick<StudioRow, "at" | "id"> | null;
   clock?: Clock;
+  /** What is out of sight, which isn't told. */ hides?: ReadonlySet<Hidden>;
   /** Only what someone who can edit is told: what Ruken answered about the achievements and the languages. */ edits?: boolean;
 };
 export async function forMaker(
   userId: string,
-  { show = "everything", cursor, clock = systemClock, edits = false }: ListOptions = {},
+  { show = "everything", cursor, clock = systemClock, edits = false, hides }: ListOptions = {},
 ): Promise<StudioPage> {
   const now = new Date(clock.epochMs());
   const before = cursor ? sql`AND (at, id) < (${new Date(cursor.at)}, ${cursor.id})` : Prisma.empty;
@@ -416,14 +419,14 @@ export async function forMaker(
       where: { id: userId },
       select: { name: true, makerPage: { select: { name: true } } },
     }),
-    edits
+    edits || hides?.has("help")
       ? []
       : prisma().$queryRaw<Row[]>(sql`
-      SELECT id, at, player, game, quote FROM (${studioRows(userId, now)}) r
+      SELECT id, at, player, photo, game, quote FROM (${studioRows(userId, now)}) r
       WHERE (${show === "everything"} OR needs = ${show === "needs"}) ${before}
       ORDER BY at DESC, id DESC LIMIT 21`),
     quiet || edits ? [] : prisma().$queryRaw<News<StudioNotice>[]>(studioNotices(userId, now)),
-    quiet ? [] : prisma().$queryRaw<Checked[]>(listingNews(userId, now)),
+    quiet ? [] : prisma().$queryRaw<Checked[]>(listingNews(userId, now, hides)),
   ]);
   const rows = records.slice(0, 20).map(row => ({ ...row, at: row.at.toISOString() }));
   const answered = checked

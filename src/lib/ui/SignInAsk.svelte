@@ -52,8 +52,10 @@
       </Button>
     {:else}
       <div class="pair">
-        <Button wide onclick={onsignin}>{words.common.signIn}</Button>
-        <Button wide variant="quiet" onclick={onmake}>{beta?.join ?? words.signInAsk.make}</Button>
+        <!-- While Ruken is invite only most people here have no account, so the way to one comes first. -->
+        {#if beta}<Button wide onclick={onmake}>{beta.join}</Button>{/if}
+        <Button wide variant={beta ? "quiet" : undefined} onclick={onsignin}>{words.common.signIn}</Button>
+        {#if !beta}<Button wide variant="quiet" onclick={onmake}>{words.signInAsk.make}</Button>{/if}
       </div>
     {/if}
   {/snippet}
@@ -70,7 +72,7 @@
     display: grid;
     gap: var(--space-2);
   }
-  @media (orientation: landscape) and (max-height: 22rem) {
+  @media (min-width: 30rem) and (orientation: landscape) and (max-height: 22rem) {
     .pair {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }

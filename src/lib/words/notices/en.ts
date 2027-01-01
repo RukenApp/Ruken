@@ -42,6 +42,7 @@ export const words = {
     change: "To pick what we email you:",
     look: "Take a look",
     pick: "Pick what we email you",
+    stop: "Stop these emails",
   },
   cli: {
     noEmail: "Add an email on ruken.io in Settings first.",

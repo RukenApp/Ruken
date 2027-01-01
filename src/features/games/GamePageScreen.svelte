@@ -2,8 +2,10 @@
 <script lang="ts">
   import { getContext, tick, type Snippet } from "svelte";
   import LanguagePicker from "../shell/LanguagePicker.svelte";
+  import PageMenu from "../shell/PageMenu.svelte";
   import { FRAME, type FrameContext } from "../shell/connection.ts";
   import { getWords } from "../../lib/ui/words.ts";
+  import { hides } from "../../lib/ui/hides.ts";
   import PageColours from "../../lib/ui/PageColours.svelte";
   import GameTile from "../../lib/ui/GameTile.svelte";
   import Tile from "../../lib/ui/Tile.svelte";
@@ -22,7 +24,7 @@
   import UpdatesList from "./UpdatesList.svelte";
   import Later from "../../lib/ui/Later.svelte";
   import type { ReportPreview } from "./GameReport.svelte";
-  import { pickMakerWords } from "../../lib/words/maker/index.ts";
+  import { pickGamePageWords } from "../../lib/words/gamepage/index.ts";
   import GoodToKnow from "./GoodToKnow.svelte";
   import type { GameScreen, Gate } from "./page.ts";
   import { playAddress } from "../../lib/play-address.ts";
@@ -84,7 +86,7 @@
     // Without a provider result, Play controls the gate locally.
     if (result) gate = result;
   });
-  const reportWords = pickMakerWords(words.locale).gameReport;
+  const reportWords = pickGamePageWords(words.locale).gameReport;
   // svelte-ignore state_referenced_locally
   let reporting = $state(!!initialReport);
   // The report's code comes with its press. The page stays live until then, so the card still finds the button to give the focus back to.
@@ -175,6 +177,7 @@
     data-state={shown}
   >
     {#if !editing}
+      <PageMenu />
       <div class="top-wrap" inert={reporting && reportHere}>
         <TopRow
           title={inner && game.state === "ready" ? game.name : ""}
@@ -184,7 +187,7 @@
           onlanguage={() => (language = true)}
         >
           {#snippet buttons()}
-            <IconButton icon="search" label={words.common.search} onclick={() => visit?.("/search")} />
+            <IconButton data-in-menu="" icon="search" label={words.common.search} onclick={() => visit?.("/search")} />
           {/snippet}
         </TopRow>
       </div>
@@ -195,21 +198,25 @@
         <NoConnectionCard now={frame?.now === "on" ? "off" : frame?.now} onretry={() => frame?.retry()} />
       </div>
     {:else if game.state === "missing"}
-      <MessagePage
-        icon="search"
-        title={w.missing}
-        line={w.missingLine}
-        action={w.find}
-        onaction={() => visit?.("/search")}
-      />
+      <main class="whole">
+        <MessagePage
+          icon="search"
+          title={w.missing}
+          line={w.missingLine}
+          action={w.find}
+          onaction={() => visit?.("/search")}
+        />
+      </main>
     {:else if game.state === "gone"}
-      <MessagePage
-        icon="flag"
-        title={w.gone(game.name, game.removed)}
-        line={w.taken(game.maker, game.removed)}
-        action={words.feed.back}
-        onaction={() => visit?.("/feed")}
-      />
+      <main class="whole">
+        <MessagePage
+          icon="flag"
+          title={w.gone(game.name, game.removed)}
+          line={w.taken(game.maker, game.removed)}
+          action={words.feed.back}
+          onaction={() => visit?.("/feed")}
+        />
+      </main>
     {:else if game.state === "ready"}
       {#if inner}
         <main class="inner">
@@ -223,47 +230,55 @@
       {:else}
         <main class="bento" inert={reporting && reportHere}>
           {#if game.banner}<img class="banner" src={game.banner} alt="" />{/if}
-          <GameTop
-            {...controls}
-            bind:this={top}
-            {notes}
-            {badge}
-            {soon}
-            {picked}
-            {game}
-            {moving}
-            paused={!!asking || reporting || editing || !!gate || share || picking || !!ask || language}
-            onplay={() => {
-              restoreShare = false;
-              press();
-            }}
-            onshare={openShare}
-            onedit={() => visit?.("/make/" + game.slug)}
-            ontag={tag => visit?.("/search?q=" + encodeURIComponent(tag))}
-          />
-          <div class="column">
-            <Tile title={w.about}>
-              {#if game.aboutWas && aboutOriginal}<p lang="en" dir="auto">{game.aboutWas}</p>
-              {:else}<p lang={game.aboutIn} dir={game.aboutIn ? "auto" : undefined}>{game.about}</p>{/if}
-              {#if game.aboutWas}<TranslatedNote bind:original={aboutOriginal} />{/if}
-            </Tile>
-            {@render reviews?.()}
-            {#if !store}{@render news()}{/if}
+          <div class="columns hero">
+            <GameTop
+              {...controls}
+              bind:this={top}
+              {notes}
+              {badge}
+              {soon}
+              {picked}
+              {game}
+              {moving}
+              paused={!!asking || reporting || editing || !!gate || share || picking || !!ask || language}
+              onplay={() => {
+                restoreShare = false;
+                press();
+              }}
+              onshare={openShare}
+              onedit={() => visit?.("/make/" + game.slug)}
+              ontag={tag => visit?.("/search?q=" + encodeURIComponent(tag))}
+            />
+            <div class="column">
+              <Tile title={w.about}>
+                {#if game.aboutWas && aboutOriginal}<p lang="en" dir="auto">{game.aboutWas}</p>
+                {:else}<p lang={game.aboutIn} dir={game.aboutIn ? "auto" : undefined}>{game.about}</p>{/if}
+                {#if game.aboutWas}<TranslatedNote bind:original={aboutOriginal} />{/if}
+              </Tile>
+              {@render reviews?.()}
+              {#if !store}{@render news()}{/if}
+            </div>
+            <div class="column">
+              <Tile title={w.facts} more={reportWords.title} onmore={() => (reporting = true)} actions={help}>
+                <GoodToKnow {game} />
+              </Tile>
+              {#if !store}{@render talks?.()}{/if}
+              {#if !hides("store")}<Tile
+                  title={w.achievements}
+                  more={w.allAchievements}
+                  onmore={() => visit?.(path + "/achievements")}
+                >
+                  <AchievementsList {game} preview />
+                </Tile>{/if}
+            </div>
           </div>
-          <div class="column">
-            <Tile title={w.facts} more={reportWords.title} onmore={() => (reporting = true)} actions={help}>
-              <GoodToKnow {game} />
-            </Tile>
-            {#if !store}{@render talks?.()}{/if}
-            <Tile title={w.achievements} more={w.allAchievements} onmore={() => visit?.(path + "/achievements")}>
-              <AchievementsList {game} preview />
-            </Tile>
-          </div>
-          <!-- The store goes right across, so what stands under it starts a new row. Without one the page is two whole columns. -->
+          <!-- The store goes right across, so what stands under it starts new columns. Without one the page is two whole columns. -->
           {#if store}
-            <div class="across">{@render store()}</div>
-            <div class="column">{@render news()}</div>
-            <div class="column">{@render talks?.()}</div>
+            {@render store()}
+            <div class="columns">
+              <div class="column">{@render news()}</div>
+              <div class="column">{@render talks?.()}</div>
+            </div>
           {/if}
           {#snippet news()}
             <Tile
@@ -276,21 +291,15 @@
           {/snippet}
           {@render fansSlot?.()}
           {#if game.more.length}
-            <div class="across">
-              <Tile title={w.more(game.maker)}>
-                <div class="games">
-                  {#each game.more as tile (tile.slug)}
-                    <GameTile name={tile.name} onclick={() => visit?.("/g/" + tile.slug)}>
-                      {#snippet picture()}{#if tile.poster}<img
-                            src={tile.poster}
-                            loading="lazy"
-                            alt=""
-                          />{/if}{/snippet}
-                    </GameTile>
-                  {/each}
-                </div>
-              </Tile>
-            </div>
+            <Tile title={w.more(game.maker)}>
+              <div class="games">
+                {#each game.more as tile (tile.slug)}
+                  <GameTile name={tile.name} onclick={() => visit?.("/g/" + tile.slug)}>
+                    {#snippet picture()}{#if tile.poster}<img src={tile.poster} loading="lazy" alt="" />{/if}{/snippet}
+                  </GameTile>
+                {/each}
+              </div>
+            </Tile>
           {/if}
         </main>
         {#if reporting}
@@ -336,6 +345,7 @@
     background: var(--pg-bg);
     color: var(--pg-text);
     min-height: 100dvh;
+    padding-left: var(--menu-beside);
     overflow-wrap: anywhere;
   }
   .screen :global(.toast) {
@@ -344,7 +354,7 @@
   }
   @media (orientation: landscape) and (min-width: 43rem) {
     .screen :global(.toast) {
-      left: var(--edge);
+      left: calc(var(--menu-beside) + var(--edge));
       transform: none;
       max-width: 50%;
     }
@@ -354,7 +364,6 @@
     }
   }
   .banner {
-    grid-column: 1 / -1;
     display: block;
     width: 100%;
     aspect-ratio: 3 / 1;
@@ -409,6 +418,9 @@
   [data-themed="true"] main :global(.earned > strong) {
     color: var(--pg-text);
   }
+  .whole {
+    display: contents;
+  }
   .center,
   .screen :global(.page) {
     min-height: calc(100dvh - var(--top-row-height));
@@ -427,6 +439,7 @@
     max-width: var(--reading-width);
   }
   .bento,
+  .columns,
   .column,
   .games {
     display: grid;
@@ -436,13 +449,11 @@
   }
   .bento {
     max-width: var(--game-width);
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .columns {
     grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
     align-items: start;
-  }
-  .across,
-  .bento > :global(.fans) {
-    grid-column: 1 / -1;
-    min-width: 0;
   }
   .games {
     grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--game-tile)), 1fr));
@@ -451,11 +462,38 @@
     margin: 0;
     white-space: pre-line;
   }
+  /* Beside each other, the two sides fill on their own: what the header has over the trailer is a row of its own (the middle one),
+     and what stands under the trailer starts there. A shared row would leave a hole under the shorter of the two. */
+  @media (orientation: landscape) and (min-width: 43.0625rem) {
+    .hero {
+      grid-template-rows: auto auto 1fr;
+      row-gap: 0;
+    }
+    .hero > :global(section) {
+      margin-bottom: var(--space-3);
+    }
+    .hero > :global(.gallery) {
+      grid-area: 1 / 1;
+    }
+    .hero > :global(.heading) {
+      grid-area: 1 / 2 / span 2;
+      align-self: stretch;
+    }
+    .hero > :global(.full) {
+      grid-area: 1 / 1 / auto / -1;
+    }
+    .hero > .column {
+      grid-area: 2 / 1 / span 2;
+    }
+    .hero > .column + .column {
+      grid-area: 3 / 2;
+    }
+  }
   @media (orientation: portrait), (max-width: 43rem) {
-    .bento {
+    .columns {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
-    .bento > :global(section) {
+    .columns > :global(section) {
       grid-column: 1 / -1;
     }
   }
@@ -465,8 +503,10 @@
     }
   }
   @media (max-width: 37.5rem) {
-    .bento {
+    .columns {
       grid-template-columns: minmax(0, 1fr);
+    }
+    .bento {
       padding-inline: var(--space-3);
     }
     .screen :global(.top) {

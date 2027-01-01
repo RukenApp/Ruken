@@ -12,6 +12,7 @@ import { makingExtras } from "../../../features/store/store.ts";
 import { awardTally, myEditions, roomGame, tally } from "../../../features/studio/studio.ts";
 import { makerTalkTally } from "../../../features/talks/talks.ts";
 import { owned, storeClosed } from "../studio.server.ts";
+import { isOff } from "../../../lib/hidden.ts";
 import { systemClock } from "../../../lib/clock.ts";
 import type { PageServerLoad } from "./$types";
 
@@ -39,37 +40,47 @@ const storeRow = (locals: App.Locals, game: Owned["game"]) =>
     failed,
   );
 
+/** Its extras and its achievements, unless the store is off. */
+const shopOf = async (locals: App.Locals, game: Owned["game"], owns: boolean) =>
+  isOff(locals.root, "store")
+    ? ([undefined, undefined] as const)
+    : Promise.all([
+        owns ? storeRow(locals, game) : undefined,
+        reportsOpen(locals.root) ? makingAchievements(game).list().then(awardTally, failed) : undefined,
+      ]);
+
 export const load: PageServerLoad = async event => {
   const { game, games, userId } = await owned(event, event.params.game, "private, no-store");
   // They open nothing but its numbers and reviews, so an unfinished game has nothing for them yet.
-  if (event.locals.studio?.role === "numbers") return { menu: false, looks: true as const, game: roomGame(game) };
+  if (event.locals.studio?.role === "numbers") return { menu: "computer", looks: true as const, game: roomGame(game) };
   const edits = !!game.hand?.edits;
   if (game.state === "draft") redirect(303, "/make/" + game.slug + "/" + (await nextStep(game, games, userId)));
   const checks = createChecks(event.locals.root);
   const { accepted, reason, waiting, fixes, byAi, look } = await checks.makerState(userId, game.slug);
   const live = game.state === "live",
     owns = !edits,
+    { root } = event.locals,
     since = daysOf("7d", null).start;
-  const [asked, store, awards, languages, pulse, fans, versions, editions, played, reviews, talks] = await Promise.all([
-    askedOf(game),
-    owns ? storeRow(event.locals, game) : undefined,
-    reportsOpen(event.locals.root) ? makingAchievements(game).list().then(awardTally, failed) : undefined,
-    makingLanguages(game, event.locals.root).list().then(languageTally, failed),
-    live && owns ? pulseCard(event.locals.root, game.id).catch(left) : undefined,
-    owns && (live || game.state === "taken_off")
-      ? fanSetting(event.locals.root, event.locals.viewer!, game.id).catch(left)
-      : undefined,
-    live && owns ? games.versions(game.slug, userId).catch(failed) : null,
-    live && owns ? myEditions(game).catch(failed) : null,
-    live ? weekOf([game.id]).then(weeks => weeks.get(game.id)?.played, left) : undefined,
-    live ? makerReviewTally(game.id, since).catch(failed) : null,
-    live ? makerTalkTally(game, since).catch(failed) : null,
-  ]);
+  const [asked, [store, awards], languages, pulse, fans, versions, editions, played, reviews, talks] =
+    await Promise.all([
+      askedOf(game),
+      shopOf(event.locals, game, owns),
+      makingLanguages(game, event.locals.root).list().then(languageTally, failed),
+      live && owns ? pulseCard(event.locals.root, game.id).catch(left) : undefined,
+      owns && (live || game.state === "taken_off")
+        ? fanSetting(event.locals.root, event.locals.viewer!, game.id).catch(left)
+        : undefined,
+      live && owns ? games.versions(game.slug, userId).catch(failed) : null,
+      live && owns ? myEditions(game).catch(failed) : null,
+      live ? weekOf([game.id]).then(weeks => weeks.get(game.id)?.played, left) : undefined,
+      live && !isOff(root, "reviews") ? makerReviewTally(game.id, since).catch(failed) : null,
+      live && !isOff(root, "talks") ? makerTalkTally(game, since).catch(failed) : null,
+    ]);
   // Its try link and its versions are an Owner's, as its files are.
   const testing = live && owns && eligible(game, new Date(systemClock.epochMs()), event.locals.root.opensAt);
   const trying = owns && tries(event.locals.root).has(game) && (!!game.pendingPullId || !live || testing);
   return {
-    menu: false,
+    menu: "computer",
     looks: false as const,
     trying,
     testing,

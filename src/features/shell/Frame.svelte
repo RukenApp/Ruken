@@ -6,7 +6,7 @@
 <script lang="ts">
   import { onMount, setContext, tick, type Snippet } from "svelte";
   import { safeFromPath } from "./back.ts";
-  import { afterNavigate, goto } from "$app/navigation";
+  import { afterNavigate, beforeNavigate, goto } from "$app/navigation";
   import { resolve } from "$app/paths";
   import type { PathnameWithSearchOrHash } from "$app/types";
   import { page } from "$app/state";
@@ -14,18 +14,21 @@
   import AppShell from "../../lib/ui/AppShell.svelte";
   import GamepadHelpCard from "../../lib/ui/GamepadHelpCard.svelte";
   import MenuBar from "../../lib/ui/MenuBar.svelte";
+  import { menuFirst } from "../../lib/ui/menu-first.svelte.ts";
   import NoConnectionCard from "../../lib/ui/NoConnectionCard.svelte";
   import TopRow from "../../lib/ui/TopRow.svelte";
   import { getWords } from "../../lib/ui/words.ts";
   import { watchInputWay } from "../../lib/pad/input-way.ts";
   import { startPad } from "../../lib/pad/pad-focus.ts";
-  import { FRAME, startConnection, type ConnectionState } from "./connection.ts";
-  import ConsentDialog from "./ConsentDialog.svelte";
+  import { FRAME, startConnection, type ConnectionState, type FrameContext } from "./connection.ts";
+  import OnTheWay from "./OnTheWay.svelte";
   import OpeningScreen from "./OpeningScreen.svelte";
   import LanguagePicker from "./LanguagePicker.svelte";
-  import { consentRoute } from "./consent-routes.ts";
+  import { noticeAway } from "./notice-away.ts";
   import { readConsent, type Choices } from "./consent.ts";
   import { SERVICES } from "./services.ts";
+  import { hideVisits } from "./analytics-storage.ts";
+  import { isOwnLink } from "./own-link.ts";
   import { capture, startTelemetry, type ServiceState, type Telemetry } from "./telemetry.ts";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
   import { movePages } from "./page-moves.ts";
@@ -37,6 +40,7 @@
   }: { children: Snippet; account?: Snippet; signingIn?: boolean } = $props();
 
   const words = getWords();
+  const atFirst = menuFirst();
 
   // Try again asks the app itself: any answer at all, even a failing one, means the network is back.
   const watch = startConnection(signal =>
@@ -46,7 +50,7 @@
     ),
   );
   let ask = $state(false);
-  let opener: HTMLButtonElement | undefined;
+  let opener: HTMLElement | undefined;
   function closeAsk() {
     ask = false;
     const { pad, way } = document.documentElement.dataset;
@@ -61,40 +65,52 @@
   let started = $state(false);
   let language = $state(false);
   let needsConsent = $state(false);
-  const routeClass = $derived(consentRoute(page.route.id ?? "/"));
-  const notice = $derived(started && needsConsent && routeClass !== "defer" && routeClass !== "machine");
+  // Not over a sign-in sheet: it asks once that is done.
+  const notice = $derived(started && needsConsent && !signingIn && !noticeAway(page.route.id ?? "/"));
   let now = $state<ConnectionState>("on");
   const pageState = $derived(!started ? "loading" : now === "on" ? "ready" : "offline");
   // A page that is not the feed names itself in the top row, with Back.
   const title = $derived(page.data.title as string | undefined);
   // Missing games render their own game-page navigation, too.
-  const fullBleed = $derived(
-    (page.status === 404 && (page.route.id?.startsWith("/g/") || page.route.id === "/play/[slug]")) ||
-      (page.status === 200 && page.data.fullBleed === true),
-  );
-  setContext(FRAME, {
+  const noGame = $derived(page.status === 404 && /^\/(g\/|play\/\[slug\]$)/.test(page.route.id ?? ""));
+  const fullBleed = $derived(noGame || (page.status === 200 && page.data.fullBleed === true));
+  let way = $state<OnTheWay>();
+  setContext<FrameContext>(FRAME, {
     get now() {
       return now;
     },
     back,
     retry: () => watch.retry(),
     language: () => (language = true),
-    capture,
+    get menu() {
+      return fullBleed && besideOnly && atFirst.beside ? bar : undefined;
+    },
+    onTheWay: path => way?.ask(path),
+    lost: (path, again) => way?.miss(path, again),
+    // The clip behind a sign-in sheet isn't one that somebody watches.
+    capture: (event, id) => {
+      if (event !== "clip viewed" || !signingIn) capture(event, id);
+    },
   });
   // A page's load can leave out either row. The public pages leave out both and draw a frame of their own.
   // `own` is a row the page draws itself, which goes with the page when there is no connection.
   const topRow = $derived(page.data.topRow !== false && (now !== "on" || page.data.topRow !== "own"));
   const menu = $derived(page.data.menu !== false);
+  // "computer": only where the menu stands down the left edge. On a phone or tablet the page keeps the whole screen (Search,
+  // a game's page, the Studio's rooms).
+  const besideOnly = $derived(noGame || page.data.menu === "computer");
   let room = $state(0);
   const publicPage = $derived(page.data.sideMenu === true);
   const current = $derived(
     /^\/inbox(\/|$)/.test(page.url.pathname)
       ? "inbox"
-      : /^\/(me|settings)(\/|$)/.test(page.url.pathname)
+      : page.data.you || /^\/(me|settings)(\/|$)/.test(page.url.pathname)
         ? "you"
         : /^\/(studio|make)(\/|$)/.test(page.url.pathname)
           ? "studio"
-          : undefined,
+          : /^\/search(\/|$)/.test(page.url.pathname)
+            ? "search"
+            : undefined,
   );
   // The gamepad help card, opened by the pad's middle button or Gamepad help in the top row (owner 2026-12-06 00:28
   // UTC), labels what the pad does on every page; the back triggers move along the menu bar only where there is one, or where the page
@@ -107,7 +123,9 @@
         "choose",
         "back",
         ...(fullBleed ? (["tabs"] as const) : []),
-        ...(menu || publicPage ? (["menu-l", "menu-r"] as const) : []),
+        ...((menu && (!besideOnly || fullBleed || atFirst.beside)) || publicPage
+          ? (["menu-l", "menu-r"] as const)
+          : []),
         "help",
       ] as const
     ).map(job => ({
@@ -131,8 +149,13 @@
       return readConsent(null);
     }
   }
+  // Answered on this visit. A browser that keeps no cookies can't say so, and isn't asked again until it opens Ruken anew.
+  let answered = false;
+  beforeNavigate(({ to }) => {
+    if (to && isOwnLink(to.url.pathname)) hideVisits();
+  });
   afterNavigate(navigation => {
-    needsConsent = !currentConsent().answered;
+    needsConsent = !answered && !currentConsent().answered;
     // Kit keeps the index unchanged when a search replaces its history entry.
     const index = history.state?.["sveltekit:metadata"]?.historyIndex;
     if (navigation.type === "enter") depth = 0;
@@ -140,12 +163,18 @@
     else if (index === undefined || index !== previous) depth++;
     previous = index;
   });
+  /** Says first which page is asked for: Safari doesn't when one gets lost, and then Try again has nowhere to go. */
+  function go(path: string) {
+    way?.ask(path);
+    // eslint-disable-next-line svelte/no-navigation-without-resolve -- every caller resolves its path
+    return goto(path);
+  }
   function back(): void {
     if (depth > 0) history.back();
     else {
       const from = safeFromPath(page.url.searchParams.get("from"));
       const backTo = safeFromPath(page.data.backTo as string | undefined);
-      void goto(resolve((from ?? backTo ?? "/feed") as PathnameWithSearchOrHash));
+      void go(resolve((from ?? backTo ?? "/feed") as PathnameWithSearchOrHash));
     }
   }
 
@@ -165,10 +194,11 @@
 
   async function saved(choices: Choices) {
     needsConsent = false;
+    answered = true;
     // They may have said yes in another browser. When it fails, the next visit asks again.
     if (!choices.analytics) forget("forgetEvents");
     startTelemetry(choices, page.data.telemetry as Telemetry, (service, state) => (services[service] = state));
-    // WebKit can leave focus on Save until the closed dialog leaves the DOM.
+    // WebKit can leave focus on the pressed button until the card leaves the DOM.
     await tick();
     if (document.activeElement === document.body) {
       giveFocus(
@@ -192,6 +222,7 @@
   });
 
   onMount(() => {
+    if (isOwnLink(location.pathname)) hideVisits();
     const stopWatching = watch.subscribe(state => (now = state));
     const lost = () => watch.lost();
     addEventListener("offline", lost);
@@ -216,9 +247,11 @@
 <div
   class="page"
   class:bare={!menu}
+  class:beside={besideOnly && !fullBleed}
+  class:inside={besideOnly && fullBleed}
   class:headless={!topRow}
   class:bleed={fullBleed}
-  style:--notice-room={notice && publicPage ? `${room}px` : undefined}
+  style:--notice-room={notice && (publicPage || !fullBleed) ? `${room}px` : undefined}
   data-page=""
   data-state={pageState}
   data-consent-notice={notice ? "open" : "closed"}
@@ -227,10 +260,24 @@
 >
   <!-- A public page is there to read before its script comes, and its links work without it. -->
   {#if !started && !publicPage}<OpeningScreen beta={page.data.beta?.label} />{/if}
-  {#if notice && publicPage}{@render consent()}{/if}
+  {#if notice}
+    <!-- Its code comes for whoever still has to answer. When it doesn't come, nothing was said yes to, and the next page asks. -->
+    {#await import("./ConsentDialog.svelte") then dialog}
+      <!-- The address, not the route's id: the id is longer, and the feed loads this file first. -->
+      <dialog.default
+        at={publicPage ? "corner" : fullBleed ? "top" : "menu"}
+        bind:room
+        errors={currentConsent().errors}
+        onsaved={saved}
+        onwhole={() => goto(resolve("cookies"))}
+      />
+    {:catch}{/await}
+  {/if}
+  <noscript><p class="noscript">{words.pageBroke.script}</p></noscript>
   <div class="content" inert={started && signingIn}>
     {#if fullBleed}{@render children()}{:else}
       <AppShell look="solid">
+        {#if menu && atFirst.now}{@render bar()}{/if}
         {#if topRow}<TopRow
             {title}
             onlanguage={() => (language = true)}
@@ -245,49 +292,49 @@
             </div>
           {/if}
         </main>
-        {#if menu}
-          <MenuBar
-            {current}
-            inboxNew={page.data.inboxNew ?? 0}
-            onsearch={() => goto(resolve("/search"))}
-            onpick={(place, button) => {
-              if (place === "studio") void goto(resolve("/studio"));
-              else if (place === "inbox") void goto(resolve("/inbox"));
-              else if (place !== "you") void goto(resolve("/feed"));
-              else if (page.data.signedIn) void goto(resolve("/me"));
-              else {
-                opener = button;
-                ask = true;
-              }
-            }}
-          />
-          {#if ask}<SignInAskCard
-              bind:open={ask}
-              onclose={closeAsk}
-              onsignin={() => location.assign("/sign-in?next=/me")}
-              onmake={() => location.assign("/sign-up?next=/me")}
-            />{/if}
-        {/if}
+        {#if menu && !atFirst.now}{@render bar()}{/if}
       </AppShell>
     {/if}
+    {#if ask}<SignInAskCard
+        bind:open={ask}
+        onclose={closeAsk}
+        onsignin={() => location.assign("/sign-in?next=/me")}
+        onmake={() => location.assign("/sign-up?next=/me")}
+      />{/if}
     <GamepadHelpCard jobs={padJobs} />
   </div>
+  <OnTheWay bind:this={way} />
   <LanguagePicker bind:open={language} />
-  {#if started && !notice && account}{@render account()}{/if}
-  {#if notice && !publicPage}{@render consent()}{/if}
+  {#if started && account}{@render account()}{/if}
 </div>
-{#snippet consent()}
-  <!-- The address, not the route's id: the id is longer, and the feed loads this file first. -->
-  <ConsentDialog
-    beside={publicPage}
-    bind:room
-    errors={currentConsent().errors}
-    onsaved={saved}
-    onwhole={() => goto(resolve("cookies"))}
+{#snippet bar()}
+  <MenuBar
+    {current}
+    inboxNew={page.data.inboxNew ?? 0}
+    using={page.data.using}
+    onsearch={() => go(resolve("/search"))}
+    onpick={(place, button) => {
+      if (place === "studio") return go(resolve("/studio"));
+      else if (place === "inbox") return go(resolve("/inbox"));
+      else if (place !== "you") return go(resolve("/feed"));
+      else if (page.data.signedIn) return go(resolve("/me"));
+      else {
+        opener = button;
+        ask = true;
+      }
+    }}
   />
 {/snippet}
 
 <style>
+  .noscript {
+    margin: 0;
+    padding: var(--space-3) var(--space-4);
+    background: var(--felt-deep);
+    color: var(--chalk);
+    font: var(--weight-text) var(--text-md) / var(--line-text) var(--font-text);
+    text-align: center;
+  }
   .content {
     display: contents;
   }
@@ -296,7 +343,7 @@
     --menu-clear: calc(var(--menu-item) + 2 * var(--space-2) + var(--menu-gap));
   }
   .main {
-    padding: 0 var(--edge) var(--menu-clear);
+    padding: 0 var(--edge) calc(var(--menu-clear) + var(--notice-room));
   }
   .main.inbox {
     height: calc(100dvh - var(--menu-clear));
@@ -328,12 +375,12 @@
     overflow-y: auto;
   }
   /* A landscape phone has the menu at the top left, where the top row starts: the top row starts after it. */
-  @media (max-height: 31.25rem) and (orientation: landscape) {
+  @media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
     .page {
       --menu-clear: var(--space-3);
     }
     .page:not(.bare, .bleed) :global(header.top[data-state]) {
-      padding-left: calc(2 * var(--space-3) + 4 * var(--target) + 5 * var(--space-1));
+      padding-left: calc(2 * var(--space-3) + var(--feed-menu));
     }
   }
   /* A computer has the menu as a rail down the left edge, with Ruken's mark atop it: the whole page starts after it,
@@ -343,7 +390,7 @@
       --menu-clear: var(--space-5);
     }
     .page:not(.bare, .bleed) {
-      padding-left: calc(var(--rail-width) + 2 * var(--space-5));
+      padding-left: var(--rail-clear);
     }
     .page:not(.bare, .bleed) :global(header.top[data-state]) {
       padding-left: var(--edge);
@@ -351,22 +398,32 @@
     .page.bare :global(header.top[data-state]) {
       padding-inline: max(var(--edge), (100% - var(--top-width, var(--reading-width))) / 2);
     }
-    .page:not(.bare, .bleed) :global(.top .wordmark) {
+    /* A page that draws itself takes that room inside its own background, and puts the menu there (PageMenu.svelte). */
+    .page.inside {
+      --menu-beside: var(--rail-clear);
+    }
+    .page:is(:not(.bare, .bleed), .inside) :global(.top .wordmark) {
       visibility: hidden;
     }
   }
   /* With no menu the page keeps no room for it, and a toast sits at the bottom edge (site.html #cookiep.saved). */
-  .page.bare.headless .main {
+  .page:is(.bare, .beside).headless .main {
     padding: 0;
   }
-  .page.bare {
+  .page:is(.bare, .beside) {
     --menu-clear: var(--space-5);
     --toast-bottom: var(--space-4);
   }
   @media (min-width: 37.5625rem) and (max-height: 31.25rem) and (orientation: landscape) {
-    .page.bare :global(.toast) {
+    .page:is(.bare, .beside) :global(.toast) {
       left: var(--edge);
       transform: none;
+    }
+  }
+  /* The menu's own query for a computer (MenuBar.svelte), the other way round. */
+  @media not ((min-width: 68.75rem) and (min-height: 37.5rem)) {
+    .page.beside :global(nav.menu) {
+      display: none;
     }
   }
 </style>

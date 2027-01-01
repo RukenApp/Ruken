@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { byTopic, topics } from "../../src/features/pages/help/articles.ts";
+import { byTopic, featured, topics } from "../../src/features/pages/help/articles.ts";
 import { guides } from "../../src/lib/guides.ts";
 import { words as w } from "../../src/lib/words/help/en.ts";
 import { words } from "../../src/lib/words/en.ts";
@@ -41,8 +41,8 @@ test("a word with no answer says so and leads back to the topics", async ({ page
   await expect(link(page, w.topics.playing)).toBeVisible();
 });
 
-test("every guide is listed on the help page and opens", async ({ page }) => {
-  for (const id of [guide, "github", "record-screen"] as const) {
+test("every answer people ask for most is listed on the help page and opens", async ({ page }) => {
+  for (const id of featured) {
     await openApp(page, "/help");
     await link(page, w.answers[id].title).click();
     await expect(page).toHaveURL("/help/" + id);
@@ -111,7 +111,7 @@ test("the guide for each game engine says how to export, and leads back to the g
 test("How the feed works opens at its old address and says what Ruken never does", async ({ page }) => {
   await openApp(page, "/help/how-the-feed-works");
   await expect(heading(page, w.answers["how-the-feed-works"].title)).toBeVisible();
-  for (const line of w.feed[2].lines) await expect(page.getByText(line)).toBeVisible();
+  for (const line of w.feed[1].lines) await expect(page.getByText(line)).toBeVisible();
   await link(page, w.topics.playing).click();
   await expect(heading(page, w.topics.playing)).toBeVisible();
   await link(page, w.home).click();
@@ -142,7 +142,7 @@ test("every link on Help goes somewhere", async ({ page }) => {
       await link(page, w.topics[topic]).click();
       await expect(heading(page, w.topics[topic])).toBeVisible();
     }
-    if (topic === "making") await expect(link(page, w.pay)).toHaveAttribute("href", "/legal/maker-agreement");
+    if (topic === "making") await expect(link(page, w.pay)).toHaveAttribute("href", "/how-makers-are-paid");
     await openApp(page, "/help");
   }
   // The foot's own link to Help leads to the page this is on.

@@ -15,9 +15,9 @@ const months = Object.fromEntries(
 
 export const fine: Fine = {
   ...months,
-  ":join.quarterly": { "number English doesn't, 3": "A plan for a quarter is sold as 3개월 (3 months) in Korean" },
-  ":cardForm.applePay": brand,
-  ":cardForm.googlePay": brand,
+  "joining:quarterly": { "number English doesn't, 3": "A plan for a quarter is sold as 3개월 (3 months) in Korean" },
+  "paying:cardForm.applePay": brand,
+  "paying:cardForm.googlePay": brand,
   ":song.from": brand,
   "maker:checks.noReview": {
     "word list's word": "The review here is Ruken's own check of a game, 검토, not a player's review",
@@ -35,9 +35,15 @@ export const fine: Fine = {
   "maker:questions.hints.unity": menu("Web"),
   "maker:questions.hosts": typed("An example address"),
   "maker:questions.folder": typed("An example folder"),
+  "messages:onList.body": {
+    "has English in it: feed": "It is the end of the page's address, /feed",
+    "word list's word for \\bfeeds": "It is the end of the page's address, /feed",
+  },
   "messages:letIn.body": { "has English in it": "The end of the link, /sign-in" },
+  "messages:deleting.body": { "has English in it": "The end of the link, /sign-in" },
   "messages:already.body": { "has English in it": "The end of the link, /sign-in" },
   "messages:passwordChanged.body": { "has English in it": "The end of the link, /forgot-password" },
+  "messages:newSignIn.body": { "has English in it": "The end of the link, /forgot-password" },
   "messages:signInPaused.body": { "has English in it": "The end of the link, /forgot-password" },
   "notices:cli.pick": typed("The word off"),
   "helpchat:ai": { "left in English": "AI is what Korean calls it too" },
@@ -66,6 +72,7 @@ export const fine: Fine = {
   "selling:kit.lines.onmute": typed("muted and true are words in the maker's code"),
   "money:statement.file.name": file,
   "moneypages:statement.file.name": file,
+  "help:answers.terminal.lines.0": typed("nodejs.org is an address"),
   "help:answers.mblack.lines.2": typed("/game.js is an example of a file's name"),
   "help:answers.web-game.lines.0": typed("npm run build"),
   "help:answers.web-game.lines.1": typed("dist is a folder's name"),

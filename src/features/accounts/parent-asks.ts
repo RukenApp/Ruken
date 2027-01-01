@@ -83,6 +83,8 @@ export interface ParentAsksDeps {
     production: boolean;
     /** The language of the teen's page. Nobody knows the parent's. */ language?: string;
   };
+  /** No parent gets a text while texts are off. */
+  emailOnly?: boolean;
   /** FEED_PUBLIC's `teenPersonal`: off, a yes is kept but the feed stays calm. */
   teenPersonal: () => boolean;
   /** The private per-number limit (PARENT_ASK_LIMITS); left out, the stand-in. */
@@ -136,7 +138,7 @@ export function createParentAsks(deps: ParentAsksDeps) {
       if (name === null) return "bad-name";
       const { texter, mailer, secret, production, language } = deps.texting();
       const number = typed.email ? typedEmail(typed.email, production) : typedNumber(typed.country, typed.phone);
-      if (number === null) return "bad-number";
+      if (number === null || (deps.emailOnly && !isEmail(number))) return "bad-number";
       const token = randomBytes(32).toString("base64url");
 
       const limit = (deps.limits?.() ?? STAND_IN_PARENT_ASK_LIMITS).perNumberADay;

@@ -215,7 +215,20 @@ it("keeps what they change from players until an Owner said yes to that very ver
 
     clock.advance(1000);
     await leos().askOwner(slug, fern);
-    expect(await edit("mia", false)).toMatchObject([{ by: "leo", game: { slug }, award: null, back: null }]);
+    const faces = { leo: "photos/00000000000000b1.png", mia: "photos/00000000000000b2.png" };
+    for (const [userId, photoKey] of Object.entries(faces))
+      await db.makerPage.upsert({
+        where: { userId },
+        create: { userId, name: userId, handle: userId + "-face", photoKey },
+        update: { photoKey, listed: true },
+      });
+    expect(await edit("mia", false)).toMatchObject([
+      { by: "leo", photo: "/media/" + faces.leo, game: { slug }, award: null, back: null },
+    ]);
+    // Someone who asked to have their account deleted shows no photo while that waits.
+    await db.user.update({ where: { id: "leo" }, data: { status: "pending_deletion" } });
+    expect(await edit("mia", false)).toMatchObject([{ by: "leo", photo: null }]);
+    await db.user.update({ where: { id: "leo" }, data: { status: "active" } });
     expect([await edit("leo", true), await edit("joe", true)]).toEqual([[], []]);
     await expect(leos().sendBackAsk(slug, fern, "No")).rejects.toMatchObject({ status: 403 });
     for (const words of ["  ", "x".repeat(301), 7])
@@ -224,7 +237,9 @@ it("keeps what they change from players until an Owner said yes to that very ver
     await expect(mias().sendBackAsk(slug, fern, "Again")).rejects.toMatchObject({ status: 409 });
     expect(await edit("mia", false)).toEqual([]);
     expect(await edit("joe", true)).toEqual([]);
-    expect(await edit("leo", true)).toMatchObject([{ back: { by: "mia", words: "Say it's windy." } }]);
+    expect(await edit("leo", true)).toMatchObject([
+      { photo: "/media/" + faces.mia, back: { by: "mia", words: "Say it's windy." } },
+    ]);
 
     await save(leos(), "about", { about: "Leo's windy words about moss." });
     await leos().askOwner(slug, fern);
@@ -457,11 +472,13 @@ it("sends an Owner's .zip with someone else's change only from where an Owner se
     await expect(sendVersion({ root } as App.Locals, await ofGame(mias()))).rejects.toMatchObject({ status: 409 });
     const before = (await ofGame(mias())).changedAt;
     await save(mias(), "websites", { connectHosts: ["far.test"] });
-    await expect(sendGame(root, mias(), await ofGame(mias()), before, true)).rejects.toMatchObject({ status: 409 });
+    await expect(
+      sendGame(root, mias(), await ofGame(mias()), before, { asked: true, mine: true }),
+    ).rejects.toMatchObject({ status: 409 });
     expect(await row()).toMatchObject({ pendingSince: null });
     // New websites need a new copy of the same files. It goes in one step with the yes, which is to what the Owner saw.
     const game = await ofGame(mias());
-    await sendGame(root, mias(), game, game.changedAt, true);
+    await sendGame(root, mias(), game, game.changedAt, { asked: true, mine: true });
     const sent = await db.game.findUniqueOrThrow({ where: { id }, include: { pendingPull: true } });
     expect(sent).toMatchObject({
       pendingSince: expect.any(Date),
@@ -639,7 +656,8 @@ it("takes a yes only to someone else's work, as it was on the screen", () =>
   inside(async () => {
     await save(mias(), "about", { about: "Mia's own." });
     const root = { files } as never,
-      yes = async (seen: Date | null) => sendGame(root, mias(), await ofGame(mias()), seen, true);
+      yes = async (seen: Date | null) =>
+        sendGame(root, mias(), await ofGame(mias()), seen, { asked: true, mine: true });
     const gone = { status: 409, message: "Nothing here needs an Owner's OK now." };
     await expect(yes((await ofGame(mias())).changedAt)).rejects.toMatchObject(gone);
     await save(leos(), "about", { about: "Second thoughts." });

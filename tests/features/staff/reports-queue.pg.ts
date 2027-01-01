@@ -166,11 +166,22 @@ it("puts the most reported first, then what waits longest, and names no reporter
     version: expect.any(String),
     own: null,
     taken: null,
+    urgent: false,
   });
   // The one waiting longest of the page's two reports is five hours old.
   expect(Math.round((Date.now() - Date.parse(rows[0]!.since)) / 3_600_000)).toBe(5);
   const said = JSON.stringify(rows);
   for (const hidden of [reporter, second, pageUserId, gameId, "A note"]) expect(said).not.toContain(hidden);
+});
+
+it("puts what can't wait first, whatever else has more reports", async () => {
+  const report = { userId_gameId: { userId: reporter, gameId } };
+  await db.gameReport.update({ where: report, data: { reason: "danger" } });
+  expect((await queue(ana)).map(({ kind, urgent }) => [kind, !!urgent]).slice(0, 2)).toEqual([
+    ["game", true],
+    ["page", false],
+  ]);
+  await db.gameReport.update({ where: report, data: { reason: "other" } });
 });
 
 it("leaves out what somebody decided while it was being read", async () => {

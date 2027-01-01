@@ -11,5 +11,5 @@ export const load: PageServerLoad = async event => {
   if (offset === null) error(400);
   const result = await makerTalks(event.locals.viewer, slug, "busy", offset);
   if (!result) error(404);
-  return { menu: false, slug, name, talks: result.talks, next: result.next };
+  return { menu: "computer", slug, name, talks: result.talks, next: result.next };
 };

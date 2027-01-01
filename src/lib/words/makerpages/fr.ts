@@ -102,10 +102,11 @@ export const words = {
     fan: "Amène un fan, et pendant ses 12 premiers mois, la moitié de sa part pour les auteurs est à toi, quels que soient les jeux auxquels il joue.",
     seePaid: "Voir comment on paie les auteurs",
     how: "Comment envoyer un jeu",
-    join: { title: "Rejoins Ruken", detail: "Avec ton numéro de téléphone ou ton e-mail. C'est gratuit." },
+    join: { title: "Rejoins Ruken", detail: "Avec ton e-mail. C'est gratuit." },
     add: {
       title: "Ajoute ton jeu",
-      detail: "Ouvre le Studio, connecte GitHub et choisis les fichiers de ton jeu. Ajoute des clips du jeu en action.",
+      detail:
+        "Ouvre le Studio et ajoute les fichiers de ton jeu : un .zip de ton ordinateur, ou ton projet sur GitHub. Ajoute des clips du jeu en action.",
     },
     try: {
       title: "Essaie-le, puis envoie-le",

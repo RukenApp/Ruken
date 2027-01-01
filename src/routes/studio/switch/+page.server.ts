@@ -4,5 +4,9 @@ import type { PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async event => {
   const { userId, ageBand } = onTeams(event);
-  return { menu: false, studios: await studiosOf(userId), adult: ageBand === "adult" };
+  return {
+    menu: "computer",
+    studios: await studiosOf(userId, undefined, event.locals.using?.id),
+    adult: ageBand === "adult",
+  };
 };

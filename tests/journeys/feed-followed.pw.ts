@@ -33,6 +33,11 @@ test("a player follows a maker from a clip, finds their games in Followed, and u
     await expect(follow).toHaveAttribute("aria-pressed", "true");
     await page.reload();
     await expect(follow).toHaveAttribute("aria-pressed", "true");
+    // Without Undo it lasts: the maker's games are gone from Followed the next time it opens.
+    await follow.click();
+    await expect(page.getByText("Stopped following Test Maker Pixel")).toBeVisible();
+    await openApp(page, "/feed/followed");
+    await waitForState(page.locator('[data-tab="followed"]'), "empty");
   } finally {
     await finish();
   }
@@ -93,11 +98,13 @@ test("a sideways swipe, the shoulder buttons, and the arrow keys move between th
   const first = await page.locator("[data-current=true]").getAttribute("data-id");
   const swipe = (x: number) =>
     page.evaluate(start => {
+      // One touch that moves along, as Safari does it.
+      const point = { clientX: start, clientY: 200 };
       for (const [type, clientX] of [
         ["touchstart", start],
         ["touchend", start - 100],
       ] as const) {
-        const point = { clientX, clientY: 200 };
+        point.clientX = clientX;
         window.dispatchEvent(Object.assign(new Event(type), { touches: [point], changedTouches: [point] }));
       }
     }, x);

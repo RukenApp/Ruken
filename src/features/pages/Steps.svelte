@@ -42,7 +42,7 @@
   span {
     grid-column: 2;
   }
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     li {
       grid-template-columns: 2.125rem minmax(0, 1fr);
       column-gap: 0.625rem;

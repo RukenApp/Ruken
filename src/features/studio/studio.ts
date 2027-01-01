@@ -1,6 +1,13 @@
 import { Temporal } from "@js-temporal/polyfill";
 import { CALENDAR_ZONE, systemClock } from "../../lib/clock.ts";
-import { firstUnanswered, mergedAnswers, type MakerGame, type makerGames, type Week } from "../games/games.ts";
+import {
+  asksMine,
+  firstUnanswered,
+  mergedAnswers,
+  type MakerGame,
+  type makerGames,
+  type Week,
+} from "../games/games.ts";
 import { refusalFor } from "../gamefiles/gamefiles.browser.ts";
 import type { GameRow } from "./answers.ts";
 
@@ -11,6 +18,7 @@ export { kitSetUp } from "./kit-lines.ts";
 export { askNotice, askRow } from "./asks.ts";
 export { askTitle } from "./rooms.ts";
 export { typedLines } from "./history/told.ts";
+export { didBy, readDid } from "./history/did.ts";
 export { undoLine } from "./history/undo.ts";
 export { myEditions } from "./versions/editions.ts";
 export { newVersion, versionRows } from "./versions/rows.ts";
@@ -116,6 +124,7 @@ export function roomGame(game: MakerGame, clock = systemClock) {
     parts,
     other,
     seen: game.changedAt?.toISOString() ?? null,
+    asksMine: asksMine(game),
   };
 }
 

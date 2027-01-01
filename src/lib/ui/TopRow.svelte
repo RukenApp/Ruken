@@ -103,7 +103,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     .top {
       gap: var(--space-2);
     }
@@ -114,6 +114,29 @@
     /* So does a longer word for it. */
     .top[data-state="signed-out"]:not(:lang(en)) > :global(.button) {
       padding-inline: var(--space-3);
+    }
+  }
+  /* On the narrowest screens, and with large letters, the title has a row of its own under the buttons. */
+  @media (max-width: 26rem) {
+    .top[data-state="signed-out"]:not(.feed):has(.title) {
+      flex-wrap: wrap;
+      justify-content: end;
+    }
+    .top[data-state="signed-out"]:has(.title) > :global(.button) {
+      margin-left: auto;
+    }
+    .top[data-state="signed-out"]:has(.title) > .where {
+      order: 1;
+      flex-basis: 100%;
+    }
+    .top > :global(.button) {
+      white-space: nowrap;
+    }
+  }
+  /* A page zoomed in until it is this low has no room for a row that stays. */
+  @media (max-height: 18rem) {
+    .top:not(.feed) {
+      position: static;
     }
   }
   .feed {
@@ -142,7 +165,7 @@
     justify-self: end;
     gap: var(--space-2);
   }
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     .feed {
       grid-template-columns: var(--target-small) minmax(0, 1fr) var(--target-small);
       gap: var(--space-1);
@@ -166,20 +189,37 @@
       right: 0;
     }
   }
-  @media (max-height: 31.25rem) and (orientation: landscape), (min-width: 68.75rem) and (min-height: 37.5rem) {
+  @media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape),
+    (min-width: 68.75rem) and (min-height: 37.5rem) {
     .start :global(.wordmark) {
       display: none;
     }
   }
-  @media (max-height: 31.25rem) and (orientation: landscape) and (width < 48rem) {
+  @media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) and (width < 48rem) {
     .feed {
       grid-template-columns: var(--feed-menu) minmax(0, var(--feed-tabs)) 1fr;
+    }
+  }
+  /* Zoomed in until it is this narrow, the tabs take a row under the menu. */
+  @media (max-height: 31.25rem) and (orientation: landscape) and (max-width: 26rem) {
+    .feed {
+      grid-template-columns: 1fr auto;
+    }
+    .center {
+      grid-area: 2 / 1 / 3 / 3;
+    }
+    .end {
+      grid-area: 1 / 2 / 2 / 3;
     }
   }
   @media (min-width: 68.75rem) and (min-height: 37.5rem) {
     .feed {
       min-height: var(--target-big);
       gap: var(--space-1);
+    }
+    /* What a computer's menu has already (Search). */
+    .top :global([data-in-menu]) {
+      display: none;
     }
   }
 </style>

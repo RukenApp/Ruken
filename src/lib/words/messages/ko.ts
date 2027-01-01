@@ -8,6 +8,12 @@ export const words = {
     button: "로그인",
     body: (site: string) => `Ruken: 이제 들어올 수 있어요. 로그인하고 플레이하세요: ${site}/sign-in`,
   },
+  onList: {
+    subject: "Ruken 대기 명단에 등록됐어요",
+    button: "클립 보기",
+    body: (site: string) =>
+      `대기 명단에 등록됐어요. 조금씩 초대하고 있어요. 차례가 되면 이메일로 알려 드릴게요. 기다리는 동안 모든 클립을 볼 수 있어요: ${site}/feed`,
+  },
   already: {
     subject: "이미 Ruken 계정이 있어요",
     button: "로그인",
@@ -19,6 +25,19 @@ export const words = {
     button: "새 비밀번호 정하기",
     body: (site: string) =>
       `Ruken: 비밀번호가 바뀌어 모든 기기에서 로그아웃했어요. 본인이 바꾸지 않았다면 새 비밀번호를 정해 주세요: ${site}/forgot-password`,
+  },
+  deleting: {
+    subject: "Ruken 계정이 삭제될 예정이에요",
+    button: "계정 유지하기",
+    body: (site: string) =>
+      `Ruken: 14일 뒤 계정이 삭제돼요. 계정을 유지하고 싶거나 본인이 요청하지 않았다면 그 전에 로그인하세요: ${site}/sign-in`,
+  },
+  newSignIn: {
+    subject: "Ruken에 새로 로그인했어요",
+    button: "새 비밀번호 정하기",
+    device: { phone: "휴대폰", tablet: "태블릿", computer: "컴퓨터" },
+    body: (site: string, where: string) =>
+      `Ruken: 계정에 새로 로그인했어요(${where}). 본인이 아니라면 새 비밀번호를 정해 주세요: ${site}/forgot-password`,
   },
   signInPaused: {
     subject: "Ruken 로그인이 잠시 멈췄어요",

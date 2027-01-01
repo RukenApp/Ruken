@@ -18,12 +18,14 @@ export const words = {
     press: "Press kit",
     apps: "Get the apps",
     smallPrint: "The small print",
+    rules: "House rules",
     terms: "Terms",
     privacy: "Privacy",
     cookies: "Cookies",
     contact: "Contact",
     copyright: "Copied work",
     access: "Using Ruken with a disability",
+    licenses: "Licenses",
     agreement: "Maker agreement",
   },
   join: {
@@ -33,7 +35,7 @@ export const words = {
     signIn: "Sign in",
   },
   back: "Back to the feed",
-  closing: "Ruken, 2026. Texts come from Ruken only. We never ask for your code.",
+  closing: "Ruken, 2026. We never ask for your code.",
 
   // Home. Every line here is held to the spec's list of what is true today (2026-12-22-public-pages-design.md, part 7).
   home: {
@@ -48,8 +50,9 @@ export const words = {
     today: "Picked for today",
     pick: "Our pick",
     by: (maker: string) => `by ${maker}`,
+    playsWith: (what: string) => `Plays with: ${what}`,
     play: "Play",
-    terms: "Sign in to play. Free until launch, then $9.99 a month.",
+    terms: "Sign in to play. Free until launch.",
     clip: (game: string) => `A clip of ${game} being played`,
     playClip: "Play the clip",
     whyTitle: "Why we picked it",

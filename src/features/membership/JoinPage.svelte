@@ -10,6 +10,7 @@
   import SignInAskCard from "../../lib/ui/SignInAskCard.svelte";
   import Tile from "../../lib/ui/Tile.svelte";
   import { getWords } from "../../lib/ui/words.ts";
+  import { pickJoiningWords } from "../../lib/words/joining/index.ts";
   import GameLink, { type Game } from "./GameLink.svelte";
   import GameWall, { type WallClip } from "./GameWall.svelte";
   import JoinFrame from "./JoinFrame.svelte";
@@ -43,7 +44,8 @@
     } | null;
     sample?: "joining" | "failed" | "offline";
   } = $props();
-  const { join: w, settings } = getWords();
+  const { gettingIn, locale } = getWords(),
+    w = pickJoiningWords(locale);
   /** The maker stays in the address while someone signs in. */
   const here = $derived((from ? "/join/@" + from.handle : "/join") + "?next=" + encodeURIComponent(next));
   let ask = $state(untrack(() => asking));
@@ -116,6 +118,7 @@
           {#if phase === "failed" || phase === "offline"}
             <FieldError text={phase === "offline" ? w.joinOffline : w.joinFailed} />
           {/if}
+          <div class="legal"><Note><TermsLine button={w.free} /></Note></div>
           <Button
             data-pad-first=""
             onclick={join}
@@ -127,11 +130,10 @@
           <Button variant="quiet" state={phase === "joining" ? "disabled" : "rest"} onclick={onback}>{w.notNow}</Button>
         </div>
         {#if from}<Note>{from.pays}</Note>{/if}
-        <div class="legal"><Note><TermsLine /></Note></div>
       </Tile>
       <WhatYouGet />
     {/if}
-    <div class="legal"><a href={resolve("/(public)/about")}>{settings.about}</a></div>
+    <div class="legal"><a href={resolve("/(public)/about")}>{gettingIn.about}</a></div>
   </main>
 </JoinFrame>
 
@@ -188,7 +190,7 @@
     grid-template-columns: minmax(0, 1fr);
     overflow-wrap: anywhere;
   }
-  @media (orientation: landscape) {
+  @media (min-width: 30rem) and (orientation: landscape) {
     main {
       grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
     }

@@ -247,10 +247,22 @@ export function accessRows(clock: Clock = systemClock, db: PrismaClient = prisma
 
     /** On staff now or before, or holding a role from an earlier slice. */
     isStaffAccount: async (id: string) => (await db.user.count({ where: { id, ...onStaff } })) > 0,
-    hasStaffNumber: async (phoneNumber: string) =>
-      (await db.user.count({ where: { phoneNumber, status: "active", ...onStaff } })) > 0,
-    numberOf: async (id: string) =>
-      (await db.user.findUnique({ where: { id }, select: { phoneNumber: true } }))?.phoneNumber ?? null,
+    /** By the phone number or the proved email somebody signs in with. */
+    hasStaffName: async (name: string) =>
+      (await db.user.count({
+        where: {
+          ...(name.includes("@") ? { email: name, emailVerified: true } : { phoneNumber: name }),
+          status: "active",
+          ...onStaff,
+        },
+      })) > 0,
+    nameOf: async (id: string) => {
+      const user = await db.user.findUnique({
+        where: { id },
+        select: { phoneNumber: true, email: true, emailVerified: true },
+      });
+      return user && (user.phoneNumber ?? (user.emailVerified ? user.email : null));
+    },
 
     /** Where a signed-in account stands at the door, or null when it is not staff. */
     async standing(userId: string, memberSessionId: string) {

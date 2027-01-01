@@ -87,6 +87,7 @@
     min-width: 0;
     min-height: var(--target-small);
     border: 0;
+    text-overflow: ellipsis;
     background: none;
     color: inherit;
     font: var(--weight-text) var(--text-lg) / 1 var(--font-text);
@@ -122,7 +123,7 @@
     overflow: hidden;
     clip-path: inset(50%);
   }
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     .box {
       min-height: var(--field-height-phone);
     }

@@ -1,4 +1,4 @@
-// The checks that stand in for a fluent reader (plan, Slice 11.6 E; docs/superpowers/languages.md): every language
+// The checks that stand in for a fluent reader (plan, Slice 11.6 E; docs/languages.md): every language
 // Ruken has is all there, and leaves out no name, number or link, no line in English and none of the word list's words.
 import { describe, expect, it } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
@@ -22,7 +22,7 @@ const files = readdirSync(WORDS_FOLDER, { recursive: true, encoding: "utf8" })
 const folderOf = (file: string) => (dirname(file) === "." ? "" : dirname(file));
 const english = files.filter(file => file.endsWith("en.ts") && !ENGLISH_ONLY.includes(folderOf(file)));
 const codes = [...new Set(files.map(file => languageOf(file)!.language))].filter(code => code !== "en");
-const doc = readFileSync(join(import.meta.dir, "../../../docs/superpowers/languages.md"), "utf8");
+const doc = readFileSync(join(import.meta.dir, "../../../docs/languages.md"), "utf8");
 const inputs = inputsOf(english);
 const wordsOf = async (file: string) => ((await import(join(WORDS_FOLDER, file))) as { words: unknown }).words;
 

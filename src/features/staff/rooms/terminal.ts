@@ -10,7 +10,7 @@ import { slugProblem } from "../../games/games.ts";
 import { partTitle, reasonsFor } from "../../checks/checks.ts";
 import type { AiView } from "../finding.ts";
 import type { Power } from "../jobs.ts";
-import { pageReasons, postAddress, type PostKind } from "../views.ts";
+import { pageDownReasons, pageReasons, postAddress, type PostKind } from "../views.ts";
 import { chatRoom, chatsRoom, pressHelpChat } from "./chats.ts";
 import { DECIDE_GAME_BYTES, decideGame, queue, review } from "./games.ts";
 import {
@@ -265,7 +265,7 @@ async function onPage(event: Typed, handle: string): Promise<Case> {
     own: view.own && w.own[view.own],
     ai: adviceOf(view.ai, "does", reasons),
     reports: toldBy(view.reports, reasons),
-    reasons: listed(reasons),
+    reasons: listed(pageDownReasons("en")),
     at: "/staff/reports/page/" + handle,
     seen: seenAs("page", view.version),
     decide: (event, { down, reason, why }) =>

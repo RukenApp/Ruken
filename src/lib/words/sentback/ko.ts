@@ -13,15 +13,16 @@ export const words = {
         `이 한 줄 소개는 이 게임에 대한 내용이 아니에요. ${name} 게임을 한 줄로 소개해 주세요.`,
     },
     files: {
-      wont_start: "검토할 때 게임이 시작되지 않았어요. GitHub에서 고친 다음 다시 보내 주세요.",
-      breaks: "검토하며 플레이하는 동안 게임이 멈췄어요. GitHub에서 고친 다음 다시 보내 주세요.",
-      past_limit:
-        "게임에 든 것이 Ruken이 받을 수 있는 양을 넘었어요. GitHub에서 파일을 몇 개 뺀 다음 다시 보내 주세요.",
+      wont_start: "검토할 때 게임이 시작되지 않았어요. 고친 다음 다시 보내 주세요.",
+      breaks: "검토하며 플레이하는 동안 게임이 멈췄어요. 고친 다음 다시 보내 주세요.",
+      past_limit: "게임에 든 것이 Ruken이 받을 수 있는 양을 넘었어요. 파일을 몇 개 뺀 다음 다시 보내 주세요.",
       pornography: "Ruken은 음란물을 받지 않아요.",
       gambling: "Ruken에서는 도박이 허용되지 않아요.",
-      ads: "Ruken의 게임에는 광고가 있으면 안 돼요. GitHub에서 광고를 뺀 다음 다시 보내 주세요.",
+      ads: "Ruken의 게임에는 광고가 있으면 안 돼요. 광고를 뺀 다음 다시 보내 주세요.",
       not_good_enough: (name: string) =>
         `${name}: 작동은 하지만 아직 Ruken에 올리기에는 부족해요. 먼저 이것을 바꿔 주세요:`,
+      someone_elses: (name: string) =>
+        `${name}에 다른 사람의 작품이 쓰였어요. 빼거나 허락을 받은 다음 다시 보내 주세요. 저희가 본 것:`,
     },
     plays_on: {
       needs_keyboard: (name: string) =>

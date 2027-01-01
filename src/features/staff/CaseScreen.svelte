@@ -36,7 +36,11 @@
     viewing = $state(-1),
     storing = $state(false),
     asking = $state<LockAsk>();
+  // svelte-ignore state_referenced_locally
+  let played = $state(view.played),
+    player = $state<PlayItYourself>();
   const opened = () => {
+    played = true;
     if (phase === "failed") phase = "ready";
   };
   const lock = $derived({
@@ -55,6 +59,7 @@
   <GameMedia part="first" bind:viewing clips={view.clips} pictures={view.pictures} {...lock} />
   {#if view.canPlay && !view.own}
     <PlayItYourself
+      bind:this={player}
       title={view.name}
       address={"/api/staff/games/" + view.slug}
       version={view.version}
@@ -79,7 +84,7 @@
         {#if view.changes.length}<b>{w.changes}</b>
           <p>{view.changes.join(" · ")}</p>{/if}
       </Tile>
-      <div inert={storing}><YourCall {view} bind:action bind:phase /></div>
+      <div inert={storing}><YourCall {view} {played} onplay={() => player?.playNow()} bind:action bind:phase /></div>
       {#if view.store}<GameStore
           {view}
           store={view.store}

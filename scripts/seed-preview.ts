@@ -710,9 +710,9 @@ const repoFor = (game: (typeof games)[number]) => (game.state === "waiting" ? ou
 
 async function seedMaker(db: PrismaClient, userId: string, pageId: string) {
   await db.makerAgreement.upsert({
-    where: { userId_version: { userId, version: "4" } },
+    where: { userId_version: { userId, version: "5" } },
     update: {},
-    create: { id: "seed-agreement-pixel", userId, version: "4", acceptedAt: START },
+    create: { id: "seed-agreement-5-pixel", userId, version: "5", acceptedAt: START },
   });
   const links = [
     { kind: "link", title: "My website", url: "https://pixel.example/" },

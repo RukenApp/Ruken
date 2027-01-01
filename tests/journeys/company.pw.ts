@@ -113,6 +113,8 @@ test("a post says its name and day to search engines, and a post that isn't ther
     "@type": "NewsArticle",
     headline: w.news.posts.open.title,
     datePublished: posts.open.on,
+    author: { "@type": "Organization", name: "Ruken", url: "https://ruken.io/" },
+    image: expect.stringMatching(/^https:\/\/ruken\.io\//),
   });
   expect((await page.request.get("/news/no-such-post")).status()).toBe(404);
 });

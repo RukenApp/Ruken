@@ -58,15 +58,19 @@
           } as const,
         ]
       : []),
-    {
-      guide: "card",
-      icon: "bag",
-      title: w.card,
-      line: w.cardLine,
-      count: kit?.extras,
-      note: kit?.closed && all.store[kit.closed],
-      room: "/store",
-    },
+    ...(kit && kit.extras !== null
+      ? [
+          {
+            guide: "card",
+            icon: "bag",
+            title: w.card,
+            line: w.cardLine,
+            count: kit.extras,
+            note: kit.closed && all.store[kit.closed],
+            room: "/store",
+          } as const,
+        ]
+      : []),
     ...(kit && kit.signals !== null
       ? [
           {

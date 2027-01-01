@@ -26,6 +26,7 @@ import {
   type Hand,
   type MakerGame,
   type StillOpen,
+  isUrgent,
 } from "../games/games.ts";
 import {
   actionLimit,
@@ -66,6 +67,7 @@ import {
   listingWhy,
   sendBackProblem,
   type ListingCall,
+  type LanguagesToCheck,
   type ListingToCheck,
   type ListingKind,
   type WaitingListing,
@@ -204,7 +206,7 @@ async function reportCases(db: Tx, userId: string) {
   const where = { reports: { some: {} } };
   const about = await db.game.findMany({
     where,
-    select: { id: true, makerUserId: true, reports: { select: { userId: true, madeAt: true } } },
+    select: { id: true, makerUserId: true, reports: { select: { userId: true, madeAt: true, reason: true } } },
   });
   const games = await db.game.findMany({
     where: { ...where, id: { in: about.map(({ id }) => id) } },
@@ -217,6 +219,7 @@ async function reportCases(db: Tx, userId: string) {
       game,
       own: ownOf({ writer: makerUserId, reporters: reports.map(report => report.userId) }, selves),
       ...waitingSince(reports),
+      urgent: isUrgent(reports),
     };
   });
 }
@@ -365,6 +368,10 @@ async function answering(tx: Tx, by: Decider, id: string, seen: number) {
   return { ...held, press };
 }
 
+/** When what waits in a game was sent in or last changed. A person plays it as it was then. */
+export const sentOrChanged = ({ pendingSince, changedAt }: { pendingSince: Date | null; changedAt: Date | null }) =>
+  new Date(Math.max(Number(pendingSince), Number(changedAt)));
+
 const pullToPlay = { select: { id: true, connectHosts: true } } as const;
 const playable = {
   publicId: true,
@@ -401,29 +408,57 @@ const listed = ({
   picture: pictureKey && "/media/" + pictureKey,
   lastDay: lastDay && lastDay.toISOString().slice(0, 10),
 });
+const languageName = (code: string) => `${englishName(code)} (${nativeName(code)})`;
+const spoken = {
+  id: true,
+  code: true,
+  version: true,
+  lines: true,
+  language: { select: { words: true } },
+  game: { select: { slug: true, name: true, makerUserId: true, maker: { select: { name: true } } } },
+} as const satisfies Prisma.LanguageDraftSelect;
+/** What its checker reads of a language: its name, and each line that is new beside its English. */
+const readLanguage = ({ code, lines, language }: Prisma.LanguageDraftGetPayload<{ select: typeof spoken }>) => ({
+  name: languageName(code),
+  lines: changedPairs(
+    (lines as unknown as DraftLine[]).flatMap(({ from, to }) => (to === null ? [] : [{ from, to }])),
+    (language?.words ?? []) as unknown as Pair[],
+  ),
+});
+/** Every language of one game that waits, the oldest first, and who wrote them, or null when none does. */
+async function waitingLanguages(db: Tx, slug: string): Promise<{ view: LanguagesToCheck; writer: string } | null> {
+  const drafts = await db.languageDraft.findMany({
+      where: { ...unchecked, game: { ...unchecked.game, slug } },
+      select: spoken,
+      orderBy: [{ sentAt: "asc" }, { id: "asc" }],
+    }),
+    game = drafts[0]?.game;
+  return game
+    ? {
+        writer: game.makerUserId,
+        view: {
+          game: { slug: game.slug, name: game.name },
+          maker: game.maker.name,
+          languages: drafts.map(draft => ({
+            id: draft.id,
+            code: draft.code,
+            version: draft.version,
+            ...readLanguage(draft),
+          })),
+        },
+      }
+    : null;
+}
 /** A language that waits, as its checker reads it. No version of the game has to be there, because nobody plays a language. */
 async function waitingLanguage(db: Tx, id: string): Promise<{ view: ListingToCheck; writer: string } | null> {
-  const draft = await db.languageDraft.findFirst({
-    where: { id, ...unchecked },
-    select: {
-      code: true,
-      version: true,
-      lines: true,
-      language: { select: { words: true } },
-      game: { select: { slug: true, name: true, makerUserId: true, maker: { select: { name: true } } } },
-    },
-  });
+  const draft = await db.languageDraft.findFirst({ where: { id, ...unchecked }, select: spoken });
   if (!draft) return null;
   const {
       code,
       version,
       game: { slug, name, makerUserId: writer, maker },
     } = draft,
-    title = `${englishName(code)} (${nativeName(code)})`;
-  const lines = changedPairs(
-    (draft.lines as unknown as DraftLine[]).flatMap(({ from, to }) => (to === null ? [] : [{ from, to }])),
-    (draft.language?.words ?? []) as unknown as Pair[],
-  );
+    asked = readLanguage(draft);
   return {
     writer,
     view: {
@@ -435,8 +470,8 @@ async function waitingLanguage(db: Tx, id: string): Promise<{ view: ListingToChe
       plays: null,
       stop: null,
       kind: "language",
-      asked: { name: title, lines },
-      out: draft.language && { name: title },
+      asked,
+      out: draft.language && { name: asked.name },
       off: false,
     },
   };
@@ -569,6 +604,16 @@ async function waitingListing(
   };
 }
 
+/** Whether this person played an extra, an achievement or a version that waits, from its own page since it was sent. */
+async function playedListing(db: Tx, actorId: string, id: string) {
+  const find = { where: { id }, select: { gameId: true, sentAt: true } } as const;
+  const sent =
+    (await db.extraDraft.findUnique(find)) ??
+    (await db.achievementDraft.findUnique(find)) ??
+    (await db.gameEdition.findUnique(find));
+  return !!sent?.sentAt && playedBy(db, actorId, sent.sentAt, sent.gameId, id);
+}
+
 /** Every extra, achievement, language and version that waits for a check, the oldest first. One that was sent is whole. */
 async function waitingListings(db: Tx): Promise<WaitingListing[]> {
   const drafted = {
@@ -582,7 +627,7 @@ async function waitingListings(db: Tx): Promise<WaitingListing[]> {
     where: unchecked,
     select: { ...drafted, title: true, achievementId: true },
   });
-  const spoken = await db.languageDraft.findMany({
+  const languages = await db.languageDraft.findMany({
     where: unchecked,
     select: { ...drafted, code: true, languageId: true },
   });
@@ -604,10 +649,10 @@ async function waitingListings(db: Tx): Promise<WaitingListing[]> {
       name: title,
       change: !!achievementId,
     })),
-    ...spoken.map(({ code, languageId, ...draft }) => ({
+    ...languages.map(({ code, languageId, ...draft }) => ({
       ...draft,
       kind: "language" as const,
-      name: `${englishName(code)} (${nativeName(code)})`,
+      name: languageName(code),
       change: !!languageId,
     })),
   ]
@@ -651,8 +696,11 @@ export function checksRepository(clock: Clock, db = prisma()) {
     const games = gamesRepository(db, tx);
     return {
       async lock(id: string) {
-        const [game] = await tx.$queryRaw<ReviewSnapshot[]>`SELECT id, state::text, "pendingPullId",
-          "pendingSince", "livePullId", "changedAt" FROM "Game" WHERE id = ${id} FOR UPDATE`;
+        const [game] = await tx.$queryRaw<
+          (ReviewSnapshot & { adults: boolean })[]
+        >`SELECT id, state::text, "pendingPullId",
+          "pendingSince", "livePullId", "changedAt", COALESCE("heldAgeRating", "ageRating") IS NOT DISTINCT FROM 'age_18' AS adults
+          FROM "Game" WHERE id = ${id} FOR UPDATE`;
         return game ?? null;
       },
       async reportCase(slug: string, id: string) {
@@ -806,6 +854,11 @@ export function checksRepository(clock: Clock, db = prisma()) {
         }),
       ),
     waitingListings: () => waitingListings(db),
+    waitingLanguages: (slug: string) => waitingLanguages(db, slug),
+    /** Whether this person opened the game to play it since it was sent in or last changed, which a yes needs. */
+    played: (actorId: string, game: { id: string; pendingSince: Date | null; changedAt: Date | null }) =>
+      playedBy(db, actorId, sentOrChanged(game), game.id),
+    playedListing: (actorId: string, id: string) => playedListing(db, actorId, id),
     waitingListing: (id: string) => waitingListing(db, id, chicagoDayOf(clock.epochMs())),
     /**
      * A pass to play the game with what waits in it, made with its line, on the version its checker looks at. The line is about

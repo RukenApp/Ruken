@@ -7,6 +7,7 @@
   import StatePill from "../../lib/ui/StatePill.svelte";
   import TextField from "../../lib/ui/TextField.svelte";
   import { getWords } from "../../lib/ui/words.ts";
+  import { hides } from "../../lib/ui/hides.ts";
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
   import { counterOf } from "../games/games.browser.ts";
   import { kept } from "../profiles/profiles.browser.ts";
@@ -84,7 +85,7 @@
   /** The one line of news under a game. Only an Owner hears in the inbox how a check went. */
   function newsOf({ mark, next, soon, people, waited, fixes }: GameRow) {
     if (next) return w.resume(counterOf(next).n);
-    if (mark === "live" && people !== undefined) {
+    if (mark === "live" && people !== undefined && !(soon && hides("early"))) {
       if (people === null) return soon ? w.news.wishedFew : w.news.playedFew;
       return (soon ? w.news.wished : w.news.played)(number.format(people), people);
     }
@@ -109,7 +110,9 @@
       {#if rooms}<Row
           href={resolve(kept("/make/studio") as PathnameWithSearchOrHash)}
           title={studio?.id ? name : r.tile}
-          line={studio?.id && studio.role ? s.role[studio.role] + " · " + r.tileLine : r.tileOwn}
+          line={studio?.id && studio.role
+            ? s.role[studio.role] + " · " + (studio.role === "owner" ? r.tileOwner : r.tileLine)
+            : r.tileOwn}
           icon="you"
         />
       {:else if studio?.id && studio.role}<Row
@@ -134,7 +137,11 @@
     {#if asks.length}
       <div class="panel stack" data-asks>
         {#each asks as ask (ask.id)}
-          {#snippet picture()}<Face name={(ask.back ? ask.back.by : ask.by) ?? ""} size="small" />{/snippet}
+          {#snippet picture()}<Face
+              name={(ask.back ? ask.back.by : ask.by) ?? ""}
+              src={ask.photo ?? undefined}
+              size="small"
+            />{/snippet}
           <Row
             {picture}
             title={askTitle(ask, c)}
@@ -215,7 +222,9 @@
               <a href={resolve(kept("/make/page/address"))}>{w.change}</a>
             </div>
           {:else if i === 1}
-            <a href={resolve(kept("/make/page"))}>{pageDone ? name : w.page}</a>
+            <a href={resolve(kept("/make/page"))}>
+              {pageDone ? name : hides("pictures") && !studio?.id ? w.pageLine : w.page}
+            </a>
           {:else}
             <Button wide onclick={add}>{w.add}</Button>
           {/if}
@@ -243,10 +252,7 @@
   }
   [data-working],
   [data-asks] {
-    gap: 0;
-  }
-  :is([data-working], [data-asks]) > :global(:first-child) {
-    border-top: 0;
+    gap: var(--space-2);
   }
   :is([data-working], [data-asks]) > :global(.row) {
     display: grid;
@@ -312,7 +318,7 @@
     grid-area: 1 / 3 / span 3;
     color: var(--sage);
   }
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     .studio a.game {
       grid-template-columns: 5.75rem minmax(0, 1fr) auto;
       column-gap: var(--space-3);

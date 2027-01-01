@@ -50,7 +50,7 @@
     preload?: "none" | "metadata" | "auto";
     sound?: boolean;
     solidSound?: boolean;
-    onclip?: () => void;
+    onclip?: (event: MouseEvent) => void;
     tapToPause?: boolean;
     failed?: Snippet;
     muted?: boolean;
@@ -248,6 +248,8 @@
     width: 100%;
     height: 100%;
     object-fit: cover;
+    /* Two taps like a clip, so they don't zoom. Two fingers still do. */
+    touch-action: manipulation;
   }
   /* The clip's last frame, while its page goes or comes back (held-clips.ts). A press is still the clip's. */
   .clip > :global(canvas) {

@@ -38,6 +38,8 @@
   const words = getWords();
   const w = words.feed;
   const short = shortCount(words.locale);
+  /** A nought only says that nobody has yet, so it stays unsaid. */
+  const count = (number: number) => (number ? short(number) : "");
 </script>
 
 {#if item}
@@ -68,9 +70,9 @@
         pending={item.pending}
         on={{ like: item.marks.liked, save: item.marks.saved, repost: item.marks.reposted }}
         counts={{
-          like: short(item.marks.likes),
-          save: short(item.marks.saves),
-          repost: short(item.marks.reposts),
+          like: count(item.marks.likes),
+          save: count(item.marks.saves),
+          repost: count(item.marks.reposts),
           share: words.rail.share,
         }}
         onaction={press}
@@ -112,14 +114,14 @@
     border-radius: var(--radius-round);
     padding: var(--space-1);
   }
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     [data-senders] {
       top: 22%;
       left: 26%;
       --sender-size: var(--face-small);
     }
   }
-  @media (max-height: 31.25rem) and (orientation: landscape) {
+  @media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
     [data-senders] {
       top: 30%;
       left: 24%;
@@ -129,7 +131,7 @@
   :global([data-feed]:has(.toast)) [data-senders] {
     top: max(24%, calc(var(--toast-top) + var(--target-big) + var(--space-3)));
   }
-  @media (max-height: 31.25rem) and (orientation: landscape) {
+  @media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
     :global([data-feed]:has(.toast)) [data-senders] {
       top: 30%;
       left: var(--feed-edge);
@@ -155,15 +157,28 @@
   .steps {
     display: none;
   }
-  @media (max-height: 31.25rem) and (orientation: landscape) {
+  @media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
     .caption {
       width: min(var(--feed-side), 45%);
       max-width: calc(100% - var(--feed-side) - 2 * var(--feed-edge));
     }
   }
+  @media (max-height: 31.25rem) and (orientation: landscape) and (max-width: 26rem) {
+    .caption {
+      width: auto;
+      max-width: none;
+      right: var(--feed-edge);
+      bottom: calc(var(--feed-bottom) + var(--target-small) + var(--space-7));
+    }
+    .caption :global(.play) {
+      display: none;
+    }
+  }
   @media (min-width: 68.75rem) and (min-height: 37.5rem) {
     .caption {
-      width: min(var(--feed-info), 46%);
+      /* It starts beside the menu, as every page does, and ends clear of the buttons. */
+      left: var(--rail-clear);
+      width: min(var(--feed-info), calc(46% + var(--feed-edge) - var(--rail-clear)));
     }
     .steps {
       display: grid;

@@ -10,6 +10,8 @@
   import QRBox from "../../lib/ui/QRBox.svelte";
   import Spinner from "../../lib/ui/Spinner.svelte";
   import { getWords } from "../../lib/ui/words.ts";
+  import { pickJoiningWords } from "../../lib/words/joining/index.ts";
+  import { pickPayingWords } from "../../lib/words/paying/index.ts";
 
   let {
     state,
@@ -28,7 +30,9 @@
     close: () => void;
     back: () => void;
   } = $props();
-  const { join: w, cardForm, common } = getWords();
+  const { common, locale } = getWords(),
+    { cardForm } = pickPayingWords(locale),
+    w = pickJoiningWords(locale);
   const waiting = $derived(state === "cwait" || state === "scan");
 </script>
 

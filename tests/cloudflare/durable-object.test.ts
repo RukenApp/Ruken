@@ -209,6 +209,7 @@ it("queues a clip once, checks the bucket on alarm and destroys the container", 
     put: jobs.set.bind(jobs),
     delete: jobs.delete.bind(jobs),
     setAlarm: (time: number) => alarms.push(time),
+    getAlarm: () => alarms.at(-1) ?? null,
   };
   const container = {
     running: false,
@@ -280,4 +281,57 @@ it.each([
   await encoder.stream("clips/abcdefghij/wide-0123456789abcdef.mov", look);
   await encoder.alarm();
   expect([heard, jobs.size]).toEqual([[asked], 0]);
+});
+
+it("keeps a maker's clip in line while every container is at work, and rings again for one whose alarm was given up", async () => {
+  const clip = "clips/abcdefghij/wide-0123456789abcdef.mov",
+    jobs = new Map<string, unknown>(),
+    read: string[] = [];
+  let alarm: number | null = null,
+    free = false;
+  const storage = {
+    get: jobs.get.bind(jobs),
+    put: jobs.set.bind(jobs),
+    delete: jobs.delete.bind(jobs),
+    setAlarm: (at: number) => (alarm = at),
+    getAlarm: () => alarm,
+  };
+  const container = {
+    running: false,
+    start() {
+      if (!free) throw new Error("No instance free");
+      this.running = true;
+    },
+    destroy() {
+      this.running = false;
+    },
+    getTcpPort: () => ({ fetch: async () => new Response("ok") }),
+  };
+  const bucket = {
+    get: (key: string) => (read.push(key), null),
+    list: () => ({ objects: [], truncated: false }),
+  };
+  const encoder = new ClipEncoder({ storage, container }, { GAME_FILES: bucket });
+  const ring = () => ((alarm = null), encoder.alarm());
+  await encoder.stream(clip);
+  const now = Date.now();
+  await ring();
+  expect(alarm!).toBeGreaterThanOrEqual(now + 60_000);
+  expect([jobs.get("clip"), read]).toEqual([clip, []]);
+  // Our AI's looks were turned on while it waited.
+  await encoder.stream(clip, true);
+  expect(jobs.get("look")).toBe(true);
+  // Cloudflare gave up on the alarm, and the hourly job asks for the clip again.
+  alarm = null;
+  await encoder.stream(clip);
+  expect(alarm).not.toBeNull();
+  free = true;
+  await ring();
+  expect([read, jobs.size, alarm, container.running]).toEqual([[clip], 0, null, false]);
+  // With none free for an hour it is left to the hourly job.
+  free = false;
+  await encoder.stream(clip);
+  for (let i = 0; i < 60; i++) await ring();
+  await expect(ring()).rejects.toThrow("No instance free");
+  expect(jobs.size).toBe(0);
 });

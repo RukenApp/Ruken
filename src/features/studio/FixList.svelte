@@ -55,6 +55,7 @@
           seen={game.seen}
           label={edits ? (asked?.ask ? c.mine.again : c.mine.ask) : r.again}
           disabled={!!left}
+          asksMine={!edits && game.asksMine}
           bind:status
         />{/if}
     </div>

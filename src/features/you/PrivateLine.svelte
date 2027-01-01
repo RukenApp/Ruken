@@ -1,10 +1,15 @@
 <script lang="ts">
   import Icon from "../../lib/ui/Icon.svelte";
+  import { getWords } from "../../lib/ui/words.ts";
+  import { pickUsingWords } from "../../lib/words/using/index.ts";
   import { words } from "./controls.svelte.ts";
-  const w = words();
+
+  let { studio = false }: { /** It is a studio's, so its team sees it. */ studio?: boolean } = $props();
+  const w = words(),
+    { team } = pickUsingWords(getWords().locale);
 </script>
 
-<p><Icon name="lock" size="small" />{w.private}</p>
+<p><Icon name="lock" size="small" />{studio ? team : w.private}</p>
 
 <style>
   p {

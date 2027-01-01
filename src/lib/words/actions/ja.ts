@@ -24,6 +24,12 @@ export const words = {
     back: "新着に戻る",
   },
   unfollowed: (name: string) => `${name}のフォローをやめました`,
+  /** After a press made as a studio. */
+  as: {
+    like: (name: string) => `${name}としていいねしました`,
+    save: (name: string) => `${name}として保存しました`,
+    follow: (name: string) => `${name}としてフォローしました`,
+  },
   wishlist: (game: string) => `「${game}」が公開されたらお知らせします`,
   removed: "ほしいものリストから外しました",
   updates: (game: string) => `「${game}」のお知らせが受信箱に届きます`,

@@ -6,18 +6,31 @@
   import Row from "../../lib/ui/Row.svelte";
   import Skeleton from "../../lib/ui/Skeleton.svelte";
   import { getWords } from "../../lib/ui/words.ts";
+  import { pickSettingsWords } from "../../lib/words/settings/index.ts";
+  import { hides } from "../../lib/ui/hides.ts";
   import { pickStoreWords } from "../../lib/words/store/index.ts";
   import PrivateLine from "./PrivateLine.svelte";
+  import YourStudios from "./YourStudios.svelte";
   import { visit as navigate, words, type Home } from "./controls.svelte.ts";
 
-  let { load, recent, count, maker, owned, visit = navigate }: Home & { visit?: (path: string) => void } = $props();
+  let {
+    load,
+    recent,
+    count,
+    maker,
+    owned,
+    studios,
+    visit = navigate,
+  }: Home & { visit?: (path: string) => void } = $props();
   const w = words(),
-    settings = getWords(),
-    { own } = pickStoreWords(settings.locale);
+    { locale } = getWords(),
+    settings = pickSettingsWords(locale),
+    { own } = pickStoreWords(locale);
 </script>
 
 <section data-you="home" data-state={load ?? (count ? "ready" : "empty")}>
   <PrivateLine />
+  {#if studios?.length || (studios === null && !load)}<YourStudios {studios} />{/if}
   {#if load === "loading"}
     <Skeleton />
   {:else if load === "failed"}
@@ -44,17 +57,17 @@
     {:else}
       <p>{w.empty.played[1]}</p>
     {/if}
-    <div class="rows">
+    <div>
       <Row title={w.library} value={w.games(count)} onclick={() => visit("/me/games")} />
-      {#if owned}
+      {#if owned && !hides("store")}
         <Row
           title={w.owned}
           value={owned.count === null ? undefined : owned.count ? own.count(owned.count) : own.none}
           onclick={() => visit("/me/owned")}
         />
       {/if}
-      <Row title={settings.settings.feed} onclick={() => visit("/me/feed")} />
-      <Row title={w.lists.sent} onclick={() => visit("/me/sent")} />
+      {#if !hides("taste")}<Row title={settings.feed} onclick={() => visit("/me/feed")} />{/if}
+      {#if !hides("friends")}<Row title={w.lists.sent} onclick={() => visit("/me/sent")} />{/if}
       {#if maker}<Row title={w.mine} onclick={() => visit("/make")} />{/if}
     </div>
   {/if}
@@ -127,13 +140,8 @@
     border-radius: var(--radius-chip);
     background: var(--pay);
   }
-  .rows {
-    background: var(--felt-raised);
-    border-radius: var(--radius-box);
-    padding: var(--space-2);
-  }
   /* Two tiles are narrow on a phone: the picture alone carries the press there. */
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     a {
       aspect-ratio: 1;
     }

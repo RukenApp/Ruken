@@ -10,7 +10,7 @@
 </script>
 
 <script lang="ts">
-  import { tick, type Snippet } from "svelte";
+  import { tick, untrack, type Snippet } from "svelte";
   import Button from "./Button.svelte";
   import FocusRing from "./FocusRing.svelte";
   import HintRow from "./HintRow.svelte";
@@ -38,6 +38,7 @@
     beside = false,
     scrolls = false,
     lightFields = false,
+    near,
     onback,
     onlanguage,
     onclose,
@@ -58,6 +59,8 @@
     scrolls?: boolean;
     /** Its text boxes are white, where the mockups draw them so (`.rk-light-fields`, tokens.css). */
     lightFields?: boolean;
+    /** On a computer it stands here, in pixels, beside what opened it, and nothing behind it dims. */
+    near?: { x: number; y: number };
     onback?: () => void;
     onlanguage?: () => void;
     onclose?: () => void;
@@ -104,6 +107,13 @@
   let dialog: HTMLDialogElement | undefined = $state();
   let opener: Element | null, holder: Element | null;
 
+  // A page that is one card arrives with it. Opened by its script alone, the card came after the page, which stood empty
+  // until then. So the server draws it in its place, and the page's own move brings it in (page-moves.ts).
+  const onServer = typeof document === "undefined";
+  let arrives = $state(
+    untrack(() => open) && (onServer || !!document.querySelector('[data-arrives="drawn"], [data-arriving]')),
+  );
+
   /** Takes an arrow only where the drawing has one, so a late or doubled press never throws on a screen. */
   const go = (event: CardEvent) => {
     if (machine.can(event as never)) machine.send(event as never);
@@ -115,6 +125,7 @@
     const away = opener?.closest("[inert]");
     go("close");
     go("leave");
+    arrives = false;
     if (dialog?.open) {
       dialog.close();
       // WebKit can refuse to give it back, for the reason in give-focus.ts.
@@ -254,6 +265,9 @@
   class:typing
   class:rk-light-fields={lightFields}
   class:beside
+  class:near={!!near}
+  style:--near-x={near && `${near.x}px`}
+  style:--near-y={near && `${near.y}px`}
   style:--keyboard-up={typing ? `${keysUp / 16}rem` : undefined}
   onpointerdown={startPress}
   onmousedown={startPress}
@@ -267,6 +281,7 @@
   onfocusout={() => (typingInside = false)}
   aria-label={now === "asking" ? words.card.leaveTitle : title}
   data-state={now}
+  data-arrives={arrives ? (onServer ? "drawn" : "whole") : undefined}
   oncancel={event => {
     event.preventDefault();
     if (now === "asking") stay();
@@ -365,6 +380,15 @@
     background: var(--dim);
     animation: rk-appear var(--move-card);
   }
+  .card[data-arrives],
+  .card[data-arrives]::backdrop {
+    animation: none;
+  }
+  /* Until the page's script opens it, it shows without being open and has no backdrop: this is the same dim. */
+  .card[data-arrives="drawn"] {
+    display: flex;
+    box-shadow: 0 0 0 100vmax var(--dim);
+  }
   .card::before {
     content: "";
     align-self: center;
@@ -458,7 +482,7 @@
   .glass .actions {
     box-shadow: none;
   }
-  @media not ((max-width: 37.5rem) and (orientation: portrait)) {
+  @media (min-width: 30rem) and (not ((max-width: 37.5rem) and (orientation: portrait))) {
     .card {
       inset: calc(50% + var(--window-top) / 2) auto auto 50%;
       transform: translate(-50%, -50%);
@@ -472,7 +496,7 @@
       display: none;
     }
   }
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     /* One row, as drawn: the globe alone stays on the left (owner, 2026-12-05), and the title takes the rest. */
     .solid .top {
       --target: var(--target-small);
@@ -510,7 +534,7 @@
       font-size: var(--title-sm);
     }
   }
-  @media (max-height: 31.25rem) and (orientation: landscape) {
+  @media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
     .card {
       width: min(var(--card-width-sideways), 100% - var(--space-5));
       padding: var(--space-3) var(--space-5) var(--space-4);
@@ -531,7 +555,7 @@
     }
   }
   /* A wide picture and its row side by side, so the picture keeps its drawn size on a short screen. */
-  @media (max-height: 31.25rem) and (orientation: landscape) {
+  @media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
     .card.beside:not(.typing) {
       grid-template-columns: minmax(0, 1fr) var(--card-beside-actions);
       grid-template-areas: "top top" "body actions";
@@ -581,11 +605,23 @@
   .typing .body:has(> :global([data-typing-field])) > :global(:not([data-typing-field])) {
     display: none;
   }
-  @media not ((max-width: 37.5rem) and (orientation: portrait)) {
+  @media (min-width: 30rem) and (not ((max-width: 37.5rem) and (orientation: portrait))) {
     .card.typing {
       bottom: calc(var(--keyboard-up) + var(--space-2));
       transform: translateX(-50%);
       max-height: calc(100dvh - var(--keyboard-up) - var(--space-3) - var(--window-top));
+    }
+  }
+  @media (min-width: 68.75rem) and (min-height: 37.5rem) {
+    .card.near:not(.typing) {
+      inset: var(--near-y) auto auto var(--near-x);
+      transform: none;
+      width: var(--card-width-upright);
+      max-height: calc(100vh - var(--near-y) - var(--space-3));
+      padding: var(--space-5);
+    }
+    .card.near::backdrop {
+      background: none;
     }
   }
   @keyframes rise {

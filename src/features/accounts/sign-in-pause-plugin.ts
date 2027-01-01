@@ -4,6 +4,7 @@ import type { RunInBackground } from "./ports.ts";
 import { type AccountDatabase, accountBy } from "./repository.ts";
 import type { Mailer } from "../../lib/server/mail.ts";
 import type { Texter } from "../../lib/server/text.ts";
+import { isEmail, signsInWith } from "./email.ts";
 import { said, sendFailureCode, sendNotice } from "./notices.ts";
 import {
   clearSignInFailures,
@@ -56,6 +57,8 @@ export interface SignInPauseOptions {
   /** Called with a line of text when the notice could not be sent. Gets no number. */
   log: (message: string) => void;
   runInBackground: RunInBackground;
+  /** No text goes out, so someone who typed a phone number hears by the email on their account. */
+  emailOnly?: boolean;
   /** The language of the page that asked, for someone who never picked one. */
   language?: string;
 }
@@ -77,15 +80,17 @@ function numberOf(body: unknown): string | undefined {
 }
 
 export function signInPausePlugin(options: SignInPauseOptions): BetterAuthPlugin {
-  const { guards, prisma, texter, mailer, siteUrl, log, runInBackground } = options;
+  const { guards, prisma, texter, mailer, siteUrl, log, runInBackground, emailOnly } = options;
 
   /** Tells the account's owner their password sign-in is paused. Never throws: it runs after the answer is decided. */
   async function sendPauseNotice(number: string): Promise<void> {
     try {
       const account = await accountBy(prisma, number);
       if (account === null) return;
+      const to = emailOnly && !isEmail(number) ? signsInWith(account).email : number;
+      if (!to) return;
       const w = await messagesIn(account.language, options.language);
-      await sendNotice({ texter, mailer }, number, said(w.signInPaused, siteUrl, w.locale));
+      await sendNotice({ texter, mailer }, to, said(w.signInPaused, siteUrl, w.locale));
     } catch (error) {
       log(`sign-in pause notice not sent: ${sendFailureCode(error)}`);
     }

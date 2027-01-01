@@ -2,7 +2,10 @@ export type { Apart, FriendsSee, LimitKind, Relation } from "./ports.ts";
 export {
   apartOf,
   apartSql,
+  askersOf,
+  type Askers,
   restrictedSql,
+  restrictsAny,
   peopleCount,
   limitsOf,
   listLimit,

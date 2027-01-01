@@ -142,12 +142,12 @@
   :is(.big, .strip) b {
     font: var(--pg-title-weight) var(--title-sm) / var(--line-tight) var(--pg-font);
   }
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     :is(.big, .strip) .act :global(.button) {
       padding-inline: var(--space-3);
     }
   }
-  @media (min-width: 37.5625rem), (orientation: landscape) {
+  @media (min-width: 37.5625rem), (min-width: 30rem) and (orientation: landscape) {
     .card {
       grid-template: auto 1fr auto / minmax(0, 1fr);
     }
@@ -171,7 +171,7 @@
     }
   }
   /* Only a phone on its side has no room for the picture above the words. */
-  @media (max-height: 31.25rem) and (orientation: landscape) {
+  @media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
     .big {
       grid-template: auto 1fr / 34% minmax(0, 1fr);
       column-gap: var(--space-5);

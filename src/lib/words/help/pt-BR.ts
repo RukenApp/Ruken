@@ -1,5 +1,5 @@
 import { words as maker } from "../maker/pt-BR.ts";
-import { words as app } from "../pt-BR.ts";
+import { words as joining } from "../joining/pt-BR.ts";
 import type { HelpWordsShape } from "./shape.ts";
 
 // Names of buttons and rooms here are the ones ../pt-BR.ts and ../maker/pt-BR.ts show. Menus of iPhone, Mac and Windows are as Brazil sees them.
@@ -20,8 +20,14 @@ export const words = {
   none: "Nada encontrado para isso",
   reset: "Voltar aos assuntos",
   more: "Mais sobre isto",
-  topics: { "signing-in": "Entrar na conta", playing: "Jogar", buying: "Compras e assinatura", making: "Criar jogos" },
-  pay: "Datas de pagamento no acordo do autor",
+  topics: {
+    "signing-in": "Entrar na conta",
+    playing: "Jogar",
+    buying: "Compras e assinatura",
+    making: "Criar jogos",
+    safety: "Sua segurança",
+  },
+  pay: "Ver como os autores recebem",
   home: "Ir para a Ajuda",
   missing: "Não encontramos essa resposta",
   moved: "Ela pode ter mudado de lugar. Busque na Ajuda ou escolha um assunto.",
@@ -36,7 +42,7 @@ export const words = {
     acode: {
       title: "Não recebi meu código",
       lines: [
-        "Confira se o número de celular ou o e-mail está certo.",
+        "Confira se o e-mail está certo.",
         "Se mandamos por e-mail, olhe no spam ou no lixo eletrônico.",
         "Toque em Enviar de novo.",
       ],
@@ -47,7 +53,7 @@ export const words = {
       title: "Esqueci minha senha",
       lines: [
         "Em Entrar, toque em Esqueceu sua senha?",
-        "Digite seu número de celular ou e-mail, e enviamos um código.",
+        "Digite seu e-mail, e enviamos um código.",
         "Digite o código e escolha uma senha nova.",
       ],
       note: code,
@@ -55,10 +61,7 @@ export const words = {
     },
     atries: {
       title: "Apareceu “Muitas tentativas”",
-      lines: [
-        "Espere um pouco e tente de novo.",
-        "Confira se o número de celular ou o e-mail está certo antes de pedir um código.",
-      ],
+      lines: ["Espere um pouco e tente de novo.", "Confira se o e-mail está certo antes de pedir um código."],
       note: "Isso protege sua conta de quem tenta adivinhar.",
       action: signIn,
     },
@@ -77,9 +80,9 @@ export const words = {
       lines: [
         "Abra Ajustes e depois E-mail.",
         "Digite sua senha, depois seu e-mail e o código que enviamos para ele.",
-        "A partir daí, entre com seu número de celular ou seu e-mail.",
+        "A partir daí, entre com seu e-mail.",
       ],
-      note: "Criou a conta com seu e-mail? Adicione seu número de celular do mesmo jeito.",
+      note: "Criou a conta com um número de celular? Em Entrar, toque primeiro em Criei a conta com um número de celular. Depois adicione seu e-mail.",
       action: settings,
     },
     "account-paused": {
@@ -88,7 +91,57 @@ export const words = {
         "Você não pode usar sua conta por enquanto. Abra o Ruken para ver por quê e o dia em que isso acaba.",
         "Ela abre de novo sozinha nesse dia. Você não precisa fazer nada.",
         "O que você fez continua onde está.",
+        "Acha que erramos? Toque em Pedir nova análise.",
       ],
+    },
+    "get-into-ruken": {
+      title: "Como entro no Ruken?",
+      lines: [
+        "O Ruken está em beta privado, então você precisa de um convite para criar uma conta.",
+        "Toque em Entrar na lista de espera e deixe seus dados. Enviamos um convite quando chegar a sua vez.",
+        "Recebeu um convite? Abra o link dele e crie sua conta ali.",
+        "Enquanto espera, você pode ver os clipes do feed.",
+      ],
+      action: { href: "/sign-up", label: "Entrar na lista de espera" },
+    },
+    "report-something": {
+      title: "Como denuncio algo?",
+      lines: [
+        "Um jogo: abra a página dele e toque em Denunciar este jogo. Enquanto joga, abra o menu e toque em Relatar um problema.",
+        "Uma página: abra a página, toque em Mais e depois em Denunciar esta página.",
+        "Escolha o que está errado e toque em Enviar denúncia.",
+        "Nunca contamos a ninguém quem fez uma denúncia.",
+        "Não tem conta? Você também pode escrever para nós pelo botão abaixo.",
+      ],
+      note: "Se alguém está em perigo agora, ligue primeiro para o número de emergência do seu país.",
+      action: { href: "/contact", label: "Fale com o Ruken" },
+    },
+    "block-someone": {
+      title: "Como bloqueio ou silencio alguém?",
+      lines: [
+        "Abra a página da pessoa e toque em Mais.",
+        "Toque em Bloquear, ou em Silenciar se você só quer ver menos dela. A pessoa não é avisada.",
+        "Para desfazer, abra Ajustes e depois Pessoas.",
+      ],
+    },
+    "got-a-warning": {
+      title: "Recebi um aviso",
+      lines: [
+        "Um aviso quer dizer que algo que você publicou quebrou as regras da casa. Nossa mensagem diz o quê e por quê.",
+        "Nada está pausado ainda. Na próxima vez, sua conta fica pausada por 7 dias, e depois por 30. Em seguida, ela pode ser encerrada para sempre.",
+        "Cada um deixa de contar depois de um ano.",
+        "Acha que erramos? Toque em Pedir nova análise na mensagem. Você pode fazer isso uma vez.",
+      ],
+      action: { href: "/rules", label: "Ler as regras da casa" },
+    },
+    "delete-my-account": {
+      title: "Como excluo minha conta?",
+      lines: [
+        "Abra Ajustes e toque em Excluir minha conta.",
+        "Você tem 14 dias para mudar de ideia. Entre de novo antes disso para ficar com ela.",
+        "Depois, sua conta some para sempre e não conseguimos trazê-la de volta.",
+      ],
+      action: settings,
     },
     astart: {
       title: "Um jogo não abre",
@@ -109,8 +162,8 @@ export const words = {
     },
     "what-does-ruken-cost": {
       title: "Quanto custa o Ruken?",
-      lines: [app.join.beta, app.join.price],
-      action: { href: "/join", label: app.join.title },
+      lines: [joining.beta, joining.price],
+      action: { href: "/join", label: joining.title },
     },
     mblack: {
       title: "Meu jogo mostra uma tela preta",
@@ -155,13 +208,35 @@ export const words = {
     "how-the-feed-works": {
       title: "Como o feed funciona",
       lines: ["É assim que o Ruken escolhe os jogos que você vê."],
-      action: { href: "/cookies", label: "Abrir Cookies" },
     },
     "get-your-game-on-ruken": { title: "Coloque seu jogo no Ruken", lines: [first], action: studio },
     github: {
       title: "Coloque seu jogo no GitHub",
       lines: ["O GitHub é um site grátis que guarda os arquivos do seu jogo. O Ruken copia seu jogo de lá."],
       action: { href: "https://github.com/new", label: "Criar um repositório no GitHub" },
+    },
+    "ruken-kit": {
+      title: "Pause e silencie seu jogo com o Ruken",
+      lines: [
+        "O kit do Ruken é um script pequeno. Ele avisa seu jogo quando parar e quando desligar o som.",
+        "Coloque a primeira linha abaixo no index.html, antes do script do seu jogo.",
+        "Coloque as outras linhas no seu jogo e complete com o que faz ele parar e o que desliga o som.",
+        "Abra o Estúdio e depois seu jogo. Em Experimente antes, toque em Jogar. Pause, e seu jogo deve parar.",
+      ],
+      note: "Seu jogo funciona mesmo se o kit não carregar.",
+      action: studio,
+    },
+    terminal: {
+      title: "Envie seu jogo por um terminal",
+      lines: [
+        "Instale o Node 22 ou mais novo em nodejs.org. É grátis.",
+        "Rode a primeira linha abaixo. Seu navegador abre. Toque em Sim, uma vez só.",
+        "Rode a segunda linha com o nome do seu jogo. Ela responde com o endereço dele no Ruken.",
+        "Rode a terceira linha com esse endereço e seu próprio arquivo .zip. O index.html deve estar direto nele.",
+        "Rode npx @ruken/cli help all para ver tudo o mais que dá para fazer por um terminal.",
+      ],
+      note: "Você pode tirar o acesso de um computador quando quiser, em ruken.io/me/computers.",
+      action: studio,
     },
     "record-screen": { title: "Grave sua tela", lines: [record, ...clips] },
     // The engines' menus are named as they are in English.
@@ -228,9 +303,9 @@ export const words = {
     title: "Feito com um motor de jogo?",
     then: "Depois, coloque no Ruken",
     ship: [
-      "Coloque tudo o que está nessa pasta no GitHub. O site do GitHub aceita arquivos de até 25 MB. Para um maior, use o GitHub Desktop.",
-      "No Estúdio, escolha seu projeto. Em Qual pasta? escreva a pasta que tem o index.html dentro.",
-      "Aperte Copiar meu jogo. Depois, em Experimente antes, aperte Jogar.",
+      "Faça um .zip com tudo o que está nessa pasta, com o index.html na pasta principal.",
+      "No Estúdio, quando ele perguntar onde estão os arquivos do seu jogo, escolha No meu computador. Depois, escolha o .zip. Seu jogo está no GitHub? Escolha No GitHub, depois seu projeto e a pasta que tem o index.html dentro.",
+      "Em Experimente antes, aperte Jogar.",
     ],
     /** Unreal's files are too big for GitHub. */
     zip: [
@@ -256,7 +331,7 @@ export const words = {
         "Confira se a pasta Build veio junto com o index.html.",
       ],
       gamemaker: [
-        "Envie o que estava dentro do zip, não o zip.",
+        "Veja se o index.html está na pasta principal do .zip, não dentro de outra pasta.",
         "Não use show_message. A caixa dele não abre no Ruken.",
       ],
       bevy: [
@@ -279,20 +354,17 @@ export const words = {
     {
       title: "Como funciona hoje",
       lines: [
-        "Seu feed é seu. Se você disser sim, ele aprende com o que você joga e assiste. Sem um sim, ou quando não podemos escolher jogos para você, todo mundo vê o mesmo feed.",
+        "Todo mundo vê o mesmo feed.",
         "Todo jogo novo tem um começo justo. Os jogos novos ficam perto do topo para serem vistos. Os bons jogos sobem porque as pessoas os jogam.",
         "Só conta jogar de verdade. O jogo está na sua tela, e você está usando. Um jogo esquecido em uma aba escondida não soma nada.",
         "Um autor jogando o próprio jogo não soma nada. A equipe do Ruken jogando também não.",
         "Jogos que estão empatados trocam de lugar de um dia para o outro.",
-        "O feed nunca acaba. Quando você já viu todos os jogos, ele recomeça.",
+        "Quando você já viu todos os jogos, o feed recomeça. Enquanto o Ruken tiver só um, ele acaba depois desse.",
         "Jogos feitos para adultos não aparecem no feed.",
-        "Quem manda nele é você. Toque em Ver mais ou menos jogos assim em um clipe. Em Você, abra Seu feed para mudar o que ele aprende. Em Ajustes, abra Cookies para escolher, em separado, se podemos aprender do que você gosta e se podemos ver o que quebra.",
-        "Nada antes de você dizer sim.",
-        "Para autores. Você pode adicionar mais de um clipe por jogo. Se as pessoas assistem ao seu clipe mas não tocam em Jogar, nós avisamos.",
+        "Para autores. Você pode adicionar mais de um clipe por jogo. Se as pessoas assistem ao seu clipe mas não tocam em Jogar, nós avisamos. Números, no Estúdio, mostra qual clipe faz mais pessoas jogarem.",
         "O que guardamos só para nós. Não contamos os números exatos, para que ninguém possa trapacear no feed.",
       ],
     },
-    { title: "Em breve", lines: ["Para os autores, vamos mostrar o clipe que faz mais pessoas jogarem."] },
     {
       title: "O que nunca fazemos",
       lines: [
@@ -309,21 +381,21 @@ export const words = {
   copied: "Copiado. Cole no seu assistente de IA.",
   manual: "Se não der para copiar, abra Ler o pedido, selecione o texto e copie você.",
   intro:
-    "Usa um assistente de IA para programar? Copie isto e cole nele. Ele prepara seu jogo e o coloca no GitHub. Depois, diz o que falta você fazer no Ruken.",
+    "Usa um assistente de IA para programar? Copie isto e cole nele. Ele prepara seu jogo para o envio. Depois, diz o que falta você fazer no Ruken.",
   prompt: [
-    "Me ajude a colocar meu jogo no Ruken (ruken.io). O Ruken é um site onde as pessoas encontram jogos da web e jogam. Ele copia um jogo do GitHub e o roda em um navegador, em celulares e em computadores.",
-    "Prepare meu jogo e coloque-o no GitHub. Não mude o jeito de jogar. Pergunte antes de excluir qualquer coisa ou de publicar o jogo.",
+    "Me ajude a colocar meu jogo no Ruken (ruken.io). O Ruken é um site onde as pessoas encontram jogos da web e jogam. Ele recebe um jogo em um arquivo .zip ou do GitHub e o roda em um navegador, em celulares e em computadores.",
+    "Prepare meu jogo para o envio. Não mude o jeito de jogar. Pergunte antes de excluir qualquer coisa ou de publicar o jogo.",
     "Faça o jogo rodar em um navegador, começando por um arquivo chamado index.html. Se ele foi feito com um motor de jogo, exporte para a web (HTML5 ou WebGL).",
     "Faça o jogo funcionar em um celular (toque, uma tela mais alta que larga) e em um computador (mouse e teclado, uma tela mais larga que alta). Ele deve caber na janela em qualquer tamanho.",
     "Coloque o index.html direto na pasta do jogo. Use caminhos relativos, como game.js. Use só arquivos de verdade, sem links nem Git LFS. Me diga quais sites o jogo usa, para scripts, fontes ou qualquer outra coisa.",
-    "Coloque o jogo no GitHub, em um repositório só dele. Depois, me diga o nome do repositório, o branch e a pasta que tem o index.html.",
+    "Faça um .zip do jogo com o index.html na pasta principal. Se o jogo já está no GitHub, me diga o nome do repositório, o branch e a pasta que tem o index.html.",
     "Me ajude a gravar clipes do meu jogo. " + clips.join(" ") + " " + maker.questions.pictures,
     "Quando terminar, me diga como concluir em um navegador. Entrar em ruken.io, abrir o Estúdio em ruken.io/make, apertar Adicionar um jogo, responder às perguntas, experimentar o jogo, ler o acordo do autor e apertar Enviar para análise.",
   ].join("\n\n"),
   need: "Do que você precisa",
   needs: [
     "Seu jogo, rodando em um navegador. Ele começa por um arquivo chamado index.html.",
-    "Seu jogo no GitHub.",
+    "Seu jogo em um arquivo .zip ou no GitHub.",
     "Um clipe de alguém jogando seu jogo. Os clipes verticais são para celulares, e os horizontais, para computadores.",
     maker.questions.pictures,
     ...clips,
@@ -333,16 +405,15 @@ export const words = {
     {
       title: "1. Entre para o Ruken",
       lines: [
-        "Crie sua conta no Ruken com seu número de celular ou e-mail. Enviamos um código para confirmar que é você. Já tem conta? Entre.",
+        "Crie sua conta no Ruken com seu e-mail. Enviamos um código para confirmar que é você. Já tem conta? Entre.",
       ],
     },
     {
       title: "2. Adicione seu jogo",
       lines: [
         "Abra o Estúdio. Dê um nome ao seu estúdio e aperte Adicionar um jogo.",
-        "Dê ao seu jogo um nome e uma linha sobre ele. Aperte Conectar o GitHub, escolha seu projeto e diga ao Ruken qual branch e qual pasta têm o index.html. Aperte Copiar meu jogo.",
+        "Dê ao seu jogo um nome e uma linha sobre ele. Depois, adicione os arquivos. Estão no seu computador? Escolha um .zip com o index.html na pasta principal. Estão no GitHub? Conecte, escolha seu projeto e diga ao Ruken qual branch e qual pasta têm o index.html.",
         "Adicione clipes e imagens, conte aos jogadores sobre seu jogo e escolha de que tipo ele é. Diga como se joga, quais sites ele usa e o que há nele. Nenhum jogo pode ter pornografia, jogos de azar ou anúncios.",
-        "Escolha quando as pessoas podem jogar. Para deixar amigos experimentarem antes, abra Testadores no seu jogo e convide-os.",
       ],
     },
     {

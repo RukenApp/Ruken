@@ -103,7 +103,7 @@
           },
         ]
       : []),
-    ...(mine ? [{ value: "library", label: mine.library.label }] : []),
+    ...(mine?.library ? [{ value: "library", label: mine.library.label }] : []),
     ...tabs.map(value => ({ value, label: copy[value] })),
     ...(mine ? (["saved", "liked"] as const).map(value => ({ value, label: mine[value].label })) : []),
   ]);
@@ -127,9 +127,9 @@
   {/if}
   {#if mine}
     {#each ["library", "saved", "liked"] as const as tab (tab)}
-      <div hidden={shown !== tab} data-person-tab={tab} data-state="ready">
-        {#if shown === tab}{@render mine[tab].list()}{/if}
-      </div>
+      {#if mine[tab]}<div hidden={shown !== tab} data-person-tab={tab} data-state="ready">
+          {#if shown === tab}{@render mine[tab].list()}{/if}
+        </div>{/if}
     {/each}
   {/if}
   {#each tabs as tab (tab)}
@@ -184,7 +184,7 @@
   .person > :global(* > .rk-tabs .rk-tab) {
     min-height: var(--target);
   }
-  /* The picked list is white here (profile.html .seg). The switch above keeps the dark look and its tick. */
+  /* The picked list is white here (profile.html .seg). */
   .person > :global(* > .rk-tabs .rk-tab[data-state="active"]) {
     background: var(--chalk);
     color: var(--felt-deep);
@@ -198,13 +198,14 @@
     --chalk: var(--pg-bg);
     --felt-raised: var(--pg-text);
   }
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
+    /* A creator has up to six lists. One that doesn't fit goes to a second row. */
     .with-clips > :global(* > .rk-tabs) {
-      grid-template-columns: none;
-      grid-auto-flow: column;
-      grid-auto-columns: auto;
+      display: flex;
+      flex-wrap: wrap;
     }
     .with-clips > :global(* > .rk-tabs .rk-tab) {
+      flex: 1 1 auto;
       padding-inline: var(--space-1);
       font-size: var(--text-xs);
     }
@@ -216,12 +217,12 @@
   .games {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     .games {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
-  @media (max-height: 31.25rem) and (orientation: landscape) {
+  @media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
     .games {
       grid-template-columns: repeat(3, minmax(0, 1fr));
     }

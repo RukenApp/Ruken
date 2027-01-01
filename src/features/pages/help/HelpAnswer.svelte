@@ -1,15 +1,17 @@
 <script lang="ts">
+  import { page } from "$app/state";
   import { resolve } from "$app/paths";
   import type { PathnameWithSearchOrHash } from "$app/types";
   import { guides } from "../../../lib/guides.ts";
   import CopyButton from "../../../lib/ui/CopyButton.svelte";
   import Icon from "../../../lib/ui/Icon.svelte";
   import { getWords } from "../../../lib/ui/words.ts";
+  import { hides } from "../../../lib/ui/hides.ts";
   import { pickHelpWords } from "../../../lib/words/help/index.ts";
   import { makeFormat } from "../../../lib/words/format.ts";
   import AnswerLinks from "./AnswerLinks.svelte";
   import { aiLooksFirst } from "../check.ts";
-  import { changed, isGuide, isOpen, related as relatedTo, topicOf, type Article } from "./articles.ts";
+  import { changed, isGuide, isOpen, related as relatedTo, topicOf, typed, type Article } from "./articles.ts";
   import StillStuck from "./StillStuck.svelte";
   import "./help.css";
 
@@ -24,7 +26,9 @@
   const topic = $derived(topicOf(article, from));
   const related = $derived(
     relatedTo(article, topic).filter(
-      id => isOpen(id, pays) && !(article === "get-your-game-on-ruken" && (id === "github" || id === "record-screen")),
+      id =>
+        isOpen(id, pays, hides) &&
+        !(article === "get-your-game-on-ruken" && (id === "github" || id === "record-screen")),
     ),
   );
   const answer = $derived(w.answers[article]);
@@ -66,7 +70,7 @@
     </ul>
     <AnswerLinks ids={["github", "record-screen"]} from={article} />
     <h2>{w.engines.title}</h2>
-    <AnswerLinks ids={Object.values(guides)} from={article} />
+    <AnswerLinks ids={Object.values(guides).filter(id => isOpen(id, pays, hides))} from={article} />
     <h2>{w.steps}</h2>
     {#each w.guide as step (step.title)}
       {@const part = aiFirst && step === w.guide[3] ? w.aiFirst : step}
@@ -100,9 +104,12 @@
     <a href={resolve("/(public)/privacy")}>{w.privacy}</a>
   {:else}
     {@render steps(answer.lines)}
+    {@const code = article === "bevy" ? w.engines.command : typed[article]}
+    {#if code}
+      <pre><code>{code}</code></pre>
+      <div><CopyButton text={code} /></div>
+    {/if}
     {#if article === "bevy"}
-      <pre><code>{w.engines.command}</code></pre>
-      <div><CopyButton text={w.engines.command} /></div>
       <a href={w.engines.install.href} rel="external">{w.engines.install.label}</a>
     {:else if article === "unreal"}
       <a href={w.engines.epic.href} rel="external">{w.engines.epic.label}</a>
@@ -120,10 +127,11 @@
   {#if "note" in answer}<small>{answer.note}</small>{/if}
   {#if "action" in answer}
     {@const href = answer.action.href}
+    {@const label = (href === "/join" && page.data.beta?.join) || answer.action.label}
     {#if href.startsWith("/")}
-      <a class="action" href={resolve(href as PathnameWithSearchOrHash)}>{answer.action.label}</a>
+      <a class="action" href={resolve(href as PathnameWithSearchOrHash)}>{label}</a>
     {:else}
-      <a class="action" {href} rel="external">{answer.action.label}</a>
+      <a class="action" {href} rel="external">{label}</a>
     {/if}
   {/if}
   {#if related.length}

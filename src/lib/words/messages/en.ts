@@ -9,6 +9,13 @@ export const words = {
     button: "Sign in",
     body: (site: string) => `Ruken: you're in. Sign in and start playing: ${site}/sign-in`,
   },
+  /** Someone who just joined the wait list. It only ever goes by email. */
+  onList: {
+    subject: "You're on the Ruken wait list",
+    button: "Watch the clips",
+    body: (site: string) =>
+      `You're on the wait list. We're letting people in a few at a time, and we'll email you when you're in. You can watch every clip while you wait: ${site}/feed`,
+  },
   already: {
     subject: "You already have a Ruken account",
     button: "Sign in",
@@ -19,6 +26,20 @@ export const words = {
     button: "Choose a new password",
     body: (site: string) =>
       `Ruken: your password was changed and we signed you out everywhere. Not you? Choose a new one: ${site}/forgot-password`,
+  },
+  deleting: {
+    subject: "Your Ruken account will be deleted",
+    button: "Keep my account",
+    body: (site: string) =>
+      `Ruken: your account will be deleted in 14 days. To keep it, or if it wasn't you, sign in before then: ${site}/sign-in`,
+  },
+  /** By email only, after a sign-in on a kind of device, or in a country, where they were not signed in. `where` is both. */
+  newSignIn: {
+    subject: "New sign-in to your Ruken",
+    button: "Choose a new password",
+    device: { phone: "Phone", tablet: "Tablet", computer: "Computer" },
+    body: (site: string, where: string) =>
+      `Ruken: new sign-in to your account (${where}). Not you? Choose a new password: ${site}/forgot-password`,
   },
   signInPaused: {
     subject: "Sign-in to Ruken is paused",

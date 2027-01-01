@@ -1,11 +1,11 @@
 <script lang="ts">
   import { loadFanTile, type GameFans } from "../../../features/creators/creators.browser.ts";
   import { afterNavigate, beforeNavigate, goto, invalidateAll } from "$app/navigation";
-  import { onDestroy } from "svelte";
+  import { getContext, onDestroy } from "svelte";
   import { match, resolve } from "$app/paths";
   import { page } from "$app/state";
+  import { FRAME, type FrameContext } from "../../../features/shell/connection.ts";
   import { FeedScreen, shareVia } from "../../../features/feed/feed.browser.ts";
-  import { PlaytestNotes } from "../../../features/playtest/playtest.browser.ts";
   import { GamePageScreen, loadThemeEditor } from "../../../features/games/games.browser.ts";
   import { followGame, followMaker, mark, wishlist } from "../../../features/actions/actions.browser.ts";
   import SignInAskCard from "../../../lib/ui/SignInAskCard.svelte";
@@ -14,14 +14,14 @@
   import { getWords } from "../../../lib/ui/words.ts";
   import { pickActionWords } from "../../../lib/words/actions/index.ts";
   import { pickGamePageWords } from "../../../lib/words/gamepage/index.ts";
+  import PageHead from "../../../features/pages/PageHead.svelte";
+  import { gameFacts } from "../../../features/pages/game-facts.ts";
   import PageFeedback from "../../PageFeedback.svelte";
   import { pageCommands } from "../../page-actions.svelte.ts";
-  import ReviewsSlot from "./ReviewsSlot.svelte";
-  import StoreSlot from "./StoreSlot.svelte";
-  import TalksSlot from "./TalksSlot.svelte";
   import type { PageProps } from "./$types";
   import type { Go } from "./go.ts";
   let { data }: PageProps = $props();
+  const frame = getContext<FrameContext>(FRAME);
   // Ask only after the page is on screen. A missing tile never holds up Play.
   let fans = $state.raw<GameFans>();
   $effect(() => {
@@ -55,10 +55,16 @@
     if (game.state !== "ready" || !actions) return;
     const { name, slug, signedIn, maker } = game;
     const { handle, own } = actions;
-    const commands = pageCommands("/g/" + slug, signedIn, copy.failed);
+    const commands = pageCommands("/g/" + slug, signedIn, copy.failed, data.using);
     const follow =
       handle && !own
-        ? commands.toggle("follow", actions.following, (id, on) => followMaker(handle, id, on), copy.unfollowed(maker))
+        ? commands.toggle(
+            "follow",
+            actions.following,
+            (id, on) => followMaker(handle, id, on),
+            copy.unfollowed(maker),
+            data.using ? copy.as.follow(data.using.name) : undefined,
+          )
         : undefined;
     const bell = !own
       ? commands.toggle(
@@ -163,6 +169,7 @@
   /** What brought them to this page, for Play to hand on. */
   let by = $state<string | null>(null);
   async function visit(path: string, options?: Parameters<Go>[1]) {
+    frame.onTheWay(path);
     // The next page's address first, so a press never waits behind the history while that is still on its way.
     await match(new URL(path, page.url.href)).catch(() => null);
     if (writing && writing === preparing) await writing;
@@ -179,14 +186,24 @@
     if (navigation.fromClip || navigation.shared) history.back();
     else void goto(resolve("/feed"));
   }
+  /**
+   * Whether the clip is under this page already. Kit starts a page that is loaded again with no state, but the history still has what it
+   * wrote before. `revealed` is the clip's own place: loaded again there, or before the next was written, this page still has to go on top.
+   */
+  function preparedBefore() {
+    const kept: unknown = history.state?.["sveltekit:metadata"]?.state;
+    return typeof kept === "string" && /"(?:shared|fromClip)"/.test(kept);
+  }
   // A direct link has no feed history entry. Put the revealed clip immediately below it.
-  afterNavigate(({ shallow, from }) => {
+  afterNavigate(({ shallow, from, type }) => {
     written = shallow;
     if (shallow) return;
     // Asking the server again later would only say that they were here.
     if (from?.url.pathname !== page.url.pathname) by = data.by;
     preparing = undefined;
     if (!data.first || navigation.fromClip || navigation.shared || navigation.revealed) return;
+    // Another clip under it would take one more Back each time.
+    if (type === "enter" && preparedBefore()) return;
     const path = resolve("/g/[slug]", { slug: page.params.slug! });
     // Kit skips beforeNavigate during an active navigation. It reads state after
     // resolving the route, just before a shallow goto can take over navigation.
@@ -231,7 +248,26 @@
   });
 </script>
 
-{#snippet store()}<StoreSlot go={visit} />{/snippet}
+{#if data.game.state === "ready"}
+  {@const { name, maker, slug, line, about, age, media } = data.game}
+  {@const poster = age === "age_18" ? undefined : media.find(one => one.poster)?.poster}
+  {@const video = age === "age_18" ? undefined : media.find(one => one.kind === "video")}
+  <!-- A picture from a game for adults never goes into a chat, where anybody may see it. -->
+  <PageHead
+    title={name}
+    description={line || about || words.feed.message(name)}
+    path="/g/{slug}"
+    image={poster}
+    alt={age === "age_18" ? undefined : `${name}, ${maker}`}
+    clip={video?.folder && video.ladder?.length
+      ? video.folder + (video.ladder.findLast(size => size <= 720) ?? video.ladder[0]) + ".mp4"
+      : video?.src}
+    facts={gameFacts({ name, slug, maker, line: line || about || name, poster })}
+  />
+{/if}
+{#snippet store()}<data.parts.store go={visit} />{/snippet}
+{#snippet reviews()}<data.parts.reviews go={visit} />{/snippet}
+{#snippet talks()}<data.parts.talks go={visit} />{/snippet}
 {#if data.editor && data.game.state === "ready"}
   {#key data.game.slug}
     {#await loadThemeEditor() then ThemeEditor}
@@ -253,7 +289,10 @@
     {#key data.game.state === "ready" ? data.game.slug : data.game.state}
       <GamePageScreen
         game={data.game}
-        store={data.storeTile ? store : undefined}
+        store={data.parts.store ? store : undefined}
+        reviews={data.parts.reviews ? reviews : undefined}
+        reviewWords={data.parts.pickReviews?.(words.locale)}
+        talks={data.parts.talks ? talks : undefined}
         {by}
         result={data.result}
         ondismiss={dismissResult}
@@ -313,7 +352,6 @@
           {/if}
         {/snippet}
         {#snippet feedback()}{#if actions}<PageFeedback commands={actions.commands} />{/if}{/snippet}
-        {#snippet reviews()}<ReviewsSlot go={visit} />{/snippet}
         {#snippet fansSlot()}
           {#if fans}
             {@const tile = fans}
@@ -329,7 +367,6 @@
             {:catch}<!-- The rest of the page stays usable. -->{/await}
           {/if}
         {/snippet}
-        {#snippet talks()}<TalksSlot go={visit} />{/snippet}
         {#snippet sendCard(onclose, onsignin)}
           {#if sharing && data.game.state === "ready"}
             {@const game = data.game}
@@ -352,8 +389,8 @@
           {/if}
         {/snippet}
         {#snippet notes(onplay)}
-          {#if look && data.game.state === "ready"}
-            <PlaytestNotes bind:look game={data.game} soon={data.soon} {tried} onseen={readTry} {onplay} {visit} />
+          {#if look && data.parts.notes && data.game.state === "ready"}
+            <data.parts.notes bind:look game={data.game} soon={data.soon} {tried} onseen={readTry} {onplay} {visit} />
           {/if}
         {/snippet}
       </GamePageScreen>

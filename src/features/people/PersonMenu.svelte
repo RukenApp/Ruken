@@ -7,6 +7,7 @@
   import Icon from "../../lib/ui/Icon.svelte";
   import type { MenuProps } from "./people.browser.ts";
   import { pickPeopleWords } from "../../lib/words/people/index.ts";
+  import { hides } from "../../lib/ui/hides.ts";
   import { changeLimit, type Change } from "./change.ts";
 
   let {
@@ -28,15 +29,17 @@
   const m = $derived(words.menu);
   const ask = $derived(words.ask);
   // svelte-ignore state_referenced_locally
-  let question = $state<"block" | "restrict" | undefined>(initial && (initial === "restrict" ? "restrict" : "block"));
+  let question = $state(!!initial);
   // svelte-ignore state_referenced_locally
   let phase = $state<"rest" | "saving" | "failed">(initial === "saving" || initial === "failed" ? initial : "rest");
   let pending = $state<Change>();
   let key = "";
   const busy = $derived(phase === "saving");
   const buttonState = $derived(busy ? "busy" : phase === "failed" ? "failed" : "rest");
+  // A player shows nothing that a mute would hide while their posts are off.
+  const mutes = $derived(muted || maker || !hides("reviews") || !hides("reposts") || !hides("talks"));
   const rows = $derived([
-    ...(blocked
+    ...(blocked || !mutes
       ? []
       : ([
           {
@@ -46,14 +49,11 @@
             label: muted ? m.unmute : m.mute,
             line: muted ? (maker ? words.toast.makerUnmuted : words.toast.unmuted) : maker ? m.makerMute : m.memberMute,
           },
-          {
-            kind: "restrict",
-            icon: "lock",
-            on: !restricted,
-            label: restricted ? m.unrestrict : m.restrict,
-            line: restricted ? m.unrestrictLine : m.restrictLine,
-          },
         ] as const)),
+    // Nobody can be restricted any more. Whoever was can be let go.
+    ...(restricted && !blocked
+      ? ([{ kind: "restrict", icon: "lock", on: false, label: m.unrestrict, line: m.unrestrictLine }] as const)
+      : []),
     {
       kind: "block",
       icon: "block",
@@ -85,20 +85,16 @@
 
 <div id="pmenu" data-state={phase === "rest" && question ? "asking" : phase}>
   {#if question}
-    {@const block = question === "block"}
-    {@const line = block
-      ? [ask.blockLine, maker && ask.maker, ask.blockHint].filter(Boolean).join(" ")
-      : ask.restrictLine}
     <ConfirmCard
       open
-      question={ask[question](name)}
-      {line}
-      yes={m[question]}
+      question={ask.block(name)}
+      line={[ask.blockLine, maker && ask.maker, ask.blockHint].filter(Boolean).join(" ")}
+      yes={m.block}
       keep={ask.cancel}
-      busyWord={block ? ask.blocking : ask.restricting}
+      busyWord={ask.blocking}
       error={phase === "failed" ? m.failed : undefined}
       state={buttonState}
-      onyes={() => question && save({ kind: question, on: true })}
+      onyes={() => save({ kind: "block", on: true })}
       {onclose}
     />
   {:else}
@@ -111,7 +107,7 @@
           state={pending ? (pending.kind === row.kind ? buttonState : "disabled") : "rest"}
           onclick={() => {
             if (pending) void save(pending);
-            else if (row.on && row.kind !== "mute") question = row.kind;
+            else if (row.on && row.kind === "block") question = true;
             else void save({ kind: row.kind, on: row.on });
           }}
         >
@@ -141,7 +137,7 @@
     min-height: 0;
     overflow: auto;
   }
-  @media (max-height: 31.25rem) and (orientation: landscape) {
+  @media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
     #pmenu :global(.solid .body) {
       gap: 0;
     }

@@ -133,6 +133,6 @@ export const words = {
     privacy: "Privacidad",
     cookies: "Cookies",
     contact: "Contacto",
-    closing: "Ruken, 2026. Los SMS solo los envía Ruken. Nunca te pedimos tu código.",
+    closing: "Ruken, 2026. Nunca te pedimos tu código.",
   },
 } satisfies SiteWordsShape;

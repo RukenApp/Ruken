@@ -17,10 +17,12 @@
   let ask = $state(false);
   // For a visitor, Play's card comes at the first move on the page.
   $effect(() => {
-    if (!signedIn) return signInAtFirstSign();
+    if (!signedIn && !beta) return signInAtFirstSign();
   });
 
   const play = $derived(resolve("/play/[slug]", { slug: pick.slug }));
+  /** While Ruken is invite only Play would end at a sign-in that a visitor can't pass, so the way in is the main button. */
+  const beta = $derived(signedIn ? null : page.data.beta);
   const back = $derived("next=" + encodeURIComponent(play));
   // In the game page's own words, which always name the gamepad.
   const plays = $derived(
@@ -49,10 +51,25 @@
       <h3>{pick.name}</h3>
       <p class="line">{pick.line}</p>
       {#if pick.maker}<p class="by">{w.by(pick.maker)}</p>{/if}
-      <LinkButton look="main" href={play} data-pad-first="" onclick={press}>
-        <Icon name="play" filled />{w.play}
-      </LinkButton>
-      <p class="quiet">{words.gamePage.controls}: {plays}</p>
+      {#if beta}
+        <div class="ways">
+          {#if !page.data.waiting}<LinkButton look="main" href="{resolve('/sign-up')}?{back}" data-pad-first="">
+              {beta.join}
+            </LinkButton>{/if}
+          <LinkButton
+            look={page.data.waiting ? "main" : "line"}
+            href={resolve("/feed")}
+            data-pad-first={page.data.waiting ? "" : undefined}
+          >
+            {w.watch}
+          </LinkButton>
+        </div>
+      {:else}
+        <LinkButton look="main" href={play} data-pad-first="" onclick={press}>
+          <Icon name="play" filled />{w.play}
+        </LinkButton>
+      {/if}
+      <p class="quiet">{w.playsWith(plays)}</p>
       {#if !signedIn}<p class="quiet">{terms}</p>{/if}
     </div>
     {#if why}
@@ -69,14 +86,18 @@
     {/if}
   </div>
 </section>
-{#if !signedIn}<SignInAskCard
+{#if !signedIn && !beta}<SignInAskCard
     bind:open={ask}
-    line={page.data.beta ? undefined : w.terms}
+    line={w.terms}
     onsignin={() => location.assign(`/sign-in?${back}`)}
     onmake={() => location.assign(`/sign-up?${back}`)}
   />{/if}
 
 <style>
+  .ways {
+    display: grid;
+    gap: var(--space-3);
+  }
   h2,
   h3 {
     margin: 0;
@@ -143,7 +164,7 @@
     background: var(--felt-deep);
   }
 
-  @media (orientation: landscape) {
+  @media (min-width: 30rem) and (orientation: landscape) {
     .game {
       grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
     }
@@ -170,7 +191,9 @@
     }
   }
   /* A phone or a short window: who made it goes beside the name, or on one line under it, so Play is on the first screen. */
-  @media (max-width: 37.5rem) and (orientation: portrait), (max-height: 41.25rem) and (orientation: landscape) {
+  @media (max-width: 37.5rem) and (orientation: portrait),
+    (max-width: 29.99rem),
+    (max-height: 41.25rem) and (min-width: 30rem) and (orientation: landscape) {
     h2 {
       margin-bottom: var(--space-2);
       font-size: 1.625rem;
@@ -200,7 +223,7 @@
       font-size: 1.1875rem;
     }
   }
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     .stills {
       display: none;
     }

@@ -11,18 +11,20 @@
   import { pickPeopleWords } from "../lib/words/people/index.ts";
   import { pickMakerWords } from "../lib/words/maker/index.ts";
   import { pickProfileWords } from "../lib/words/profiles/index.ts";
+  import { together } from "../lib/words/together.ts";
   import { pickTextWords } from "../lib/words/texts/index.ts";
   import { pickStoreWords } from "../lib/words/store/index.ts";
   import { words as computers } from "../lib/words/computers/en.ts";
   import AppShell from "../lib/ui/AppShell.svelte";
   const { Story } = defineMeta({ title: "Accounts/Settings" });
+  const address = pickProfileWords().pageEditor;
   const SettingsScreen = (await settingsScreen()).default;
   const LinkComputerPage = (await linkComputerPage()).default;
   const Membership = await loadMembershipSettings();
   const FriendsSee = await friendsSeeScreen();
   const TextsWeSend = await textsScreen();
   const PlayerEmails = await emailsScreen();
-  const emails = { on: { playtest: true, wishlist: true }, email: "da•••@example.com" };
+  const emails = { on: { playtest: true, wishlist: true, follow: true }, email: "da•••@example.com" };
   const texts = pickTextWords(),
     allTexts = { playtest: true, answer: true, extra: true, wishlist: true },
     noTexts = { playtest: false, answer: false, extra: false, wishlist: false };
@@ -140,12 +142,16 @@
 <Story asChild name="settings kept">
   <AppShell><SettingsScreen {visit} {settings} gamesLabel={studio.add} kept /></AppShell>
 </Story>
-<Story asChild name="sname"><AppShell><SettingsScreen {visit} {settings} section="name" /></AppShell></Story>
+<Story asChild name="sname">
+  <AppShell>
+    <SettingsScreen {visit} settings={{ ...settings, addressNote: address.oldAddress }} section="name" />
+  </AppShell>
+</Story>
 <Story asChild name="sname, with a fan link">
   <AppShell>
     <SettingsScreen
       {visit}
-      settings={{ ...settings, addressNote: pickProfileWords().pageEditor.fanLink }}
+      settings={{ ...settings, addressNote: together(address.oldAddress, address.fanLink) }}
       section="name"
     />
   </AppShell>
@@ -442,7 +448,7 @@
 <Story asChild name="smail failed">
   <AppShell>
     <PlayerEmails
-      choices={{ ...emails, on: { playtest: true, wishlist: false } }}
+      choices={{ ...emails, on: { playtest: true, wishlist: false, follow: true } }}
       initial="failed"
       onback={visit}
       onclose={visit}

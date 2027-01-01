@@ -11,30 +11,52 @@ export interface Part {
   text?: string;
   bullets?: readonly string[];
   after?: string;
+  /** Shows the address people can email Ruken at. */
+  email?: boolean;
   links?: readonly { href: string; label: string }[];
   items?: readonly { name: string; purpose: string; duration: string }[];
 }
 
 export function termsSections({ terms }: LegalWordsShape): Part[] {
+  const links: Record<string, Part["links"]> = {
+    what: [{ href: "/licenses", label: terms.licensesLink }],
+    copied: [{ href: "/copyright", label: terms.copiedLink }],
+    disagree: [{ href: "/contact", label: terms.contactLink }],
+    makers: [{ href: "/legal/maker-agreement", label: terms.makerLink }],
+    changes: [
+      { href: "/help/how-the-feed-works", label: terms.feedLink },
+      { href: "/privacy", label: terms.privacyLink },
+    ],
+  };
   return (
-    ["what", "who", "account", "membership", "games", "rules", "fair", "post", "makers", "lawyer", "changes"] as const
+    [
+      "what",
+      "who",
+      "account",
+      "membership",
+      "games",
+      "rules",
+      "fair",
+      "post",
+      "copied",
+      "pause",
+      "makers",
+      "wrong",
+      "disagree",
+      "changes",
+    ] as const
   ).map(id => ({
     id,
     ...terms[id],
     inContents: !["what", "rules", "fair", "changes"].includes(id),
-    ...(id === "changes" && {
-      links: [
-        { href: "/help/how-the-feed-works", label: terms.feedLink },
-        { href: "/legal/maker-agreement", label: terms.makerLink },
-        { href: "/privacy", label: terms.privacyLink },
-      ],
-    }),
+    links: links[id],
+    email: id === "disagree",
   }));
 }
 
 /**
  * `pays` is whether anyone can be paid here. Until they can, the page says nothing of banks, wallets or tax. `shares` is whether a
- * studio's money can be shared, `fans` whether a maker's link can bring someone, `team` whether people can start studios, `editors` whether someone can be let edit a studio's games, and `history` whether changes to games are kept and helpers can have keys with a role. Until they can, the page says nothing of that.
+ * studio's money can be shared, `fans` whether a maker's link can bring someone, `team` whether people can start studios, `editors` whether someone can be let edit a studio's games, `history` whether changes to games are kept and helpers can have keys with a role, and `asStudio` whether someone can use Ruken as a studio. Until they can, the page says nothing of that.
  * `deeper` is whether what brought a play, and how clips do, is kept and shown to makers, and `notices` whether makers are emailed about their games.
  * `playerEmails` is whether players are emailed about their playtests and wishlist, and `translates` whether our AI translates what people read.
  */
@@ -47,6 +69,7 @@ export function privacyParts(
     team = false,
     editors = false,
     history = false,
+    asStudio = false,
     deeper = false,
     notices = false,
     playerEmails = false,
@@ -71,10 +94,13 @@ export function privacyParts(
       "makers",
       "cookies",
       "share",
+      "where",
+      "police",
       "errors",
       "logs",
       "long",
       "choices",
+      "ask",
       "under",
       "delete",
       "changes",
@@ -83,7 +109,7 @@ export function privacyParts(
     const part = {
       id,
       ...privacy[id],
-      inContents: ["keep", "age", "share", "texts", "choices", "delete"].includes(id),
+      inContents: ["keep", "age", "share", "texts", "choices", "ask", "delete"].includes(id),
     };
     if (id === "keep")
       return {
@@ -95,6 +121,7 @@ export function privacyParts(
           ...(team ? [privacy.team, privacy.moved] : []),
           ...(editors ? [privacy.editors] : []),
           ...(history ? privacy.history : []),
+          ...(asStudio ? privacy.using : []),
           ...(notices ? [privacy.notices.keep] : []),
           ...(playerEmails ? [privacy.playerEmails.keep] : []),
           ...(pays ? privacy.paid : []),
@@ -114,12 +141,13 @@ export function privacyParts(
       return {
         ...part,
         bullets: [
-          ...privacy.share.bullets.map(line => (emails && line.startsWith("Resend ") ? resend : line)),
+          ...privacy.share.bullets.map(line => (emails && line.startsWith("Resend") ? resend : line)),
           ...(translates ? [privacy.translations] : []),
         ],
       };
     }
     if (id === "clip" && deeper) return { ...part, bullets: [...privacy.clip.bullets, privacy.deeper.clip] };
+    if (id === "ask") return { ...part, email: true, links: [{ href: "/contact", label: privacy.contactLink }] };
     if (id === "cookies")
       return { ...part, items: cookieList(words), links: [{ href: "/cookies", label: privacy.cookiesLink }] };
     if (id === "changes") return { ...part, links: [{ href: "/terms", label: privacy.termsLink }] };

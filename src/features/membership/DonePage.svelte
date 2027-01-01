@@ -2,12 +2,13 @@
 <script lang="ts">
   import Icon from "../../lib/ui/Icon.svelte";
   import { getWords } from "../../lib/ui/words.ts";
+  import { pickJoiningWords } from "../../lib/words/joining/index.ts";
   import GameLink, { type Game } from "./GameLink.svelte";
   import GameWall, { type WallClip } from "./GameWall.svelte";
   import JoinFrame from "./JoinFrame.svelte";
 
   let { clips, game, onlaunch }: { clips: WallClip[]; game: Game; onlaunch?: (event: MouseEvent) => void } = $props();
-  const w = getWords().join;
+  const w = pickJoiningWords(getWords().locale);
 </script>
 
 <JoinFrame>

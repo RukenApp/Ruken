@@ -96,6 +96,13 @@
     row("follower", 20, { name: "Leo", href: "/@leo" }),
     row("follower", 30, { name: "Sam" }),
   ];
+  const followed = [
+    row("follower", 5, { name: "Twackle", href: "/@twacklepif", following: false }),
+    row("follower", 40, { name: "Leo", href: "/@leo", following: true }),
+    row("follower", 1500, { name: "Themossyfrogsandlanternsstudioofthenorth", href: "/@mia", following: false }),
+    row("follower", 1600, { name: "Sam", href: "/@sam", following: null }),
+  ];
+  const follow = (item: NoticeRow) => ({ on: !!item.following, phase: "rest" as const, tap: () => undefined });
 </script>
 
 {#snippet frame(props: import("svelte").ComponentProps<typeof InboxScreen>, pad = false)}
@@ -116,6 +123,9 @@
 <Story asChild name="InboxScreen Show more loading">{@render frame({ state: "ready", inbox, more: "loading" })}</Story>
 <Story asChild name="InboxScreen Show more failed">{@render frame({ state: "ready", inbox, more: "failed" })}</Story>
 <Story asChild name="InboxScreen pad">{@render frame({ state: "ready", inbox }, true)}</Story>
+<Story asChild name="InboxRow following back">
+  {@render frame({ state: "ready", inbox: { ...inbox, rows: followed, next: null }, follow })}
+</Story>
 <Story asChild name="InboxRow creators">
   {@render frame({ state: "ready", inbox: { ...inbox, rows: creators, next: null } })}
 </Story>
