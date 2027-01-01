@@ -104,6 +104,8 @@
     picked.length === 0 ? s.pickFriend : picked.length === 1 ? s.sendTo(first) : s.sendToMany(picked.length),
   );
   const sentWord = $derived(picked.length === 1 ? s.sentTo(first) : s.sentToMany(picked.length));
+  /** The phone's own list, with every app they have. Not every browser has it. */
+  const own = $derived(view === "ways" && !!navigator.canShare?.({ title: name, url: link }));
   const back = () => (view = view === "qr" ? "ways" : "share");
 </script>
 
@@ -177,6 +179,16 @@
       <button type="button" class="way" onclick={() => (view = "qr")}>
         <span class="mark" aria-hidden="true"><Icon name="qr" /></span>{s.qr}
       </button>
+      {#if own}
+        <!-- Closing the list without a pick is no failure. -->
+        <button
+          type="button"
+          class="way"
+          onclick={() => void navigator.share({ title: name, url: link }).catch(() => {})}
+        >
+          <span class="mark" aria-hidden="true"><Icon name="more" /></span>{words.rail.more}
+        </button>
+      {/if}
     </div>
   </Card>
 {:else if view === "qr"}

@@ -831,10 +831,28 @@ button.button.plain[data-edge][data-dragging="yes"] {
     backdrop-filter: none;
   }
 }
-/* With the device's own high contrast colours a background is gone, so what can be pressed or filled in gets a line. */
+/* Windows high contrast takes every fill away, so what a fill said is said with an edge, and what is picked with the system's own pair. */
 @media (forced-colors: active) {
-  :where(button, a.button, a.rk-chip, .rk-field):not(:focus-visible) {
-    outline: var(--line) solid ButtonText;
-    outline-offset: calc(var(--line) * -1);
+  button,
+  dialog,
+  .button,
+  .rk-chip,
+  .rk-field,
+  .rk-glass,
+  [role="switch"] {
+    border: var(--thin-line) solid ButtonBorder !important;
+  }
+  button:disabled {
+    border-color: GrayText !important;
+    color: GrayText !important;
+  }
+  [aria-selected="true"],
+  [aria-checked="true"],
+  [aria-pressed="true"],
+  [aria-current="page"],
+  .button.main:not(:disabled) {
+    forced-color-adjust: none;
+    background: Highlight !important;
+    color: HighlightText !important;
   }
 }

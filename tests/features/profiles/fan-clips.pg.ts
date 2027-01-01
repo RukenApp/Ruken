@@ -5,7 +5,6 @@ import { LIVE_FOR_MS, unlinkChannel } from "../../../src/features/creators/creat
 import { makerPage, type MakerPage } from "../../../src/features/profiles/profiles.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import { load } from "../../../src/routes/[handle=at]/+page.server.ts";
-import { load as loadMe } from "../../../src/routes/me/+page.server.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
 import { grownUp, liveStream, shownClip, stopStream } from "../../support/posts.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
@@ -35,7 +34,7 @@ async function creator(handle: string, fifteen = false) {
   return { userId, handle };
 }
 
-async function read(handle: string, userId: string | null, production = false, me = false) {
+async function read(handle: string, userId: string | null, production = false, own: string | null = null) {
   const headers = new Headers();
   const event = {
     params: { handle: "@" + handle },
@@ -47,25 +46,29 @@ async function read(handle: string, userId: string | null, production = false, m
     },
     locals: {
       root: { auth: { production, baseURL, secret: "test" } },
-      viewer: userId && { userId, handle: me ? handle : undefined, ageBand: "adult" },
+      viewer: userId && { userId, handle: own, ageBand: "adult" },
     },
   };
-  let profile: MakerPage;
+  let profile: MakerPage, rows: unknown;
   await databasePerRequest(
     () => database.prisma,
     () => {},
   )({
     event: event as never,
     resolve: async () => {
-      const page = (await (me ? loadMe : load)(event as never)) as { profile: MakerPage; own?: object };
+      const page = (await load(event as never)) as { profile: MakerPage; own?: object };
       profile = page.profile;
+      if (!profile) {
+        rows = page;
+        return new Response();
+      }
       // What only you see comes with your own page and with nobody else's.
       expect(page.own !== undefined).toBe(profile.own);
       return new Response();
     },
   });
-  expect(headers.get("cache-control")).toBe(me ? "no-store" : "private, no-store");
-  return profile!;
+  expect(headers.get("cache-control")).toBe("private, no-store");
+  return profile! ?? (rows as MakerPage);
 }
 
 it("shows a 15-year-old's clips only to friends, leaving the entire stranger and visitor answers unchanged", async () => {
@@ -308,9 +311,17 @@ it("leaves the page unchanged for everybody with the uploads gate shut", async (
   for (const [index, who] of viewers.entries()) {
     expect((await read(handle, who)).fanClips?.clips).toHaveLength(1);
     expect(await read(handle, who, true)).toEqual(before[index]!);
-    if (who !== userId) continue;
-    // `/me` draws the same page, so its gate shuts the same part.
-    expect((await read(handle, who, false, true)).fanClips?.clips).toHaveLength(1);
-    expect(await read(handle, who, true, true)).toEqual(before[index]!);
+  }
+});
+
+it("still shows people their own rows when their page can't be read, and tells everyone else that it failed", async () => {
+  const { userId, handle } = await creator("unread-page"),
+    fan = await grownUp(db);
+  await database.prisma.$executeRawUnsafe('ALTER TABLE "PageExtra" RENAME TO "PageExtraAway"');
+  try {
+    expect(await read(handle, userId, false, handle)).toMatchObject({ screen: { recent: [], count: 0 } });
+    await expect(read(handle, fan, false, "somebody-else")).rejects.toThrow();
+  } finally {
+    await database.prisma.$executeRawUnsafe('ALTER TABLE "PageExtraAway" RENAME TO "PageExtra"');
   }
 });

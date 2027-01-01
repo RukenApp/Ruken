@@ -14,9 +14,13 @@
     items,
     index = $bindable(),
     covered,
+    still = false,
     onclip,
+    onfirst,
+    ondropped,
     onlike,
     onhold,
+    onpull,
     playing,
     held = $bindable(),
     failed = $bindable(),
@@ -26,11 +30,18 @@
     items: ListedItem<Item>[];
     index: number;
     covered: boolean;
+    /** The page is a sheet over the feed, so its pictures are enough and no clip is fetched. */
+    still?: boolean;
     onclip: () => void;
+    /** A first tap, which a second one may follow, and that tap leading nowhere after all. */
+    onfirst: () => void;
+    ondropped: () => void;
     /** Two taps on the clip. */
     onlike: () => void;
     /** A finger held on the clip. */
-    onhold: () => void;
+    onhold?: () => void;
+    /** Asks for the feed again: a finger pulled the first clip down. */
+    onpull?: () => void;
     playing: (id: string) => void;
     /** The frame the current clip was left on. */
     held?: Held;
@@ -70,9 +81,14 @@
     tries = 3;
     settle();
   }
-  function takeOver() {
+  function takeOver(event: Event) {
     target = undefined;
+    const at = onpull && index === 0 && "touches" in event && (event as TouchEvent).touches[0];
+    // Only the numbers: Safari can use one touch for the whole press, so it moves along with the finger.
+    if (at) from = { clientX: at.clientX, clientY: at.clientY };
   }
+  /** Where a finger came down on the first clip. The browser keeps its own pull for the page, and here the pager is what scrolls. */
+  let from = $state.raw<{ clientX: number; clientY: number }>();
   // Keep the snapped end panel at the first new clip. Leave an in-progress swipe alone.
   let previous = untrack(() => items.length);
   $effect(() => {
@@ -106,6 +122,8 @@
     }
     if (moving) settle();
   }
+  /** Another press wins over a tap that still waits for a second one. */
+  export const dropTap = () => touches?.drop();
   export function restore(at: number) {
     target = undefined;
     height = pager.clientHeight;
@@ -137,6 +155,8 @@
   onMount(() => {
     const watched = (touches = watchTouches(pager, {
       once: () => onclip(),
+      first: () => onfirst(),
+      dropped: () => ondropped(),
       twice(at) {
         const { left, top } = pager.getBoundingClientRect();
         heart = { x: at.x - left, y: at.y - top };
@@ -144,6 +164,7 @@
         onlike();
       },
       held() {
+        if (!onhold) return;
         navigator.vibrate?.(10);
         onhold();
       },
@@ -180,6 +201,11 @@
   onscroll={scroll}
   onfocusin={resume}
 >
+  {#if from && onpull}
+    {#await import("./PullDown.svelte") then pull}
+      <pull.default pager={() => pager} {from} {onpull} onend={() => (from = undefined)} />
+    {/await}
+  {/if}
   {#each items as item, i (item.entryKey)}
     <section
       data-id={item.id}
@@ -192,7 +218,7 @@
         <FeedClip
           onclip={event => touches?.press(event)}
           {item}
-          active={!covered && i === index}
+          active={!covered && !still && i === index}
           ahead={i === index + 1 && played === items[index]?.entryKey}
           next={() => move(1)}
           failure={bad => (failed = bad)}

@@ -2,7 +2,6 @@ import type { SettingsWords } from "./shape.ts";
 
 export const words = {
   help: "帮助",
-  about: "Ruken是什么？",
   terms: "服务条款",
   name: "名字和页面地址",
   display: "名字",

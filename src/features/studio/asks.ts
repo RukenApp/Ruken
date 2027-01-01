@@ -3,9 +3,10 @@ import type { AskIn } from "../games/games.ts";
 import type { MoneyNotice } from "./money/notices.ts";
 import { askPath, askTitle, type AskRow } from "./rooms.ts";
 
-export const askRow = ({ id, by, game, award, language, back }: AskIn): AskRow => ({
+export const askRow = ({ id, by, photo, game, award, language, back }: AskIn): AskRow => ({
   id,
   by,
+  photo,
   game: game.name,
   slug: game.slug,
   first: game.state !== "live",
@@ -27,5 +28,6 @@ export function askNotice(one: AskIn, w: ChangesWords): MoneyNotice {
     href: askPath(row),
     icon: "info",
     face: (one.back ? one.back.by : one.by) ?? null,
+    photo: one.photo,
   };
 }

@@ -38,6 +38,8 @@
   const words = getWords();
   const w = words.feed;
   const short = shortCount(words.locale);
+  /** A nought only says that nobody has yet, so it stays unsaid. */
+  const count = (number: number) => (number ? short(number) : "");
 </script>
 
 {#if item}
@@ -68,9 +70,9 @@
         pending={item.pending}
         on={{ like: item.marks.liked, save: item.marks.saved, repost: item.marks.reposted }}
         counts={{
-          like: short(item.marks.likes),
-          save: short(item.marks.saves),
-          repost: short(item.marks.reposts),
+          like: count(item.marks.likes),
+          save: count(item.marks.saves),
+          repost: count(item.marks.reposts),
           share: words.rail.share,
         }}
         onaction={press}
@@ -159,6 +161,17 @@
     .caption {
       width: min(var(--feed-side), 45%);
       max-width: calc(100% - var(--feed-side) - 2 * var(--feed-edge));
+    }
+  }
+  @media (max-height: 31.25rem) and (orientation: landscape) and (max-width: 26rem) {
+    .caption {
+      width: auto;
+      max-width: none;
+      right: var(--feed-edge);
+      bottom: calc(var(--feed-bottom) + var(--target-small) + var(--space-7));
+    }
+    .caption :global(.play) {
+      display: none;
     }
   }
   @media (min-width: 68.75rem) and (min-height: 37.5rem) {

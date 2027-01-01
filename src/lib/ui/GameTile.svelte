@@ -100,9 +100,17 @@
     font-size: var(--text-sm);
   }
   a.game .words > * {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
     overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
+  }
+  /* Who made it, or how a clip of yours is doing, which has more to say than two lines hold in some languages. */
+  a.game .words > span {
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
   }
   .tall {
     aspect-ratio: 3 / 4;

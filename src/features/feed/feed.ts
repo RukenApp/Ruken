@@ -3,7 +3,7 @@ import { followedAmong, followedMakerIds, marksOf, friendLikesOf, markCounts } f
 import { playingNow, pulseOpen } from "../play/play.ts";
 export { earlyButtons } from "./repository.ts";
 import { isOff, type Hidden } from "../../lib/hidden.ts";
-import type { ListAge } from "./list-age.ts";
+import { canList, type ListAge } from "./list-age.ts";
 import { createSearch } from "./search.ts";
 import { systemClock } from "../../lib/clock.ts";
 import { watched } from "../../lib/server/alarm.ts";
@@ -82,6 +82,12 @@ export { SEARCH_LONGEST } from "./search.ts";
 
 export function browseFeed(ageBand: ListAge = null, viewerId: string | null = null) {
   return createSearch({ ...feedRepository(), followed: followedAmong, media }).browse(ageBand, viewerId);
+}
+/** What a search engine may list once anyone can join: every game that is out and not for adults alone, and its grown-up maker. */
+export async function listedPlaces() {
+  const rows = feedRepository(),
+    games = (await rows.liveGames()).filter(game => canList(game.ageRating, null));
+  return { games, makers: await rows.grownMakers(games.map(game => game.makerUserId)) };
 }
 
 export function searchFeed(

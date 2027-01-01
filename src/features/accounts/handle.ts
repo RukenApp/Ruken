@@ -37,6 +37,7 @@ export const RESERVED_HANDLES: ReadonlySet<string> = new Set([
   "icon-192.png",
   "icon-512.png",
   "icon-maskable.png",
+  "share.png",
   "apple-touch-icon.png",
   "favicon.ico",
   "site.webmanifest",

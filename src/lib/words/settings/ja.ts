@@ -5,7 +5,6 @@ const count = countsIn("ja");
 
 export const words = {
   help: "ヘルプ",
-  about: "Rukenとは",
   terms: "利用規約",
   name: "名前とアドレス",
   display: "名前",

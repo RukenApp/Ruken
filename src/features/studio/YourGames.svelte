@@ -137,7 +137,11 @@
     {#if asks.length}
       <div class="panel stack" data-asks>
         {#each asks as ask (ask.id)}
-          {#snippet picture()}<Face name={(ask.back ? ask.back.by : ask.by) ?? ""} size="small" />{/snippet}
+          {#snippet picture()}<Face
+              name={(ask.back ? ask.back.by : ask.by) ?? ""}
+              src={ask.photo ?? undefined}
+              size="small"
+            />{/snippet}
           <Row
             {picture}
             title={askTitle(ask, c)}

@@ -1,5 +1,6 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
+  import { words as reviewWords } from "../lib/words/reviews/en.ts";
   import { loadFanTile, type GameFans } from "../features/creators/creators.browser.ts";
   import {
     previewLook,
@@ -125,13 +126,16 @@
 </script>
 
 {#snippet fanPage(tile: GameFans)}
-  <GamePageScreen game={tile.mine ? custom : game} own={tile.mine}>
+  <GamePageScreen {reviewWords} game={tile.mine ? custom : game} own={tile.mine}>
     {#snippet fansSlot()}<div class="fans"><FanTile {poster} fans={tile} visit={() => {}} /></div>{/snippet}
   </GamePageScreen>
 {/snippet}
-<Story asChild name="GamePageScreen in Arabic"><GamePageScreen game={arabic} /></Story>
+<Story asChild name="GamePageScreen in Arabic"><GamePageScreen {reviewWords} game={arabic} /></Story>
 <Story asChild name="GamePageScreen needs a gamepad">
-  <GamePageScreen game={{ ...game, controls: ["gamepad"], released: null, players: [], also: [], why: [] }} />
+  <GamePageScreen
+    {reviewWords}
+    game={{ ...game, controls: ["gamepad"], released: null, players: [], also: [], why: [] }}
+  />
 </Story>
 <Story asChild name="Fans live">{@render fanPage({ ...fans, live })}</Story>
 <Story asChild name="Fans live maker">{@render fanPage({ ...fans, live, mine: true })}</Story>
@@ -142,7 +146,14 @@
 <Story asChild name="Fan clips maker">{@render fanPage({ ...fans, mine: true })}</Story>
 <Story asChild name="Fan clips maker off">{@render fanPage({ ...fans, mine: true, clips: [], on: false })}</Story>
 {#snippet playtest(action: "ask" | "asked" | "play")}
-  <GamePageScreen game={soonGame} soon badge={action !== "play"} picked={action === "play"} onback={() => {}}>
+  <GamePageScreen
+    {reviewWords}
+    game={soonGame}
+    soon
+    badge={action !== "play"}
+    picked={action === "play"}
+    onback={() => {}}
+  >
     {#snippet notes(onplay)}
       <PlaytestNotes game={soonGame} soon look={{ badge: action !== "play", action }} {onplay} />
     {/snippet}
@@ -152,24 +163,27 @@
 <Story asChild name="GamePageScreen asked">{@render playtest("asked")}</Story>
 <Story asChild name="GamePageScreen picked">{@render playtest("play")}</Story>
 <Story asChild name="GamePageScreen ready">
-  <GamePageScreen {game} now={new Date("2026-12-11T12:00Z")} handle="pixelfern" onback={() => {}} />
+  <GamePageScreen {reviewWords} {game} now={new Date("2026-12-11T12:00Z")} handle="pixelfern" onback={() => {}} />
 </Story>
 <Story asChild name="GamePageScreen signed out">
-  <GamePageScreen game={{ ...game, signedIn: false }} handle="pixelfern" onback={() => {}} />
+  <GamePageScreen {reviewWords} game={{ ...game, signedIn: false }} handle="pixelfern" onback={() => {}} />
 </Story>
-<Story asChild name="GamePageScreen own"><GamePageScreen {game} own handle="pixelfern" onback={() => {}} /></Story>
+<Story asChild name="GamePageScreen own">
+  <GamePageScreen {reviewWords} {game} own handle="pixelfern" onback={() => {}} />
+</Story>
 <Story asChild name="GamePageScreen own Wada">
-  <GamePageScreen game={custom} own handle="pixelfern" onback={() => {}} />
+  <GamePageScreen {reviewWords} game={custom} own handle="pixelfern" onback={() => {}} />
 </Story>
 <Story asChild name="GamePageScreen hidden players">
-  <GamePageScreen game={{ ...game, week: null }} handle="pixelfern" onback={() => {}} />
+  <GamePageScreen {reviewWords} game={{ ...game, week: null }} handle="pixelfern" onback={() => {}} />
 </Story>
 <Story asChild name="GamePageScreen as live own">
-  <AsLive><GamePageScreen game={plain} own handle="pixelfern" onback={() => {}} /></AsLive>
+  <AsLive><GamePageScreen {reviewWords} game={plain} own handle="pixelfern" onback={() => {}} /></AsLive>
 </Story>
 <Story asChild name="GamePageScreen as live long words">
   <AsLive>
     <GamePageScreen
+      {reviewWords}
       game={{ ...game, about: Array(12).fill(game.about).join("\n\n") }}
       handle="pixelfern"
       onback={() => {}}
@@ -177,13 +191,13 @@
   </AsLive>
 </Story>
 <Story asChild name="GamePageScreen as live one picture">
-  <AsLive><GamePageScreen game={{ ...plain, media: game.media.slice(1, 2) }} onback={() => {}} /></AsLive>
+  <AsLive><GamePageScreen {reviewWords} game={{ ...plain, media: game.media.slice(1, 2) }} onback={() => {}} /></AsLive>
 </Story>
 <Story asChild name="GamePageScreen as live no pictures">
-  <AsLive><GamePageScreen game={{ ...plain, media: [] }} own onback={() => {}} /></AsLive>
+  <AsLive><GamePageScreen {reviewWords} game={{ ...plain, media: [] }} own onback={() => {}} /></AsLive>
 </Story>
 <Story asChild name="GamePageScreen get help">
-  <GamePageScreen game={{ ...game, signedIn: true }} onback={() => {}}>
+  <GamePageScreen {reviewWords} game={{ ...game, signedIn: true }} onback={() => {}}>
     {#snippet help()}<Button variant="quiet">{pickGamePageWords("en").help(game.maker)}</Button>{/snippet}
   </GamePageScreen>
 </Story>
@@ -208,7 +222,7 @@
 <Story asChild name="GrownUpGate didn't load">{@render gate("unavailable")}</Story>
 <Story asChild name="GrownUpGate used up today">{@render gate("many")}</Story>
 
-<Story asChild name="GamePageScreen custom"><GamePageScreen game={custom} onback={() => {}} /></Story>
+<Story asChild name="GamePageScreen custom"><GamePageScreen {reviewWords} game={custom} onback={() => {}} /></Story>
 {#snippet edit(initial: EditorState, rejected = false)}
   {#await loadThemeEditor() then ThemeEditor}
     <ThemeEditor
@@ -233,23 +247,30 @@
 <Story asChild name="ThemeEditor rejected">{@render edit("banner", true)}</Story>
 
 <Story asChild name="GamePageScreen report">
-  <GamePageScreen game={{ ...game, signedIn: true }} initialReport={{ phase: "rest" }} />
+  <GamePageScreen {reviewWords} game={{ ...game, signedIn: true }} initialReport={{ phase: "rest" }} />
 </Story>
 <Story asChild name="GamePageScreen custom report">
   <GamePageScreen
+    {reviewWords}
     game={{ ...custom, signedIn: true }}
     initialReport={{ phase: "rest", saved: { reason: "ads", note: "An ad after every level." } }}
   />
 </Story>
 <Story asChild name="GamePageScreen report signed out">
-  <GamePageScreen game={{ ...game, signedIn: false }} initialReport={{ phase: "signedOut" }} />
+  <GamePageScreen {reviewWords} game={{ ...game, signedIn: false }} initialReport={{ phase: "signedOut" }} />
 </Story>
-<Story asChild name="GamePageScreen report own game"><GamePageScreen {game} initialReport={{ phase: "own" }} /></Story>
+<Story asChild name="GamePageScreen report own game">
+  <GamePageScreen {reviewWords} {game} initialReport={{ phase: "own" }} />
+</Story>
 <Story asChild name="GamePageScreen report limited">
-  <GamePageScreen {game} initialReport={{ phase: "limited" }} />
+  <GamePageScreen {reviewWords} {game} initialReport={{ phase: "limited" }} />
 </Story>
-<Story asChild name="GamePageScreen report failed"><GamePageScreen {game} initialReport={{ phase: "failed" }} /></Story>
-<Story asChild name="GamePageScreen report thanks"><GamePageScreen {game} initialReport={{ phase: "thanks" }} /></Story>
+<Story asChild name="GamePageScreen report failed">
+  <GamePageScreen {reviewWords} {game} initialReport={{ phase: "failed" }} />
+</Story>
+<Story asChild name="GamePageScreen report thanks">
+  <GamePageScreen {reviewWords} {game} initialReport={{ phase: "thanks" }} />
+</Story>
 
 {#snippet actions(
   state:
@@ -270,6 +291,7 @@
   {@const soon = ["own", "staff", "soon", "wished", "unwished", "wishfail", "today"].includes(state)}
   {@const now = state === "today" ? new Date(2027, 0, 30, 9, 46) : new Date(2027, 0, soon ? 28 : 31)}
   <GamePageScreen
+    {reviewWords}
     onback={() => {}}
     game={{ ...game, look: themed ? custom.look : null, released: release, signedIn: true }}
     {soon}

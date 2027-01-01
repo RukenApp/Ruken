@@ -14,6 +14,7 @@
   import ConfirmCard from "../../lib/ui/ConfirmCard.svelte";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
+  import { pickReviewWords } from "../../lib/words/reviews/index.ts";
   import { pickChangesWords } from "../../lib/words/changes/index.ts";
   import GamePageScreen from "./GamePageScreen.svelte";
   import { fonts, preview, original, type Editor, type Look } from "./game-theme.ts";
@@ -172,7 +173,7 @@
 <svelte:window onkeydown={back} />
 <div class="editor" data-theme-editor="" data-state={now}>
   <div class="preview" inert>
-    <GamePageScreen game={shown} own editing {soon} />
+    <GamePageScreen game={shown} reviewWords={pickReviewWords(words.locale)} own editing {soon} />
   </div>
   <aside class="rk-solid" aria-label={w.title} inert={now === "leave"}>
     <header>

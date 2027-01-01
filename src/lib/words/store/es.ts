@@ -2,7 +2,7 @@ import { countsIn } from "../counts.ts";
 import type { StoreWords } from "./shape.ts";
 
 // Every word a player reads about extras, and about their own membership in Settings (Slice 9). The makers' are in ../selling.
-// The buy card's own words are `buy` in ../es.ts. Prices, days and percents come in already written for the person's language.
+// The buy card's own words are `buy` in ../paying. Prices, days and percents come in already written for the person's language.
 const counts = countsIn("es");
 const retry = "Reintentar";
 const connection = "Revisa tu Wi-Fi o tus datos e inténtalo de nuevo.";

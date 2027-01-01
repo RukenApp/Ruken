@@ -7,6 +7,7 @@
   import Icon from "./Icon.svelte";
   import Wordmark from "./Wordmark.svelte";
   import type { IconName } from "./icons.ts";
+  import { plainPress } from "./plain-press.ts";
   import { getWords } from "./words.ts";
 
   const words = getWords();
@@ -25,18 +26,18 @@
     inboxNew?: number;
     overClip?: boolean;
     /** Answers with a promise when it opens a page, and the pressed place is lit until that has come. */
-    onpick?: (place: Place, button: HTMLButtonElement) => unknown;
+    onpick?: (place: Place, button: HTMLElement) => unknown;
     onsearch?: () => void;
   } = $props();
 
-  const places: { place: Place; icon: IconName }[] = [
-    { place: "feed", icon: "home" },
-    { place: "studio", icon: "plus" },
-    { place: "inbox", icon: "bell" },
-    { place: "you", icon: "you" },
+  const places: { place: Place; icon: IconName; href: string }[] = [
+    { place: "feed", icon: "home", href: "/feed" },
+    { place: "studio", icon: "plus", href: "/studio" },
+    { place: "inbox", icon: "bell", href: "/inbox" },
+    { place: "you", icon: "you", href: "/me" },
   ];
   let asked = $state.raw<{ place: Place }>();
-  function pick(place: Place, button: HTMLButtonElement) {
+  function pick(place: Place, button: HTMLElement) {
     const answer = onpick?.(place, button);
     if (!(answer instanceof Promise)) return;
     const mine = (asked = { place });
@@ -54,6 +55,7 @@
     place === "inbox" && inboxNew > 0 ? words.menu.inboxNew(inboxNew) : words.menu[place];
 </script>
 
+<!-- eslint-disable svelte/no-navigation-without-resolve -- The menu's own four places. -->
 <nav
   class="menu"
   class:rk-glass={overClip}
@@ -64,7 +66,7 @@
 >
   <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- `home` lets a member past the front page's way to the feed. -->
   <a class="mark" href="/?home"><Wordmark short {overClip} /></a>
-  {#each places as { place, icon }, at (place)}
+  {#each places as { place, icon, href }, at (place)}
     {#if at === 1}
       <button
         class="item search"
@@ -77,17 +79,17 @@
         <Icon name="search" />
       </button>
     {/if}
-    <button
+    <a
       class="item"
       class:on={place === (asked?.place ?? current)}
-      type="button"
+      {href}
       aria-label={named(place)}
       aria-current={place === current ? "page" : undefined}
-      onclick={event => pick(place, event.currentTarget)}
+      onclick={plainPress(event => pick(place, event.currentTarget))}
     >
       <Icon name={icon} />
       {#if place === "inbox" && inboxNew > 0}<span class="dot"><Dot kind="inbox" /></span>{/if}
-    </button>
+    </a>
   {/each}
 </nav>
 
@@ -122,6 +124,7 @@
     border-radius: var(--menu-item-radius);
     background: none;
     color: var(--chalk);
+    text-decoration: none;
     cursor: pointer;
   }
   .on {

@@ -1,5 +1,6 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
+  import { words as reviewWords } from "../lib/words/reviews/en.ts";
   import { GamePageScreen, previewLook, type GamePage } from "../features/games/games.browser.ts";
   import { failedStore, pageOf, StorePage, StoreTile, tileOf } from "../features/store/store.browser.ts";
   import { words as w } from "../lib/words/store/en.ts";
@@ -95,7 +96,7 @@
 </script>
 
 {#snippet onGame(name: string, themed = false)}
-  <GamePageScreen game={{ ...game, look: themed ? look : null }} onback={() => {}}>
+  <GamePageScreen {reviewWords} game={{ ...game, look: themed ? look : null }} onback={() => {}}>
     {#snippet store()}<StoreTile store={view(name, tileOf)} {retry} />{/snippet}
   </GamePageScreen>
 {/snippet}

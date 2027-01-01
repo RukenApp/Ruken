@@ -24,7 +24,7 @@
   import OnTheWay from "./OnTheWay.svelte";
   import OpeningScreen from "./OpeningScreen.svelte";
   import LanguagePicker from "./LanguagePicker.svelte";
-  import { consentRoute } from "./consent-routes.ts";
+  import { noticeAway } from "./notice-away.ts";
   import { readConsent, type Choices } from "./consent.ts";
   import { SERVICES } from "./services.ts";
   import { hideVisits } from "./analytics-storage.ts";
@@ -50,7 +50,7 @@
     ),
   );
   let ask = $state(false);
-  let opener: HTMLButtonElement | undefined;
+  let opener: HTMLElement | undefined;
   function closeAsk() {
     ask = false;
     const { pad, way } = document.documentElement.dataset;
@@ -65,9 +65,8 @@
   let started = $state(false);
   let language = $state(false);
   let needsConsent = $state(false);
-  const routeClass = $derived(consentRoute(page.route.id ?? "/"));
   // Not over a sign-in sheet: it asks once that is done.
-  const notice = $derived(started && needsConsent && !signingIn && routeClass !== "defer" && routeClass !== "machine");
+  const notice = $derived(started && needsConsent && !signingIn && !noticeAway(page.route.id ?? "/"));
   let now = $state<ConnectionState>("on");
   const pageState = $derived(!started ? "loading" : now === "on" ? "ready" : "offline");
   // A page that is not the feed names itself in the top row, with Back.
@@ -87,7 +86,7 @@
       return fullBleed && besideOnly && atFirst.beside ? bar : undefined;
     },
     onTheWay: path => way?.ask(path),
-    lost: path => way?.miss(path),
+    lost: (path, again) => way?.miss(path, again),
     // The clip behind a sign-in sheet isn't one that somebody watches.
     capture: (event, id) => {
       if (event !== "clip viewed" || !signingIn) capture(event, id);
@@ -105,7 +104,7 @@
   const current = $derived(
     /^\/inbox(\/|$)/.test(page.url.pathname)
       ? "inbox"
-      : /^\/(me|settings)(\/|$)/.test(page.url.pathname)
+      : page.data.you || /^\/(me|settings)(\/|$)/.test(page.url.pathname)
         ? "you"
         : /^\/(studio|make)(\/|$)/.test(page.url.pathname)
           ? "studio"
@@ -164,12 +163,18 @@
     else if (index === undefined || index !== previous) depth++;
     previous = index;
   });
+  /** Says first which page is asked for: Safari doesn't when one gets lost, and then Try again has nowhere to go. */
+  function go(path: string) {
+    way?.ask(path);
+    // eslint-disable-next-line svelte/no-navigation-without-resolve -- every caller resolves its path
+    return goto(path);
+  }
   function back(): void {
     if (depth > 0) history.back();
     else {
       const from = safeFromPath(page.url.searchParams.get("from"));
       const backTo = safeFromPath(page.data.backTo as string | undefined);
-      void goto(resolve((from ?? backTo ?? "/feed") as PathnameWithSearchOrHash));
+      void go(resolve((from ?? backTo ?? "/feed") as PathnameWithSearchOrHash));
     }
   }
 
@@ -268,6 +273,7 @@
       />
     {:catch}{/await}
   {/if}
+  <noscript><p class="noscript">{words.pageBroke.script}</p></noscript>
   <div class="content" inert={started && signingIn}>
     {#if fullBleed}{@render children()}{:else}
       <AppShell look="solid">
@@ -305,12 +311,12 @@
   <MenuBar
     {current}
     inboxNew={page.data.inboxNew ?? 0}
-    onsearch={() => goto(resolve("/search"))}
+    onsearch={() => go(resolve("/search"))}
     onpick={(place, button) => {
-      if (place === "studio") return goto(resolve("/studio"));
-      else if (place === "inbox") return goto(resolve("/inbox"));
-      else if (place !== "you") return goto(resolve("/feed"));
-      else if (page.data.signedIn) return goto(resolve("/me"));
+      if (place === "studio") return go(resolve("/studio"));
+      else if (place === "inbox") return go(resolve("/inbox"));
+      else if (place !== "you") return go(resolve("/feed"));
+      else if (page.data.signedIn) return go(resolve("/me"));
       else {
         opener = button;
         ask = true;
@@ -320,6 +326,14 @@
 {/snippet}
 
 <style>
+  .noscript {
+    margin: 0;
+    padding: var(--space-3) var(--space-4);
+    background: var(--felt-deep);
+    color: var(--chalk);
+    font: var(--weight-text) var(--text-md) / var(--line-text) var(--font-text);
+    text-align: center;
+  }
   .content {
     display: contents;
   }

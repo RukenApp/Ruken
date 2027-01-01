@@ -23,6 +23,7 @@
     sound?: Snippet;
     pending?: Partial<Record<Action, "queued" | "sending" | "failed">>;
     on?: Partial<Record<Action, boolean>>;
+    /** An empty one keeps its room and says nothing. */
     counts?: Partial<Record<Action, string>>;
     failed?: Action;
     onaction?: (action: Action) => void;
@@ -72,7 +73,9 @@
       onclick={() => onaction?.(item.action)}
     >
       <span class="round rk-glass"><Icon name={item.icon} filled={on[item.action] ?? false} /></span>
-      {#if count || named}<span class="count" class:named>{count ?? label}</span>{/if}
+      {#if count !== undefined || named}<span class="count" class:named class:none={!count && !named}>
+          {count || (named ? label : "0")}
+        </span>{/if}
     </button>
   {/each}
   {#if tunes}
@@ -141,6 +144,10 @@
   .count:not(:lang(en)) {
     margin-inline: calc(-1 * var(--space-3));
   }
+  /* Its room is kept, so the first like moves nothing. */
+  .none {
+    visibility: hidden;
+  }
   .failed .round {
     box-shadow: inset 0 0 0 var(--line) var(--coral);
   }
@@ -149,6 +156,10 @@
     .rail {
       flex-direction: row;
       align-items: flex-end;
+    }
+    /* Level with the others, which have a count under them. */
+    [data-action="more"] {
+      align-self: flex-start;
     }
     .count:not(:lang(en)) {
       margin-inline: 0;

@@ -13,7 +13,13 @@
   const { news: w } = pickCompanyWords(getWords().locale);
   const post = $derived(posts[data.story]);
   const { title, line } = $derived(w.posts[data.story]);
-  const facts = $derived({ "@type": "NewsArticle", headline: title, datePublished: post.on });
+  const facts = $derived({
+    "@type": "NewsArticle",
+    headline: title,
+    datePublished: post.on,
+    image: "https://ruken.io" + (post.pictured ? preview : "/share.png"),
+    author: { "@type": "Organization", name: "Ruken", url: "https://ruken.io/" },
+  });
 </script>
 
 <PageHead

@@ -68,9 +68,16 @@ test("robots and the sitemap answer, and a preview is kept out of search", async
     ...articlesOf().map(a => "/help/" + a),
     "/legal/maker-agreement",
   ];
-  expect(Array.from((await sitemap.text()).matchAll(/<loc>([^<]+)<\/loc>/g), match => match[1])).toEqual(
-    paths.map(path => "https://ruken.io" + path),
-  );
+  const listed = Array.from((await sitemap.text()).matchAll(/<loc>([^<]+)<\/loc>(.*)<\/url>/g), match => match);
+  const plain = listed.map(([, address]) => address!).filter(address => !address.includes("?lang="));
+  expect(plain.slice(0, paths.length)).toEqual(paths.map(path => "https://ruken.io" + path));
+  // Once anyone can join, games and grown-up makers follow the pages to read.
+  for (const more of plain.slice(paths.length)) expect(more).toMatch(/^https:\/\/ruken\.io\/(g\/|@)/);
+  // A page in every language has an address for each, and each names the others.
+  const spanish = listed.find(([, address]) => address === "https://ruken.io/about?lang=es")!;
+  expect(spanish[2]).toContain('hreflang="x-default" href="https://ruken.io/about"');
+  expect(spanish[2]).toContain('hreflang="ja" href="https://ruken.io/about?lang=ja"');
+  expect(listed.some(([, address]) => address === "https://ruken.io/terms?lang=es")).toBe(true);
   await openApp(page, "/about");
   expect((await page.request.get("/about")).headers()["x-robots-tag"]).toBe("noindex");
 
@@ -80,8 +87,8 @@ test("robots and the sitemap answer, and a preview is kept out of search", async
   expect((await icon.body()).subarray(0, 4)).toEqual(Buffer.from([0, 0, 1, 0]));
 
   const assets = [
-    ["icon", "/icon-32.png", "32x32"],
-    ["icon", "/icon.png", "460x460"],
+    ["icon", "/favicon.ico", "48x48"],
+    ["icon", "/icon-192.png", "192x192"],
     ["apple-touch-icon", "/apple-touch-icon.png", "180x180"],
     ["manifest", "/site.webmanifest", null],
   ] as const;
@@ -103,6 +110,8 @@ test("robots and the sitemap answer, and a preview is kept out of search", async
         // A PNG says its width and height in bytes 16 to 23.
         expect(picture.readUInt32BE(16) + "x" + picture.readUInt32BE(20), src).toBe(sizes);
       }
+    } else if (href.endsWith(".ico")) {
+      expect((await asset.body()).subarray(0, 4)).toEqual(Buffer.from([0, 0, 1, 0]));
     } else {
       expect(asset.headers()["content-type"]).toBe("image/png");
       expect((await asset.body()).subarray(0, 8)).toEqual(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
@@ -149,19 +158,16 @@ test("each page to read has its own name, and a link to it shows a card with its
     pictures[path] = file;
     await expect(said("twitter:image"), path).toHaveAttribute("content", picture);
     expect(new URL(picture).origin, path).toBe("https://ruken.io");
-    await expect(said("twitter:card"), path).toHaveAttribute(
-      "content",
-      file !== "/icon.png" ? "summary_large_image" : "summary",
-    );
+    await expect(said("twitter:card"), path).toHaveAttribute("content", "summary_large_image");
     const answer = await page.request.get(file);
     expect(answer.status(), path).toBe(200);
     expect(answer.headers()["content-type"], path).toMatch(/^image\/(jpeg|png)$/);
   }
   expect(names.size).toBe(paths.length);
-  // Home shows its game's own picture, and a page with none shows Ruken's icon.
+  // Home shows its game's own picture, and a page with none shows Ruken's own.
   expect(pictures["/"]).toMatch(/^\/media\/clips\/.+\/poster\.jpg$/);
   expect(pictures["/about"]).toMatch(/\.jpg$/);
-  expect(pictures["/terms"]).toBe("/icon.png");
+  expect(pictures["/terms"]).toBe("/share.png");
 
   await openApp(page, "/");
   const facts = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
