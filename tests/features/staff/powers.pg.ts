@@ -10,7 +10,7 @@ import {
   seed,
 } from "../../../scripts/seed-preview.ts";
 import { FAN_CLIPS } from "../../../scripts/seed-creators.ts";
-import { EXTRA_DRAFTS } from "../../../scripts/seed-store.ts";
+import { EXTRA_DRAFTS, LANGUAGES } from "../../../scripts/seed-store.ts";
 import { GAME_PARTS, NOTE_LETTERS, SOMETHING_ELSE } from "../../../src/features/checks/checks.ts";
 import { roomAddress, ROOMS, rolesOf, type Room, type Tick } from "../../../src/features/staff/jobs.ts";
 import { shellOf } from "../../../src/features/staff/staff.ts";
@@ -54,6 +54,7 @@ const root = {
 const member = "seed-member-one",
   post = FAN_CLIPS.find(clip => clip.state === "shown")!.id;
 const { slug } = GAMES[0],
+  /** The game with a language that waits, once the seed's draft is sent. */ spoken = "test-store-frog",
   waiting = STUDIO_GAMES.find(({ slug }) => slug === "test-waiting")!.slug;
 /** A dispute of the books, its payment, and held money. Their ids are made with them. */
 const dispute = { dispute: "" },
@@ -87,6 +88,7 @@ const ADDRESSES: Record<
   "/staff/accounts/[id=id]": { params: { id: member }, ...lookers },
   "/staff/games": games,
   "/staff/games/[slug]": { params: { slug: waiting }, ...games },
+  "/staff/games/[slug]/languages": { params: { slug: spoken }, ...games },
   "/staff/store/[listing=id]": { params: { listing: EXTRA_DRAFTS[0].id }, ...games },
   "/api/staff/listings/[listing=id]": {
     params: { listing: EXTRA_DRAFTS[0].id },
@@ -332,6 +334,10 @@ beforeAll(async () => {
         staffAssignments: { create: rolesOf(job, ticks).map(role => ({ role })) },
       },
     });
+  await db.languageDraft.update({
+    where: { id: LANGUAGES.draft.id },
+    data: { state: "waiting", version: 1, sentAt: at },
+  });
   dispute.dispute = (await disputed(db)).id;
   payment.payment = (await db.moneyDispute.findUniqueOrThrow({ where: { id: dispute.dispute } })).moneyInId;
   held.hold = (

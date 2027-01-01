@@ -11,9 +11,28 @@
   import { dayOf, waited, visit, type Queue } from "./views.ts";
   let { onback, view }: { onback?: () => void; view: Queue } = $props();
   const { staff: w, checks, gameFiles, locale } = pickMakerWords(getWords().locale),
-    { queue: q } = pickStaffWords(locale),
+    words = pickStaffWords(locale),
+    q = words.queue,
     selling = pickSellingWords(locale);
   const by = $derived(sortedBy(view.waiting));
+  /** What waits, with a game's languages in one row where its oldest one stands, once there are two or more. */
+  const listings = $derived.by(() => {
+    const spoken = (slug: string) => view.listings.filter(one => one.kind === "language" && one.game.slug === slug);
+    return view.listings.flatMap(item => {
+      const together = item.kind === "language" ? spoken(item.game.slug) : [];
+      if (together.length < 2) return [{ ...item, to: "/staff/store/" + item.id }];
+      return together[0]!.id === item.id
+        ? [
+            {
+              ...item,
+              name: words.spoken.count(together.length),
+              change: together.every(({ change }) => change),
+              to: `/staff/games/${item.game.slug}/languages`,
+            },
+          ]
+        : [];
+    });
+  });
 </script>
 
 <StaffPage
@@ -41,7 +60,7 @@
   {/if}
   {#if view.listings.length}
     <Tile title={selling.state.waiting}>
-      {#each view.listings as item (item.id)}
+      {#each listings as item (item.id)}
         <Row
           title={item.name}
           value={item.change ? selling.change : undefined}
@@ -49,7 +68,7 @@
           line={[selling.check[item.kind], item.game.name, item.maker, waited(item.since, view.now, locale)].join(
             " · ",
           )}
-          onclick={() => visit("/staff/store/" + item.id)}
+          onclick={() => visit(item.to)}
         />
       {/each}
     </Tile>

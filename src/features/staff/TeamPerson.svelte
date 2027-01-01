@@ -12,6 +12,7 @@
   import { pickMoneyDeskWords } from "../../lib/words/moneydesk/index.ts";
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
   import type { StaffJob } from "./jobs.ts";
+  import type { CodeProblem } from "./rooms/asks.browser.ts";
   import { pressTeam, type PersonView } from "./rooms/people.browser.ts";
   import KeepClear from "./KeepClear.svelte";
   import StaffPage from "./StaffPage.svelte";
@@ -24,6 +25,7 @@
     picked?: Picked;
     saving?: string;
     says?: string;
+    problem?: CodeProblem;
     said?: string;
   }
   type Change = { do: string; tick?: string; on?: boolean; job?: string };
@@ -37,7 +39,8 @@
     ask = $state.raw(first?.ask);
   /** Which control is on its way, by its `data-do`. */
   let saving = $state(first?.saving ?? ""),
-    says = $state(first?.says ?? "");
+    says = $state(first?.says ?? ""),
+    problem = $state(first?.problem);
   let toast = $state.raw<{ message: string; failed?: boolean } | undefined>(
     first?.said ? { message: first.said } : undefined,
   );
@@ -86,6 +89,7 @@
     if (saving) return;
     toast = undefined;
     says = "";
+    problem = undefined;
     ask = next;
   }
   function close() {
@@ -95,7 +99,7 @@
     void refocus(name);
   }
 
-  async function press(change: Change) {
+  async function press(change: Change, code?: string) {
     if (saving) return;
     const body = { ...change, version: now.version },
       text = JSON.stringify(body),
@@ -103,9 +107,11 @@
     if (pending?.body !== text) pending = { body: text, key: crypto.randomUUID() };
     saving = name;
     says = "";
+    problem = undefined;
     toast = undefined;
-    const answer = await pressTeam<PersonView>("people/" + now.id, "PUT", pending.key, body, words);
+    const answer = await pressTeam<PersonView>("people/" + now.id, "PUT", pending.key, { ...body, code }, words);
     saving = "";
+    if (!answer.now && answer.code) return void (problem = answer.code);
     if (!answer.now && answer.gone) return visit("/staff/people/" + now.id);
     if (answer.now) now = answer.now;
     if (answer.says !== undefined) {
@@ -195,23 +201,11 @@
         <Tile title={left ? words.team.left : w.stop}>
           {#if left}
             <p>{w.putBackLine(job)}</p>
-            <Button
-              wide
-              data-do="put-back"
-              state={saving === "put-back" ? "busy" : "rest"}
-              busyWord={words.shell.saving}
-              onclick={() => press({ do: "put-back" })}
-            >
+            <Button wide data-do="put-back" onclick={() => open({ do: "put-back" })}>
               {w.putBack}
             </Button>
           {:else}
-            {#if now.paused}<Button
-                wide
-                data-do="let-back"
-                state={saving === "let-back" ? "busy" : "rest"}
-                busyWord={words.shell.saving}
-                onclick={() => press({ do: "let-back" })}
-              >
+            {#if now.paused}<Button wide data-do="let-back" onclick={() => open({ do: "let-back" })}>
                 {w.letBack}
               </Button>
             {:else}<Button wide variant="quiet" data-do="pause" onclick={() => open({ do: "pause" })}>
@@ -231,8 +225,10 @@
     picked={first?.picked}
     saving={!!saving}
     {says}
+    {problem}
     onclose={close}
-    onsend={change => press({ ...(change as Change), ...((change as Change).do === "tick" && { on: true }) })}
+    onsend={(change, code) =>
+      press({ ...(change as Change), ...((change as Change).do === "tick" && { on: true }) }, code)}
   />
 {/if}
 {#key toast}{#if toast}<Toast

@@ -59,7 +59,7 @@ test("Fresh redirects, plays muted and fits the viewport with one row of tabs", 
   expect(new Set(tabs.map(t => t[0])).size).toBe(1);
   expect(tabs.every(t => t[1])).toBeTruthy();
   const { width, height } = page.viewportSize()!;
-  if ((width >= 1100 && height >= 600) || (height <= 500 && width > height)) {
+  if (height <= 500 && width > height) {
     const nav = (await page.locator("nav.menu").boundingBox())!;
     const row = (await page.getByRole("tablist").boundingBox())!;
     expect(nav.y + nav.height / 2).toBe(row.y + row.height / 2);
@@ -270,6 +270,11 @@ test("the gamepad chooses Play first, closes the card and moves to Studio", asyn
   await pressPad(page, PAD.b);
   await expect(button(page, "Play")).toBeFocused();
   await pressPad(page, PAD.rt);
+  // A computer's menu has Search between Feed and Studio.
+  if (await page.locator("nav.menu").getByRole("button", { name: "Search" }).isVisible()) {
+    await expect(button(page, "Search")).toBeFocused();
+    await pressPad(page, PAD.rt);
+  }
   await expect(button(page, "Studio")).toBeFocused();
   await pressPad(page, PAD.a);
   await waitForState(page.locator("#home"), "signed-out");
@@ -361,7 +366,9 @@ test("keyboard and gamepad reach feed controls with rings while pointer clicks a
   await page.keyboard.press("ArrowLeft");
   await expect(button(page, "Follow")).toBeFocused();
   await page.keyboard.press("ArrowLeft");
-  await expect(button(page, "Search")).toBeFocused();
+  // Before the first of a clip's buttons comes Search, or the end of the menu where Search is in it.
+  const inMenu = await page.locator("nav.menu").getByRole("button", { name: "Search" }).isVisible();
+  await expect(button(page, inMenu ? "You" : "Search")).toBeFocused();
   await page.keyboard.press("ArrowLeft");
   await expect(page.getByRole("tablist").locator(":focus")).toHaveCount(0);
   await button(page, "Turn sound on").click();
@@ -460,13 +467,19 @@ test("feed controls fit short portraits and landscape tablets with browser bars"
       await expect(page.locator(".info p")).toBeVisible({ visible: !sideways });
       await expect(page.locator(".steps")).toBeVisible({ visible: desktop });
       expect(info.x + info.width).toBeLessThanOrEqual(rail.x);
-      expect(tabs.x + tabs.width).toBeLessThanOrEqual(search.x);
+      if (desktop) expect(search.x + search.width).toBeLessThanOrEqual(nav.x + nav.width);
+      else expect(tabs.x + tabs.width).toBeLessThanOrEqual(search.x);
       if (!sideways || width >= 768) expect(Math.abs(tabs.x + tabs.width / 2 - width / 2)).toBeLessThan(1);
       if (desktop || sideways) {
         expect(nav.y).toBeLessThan(height / 4);
-        expect(nav.height).toBe(desktop ? 72 : 56);
         expect(nav.x + nav.width).toBeLessThanOrEqual(tabs.x);
-        expect(nav.y + nav.height / 2).toBe(tabs.y + tabs.height / 2);
+        if (desktop) {
+          expect(nav.height).toBeGreaterThan(nav.width);
+          expect(nav.x + nav.width).toBeLessThanOrEqual(info.x);
+        } else {
+          expect(nav.height).toBe(56);
+          expect(nav.y + nav.height / 2).toBe(tabs.y + tabs.height / 2);
+        }
       } else {
         expect(nav.x + nav.width / 2).toBeCloseTo(width / 2);
         expect(nav.y + nav.height).toBeLessThanOrEqual(height);

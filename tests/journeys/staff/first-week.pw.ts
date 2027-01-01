@@ -4,7 +4,7 @@ import { secret } from "../../support/accounts.ts";
 import { PAD, padReachesEverything, plugInPad, pressPad } from "../../support/pad.ts";
 import { openApp } from "../../support/phone.ts";
 import { settingsFixture } from "../../support/settings.ts";
-import { cardGivesFocusBack, passStaffDoor, takeOffStaff } from "../../support/staff.ts";
+import { cardGivesFocusBack, passStaffDoor, takeOffStaff, typeNumbers } from "../../support/staff.ts";
 import { pageHasSettled, waitForState } from "../../support/wait.ts";
 import { checkPage } from "../inbox/check-page.ts";
 
@@ -75,7 +75,7 @@ async function learning(page: Page, info: TestInfo, area: string) {
 }
 
 test("a first-week call is looked over", async ({ page }, info) => {
-  const { db, member, name, talk, asLearner, asLead, finish } = await learning(page, info, "886");
+  const { db, lead, member, name, talk, asLearner, asLead, finish } = await learning(page, info, "886");
   try {
     await db.talkReport.create({
       data: { talkId: talk.id, userId: "seed-member-one", reason: "scam", madeAt: talk.madeAt, changedAt: talk.madeAt },
@@ -155,6 +155,7 @@ test("a first-week call is looked over", async ({ page }, info) => {
     await press(page, "Let them work alone").click();
     await pageHasSettled(page, "dialog[open]");
     await checkPage(page);
+    await typeNumbers(db, page, lead);
     await press(page, `Yes, ${name} works alone`).click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(name + " works alone");
     await expect(page.getByRole("heading", { level: 1 })).toBeFocused();

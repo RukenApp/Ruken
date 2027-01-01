@@ -87,12 +87,18 @@ test("a suggested handbook change is taken", async ({ page }, info) => {
         changedById: "seed-staff-owner",
       });
       // Saying no leaves the page as it is.
-      await suggest("Never ask.");
+      const no = await suggest("Never ask.");
       await openApp(page, "/staff/how/reports");
       await ready(page);
       await press(page, "No, leave it").click();
       await expect(page.getByText("Left as it is. It's in the record.")).toBeVisible();
       await expect(page.locator('[data-how="reports"]')).not.toContainText("Never ask.");
+      await openApp(page, "/staff/how/reports");
+      await ready(page);
+      await expect(room(page)).not.toContainText("Suggested change");
+      expect(await db.staffHowToSuggestion.findUniqueOrThrow({ where: { id: no.id } })).toMatchObject({
+        state: "left",
+      });
     } finally {
       await endOwner(db, session);
     }

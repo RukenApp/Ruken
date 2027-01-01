@@ -43,7 +43,7 @@ function serve(
     postLockSince?: string | null;
     locked?: string[];
     reads?: string[];
-    staff?: { job: string; ticks: string[] };
+    staff?: { job: string; ticks: readonly string[] };
   } = {},
 ) {
   const request = new Request("https://example.test/media/" + key, { method, headers });
@@ -216,16 +216,28 @@ it("keeps preview pictures private for every range, conditional request and HEAD
   const files = new MemoryFileStore();
   const key = preview;
   await files.put(key, bytes);
-  for (const viewer of [null, { userId: "other", isStaff: false }]) {
-    const answer = await serve(files, key, {}, "GET", viewer);
+  // Who is on staff sees no more than anyone until they are signed in as staff, in a job that looks at games.
+  for (const [viewer, staff] of [
+    [null],
+    [{ userId: "other", isStaff: false }],
+    [{ userId: "staff", isStaff: true }],
+    [
+      { userId: "staff", isStaff: true },
+      { job: "money", ticks: [] },
+    ],
+  ] as const) {
+    const answer = await serve(files, key, {}, "GET", viewer, { staff });
     expect(answer.status).toBe(404);
     expect(answer.headers.get("cache-control")).toBe("no-store");
   }
   expect(files.reads).toEqual([]);
-  for (const viewer of [
-    { userId: "maker", isStaff: false },
-    { userId: "staff", isStaff: true },
-  ]) {
+  for (const [viewer, staff] of [
+    [{ userId: "maker", isStaff: false }],
+    [
+      { userId: "staff", isStaff: true },
+      { job: "checker", ticks: [] },
+    ],
+  ] as const) {
     for (const [headers, status] of [
       [{}, 200],
       [{ range: "bytes=1-3" }, 206],
@@ -233,7 +245,7 @@ it("keeps preview pictures private for every range, conditional request and HEAD
       [{ range: "bytes=10-" }, 416],
     ] as const)
       for (const method of ["GET", "HEAD"]) {
-        const answer = await serve(files, key, headers, method, viewer);
+        const answer = await serve(files, key, headers, method, viewer, { staff });
         expect(answer.status).toBe(status);
         expect(answer.headers.get("cache-control")).toBe("private, no-store");
         expect(answer.headers.get("vary")).toBe("Cookie");

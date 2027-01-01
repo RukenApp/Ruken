@@ -192,7 +192,7 @@
         {#each says.lines as line (line)}<p>{line}</p>{/each}
       </div>
       {#if mine.state === "free" || mine.state === "paid"}
-        <div class="box rows">
+        <div class="rows">
           {#if money}<div data-ask="refund">
               <Row icon="coin" title={w.refund.go} onclick={() => (asking = "refund")} />
             </div>{/if}
@@ -244,8 +244,9 @@
     color: var(--sage);
     font-size: var(--text-sm);
   }
-  .rows > :first-child :global(.row) {
-    border-top: 0;
+  .rows {
+    display: grid;
+    gap: var(--space-2);
   }
   .cancel :global(:is(.title, .mark)) {
     color: var(--coral-light);

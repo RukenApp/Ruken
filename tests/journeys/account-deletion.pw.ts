@@ -21,6 +21,7 @@ test("Delete my account starts the 14-day wait, a sign-in keeps the account, and
   async function remove() {
     await openApp(page, "/settings/delete");
     await expect(page.getByText(w.maker)).toBeVisible();
+    await page.getByLabel(a.yourPassword).and(page.locator("input")).fill(password);
     await button(w.delete).click();
     await waitForState(settings, "deleting");
     await expect(button(w.signOut)).toHaveCount(0);

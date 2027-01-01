@@ -34,11 +34,16 @@
     w = words.gameLoading;
   let wide = $state(false);
   const clip = $derived(game.clips.find(c => c.shape === (wide ? "wide" : "upright")) ?? game.clips[0]);
+  /** Its picture stands there until the page is in: a slow clip must not keep the browser loading (WebKit can stall on one). */
+  let plays = $state(false);
   let progress = $state(0);
   let sending = $state<"rest" | "busy" | "failed">("rest");
   const cancel = new AbortController();
   onMount(() => {
     wide = innerWidth > innerHeight;
+    const begin = () => (plays = true);
+    if (document.readyState === "complete") begin();
+    else addEventListener("load", begin, { once: true, signal: cancel.signal });
     return () => cancel.abort();
   });
   $effect(() => {
@@ -67,7 +72,8 @@
 <svelte:window onresize={() => (wide = innerWidth > innerHeight)} />
 <div class="loading" data-game-loading="" data-state={now}>
   {#if clip}
-    <video muted autoplay playsinline loop aria-hidden="true" src={clip.src} poster={clip.poster}></video>
+    <video muted autoplay playsinline loop aria-hidden="true" src={plays ? clip.src : undefined} poster={clip.poster}
+    ></video>
   {/if}
   {#if now === "getting-ready"}
     <div class="back">

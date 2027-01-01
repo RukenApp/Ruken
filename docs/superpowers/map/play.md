@@ -58,7 +58,7 @@ Players run a maker's code, so each line below holds whatever that code does.
 | What | How |
 |---|---|
 | It opens only on Ruken | The gate refuses an address that is opened as a page of its own, and says `sandbox` itself too, so the frame's limits hold anywhere |
-| It brings in and reaches only what staff saw | The gate's `Content-Security-Policy`: its own files, `https://ruken.io/kit.js`, what it makes itself, and the servers its maker listed |
+| It loads and asks for things only where staff saw it would | The gate's `Content-Security-Policy`: its own files, `https://ruken.io/kit.js`, what it makes itself, and the servers its maker listed |
 | It can't become another page | Ruken's pages let a frame hold a game or a page of ours (`page-policy.ts`), so a game can't show a made-up sign-in |
 | It stops when staff take it down | The take-down writes `off/<public id>` beside the files. The gate and the clips' address look for it each time, and the browser asks again about a page each time. Putting the game back deletes it, and the hourly job makes the marks match the database (`keepOff`) |
 

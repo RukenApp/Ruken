@@ -39,7 +39,7 @@ interface Dependencies {
 }
 
 export function credentials({ db, clock, root, auth, limiter, send, codeFailure, codeWent }: Dependencies) {
-  const { secret, production, baseURL } = root.auth;
+  const { secret, production, baseURL, lasting = secret } = root.auth;
   const rows = repository(db, clock);
   const guards = { db, clock, secret };
   const limits = { limiter, secret };
@@ -194,7 +194,7 @@ export function credentials({ db, clock, root, auth, limiter, send, codeFailure,
       for (const from of [address, viewer.userId])
         if (!(await limiter.hit("api:change-phone:" + from, { max: 5, windowMs: 3600000 })).allowed)
           return { outcome: "many" };
-      if (await rows.isTaken(next, bannedPhoneKey(secret))) return { outcome: "usedph" };
+      if (await rows.isTaken(next, bannedPhoneKey(lasting))) return { outcome: "usedph" };
       const response = await auth().api.sendPhoneNumberOTP({
         body: { phoneNumber: next },
         headers: { [CLIENT_IP_HEADER]: address },
@@ -205,7 +205,7 @@ export function credentials({ db, clock, root, auth, limiter, send, codeFailure,
     const outcome = await consume(next, field("code"), false);
     if (outcome !== "ok") return { outcome };
     if (
-      (await rows.isTaken(next, bannedPhoneKey(secret))) ||
+      (await rows.isTaken(next, bannedPhoneKey(lasting))) ||
       !(await rows.replaceName(viewer, proofs.names, proofs.hash, next))
     )
       return { outcome: "usedph" };
@@ -247,5 +247,18 @@ export function credentials({ db, clock, root, auth, limiter, send, codeFailure,
     notice(proofs, "passwordChanged");
     return { outcome: "saved" };
   }
-  return Object.assign(change, { pay });
+  /**
+   * Asked before something a borrowed or forgotten screen must not do: letting a computer in, making a key, deleting the account. It has
+   * every limit a sign-in has.
+   */
+  async function isThem(
+    who: Who,
+    address: string,
+    password: unknown,
+  ): Promise<"ok" | "failed" | "wrongpw" | "many" | "locked"> {
+    const proofs = await proofsOf(who);
+    if (!proofs || proofs === "gone") return "failed";
+    return (await wrongPassword(proofs, typeof password === "string" ? password : "", address)) ?? "ok";
+  }
+  return Object.assign(change, { pay, isThem });
 }

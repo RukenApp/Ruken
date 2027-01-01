@@ -336,7 +336,7 @@ Matches the Settings cards of `docs/mockups/player/profile.html` (`#settings`, `
 | `/settings/language` (`#slang`) | The shared `LanguageCard`; writes `rk_lang`. Only English ships, so the list has one language until another words file is added. |
 | `/settings/cookies` (`#scook`) | The same two switches, saved to `rk_consent`, and the link to `/cookies`. |
 | `/settings/delete` (`#sdel`) | `"Delete your account?"` with the drawn words (the date it goes, what is lost, `"Your games stay up. Ruken looks after them."` for a maker), `Delete my account` (`.busy`, `.nosave`). Staff cannot delete their own account here (V1's rule). |
-| `/me/link` | The CLI's sign-in approval (`/me/link?code=XXXX-XXXX`): the computer's name, where the ask came from (`placeWords`), a warning when that differs from here (`placeWarning`), yes or no, and the 20-computer cap, with V1's words. Looking a code up is limited to 5 wrong codes per 10 minutes per address (V1's `WRONG_CODES_PER_ADDRESS`, counted in `lookAtSignIn`), since this page is where a code can be guessed. Not drawn (section 13, decision 2). Signed out → through `/sign-in?next=`. |
+| `/me/link` | The CLI's sign-in approval (`/me/link`; the code is typed there, never read from the address, since 2026-12-31, and Yes asks for the password): the computer's name, where the ask came from (`placeWords`), a warning when that differs from here (`placeWarning`), yes or no, and the 20-computer cap, with V1's words. Looking a code up is limited to 5 wrong codes per 10 minutes per address (V1's `WRONG_CODES_PER_ADDRESS`, counted in `lookAtSignIn`), since this page is where a code can be guessed. Not drawn (section 13, decision 2). Signed out → through `/sign-in?next=`. |
 
 Sign out is at once and returns to the feed.
 
@@ -363,7 +363,7 @@ V1's wire contract (`packages/ruken/commands/account.js`, `src/routes/api/v1/`),
 
 | Endpoint | Auth | Contract |
 |---|---|---|
-| `POST /api/v1/sign-in/start` | none | Body `{ name?: string }`; 10 an hour per address. `200 { code: "XXXX-XXXX", deviceSecret, link: "<origin>/me/link?code=<code>", secondsLeft, wait }`. |
+| `POST /api/v1/sign-in/start` | none | Body `{ name?: string }`; 10 an hour per address. `200 { code: "XXXX-XXXX", deviceSecret, link: "<origin>/me/link", secondsLeft, wait }`. |
 | `POST /api/v1/sign-in/finish` | none | Body `{ code, deviceSecret }`; one ask per code every 5 seconds (V1's `FINISH_PER_CODE`). `202 { waiting: true }`, `429 { problem }` (asked again too soon), `403 { problem }` (No was pressed), `404 { problem }` (old or wrong), or `200 { key, handle, phoneEnding }`. The key is shown once; the row keeps its SHA-256. |
 | `GET /api/v1/me` | `Bearer <key>` | An active account and a key used in the last 90 days: `200 { handle, phoneEnding }`, else `401 { problem }`. |
 | `DELETE /api/v1/me/key` | `Bearer <key>` | Deletes that `ComputerKey`: `200 { signedOut: true }`. |

@@ -5,7 +5,7 @@ import { secret } from "../../support/accounts.ts";
 import { PAD, padReachesEverything, plugInPad, pressPad } from "../../support/pad.ts";
 import { openApp, tabKey } from "../../support/phone.ts";
 import { settingsFixture } from "../../support/settings.ts";
-import { cardGivesFocusBack, passStaffDoor, putOnStaff, takeOffStaff } from "../../support/staff.ts";
+import { cardGivesFocusBack, typeNumbers, passStaffDoor, putOnStaff, takeOffStaff } from "../../support/staff.ts";
 import { pageHasSettled, waitForState } from "../../support/wait.ts";
 import { checkPage } from "../inbox/check-page.ts";
 
@@ -80,7 +80,7 @@ async function team(page: Page, info: TestInfo, area: string, job: "owner" | "le
 }
 
 test("the owner adds someone to staff and changes what they can do", async ({ page }, info) => {
-  const { db, member, name, handle, lines, roles, finish } = await team(page, info, "861", "owner");
+  const { db, id, member, name, handle, lines, roles, finish } = await team(page, info, "861", "owner");
   try {
     await openApp(page, "/staff/people");
     await ready(page);
@@ -105,7 +105,9 @@ test("the owner adds someone to staff and changes what they can do", async ({ pa
     await expect(card(page)).toContainText(name);
     await expect(go).toBeDisabled();
     await card(page).getByRole("radio", { name: /^Help/ }).click();
+    await expect(go).toBeDisabled();
     await checkPage(page);
+    await typeNumbers(db, page, id);
     // The press arrives and its answer is lost: pressing again adds them once.
     await page.route(
       "**/api/staff/people",
@@ -145,6 +147,7 @@ test("the owner adds someone to staff and changes what they can do", async ({ pa
     await expect(tick).not.toBeChecked();
     expect(await roles()).toEqual(["support"]);
     await tick.click();
+    await typeNumbers(db, page, id);
     await press(card(page), "Yes, tick it").click();
     await expect(tick).toBeChecked();
     await expect(tick).toBeFocused();
@@ -163,6 +166,7 @@ test("the owner adds someone to staff and changes what they can do", async ({ pa
     await card(page)
       .getByRole("radio", { name: /^Checker/ })
       .click();
+    await typeNumbers(db, page, id);
     await press(card(page), `Make ${name} Checker`).click();
     await expect(page.getByText(`${name} is Checker now.`)).toBeVisible();
     await expect(press(page, "Change job")).toBeFocused();
@@ -183,7 +187,7 @@ test("the owner adds someone to staff and changes what they can do", async ({ pa
 });
 
 test("a Lead pauses someone, resets their code app and takes them off, with a gamepad", async ({ page }, info) => {
-  const { db, member, name, onStaff, lines, roles, finish } = await team(page, info, "862", "lead");
+  const { db, id, member, name, onStaff, lines, roles, finish } = await team(page, info, "862", "lead");
   /** Presses A on a control with the pad's focus on it, scrolled clear as the pad's own moves leave it. */
   const pad = async (control: Locator) => {
     await control.focus();
@@ -217,14 +221,20 @@ test("a Lead pauses someone, resets their code app and takes them off, with a ga
     await page.route("**/api/staff/people/*", route => route.abort(), { times: 1 });
     // The gamepad presses only what is on the screen, and the check above left the page at its top.
     await pad(press(page, "Let them back in"));
-    await expect(page.getByText("We couldn’t confirm your decision.")).toBeVisible();
-    await expect(press(page, "Let them back in")).toBeFocused();
-    await pressPad(page, PAD.a);
+    await pageHasSettled(page, "dialog[open]");
+    await checkPage(page);
+    await padReachesEverything(page);
+    await typeNumbers(db, page, id);
+    const back = press(card(page), `Let ${name} back in`);
+    await back.click();
+    await expect(card(page).getByRole("alert")).toHaveText("We couldn’t confirm your decision. Try again.");
+    await back.click();
     await expect(press(page, "Pause for now")).toBeFocused();
 
     await pad(press(page, "They lost their phone"));
     await pageHasSettled(page, "dialog[open]");
     await checkPage(page);
+    await typeNumbers(db, page, id);
     await press(card(page), "Reset their code app").click();
     await expect(room(page)).toContainText("Hasn't set up a code app yet");
     await expect(press(page, "They lost their phone")).toHaveCount(0);
@@ -260,6 +270,10 @@ test("a Lead pauses someone, resets their code app and takes them off, with a ga
     await checkPage(page);
     expect(await roles()).toEqual([]);
     await pad(press(page, "Put them back"));
+    await pageHasSettled(page, "dialog[open]");
+    await checkPage(page);
+    await typeNumbers(db, page, id);
+    await press(card(page), `Put ${name} back`).click();
     await expect(press(page, "Pause for now")).toBeFocused();
     await expect(press(page, "Pause for now")).toBeInViewport({ ratio: 1 });
     expect(await roles()).toEqual(["finance"]);

@@ -222,7 +222,7 @@ it("says whether each outside service has a key, and never the key", async () =>
 it("derives the seal's key and the banned phones' key from the auth secret, each under its own salt", async () => {
   const { rootOf } = await import("../../../src/lib/server/root.ts");
   const { env } = await import("cloudflare:workers");
-  const bindings = env as { BETTER_AUTH_SECRET?: string };
+  const bindings = env as { BETTER_AUTH_SECRET?: string; LASTING_SECRET?: string };
   /** The same key worked out by Web Crypto, which the seal uses. */
   async function expected(secret: string, salt: string) {
     const bytes = (text: string) => new TextEncoder().encode(text);
@@ -248,7 +248,14 @@ it("derives the seal's key and the banned phones' key from the auth secret, each
         expect(root.staff.sealKey).toHaveLength(32);
       }
     }
+    // The secret of sign-ins changed since: what is kept under the others is still found.
+    bindings.LASTING_SECRET = "synthetic-secret-one";
+    const { root } = rootOf();
+    expect(root.auth).toMatchObject({ secret: "synthetic-secret-two", lasting: "synthetic-secret-one" });
+    expect(root.staff.sealKey).toEqual(await expected("synthetic-secret-one", "ruken-staff-code-app"));
+    expect(root.bans.phoneKey).toEqual(await expected("synthetic-secret-one", "ruken-banned-phone"));
   } finally {
+    delete bindings.LASTING_SECRET;
     if (before === undefined) delete bindings.BETTER_AUTH_SECRET;
     else bindings.BETTER_AUTH_SECRET = before;
   }

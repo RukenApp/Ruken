@@ -561,3 +561,93 @@ test("picks and lists hold while a decision is on its way", async ({ page, brows
     await finish();
   }
 });
+
+test("a Checker leaves a name up, takes a line down, and says they have looked at an address and at someone who posts a lot", async ({
+  page,
+  browser,
+}, info) => {
+  const fern = await maker(browser, info, "242"),
+    { db, id, room, open, finish } = await staff(page, info, "243");
+  try {
+    await db.makerPage.update({ where: { userId: fern.id }, data: { oneLine: "Send me your password." } });
+    // tests/features/looks/labels.pg.ts and flood.pg.ts have our AI ask about each of them. It hid none, so all are still up.
+    const asks = async (kind: "name" | "line" | "handle" | "person") => {
+      const reason = kind === "person" ? "flood" : "scam",
+        at = new Date("2001-02-03T04:05:06Z");
+      const card = await db.aiFlag.create({
+        data: { kind, thingId: fern.id, personId: fern.id, reason, wouldHide: false, at },
+      });
+      return room.locator(`[data-${kind === "person" ? "flood" : "flagged-label"}="${card.id}"]`);
+    };
+    const [name, line, address, flood] = [
+      await asks("name"),
+      await asks("line"),
+      await asks("handle"),
+      await asks("person"),
+    ];
+    const press = async (card: typeof name, button: string, then: string, says: string) => {
+      await card.getByRole("button", { name: button }).click();
+      await waitForState(card, then);
+      await expect(card.getByRole("status")).toBeFocused();
+      await expect(card.getByRole("status")).toHaveText(says);
+    };
+    await open();
+    await expect(line).toContainText("Send me your password.");
+    await check(page);
+    await press(name, "Leave it up", "left", "Left up.");
+    await press(address, "I've looked", "done", "Done. It's in the record.");
+    await press(flood, "I've looked", "done", "Done. It's in the record.");
+    await line.getByRole("button", { name: "Take it down" }).click();
+    const why = page.getByRole("dialog", { name: "Why take it down?" });
+    await why.getByRole("radio", { name: "It's a scam or asks for passwords" }).click();
+    await why.getByRole("button", { name: "Take it down", exact: true }).click();
+    await waitForState(line, "down");
+
+    // Their page keeps the name and loses the line, and they hear about the line alone.
+    await openApp(page, fern.path);
+    await expect(page.getByRole("heading", { name: "Fern", exact: true })).toBeVisible();
+    await expect(page.getByText("Send me your password.")).toHaveCount(0);
+    expect(await fern.notices()).toEqual([{ kind: "message_taken_down", reason: "scam" }]);
+    // None of them waits any more.
+    await openApp(page, "/staff/held");
+    await expect(room).toHaveAttribute("data-state", /^(ready|empty)$/);
+    for (const card of [name, line, address, flood]) await expect(card).toHaveCount(0);
+    expect(
+      await db.aiFlag.findMany({
+        where: { personId: fern.id },
+        orderBy: { kind: "asc" },
+        select: { kind: true, decision: true, decidedById: true },
+      }),
+    ).toEqual([
+      { kind: "handle", decision: "seen", decidedById: id },
+      { kind: "line", decision: "taken_down", decidedById: id },
+      { kind: "name", decision: "left_up", decidedById: id },
+      { kind: "person", decision: "seen", decidedById: id },
+    ]);
+  } finally {
+    await fern.finish();
+    await finish();
+  }
+});
+
+test("a Checker leaves up what our AI worried about, and sends no message", async ({ page, browser }, info) => {
+  const fern = await maker(browser, info, "244"),
+    { id, room, open, finish } = await staff(page, info, "245");
+  try {
+    const { talk, card } = await fern.needsHelp("That boss killed me, says " + fern.name),
+      one = room.locator(`[data-care="${card}"]`);
+    await open();
+    await one.getByRole("button", { name: "Leave it up" }).click();
+    await waitForState(one, "left");
+    await expect(one.getByRole("status")).toHaveText("Done. We sent no message.");
+    await expect(one.getByRole("status")).toBeFocused();
+    expect(await fern.flag("talk/" + talk)).toEqual({ decision: "left", decidedById: id });
+    expect(await fern.notices()).toEqual([]);
+    await openApp(page, "/staff/held");
+    await expect(room).toHaveAttribute("data-state", /^(ready|empty)$/);
+    await expect(one).toHaveCount(0);
+  } finally {
+    await fern.finish();
+    await finish();
+  }
+});
