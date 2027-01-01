@@ -409,9 +409,10 @@ test("keyboard and gamepad reach feed controls with rings while pointer clicks a
     await expect(stops.nth(i)).toBeFocused();
     await ring(page, true);
   }
-  await page.route("**/api/feed?*", route => route.fulfill({ json: { clips: [], next: null } }));
+  // The last place holds no clip only while the next page doesn't come.
+  await page.route("**/api/feed?*", route => route.fulfill({ status: 500 }));
   await page.locator("[data-moving]").evaluate(el => el.scrollTo({ top: el.scrollHeight, behavior: "instant" }));
-  await waitForState(feed(page), "end");
+  await waitForState(feed(page), "moreFailed");
   const primary = button(page, "Play").or(button(page, "Wishlist"));
   await page.keyboard.press("ArrowUp");
   await expect(primary).toBeFocused();

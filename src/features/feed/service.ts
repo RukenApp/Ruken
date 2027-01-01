@@ -82,7 +82,7 @@ function caughtUpOn(ranked: RankedPage, shown: ReadonlySet<string>, prefix: stri
   return { caughtUp, next: ranked.next === null ? null : (carryOn ? CAUGHT_UP_PREFIX : prefix) + ranked.next };
 }
 
-/** Whether these clips are of the feed's one game, and that game has one clip: there is nothing to go round to. */
+/** Whether these clips are of the feed's one game, and that game has one clip. The screen repeats it by itself and asks for no more. */
 function isAllThereIs([only, another]: readonly ListedGame[], clips: readonly FeedClip[]): boolean {
   if (!only || another || Math.max(only.clips.upright.length, only.clips.wide.length) > 1) return false;
   return clips.every(({ slug }) => slug === only.slug);
@@ -217,7 +217,8 @@ export interface FeedPost extends FeedClip {
 export type ShownGame = Omit<FeedClip, "marks" | "friends">;
 
 /**
- * A page of the feed, and the address of the one after it (null only when no game is live). `caughtUp` is the clip
+ * A page of the feed, and the address of the one after it. That is null when there is nothing else to ask for: no game is
+ * live, or this is all there is, which the screen then shows again by itself (`goRound` in item-list.ts). `caughtUp` is the clip
  * "You're all caught up" goes on, there only when the ranker said where the person is caught up: the first clip shown at
  * or after that point, since a game the ranker named may be left out, or the next page's first when this page has none. `ask` is the Good pick card: shown on the clip `key`, about the game `slug`; only a person the
  * feed learns from is asked, and only once about a game.
