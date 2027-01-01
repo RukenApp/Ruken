@@ -266,8 +266,12 @@ test("the menu keeps its shape and place between the feed and the other pages", 
         // The feed stays loaded, out of sight, under a game's page, with a menu of its own.
       } else await expect(page.locator("nav.menu:visible"), path).toHaveCount(0);
     }
-    await openApp(page, "/studio/new");
-    await expect(page.locator("nav.menu")).toHaveCount(0);
+    // Reviews opened from a paused game have one way on, back to the game.
+    for (const path of ["/studio/new", "/g/test-orbit-hop/reviews?fromPlay=1"]) {
+      await openApp(page, path);
+      await expect(page.locator("nav.menu"), path).toHaveCount(0);
+    }
+    expect(await page.locator("main").evaluate(main => getComputedStyle(main.parentElement!).paddingLeft)).toBe("0px");
   } finally {
     await account.finish();
   }

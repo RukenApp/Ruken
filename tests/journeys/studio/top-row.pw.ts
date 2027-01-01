@@ -32,6 +32,12 @@ test("a studio page's own top row stays clear of the menu, and the app's row tak
           link.y >= places.y + places.height ||
           link.y + link.height <= places.y;
         expect(apart, "Back is clear of the menu").toBe(true);
+      } else {
+        const [left, right] = await own.evaluate(row => {
+          const { paddingLeft, paddingRight } = getComputedStyle(row);
+          return [paddingLeft, paddingRight];
+        });
+        expect(left, "the row keeps no room for a menu that isn't there").toBe(right);
       }
       await context.setOffline(true);
       await waitForState(pageRoot(page), "offline");

@@ -28,6 +28,7 @@ What is hidden there, and how it comes back: [A smaller Ruken](smaller-ruken.md)
 - A slow page: `tests/journeys/frame.pw.ts` › `a page that takes its time lights its place at once and says that it's coming`
 - A page that got lost: `tests/journeys/frame.pw.ts` › `a page that couldn't be asked for says so, and Try again opens it`
 - The same when the browser doesn't say which page it was, as Safari does now and then: `tests/journeys/frame.pw.ts` › `a lost page that the browser doesn't name still gets its Try again`
+- The same on a game's page opened from a link, which puts its clip into the history meanwhile: `tests/journeys/frame.pw.ts` › `a lost page gets its Try again after a game's page put the clip under it`
 - Fonts come from Ruken itself: `tests/journeys/frame.pw.ts` › `fonts come from the app's own address`
 - The first load stays small: `tests/journeys/frame.pw.ts` › `the app's own script on first load is under 125 KB compressed`
 - The gamepad's help card opens from the middle button and from Gamepad help, and B or Close shuts it: `tests/journeys/frame.pw.ts` › `the gamepad's middle button and Gamepad help open the help card, and B or Close shuts it`
