@@ -688,7 +688,7 @@ describe("backup.yml", () => {
     const ago = (hours: number) => ({ last_modified: new Date(Date.now() - hours * 3_600_000).toISOString() });
     const made = (hours: number | null) => {
       const dir = scratch(),
-        listed = JSON.stringify({ result: [ago(200), ago(hours ?? 0), ago(100)] });
+        listed = JSON.stringify({ result: [ago(hours ?? 0)] });
       const curl = hours === null ? "exit 22" : `echo '${listed}'`;
       const r = runStep(
         due!.run!,
@@ -700,6 +700,22 @@ describe("backup.yml", () => {
       return r.outputs.made;
     };
     expect([made(3), made(11), made(13), made(null)]).toEqual(["true", "true", undefined, undefined]);
+  });
+  test("counts a copy for the day only once it was read back the same", () => {
+    const store = (readBack: string) => {
+      const dir = scratch();
+      writeFileSync(join(dir, "copy.dump.age"), "the copy");
+      const pnpm = `echo "$5 $6" >> "${dir}/asked"\nif [ "$5" = get ]; then printf '${readBack}' > "${dir}/stored.age"; fi`;
+      const { code } = runStep(
+        step(job, "Store it").run!,
+        dir,
+        { RUNNER_TEMP: dir, CLOUDFLARE_API_TOKEN: "x", CLOUDFLARE_ACCOUNT_ID: "x" },
+        fakeBin(dir, { pnpm }),
+      );
+      return { ok: code === 0, done: readFileSync(join(dir, "asked"), "utf8").includes("put ruken-backups/db-done") };
+    };
+    expect(store("the copy")).toEqual({ ok: true, done: true });
+    expect(store("something else")).toEqual({ ok: false, done: false });
   });
   test("stops with no key, and stores nothing that wasn't tried first", () => {
     const names = (job.steps ?? []).map(({ name }) => name);
