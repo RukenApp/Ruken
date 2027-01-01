@@ -21,10 +21,19 @@ export const load: LayoutServerLoad = async ({ locals, params, setHeaders, url, 
   if (game.state === "ready" && (!reportsOpen(locals.root) || isOff(locals.root, "store"))) game.achievements = [];
   const as = pageAs(locals);
   if (game.state !== "ready")
-    return { ...as, game, translate: null, fullBleed: true, menu: "computer", address: url.pathname };
+    return {
+      ...as,
+      game,
+      translate: null,
+      translates: false,
+      fullBleed: true,
+      menu: "computer",
+      address: url.pathname,
+    };
   return {
     ...as,
     ...pageFor(game, language, locals.root),
+    translates: !!language,
     tabName: game.name,
     fullBleed: true,
     menu: "computer",

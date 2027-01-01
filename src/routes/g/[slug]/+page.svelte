@@ -1,6 +1,6 @@
 <script lang="ts">
   import { loadFanTile, type GameFans } from "../../../features/creators/creators.browser.ts";
-  import { afterNavigate, beforeNavigate, goto, invalidateAll } from "$app/navigation";
+  import { afterNavigate, beforeNavigate, goto, invalidate, invalidateAll } from "$app/navigation";
   import { getContext, onDestroy } from "svelte";
   import { match, resolve } from "$app/paths";
   import { page } from "$app/state";
@@ -38,6 +38,8 @@
       .catch(() => {});
     return () => controller.abort();
   });
+  // Asks for what isn't in their language yet, if they read another one than English.
+  $effect(() => data.translated?.ask(page.params.slug!, data.translate, () => invalidate("game:words")));
   let look = $derived(data.look);
   // The game whose try card they have read. Kept when the page's data is read again.
   let read = $state<string>();
@@ -288,7 +290,8 @@
   {#if !revealed || !data.first}
     {#key data.game.state === "ready" ? data.game.slug : data.game.state}
       <GamePageScreen
-        game={data.game}
+        game={data.translated?.asAsked(data.game) ?? data.game}
+        note={data.translated?.note}
         store={data.parts.store ? store : undefined}
         reviews={data.parts.reviews ? reviews : undefined}
         reviewWords={data.parts.pickReviews?.(words.locale)}

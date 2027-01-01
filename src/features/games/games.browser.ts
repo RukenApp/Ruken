@@ -5,7 +5,7 @@ export type { Deeper, Group } from "./deeper-shape.ts";
 export * from "./ladders.ts";
 export { default as GamePageScreen } from "./GamePageScreen.svelte";
 export { default as LazyGrownUpGate } from "./LazyGrownUpGate.svelte";
-export { loadGamePageScreen, loadGrownUpGate, loadVersionPick } from "./load-gate.ts";
+export { loadGamePageScreen, loadGrownUpGate, loadTranslated, loadVersionPick } from "./load-gate.ts";
 export type { Age, GamePage, GameScreen, Gate } from "./page.ts";
 export * from "./questions.ts";
 export * from "./fields.ts";

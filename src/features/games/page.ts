@@ -1,3 +1,4 @@
+import type { Component } from "svelte";
 import { offNow } from "../../lib/hidden.ts";
 import type { Viewer } from "../accounts/accounts.browser.ts";
 
@@ -13,6 +14,10 @@ export type Media = {
   folder?: string;
   ladder?: number[];
 };
+/** What has its own note when our AI translated it: an update by its place, and all the achievements together. */
+export type TranslatedPart = "about" | "achievements" | number;
+/** What stands under those words. It comes only with a page for somebody who reads another language. */
+export type NoteKind = Component<{ game: GamePage; part: TranslatedPart; of?: string }>;
 export interface GamePage {
   state: "ready";
   look?: import("../../lib/ui/PageColours.svelte").PageLook | null;

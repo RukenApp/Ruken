@@ -7,6 +7,7 @@
     type EditorState,
     loadThemeEditor,
     GamePageScreen,
+    loadTranslated,
     loadGrownUpGate,
     loadVersionPick,
     type Gate,
@@ -159,7 +160,9 @@
 {/snippet}
 <Story asChild name="GamePageScreen in Arabic"><GamePageScreen {reviewWords} game={arabic} /></Story>
 <Story asChild name="GamePageScreen translated for its reader">
-  <GamePageScreen {reviewWords} game={translated} />
+  {#await loadTranslated() then { note, asAsked }}
+    <GamePageScreen {reviewWords} {note} game={asAsked(translated)} />
+  {/await}
 </Story>
 <Story asChild name="GamePageScreen needs a gamepad">
   <GamePageScreen

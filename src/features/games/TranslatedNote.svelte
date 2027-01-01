@@ -3,23 +3,37 @@
   import Button from "../../lib/ui/Button.svelte";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickGamePageWords } from "../../lib/words/gamepage/index.ts";
+  import type { GamePage, TranslatedPart } from "./page.ts";
+  import { showsOriginal, swap } from "./originals.svelte.ts";
   let {
-    original = $bindable(false),
+    game,
+    part,
     of,
   }: {
-    original?: boolean;
+    game: GamePage;
+    part: TranslatedPart;
     /** The id of the heading of what it is under, for a screen reader on a page with many. */
     of?: string;
   } = $props();
   const w = pickGamePageWords(getWords().locale).translated;
+  const original = $derived(showsOriginal(game, part));
+  const translated = $derived(
+    part === "about"
+      ? game.aboutWas
+      : part === "achievements"
+        ? game.achievements.some(row => row.was)
+        : game.updates[part]?.was,
+  );
 </script>
 
-<div class="translated" data-state={original ? "original" : "translated"}>
-  <small>{w.from}</small>
-  <Button variant="plain" aria-describedby={of} onclick={() => (original = !original)}>
-    {original ? w.again : w.original}
-  </Button>
-</div>
+{#if translated}
+  <div class="translated" data-state={original ? "original" : "translated"}>
+    <small>{w.from}</small>
+    <Button variant="plain" aria-describedby={of} onclick={() => swap(game, part)}>
+      {original ? w.again : w.original}
+    </Button>
+  </div>
+{/if}
 
 <style>
   .translated {
