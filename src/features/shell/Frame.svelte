@@ -24,7 +24,7 @@
   import OnTheWay from "./OnTheWay.svelte";
   import OpeningScreen from "./OpeningScreen.svelte";
   import LanguagePicker from "./LanguagePicker.svelte";
-  import { consentRoute } from "./consent-routes.ts";
+  import { noticeAway } from "./notice-away.ts";
   import { readConsent, type Choices } from "./consent.ts";
   import { SERVICES } from "./services.ts";
   import { hideVisits } from "./analytics-storage.ts";
@@ -50,7 +50,7 @@
     ),
   );
   let ask = $state(false);
-  let opener: HTMLButtonElement | undefined;
+  let opener: HTMLElement | undefined;
   function closeAsk() {
     ask = false;
     const { pad, way } = document.documentElement.dataset;
@@ -65,9 +65,8 @@
   let started = $state(false);
   let language = $state(false);
   let needsConsent = $state(false);
-  const routeClass = $derived(consentRoute(page.route.id ?? "/"));
   // Not over a sign-in sheet: it asks once that is done.
-  const notice = $derived(started && needsConsent && !signingIn && routeClass !== "defer" && routeClass !== "machine");
+  const notice = $derived(started && needsConsent && !signingIn && !noticeAway(page.route.id ?? "/"));
   let now = $state<ConnectionState>("on");
   const pageState = $derived(!started ? "loading" : now === "on" ? "ready" : "offline");
   // A page that is not the feed names itself in the top row, with Back.
@@ -86,7 +85,7 @@
     retry: () => watch.retry(),
     language: () => (language = true),
     onTheWay: path => way?.ask(path),
-    lost: path => way?.miss(path),
+    lost: (path, again) => way?.miss(path, again),
     // The clip behind a sign-in sheet isn't one that somebody watches.
     capture: (event, id) => {
       if (event !== "clip viewed" || !signingIn) capture(event, id);
@@ -96,16 +95,20 @@
   // `own` is a row the page draws itself, which goes with the page when there is no connection.
   const topRow = $derived(page.data.topRow !== false && (now !== "on" || page.data.topRow !== "own"));
   const menu = $derived(page.data.menu !== false);
+  // "computer": only where the menu stands down the left edge. On a phone or tablet the page keeps the whole screen (Search).
+  const besideOnly = $derived(page.data.menu === "computer");
   let room = $state(0);
   const publicPage = $derived(page.data.sideMenu === true);
   const current = $derived(
     /^\/inbox(\/|$)/.test(page.url.pathname)
       ? "inbox"
-      : /^\/(me|settings)(\/|$)/.test(page.url.pathname)
+      : page.data.you || /^\/(me|settings)(\/|$)/.test(page.url.pathname)
         ? "you"
         : /^\/(studio|make)(\/|$)/.test(page.url.pathname)
           ? "studio"
-          : undefined,
+          : /^\/search(\/|$)/.test(page.url.pathname)
+            ? "search"
+            : undefined,
   );
   // The gamepad help card, opened by the pad's middle button or Gamepad help in the top row (owner 2026-12-06 00:28
   // UTC), labels what the pad does on every page; the back triggers move along the menu bar only where there is one, or where the page
@@ -118,7 +121,7 @@
         "choose",
         "back",
         ...(fullBleed ? (["tabs"] as const) : []),
-        ...(menu || publicPage ? (["menu-l", "menu-r"] as const) : []),
+        ...((menu && (!besideOnly || atFirst.now)) || publicPage ? (["menu-l", "menu-r"] as const) : []),
         "help",
       ] as const
     ).map(job => ({
@@ -240,6 +243,7 @@
 <div
   class="page"
   class:bare={!menu}
+  class:beside={besideOnly}
   class:headless={!topRow}
   class:bleed={fullBleed}
   style:--notice-room={notice && (publicPage || !fullBleed) ? `${room}px` : undefined}
@@ -264,6 +268,7 @@
       />
     {:catch}{/await}
   {/if}
+  <noscript><p class="noscript">{words.pageBroke.script}</p></noscript>
   <div class="content" inert={started && signingIn}>
     {#if fullBleed}{@render children()}{:else}
       <AppShell look="solid">
@@ -318,6 +323,14 @@
 {/snippet}
 
 <style>
+  .noscript {
+    margin: 0;
+    padding: var(--space-3) var(--space-4);
+    background: var(--felt-deep);
+    color: var(--chalk);
+    font: var(--weight-text) var(--text-md) / var(--line-text) var(--font-text);
+    text-align: center;
+  }
   .content {
     display: contents;
   }
@@ -386,17 +399,23 @@
     }
   }
   /* With no menu the page keeps no room for it, and a toast sits at the bottom edge (site.html #cookiep.saved). */
-  .page.bare.headless .main {
+  .page:is(.bare, .beside).headless .main {
     padding: 0;
   }
-  .page.bare {
+  .page:is(.bare, .beside) {
     --menu-clear: var(--space-5);
     --toast-bottom: var(--space-4);
   }
   @media (min-width: 37.5625rem) and (max-height: 31.25rem) and (orientation: landscape) {
-    .page.bare :global(.toast) {
+    .page:is(.bare, .beside) :global(.toast) {
       left: var(--edge);
       transform: none;
+    }
+  }
+  /* The menu's own query for a computer (MenuBar.svelte), the other way round. */
+  @media not ((min-width: 68.75rem) and (min-height: 37.5rem)) {
+    .page.beside :global(nav.menu) {
+      display: none;
     }
   }
 </style>

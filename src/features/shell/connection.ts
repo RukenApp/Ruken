@@ -71,6 +71,6 @@ export interface FrameContext {
   /** A page was asked for that Kit doesn't know of yet. No path: whatever was asked for is off. */
   onTheWay(path?: string): void;
   /** That page couldn't be asked for. */
-  lost(path: string): void;
+  lost(path: string, again?: () => void): void;
   capture(event: AnalyticsEvent, id: string): void;
 }

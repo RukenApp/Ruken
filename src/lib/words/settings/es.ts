@@ -5,7 +5,6 @@ const counts = countsIn("es");
 
 export const words = {
   help: "Ayuda",
-  about: "¿Qué es Ruken?",
   terms: "Términos",
   name: "Nombre y dirección",
   display: "Nombre",

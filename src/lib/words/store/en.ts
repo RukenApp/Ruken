@@ -1,5 +1,5 @@
 // Every word a player reads about extras, and about their own membership in Settings (Slice 9). The makers' are in ../selling.
-// The buy card's own words are `buy` in ../en.ts. Prices, days and percents come in already written for the person's language.
+// The buy card's own words are `buy` in ../paying. Prices, days and percents come in already written for the person's language.
 const retry = "Try again";
 const connection = "Check your Wi-Fi or data, then try again.";
 const failed = "That didn't go through. " + connection;

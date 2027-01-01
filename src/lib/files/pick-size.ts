@@ -14,11 +14,15 @@ function smallest(sizes: readonly number[]) {
   return sizes[0]!;
 }
 
+/** A clip as narrow as a phone looks the same from 720 as from a file almost twice as big, which is that much more of someone's mobile data. */
+const PHONE = { px: 480, most: 720 };
+
 /** Call once per player. Later measurements apply to future clips only. */
 export function pickSize({ sizes, boxShortPx, pixelRatio, saveData, best, kbps }: SizeInput): number {
   const floor = smallest(sizes);
   const target = boxShortPx * Math.min(pixelRatio, 2);
-  const need = sizes.find(size => size >= target) ?? sizes.at(-1)!;
+  const most = boxShortPx <= PHONE.px && !best ? PHONE.most : Infinity;
+  const need = Math.min(sizes.find(size => size >= target) ?? sizes.at(-1)!, most);
   const ceiling = saveData
     ? 240
     : best

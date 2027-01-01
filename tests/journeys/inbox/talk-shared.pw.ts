@@ -51,7 +51,7 @@ test("a talk sent to a friend lands in their inbox", async ({ page, browser }, i
     await waitForState(card, "sent");
 
     await openApp(page, "/feed");
-    const bell = page.getByRole("button", { name: "Inbox, 1 new", exact: true });
+    const bell = page.getByRole("link", { name: "Inbox, 1 new", exact: true });
     await expect(bell.locator("[data-state=inbox]")).toBeVisible();
     await bell.click();
     await expect(page).toHaveURL("/inbox");

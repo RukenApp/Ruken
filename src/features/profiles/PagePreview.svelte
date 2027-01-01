@@ -31,7 +31,14 @@
 </script>
 
 <PageColours {look}>
-  <div class="preview" role="img" aria-label={w.title} data-page-preview data-themed={!!look} class:placing={!!crop}>
+  <div
+    class="preview"
+    role="img"
+    aria-label={profile.studio ? w.studio.title : w.title}
+    data-page-preview
+    data-themed={!!look}
+    class:placing={!!crop}
+  >
     {#if banner}
       <div class="banner"><img src={banner} alt="" style={crop?.kind === "banner" ? placed : undefined} /></div>
     {/if}

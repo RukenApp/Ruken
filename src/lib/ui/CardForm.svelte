@@ -9,8 +9,10 @@
   import Spinner from "./Spinner.svelte";
   import TextField from "./TextField.svelte";
   import { getWords } from "./words.ts";
+  import { pickPayingWords } from "../words/paying/index.ts";
 
   const words = getWords();
+  const w = pickPayingWords(words.locale).cardForm;
 
   let {
     now = "blank",
@@ -38,36 +40,36 @@
   {#if wallets}
     <div class="wallets">
       <Button variant="quiet" wide onclick={() => onwallet?.("apple")}>
-        <Icon name="apple" size="small" />{words.cardForm.applePay}
+        <Icon name="apple" size="small" />{w.applePay}
       </Button>
       <Button variant="quiet" wide onclick={() => onwallet?.("google")}>
-        <Icon name="gpay" size="small" />{words.cardForm.googlePay}
+        <Icon name="gpay" size="small" />{w.googlePay}
       </Button>
       <Button variant="quiet" wide onclick={() => onwallet?.("crypto")}>
-        <Icon name="coin" size="small" />{words.cardForm.crypto}
+        <Icon name="coin" size="small" />{w.crypto}
       </Button>
     </div>
-    <p class="or">{words.cardForm.orCard}</p>
+    <p class="or">{w.orCard}</p>
   {/if}
   {#if now === "loading"}
-    <p class="wait" role="status"><Spinner />{words.cardForm.loading}</p>
+    <p class="wait" role="status"><Spinner />{w.loading}</p>
   {:else if now === "failed"}
-    <FieldError text={words.cardForm.failed} />
+    <FieldError text={w.failed} />
     <Button variant="quiet" onclick={onretry}><Icon name="restart" size="small" />{words.common.tryAgain}</Button>
   {:else}
     <div class="boxes rk-light-fields">
       <span class="whole">
         <TextField
-          label={words.cardForm.number}
+          label={w.number}
           bind:value={number}
           autocomplete="cc-number"
           inputmode="numeric"
-          error={now === "wrong" ? words.cardForm.wrongNumber : undefined}
+          error={now === "wrong" ? w.wrongNumber : undefined}
         />
       </span>
-      <TextField label={words.cardForm.expires} bind:value={expires} autocomplete="cc-exp" inputmode="numeric" />
-      <TextField label={words.cardForm.code} bind:value={code} autocomplete="cc-csc" inputmode="numeric" />
-      <span class="whole"><TextField label={words.cardForm.name} bind:value={name} autocomplete="cc-name" /></span>
+      <TextField label={w.expires} bind:value={expires} autocomplete="cc-exp" inputmode="numeric" />
+      <TextField label={w.code} bind:value={code} autocomplete="cc-csc" inputmode="numeric" />
+      <span class="whole"><TextField label={w.name} bind:value={name} autocomplete="cc-name" /></span>
     </div>
   {/if}
 </div>

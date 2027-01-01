@@ -57,7 +57,7 @@ test("a member reads what Ruken decided about them", async ({ page, browser, bas
     await waitForState(moderator.locator('[data-staff-room="reports"]'), "done");
 
     await openApp(page, "/me");
-    await page.getByRole("button", { name: "Inbox, 5 new", exact: true }).click();
+    await page.getByRole("link", { name: "Inbox, 5 new", exact: true }).click();
     await waitForState(screen, "ready");
     const rows = screen.getByRole("listitem");
     await expect(rows).toHaveCount(5);

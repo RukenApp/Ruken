@@ -11,6 +11,7 @@ export const load: LayoutServerLoad = async event => {
     ...own,
     maker,
     makes,
+    studio: !!event.locals.studio,
     sections,
     handle,
     name,
@@ -27,6 +28,7 @@ export const load: LayoutServerLoad = async event => {
   // Read again when they come here for another studio.
   void event.url.searchParams.get("as");
   const { languages } = await event.parent();
-  const tabName = pickProfileWords(languages).pageEditor.title;
+  const { title, studio } = pickProfileWords(languages).pageEditor,
+    tabName = profile.studio ? studio.title : title;
   return { profile, tabName, menu: false, topRow: true, as, keep: keepAs(event) };
 };

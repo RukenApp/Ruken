@@ -29,9 +29,14 @@ export function languageOfRequest(request: Request, cookies: { get(name: string)
   return languageFor(askedLanguages(request, cookies), spoken);
 }
 
-/** Every language someone asks for, best first, also those Ruken doesn't have: a maker's game can. */
+/** Every language someone asks for, best first, also those Ruken doesn't have: a maker's game can. An address can name one
+ *  (`/help?lang=es`): search engines send no language, and list each page in every one by it (src/routes/sitemap.xml). */
 export function askedLanguages(request: Request, cookies: { get(name: string): string | undefined }): string[] {
-  return [languageHere(cookies).language, ...wantedLanguages(request.headers.get("accept-language"))];
+  return [
+    languageHere(cookies).language,
+    new URL(request.url).searchParams.get("lang") ?? "",
+    ...wantedLanguages(request.headers.get("accept-language")),
+  ];
 }
 
 // The languages a person's browser asks for, best first, read from its Accept-Language header. Ties keep the

@@ -124,8 +124,8 @@ it("draws on the server, with one way to play or watch and only the true sentenc
         expect(own).toContain(`${name}${what}" content="${value}"`);
     const plain = head({ title: "News - Ruken" });
     expect(plain).toContain("<title>News - Ruken</title>");
-    expect(plain).toContain('content="summary"');
-    expect(plain).toContain('name="twitter:image" content="https://ruken.io/icon.png"');
+    expect(plain).toContain('name="twitter:image" content="https://ruken.io/share.png"');
+    expect(plain).toContain('property="og:locale" content="en_US"');
     expect(plain).not.toContain("ld+json");
     expect(head({ title: w.title })).toContain("<title>Ruken - The Everyday Console</title>");
     expect(head({ title: "О нас — Ruken" })).toContain("<title>О нас — Ruken</title>");

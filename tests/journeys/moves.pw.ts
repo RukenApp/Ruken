@@ -34,7 +34,7 @@ test("a page moves in from the side it lies on, and one that asks for less motio
     const wrong = await watchMoves(page);
     await openApp(page, "/me");
     test.skip(!(await canMove(page)), "this browser changes pages without a move");
-    await page.locator("nav.menu").getByRole("button", { name: words.menu.feed }).click();
+    await page.locator("nav.menu").getByRole("link", { name: words.menu.feed }).click();
     await expect(page).toHaveURL(/\/feed$/);
     await expect(html(page)).toHaveAttribute("data-going", "on");
     expect(await moved(page)).toBe(1);
@@ -74,7 +74,7 @@ test("Back pressed while a page still comes in moves the page back", async ({ pa
     });
     await openApp(page, "/me");
     test.skip(!(await canMove(page)), "this browser changes pages without a move");
-    await page.locator("nav.menu").getByRole("button", { name: words.menu.feed }).click();
+    await page.locator("nav.menu").getByRole("link", { name: words.menu.feed }).click();
     await expect(html(page)).toHaveAttribute("data-going", "back");
     await expect(page).toHaveURL(/\/me$/);
     await expect(page.locator("[data-you]")).toBeVisible();
@@ -235,6 +235,14 @@ test("the menu keeps its shape and place between the feed and the other pages", 
       await openApp(page, path);
       expect(await places(), path).toEqual(onFeed);
     }
+    // Search keeps the whole screen on a phone or tablet. On a computer it keeps the menu, with itself lit.
+    await openApp(page, "/search");
+    if (info.project.name.endsWith("computer")) {
+      expect(await places()).toEqual(onFeed);
+      const lit = page.locator("nav.menu [aria-current]");
+      await expect(lit).toHaveCount(1);
+      await expect(lit).toHaveAccessibleName(words.common.search);
+    } else await expect(page.locator("nav.menu")).toBeHidden();
   } finally {
     await account.finish();
   }

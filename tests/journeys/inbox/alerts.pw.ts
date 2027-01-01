@@ -12,7 +12,7 @@ test("a switch decides what lights the bell", async ({ page }, info) => {
     const talkId = await talk(0);
     await db.talkLike.create({ data: { talkId, userId: actor, likedAt: posted.madeAt } });
     await openApp(page, "/me");
-    await expect(page.getByRole("button", { name: "Inbox", exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Inbox", exact: true })).toBeVisible();
     // Let the seen command refresh the menu before navigating away on WebKit.
     const refreshed = page.waitForResponse(response => response.url().includes("/inbox/__data.json"));
     await open();
@@ -27,7 +27,7 @@ test("a switch decides what lights the bell", async ({ page }, info) => {
     await checkPage(page);
     // Opening the inbox marked the first like seen. Another like refreshes that same grouped row.
     await db.talkLike.create({ data: { talkId, userId: "seed-member-three", likedAt: new Date() } });
-    const bell = page.getByRole("button", { name: "Inbox, 1 new", exact: true });
+    const bell = page.getByRole("link", { name: "Inbox, 1 new", exact: true });
     const saved = page.waitForResponse("**/api/inbox/alerts");
     await likes.press("Space");
     expect((await saved).status()).toBe(200);
