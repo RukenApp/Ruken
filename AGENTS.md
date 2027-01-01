@@ -71,7 +71,7 @@ contract compatible with `RukenApp/RukenPrivate`.
   Before merging, confirm with the owner whether to allow or skip the production deploy.
 - Roll back code manually with `gh workflow run deploy.yml -f rollback=<version id>`. For data, follow the
   [Neon point-in-time restore procedure](docs/rollback.md).
-- Link a playable preview of the current PR head. Protect private previews with Cloudflare Access.
+- When someone will try a PR, put the label `preview` on it, which makes and links a playable preview of its current head. Without it none is made: each one uses up the database's free hours. Protect private previews with Cloudflare Access.
 
 ## Identity and privacy
 

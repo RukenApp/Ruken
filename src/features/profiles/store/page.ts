@@ -3,7 +3,7 @@ import { createHmac } from "node:crypto";
 import { type Clock, systemClock } from "../../../lib/clock.ts";
 import { prisma } from "../../../lib/server/db.ts";
 import { Prisma } from "../../../lib/server/generated/prisma/client.ts";
-import { createRateLimiter } from "../../../lib/server/rate-limit.ts";
+import { createRateLimiter, placeOf } from "../../../lib/server/rate-limit.ts";
 import { ladderFolderOf, visibleAges } from "../../games/games.ts";
 import { apartSql, friendsSee, relationTo } from "../../people/people.ts";
 import { activityWindows } from "../activity.ts";
@@ -23,7 +23,7 @@ export function itemLimit(
 ) {
   const key = viewer
     ? "user:" + viewer.userId
-    : "address:" + createHmac("sha256", secret).update(getClientAddress()).digest("hex");
+    : "address:" + createHmac("sha256", secret).update(placeOf(getClientAddress())).digest("hex");
   return profileRepository().limiter.hit("api:pages:" + read + ":" + key, viewer ? memberReads : guestReads);
 }
 

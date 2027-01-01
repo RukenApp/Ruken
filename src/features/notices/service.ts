@@ -147,8 +147,16 @@ async function tell<One>(
   let sent = 0,
     refused = 0;
   for (const due of dues) {
-    if (!(await roomForNews(clock))) break;
     if (!(await claim(due, clock))) continue;
+    // Counted after, or two runs at once would use up the day's emails on people the other one told.
+    const room = await roomForNews(clock).catch(async (error: unknown) => {
+      await unclaim(due);
+      throw error;
+    });
+    if (!room) {
+      await unclaim(due);
+      break;
+    }
     try {
       if (await mailer.send(await mail(due))) sent += 1;
       refused = 0;

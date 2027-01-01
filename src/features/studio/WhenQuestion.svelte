@@ -10,7 +10,8 @@
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
 
   let { today, release = $bindable() }: { today: string; release: string | null } = $props();
-  const { questions: q, studio: w } = pickMakerWords(getWords().locale);
+  const { common, locale } = getWords();
+  const { questions: q, studio: w } = pickMakerWords(locale);
   const times = ["00:00", "09:00", "12:00", "17:00", "20:00", "custom"];
   const start = untrack(() => release);
   const at = start?.slice(11) ?? "12:00";
@@ -41,7 +42,7 @@
 {#if mode === "day"}
   <Calendar label={w.day} bind:shown bind:from={day} first={today} />
   <div class="group">
-    <h2>{w.time} ({q.central})</h2>
+    <h2>{w.time} ({common.central})</h2>
     <Chips
       label={w.time}
       chips={times.map((value, i) => ({ value, label: q.times[i]! }))}
@@ -54,7 +55,7 @@
         bind:hour
         bind:minute
         bind:half
-        zone={q.central}
+        zone={common.central}
       />{/if}
   </div>
 {/if}

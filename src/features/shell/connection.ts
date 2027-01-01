@@ -71,5 +71,9 @@ export interface FrameContext {
   language(): void;
   /** The main menu, for a page that draws its own background to put in its own colours (PageMenu.svelte). */
   readonly menu?: Snippet | undefined;
+  /** A page was asked for that Kit doesn't know of yet. No path: whatever was asked for is off. */
+  onTheWay(path?: string): void;
+  /** That page couldn't be asked for. */
+  lost(path: string): void;
   capture(event: AnalyticsEvent, id: string): void;
 }

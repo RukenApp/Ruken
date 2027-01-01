@@ -127,7 +127,7 @@
   }
   function go(place: "feed" | "studio" | "inbox" | "you", button: HTMLButtonElement) {
     if (place === "you" && profile.state === "ready" && !profile.signedIn) return show("ask", button, "/me");
-    void goto(
+    return goto(
       resolve(place === "studio" ? "/studio" : place === "inbox" ? "/inbox" : place === "you" ? "/me" : "/feed"),
     );
   }
