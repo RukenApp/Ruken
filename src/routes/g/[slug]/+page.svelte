@@ -190,7 +190,7 @@
   let translated = $state(false);
   $effect(() => data.translated?.ask(page.params.slug!, data.translate, () => (translated = true)));
   $effect(() => {
-    // Read again with the clip on screen, the feed would begin anew. It waits until they are back on this page.
+    // Nobody reads the words while the clip is on screen, so they wait until this page is back.
     if (!translated || revealed || preparing) return;
     translated = false;
     void invalidate("game:words", true);

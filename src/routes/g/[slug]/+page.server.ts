@@ -3,6 +3,7 @@ import { helpShut, openThreadId } from "../../../features/gethelp/gethelp.ts";
 import { editsAs, ownsAs } from "../../../features/accounts/accounts.ts";
 import { gate } from "../../../features/creators/creators.ts";
 import { checksMessages } from "../../../features/looks/looks.ts";
+import { pageAs } from "../../../features/studios/studios.ts";
 import { pageActions } from "../../../features/actions/actions.ts";
 import { pickSendWords } from "../../../lib/words/sends/index.ts";
 import { reviewsSlot } from "./reviews-slot.server.ts";
@@ -119,6 +120,8 @@ export const load: PageServerLoad = async ({ locals, params, parent, request, co
   const asks = !!actions && !actions.own;
   const counts = deeperOpen(root);
   return {
+    // The account this was read for, over what the game says above: somebody can switch in another tab before its words are read again.
+    ...pageAs(locals),
     counts,
     by: counts ? handedOn(request.headers.get("referer"), url.origin) : null,
     ...(shown && !soon && fansOf(root, slug)),

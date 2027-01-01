@@ -213,3 +213,46 @@ test("a translation that comes late changes the words alone: an open card stays,
     await finish();
   }
 });
+
+test("a translation that comes after they switched to their studio in another tab leaves the page theirs, and a press on it says so", async ({
+  page,
+}, info) => {
+  const { db, id: person, finish } = await player(page, info, "508"),
+    { slug, leave } = await clouds(db),
+    handle = "fern-" + crypto.randomUUID().slice(0, 12),
+    joinedAt = new Date(Date.now() - 60_000),
+    { id: studio } = await db.user.create({
+      data: {
+        name: "Fern",
+        email: `studio-${crypto.randomUUID()}@studio.invalid`,
+        adultOn: new Date("2020-01-01"),
+        makerPage: { create: { name: "Fern", handle, listed: true } },
+        studio: { create: { startedAt: joinedAt } },
+      },
+    });
+  await db.studioMember.create({ data: { studioId: studio, userId: person, role: "owner", joinedAt, working: false } });
+  try {
+    await page.context().addCookies([{ name: "rk_lang", value: "es", url: info.project.use.baseURL! }]);
+    const spanish = await hold(page, "**/translation");
+    await openApp(page, "/g/" + slug);
+    await db.session.updateMany({ where: { userId: person }, data: { usingId: studio } });
+    await spanish.release();
+    await expect(page.locator("p[lang=es]").first()).toHaveText("Spanish: " + ABOUT);
+    const answer = page.waitForResponse("**/api/makers/*/follow");
+    await page.locator(".maker .follow").click();
+    expect((await answer).status()).toBe(409);
+    await expect(page.getByRole("dialog")).toBeVisible();
+    expect(await db.makerFollow.count({ where: { followerId: { in: [person, studio] } } })).toBe(0);
+  } finally {
+    await leave();
+    await db.studioAct.deleteMany({ where: { studioId: studio } });
+    await db.commandReceipt.deleteMany({ where: { userId: studio } });
+    await db.inboxState.deleteMany({ where: { userId: studio } });
+    await db.studioMember.deleteMany({ where: { studioId: studio } });
+    await db.studio.deleteMany({ where: { userId: studio } });
+    await db.makerFollow.deleteMany({ where: { followerId: studio } });
+    await db.makerPage.deleteMany({ where: { userId: studio } });
+    await db.user.delete({ where: { id: studio } });
+    await finish();
+  }
+});
