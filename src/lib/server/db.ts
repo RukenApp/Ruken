@@ -12,6 +12,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import type { Handle } from "@sveltejs/kit/hooks";
 import type { PrismaPg } from "@prisma/adapter-pg";
 import type { PrismaClient } from "./generated/prisma/client.ts";
+import { beginning } from "./finish-first.ts";
 import { WAIT_BUDGET_MS } from "../machines/budget.ts";
 
 export type { PrismaClient };
@@ -229,22 +230,28 @@ export function databasePerRequest(
       history,
       waitMs,
     };
-    return requests.run(request, async () => {
-      try {
-        return await resolve(event);
-      } finally {
-        if (request.connection !== undefined) {
-          afterAnswer(
-            request.connection
-              .then(
-                connection => connection.dispose(),
-                () => {},
-              )
-              .catch(() => {}),
-          );
+    const begun: Promise<unknown>[] = [];
+    return requests.run(request, () =>
+      beginning(begun, async () => {
+        try {
+          return await resolve(event);
+        } finally {
+          if (request.connection !== undefined) {
+            afterAnswer(
+              request.connection
+                .then(
+                  async connection => {
+                    await Promise.allSettled(begun);
+                    await connection.dispose();
+                  },
+                  () => {},
+                )
+                .catch(() => {}),
+            );
+          }
         }
-      }
-    });
+      }),
+    );
   };
 }
 
