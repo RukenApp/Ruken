@@ -158,7 +158,7 @@ Neon can go back only as far as its history, and it is one company with one acco
 
 | What | Made by | When | Kept |
 |---|---|---|---|
-| `db/<time>.dump.age`: the whole database, locked with the backup key | `.github/workflows/backup.yml`, which puts each copy back into an empty database and compares every table before it stores it | Every night, about 07:41 UTC | 12 days. Nothing can change or delete one in its first 11 |
+| `db/<time>.dump.age`: the whole database, locked with the backup key | `.github/workflows/backup.yml`, which puts each copy back into an empty database and compares every table before it stores it | Once a day, from 07:41 UTC. GitHub can start it hours late or not at all, so there are three more tries, until 17:41 | 12 days. Nothing can change or delete one in its first 11 |
 | `files/…`: the games' files, clips and pictures | the `ruken-backup` Worker (`cloudflare/backup/`) | Every six hours | While the file is on Ruken |
 | `was/<day>/…`: files that were deleted or replaced | the same Worker | Every six hours | 12 days |
 

@@ -123,6 +123,31 @@ test("a later press wins over You while your page is still on its way", async ({
   }
 });
 
+test("a later press keeps its page when You answers after it", async ({ page }, info) => {
+  const { db, id, finish } = await player(page, info, "710");
+  const handle = "slow-" + id.slice(0, 8);
+  const asked: string[] = [];
+  try {
+    await db.makerPage.create({ data: { userId: id, name: "Fern", handle, listed: true } });
+    await clip(page);
+    page.on("request", request => asked.push(new URL(request.url()).pathname));
+    const you = await hold(page, "**/me/__data.json*");
+    await page.getByRole("link", { name: "You", exact: true }).click();
+    await you.asked;
+    const search = await hold(page, "**/search/__data.json*");
+    await page.getByRole("button", { name: words.common.search, exact: true }).first().click();
+    await search.asked;
+    await you.release();
+    await search.release();
+    await expect(page.getByRole("searchbox")).toBeVisible();
+    await expect(page).toHaveURL("/search");
+    expect(asked.filter(path => path === "/search/__data.json")).toHaveLength(1);
+    expect(asked).not.toContain(`/@${handle}/__data.json`);
+  } finally {
+    await finish();
+  }
+});
+
 test("You goes to your own username, and Back leaves it with one press", async ({ page, browser }, info) => {
   const { db, id, finish } = await player(page, info, "701");
   const handle = "fern-" + id.slice(0, 8),

@@ -499,6 +499,7 @@ The [CLI and MCP tests](../tests/api/v1-cli.pg.ts) cover the same submission and
 - Your feed: `tests/journeys/you-page.pw.ts` › `Your feed shows what it learned, takes a chip off, turns learning off, and starts fresh with Undo`
 - Your own page is one page, at your username, with Library, Saved and Liked that only you see: `tests/journeys/you-page.pw.ts` › `You opens your own page at Library, with Saved and Liked beside what others see`
 - Press something else while your page is still coming: `tests/journeys/you-page.pw.ts` › `a later press wins over You while your page is still on its way`
+- A later press keeps its page when yours answers after it: `tests/journeys/you-page.pw.ts` › `a later press keeps its page when You answers after it`
 - `/me` works for anyone: it asks a visitor to sign in, and leads to your username, also after you change it: `tests/journeys/you-page.pw.ts` › `You goes to your own username, and Back leaves it with one press`
 - Your studios on You, each with its page and, for an Owner, its editor: `tests/journeys/studio/team.pw.ts` › `You shows each studio someone is on, with its page one press away, and the page's editor for an Owner`
 - Wishlist Undo restores the original row: `tests/journeys/you-page.pw.ts` › `wishlist Undo restores the original row and focus before and after release`
