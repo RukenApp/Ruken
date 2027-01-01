@@ -277,7 +277,8 @@
       await Promise.race([
         // A page that leads on, as You does to someone's own address, would still have to come after the press has had its turn.
         preloadData(path).then(answer => {
-          if (answer.type !== "redirect" || !answer.location.startsWith("/")) return;
+          // Kit keeps one page that is on its way, and by now it may be a later press's.
+          if (mine !== moves || answer.type !== "redirect" || !answer.location.startsWith("/")) return;
           to = answer.location;
           asked.push(to);
           return preloadData(to);
@@ -464,7 +465,8 @@
     if (next) choose(next.key);
   }
   let wheel = WHEEL_STILL;
-  let touch: Touch | undefined;
+  // Its numbers, not the touch itself: Safari moves the same touch along.
+  let touch: { clientX: number; clientY: number } | undefined;
   function swipe(event: WheelEvent) {
     if (covered || document.querySelector("dialog[open]") || event.ctrlKey) return;
     if (
@@ -664,7 +666,9 @@
   onkeydown={key}
   onwheel={swipe}
   ontouchstart={e => {
-    touch = !covered && e.touches.length === 1 && !document.querySelector("dialog[open]") ? e.touches[0] : undefined;
+    const one =
+      !covered && e.touches.length === 1 && !document.querySelector("dialog[open]") ? e.touches[0] : undefined;
+    touch = one && { clientX: one.clientX, clientY: one.clientY };
   }}
   ontouchend={e => {
     const end = e.changedTouches[0];

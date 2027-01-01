@@ -319,7 +319,10 @@ it("still shows people their own rows when their page can't be read, and tells e
     fan = await grownUp(db);
   await database.prisma.$executeRawUnsafe('ALTER TABLE "PageExtra" RENAME TO "PageExtraAway"');
   try {
-    expect(await read(handle, userId, false, handle)).toMatchObject({ screen: { recent: [], count: 0 } });
+    expect(await read(handle, userId, false, handle)).toMatchObject({
+      screen: { recent: [], count: 0 },
+      you: true,
+    });
     await expect(read(handle, fan, false, "somebody-else")).rejects.toThrow();
   } finally {
     await database.prisma.$executeRawUnsafe('ALTER TABLE "PageExtraAway" RENAME TO "PageExtra"');
