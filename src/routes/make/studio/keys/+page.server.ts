@@ -19,7 +19,7 @@ export const load: PageServerLoad = async event => {
     hasAgreed(gamesRepository(), userId),
   ]);
   return {
-    menu: false,
+    menu: "computer",
     keep: keepAs(event),
     name,
     own: !studio,

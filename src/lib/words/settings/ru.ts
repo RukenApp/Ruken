@@ -7,7 +7,6 @@ const dot = (line: string) => (line.endsWith(".") ? line : `${line}.`);
 
 export const words = {
   help: "Помощь",
-  about: "Что такое Ruken?",
   terms: "Условия",
   name: "Имя и адрес",
   display: "Имя",

@@ -1,6 +1,6 @@
 // Which press leads to a page, and which page couldn't be asked for (src/features/shell/on-the-way.ts).
 import { expect, it } from "bun:test";
-import { linkPressed, lostAddress } from "../../../src/features/shell/on-the-way.ts";
+import { linkPressed, lostAddress, staysOn } from "../../../src/features/shell/on-the-way.ts";
 
 const HERE = "https://ruken.test/feed?tab=1";
 const link = (href: string, more: Record<string, unknown> = {}) => {
@@ -44,4 +44,16 @@ it("knows which page couldn't be asked for", () => {
   expect(lostAddress(new TypeError("Importing a module script failed."), undefined)).toBeUndefined();
   expect(lostAddress(failed("https://ruken.test/_app/immutable/a.js"), "/g/fox")).toBeNull();
   expect(lostAddress("no", "/g/fox")).toBeNull();
+});
+
+it("knows a page that only writes its own plain address into the history", () => {
+  const at = (path: string) => ({ url: new URL(path, HERE) });
+  const stays = (from: string, to: string, type = "goto") => staysOn({ type, from: at(from), to: at(to) });
+  expect(stays("/g/fox", "/g/fox")).toBe(true);
+  expect(stays("/g/fox?utm_source=chat", "/g/fox")).toBe(true);
+  // The store opens a card this way.
+  expect(stays("/g/fox", "/g/fox?buy=hat")).toBe(false);
+  expect(stays("/g/fox", "/search")).toBe(false);
+  expect(stays("/g/fox", "/g/fox", "popstate")).toBe(false);
+  expect(staysOn({ type: null, from: null, to: null })).toBe(false);
 });

@@ -4,6 +4,7 @@ import { accountsOf, sections } from "../../../features/accounts/accounts.ts";
 import { membershipOf } from "../../../features/membership/membership.ts";
 import { gate } from "../../../features/creators/creators.ts";
 import { fansOpen, lastPayOf, moneyOn } from "../../../features/money/money.ts";
+import { together } from "../../../lib/words/together.ts";
 import { pickProfileWords } from "../../../lib/words/profiles/index.ts";
 import { playerEmailsOpen, playerNewsOpen, playerNoticesOf } from "../../../features/notices/notices.ts";
 import { choicesOf, noticeTextsOpen } from "../../../features/texts/texts.ts";
@@ -31,8 +32,10 @@ export const load: PageServerLoad = async ({ locals, params, parent, request, se
   const service = accountsOf(root);
   const settings = await service.settings(viewer.userId, consent, root.placeOf(request).country);
   if (section === "texts" && !settings.ending) redirect(303, "/settings");
-  if (section === "name" && settings.maker && fansOpen(root))
-    settings.addressNote = pickProfileWords((await parent()).languages).pageEditor.fanLink;
+  if (section === "name" && settings.handle) {
+    const { oldAddress, fanLink } = pickProfileWords((await parent()).languages).pageEditor;
+    settings.addressNote = settings.maker && fansOpen(root) ? together(oldAddress, fanLink) : oldAddress;
+  }
   if (section === "friends") settings.friends = await friendsSee(viewer.userId);
   if (section === "devices")
     settings.devices = {

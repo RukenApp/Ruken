@@ -7,12 +7,12 @@
   import { navigating } from "$app/state";
   import Toast from "../../lib/ui/Toast.svelte";
   import { getWords } from "../../lib/ui/words.ts";
-  import { linkPressed, lostAddress } from "./on-the-way.ts";
+  import { linkPressed, lostAddress, staysOn } from "./on-the-way.ts";
 
   const words = getWords();
 
   let pressed = $state<string>();
-  let lost = $state<{ again: string | undefined }>();
+  let lost = $state<{ again: (() => void) | undefined }>();
   let slow = $state(false);
   const going = $derived(pressed !== undefined || !!navigating.to);
 
@@ -27,11 +27,12 @@
   // From here Kit says it itself. A press that turned out to lead nowhere says nothing for long.
   $effect(() => {
     if (pressed === undefined) return;
-    if (navigating.to) return void (pressed = undefined);
+    if (navigating.to && !staysOn(navigating)) return void (pressed = undefined);
     const timer = setTimeout(() => (pressed = undefined), 15_000);
     return () => clearTimeout(timer);
   });
-  afterNavigate(() => {
+  afterNavigate(navigation => {
+    if (navigation.shallow && staysOn(navigation)) return;
     pressed = lost = undefined;
   });
   onMount(() => {
@@ -55,11 +56,18 @@
     pressed = path;
     lost = undefined;
   }
-  export function miss(path: string | undefined) {
-    lost = { again: path };
+  /** `again` is for a screen that asks for its pages in a way of its own. */
+  export function miss(path: string | undefined, again = path === undefined ? undefined : () => open(path)) {
+    lost = { again };
     pressed = undefined;
   }
-  function again(address: string) {
+  function retry() {
+    // Read before the line goes, because the way back goes with it.
+    const again = lost?.again;
+    lost = undefined;
+    again?.();
+  }
+  function open(address: string) {
     ask(address);
     // eslint-disable-next-line svelte/no-navigation-without-resolve -- the address was asked for as it is
     void goto(address);
@@ -68,11 +76,10 @@
 
 {#if slow}<span class="way" role="progressbar" aria-label={words.common.loading}></span>{/if}
 {#if lost}
-  {@const address = lost.again}
   <Toast
-    kind={address ? "failed" : "note"}
+    kind={lost.again ? "failed" : "note"}
     message={words.list.didntLoad}
-    onretry={() => address && again(address)}
+    onretry={retry}
     ongone={() => (lost = undefined)}
   />
 {/if}

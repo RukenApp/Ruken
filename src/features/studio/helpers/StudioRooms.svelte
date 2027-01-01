@@ -13,6 +13,7 @@
     name,
     games,
     keys,
+    address = null,
     github = false,
     team,
     start = false,
@@ -22,6 +23,7 @@
     name: string;
     games: number;
     keys: number;
+    /** The page's address, for whoever may change it. */ address?: string | null;
     /** New files on GitHub go by themselves. */ github?: boolean;
     /** Its people, and how many were asked and haven't answered. Null for someone's own games. */ team: {
       id: string;
@@ -47,6 +49,7 @@
     <p class="hint">{w.studio(team?.people ?? 1, games)}</p>
   </div>
   <div class="rooms">
+    {#if address}<Row icon="edit" title={w.page} line={"ruken.io/@" + address} href={to("/make/page")} />{/if}
     {#if team}<Row
         icon="you"
         title={w.team}

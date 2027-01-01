@@ -1,5 +1,6 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
+  import { words as reviewWords } from "../lib/words/reviews/en.ts";
   import { page } from "$app/state";
   import { GamePageScreen, previewLook, type GamePage } from "../features/games/games.browser.ts";
   import ReviewsPlayStage from "./ReviewsPlayStage.svelte";
@@ -139,10 +140,10 @@
 </Story>
 {#snippet reviews()}<ReviewsTile data={scored} />{/snippet}
 <Story asChild name="GamePageScreen felt reviews" beforeEach={withScore}>
-  <GamePageScreen {game} {reviews} onback={noop} />
+  <GamePageScreen {reviewWords} {game} {reviews} onback={noop} />
 </Story>
 <Story asChild name="GamePageScreen Wada reviews" beforeEach={withScore}>
-  <GamePageScreen game={{ ...game, look }} {reviews} onback={noop} />
+  <GamePageScreen {reviewWords} game={{ ...game, look }} {reviews} onback={noop} />
 </Story>
 <Story asChild name="ReviewShell Wada list">
   <ReviewShell {...shell} heading="3 reviews"><ReviewsTile full data={scored} /></ReviewShell>

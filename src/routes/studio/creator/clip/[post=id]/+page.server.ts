@@ -12,5 +12,5 @@ export const load: PageServerLoad = async event => {
     viewer = maker(event, "private, no-store");
   const clip = await ownClipPage(locals.root, viewer, params.post, fileReader(locals, cookies).cookie());
   if (!clip) error(404);
-  return { menu: false, clip, asOf: systemClock.epochMs() };
+  return { menu: "computer", clip, asOf: systemClock.epochMs() };
 };

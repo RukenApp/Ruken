@@ -2450,7 +2450,6 @@ describe("the store, the kit, the money and creators", () => {
       "src/routes/play/[slug]/+page.server.ts": "tests/features/creators/brought.pg.ts",
       "src/routes/join/+layout.server.ts": "tests/features/creators/brought.pg.ts",
       "src/routes/[handle=at]/+page.server.ts": "tests/features/profiles/fan-clips.pg.ts",
-      "src/routes/me/+page.server.ts": "tests/features/profiles/fan-clips.pg.ts",
       "src/routes/studio/money/+page.server.ts": "tests/features/money/pool-pages.pg.ts",
       "src/routes/[handle=at]/money/+page.server.ts": "tests/features/money/pool-pages.pg.ts",
       "src/routes/studio/money/statements/[statement=id]/+page.server.ts": "tests/features/money/pool-pages.pg.ts",

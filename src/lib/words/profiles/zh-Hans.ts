@@ -80,6 +80,14 @@ export const words = {
       "take-down": "撤下你的页面？",
     },
     address: (handle: string) => `ruken.io/@${handle}`,
+    studio: {
+      title: "工作室页面",
+      name: "名字",
+      about: "关于工作室",
+      unlisted: "它的页面已撤下。",
+      questions: { name: "工作室叫什么名字？", about: "用一句话介绍工作室" },
+    },
+    oldAddress: "更改后，指向旧地址的链接会失效，任何人都可以使用旧地址。",
     fanLink:
       "你的“带来粉丝”链接会随地址一起改变。旧链接会失效，如果别人用了你的旧地址，带来的粉丝会算在对方名下。所以请分享你的新链接。",
     photo: "选择照片",

@@ -89,6 +89,14 @@ export const words = {
       "take-down": "¿Retirar tu página?",
     },
     address: (handle: string) => `ruken.io/@${handle}`,
+    studio: {
+      title: "La página del estudio",
+      name: "Nombre",
+      about: "Sobre el estudio",
+      unlisted: "Su página está retirada.",
+      questions: { name: "¿Cómo se llama el estudio?", about: "Di una línea sobre el estudio" },
+    },
+    oldAddress: "Si la cambias, los enlaces a tu dirección anterior dejan de funcionar y cualquiera puede tomarla.",
     fanLink:
       "Tu enlace Trae a un fan cambia con tu dirección. El enlace viejo deja de funcionar y, si otra persona toma tu dirección anterior, cuenta para ella. Así que comparte tu enlace nuevo.",
     photo: "Elegir una foto",

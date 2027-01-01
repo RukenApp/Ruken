@@ -35,8 +35,8 @@ for (const [name, game, shown, said] of [
       await page.setViewportSize(viewport);
       await open(page, "Clips/Feed", name);
       const mark = page.getByRole("img", { name: said, exact: true }),
-        button = page.locator("h1 button"),
-        words = page.locator("h1 button span").first();
+        button = page.locator("h1 a"),
+        words = page.locator("h1 a span").first();
       await expect(mark).toHaveText(shown);
       await expect(words).toHaveText(game);
       // The heading is the game's name, and the number stands beside it.

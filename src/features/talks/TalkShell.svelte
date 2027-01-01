@@ -4,6 +4,7 @@
   import PageColours, { type PageLook } from "../../lib/ui/PageColours.svelte";
   import TopRow from "../../lib/ui/TopRow.svelte";
   import LanguagePicker from "../shell/LanguagePicker.svelte";
+  import PageMenu from "../shell/PageMenu.svelte";
 
   let {
     look,
@@ -24,6 +25,7 @@
 
 <PageColours {look}>
   <div class="screen rk-solid" data-themed={!!look && look.main === look.text}>
+    <PageMenu />
     <TopRow title={name} {onback} {onlanguage} />
     {#if language}<LanguagePicker bind:open={language} />{/if}
     {@render children(onlanguage)}
@@ -33,6 +35,7 @@
 <style>
   .screen {
     min-height: 100dvh;
+    padding-left: var(--menu-beside);
     background: var(--pg-bg);
     color: var(--pg-text);
   }

@@ -1,4 +1,5 @@
 // A maker's history: writing it down (history.ts), and reading it (history-read.ts).
+import { FACE } from "../../accounts/accounts.ts";
 import { keepsHistory, prisma } from "../../../lib/server/db.ts";
 import { Prisma as values } from "../../../lib/server/generated/prisma/browser.ts";
 import type { Prisma } from "../../../lib/server/generated/prisma/client.ts";
@@ -189,7 +190,7 @@ export const undoSelect = {
 // Reading it (history-read.ts).
 
 const lineBy = {
-  select: { id: true, name: true, adultOn: true, makerPage: { select: { name: true, photoKey: true, listed: true } } },
+  select: { id: true, name: true, ...FACE },
 } as const;
 const lineChange = {
   what: true,

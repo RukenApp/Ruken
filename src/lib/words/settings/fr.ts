@@ -7,7 +7,6 @@ const first = (day: string | number) => (Number(day) === 1 ? "1er" : `${day}`);
 
 export const words = {
   help: "Aide",
-  about: "C'est quoi, Ruken ?",
   terms: "Conditions",
   name: "Nom et adresse",
   display: "Nom",

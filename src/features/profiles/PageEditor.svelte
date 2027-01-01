@@ -19,6 +19,10 @@
   let { profile }: { profile: EditorPage } = $props();
   const { locale, common } = getWords();
   const { pageEditor: w, checks: c, hid } = pickProfileWords(locale);
+  /** What a row or this page is called. A studio isn't "you". */
+  const title = $derived(profile.studio ? w.studio.title : w.title);
+  const named = (id: keyof typeof w.rooms) =>
+    profile.studio && (id === "name" || id === "about") ? w.studio[id] : w.rooms[id];
   const news = (kind: "photo" | "banner") => {
     const check = profile.checks[kind];
     return check ? (check.state === "held" ? c.held : c.refused[kind]) : undefined;
@@ -49,7 +53,7 @@
   );
 </script>
 
-<EditorForm title={w.title}>
+<EditorForm {title}>
   {#snippet children(saving)}
     {#if profile.takenDown}<TakenDown reason={profile.takenDown} />
     {:else if !profile.listed}
@@ -58,7 +62,7 @@
         <Button type="submit" state={saving ? "busy" : "rest"} busyWord={w.saving}>{w.putBack}</Button>
       </div>
     {/if}
-    <nav aria-label={w.title}>
+    <nav aria-label={title}>
       {#each rooms as room (room.id)}
         {@const check =
           room.id === "photo" || room.id === "banner"
@@ -72,7 +76,7 @@
           class="rk-row"
           data-check={check}
           href={resolve(kept(`/make/page/${room.id}`))}
-          aria-label={check ? together(common.sentence(w.rooms[room.id]), room.line) : w.rooms[room.id]}
+          aria-label={check ? together(common.sentence(named(room.id)), room.line) : named(room.id)}
         >
           {#if room.id === "photo" && profile.photo}
             <Row title={w.rooms.photo} line={room.line}>
@@ -90,7 +94,7 @@
               {/snippet}
             </Row>
           {:else}
-            <Row title={w.rooms[room.id]} icon={room.icon} line={room.line} />
+            <Row title={named(room.id)} icon={room.icon} line={room.line} />
           {/if}
           <Icon name="next" size="small" />
         </a>

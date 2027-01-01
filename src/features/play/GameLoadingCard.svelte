@@ -83,7 +83,7 @@
   <section class="rk-solid" aria-live="polite">
     {#if now === "getting-ready"}
       <h1>{game.name}</h1>
-      <strong><Face name={game.maker} size="small" />{game.maker}</strong>
+      <strong><Face name={game.maker} src={game.makerPhoto ?? undefined} size="small" />{game.maker}</strong>
       <ProgressBar value={progress} label={w.gettingReady} />
       <p>{slow ? w.slow : w.gettingReady}</p>
     {:else if now === "told-maker"}

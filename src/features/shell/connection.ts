@@ -2,6 +2,7 @@
 // It goes off when the browser says the network has gone or a fetch fails; Try again asks the app once, and only an
 // answer brings it back on, so the card never claims a connection it has not seen. A try that finds nothing, or no
 // answer within the wait budget, says Still no connection.
+import type { Snippet } from "svelte";
 import type { AnalyticsEvent } from "./analytics.ts";
 import { define } from "../../lib/machines/machine.ts";
 import { realClock, WAIT_BUDGET_MS, type Clock } from "../../lib/machines/budget.ts";
@@ -68,9 +69,11 @@ export interface FrameContext {
   retry(): void;
   /** Opens the app's language card. */
   language(): void;
+  /** The main menu, for a page that draws its own background to put in its own colours (PageMenu.svelte). */
+  readonly menu?: Snippet | undefined;
   /** A page was asked for that Kit doesn't know of yet. No path: whatever was asked for is off. */
   onTheWay(path?: string): void;
   /** That page couldn't be asked for. */
-  lost(path: string): void;
+  lost(path: string, again?: () => void): void;
   capture(event: AnalyticsEvent, id: string): void;
 }

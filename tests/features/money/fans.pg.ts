@@ -350,7 +350,7 @@ it("tells the maker how many, and never who", async () => {
   ]);
 });
 
-it("says in Settings what a new address does to a maker's link, and to nobody else", async () => {
+it("says in Settings what a new address does to the old one, and to a maker's fan link only for a maker", async () => {
   const says = async (userId: string) => {
     const at = {
       ...locals(userId),
@@ -370,10 +370,8 @@ it("says in Settings what a new address does to a maker's link, and to nobody el
     );
     return (said as { settings: { addressNote?: string } }).settings.addressNote;
   };
-  expect([await says(await maker()), await says(await person())]).toEqual([
-    pickProfileWords("en").pageEditor.fanLink,
-    undefined,
-  ]);
+  const { oldAddress, fanLink } = pickProfileWords("en").pageEditor;
+  expect([await says(await maker()), await says(await person())]).toEqual([`${oldAddress} ${fanLink}`, oldAddress]);
 });
 
 it("has a page for whoever makes games, with a link that works once a game is out", async () => {

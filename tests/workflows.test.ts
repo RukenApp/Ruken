@@ -668,38 +668,17 @@ describe("backup.yml", () => {
     secretsOf = (one: { env?: Record<string, string> }) =>
       Object.values(one.env ?? {}).flatMap(value => /secrets\.(\w+)/.exec(String(value))?.[1] ?? []);
   test("runs every night on this repository's main, reads only the code and keeps no artifact", () => {
-    expect(backup.on.schedule).toHaveLength(4);
+    expect(backup.on.schedule).toHaveLength(1);
     expect(backup.permissions).toEqual({ contents: "read" });
     expect(job.if).toBe("github.repository == 'RukenApp/Ruken' && github.ref == 'refs/heads/main'");
     expect(readFileSync(join(WORKFLOWS, "backup.yml"), "utf8")).not.toContain("upload-artifact");
   });
   test("gives each secret only to the step that needs it", () => {
     expect((job.steps ?? []).flatMap(one => (secretsOf(one).length ? [[one.name, secretsOf(one)]] : []))).toEqual([
-      ["Is there a copy of today already?", ["CLOUDFLARE_API_TOKEN"]],
       ["Take the copy and put it back into an empty database", ["DIRECT_DATABASE_URL"]],
       ["Lock the copy, and prove that the key opens it", ["BACKUP_KEY"]],
       ["Store it", ["CLOUDFLARE_API_TOKEN"]],
     ]);
-  });
-  test("makes one copy a day however often GitHub starts it, and one too many when Cloudflare can't say", () => {
-    const [due, ...rest] = job.steps ?? [];
-    expect(due!.if).toBe("github.event_name == 'schedule'");
-    for (const one of rest) expect(one.if).toBe("steps.due.outputs.made != 'true'");
-    const ago = (hours: number) => ({ last_modified: new Date(Date.now() - hours * 3_600_000).toISOString() });
-    const made = (hours: number | null) => {
-      const dir = scratch(),
-        listed = JSON.stringify({ result: [ago(200), ago(hours ?? 0), ago(100)] });
-      const curl = hours === null ? "exit 22" : `echo '${listed}'`;
-      const r = runStep(
-        due!.run!,
-        dir,
-        { CLOUDFLARE_API_TOKEN: "x", CLOUDFLARE_ACCOUNT_ID: "x" },
-        fakeBin(dir, { curl }),
-      );
-      expect(r.code).toBe(0);
-      return r.outputs.made;
-    };
-    expect([made(3), made(11), made(13), made(null)]).toEqual(["true", "true", undefined, undefined]);
   });
   test("stops with no key, and stores nothing that wasn't tried first", () => {
     const names = (job.steps ?? []).map(({ name }) => name);

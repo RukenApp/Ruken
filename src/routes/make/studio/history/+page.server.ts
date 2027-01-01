@@ -11,7 +11,7 @@ export const load: PageServerLoad = async event => {
   if (!historyOpen(root)) error(404);
   const { userId, name } = maker(event, "private, no-store");
   return {
-    menu: false,
+    menu: "computer",
     keep: keepAs(event),
     name,
     team: !!studio,

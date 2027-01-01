@@ -1,10 +1,14 @@
 <!-- Xbox Game Pass game header, with the Reels trailer. -->
 <script module lang="ts">
+  import type { ReviewWords } from "../../lib/words/reviews/index.ts";
+
   type Phase = "rest" | "saving";
   export interface GameControls {
     handle?: string | null;
     own?: boolean;
     staff?: boolean;
+    /** Left out where reviews are off, so their words stay out of the page too. */
+    reviewWords?: ReviewWords;
     following?: boolean;
     updates?: boolean;
     wishlisted?: boolean;
@@ -28,7 +32,6 @@
   import { qualityInput } from "../../lib/files/video-quality.ts";
   import { moves } from "../../lib/ui/moves.ts";
   import { page } from "$app/state";
-  import { pickReviewWords } from "../../lib/words/reviews/index.ts";
   import { onMount, type Snippet } from "svelte";
   import { cssTimeMs } from "../../lib/ui/css-time.ts";
   import { pickGamePageWords } from "../../lib/words/gamepage/index.ts";
@@ -65,6 +68,7 @@
     handle,
     own,
     staff,
+    reviewWords,
     following,
     updates = false,
     wishlisted = false,
@@ -94,7 +98,6 @@
   const words = getWords(),
     w = words.gamePage;
   const score = $derived((page.data.reviews as { score: { mean: number | null; count: number } } | null)?.score);
-  const reviews = pickReviewWords(words.locale);
   const copy = pickGamePageWords(words.locale);
   const kinds: Record<string, string> = pickKindWords(words.locale);
   const format = makeFormat({ language: words.locale, timeZone: "America/Chicago" });
@@ -261,10 +264,14 @@
     {/if}
   </div>
   <div class="numbers">
-    {#if !hides("reviews")}<div>
-        {w.reviews}<strong>{score?.mean == null ? reviews.fresh : tenths(score.mean, words.locale)}</strong>
+    {#if reviewWords && !hides("reviews")}<div>
+        {w.reviews}<strong>{score?.mean == null ? reviewWords.fresh : tenths(score.mean, words.locale)}</strong>
         <small>
-          {score?.mean && score.mean >= 4.5 ? reviews.loved : score?.count ? reviews.count(score.count) : reviews.none}
+          {score?.mean && score.mean >= 4.5
+            ? reviewWords.loved
+            : score?.count
+              ? reviewWords.count(score.count)
+              : reviewWords.none}
         </small>
       </div>{/if}
     {#if game.week !== null}<div>

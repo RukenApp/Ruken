@@ -7,7 +7,7 @@ import type { PageServerLoad } from "./$types";
 export const load: PageServerLoad = async event => {
   const game = await editable(event),
     { slug, name } = game;
-  const page = { menu: false, slug, name };
+  const page = { menu: "computer", slug, name };
   try {
     const extras = await withReasons(game, await makingExtras(event.locals.root.files, game).list());
     const [closed, yours] = await Promise.all([

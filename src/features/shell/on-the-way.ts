@@ -25,3 +25,12 @@ export function lostAddress(reason: unknown, pressed: string | undefined): strin
   // What was pressed has the search as well.
   return pressed?.split(/[?#]/)[0] === path ? pressed : path;
 }
+
+/**
+ * A page that only writes its own plain address into the history, as a game's does, goes nowhere: what was pressed there is still on
+ * its way. It may have been opened with a search, which that address leaves out. With one, it opens something, as the store does.
+ */
+export function staysOn({ type, from, to }: { type: string | null; from: Place | null; to: Place | null }): boolean {
+  return type === "goto" && !!from && !!to && from.url.pathname === to.url.pathname && !to.url.search;
+}
+type Place = { url: URL };

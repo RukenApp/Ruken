@@ -11,7 +11,7 @@ export const load: PageServerLoad = async event => {
   const page = await poolAskPage(event.params.ask, userId);
   if (!page) error(404);
   return {
-    menu: false,
+    menu: "computer",
     page,
     opens: page.ask.state === "open" || (await moneyOpens(userId)),
     paid: moneyOn(event.locals.root),

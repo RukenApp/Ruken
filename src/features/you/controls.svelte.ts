@@ -10,6 +10,9 @@ export type Home = {
   maker: boolean;
   /** Null is no row: nobody can buy, and this person owns nothing. A null count is a row that says no number. */
   owned: { count: number | null } | null;
+  /** The studios they are on the team of. Left out for someone on none, and null when they couldn't be read. */
+  studios?:
+    { id: string; name: string; handle: string; photo: string | null; listed: boolean; owner: boolean }[] | null;
 };
 export type Marked = {
   name: string;

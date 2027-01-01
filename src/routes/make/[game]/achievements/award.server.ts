@@ -22,7 +22,7 @@ export async function awardPage(event: RequestEvent) {
   );
   if (!award) error(404);
   return {
-    menu: false,
+    menu: "computer",
     slug: game.slug,
     award,
     off: game.state === "taken_off",

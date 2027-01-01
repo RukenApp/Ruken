@@ -105,7 +105,7 @@
     now,
   };
   const team = { id: "a".repeat(24), names: "Mia, Leo, Sam", people: 3, asked: 1 },
-    rooms = { name: "Pixel Fern", games: 3, keys: 2, team };
+    rooms = { name: "Pixel Fern", address: "pixelfern", games: 3, keys: 2, team };
   const secret = "rk_" + "a2b3c4d5e6f7".repeat(5).slice(0, 52);
 </script>
 
@@ -113,13 +113,18 @@
   <StudioRooms {...rooms} github notices={{ title: "What we tell you about", line: "Pick what we email you" }} />
 </Story>
 <Story asChild name="a studio's rooms, for someone who sees numbers">
-  <StudioRooms {...rooms} keys={0} history={false} />
+  <StudioRooms {...rooms} address={null} keys={0} history={false} />
 </Story>
 <Story asChild name="rooms of someone's own games">
-  <StudioRooms name="Mia" games={1} keys={1} team={null} start />
+  <StudioRooms name="Mia" address="mia" games={1} keys={1} team={null} start />
 </Story>
 <Story asChild name="a studio's rooms with long names">
-  <StudioRooms {...rooms} name={long} team={{ ...team, names: Array(9).fill(long).join(", ") }} />
+  <StudioRooms
+    {...rooms}
+    name={long}
+    address={"a".repeat(30)}
+    team={{ ...team, names: Array(9).fill(long).join(", ") }}
+  />
 </Story>
 <Story asChild name="history"><HistoryPage {...history} /></Story>
 <Story asChild name="history with long names"><HistoryPage {...history} name={long} list={longList} /></Story>

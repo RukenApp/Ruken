@@ -41,7 +41,14 @@ export interface Thread {
 }
 
 export type Show = "everything" | "needs" | "news";
-export type StudioRow = { id: string; at: string; player: string; game: string; quote: string | null };
+export type StudioRow = {
+  id: string;
+  at: string;
+  player: string;
+  photo: string | null;
+  game: string;
+  quote: string | null;
+};
 /**
  * What Ruken decided about something they reported or asked. It never says who or what it was about. A studio has no inbox of its own but this
  * one, so what was decided about its page is here too, and who joined its team (`name`). The page writes those as `title`.

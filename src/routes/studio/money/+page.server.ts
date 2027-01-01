@@ -25,5 +25,5 @@ export const load: PageServerLoad = async event => {
     tellChanged(page?.missing ?? []);
     return page && { page, fans: page.pay ? fans : null, ...(pools && { pools }) };
   };
-  return { menu: false, on, open, ...((await shown(read())) ?? { page: null, fans: null, pools: undefined }) };
+  return { menu: "computer", on, open, ...((await shown(read())) ?? { page: null, fans: null, pools: undefined }) };
 };
