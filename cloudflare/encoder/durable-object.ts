@@ -40,10 +40,12 @@ export class ClipEncoder extends DurableObject<EncoderEnv> {
 
   #serving = false;
 
-  /** Streams the clip with this key, soon, and with `look` keeps what our AI looks at. Asking again while it is waiting or running changes nothing. */
+  /** Streams the clip with this key, soon, and with `look` keeps what our AI looks at. Asking again while it waits only
+   *  adds the look, as those can be turned on meanwhile. */
   async stream(clipKey: string, look = false): Promise<void> {
     if (isFanClipKey(clipKey)) throw new Error("Use the fan line");
     if ((await this.ctx.storage.get("clip")) !== undefined) {
+      if (look) await this.ctx.storage.put("look", true);
       // An alarm that was stopped too often is never rung again, and its clip would hold this place for good.
       if ((await this.ctx.storage.getAlarm()) === null) await this.ctx.storage.setAlarm(Date.now());
       return;

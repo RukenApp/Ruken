@@ -318,6 +318,9 @@ it("keeps a maker's clip in line while every container is at work, and rings aga
   await ring();
   expect(alarm!).toBeGreaterThanOrEqual(now + 60_000);
   expect([jobs.get("clip"), read]).toEqual([clip, []]);
+  // Our AI's looks were turned on while it waited.
+  await encoder.stream(clip, true);
+  expect(jobs.get("look")).toBe(true);
   // Cloudflare gave up on the alarm, and the hourly job asks for the clip again.
   alarm = null;
   await encoder.stream(clip);
