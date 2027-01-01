@@ -48,3 +48,9 @@ it("says nothing about what ruken.io hides", () => {
   for (const [what, line] of Object.entries(hidden))
     if (HIDDEN[what as keyof typeof HIDDEN]) expect(said, what).not.toMatch(line);
 });
+
+it("writes the first of a month the French way", () => {
+  expect(dayText("2027-01-01", "fr")).toBe("1er janvier 2027");
+  expect(dayText("2027-01-11", "fr")).toBe("11 janvier 2027");
+  expect(dayText("2027-01-01", "en")).toBe("January 1, 2027");
+});

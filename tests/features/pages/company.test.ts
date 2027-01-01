@@ -1,10 +1,11 @@
 import { expect, it } from "bun:test";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { minAgeIn, OPEN_COUNTRIES } from "../../../src/features/accounts/countries.ts";
 import { ADULT_AGE, MIN_AGE, YOUNGER_PLACES } from "../../../src/lib/account-rules.ts";
 import { words as legal } from "../../../src/lib/words/legal/en.ts";
 import { words as inbox } from "../../../src/lib/words/inbox/en.ts";
 import { colourCodes, shown } from "../../../src/features/pages/company/colours.ts";
+import { devices, fileOf, screens, TAKEN, type Device } from "../../../src/features/pages/company/screens.ts";
 import { publicMenu } from "../../../src/features/pages/frame/menu.ts";
 import { homeFacts } from "../../../src/features/pages/facts.ts";
 import { jsonLd } from "../../../src/features/pages/json-ld.ts";
@@ -86,6 +87,36 @@ it("shows the colours the app itself is drawn in", () => {
     expect(words.press.named[name]).toBeString();
   }
   expect(() => colourCodes(tokens.replace("--sage:", "--moss:"))).toThrow("--sage");
+});
+
+/** A JPEG's width and height, from the piece of the file that says them. */
+function sizeOf(path: string) {
+  const bytes = readFileSync(path);
+  for (let at = 2; at < bytes.length; at += 2 + bytes.readUInt16BE(at + 2))
+    if ([0xc0, 0xc1, 0xc2].includes(bytes[at + 1]!))
+      return { width: bytes.readUInt16BE(at + 7), height: bytes.readUInt16BE(at + 5) };
+  throw new Error(path + " is no JPEG");
+}
+
+it("has each picture of the Press kit twice, sharp to keep and small to show, and none left over", () => {
+  expect(screens).toHaveLength(8);
+  expect(Object.keys(words.press.shots).toSorted()).toEqual(screens.toSorted());
+  expect(readdirSync("static/press").toSorted()).toEqual(screens.map(fileOf).toSorted());
+  for (const name of screens) {
+    const { screen, sharp, small } = devices[name.split("-")[1] as Device];
+    expect(sizeOf("static/press/" + fileOf(name)), name).toEqual({
+      width: screen.width * sharp,
+      height: screen.height * sharp,
+    });
+    const folder = name.startsWith("feed-") ? "makerpages/art/" : "company/art/screens/";
+    expect(sizeOf("src/features/pages/" + folder + name + ".jpg"), name).toEqual({ ...small });
+  }
+  expect(TAKEN).toMatch(/^202\d-\d\d-\d\d$/);
+});
+
+it("says in the Press kit how old someone must be", () => {
+  expect(words.press.paragraph).toContain(words.about.ages);
+  expect<string>(words.press.facts.age.text).toBe(`${ADULT_AGE} and up`);
 });
 
 it("gives out the icon the site itself uses", () => {

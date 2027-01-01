@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { shown } from "../../src/features/pages/company/colours.ts";
 import { changes, days, dayText, OLD_POSTS, OPENED } from "../../src/features/pages/changelog/changes.ts";
 import { words as log } from "../../src/lib/words/changelog/en.ts";
+import { fileOf, screens, TAKEN } from "../../src/features/pages/company/screens.ts";
 import { words as w } from "../../src/lib/words/company/en.ts";
 import { words as frame } from "../../src/lib/words/public/en.ts";
 import { focused, layoutProblems } from "../support/layout.ts";
@@ -46,6 +47,12 @@ async function picturesLoad(page: Page) {
       .poll(() => picture.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0))
       .toBe(true);
   }
+}
+/** Presses a link, and gets the very file that is in `folder`. */
+async function keeps(page: Page, name: string, file: string, folder: string) {
+  const [download] = await Promise.all([page.waitForEvent("download"), link(page, name).click()]);
+  expect(download.suggestedFilename()).toBe(file);
+  expect(readFileSync(await download.path()).equals(readFileSync(folder + file)), file).toBe(true);
 }
 /** Keeps what the page copies on its body, where a test can read it in every browser. */
 const catchCopies = (page: Page) =>
@@ -134,6 +141,7 @@ test("a reporter copies the paragraph about Ruken and downloads each logo", asyn
     w.press.facts.where.text,
     dayText(OPENED, "en"),
     w.press.facts.first.text,
+    w.press.facts.age.text,
     w.looks.person,
     w.press.facts.price.text,
   ]);
@@ -146,12 +154,18 @@ test("a reporter copies the paragraph about Ruken and downloads each logo", asyn
     [w.press.logos.green.get, "ruken-logo-green.svg"],
     [w.press.logos.icon.get, "ruken-icon.png"],
   ] as const) {
-    const [download] = await Promise.all([page.waitForEvent("download"), link(page, name).click()]);
-    expect(download.suggestedFilename()).toBe(file);
-    expect(
-      readFileSync(await download.path()).equals(readFileSync("src/features/pages/company/art/" + file)),
-      file,
-    ).toBe(true);
+    await keeps(page, name, file, "src/features/pages/company/art/");
+  }
+  await expect(page).toHaveURL(PRESS);
+});
+
+// Apart from the logos: Chromium stops a page's downloads after ten, with no person there to allow more.
+test("a reporter downloads every picture of Ruken, and sees the day they were taken", async ({ page }) => {
+  await openApp(page, PRESS);
+  await expect(body(page).getByText(w.press.taken(dayText(TAKEN, "en")), { exact: true })).toBeVisible();
+  for (const name of screens) {
+    await expect(body(page).getByRole("img", { name: w.press.shots[name].alt, exact: true })).toBeVisible();
+    await keeps(page, w.press.shots[name].line, fileOf(name), "static/press/");
   }
   await expect(page).toHaveURL(PRESS);
 });

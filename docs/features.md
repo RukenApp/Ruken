@@ -1384,6 +1384,7 @@ The gates are shut in production. The journeys use preview games, channels and m
 - `tests/journeys/company.pw.ts` › `a reader sees what changed on Ruken, day by day, and follows a link under a change`
 - `tests/journeys/company.pw.ts` › `a link to the old News page, or to a post on it, opens the changelog where that is told`
 - `tests/journeys/company.pw.ts` › `a reporter copies the paragraph about Ruken and downloads each logo`
+- `tests/journeys/company.pw.ts` › `a reporter downloads every picture of Ruken, and sees the day they were taken`
 - `tests/journeys/company.pw.ts` › `the Press kit's colours are the ones Ruken is drawn in`
 - `tests/journeys/company.pw.ts` › `keys reach everything on About, the changelog and the Press kit, and nothing hides under a bar`
 - `tests/journeys/company.pw.ts` › `a gamepad's first press lands on each blue button, and Choose copies the Press kit's paragraph`
@@ -1391,8 +1392,9 @@ The gates are shut in production. The journeys use preview games, channels and m
 - `tests/journeys/company.pw.ts` › `a member reads About, the changelog and the Press kit, and goes back to the feed`
 - `tests/journeys/company.pw.ts` › `every link on About, the changelog and the Press kit goes somewhere`
 - `tests/journeys/company.pw.ts` › `About, the changelog and the Press kit still fit a phone with words at twice their size`
-- Their sentences, and the colours read from `tokens.css`: `tests/features/pages/company.test.ts`.
-- Both ways of saying who looks at a game, and a copy the browser refuses: `tests/stories/company.pw.ts`.
+- Their sentences, the colours read from `tokens.css`, and both sizes of every picture: `tests/features/pages/company.test.ts`.
+- The Press kit's pictures are of ruken.io itself. `node scripts/press-screens.ts` takes all eight again, as a visitor sees them, and writes the day they were taken.
+- Both ways of saying who looks at a game, the Press kit while Ruken is invite only, and a copy the browser refuses: `tests/stories/company.pw.ts`.
 - `tests/journeys/public-pages.pw.ts` › `Help and the legal pages open in the public frame for a visitor`
 - `tests/journeys/public-pages.pw.ts` › `Help and the legal pages open in the public frame for a member, with the way back to the feed`
 - `tests/journeys/public-pages.pw.ts` › `the legal pages say every word they said before they moved`

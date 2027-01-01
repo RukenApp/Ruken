@@ -55,9 +55,11 @@ export const days = [...Map.groupBy(changes, ({ on }) => on)].map(([on, those]) 
 /** The day Ruken opened, which the Press kit says too. */
 export const OPENED = "2026-12-20";
 
-/** A day, written the reader's way, and the same day wherever they are. */
-export const dayText = (on: string, language: string) =>
-  new Intl.DateTimeFormat(language, { dateStyle: "long", timeZone: "UTC" }).format(new Date(on));
+/** A day, written the reader's way, and the same day wherever they are. In French the first of a month is "1er". */
+export function dayText(on: string, language: string): string {
+  const day = new Intl.DateTimeFormat(language, { dateStyle: "long", timeZone: "UTC" }).format(new Date(on));
+  return language === "fr" ? day.replace(/^1 /, "1er ") : day;
+}
 
 /** Where each post of the old News page is told now. People may have kept a link to one. */
 export const OLD_POSTS: Readonly<Record<string, ChangeId>> = { friends: "page", open: "open", studio: "studio" };
