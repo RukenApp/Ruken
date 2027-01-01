@@ -180,7 +180,8 @@ test("a page whose script never comes still offers Try again, from inside Ruken 
   const letGo = await holdScript(page);
   // Come to from a page of ours, with nothing loaded before: WebKit reloads a page with the scripts it has in memory, which nothing can hold.
   await page.goto("/search", { waitUntil: "commit", referer: info.project.use.baseURL + "/feed" });
-  expect(await page.evaluate(() => document.documentElement.hasAttribute("data-inside"))).toBe(true);
+  // The page has only begun to come, so this waits for its first line.
+  await expect(page.locator("html")).toHaveAttribute("data-inside");
   await expect(page.locator("[data-opening] .name")).toBeHidden();
   // It waits one whole budget before it says so.
   await lookAgain(() => expect(page.locator('[data-opening][data-state="failed"]')).toBeVisible());
