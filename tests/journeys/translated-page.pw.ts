@@ -101,6 +101,7 @@ test("a translation that comes while the clip under the page is on screen moves 
     // The four layouts run side by side on one game, so each reads its own language.
     code = { phone: "es", tablet: "ja", sideways: "ko", computer: "ru" }[info.project.name.split(" ")[1]!]!;
   await db.pageTranslation.deleteMany({ where: { gameId: id, code } });
+  await db.rateLimit.deleteMany({ where: { key: `api:page-words:${id}:${code}` } });
   const context = await browser.newContext({
       baseURL: info.project.use.baseURL,
       locale: code,

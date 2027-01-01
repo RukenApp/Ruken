@@ -247,7 +247,7 @@ const loseUnnamed = (page: Page) =>
 test("a lost page that the browser doesn't name still gets its Try again", async ({ page }) => {
   for (const [from, to, press] of [
     ["/inbox", "/studio", (page: Page) => page.getByRole("link", { name: words.menu.studio, exact: true })],
-    ["/g/test-orbit-hop", "/search", (page: Page) => page.getByRole("radio", { name: "Cozy" })],
+    ["/g/test-orbit-hop", "/search", (page: Page) => page.getByRole("button", { name: "Cozy" })],
   ] as const) {
     await openApp(page, from);
     const ask = await hold(page, `**${to}/__route.js`);
@@ -275,7 +275,7 @@ test("a lost page gets its Try again after a game's page put the clip under it",
     await waitForState(pageRoot(page), "ready");
     await clip.asked;
     const ask = await hold(page, "**/search/__route.js");
-    await page.getByRole("radio", { name: "Cozy" }).click();
+    await page.getByRole("button", { name: "Cozy" }).click();
     await ask.asked;
     await clip.release();
     await page.waitForFunction(() => JSON.stringify(history.state).includes("shared"));

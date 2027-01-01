@@ -48,7 +48,6 @@
   import MediaStrip from "../../lib/ui/MediaStrip.svelte";
   import Later from "../../lib/ui/Later.svelte";
   import { ahead } from "../../lib/ui/ahead.ts";
-  import Chips from "../../lib/ui/Chips.svelte";
   import PlayButton from "../../lib/ui/PlayButton.svelte";
   import Icon from "../../lib/ui/Icon.svelte";
   import { gameSize, type GamePage } from "./page.ts";
@@ -255,12 +254,12 @@
   <div class="tags">
     <b>{w.ages[game.age]}</b>
     {#if game.tags.length}
-      <Chips
-        chips={game.tags.map(tag => kinds[tag] ?? tag).map(value => ({ value, label: value }))}
-        value={[]}
-        label={w.tags}
-        onpick={ontag}
-      />
+      <!-- A press opens Search, so these are buttons and not a choice. -->
+      <div class="kinds" role="group" aria-label={w.tags}>
+        {#each game.tags.map(tag => kinds[tag] ?? tag) as kind (kind)}
+          <button type="button" class="kind" onclick={() => ontag(kind)}>{kind}</button>
+        {/each}
+      </div>
     {/if}
   </div>
   <div class="numbers">
@@ -452,8 +451,22 @@
     gap: var(--space-2);
   }
   .tags b,
-  .tags :global(.rk-chip) {
+  .kind {
     background: var(--pg-bg);
+  }
+  .kinds {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+  .kind {
+    min-height: var(--target-small);
+    padding: 0 var(--space-4);
+    border: 0;
+    border-radius: var(--radius-chip);
+    color: var(--pg-text);
+    font: var(--weight-strong) var(--text-md) / var(--line-tight) var(--font-text);
+    cursor: pointer;
   }
   .tags b {
     padding: var(--space-2) var(--space-3);

@@ -1,0 +1,20 @@
+// What a game's page says to someone who may play it before it's out. They come with those notes, which few pages have.
+export const words = {
+  ask: "Ask to playtest",
+  asked: "You asked to playtest",
+  tell: "We'll tell you if you're picked.",
+  stop: "Stop asking",
+  question: "Stop asking to playtest?",
+  keep: "Keep asking",
+  again: (maker: string) => `${maker} won't see it any more. You can ask again later.`,
+  picked: "You're in the playtest",
+  free: "Free until Ruken opens.",
+  early: (maker: string) => `${maker} picked you. Play it before everyone else.`,
+  leave: "Leave the playtest",
+  leaving: "Leave the playtest?",
+  stay: "Stay in",
+  later: (name: string) => `You can still play ${name} when it comes out.`,
+  declined: "Not this time",
+  other: (maker: string) => `${maker} picked other playtesters. You can play when it comes out.`,
+  soon: (day: string) => `Comes out ${day}`,
+};

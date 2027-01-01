@@ -5,7 +5,6 @@
   import PageMenu from "../shell/PageMenu.svelte";
   import { FRAME, type FrameContext } from "../shell/connection.ts";
   import { getWords } from "../../lib/ui/words.ts";
-  import { hides } from "../../lib/ui/hides.ts";
   import PageColours from "../../lib/ui/PageColours.svelte";
   import GameTile from "../../lib/ui/GameTile.svelte";
   import Tile from "../../lib/ui/Tile.svelte";
@@ -19,7 +18,7 @@
   import LazyGrownUpGate from "./LazyGrownUpGate.svelte";
   import LazyCard from "./LazyCard.svelte";
   import { loadVersionPick } from "./load-gate.ts";
-  import AchievementsList from "./AchievementsList.svelte";
+  import type AchievementsList from "./AchievementsList.svelte";
   import UpdatesList from "./UpdatesList.svelte";
   import Later from "../../lib/ui/Later.svelte";
   import type { ReportPreview } from "./GameReport.svelte";
@@ -48,6 +47,7 @@
     reviews,
     store,
     talks,
+    Achievements,
     fansSlot,
     feedback,
     onshare,
@@ -61,6 +61,8 @@
     reviews?: Snippet;
     store?: Snippet;
     talks?: Snippet;
+    /** The list, from whoever shows one. Its script stays away from a page that doesn't. */
+    Achievements?: typeof AchievementsList;
     feedback?: Snippet;
     asking?: boolean;
     note?: NoteKind;
@@ -223,7 +225,7 @@
           {#if inner === "store"}{@render store?.()}
           {:else}
             <Tile title={w[inner]} more={w.back} onmore={onback}>
-              {#if inner === "updates"}<UpdatesList {game} note={Note} />{:else}<AchievementsList
+              {#if inner === "updates"}<UpdatesList {game} note={Note} />{:else if Achievements}<Achievements
                   {game}
                   note={Note}
                 />{/if}
@@ -265,12 +267,12 @@
                 <GoodToKnow {game} />
               </Tile>
               {#if !store}{@render talks?.()}{/if}
-              {#if !hides("store")}<Tile
+              {#if Achievements}<Tile
                   title={w.achievements}
                   more={w.allAchievements}
                   onmore={() => visit?.(path + "/achievements")}
                 >
-                  <AchievementsList {game} note={Note} preview />
+                  <Achievements {game} note={Note} preview />
                 </Tile>{/if}
             </div>
           </div>

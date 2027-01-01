@@ -1,7 +1,7 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
   import { words as reviewWords } from "../lib/words/reviews/en.ts";
-  import { GamePageScreen, previewLook, type GamePage } from "../features/games/games.browser.ts";
+  import { GamePageScreen, loadAchievementsList, previewLook, type GamePage } from "../features/games/games.browser.ts";
   import { failedStore, pageOf, StorePage, StoreTile, tileOf } from "../features/store/store.browser.ts";
   import { words as w } from "../lib/words/store/en.ts";
   import sets from "./game-sets.json";
@@ -93,15 +93,27 @@
   };
   const look = previewLook({ set: 263, order: [0, 1, 2, 3], font: "young" }, sets);
   const retry = () => new Promise<void>(() => {});
+
+  const AchievementsList = await loadAchievementsList();
 </script>
 
 {#snippet onGame(name: string, themed = false)}
-  <GamePageScreen {reviewWords} game={{ ...game, look: themed ? look : null }} onback={() => {}}>
+  <GamePageScreen
+    Achievements={AchievementsList}
+    {reviewWords}
+    game={{ ...game, look: themed ? look : null }}
+    onback={() => {}}
+  >
     {#snippet store()}<StoreTile store={view(name, tileOf)} {retry} />{/snippet}
   </GamePageScreen>
 {/snippet}
 {#snippet onPage(name: string, themed = false)}
-  <GamePageScreen game={{ ...game, look: themed ? look : null }} inner="store" onback={() => {}}>
+  <GamePageScreen
+    Achievements={AchievementsList}
+    game={{ ...game, look: themed ? look : null }}
+    inner="store"
+    onback={() => {}}
+  >
     {#snippet store()}<StorePage store={view(name, pageOf)} {retry} />{/snippet}
   </GamePageScreen>
 {/snippet}

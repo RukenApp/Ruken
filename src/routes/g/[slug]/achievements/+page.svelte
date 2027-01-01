@@ -12,6 +12,7 @@
   game={data.translated?.asAsked(data.game) ?? data.game}
   note={data.translated?.note}
   inner="achievements"
+  Achievements={data.Achievements}
   onback={() => goto(resolve("/g/[slug]", { slug: params.slug }))}
   visit={path => goto(path === "/search" ? resolve("/search") : resolve("/feed"))}
 />
