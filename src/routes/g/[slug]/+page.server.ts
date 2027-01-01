@@ -31,7 +31,7 @@ const feedBehind = async (slug: string, locals: App.Locals) =>
 
 /**
  * Begins what the page shows beside the game while the game itself is still being read, so nobody waits for one after the other.
- * Nothing of it is shown, and no fault in it told of, unless the game turns out to be one this person can see.
+ * None of it may leave this page before the game turns out to be one this person can see, and `apart` tells of no fault in it before then.
  */
 function begin(slug: string, locals: App.Locals) {
   const { viewer, root } = locals,

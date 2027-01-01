@@ -216,3 +216,17 @@ test("a game nobody can see is missing, though the rest of its page had begun", 
   expect(told).not.toHaveBeenCalled();
   told.mockRestore();
 });
+
+// Last, since they change the game.
+test.each([
+  ["taken down", { state: "taken_down" }, { game: { state: "gone" }, actions: null, reviews: null, talks: null }],
+  [
+    "for grown-ups",
+    { state: "live", ageRating: "age_18", contentMarks: ["gore"] },
+    { game: { state: "ready", age: "age_18" } },
+  ],
+])("nothing read beside a game that is %s reaches a page it isn't for", async (_, data, shown) => {
+  await database.prisma.game.update({ where: { slug: "test-bloom" }, data: data as never });
+  const { answer } = await openGame(true);
+  expect(answer).toMatchObject({ ...shown, first: null });
+});
