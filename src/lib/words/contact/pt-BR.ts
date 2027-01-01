@@ -77,8 +77,9 @@ export const words = {
       line: "Um jeito de chegar à conta ou aos dados de alguém.",
       title: "Avise sobre um problema de segurança",
       lines: [
-        "Conte o que você encontrou e como ver acontecer. Por favor, dê tempo para corrigirmos antes de contar a mais alguém.",
-        "Use a sua própria conta para testar. Não olhe dados de outras pessoas e não quebre nada.",
+        "Conte o que você encontrou e como ver acontecer.",
+        "Use a sua própria conta. Não olhe, mude nem guarde dados de outras pessoas. Não deixe o Ruken lento nem mande uma enxurrada de solicitações, e não tente enganar ninguém. Dê tempo para corrigirmos antes de contar a mais alguém. Isto vale para ruken.io, os apps, a ferramenta de linha de comando, o kit para jogos e o código público do Ruken, mas não para os jogos que outras pessoas fizeram.",
+        "Se você procurar problemas de segurança de boa-fé e seguir as regras desta página, não vamos tomar medidas legais contra você nem pedir que a polícia faça isso. Você tem a nossa permissão para procurar desse jeito, e isso não viola os nossos Termos. Se quebrar uma regra sem querer, pare e avise a gente, e a promessa continua valendo. Não podemos prometer isso por mais ninguém, como o autor de um jogo ou uma empresa que usamos.",
       ],
     },
     other: {
