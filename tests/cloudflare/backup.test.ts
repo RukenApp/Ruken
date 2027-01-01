@@ -161,3 +161,28 @@ it("goes on with the next run when there is too much for one, and only then says
   await to.put("db/2027-01-01.dump.age", "locked");
   expect(await newestCopies(to)).toEqual({ database: clock.getTime(), files: clock.getTime() });
 });
+
+it("copies several files at once, never more than five, and each one once", async () => {
+  for (let n = 0; n < 23; n++) await from.put(`files/${n}`, String(n));
+  const { put } = to;
+  let now = 0,
+    most = 0;
+  to.put = async (...file) => {
+    most = Math.max(most, ++now);
+    await Bun.sleep(1);
+    now--;
+    return put(...file);
+  };
+  expect(await copy()).toEqual({ copied: 23, moved: 0, removed: 0, left: 0 });
+  expect(most).toBe(5);
+  expect(to.keys()).toHaveLength(24);
+});
+
+it("stops when its time is up, doesn't say it is done, and goes on the next time", async () => {
+  for (let n = 0; n < 20; n++) await from.put(`files/${n}`, String(n));
+  let asked = 0;
+  expect(await copyFiles(from, to, clock, undefined, () => ++asked <= 8)).toMatchObject({ copied: 8, left: 12 });
+  expect(to.keys()).not.toContain("files-done");
+  expect(await copy()).toMatchObject({ copied: 12, left: 0 });
+  expect(to.keys()).toContain("files-done");
+});
