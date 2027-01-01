@@ -8,7 +8,7 @@
 <script lang="ts">
   import { feedEvents } from "./feed-events.ts";
   import { getContext, onDestroy, onMount, tick, untrack } from "svelte";
-  import { goto, invalidate, invalidateAll, preloadData } from "$app/navigation";
+  import { beforeNavigate, goto, invalidate, invalidateAll, preloadData } from "$app/navigation";
   import { match, resolve } from "$app/paths";
   import { page } from "$app/state";
   import { FRAME, type FrameContext } from "../shell/connection.ts";
@@ -433,8 +433,11 @@
     const address = page.url.pathname + page.url.search;
     const next = sendingAfterSignIn ? address : destination(address, !!page.data.counts);
     close(true);
+    // Held here on the way to the sheet, so that it's gone when something else comes first.
+    const press = takePress();
     await match(path).catch(() => {});
     if (mine !== moves) return;
+    if (press) rememberPress(press.game, press.kind, press.address, press.post);
     void goto(resolve(`${path}?next=${encodeURIComponent(next)}`), {
       shallow: true,
       reset: false,
@@ -447,6 +450,10 @@
     const open = !!page.shallow && !!page.state.account;
     if (signing && !open && !signedIn) takePress();
     signing = open;
+  });
+  // The sheet's own links lead to other pages, which ends the press too. Signing in comes back to this one.
+  beforeNavigate(({ to, shallow }) => {
+    if (signing && !shallow && to?.url.pathname !== page.url.pathname) takePress();
   });
   $effect(() => {
     if (covered || page.shallow || ask || !item || !signedIn || (data.first?.posts && !extra)) return;
