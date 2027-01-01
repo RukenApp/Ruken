@@ -74,7 +74,7 @@ test("Back pressed while a page still comes in moves the page back", async ({ pa
     });
     await openApp(page, "/me");
     test.skip(!(await canMove(page)), "this browser changes pages without a move");
-    await page.locator("nav.menu").getByRole("button", { name: words.menu.feed }).click();
+    await page.locator("nav.menu").getByRole("link", { name: words.menu.feed }).click();
     await expect(html(page)).toHaveAttribute("data-going", "back");
     await expect(page).toHaveURL(/\/me$/);
     await expect(page.locator("[data-you]")).toBeVisible();
