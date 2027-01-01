@@ -16,19 +16,16 @@ const time = (page: Page) =>
  * clock never starts (docs/superpowers/flaky/2027-01-01-clip-clock-stands-still-webkit.md). Only that is opened again, once.
  */
 async function openMoving(page: Page) {
-  for (const last of [false, true]) {
+  const open = async () => {
     await openApp(page);
     await waitForState(clip(page), "playing");
-    const moves = expect.poll(() => time(page), last ? {} : { timeout: 4000 }).toBeGreaterThan(0.1);
-    if (last) return moves;
-    if (
-      await moves.then(
-        () => true,
-        () => false,
-      )
-    )
-      return;
-  }
+  };
+  const moves = () => expect.poll(() => time(page)).toBeGreaterThan(0.1);
+  await open();
+  await moves().catch(async () => {
+    await open();
+    await moves();
+  });
 }
 
 test("the feed's clip leaves its last frame while the next page comes, and goes on from there on the way back", async ({
