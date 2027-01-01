@@ -857,6 +857,7 @@ it("gives up on everything a page asks for: a bare fetch in the browser says its
     "src/features/shell/Frame.svelte",
     "src/lib/machines/budget.ts",
     "src/lib/ui/GamepadHelp.svelte",
+    "src/routes/g/[slug]/+layout.svelte",
     "src/routes/g/[slug]/+page.svelte",
   ];
   const browser = sourceFiles.filter(
