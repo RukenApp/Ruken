@@ -3,6 +3,7 @@ import { gamePage, slugProblem } from "../../../../../features/games/games.ts";
 import { reportsOpen } from "../../../../../features/kit/kit.ts";
 import { liveGameId, translatePage } from "../../../../../features/languages/languages.ts";
 import { askedLanguages } from "../../../../../features/shell/languages.ts";
+import { isOff } from "../../../../../lib/hidden.ts";
 import { empty, fromHere } from "../../../../../lib/server/from-here.ts";
 
 /**
@@ -13,7 +14,7 @@ export const POST: RequestHandler = fromHere(async ({ params, request, cookies, 
   if (slugProblem(params.slug)) return empty(404);
   const [page, id] = await Promise.all([gamePage(params.slug, viewer), liveGameId(params.slug)]);
   if (page.state !== "ready" || !id) return empty(404);
-  if (!reportsOpen(root)) page.achievements = [];
+  if (!reportsOpen(root) || isOff(root, "store")) page.achievements = [];
   const work = translatePage(page, id, askedLanguages(request, cookies), root);
   // Somebody who leaves meanwhile paid for nothing: it is finished and kept for the next one.
   root.runInBackground(() =>

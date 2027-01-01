@@ -198,7 +198,7 @@ export const words = {
         "Resend envoie nos e-mails : les codes, les messages sur ton compte, les réponses quand tu nous écris, et les nouvelles des jeux que tu fais ou de ton studio.",
     },
     translations:
-      "Quand quelqu'un lit Ruken dans une autre langue, on envoie les mots publics de cette page, comme la page d'un jeu, un avis ou une discussion, à Anthropic, dont l'IA les traduit. On n'envoie pas le nom de la personne qui les a écrits. On garde la traduction jusqu'à ce que les mots soient modifiés ou supprimés. Anthropic n'entraîne pas son IA avec. Anthropic les supprime sous 30 jours, sauf s'il faut les garder plus longtemps à cause de la loi ou parce qu'ils enfreignent ses règles.",
+      "Quand quelqu'un lit Ruken dans une autre langue, on envoie les mots publics de cette page, comme la page d'un jeu, un avis ou une discussion, à Anthropic, dont l'IA les traduit. On ne dit pas à Anthropic qui les a écrits. On garde la traduction jusqu'à ce que les mots soient modifiés ou supprimés. Anthropic n'entraîne pas son IA avec. Anthropic les supprime sous 30 jours, sauf s'il faut les garder plus longtemps à cause de la loi ou parce qu'ils enfreignent ses règles.",
     playerEmails: {
       keep: "Si tu as 18 ans ou plus et un e-mail sur ton compte, on t'envoie un e-mail quand tu obtiens une place dans un test, qu'un jeu de ta liste de souhaits sort ou qu'un auteur que tu suis sort un nouveau jeu. Tu peux désactiver chacun d'eux dans les Réglages. On garde ce que tu as choisi et quand, et quand on t'a envoyé ces nouvelles pour la dernière fois. On supprime tout ça avec ton compte.",
       resend:

@@ -4,6 +4,7 @@ import { reportsOpen } from "../../../features/kit/kit.ts";
 import { pageFor } from "../../../features/languages/languages.ts";
 import { pageAs } from "../../../features/studios/studios.ts";
 import { pageWords } from "../../api/their-language.server.ts";
+import { isOff } from "../../../lib/hidden.ts";
 import type { LayoutServerLoad } from "./$types";
 
 export const load: LayoutServerLoad = async ({ locals, params, setHeaders, url, request, cookies, depends }) => {
@@ -16,8 +17,8 @@ export const load: LayoutServerLoad = async ({ locals, params, setHeaders, url, 
     pageWords(params.slug, { request, cookies }),
   ]);
   if (game.state === "missing") error(404);
-  // Nobody can earn one yet, so none is shown.
-  if (game.state === "ready" && !reportsOpen(locals.root)) game.achievements = [];
+  // None is shown where nobody can earn one or they are hidden.
+  if (game.state === "ready" && (!reportsOpen(locals.root) || isOff(locals.root, "store"))) game.achievements = [];
   const as = pageAs(locals);
   if (game.state !== "ready")
     return { ...as, game, translate: null, fullBleed: true, menu: "computer", address: url.pathname };

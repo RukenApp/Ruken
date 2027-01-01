@@ -31,12 +31,14 @@ async function ask({
   origin = HERE,
   language = "fr",
   production = false,
+  hides = [] as string[],
   viewer = null as object | null,
 } = {}) {
   const sent: TranslationAsk[] = [],
     background: Promise<unknown>[] = [];
   const root = {
     auth: { production },
+    hides: new Set(hides),
     runInBackground: (work: () => Promise<unknown>) => background.push(work()),
     translator: {
       name: "fake",
@@ -83,10 +85,15 @@ it("sends nothing for another site, English, or a game that isn't out", async ()
   expect(await db.pageTranslation.count()).toBe(0);
 });
 
-it("sends no achievement where nobody can earn one, and never a secret one that this person earned", async () => {
-  const live = await ask({ production: true });
-  expect(live.status).toBe(200);
-  expect(live.parts).not.toContain("achievement");
+it("sends no achievement where nobody can earn one or they are hidden, and never a secret one that this person earned", async () => {
+  for (const [language, where] of [
+    ["fr", { production: true }],
+    ["es", { hides: ["store"] }],
+  ] as const) {
+    const live = await ask({ language, ...where, hides: "hides" in where ? [...where.hides] : [] });
+    expect(live.status).toBe(200);
+    expect(live.parts).not.toContain("achievement");
+  }
 
   const viewer = { userId: MEMBER, ageBand: "adult" as const },
     secret = await db.gameAchievement.findFirstOrThrow({ where: { game: { slug: SLUG }, hidden: true } }),
