@@ -270,6 +270,23 @@ test("a game that needs a gamepad asks for one first, and starts by itself once 
   }
 });
 
+test("a clip that doesn't come leaves the play page loaded", async ({ page }) => {
+  const member = await player(page);
+  const held = Promise.withResolvers<void>();
+  try {
+    await page.route("**/*.mp4", async route => {
+      await held.promise;
+      await route.abort();
+    });
+    // Opening a page waits for the browser to say it is loaded, and in WebKit a clip that had begun kept it from that.
+    await openApp(page, "/play/test-bloom");
+    await waitForState(screen(page), "needs-pad");
+  } finally {
+    held.resolve();
+    await member.cleanup();
+  }
+});
+
 test("a big game that is still loading isn't called broken while its files are there", async ({ page }) => {
   const member = await player(page);
   const stalled = Promise.withResolvers<void>();

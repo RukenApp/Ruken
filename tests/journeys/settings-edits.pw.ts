@@ -23,6 +23,12 @@ type Account = Awaited<ReturnType<typeof settingsFixture>>;
 const field = (page: Page, name: string) => page.getByLabel(name).and(page.locator("input"));
 const row = (page: Page, name: string) =>
   page.locator("dialog[open] button.row").filter({ hasText: name, hasNotText: newsWords.title });
+/** Opens a row's card, which is a page of its own. What is typed there before its script is ready can be lost. */
+const openRow = async (page: Page, name: string) => {
+  await row(page, name).click();
+  await expect(page).not.toHaveURL("/settings");
+  await waitForState(pageRoot(page), "ready");
+};
 const step = (page: Page, name: string) => page.locator(`[data-settings="${name}"]`);
 const says = (page: Page, line: string) => expect(page.getByRole("alert")).toHaveText(line);
 const teen = ({ db, id }: Account) =>
@@ -214,7 +220,7 @@ test("someone with only an email changes it, forgets the password and adds a pho
     await somewhereElse(page);
     await openApp(page, "/settings");
     await expect(row(page, w.phone)).toContainText(w.add);
-    await row(page, words.field.email).click();
+    await openRow(page, words.field.email);
     await field(page, a.yourPassword).fill(password);
     await button(a.next).click();
     await expect(page.getByText(mail.now("ro•••@example.com"))).toBeVisible();
@@ -231,7 +237,7 @@ test("someone with only an email changes it, forgets the password and adds a pho
     await expect.poll(async () => (await text(first))?.body).toContain("email changed");
     await button(words.common.done).click();
 
-    await row(page, a.password).click();
+    await openRow(page, a.password);
     await button(a.title.forgot).click();
     await expect(page.getByText(mail.forgot("ro•••@example.com"))).toBeVisible();
     await mayAskAgain(second);
@@ -246,7 +252,7 @@ test("someone with only an email changes it, forgets the password and adds a pho
     await waitForState(page.locator("form[data-settings]"), "saved");
     await button(words.common.done).click();
 
-    await row(page, w.phone).click();
+    await openRow(page, w.phone);
     await expect(page.getByText(mail.whyNoPhone)).toBeVisible();
     await field(page, a.yourPassword).fill("newpass1");
     await button(a.next).click();
@@ -290,7 +296,7 @@ test("a teen whose parent said yes turns learning off, and a choice that doesn't
       },
     });
     await openApp(page, "/settings");
-    await row(page, w.feed).click();
+    await openRow(page, w.feed);
     await expect(learn).toBeChecked();
     await page.route("**/api/me/feed/learning", route => route.abort());
     await learn.click();
