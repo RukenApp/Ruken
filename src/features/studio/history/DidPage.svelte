@@ -1,5 +1,6 @@
 <!-- Xbox Game Pass activity list: who on a studio's team followed, liked, saved and changed what, by day. -->
 <script lang="ts">
+  import { timedFetch } from "../../../lib/machines/budget.ts";
   import { onMount, untrack } from "svelte";
   import { resolve } from "$app/paths";
   import type { PathnameWithSearchOrHash } from "$app/types";
@@ -51,7 +52,7 @@
     if (loading === "loadingMore" || held.more === null) return;
     loading = "loadingMore";
     try {
-      const response = await fetch(`/api/make/did?as=${as}&before=${held.more}`);
+      const response = await timedFetch(`/api/make/did?as=${as}&before=${held.more}`);
       if (!response.ok) throw new Error();
       const next = dated(await response.json());
       held = { more: next.more, rows: [...held.rows, ...next.rows] };
