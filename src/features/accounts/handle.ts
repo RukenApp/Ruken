@@ -107,6 +107,7 @@ export const RESERVED_HANDLES: ReadonlySet<string> = new Set([
   "how-makers-are-paid",
   "makers",
   "news",
+  "changelog",
   "press",
   "decide",
   "how-we-decide",

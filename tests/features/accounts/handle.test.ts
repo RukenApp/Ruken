@@ -35,6 +35,7 @@ it("keeps one list of reserved addresses for accounts and maker pages", () => {
     "how-makers-are-paid",
     "makers",
     "news",
+    "changelog",
     "press",
     "decide",
     "how-we-decide",

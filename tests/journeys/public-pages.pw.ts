@@ -35,8 +35,7 @@ const READING = [
   "/for-makers",
   "/how-makers-are-paid",
   "/about",
-  "/news",
-  "/news/open",
+  "/changelog",
   "/press",
   "/contact",
   "/copyright",
@@ -202,9 +201,9 @@ test.describe("before any script runs", () => {
         "/privacy",
       );
     }
-    await page.goto("/news");
-    await page.locator('#the-page a[href="/news/open"]').first().click();
-    await expect(page).toHaveURL("/news/open");
+    await page.goto("/changelog");
+    await page.locator('#the-page a[href="/contact"]').first().click();
+    await expect(page).toHaveURL("/contact");
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   });
   test("the app says that it needs JavaScript", async ({ page }) => {

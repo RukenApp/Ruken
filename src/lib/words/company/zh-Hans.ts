@@ -43,47 +43,6 @@ export const words = {
     github: "https://github.com/RukenApp/Ruken",
     close: "自己来看看吧。",
   },
-  news: {
-    title: "新闻 - Ruken",
-    headline: "新闻",
-    intro: "Ruken的新鲜事。",
-    postTitle: (name: string) => `${name} - Ruken`,
-    /** `main` is what each post's blue button says, and `more` its last link. posts.ts says where both go. */
-    posts: {
-      friends: {
-        title: "你自己的页面，还有好友",
-        line: "你和对方互相关注，就是好友。",
-        main: "创建你的页面",
-        text: [
-          "Ruken上的每个人现在都有自己的页面，上面有你的名字、一张图片和一句介绍。你可以随时撤下自己的页面。",
-          "你和对方互相关注，就是好友。好友之间可以互相发送游戏，也能看到你正在玩什么。你可以在“设置”里关闭这一项。",
-          "你可以屏蔽或拉黑任何人。我们绝不会告诉对方。",
-        ],
-      },
-      open: {
-        title: "Ruken开放了",
-        line: "在浏览器里玩轻快有趣的游戏，每款上线前都有真人玩过。",
-        main: "查看游戏",
-        more: "我们如何挑选",
-        text: [
-          "Ruken已在ruken.io开放。在这里，你可以找到轻快有趣的游戏，用手机、平板或电脑直接在浏览器里玩。",
-          `${plays}没有广告，也无需下载。`,
-          "第一款游戏是《Floor Fifty》。弹得更高，一起竞速。",
-          "正式上线前免费加入，我们不会要你的银行卡。",
-        ],
-      },
-      studio: {
-        title: "从工作室提交你的游戏",
-        line: "一步一步添加你的游戏，先试玩，再提交审核。",
-        main: "提交你的游戏",
-        more: "阅读制作者指南",
-        text: [
-          "制作者现在可以从工作室提交游戏。它一次只问一件事：游戏的名字、GitHub上的文件、玩游戏的片段，以及里面有什么内容。",
-          "你可以先试玩自己的游戏，然后按“提交审核”。没有真人玩过，任何内容都不会上线。如果有需要修改的地方，反馈里会说明。",
-        ],
-      },
-    },
-  },
   press: {
     title: "媒体资料 - Ruken",
     headline: "媒体资料",

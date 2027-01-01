@@ -95,6 +95,7 @@ it.each([
   ["/(public)/for-makers", "show"],
   ["/(public)/how-makers-are-paid", "show"],
   ["/(public)/news", "show"],
+  ["/(public)/changelog", "show"],
   ["/(public)/press", "show"],
   ["/(public)/apps", "show"],
   ["/(public)/apps/get/[file]", "machine"],

@@ -1,6 +1,5 @@
 import { pathToFileURL } from "node:url";
 import { words as help } from "../src/lib/words/help/en.ts";
-import { postsOf } from "../src/features/pages/company/posts.ts";
 import { articlesOf, topicsOf } from "../src/features/pages/help/articles.ts";
 import { words as pages } from "../src/lib/words/public/en.ts";
 import { hiddenNow, type Hidden } from "../src/lib/hidden.ts";
@@ -82,8 +81,7 @@ export async function runSmoke(options: Options) {
     "/for-makers",
     ...(off("store") ? [] : ["/how-makers-are-paid"]),
     "/press",
-    "/news",
-    ...postsOf(off).map(id => "/news/" + id),
+    "/changelog",
     "/terms",
     "/privacy",
     "/cookies",

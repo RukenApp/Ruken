@@ -16,7 +16,7 @@
   import green from "./art/ruken-logo-green.svg?no-inline";
   import white from "./art/ruken-logo-white.svg?no-inline";
   import { shown, type ColourCodes } from "./colours.ts";
-  import { dayOf } from "./posts.ts";
+  import { dayText, OPENED } from "../changelog/changes.ts";
 
   let { colours, aiFirst = aiLooksFirst }: { colours: ColourCodes; aiFirst?: boolean } = $props();
   const { locale } = getWords();
@@ -25,7 +25,7 @@
     w.facts.name,
     w.facts.where,
     // While Ruken is invite only it isn't open yet.
-    ...(page.data.beta ? [] : [{ label: w.facts.since, text: dayOf("open", locale) }]),
+    ...(page.data.beta ? [] : [{ label: w.facts.since, text: dayText(OPENED, locale) }]),
     w.facts.first,
     { label: w.facts.getsIn, text: aiFirst ? looks.ai : looks.person },
     w.facts.price,

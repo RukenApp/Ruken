@@ -4,6 +4,7 @@ export const loadThemeEditor = () => import("./ThemeEditor.svelte").then(module 
 export type { Deeper, Group } from "./deeper-shape.ts";
 export * from "./ladders.ts";
 export { default as GamePageScreen } from "./GamePageScreen.svelte";
+export const loadAchievementsList = () => import("./AchievementsList.svelte").then(module => module.default);
 export { default as LazyGrownUpGate } from "./LazyGrownUpGate.svelte";
 export { loadGamePageScreen, loadGrownUpGate, loadVersionPick } from "./load-gate.ts";
 export type { Age, GamePage, GameScreen, Gate } from "./page.ts";

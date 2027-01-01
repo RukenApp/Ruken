@@ -1,4 +1,5 @@
 <script module lang="ts">
+  import AchievementsList from "../features/games/AchievementsList.svelte";
   import { defineMeta } from "@storybook/sveltekit";
   import { words as reviewWords } from "../lib/words/reviews/en.ts";
   import { GamePageScreen, previewLook, type GamePage } from "../features/games/games.browser.ts";
@@ -96,7 +97,12 @@
 </script>
 
 {#snippet onGame(name: string, themed = false)}
-  <GamePageScreen {reviewWords} game={{ ...game, look: themed ? look : null }} onback={() => {}}>
+  <GamePageScreen
+    Achievements={AchievementsList}
+    {reviewWords}
+    game={{ ...game, look: themed ? look : null }}
+    onback={() => {}}
+  >
     {#snippet store()}<StoreTile store={view(name, tileOf)} {retry} />{/snippet}
   </GamePageScreen>
 {/snippet}

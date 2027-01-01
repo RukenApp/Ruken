@@ -46,47 +46,6 @@ export const words = {
     github: "https://github.com/RukenApp/Ruken",
     close: "Viens voir par toi-même.",
   },
-  news: {
-    title: "Actualités - Ruken",
-    headline: "Actualités",
-    intro: "Les nouvelles de Ruken.",
-    postTitle: (name: string) => `${name} - Ruken`,
-    /** `main` is what each post's blue button says, and `more` its last link. posts.ts says where both go. */
-    posts: {
-      friends: {
-        title: "Ta propre page, et des amis",
-        line: "Suis quelqu'un qui te suit aussi, et vous êtes amis.",
-        main: "Créer ta page",
-        text: [
-          "Tout le monde sur Ruken a maintenant une page, avec un nom, une image et une ligne de présentation. Tu peux retirer la tienne quand tu veux.",
-          "Suis quelqu'un qui te suit aussi, et vous êtes amis. Les amis peuvent s'envoyer des jeux. Ils voient aussi à quoi tu joues, et tu peux désactiver ça dans les Réglages.",
-          "Tu peux masquer ou bloquer n'importe qui. On ne le dit jamais à la personne.",
-        ],
-      },
-      open: {
-        title: "Ruken est ouvert",
-        line: "Des jeux rapides et amusants dans ton navigateur, et une personne joue à chacun avant sa sortie.",
-        main: "Voir les jeux",
-        more: "Comment on choisit",
-        text: [
-          "Ruken est ouvert sur ruken.io. C'est l'endroit où trouver des jeux rapides et amusants et y jouer directement dans ton navigateur, sur ton téléphone, ta tablette ou ton ordinateur.",
-          `${plays} Il n'y a pas de pub, et rien à télécharger.`,
-          "Le premier jeu est Floor Fifty. Rebondis plus haut, fais la course avec les autres.",
-          "S'inscrire est gratuit jusqu'au lancement, et on ne demande pas de carte.",
-        ],
-      },
-      studio: {
-        title: "Envoie ton jeu depuis le Studio",
-        line: "Ajoute ton jeu étape par étape, essaie-le, puis fais-le vérifier.",
-        main: "Envoyer ton jeu",
-        more: "Lire le guide des auteurs",
-        text: [
-          "Les auteurs peuvent maintenant envoyer un jeu depuis le Studio. Il demande une chose à la fois : le nom de ton jeu, ses fichiers sur GitHub, des clips du jeu en action et ce qu'il contient.",
-          "Tu peux d'abord essayer ton jeu, puis appuyer sur « Faire vérifier ». Rien ne sort tant qu'une personne n'y a pas joué. S'il y a quelque chose à corriger, le mot qu'on t'envoie dit quoi.",
-        ],
-      },
-    },
-  },
   press: {
     title: "Kit presse - Ruken",
     headline: "Kit presse",

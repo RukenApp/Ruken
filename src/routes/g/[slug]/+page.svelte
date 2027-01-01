@@ -315,6 +315,7 @@
         reviews={data.parts.reviews ? reviews : undefined}
         reviewWords={data.parts.pickReviews?.(words.locale)}
         talks={data.parts.talks ? talks : undefined}
+        Achievements={data.parts.achievements ?? undefined}
         {by}
         result={data.result}
         ondismiss={dismissResult}

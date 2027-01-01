@@ -1,6 +1,5 @@
 import { expect, test } from "@playwright/test";
 import { KINDS } from "../../../src/features/letters/letters.browser.ts";
-import { newestFirst } from "../../../src/features/pages/company/posts.ts";
 import { articlesOf, topics } from "../../../src/features/pages/help/articles.ts";
 import { openApp } from "../../support/phone.ts";
 import { waitForState } from "../../support/wait.ts";
@@ -52,8 +51,7 @@ test("robots and the sitemap answer, and a preview is kept out of search", async
     "/about",
     "/press",
     "/apps",
-    "/news",
-    ...newestFirst.map(id => "/news/" + id),
+    "/changelog",
     "/rules",
     "/contact",
     ...KINDS.map(kind => "/contact/" + kind),
@@ -126,9 +124,7 @@ test("each page to read has its own name, and a link to it shows a card with its
     "/for-makers",
     "/how-makers-are-paid",
     "/about",
-    "/news",
-    "/news/open",
-    "/news/friends",
+    "/changelog",
     "/press",
     "/help",
     "/help/topic/making",
