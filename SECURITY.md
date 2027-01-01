@@ -8,7 +8,7 @@ Say what you found, and how to see it happen. A person reads every report and an
 - Don't slow Ruken down or send it a flood of requests, and don't try to trick people.
 - Give us time to fix it before you tell anyone else.
 
-This covers ruken.io, the apps, the command line tool (`@ruken/cli`), the kit for games and Ruken's public code, but not the games other people made. A game belongs to its maker, but tell us if one can reach outside its own page.
+This covers ruken.io, the apps, the command line tool, the kit for games and Ruken's public code, but not the games other people made. If a game can reach outside its own page, that's a problem in Ruken, so tell us.
 
 ## Our promise
 

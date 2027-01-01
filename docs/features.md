@@ -1517,6 +1517,7 @@ Built and shut: `HELP_CHAT_SINCE` in `src/features/helpchat/gate.ts` is null, so
 - A private picture, from the foot of the front page to the staff's answer: `tests/journeys/contact.pw.ts` › `someone without an account reports a private picture, and staff answer it`
 - Copied work: `tests/journeys/contact.pw.ts` › `copied work leads to its notice, which says what it needs by keys alone`
 - The other ways to write, `/accessibility` and `/.well-known/security.txt`: `tests/journeys/contact.pw.ts` › `every way to write fits, and so does the page about using Ruken with a disability`
+- The promise to people who look for security problems is the same on `/contact/security` and in `SECURITY.md`: `tests/features/pages/security-promise.test.ts` › `promises security researchers the same on GitHub as on ruken.io`
 - `/licenses` names what other people made that Ruken is built with, and its lists open: `tests/journeys/contact.pw.ts` › `the lists of other people's code open from the Licenses page`. The site's list is made at each build, and stops the build when a license is missing. The apps' two are made by `node scripts/licenses.ts`: `tests/scripts/licenses.test.ts`.
 - What each kind needs, how many one place may send, the emails to the writer and the Owner, and when a message is deleted: `tests/features/letters/`
 

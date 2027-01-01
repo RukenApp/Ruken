@@ -79,7 +79,7 @@ export const words = {
       lines: [
         "Cuéntanos qué encontraste y cómo verlo.",
         "Usa tu propia cuenta. No mires, cambies ni guardes datos de otras personas. No hagas que Ruken vaya lento ni le envíes una avalancha de solicitudes, y no intentes engañar a nadie. Danos tiempo para arreglarlo antes de contárselo a nadie más. Esto cubre ruken.io, las apps, la herramienta de línea de comandos, el kit para juegos y el código público de Ruken, pero no los juegos que hicieron otras personas.",
-        "Si buscas problemas de seguridad de buena fe y sigues las reglas de esta página, no tomaremos acciones legales contra ti ni le pediremos a la policía que lo haga. Tienes nuestro permiso para buscar así, y eso no va contra nuestros Términos. Si rompes una regla sin querer, para y avísanos, y la promesa sigue en pie. No podemos prometerlo en nombre de nadie más, como el autor de un juego o una empresa que usamos.",
+        "Si buscas problemas de seguridad de buena fe y sigues las reglas de esta página, no tomaremos acciones legales contra ti ni le pediremos a la policía que lo haga. Tienes nuestro permiso para buscar así, y eso no va contra nuestros Términos. Si rompes una regla sin querer, detente y avísanos, y la promesa sigue en pie. No podemos prometerlo en nombre de nadie más, como el autor de un juego o una empresa que usamos.",
       ],
     },
     other: {
