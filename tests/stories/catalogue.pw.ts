@@ -62,6 +62,7 @@ for (const story of stories) {
     // Lazy cards can arrive after the screen behind them has already drawn a state.
     if (
       story.name.startsWith("FeedScreen TasteCard") ||
+      story.name.startsWith("GamePageScreen report") ||
       story.name.startsWith("TryCard") ||
       story.name === "Sent back ask to look again"
     )
