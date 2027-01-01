@@ -252,6 +252,7 @@
     return ++moves;
   }
   const asked: string[] = [];
+  const search = () => go(resolve("/search"));
   async function go(path: string, options?: Parameters<typeof goto>[1]) {
     const mine = stay();
     frame.onTheWay(path);
@@ -656,6 +657,7 @@
         current="feed"
         overClip
         inboxNew={data.inboxNew ?? page.data.inboxNew ?? 0}
+        onsearch={search}
         onpick={place => (place === "feed" ? choose("fresh") : press(place))}
       />
     {/snippet}
@@ -668,7 +670,8 @@
           icon="search"
           label={words.common.search}
           overClip
-          onclick={() => go(resolve("/search"))}
+          data-in-menu=""
+          onclick={search}
         />{/snippet}
     </TopRow>
     <main data-tab={tab} data-state={tab === "fresh" ? feedState : tabState}>

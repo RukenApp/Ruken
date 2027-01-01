@@ -19,18 +19,23 @@ const sells = (key: string) => [
 
 // A file can exist before its transaction commits, or after a cleanup fails.
 // Only a published reference makes a picture public.
-export async function pictureAccess(key: string, viewer: Viewer | null): Promise<"public" | "private" | null> {
+/** `staff` is a staff session whose job looks at games. A member's own sign-in opens nothing here, whoever they are. */
+export async function pictureAccess(
+  key: string,
+  viewer: Viewer | null,
+  staff = false,
+): Promise<"public" | "private" | null> {
   const publicId = publicIdOf(key);
   const published = await prisma().game.findFirst({
     where: { publicId, state: "live", OR: shows(key) },
     select: { id: true },
   });
   if (published) return "public";
-  if (!viewer) return null;
+  if (!viewer && !staff) return null;
   const preview = await prisma().game.findFirst({
     where: {
       publicId,
-      ...(viewer.isStaff ? {} : { makerUserId: { in: editsAs(viewer) } }),
+      ...(staff ? {} : { makerUserId: { in: editsAs(viewer!) } }),
       OR: [...shows(key), ...holds(key)],
     },
     select: { id: true },

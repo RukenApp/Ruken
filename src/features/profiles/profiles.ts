@@ -1,4 +1,4 @@
-export { followsPage, followCursor, makerPage, openPageOf, personItems, outgoing } from "./page.ts";
+export { followsPage, followCursor, makerPage, openPageOf, personItems, outgoing, topGameOf } from "./page.ts";
 export { pageEditor } from "./editor.ts";
 export {
   dropTaken,

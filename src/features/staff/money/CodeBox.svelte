@@ -1,4 +1,4 @@
-<!-- The six numbers from the code app, on every press that lets money leave. It is the staff sign-in's own six boxes
+<!-- The six numbers from the code app, on every press that lets money leave or gives someone on staff more. It is the staff sign-in's own six boxes
      (staff.html #login), with why the last ones didn't count under them. Reference: Xbox Game Pass's code entry. -->
 <script lang="ts">
   import CodeBoxes from "../../../lib/ui/CodeBoxes.svelte";
@@ -11,10 +11,12 @@
     value = $bindable(""),
     problem,
     busy = false,
+    line,
   }: {
     value?: string;
     /** Why the numbers before these didn't count. Whoever sets it empties `value`. */ problem?: CodeProblem;
     busy?: boolean;
+    /** Why it asks, for a press that isn't about money. */ line?: string;
   } = $props();
   const w = pickMoneyDeskWords(getWords().locale).code;
   let box: HTMLElement;
@@ -33,7 +35,7 @@
     now={busy ? "checking" : why ? "wrong" : "waiting"}
     bind:value
   />
-  <p>{w.line}</p>
+  <p>{line ?? w.line}</p>
 </div>
 
 <style>

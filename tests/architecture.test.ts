@@ -1664,6 +1664,7 @@ describe("the store, the kit, the money and creators", () => {
       "decideListing",
       "withReasons",
       "waitingLanguage",
+      "waitingLanguages",
     ].map(name => `src/features/checks/repository.ts ${name}`),
     ...["languagesIn", "add", "save", "asking", "send", "drop", "takeOff", "fillLanguage", "acceptLanguage"].map(
       name => `src/features/languages/repository.ts ${name}`,

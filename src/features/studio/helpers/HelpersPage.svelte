@@ -9,6 +9,7 @@
   import CopyButton from "../../../lib/ui/CopyButton.svelte";
   import FieldError from "../../../lib/ui/FieldError.svelte";
   import Icon from "../../../lib/ui/Icon.svelte";
+  import PasswordField from "../../../lib/ui/PasswordField.svelte";
   import Switch from "../../../lib/ui/Switch.svelte";
   import TextField from "../../../lib/ui/TextField.svelte";
   import Toast from "../../../lib/ui/Toast.svelte";
@@ -28,7 +29,7 @@
     lastUsedAt: Date | null;
     stopped: boolean;
   }
-  type Problem = keyof typeof w.wrong;
+  type Problem = keyof typeof wrong;
   let {
     reload,
     name,
@@ -54,13 +55,17 @@
     now: number;
     /** For the catalogue. */ sample?: { open?: "make" | "remove"; made?: string; problem?: Problem };
   } = $props();
-  const w = pickHelperWords(getWords().locale),
+  const words = getWords(),
+    by = words.gettingIn,
+    w = pickHelperWords(words.locale),
+    wrong = { ...w.wrong, wrongpw: by.wrongpw, locked: by.locked },
     p = w.page,
     g = w.github;
   let making = $state(untrack(() => sample.open === "make")),
     removing = $state(untrack(() => sample.open === "remove")),
     one = $state.raw<Key | undefined>(untrack(() => (sample.open === "remove" ? keys[0] : undefined)));
   let called = $state(""),
+    password = $state(""),
     can = $state<string>(untrack(() => (role === "numbers" ? "numbers" : "edit"))),
     busy = $state(false),
     problem = $state(untrack(() => sample.problem ?? "") as Problem | "");
@@ -94,7 +99,7 @@
         ? await response.json()
         : { problem: response.status === 401 || response.status === 403 ? "signedOut" : "failed" };
       if (!said.problem) return said;
-      problem = Object.hasOwn(w.wrong, said.problem) ? said.problem : "failed";
+      problem = Object.hasOwn(wrong, said.problem) ? said.problem : "failed";
     } catch {
       problem = "failed";
     }
@@ -104,11 +109,11 @@
     event.preventDefault();
     if (busy) return;
     busy = true;
-    const said = await send({ do: "make", name: called, role: can });
+    const said = await send({ do: "make", name: called, role: can, password });
     if (said?.key) {
       await reload();
       made = { key: said.key };
-      [making, called, told] = [false, "", p.made];
+      [making, called, password, told] = [false, "", "", p.made];
     }
     busy = false;
     await giveLostFocus(() => heading);
@@ -207,7 +212,8 @@
       }}
     />
     <ChoiceList {choices} bind:value={can} label={w.make.can} />
-    {#if problem && problem !== "name" && problem !== "long"}<FieldError text={w.wrong[problem]} />{/if}
+    <PasswordField label={by.yourPassword} bind:value={password} />
+    {#if problem && problem !== "name" && problem !== "long"}<FieldError text={wrong[problem]} />{/if}
   </form>
   {#snippet actions()}<Button
       wide
@@ -227,7 +233,7 @@
   keep={w.remove.keep}
   busyWord={w.remove.busy}
   state={busy ? "busy" : "rest"}
-  error={problem ? w.wrong[problem] : undefined}
+  error={problem ? wrong[problem] : undefined}
   onyes={() => one && remove(one)}
 />
 {#if told}{#key told}<Toast message={told} stays={!!sample.made} ongone={() => (told = "")} />{/key}{/if}

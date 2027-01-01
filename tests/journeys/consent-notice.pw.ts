@@ -289,9 +289,14 @@ test("on a public page the notice waits in the corner while the page stays open 
   // Every link of the foot can be scrolled out from under the card, and a press reaches it.
   for (const link of await page.locator("footer").getByRole("link").all()) {
     await link.focus();
-    const at = (await link.boundingBox())!,
-      card = (await notice.boundingBox())!;
-    expect(at.y + at.height <= card.y || at.x + at.width <= card.x).toBe(true);
+    // WebKit scrolls to what has the focus a moment after it gets it.
+    await expect
+      .poll(async () => {
+        const at = (await link.boundingBox())!,
+          card = (await notice.boundingBox())!;
+        return at.y + at.height <= card.y || at.x + at.width <= card.x;
+      })
+      .toBe(true);
   }
   await page.locator("footer").getByRole("link", { name: "Terms" }).click();
   await expect(page).toHaveURL("/terms");

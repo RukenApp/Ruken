@@ -227,16 +227,20 @@ export async function acceptExtra(tx: Prisma.TransactionClient, id: string, acce
 
 /**
  * Who may load an extra's picture. An accepted one is public, also after its maker took it out, because buyers keep it. One that
- * waits, and any of a game Ruken took down, is for its maker and staff.
+ * waits, and any of a game Ruken took down, is for its maker, and for a staff session whose job looks at games (`staff`).
  */
-export async function extraPicture(key: string, viewer: Viewer | null): Promise<"public" | "private" | null> {
+export async function extraPicture(
+  key: string,
+  viewer: Viewer | null,
+  staff = false,
+): Promise<"public" | "private" | null> {
   const game = { publicId: key.split("/")[1] };
   if (await prisma().gameExtra.count({ where: { pictureKey: key, game: { ...game, state: { not: "taken_down" } } } }))
     return "public";
-  if (!viewer) return null;
+  if (!viewer && !staff) return null;
   const where = {
     pictureKey: key,
-    game: { ...game, ...(viewer.isStaff ? {} : { makerUserId: { in: ownsAs(viewer) } }) },
+    game: { ...game, ...(staff ? {} : { makerUserId: { in: ownsAs(viewer!) } }) },
   };
   return (await prisma().extraDraft.count({ where })) || (await prisma().gameExtra.count({ where })) ? "private" : null;
 }

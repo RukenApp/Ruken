@@ -15,6 +15,8 @@
   import LanguagePicker from "../shell/LanguagePicker.svelte";
   import AskCard from "./AskCard.svelte";
   import Invites from "./Invites.svelte";
+  import CodeBox from "./money/CodeBox.svelte";
+  import type { CodeProblem } from "./rooms/asks.browser.ts";
   import { inJob, TICK_ROOMS, type Tick } from "./jobs.ts";
   import type { OwnerView, Worker } from "./rooms/owner.browser.ts";
   import { personAddress, pressTeam } from "./rooms/people.browser.ts";
@@ -55,6 +57,9 @@
     saving = $state(!!start?.saving),
     says = $state(start?.says ?? ""),
     toast = $state({ message: "", bad: false }),
+    /** The six numbers that giving a room takes, and why the last ones didn't count. */
+    code = $state(""),
+    problem = $state<CodeProblem>(),
     language = $state(false);
   let from = $state(start?.from),
     until = $state(start?.until),
@@ -69,7 +74,8 @@
   /** Whoever has the room by their job keeps it, so only a tick can be given or taken. */
   const takers = $derived(room ? view.people.filter(({ job }) => !inJob(job, room)) : []);
   const taker = $derived(takers.find(({ id }) => id === picked)),
-    takes = $derived(!!taker && !!room && taker.ticks.includes(room));
+    takes = $derived(!!taker && !!room && taker.ticks.includes(room)),
+    gives = $derived(!!taker && !takes);
   const holders = (tick: Tick) =>
     view.people
       .filter(one => has(one, tick))
@@ -87,6 +93,7 @@
       undefined,
       view.today.slice(0, 7),
     ];
+    [code, problem] = ["", undefined];
   }
   async function focusOn(name: string) {
     await drawn();
@@ -95,10 +102,11 @@
   /** Sends one press. The room is read again whatever came of it, as a press whose answer was lost was kept all the same. */
   async function press(name: string, path: string, body: object, said: string) {
     if (saving) return;
-    [saving, says] = [true, ""];
+    [saving, says, problem] = [true, "", undefined];
     const answer = await pressTeam<object>(path, "PUT", crypto.randomUUID(), body, words);
     await onagain();
     saving = false;
+    if (!answer.now && answer.code) return void ([code, problem] = ["", answer.code]);
     if (answer.says !== undefined)
       return void (asking ? (says = answer.says) : (toast = { message: answer.says, bad: true }));
     asking = undefined;
@@ -139,7 +147,7 @@
     void press(
       room,
       "people/" + taker.id,
-      { do: "tick", tick: room, on: !takes, version: taker.version },
+      { do: "tick", tick: room, on: !takes, version: taker.version, ...(!takes && { code }) },
       takes ? w.hand.took(name, taker.name) : w.hand.gave(name, taker.name),
     );
   }
@@ -318,6 +326,7 @@
             }))}
           />
         {/if}
+        {#if gives}<CodeBox bind:value={code} {problem} busy={saving} line={words.person.codeLine} />{/if}
         <Button wide variant="quiet" onclick={() => visit("/staff/people")}>{w.hand.add}</Button>
       {:else}
         <Calendar
@@ -358,7 +367,12 @@
           {w.away.save}
         </Button>
       {:else if takers.length}
-        <Button wide state={saving ? "busy" : taker ? "rest" : "disabled"} busyWord={words.shell.saving} onclick={hand}>
+        <Button
+          wide
+          state={saving ? "busy" : taker && (!gives || code.length === 6) ? "rest" : "disabled"}
+          busyWord={words.shell.saving}
+          onclick={hand}
+        >
           {!taker ? w.who.change : takes ? w.hand.take(taker.name) : w.hand.go(taker.name)}
         </Button>
       {/if}

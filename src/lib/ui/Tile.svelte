@@ -44,6 +44,7 @@
 <style>
   .tile {
     --field-bg: var(--felt);
+    --row-bg: var(--pg-bg);
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-3);
@@ -79,6 +80,9 @@
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-3);
     min-width: 0;
+  }
+  .body > :global(.rk-row) {
+    margin-top: 0;
   }
   .bottom {
     display: grid;

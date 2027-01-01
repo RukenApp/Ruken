@@ -357,7 +357,7 @@
       --menu-clear: var(--space-3);
     }
     .page:not(.bare, .bleed) :global(header.top[data-state]) {
-      padding-left: calc(2 * var(--space-3) + 4 * var(--target) + 5 * var(--space-1));
+      padding-left: calc(2 * var(--space-3) + var(--feed-menu));
     }
   }
   /* A computer has the menu as a rail down the left edge, with Ruken's mark atop it: the whole page starts after it,
@@ -367,7 +367,7 @@
       --menu-clear: var(--space-5);
     }
     .page:not(.bare, .bleed) {
-      padding-left: calc(var(--rail-width) + 2 * var(--space-5));
+      padding-left: var(--rail-clear);
     }
     .page:not(.bare, .bleed) :global(header.top[data-state]) {
       padding-left: var(--edge);

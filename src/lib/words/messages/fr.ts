@@ -33,6 +33,13 @@ export const words = {
     body: (site: string) =>
       `Ruken: compte supprimé dans 14 jours. Pour le garder, connecte-toi avant : ${site}/sign-in`,
   },
+  newSignIn: {
+    subject: "Nouvelle connexion à ton Ruken",
+    button: "Choisir un mot de passe",
+    device: { phone: "Téléphone", tablet: "Tablette", computer: "Ordinateur" },
+    body: (site: string, where: string) =>
+      `Ruken: nouvelle connexion à ton compte (${where}). Pas toi? Change de mot de passe: ${site}/forgot-password`,
+  },
   signInPaused: {
     subject: "La connexion à Ruken est en pause",
     button: "Choisir un mot de passe",

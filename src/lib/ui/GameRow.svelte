@@ -30,7 +30,7 @@
   } as const;
 </script>
 
-<button type="button" class="game" data-state={now ?? "rest"} {onclick}>
+<button type="button" class="game rk-row" data-state={now ?? "rest"} {onclick}>
   <span class="pic">{@render picture?.()}</span>
   <span class="words">
     <b>{name}</b>
@@ -47,11 +47,7 @@
     gap: var(--space-3);
     width: 100%;
     min-height: var(--target-big);
-    padding: var(--space-3) var(--space-2);
-    border: 0;
-    border-top: var(--thin-line) solid var(--wash);
-    border-radius: var(--radius-field);
-    background: none;
+    padding: var(--space-3);
     color: var(--chalk);
     text-align: left;
     cursor: pointer;

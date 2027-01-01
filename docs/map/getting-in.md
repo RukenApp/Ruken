@@ -12,7 +12,7 @@ Only here:
 
 | Component | What it is |
 |---|---|
-| **OpeningScreen** | "Ruken" on the felt green and one bar that fills; nothing to read or decide (`loading.html#app`). While Ruken is invite only it says "Private beta" under the word (`loading.html#app.beta`) |
+| **OpeningScreen** | "Ruken" on the felt green and one bar that fills; nothing to read or decide (`loading.html#app`). While Ruken is invite only it says "Private beta" under the word (`loading.html#app.beta`). Only for opening Ruken: from one of its pages to the next the page itself shows at once |
 | **GameLoadingCard** | the game's own clip blurred behind, its name and maker, the bar, one plain line, Back (`loading.html#game`) |
 | **CookiesNotice** | the first thing a new visitor sees: two switches (Finds what breaks, Shows what people like), Save, "What always stays" |
 | **ParentAnswerPage** | what a parent sees from the texted link, with no account and no feed behind it (`#parentask`, `#parentdone`) |

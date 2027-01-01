@@ -22,9 +22,10 @@ export const GET: RequestHandler = async ({ locals, params, request }) => {
     { files, looks } = locals.root,
     mayLock = mayLockPosts(looks),
     mayDecide = !!staff && may(staff.job, staff.ticks, "reports"),
+    seesGames = mayDecide || (!!staff && may(staff.job, staff.ticks, "to_check")),
     isTheirs = PHOTO_KEY.test(key) || BANNER_KEY.test(key);
   const access = PICTURE_KEY.test(key)
-    ? ((await pictureAccess(key, viewer)) ?? (await extraPicture(key, viewer)))
+    ? ((await pictureAccess(key, viewer, seesGames)) ?? (await extraPicture(key, viewer, seesGames)))
     : // Only a staff session whose job may decide what is held. `Viewer.isStaff` is a member's own, which opens nothing here.
       isTheirs
       ? await mediaAccess(key, viewer && ownsAs(viewer), mayDecide)

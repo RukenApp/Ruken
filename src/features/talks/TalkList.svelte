@@ -119,6 +119,7 @@
     white-space: nowrap;
   }
   section {
+    --row-bg: var(--pg-bg);
     display: grid;
     background: var(--pg-card);
     border-radius: var(--radius-tile);
