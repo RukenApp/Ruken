@@ -27,7 +27,7 @@
     current?: Place | "search";
     inboxNew?: number;
     overClip?: boolean;
-    /** The studio they use Ruken as, which stands in the place of You on every page. */
+    /** The studio they use Ruken as: its photo alone stands in the place of You, and its name is read aloud (owner, 2027-01-01). */
     using?: { name: string; photo: string | null } | null;
     /** Answers with a promise when it opens a page, and the pressed place is lit until that has come. */
     onpick?: (place: Place, button: HTMLElement) => unknown;
@@ -97,7 +97,7 @@
     >
       {#if place === "you" && using}
         <span class="as" aria-hidden="true">
-          <Face size="small" name={using.name} src={using.photo ?? undefined} /><span>{using.name}</span>
+          <Face size="small" name={using.name} src={using.photo ?? undefined} />
         </span>
       {:else}<Icon name={icon} />{/if}
       {#if place === "inbox" && inboxNew > 0}<span class="dot"><Dot kind="inbox" /></span>{/if}
@@ -145,16 +145,6 @@
   .as {
     --face-small: calc(var(--space-6) + var(--space-1));
     display: grid;
-    justify-items: center;
-    gap: var(--space-1);
-    max-width: var(--menu-item-narrow);
-    font: var(--weight-strong) var(--text-xs) / var(--line-tight) var(--font-text);
-  }
-  .as > span:last-child {
-    max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
   .dot {
     position: absolute;
@@ -194,10 +184,6 @@
       min-width: var(--target-small);
       min-height: var(--target-small);
     }
-    /* Back stands right beside it, so there is room for the studio's photo alone. */
-    .as > span:last-child {
-      display: none;
-    }
   }
   /* On a computer: one column down the left edge, with Ruken on top and Search among the places. It stands in the same spot on
      every page, so nothing moves when the page changes (owner, 2026-12-31): over a clip it is glass, on a solid page bare
@@ -229,10 +215,6 @@
     .item {
       min-width: var(--menu-item);
       min-height: var(--menu-item);
-    }
-    /* No wider than the other places, so the column stays put when they switch to a studio. */
-    .as {
-      max-width: var(--menu-item);
     }
     .solid {
       background: none;

@@ -77,9 +77,11 @@ test("a studio follows back, its team sees who did it, and no press lands on an 
     await expect(page.getByText("Only Owners and people who can edit see this")).toBeVisible();
     await checkPage(page);
 
-    // The menu says who they are on every page, and the inbox is the studio's.
+    // The menu shows who they are on every page by the picture alone, and the inbox is the studio's.
     await openApp(page, "/inbox");
-    await expect(page.getByRole("link", { name: "You: " + fern.name })).toBeVisible();
+    const you = page.getByRole("link", { name: "You: " + fern.name });
+    await expect(you).toBeVisible();
+    await expect(you).not.toContainText(fern.name);
     const row = page.getByRole("listitem").filter({ hasText: "Leo started following you" });
     await row.getByRole("button", { name: "Follow back: Leo" }).click();
     await expect(page.getByRole("status", { name: "Notice" }).or(page.locator(".toast"))).toContainText(

@@ -33,7 +33,7 @@
 </Story>
 <Story asChild name="a page of another account"><OutdatedCard open reload={visit} /></Story>
 <Story asChild name="the menu as a studio"><AppShell><MenuBar current="you" using={fern} /></AppShell></Story>
-<Story asChild name="the menu as a studio with a long name">
+<Story asChild name="the menu as a studio with no photo">
   <AppShell><MenuBar current="feed" using={longFern} /></AppShell>
 </Story>
 <Story asChild name="after a press as a studio" tags={["display"]}>
