@@ -6,16 +6,35 @@ import { openApp } from "../support/phone.ts";
 import { waitForState } from "../support/wait.ts";
 
 const clip = (page: Page) => page.locator("[data-current=true] .clip");
+/** Seconds into the clip. */
 const time = (page: Page) =>
   clip(page)
     .locator("video")
     .evaluate((video: HTMLVideoElement) => video.currentTime);
+/**
+ * Opens the feed with its clip under way. About once in 80 opens WebKit on Linux says a clip plays, with all of it there, while its
+ * clock never starts (docs/superpowers/flaky/2027-01-01-clip-clock-stands-still-webkit.md). Only that is opened again, once.
+ */
+async function openMoving(page: Page) {
+  for (const last of [false, true]) {
+    await openApp(page);
+    await waitForState(clip(page), "playing");
+    const moves = expect.poll(() => time(page), last ? {} : { timeout: 4000 }).toBeGreaterThan(0.1);
+    if (last) return moves;
+    if (
+      await moves.then(
+        () => true,
+        () => false,
+      )
+    )
+      return;
+  }
+}
 
 test("the feed's clip leaves its last frame while the next page comes, and goes on from there on the way back", async ({
   page,
 }) => {
-  await openApp(page);
-  await waitForState(clip(page), "playing");
+  await openMoving(page);
   const slug = await page.locator("[data-current=true]").getAttribute("data-slug");
   await page.evaluate(() => {
     const seen = ((window as unknown as { seen: string[] }).seen = []) as string[];
