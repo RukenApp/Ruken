@@ -221,6 +221,8 @@
   /** No answer came to a code. It may have been right, which uses it up. */
   let codeLost = false;
   const checking = $derived(sheet === "code" || sheet === "newpw");
+  /** Nothing goes to an email that no account uses, so this card never says that it did. */
+  const maybe = $derived(sheet === "newpw" && way === "email");
   const busy = $derived(
     $formMachine === "sending" || $challenge === "checking" || ["checking", "sending", "saving"].includes(reason),
   );
@@ -653,12 +655,12 @@
           {/if}
         {/if}
         {#if checking}
-          <p>{by.sent(number)}</p>
+          <p>{maybe ? e.gettingIn.sentIf(number) : by.sent(number)}</p>
           <CodeBoxes
             fieldsOnly
             label={codeWords.label}
             wrong={codeWords.wrong}
-            resent={codeWords.resent}
+            resent={maybe ? e.gettingIn.resentIf : codeWords.resent}
             bind:value={digits}
             now={codeState}
             oncomplete={sheet === "code" ? () => submit() : undefined}

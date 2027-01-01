@@ -52,6 +52,9 @@ export const fine: Fine = {
   "messages:passwordChanged.body": {
     "has English in it: forgot, password": "It is the end of an address, /forgot-password",
   },
+  "messages:newSignIn.body": {
+    "has English in it: forgot, password": "It is the end of an address, /forgot-password",
+  },
   "messages:signInPaused.body": {
     "has English in it: forgot, password": "It is the end of an address, /forgot-password",
   },

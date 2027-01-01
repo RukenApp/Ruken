@@ -3,9 +3,13 @@ import { makeSignature } from "better-auth/crypto";
 import { accountFixture, secret } from "../support/accounts.ts";
 import { GAMES_PORT } from "../support/games-gate.ts";
 import { words as browser } from "../../src/lib/words/browser/en.ts";
+import { MAKER_AGREEMENT_VERSION } from "../../src/features/games/agreement.ts";
 import { openApp } from "../support/phone.ts";
-import { cardGivesFocusBack, passStaffDoor } from "../support/staff.ts";
-import { waitForState } from "../support/wait.ts";
+import { keepTexted, settingsFixture } from "../support/settings.ts";
+import { cardGivesFocusBack, passStaffDoor, takeOffStaff } from "../support/staff.ts";
+import { completeGame, studio } from "../support/studio.ts";
+import { pageHasSettled, waitForState } from "../support/wait.ts";
+import { checkPage } from "./inbox/check-page.ts";
 
 async function fixture(page: Page, info: TestInfo, role?: "curator" | "moderator") {
   const { db } = accountFixture(page, info, "620");
@@ -341,6 +345,125 @@ test("a curator sees held changes and plays a waiting game without a player sess
     await expect(session).toHaveCount(0);
     await expect(play).toBeFocused();
     expect(await db.playSession.count({ where: { userId } })).toBe(0);
+  } finally {
+    await close();
+  }
+});
+
+test("a checker plays a new game and lets it in, and its maker reads the day it comes out", async ({
+  page,
+  browser,
+}, info) => {
+  const fixture = await studio(page, info, "254"),
+    { db, id, slug, button } = fixture,
+    desk = await browser.newPage({ ...info.project.use }),
+    checker = await settingsFixture(desk, info, "255");
+  try {
+    // Sent by its maker's own press, with files that really play: nothing here is written for the staff page.
+    const { base, pull } = await completeGame(page, fixture, false),
+      where = { id: pull.gameId };
+    await db.makerAgreement.create({ data: { userId: id, version: MAKER_AGREEMENT_VERSION, acceptedAt: new Date() } });
+    await openApp(page, base + "/check");
+    await waitForState(page.locator("#check"), "ready");
+    await page.getByRole("checkbox", { name: "Yes, I made it or have permission.", exact: true }).check();
+    await button("Send for a check").click();
+    await waitForState(page.locator("#live"), "waiting");
+
+    await passStaffDoor(db, desk.context(), checker.id, { id: checker.sessionId }, "checker");
+    const press = (name: string) => desk.getByRole("button", { name, exact: true }),
+      session = desk.locator(".session");
+    await openApp(desk, "/staff/games/" + slug);
+    await press("Play it yourself").click();
+    await waitForState(session, "ready");
+    await expect(session.locator("iframe").contentFrame().locator("canvas")).toBeVisible();
+    await press("Stop playing").click();
+    await expect(session).toHaveCount(0);
+    await press("Let it in").click();
+    const sure = desk.getByRole("dialog");
+    await pageHasSettled(desk, "dialog[open]");
+    await checkPage(desk);
+    await sure.getByRole("button", { name: "Let it in", exact: true }).click();
+    await waitForState(desk.locator(".staff"), "decided");
+    await expect(desk.locator(".staff [role=status]")).toBeFocused();
+
+    // It has left the list, and the page of the game itself says who let it in.
+    await openApp(desk, "/staff/games");
+    await expect(desk.locator('[data-staff-room="games"]')).toHaveAttribute("data-state", /^(ready|empty)$/);
+    await expect(desk.getByRole("button", { name: new RegExp(slug) })).toHaveCount(0);
+    await openApp(desk, "/staff/games/" + slug);
+    await expect(desk.locator("[data-decision]")).toBeVisible();
+    await expect(press("Let it in")).toHaveCount(0);
+    expect(await db.gameReview.findMany({ where: { gameId: where.id } })).toMatchObject([
+      { decision: "accepted", staffUserId: checker.id, goesOutOn: expect.any(Date) },
+    ]);
+    // Until the day comes its maker reads that it waits, and nobody can play it.
+    await openApp(page, base);
+    await waitForState(page.locator("#live"), "waiting");
+    expect((await desk.request.get("/g/" + slug)).status()).toBe(404);
+  } finally {
+    await db.game.updateMany({
+      where: { slug },
+      data: { state: "thrown_away", pendingSince: null, pendingPullId: null },
+    });
+    await takeOffStaff(db, checker.id);
+    // What they played holds on to them, as a text does.
+    await keepTexted(checker);
+    await desk.close();
+    await fixture.finish();
+  }
+});
+
+test("a reported game is left up, and whoever reported it hears", async ({ page }, info) => {
+  const { id, slug, name, db, userId, close } = await fixture(page, info, "moderator"),
+    reporter = await db.user.create({ data: { email: slug + "@test.ruken.invalid", name: "Reporter" } }),
+    at = new Date();
+  try {
+    await db.gameReport.create({
+      data: { userId: reporter.id, gameId: id, madeAt: at, changedAt: at, reason: "ads", note: "Ads." },
+    });
+    await openApp(page, "/staff/reports/" + slug);
+    await page.getByRole("button", { name: "Leave it up", exact: true }).click();
+    const sure = page.getByRole("dialog");
+    await expect(sure).toContainText(`Leave ${name} up and close these reports?`);
+    await sure.getByRole("button", { name: "Leave it up", exact: true }).click();
+    await waitForState(page.locator(".staff"), "decided");
+    await expect(page.locator(".staff [role=status]")).toBeFocused();
+    await openApp(page, "/staff/reports");
+    await expect(page.locator('[data-staff-room="reports"]')).toHaveAttribute("data-state", /^(ready|empty)$/);
+    await expect(page.getByRole("button", { name: new RegExp(name) })).toHaveCount(0);
+    expect((await db.game.findUniqueOrThrow({ where: { id } })).state).toBe("live");
+    expect(await db.reportOutcome.findMany({ where: { userId: reporter.id }, select: { outcome: true } })).toEqual([
+      { outcome: "left_up" },
+    ]);
+    expect(await db.staffRecord.count({ where: { actorId: userId, action: { endsWith: "leave_up" } } })).toBe(1);
+  } finally {
+    await close();
+  }
+});
+
+test("a game that is out is taken down from its own staff page, with no report", async ({ page }, info) => {
+  const { id, slug, db, userId, close } = await fixture(page, info, "moderator");
+  try {
+    await openApp(page, "/staff/games/" + slug);
+    await page.getByRole("button", { name: "Take it down", exact: true }).click();
+    const card = page.getByRole("dialog"),
+      go = card.getByRole("button", { name: "Take it down", exact: true });
+    await go.click();
+    await expect(card.getByRole("alert")).toBeVisible();
+    await card.getByRole("textbox").fill("It copies another game.");
+    await go.click();
+    await waitForState(page.locator(".staff"), "decided");
+    expect(await db.game.findUniqueOrThrow({ where: { id } })).toMatchObject({
+      state: "taken_down",
+      stateReason: "It copies another game.",
+    });
+    expect(await db.gameReview.findFirstOrThrow({ where: { gameId: id } })).toMatchObject({
+      decision: "taken_down",
+      staffUserId: userId,
+    });
+    await page.context().clearCookies();
+    await openApp(page, "/g/" + slug);
+    await waitForState(page.locator("[data-game-page]"), "gone");
   } finally {
     await close();
   }

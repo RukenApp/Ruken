@@ -40,6 +40,8 @@ test("a friend's game shows in Your turn with a dot, Remove takes it away only a
       }
       await route.continue();
     });
+    // Undo leaves after four seconds, and a slow computer can take longer than that to get to it.
+    await page.evaluate(() => document.documentElement.style.setProperty("--toast-stay", "60000ms"));
     const remove = page.getByRole("button", { name: "Remove from Your turn" });
     if (info.project.name.endsWith(" phone")) {
       const more = page.locator('[data-action="more"]');
@@ -80,6 +82,11 @@ test("a friend's game shows in Your turn with a dot, Remove takes it away only a
     await expect(page.locator("[data-moving]")).toHaveAttribute("data-moving", "no");
     await expect(page.getByText("That's all your friends sent")).toBeVisible();
     await page.getByText("Back to Fresh").click();
+    await expect(tab).not.toHaveAttribute("data-new");
+    // That it was seen is kept: the dot stays away when the feed opens again.
+    await openApp(page, "/feed");
+    await waitForState(page.locator('[data-tab="fresh"]'), "ready");
+    await expect(tab).toHaveAccessibleName("Your turn");
     await expect(tab).not.toHaveAttribute("data-new");
   } finally {
     release.resolve();

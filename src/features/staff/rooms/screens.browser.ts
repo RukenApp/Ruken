@@ -22,6 +22,7 @@ export { default as Practice } from "../Practice.svelte";
 export { default as FixForm } from "../money/FixForm.svelte";
 export { default as ToCheck } from "../ToCheck.svelte";
 export { default as CaseScreen } from "../CaseScreen.svelte";
+export { default as LanguagesCase } from "../LanguagesCase.svelte";
 export { default as ListingCase } from "../ListingCase.svelte";
 export { default as Held } from "../Held.svelte";
 export { default as HiddenPosts } from "../HiddenPosts.svelte";

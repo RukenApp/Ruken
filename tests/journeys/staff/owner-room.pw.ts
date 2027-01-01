@@ -2,7 +2,7 @@
 import { expect, test } from "@playwright/test";
 import { openApp } from "../../support/phone.ts";
 import { settingsFixture } from "../../support/settings.ts";
-import { endOwner, passAsOwner, passStaffDoor, putOnStaff, takeOffStaff } from "../../support/staff.ts";
+import { endOwner, passAsOwner, passStaffDoor, putOnStaff, takeOffStaff, typeNumbers } from "../../support/staff.ts";
 import { inTurn, pageHasSettled, waitForState } from "../../support/wait.ts";
 import { checkPage } from "../inbox/check-page.ts";
 
@@ -36,8 +36,14 @@ test("the owner gives someone a room, who then finds it, and takes it back", asy
     await card.getByRole("radio", { name }).click();
     await pageHasSettled(page);
     await checkPage(page);
-    await card.getByRole("button", { name: "Give it to " + name }).click();
-    await expect(card).toHaveCount(0);
+    const give = card.getByRole("button", { name: "Give it to " + name });
+    await expect(give).toBeDisabled();
+    // Every screen size presses as the same owner, and numbers count once.
+    await inTurn(db, "owner-numbers", async () => {
+      await typeNumbers(db, page, "seed-staff-owner");
+      await give.click();
+      await expect(card).toHaveCount(0);
+    });
     await expect(page.locator(".toast")).toContainText(`${name} has Set up now. It's in the record.`);
     await expect(setUp).toContainText(name);
     await expect(setUp.getByRole("button", { name: "Change" })).toBeFocused();

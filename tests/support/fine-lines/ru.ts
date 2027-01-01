@@ -32,6 +32,7 @@ export const fine: Fine = {
   "messages:deleting.body": { "English in it: sign": address },
   "messages:already.body": { "English in it: sign": address },
   "messages:passwordChanged.body": { "forgot, password": address },
+  "messages:newSignIn.body": { "forgot, password": address },
   "messages:signInPaused.body": { "forgot, password": address },
   "maker:checks.noReview": {
     "word for \\breviews?\\b": "Here review is the check by staff, which is проверка. A player's review is отзыв",

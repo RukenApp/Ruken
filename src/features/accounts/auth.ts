@@ -4,7 +4,15 @@ import { APIError, createAuthMiddleware } from "better-auth/api";
 import { phoneNumber } from "better-auth/plugins";
 import { systemClock, type Clock } from "../../lib/clock.ts";
 import type { RunInBackground } from "./ports.ts";
-import { type AccountDatabase, accountBy, authAdapter, hasMoney, isTaken, signOutEverywhere } from "./repository.ts";
+import {
+  type AccountDatabase,
+  accountBy,
+  authAdapter,
+  hasMoney,
+  isTaken,
+  signOutEverywhere,
+  whoSignedIn,
+} from "./repository.ts";
 import { bannedPhoneKey } from "../../lib/server/keys.ts";
 import type { Mailer } from "../../lib/server/mail.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
@@ -19,6 +27,7 @@ import { signInPausePlugin } from "./sign-in-pause-plugin.ts";
 import { clearSignInFailures } from "./sign-in-guards.ts";
 import { isEmail, namesOf, signsInWith, typedEmail } from "./email.ts";
 import { noticeMail, said, sendFailureCode, sendNotice } from "./notices.ts";
+import { sessionDetails } from "./session-label.ts";
 import { messagesIn } from "./text-words.ts";
 
 // better-auth at /api/auth, configured to fit the tables in prisma/schema/accounts.prisma:
@@ -58,6 +67,8 @@ export const PUBLIC_AUTH_PATHS: readonly string[] = ["/ok", "/get-session", "/si
 
 const ONE_DAY_SECONDS = 60 * 60 * 24;
 const TEN_MINUTES_SECONDS = 10 * 60;
+/** Joining signs in too, and so does a new password. Either is known to them, or has its own message. */
+const JUST_NOW_MS = 60_000;
 const PASSWORD_LENGTHS = { min: 8, max: 128 };
 
 export interface AuthOptions {
@@ -66,6 +77,8 @@ export interface AuthOptions {
   hasMoney?: (id: string) => Promise<boolean>;
   /** BETTER_AUTH_SECRET: signs session cookies. */
   secret: string;
+  /** What banned numbers are kept under, when `secret` was changed since. */
+  lasting?: string;
   /** BETTER_AUTH_URL: the site's own origin, e.g. https://ruken.example. */
   baseURL: string;
   /** Sends every email: codes and notices for people who sign in with an address, and a reset code to the one a member pays with. */
@@ -139,7 +152,7 @@ export function createAuth(options: AuthOptions) {
    * as emails.
    */
   async function sendSignUpCode(number: string, code: string): Promise<void> {
-    if (await isTaken(prisma, number, bannedPhoneKey(options.secret))) {
+    if (await isTaken(prisma, number, bannedPhoneKey(options.lasting ?? options.secret))) {
       const w = await messagesIn((await accountBy(prisma, number))?.language, options.language);
       await sendNotice({ texter, mailer }, number, said(w.already, options.baseURL, w.locale));
     } else if (isEmail(number)) {
@@ -173,6 +186,42 @@ export function createAuth(options: AuthOptions) {
     // The number may have changed hands and there is no email to send to. No number in the line.
     log("reset held for help");
     return "help";
+  }
+
+  /**
+   * Tells the owner by email of a sign-in on a kind of device, or in a country, where they were not signed in. A right password that
+   * somebody else has is quiet otherwise.
+   */
+  async function tellOfSignIn({
+    id,
+    userId,
+    userAgent,
+    createdAt,
+  }: {
+    id: string;
+    userId: string;
+    userAgent?: string | null;
+    createdAt: Date;
+  }) {
+    const account = await whoSignedIn(prisma, userId, id);
+    if (!account) return;
+    // By the time better-auth put on the session, as it did on these.
+    const justNow = [account.createdAt, ...account.accounts.map(({ updatedAt }) => updatedAt)];
+    if (justNow.some(at => createdAt.getTime() - at.getTime() < JUST_NOW_MS)) return;
+    const { email } = signsInWith(account),
+      to = email ?? account.paperEmail,
+      { device, place } = sessionDetails(userAgent ?? null),
+      kind = (label: string | null) => {
+        const one = sessionDetails(label);
+        return one.device + one.place.split(", ").at(-1);
+      };
+    if (!to || account.sessions.some(one => kind(one.userAgent) === kind(userAgent ?? null))) return;
+    const w = await messagesIn(account.language, options.language),
+      { newSignIn } = w,
+      where = [newSignIn.device[device], place].filter(Boolean).join(", ");
+    await mailer.send(
+      noticeMail(to, said({ ...newSignIn, body: site => newSignIn.body(site, where) }, options.baseURL, w.locale)),
+    );
   }
 
   return betterAuth({
@@ -390,6 +439,7 @@ export function createAuth(options: AuthOptions) {
                 httpOnly: true,
               });
             }
+            sendLater("new sign-in notice", () => tellOfSignIn(session));
           },
         },
       },
