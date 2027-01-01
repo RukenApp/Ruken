@@ -129,7 +129,7 @@ it("hands production only off and local, sends nothing, and answers no fake's ma
   const sent = spyOn(globalThis, "fetch").mockImplementation((() => {
     throw new Error("no request may leave");
   }) as never);
-  // Secrets a vendor might one day use change nothing: no adapter is built that reads one.
+  // Secrets a vendor might one day use change nothing in these four: no adapter of theirs is built that reads one.
   const vendors = ["GEMINI_API_KEY", "ANTHROPIC_API_KEY", "PICTURE_CHECK_API_KEY", "SAFE_BROWSING_API_KEY"];
   try {
     expect(namesOf(rootOf())).toEqual(none);
@@ -153,6 +153,9 @@ it("hands production only off and local, sends nothing, and answers no fake's ma
       saw: "not_checked",
     });
     expect(await links.check({ url: "https://" + UNSAFE_TEST_HOST + "/" })).toMatchObject({ verdict: "fine" });
+    // Its key also lets Claude write makers' pages in other languages. Only a maker's press asks it.
+    expect(made.root.translator.name).toBe("vendor");
+    expect(rootOf("http://localhost:4173", false).root.translator.name).toBe("fake");
     expect(sent).not.toHaveBeenCalled();
   } finally {
     for (const name of vendors) delete bindings[name];

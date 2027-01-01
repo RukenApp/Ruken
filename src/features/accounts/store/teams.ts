@@ -19,7 +19,7 @@ export async function named(
   if (!rows.length) return [];
   const studios = await db.user.findMany({
     where: { id: { in: rows.map(row => row.studioId) } },
-    select: { id: true, name: true, makerPage: { select: { name: true, handle: true } } },
+    select: { id: true, name: true, makerPage: { select: { name: true, handle: true, listed: true, photoKey: true } } },
   });
   return rows.flatMap(({ studioId, role, edits, working }) => {
     const studio = studios.find(({ id }) => id === studioId);
@@ -29,6 +29,7 @@ export async function named(
             id: studioId,
             name: studio.makerPage?.name ?? studio.name,
             handle: studio.makerPage?.handle ?? null,
+            photo: studio.makerPage?.listed && studio.makerPage.photoKey ? "/media/" + studio.makerPage.photoKey : null,
             role: roleOf({ role, edits }),
             working,
           },

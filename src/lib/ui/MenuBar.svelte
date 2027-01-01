@@ -4,9 +4,11 @@
      (`data-pad-menubar`, owner 2026-12-06 00:34 UTC). Reference: Game Pass (the frame). -->
 <script lang="ts">
   import Dot from "./Dot.svelte";
+  import Face from "./Face.svelte";
   import Icon from "./Icon.svelte";
   import Wordmark from "./Wordmark.svelte";
   import type { IconName } from "./icons.ts";
+  import { plainPress } from "./plain-press.ts";
   import { getWords } from "./words.ts";
 
   const words = getWords();
@@ -17,25 +19,29 @@
     current,
     inboxNew = 0,
     overClip = false,
+    using,
     onpick,
     onsearch,
   }: {
-    current?: Place;
+    /** Search is lit here too, but has a press of its own. */
+    current?: Place | "search";
     inboxNew?: number;
     overClip?: boolean;
+    /** The studio they use Ruken as, which stands in the place of You on every page. */
+    using?: { name: string; photo: string | null } | null;
     /** Answers with a promise when it opens a page, and the pressed place is lit until that has come. */
-    onpick?: (place: Place, button: HTMLButtonElement) => unknown;
+    onpick?: (place: Place, button: HTMLElement) => unknown;
     onsearch?: () => void;
   } = $props();
 
-  const places: { place: Place; icon: IconName }[] = [
-    { place: "feed", icon: "home" },
-    { place: "studio", icon: "plus" },
-    { place: "inbox", icon: "bell" },
-    { place: "you", icon: "you" },
+  const places: { place: Place; icon: IconName; href: string }[] = [
+    { place: "feed", icon: "home", href: "/feed" },
+    { place: "studio", icon: "plus", href: "/studio" },
+    { place: "inbox", icon: "bell", href: "/inbox" },
+    { place: "you", icon: "you", href: "/me" },
   ];
   let asked = $state.raw<{ place: Place }>();
-  function pick(place: Place, button: HTMLButtonElement) {
+  function pick(place: Place, button: HTMLElement) {
     const answer = onpick?.(place, button);
     if (!(answer instanceof Promise)) return;
     const mine = (asked = { place });
@@ -50,9 +56,14 @@
     asked = undefined;
   });
   const named = (place: Place) =>
-    place === "inbox" && inboxNew > 0 ? words.menu.inboxNew(inboxNew) : words.menu[place];
+    place === "inbox" && inboxNew > 0
+      ? words.menu.inboxNew(inboxNew)
+      : place === "you" && using
+        ? `${words.menu.you}: ${using.name}`
+        : words.menu[place];
 </script>
 
+<!-- eslint-disable svelte/no-navigation-without-resolve -- The menu's own four places. -->
 <nav
   class="menu"
   class:rk-glass={overClip}
@@ -63,23 +74,34 @@
 >
   <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- `home` lets a member past the front page's way to the feed. -->
   <a class="mark" href="/?home"><Wordmark short {overClip} /></a>
-  {#each places as { place, icon }, at (place)}
+  {#each places as { place, icon, href }, at (place)}
     {#if at === 1}
-      <button class="item search" type="button" aria-label={words.common.search} onclick={onsearch}>
+      <button
+        class="item search"
+        class:on={current === "search"}
+        type="button"
+        aria-label={words.common.search}
+        aria-current={current === "search" ? "page" : undefined}
+        onclick={onsearch}
+      >
         <Icon name="search" />
       </button>
     {/if}
-    <button
+    <a
       class="item"
       class:on={place === (asked?.place ?? current)}
-      type="button"
+      {href}
       aria-label={named(place)}
       aria-current={place === current ? "page" : undefined}
-      onclick={event => pick(place, event.currentTarget)}
+      onclick={plainPress(event => pick(place, event.currentTarget))}
     >
-      <Icon name={icon} />
+      {#if place === "you" && using}
+        <span class="as" aria-hidden="true">
+          <Face size="small" name={using.name} src={using.photo ?? undefined} /><span>{using.name}</span>
+        </span>
+      {:else}<Icon name={icon} />{/if}
       {#if place === "inbox" && inboxNew > 0}<span class="dot"><Dot kind="inbox" /></span>{/if}
-    </button>
+    </a>
   {/each}
 </nav>
 
@@ -114,10 +136,25 @@
     border-radius: var(--menu-item-radius);
     background: none;
     color: var(--chalk);
+    text-decoration: none;
     cursor: pointer;
   }
   .on {
     background: var(--menu-on);
+  }
+  .as {
+    --face-small: calc(var(--space-6) + var(--space-1));
+    display: grid;
+    justify-items: center;
+    gap: var(--space-1);
+    max-width: var(--menu-item-narrow);
+    font: var(--weight-strong) var(--text-xs) / var(--line-tight) var(--font-text);
+  }
+  .as > span:last-child {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .dot {
     position: absolute;
@@ -157,6 +194,10 @@
       min-width: var(--target-small);
       min-height: var(--target-small);
     }
+    /* Back stands right beside it, so there is room for the studio's photo alone. */
+    .as > span:last-child {
+      display: none;
+    }
   }
   /* On a computer: one column down the left edge, with Ruken on top and Search among the places. It stands in the same spot on
      every page, so nothing moves when the page changes (owner, 2026-12-31): over a clip it is glass, on a solid page bare
@@ -188,6 +229,10 @@
     .item {
       min-width: var(--menu-item);
       min-height: var(--menu-item);
+    }
+    /* No wider than the other places, so the column stays put when they switch to a studio. */
+    .as {
+      max-width: var(--menu-item);
     }
     .solid {
       background: none;

@@ -187,7 +187,7 @@ it("with every gate shut the tile and home stay only for Delete and Unlink", asy
     creator: { title: "Creator studio", line: "", waiting: null },
   });
   expect(await inside(async () => home(event(userId)))).toEqual({
-    menu: false,
+    menu: "computer",
     streams: null,
     studio: {
       tooYoung: false,

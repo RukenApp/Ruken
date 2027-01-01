@@ -1,6 +1,7 @@
 // Command: anything that saves (components.md section 9; spec section 11, "Command, with an idempotency key").
 import { pageQueue } from "./command-queue.ts";
 import { define } from "./machine.ts";
+import { pressedAs } from "./account.ts";
 import { WAIT_BUDGET_MS, realClock, type Clock } from "./budget.ts";
 
 export const command = define("idle", {
@@ -85,6 +86,7 @@ export function startCommand(send: (id: string) => Promise<boolean>, options: Co
         return;
       }
       id = newId();
+      pressedAs(id);
       go("tap");
     },
     retry(): void {

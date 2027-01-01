@@ -8,17 +8,19 @@
   import Icon from "./Icon.svelte";
   import type { UploadState } from "../machines/upload.ts";
   import { getWords } from "./words.ts";
+  import { pickPickingWords } from "../words/picking/index.ts";
 
   const words = getWords();
+  const w = pickPickingWords(words.locale);
 
-  type Why = keyof typeof words.file.why;
+  type Why = keyof typeof w.file.why;
   let {
     accept,
     now = "none",
     why,
     percent = 0,
     name,
-    pick = words.file.pick,
+    pick = w.file.pick,
     hint,
     onpick,
     onstop,
@@ -64,16 +66,16 @@
 >
   {#if now === "going"}
     <p class="name">{name}</p>
-    <ProgressBar value={percent / 100} label={words.file.going(percent)} />
-    <p class="quiet">{words.file.going(percent)}</p>
-    <Button variant="quiet" onclick={onstop}>{words.file.stop}</Button>
+    <ProgressBar value={percent / 100} label={w.file.going(percent)} />
+    <p class="quiet">{w.file.going(percent)}</p>
+    <Button variant="quiet" onclick={onstop}>{w.file.stop}</Button>
   {:else if now === "up"}
     <Icon name="check" />
     <p class="name">{name}</p>
-    <p class="quiet" role="status">{words.file.up}</p>
+    <p class="quiet" role="status">{w.file.up}</p>
   {:else if now === "failed"}
     <p class="name">{name}</p>
-    <FieldError text={words.file.failed} />
+    <FieldError text={w.file.failed} />
     <Button variant="quiet" onclick={onretry}><Icon name="restart" size="small" />{words.common.tryAgain}</Button>
   {:else}
     <input
@@ -87,10 +89,10 @@
     />
     <span class="mark"><Icon name="up" /></span>
     <Button onclick={() => input?.click()}>
-      {over ? words.file.drop : now === "refused" ? words.file.another : pick}
+      {over ? w.file.drop : now === "refused" ? w.file.another : pick}
     </Button>
     {#if hint}<p class="quiet">{hint}</p>{/if}
-    {#if now === "refused" && why}<FieldError text={words.file.why[why]} />{/if}
+    {#if now === "refused" && why}<FieldError text={w.file.why[why]} />{/if}
   {/if}
 </div>
 

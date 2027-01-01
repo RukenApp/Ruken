@@ -98,11 +98,13 @@ test("a sideways swipe, the shoulder buttons, and the arrow keys move between th
   const first = await page.locator("[data-current=true]").getAttribute("data-id");
   const swipe = (x: number) =>
     page.evaluate(start => {
+      // One touch that moves along, as Safari does it.
+      const point = { clientX: start, clientY: 200 };
       for (const [type, clientX] of [
         ["touchstart", start],
         ["touchend", start - 100],
       ] as const) {
-        const point = { clientX, clientY: 200 };
+        point.clientX = clientX;
         window.dispatchEvent(Object.assign(new Event(type), { touches: [point], changedTouches: [point] }));
       }
     }, x);

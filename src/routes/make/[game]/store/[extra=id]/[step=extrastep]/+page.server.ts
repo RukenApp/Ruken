@@ -9,6 +9,7 @@ export const load: PageServerLoad = async event => {
   // Only a new one that was not sent yet is asked question after question.
   return {
     ...page,
+    menu: false,
     step: event.params.step,
     onechange: event.url.searchParams.has("onechange") || page.extra.state !== "draft",
   };

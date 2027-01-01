@@ -26,9 +26,11 @@
           team: false,
           editors: false,
           history: false,
+          asStudio: false,
           deeper: false,
           notices: false,
           playerEmails: false,
+          translates: false,
         }}
       />
     </PublicFrame>
@@ -45,9 +47,11 @@
           team: true,
           editors: true,
           history: true,
+          asStudio: true,
           deeper: true,
           notices: true,
           playerEmails: true,
+          translates: true,
         }}
       />
     </PublicFrame>

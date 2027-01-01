@@ -9,7 +9,7 @@ export const load: PageServerLoad = async event => {
   if (game.state === "draft" && !params.has("page"))
     return { menu: false, initial: editorValues(game), onechange: params.has("onechange"), returnTo: "/check" };
   return {
-    menu: false,
+    menu: "computer",
     game: roomGame(game),
     fromPage: params.has("page") || !params.has("onechange"),
     hint: game.state === "live" && (await feedOf(event.locals.root).clipHint(game.id)),

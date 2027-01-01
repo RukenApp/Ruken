@@ -2,7 +2,8 @@ import { expect, test } from "@playwright/test";
 import { makeSignature } from "better-auth/crypto";
 import { words } from "../../src/lib/words/en.ts";
 import { accountFixture, secret } from "../support/accounts.ts";
-import { player } from "../support/feed-actions.ts";
+import { clip, player } from "../support/feed-actions.ts";
+import { hold } from "../support/hold.ts";
 import { openApp } from "../support/phone.ts";
 import { waitForState } from "../support/wait.ts";
 
@@ -33,7 +34,7 @@ test("the You page shows Keep playing with hours and the library's Played, Wishl
     expect(missing?.status()).toBe(404);
     await expect(page.getByText(words.notFound.title)).toBeVisible();
     await openApp(page, "/feed");
-    await page.getByRole("button", { name: "You", exact: true }).click();
+    await page.getByRole("link", { name: "You", exact: true }).click();
     await waitForState(page.locator('[data-you="home"]'), "ready");
     await expect(page.locator('[data-you="home"]').getByRole("link", { name: /Orbit Hop/ })).toContainText(
       "Played 2 hours",
@@ -96,6 +97,121 @@ test("You opens your own page at Library, with Saved and Liked beside what other
       expect(body, path).not.toContain("test-orbit-hop");
     }
   } finally {
+    await finish();
+  }
+});
+
+test("a later press wins over You while your page is still on its way", async ({ page }, info) => {
+  const { db, id, finish } = await player(page, info, "786");
+  const handle = "late-" + id.slice(0, 8);
+  try {
+    await db.makerPage.create({ data: { userId: id, name: "Fern", handle, listed: true } });
+    await clip(page);
+    const own = await hold(page, `**/@${handle}/__data.json*`);
+    await page.getByRole("link", { name: "You", exact: true }).click();
+    await own.asked;
+    const search = await hold(page, "**/search/__data.json*");
+    await page.getByRole("button", { name: words.common.search, exact: true }).first().click();
+    await search.asked;
+    // Yours comes first after all, and doesn't take the screen.
+    await own.release();
+    await search.release();
+    await expect(page.getByRole("searchbox")).toBeVisible();
+    await expect(page).toHaveURL("/search");
+  } finally {
+    await finish();
+  }
+});
+
+test("a later press keeps its page when You answers after it", async ({ page }, info) => {
+  const { db, id, finish } = await player(page, info, "710");
+  const handle = "slow-" + id.slice(0, 8);
+  const asked: string[] = [];
+  try {
+    await db.makerPage.create({ data: { userId: id, name: "Fern", handle, listed: true } });
+    await clip(page);
+    page.on("request", request => asked.push(new URL(request.url()).pathname));
+    const you = await hold(page, "**/me/__data.json*");
+    await page.getByRole("link", { name: "You", exact: true }).click();
+    await you.asked;
+    const search = await hold(page, "**/search/__data.json*");
+    await page.getByRole("button", { name: words.common.search, exact: true }).first().click();
+    await search.asked;
+    await you.release();
+    await search.release();
+    await expect(page.getByRole("searchbox")).toBeVisible();
+    await expect(page).toHaveURL("/search");
+    expect(asked.filter(path => path === "/search/__data.json")).toHaveLength(1);
+    expect(asked).not.toContain(`/@${handle}/__data.json`);
+  } finally {
+    await finish();
+  }
+});
+
+test("You goes to your own username, and Back leaves it with one press", async ({ page, browser }, info) => {
+  const { db, id, finish } = await player(page, info, "701");
+  const handle = "fern-" + id.slice(0, 8),
+    renamed = "moss-" + id.slice(0, 8);
+  const you = page.locator("nav.menu").getByRole("link", { name: words.menu.you, exact: true });
+  const guest = await browser.newPage({ baseURL: info.project.use.baseURL! });
+  try {
+    // Without a page of their own, You stands at its plain address.
+    await openApp(page, "/me");
+    await expect(page).toHaveURL("/me");
+    await waitForState(page.locator('[data-you="home"]'), "empty");
+
+    await db.makerPage.create({ data: { userId: id, name: "Fern", handle, listed: true } });
+    const answer = await page.request.get("/me", { maxRedirects: 0 });
+    expect(answer.status()).toBe(303);
+    expect(answer.headers().location).toBe("/@" + handle);
+    expect(answer.headers()["cache-control"]).toContain("no-store");
+
+    await openApp(page, "/feed");
+    await page.evaluate(() => (document.documentElement.dataset.samePage = "yes"));
+    await you.click();
+    await expect(page).toHaveURL("/@" + handle);
+    await waitForState(page.locator('[data-you="home"]'), "empty");
+    await expect(you).toHaveAttribute("aria-current", "page");
+    // You again stays, and adds nothing for Back to go through.
+    await you.click();
+    await expect(page).toHaveURL("/@" + handle);
+    await waitForState(page.locator('[data-you="home"]'), "empty");
+    await page.goBack();
+    await expect(page).toHaveURL("/feed");
+    await page.goForward();
+    await expect(page).toHaveURL("/@" + handle);
+    await expect(page.locator("html")).toHaveAttribute("data-same-page", "yes");
+
+    // Everyone else gets the page at that address without what is only theirs, and is asked to sign in at /me.
+    await openApp(guest, "/@" + handle);
+    await expect(guest.getByRole("heading", { name: "Fern" })).toBeVisible();
+    await expect(guest.locator("[data-you]")).toHaveCount(0);
+    await expect(guest.getByRole("tab", { name: "Saved" })).toHaveCount(0);
+    await expect(guest.getByRole("button", { name: words.feed.settings })).toHaveCount(0);
+    await guest.goto("/me");
+    expect(new URL(guest.url()).searchParams.get("next")).toBe("/me");
+
+    // A new username while the old one is one Back away, from another page of the app and from a whole new one.
+    const feed = page.locator("nav.menu").getByRole("link", { name: words.menu.feed, exact: true });
+    await feed.click();
+    // The address changes before the page does, and Back in between never leaves the old one.
+    await expect(feed).toHaveAttribute("aria-current", "page");
+    await expect(page).toHaveURL("/feed");
+    await db.makerPage.update({ where: { userId: id }, data: { handle: renamed } });
+    await page.goBack();
+    await expect(page).toHaveURL("/@" + renamed);
+    await waitForState(page.locator('[data-you="home"]'), "empty");
+    await openApp(page, "/settings");
+    await db.makerPage.update({ where: { userId: id }, data: { handle } });
+    await page.goBack();
+    await expect(page).toHaveURL("/@" + handle);
+    await waitForState(page.locator('[data-you="home"]'), "empty");
+    // An address that never was theirs says so.
+    await openApp(page, "/@" + renamed);
+    await waitForState(page.locator("[data-maker-page]"), "gone");
+    await expect(page).toHaveURL("/@" + renamed);
+  } finally {
+    await guest.close();
     await finish();
   }
 });

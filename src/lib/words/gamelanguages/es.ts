@@ -10,7 +10,7 @@ const missing = (n: number) => counts(n, { one: "# línea nueva aún no está", 
 export const words = {
   locale: "es",
   title: "Idiomas",
-  lede: "Los jugadores ven tu página en su idioma cuando lo agregas.",
+  lede: "Agrega un idioma para escribir tu página con tus propias palabras.",
   add: "Agregar un idioma",
   english: { name: "Inglés", line: "Tu texto · la página y la tienda", pill: "Original" },
   foot: {

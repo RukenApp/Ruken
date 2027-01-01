@@ -47,6 +47,7 @@ An older version ignores what newer tables say, and the tables stay. **Fix forwa
 |---|---|
 | The box about a game being yours (`game_is_mine`) | Asks nobody, and lets a game be sent without it. What makers said before stays. A game sent meanwhile has no such record, and isn't asked again unless it is sent back |
 | Emails about new games from makers people follow (`follow_emails`) | Sends none, and its unsubscribe links open nothing. What people picked stays |
+| Using Ruken as a studio (`shared_studios`) | Has everyone as themselves, on every phone and computer, and the switch is gone. What a studio follows, likes and saves stays, and so does the record of who did it. No part of that record is cleared after its year until the newer version is back |
 | Agreeing to the Terms (`terms_agreed`) | Keeps no record of who agreed, so whoever joins meanwhile is asked once the newer version is back. It deletes an account and leaves which Terms it agreed to, and when |
 | The urgent reasons to report (`urgent_report_reasons`) | Doesn't know the three new reasons, so a staff page that reads a report or a taken-down page with one can fail. Count them first: `SELECT count(*) FROM "GameReport" WHERE reason IN ('child_harm', 'private_picture', 'danger')`, and the same for `PageReport` and `PageTakedown`. If any isn't 0, fix forward. Postgres can't take a value out of a list, so there is no file for this |
 | Letters from /contact (`contact_letters`) | Has no such page, shows staff none and reminds nobody of the days left. The letters stay, so answer what is due before the days run out |
@@ -157,7 +158,7 @@ Neon can go back only as far as its history, and it is one company with one acco
 
 | What | Made by | When | Kept |
 |---|---|---|---|
-| `db/<time>.dump.age`: the whole database, locked with the backup key | `.github/workflows/backup.yml`, which puts each copy back into an empty database and compares every table before it stores it | Every night, about 07:41 UTC | 12 days. Nothing can change or delete one in its first 11 |
+| `db/<time>.dump.age`: the whole database, locked with the backup key | `.github/workflows/backup.yml`, which puts each copy back into an empty database and compares every table before it stores it | Once a day, from 07:41 UTC. GitHub can start it hours late or not at all, so there are three more tries, until 17:41 | 12 days. Nothing can change or delete one in its first 11 |
 | `files/…`: the games' files, clips and pictures | the `ruken-backup` Worker (`cloudflare/backup/`) | Every six hours | While the file is on Ruken |
 | `was/<day>/…`: files that were deleted or replaced | the same Worker | Every six hours | 12 days |
 

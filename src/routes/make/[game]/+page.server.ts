@@ -60,7 +60,7 @@ const askersOf = async ({ root, person }: App.Locals, id: string, makerUserId: s
 export const load: PageServerLoad = async event => {
   const { game, games, userId } = await owned(event, event.params.game, "private, no-store");
   // They open nothing but its numbers and reviews, so an unfinished game has nothing for them yet.
-  if (event.locals.studio?.role === "numbers") return { menu: false, looks: true as const, game: roomGame(game) };
+  if (event.locals.studio?.role === "numbers") return { menu: "computer", looks: true as const, game: roomGame(game) };
   const edits = !!game.hand?.edits;
   if (game.state === "draft") redirect(303, "/make/" + game.slug + "/" + (await nextStep(game, games, userId)));
   const checks = createChecks(event.locals.root);
@@ -89,7 +89,7 @@ export const load: PageServerLoad = async event => {
     ]);
   const trying = owns && tries(event.locals.root).has(game) && (!!game.pendingPullId || !live || testing);
   return {
-    menu: false,
+    menu: "computer",
     looks: false as const,
     trying,
     testing,

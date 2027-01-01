@@ -15,6 +15,7 @@
   import { giveLostFocus } from "../../../lib/ui/give-focus.ts";
   import { getWords } from "../../../lib/ui/words.ts";
   import { pickStudiosWords } from "../../../lib/words/studios/index.ts";
+  import { pickUsingWords } from "../../../lib/words/using/index.ts";
   import { press, wrongOf, type Said } from "./press.ts";
   import { ROLES, type TeamPerson, type TeamView } from "../../studios/studios.browser.ts";
   import RoomTop from "../../shell/RoomTop.svelte";
@@ -27,19 +28,23 @@
     reload,
     team,
     edits = false,
+    uses = false,
     sample,
   }: {
     visit?: (path: string) => void;
     /** Reads the team again after a change. */ reload: () => Promise<void>;
     team: TeamView;
     /** Someone can be let edit here. */ edits?: boolean;
+    /** They can use Ruken as the studio. */ uses?: boolean;
     /** For the catalogue: the card that is open, whose, and what was wrong. */ sample?: {
       open?: Open;
       who?: string;
       problem?: string;
     };
   } = $props();
-  const w = pickStudiosWords(getWords().locale),
+  const { locale } = getWords(),
+    u = pickUsingWords(locale);
+  const w = pickStudiosWords(locale),
     { team: t, invite: i, change: c, leave: l } = w;
 
   let open = $state<Open | undefined>(untrack(() => sample?.open)),
@@ -67,7 +72,7 @@
       return {
         value,
         title: w.role[value],
-        line: !off ? w.roleLine[value] : value === "owner" ? c.notOwner : c.notEditor,
+        line: !off ? can(value) : value === "owner" ? c.notOwner : c.notEditor,
         off,
       };
     }),
@@ -135,6 +140,7 @@
     saving = answer.done ? "" : "failed";
     await tick();
   }
+  const can = (level: (typeof ROLES)[number]) => (uses ? u.level[level](team.name) : w.roleLine[level]);
   const seen = (on: boolean) => (on ? t.shown : t.hidden);
 </script>
 
@@ -152,50 +158,63 @@
     </p>
   </div>
   {#if owner}<Button wide onclick={() => show("invite")}>{t.invite}</Button>{/if}
-  <ul class="panel" data-people>
-    {#each team.people as person (person.handle)}
-      {@const line = `${w.role[person.role]} · ${seen(person.shown)}`}
-      <li>
-        {#if person.you}
-          <Row title={t.you(person.name)} {line}>{#snippet picture()}{@render face(person)}{/snippet}</Row>
-          {#if person.young}<p class="hint young">{t.young}</p>
-          {:else}<Switch
-              checked={person.shown}
-              title={t.show}
-              state={saving === "saving" ? "saving" : saving === "failed" ? "failed" : "rest"}
-              onchange={shown}
-            />{/if}
-        {:else if owner}
-          <Row title={person.name} {line} onclick={() => show("role", person)}>
-            {#snippet picture()}{@render face(person)}{/snippet}
-          </Row>
-        {:else}
-          <Row title={person.name} {line}>{#snippet picture()}{@render face(person)}{/snippet}</Row>
-        {/if}
-      </li>
+  <div class="stack" data-people>
+    {#each given as level (level)}
+      <section class="panel group" data-level={level} aria-labelledby="level-{level}">
+        <h2 id="level-{level}">{w.role[level]}</h2>
+        <p class="hint">{can(level)}</p>
+        <ul>
+          {#each team.people.filter(({ role }) => role === level) as person (person.handle)}
+            <li>
+              {#if person.you}
+                <Row title={t.you(person.name)} line={seen(person.shown)}>
+                  {#snippet picture()}{@render face(person)}{/snippet}
+                </Row>
+                {#if person.young}<p class="hint young">{t.young}</p>
+                {:else}<Switch
+                    checked={person.shown}
+                    title={t.show}
+                    state={saving === "saving" ? "saving" : saving === "failed" ? "failed" : "rest"}
+                    onchange={shown}
+                  />{/if}
+              {:else if owner}
+                <Row title={person.name} line={seen(person.shown)} onclick={() => show("role", person)}>
+                  {#snippet picture()}{@render face(person)}{/snippet}
+                </Row>
+              {:else}
+                <Row title={person.name} line={seen(person.shown)}>
+                  {#snippet picture()}{@render face(person)}{/snippet}
+                </Row>
+              {/if}
+            </li>
+          {/each}
+          {#each team.asked.filter(({ role }) => role === level) as person (person.handle)}
+            <li class="asked">
+              <Row title={person.name} line={t.waiting(w.role[person.role])}>
+                {#snippet picture()}{@render face(person)}{/snippet}
+              </Row>
+              <Button
+                variant="quiet"
+                state={busy ? "disabled" : "rest"}
+                aria-label={t.takeBackOf(person.name)}
+                onclick={() => send({ do: "take-back", who: person.handle }, () => i.back(person.name))}
+              >
+                {t.takeBack}
+              </Button>
+            </li>
+          {/each}
+        </ul>
+      </section>
     {/each}
-    {#each team.asked as person (person.handle)}
-      <li class="asked">
-        <Row title={person.name} line={t.waiting(w.role[person.role])}>
-          {#snippet picture()}{@render face(person)}{/snippet}
-        </Row>
-        <Button
-          variant="quiet"
-          state={busy ? "disabled" : "rest"}
-          aria-label={t.takeBackOf(person.name)}
-          onclick={() => send({ do: "take-back", who: person.handle }, () => i.back(person.name))}
-        >
-          {t.takeBack}
-        </Button>
-      </li>
-    {/each}
-  </ul>
-  {#if problem && !open}<FieldError text={said} />{/if}
-  <div class="panel group">
-    <h2>{t.who}</h2>
-    {#each given as one (one)}<p><b>{w.role[one]}</b><br />{w.roleLine[one]}</p>{/each}
-    <p class="hint">{t.money}</p>
   </div>
+  {#if problem && !open}<FieldError text={said} />{/if}
+  {#if uses && team.role !== "numbers"}<Row
+      icon="clock"
+      title={u.did.title}
+      line={u.did.way}
+      href={resolve("/make/studio/did") + "?as=" + team.id}
+    />{/if}
+  <p class="hint">{t.money}</p>
   {#if me}<Button variant="remove" onclick={() => show(team.last ? "who" : "leave")}>{t.leave(team.name)}</Button>{/if}
 </section>
 
@@ -324,6 +343,19 @@
   />{/if}
 
 <style>
+  /* The people stand in their level's card, each on the page's own colour. */
+  li:not(:has(:global(.rk-row))) {
+    padding: var(--space-1) var(--space-4);
+    border: 0;
+    border-radius: var(--radius-field);
+    background: var(--felt);
+  }
+  li + li {
+    margin-top: var(--space-2);
+  }
+  ul:empty {
+    display: none;
+  }
   .asked {
     display: flex;
     flex-wrap: wrap;

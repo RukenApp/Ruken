@@ -31,7 +31,7 @@ test("a reporter hears what was decided", async ({ page, browser, baseURL }, inf
     expect(decided.status()).toBe(200);
     expect(await decided.text()).not.toContain(userId);
     await openApp(page, "/me");
-    const bell = page.getByRole("button", { name: "Inbox, 1 new", exact: true });
+    const bell = page.getByRole("link", { name: "Inbox, 1 new", exact: true });
     await expect(bell.locator("[data-state=inbox]")).toBeVisible();
     const seen = page.waitForResponse("**/api/inbox/seen");
     await bell.click();

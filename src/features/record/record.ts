@@ -2,6 +2,7 @@ export type * from "./ports.ts";
 export { blot } from "./lines.ts";
 export {
   aiBudget,
+  aiCallsAbout,
   answerSpotCheck,
   appendRecord,
   callVerdict,

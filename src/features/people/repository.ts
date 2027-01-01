@@ -72,7 +72,14 @@ export async function setLimit(tx: Prisma.TransactionClient, input: Write) {
   return { otherId, changed: !held };
 }
 
-export function notApart(viewerId: string | null): Prisma.UserWhereInput {
+/** Whose blocks and mutes hold: a person's, nobody's, or those of both a studio and whoever uses Ruken as it. */
+export type Askers = string | null | readonly string[];
+/** A studio and the person who uses it. A block of either one holds for both, so nobody gets round it by being a studio. */
+export const askersOf = (viewer: { userId: string; personId?: string } | null): Askers =>
+  viewer && (viewer.personId ? [viewer.userId, viewer.personId] : viewer.userId);
+
+export function notApart(viewerId: Askers): Prisma.UserWhereInput {
+  if (viewerId !== null && typeof viewerId !== "string") return { AND: viewerId.map(notApart) };
   return viewerId === null
     ? {}
     : {
@@ -89,7 +96,12 @@ export function restrictedSql(ownerColumn: Prisma.Sql, writerColumn: Prisma.Sql)
 }
 
 /** That neither of the two blocked the other. The first is a person's id, or a column too. */
-export function apartSql(viewerId: string | Prisma.Sql | null, column: Prisma.Sql, hideMuted = false) {
+export function apartSql(viewerId: Askers | Prisma.Sql, column: Prisma.Sql, hideMuted = false): Prisma.Sql {
+  if (Array.isArray(viewerId))
+    return Prisma.sql`(${Prisma.join(
+      viewerId.map((one: string) => apartSql(one, column, hideMuted)),
+      " AND ",
+    )})`;
   return viewerId === null
     ? Prisma.sql`TRUE`
     : Prisma.sql`NOT EXISTS (
@@ -122,8 +134,14 @@ export async function relationTo(viewerId: string | null, otherId: string): Prom
   };
 }
 
-export async function apartOf(viewerId: string | null): Promise<Apart> {
+export async function apartOf(viewerId: Askers): Promise<Apart> {
   const sets = { apart: new Set<string>(), muted: new Set<string>(), restrictedBy: new Set<string>() };
+  if (viewerId !== null && typeof viewerId !== "string") {
+    for (const each of await Promise.all(viewerId.map(apartOf)))
+      for (const bucket of ["apart", "muted", "restrictedBy"] as const)
+        for (const id of each[bucket]) sets[bucket].add(id);
+    return sets;
+  }
   if (viewerId === null) return sets;
   // Bound the incoming scan before deduplicating mutual blocks. Keep the viewer's own blocks first.
   const rows = await prisma().$queryRaw<{ bucket: keyof Apart; id: string }[]>`

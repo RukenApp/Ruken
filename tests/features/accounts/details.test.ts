@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 const LEFT_OUT: Record<string, string> = {
   "tells of somebody else, or of how staff look at people":
     "limitsReceived followers gameReports pageReportsMade pageReportsReceived reviewReports talkReports helpReports reportOutcomes creatorReports " +
-    "strikes holds pageTakedowns mediaChecks moderationNotices aiLooks aiFlags studioInvites studioAsks feedTastesOfMe",
+    "strikes holds pageTakedowns mediaChecks moderationNotices aiLooks aiFlags studioActsOn studioInvites studioAsks feedTastesOfMe",
   "is what somebody did as staff":
     "staffAssignments staffMember staffTicks staffCodeApp staffSessions staffAway staffPractice gameReviews hiddenPlayerReviews hiddenReviewAnswers " +
     "hiddenTalks hiddenTalkReplies hiddenHelpMessages rukenChatsTaken rukenChatsClosed rukenChatAnswers",

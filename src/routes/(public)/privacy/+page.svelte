@@ -21,6 +21,8 @@
       deeper: boolean;
       notices: boolean;
       playerEmails: boolean;
+      translates: boolean;
+      asStudio: boolean;
     };
   } = $props();
 

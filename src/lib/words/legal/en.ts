@@ -192,11 +192,19 @@ export const words = {
       "When you or your team change a game, we keep what changed, when, and who did it. If it was done with a key made for a helper or a script, we keep the key's name too. If we sent new files from GitHub for them, we keep that. For words, answers, prices, colors and where the files came from, we also keep what was there before. We keep who sent it for a check, when players got it, if we checked it, and if it was undone, when and by whom. Each change stays for up to a year. In a studio, its Owners and the people who can edit can see the changes and who made them. When you leave a team, your name and your keys' names come off the changes there.",
       "If you make a key for an AI helper or a script, we keep its name, a scrambled copy of the key, which games it is for, what it can do, and when it was made and last used. We delete that when you remove the key, change your password, leave that team or delete your account. The key's name stays on the changes it made for up to a year, or until you leave that team. If you ask us to send new versions from GitHub, we keep who turned that on and when, the newest version we saw, and when we looked. We delete that when it's turned off.",
     ],
+    /** As the owner approved them on 2026-12-31. They show from the day in `USING_SINCE` in features/studios/gate.ts. */
+    using: [
+      "If you use Ruken as a studio, we keep what you follow, like or save, what you undo, and when, for up to a year. Its Owners and the people who can edit can see it was you. When you leave the team, your name comes off it.",
+      "We keep which studio you're using on each phone or computer, until you switch back or sign out.",
+    ],
     notices: {
       keep: "If you make games, we email you when something happens with them or your studio, like a question, a review, a sale, someone joining your team or news from Ruken. You pick what we send in your Studio. We keep what you picked and when, and when we last sent you news. We delete all of it with your account.",
       resend:
         "Resend sends our emails: codes, notes about your account, answers when you write to us, and news about games you make or your studio.",
     },
+    // The owner's own yes, word for word (2026-12-31). The page has it where our AI translates what people read.
+    translations:
+      "When someone reads Ruken in another language, we send the public words on that page, such as a game's page, a review or a talk, to Anthropic, whose AI translates them. We don't send who wrote them. We keep the translation until the words are changed or deleted. Anthropic doesn't train its AI on them. It deletes them within 30 days, unless it has to keep them longer for the law or because they break its rules.",
     // The owner's own yes, word for word (2026-12-29, and 2026-12-31 for makers someone follows). The page has them from the day of
     // `PLAYER_EMAILS_SINCE`.
     playerEmails: {

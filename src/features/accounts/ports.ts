@@ -14,6 +14,12 @@ export interface Viewer {
   isStaff: boolean;
   /** The studios they are on the team of. */
   teams?: readonly Team[];
+  /** The studio this sign-in uses Ruken as, by the account's own word. `usingOf` says whether it still counts. */
+  usingId?: string | null;
+  /** The person behind a studio, while this is one. */
+  personId?: string;
+  /** What that person is on its team, while this is one. */
+  personRole?: Team["role"];
 }
 
 /** A suspended person's session. They read as signed out, and see one page. */

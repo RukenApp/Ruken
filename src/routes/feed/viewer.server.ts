@@ -25,6 +25,11 @@ export const fileReader = ({ root }: App.Locals, cookies: Cookies) => ({
 
 export async function withBadges(page: FeedPage | null, { root, viewer }: App.Locals) {
   if (!page) return null;
+  // Fan clips are liked and answered by people. A studio's feed is games alone.
+  if (viewer?.personId) {
+    delete page.posts;
+    delete page.postsSeed;
+  }
   const clips = [...page.clips, ...(page.posts ?? [])];
   const ids = clips.flatMap(clip => (clip.gameId ? [clip.gameId] : []));
   const soon = clips.flatMap(clip => (clip.soon && clip.gameId ? [clip.gameId] : []));

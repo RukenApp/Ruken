@@ -15,8 +15,9 @@ import { load as room } from "../../../src/routes/make/page/[room]/+page.server.
 import { load as page } from "../../../src/routes/studio/money/fans/+page.server.ts";
 import { TestClock } from "../../support/test-clock.ts";
 
-const production = { auth: { production: true } },
-  preview = { auth: { production: false } },
+const translator = { name: "off" },
+  production = { auth: { production: true }, translator },
+  preview = { auth: { production: false }, translator },
   origin = "https://test.ruken.invalid";
 const keep = (data: { fans: boolean }) =>
   privacyParts(pickLegalWords("en"), data).find(({ id }) => id === "keep")!.bullets!;

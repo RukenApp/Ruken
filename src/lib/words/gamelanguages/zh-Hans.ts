@@ -5,7 +5,7 @@ import type { LanguagesWords } from "./shape.ts";
 export const words = {
   locale: "zh-Hans",
   title: "语言",
-  lede: "你添加语言后，玩家会看到用他们的语言写的页面。",
+  lede: "添加一种语言，用你自己的话来写页面。",
   add: "添加语言",
   english: { name: "英语", line: "你写的文字 · 页面和商店", pill: "原文" },
   foot: {

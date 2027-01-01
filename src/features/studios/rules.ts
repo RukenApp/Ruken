@@ -89,11 +89,32 @@ export interface StudioRow {
   handle: string | null;
   name: string;
   photo: string | null;
+  /** Whether its page is up. */
+  listed: boolean;
   role: TeamRole | null;
   games: number;
   now: boolean;
   /** Ruken paused it, so nobody works in it now. */
   paused: boolean;
+}
+/** One account someone may use Ruken as: themselves, or a studio they own or can edit. */
+export interface Account {
+  /** Null for themselves. */ id: string | null;
+  name: string;
+  photo: string | null;
+  role: TeamRole | null;
+  now: boolean;
+  /** What is new in its inbox. */ news: number;
+}
+/** Something someone on the team did as the studio. */
+export interface Act {
+  id: number;
+  at: Date;
+  /** Null once they left the team. */ by: { name: string; me: boolean; photo: string | null } | null;
+  what: "follow" | "like" | "save";
+  /** False when they undid it. */ on: boolean;
+  /** The maker or the game it was about. */ about: string;
+  /** Where that is, while it is there. */ href: string | null;
 }
 export interface HeldTeam {
   id: string;

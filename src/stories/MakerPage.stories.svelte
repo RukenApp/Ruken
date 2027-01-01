@@ -42,6 +42,7 @@
     name: "Pixel Fern",
     handle: "pixelfern",
     own: false,
+    edits: true,
     signedIn: true,
     look: null,
     details,
@@ -167,6 +168,19 @@
 </Story>
 <Story asChild name="games top">
   <MakerPageScreen read={empty} profile={{ ...profile, details: { ...details, links: [], social: [] } }} />
+</Story>
+<Story asChild name="your own, with a studio to use">
+  <MakerPageScreen read={empty} profile={{ ...profile, own: true, relation: "self" }} onswitch={() => undefined} />
+</Story>
+<Story asChild name="your own as a studio, for someone who can edit">
+  <PageColours {look}>
+    <MakerPageScreen
+      read={empty}
+      profile={{ ...profile, own: true, edits: false, relation: "self", look, name: longName }}
+      onswitch={() => undefined}
+      mine={{ saved: { label: "Saved", list: saved }, liked: { label: "Liked", list: liked } }}
+    />
+  </PageColours>
 </Story>
 <Story asChild name="a studio's team"><MakerPageScreen read={empty} {profile} {team} /></Story>
 <Story asChild name="a studio's team Wada">

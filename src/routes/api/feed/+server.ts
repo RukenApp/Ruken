@@ -3,7 +3,7 @@ import { error, json, type RequestHandler } from "@sveltejs/kit";
 import { feedOf } from "../../../features/feed/feed.ts";
 
 export const GET: RequestHandler = async ({ url, locals, cookies }) => {
-  const page = await feedOf(locals.root, fileReader(locals, cookies)).page(
+  const page = await feedOf(locals.root, fileReader(locals, cookies), locals.viewer?.personId).page(
     url.searchParams.get("after") ?? "",
     ...(await feedViewer(locals)),
   );

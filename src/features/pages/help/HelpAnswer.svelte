@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { page } from "$app/state";
   import { resolve } from "$app/paths";
   import type { PathnameWithSearchOrHash } from "$app/types";
   import { guides } from "../../../lib/guides.ts";
@@ -126,10 +127,11 @@
   {#if "note" in answer}<small>{answer.note}</small>{/if}
   {#if "action" in answer}
     {@const href = answer.action.href}
+    {@const label = (href === "/join" && page.data.beta?.join) || answer.action.label}
     {#if href.startsWith("/")}
-      <a class="action" href={resolve(href as PathnameWithSearchOrHash)}>{answer.action.label}</a>
+      <a class="action" href={resolve(href as PathnameWithSearchOrHash)}>{label}</a>
     {:else}
-      <a class="action" {href} rel="external">{answer.action.label}</a>
+      <a class="action" {href} rel="external">{label}</a>
     {/if}
   {/if}
   {#if related.length}

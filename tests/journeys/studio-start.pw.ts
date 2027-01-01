@@ -28,7 +28,7 @@ test("a new maker opens Studio from the plus button, sees the three steps, and s
       expect(response.headers()["cache-control"]).toBe("no-store");
     }
     await openApp(page, "/feed");
-    await button("Studio").click();
+    await page.getByRole("link", { name: "Studio", exact: true }).click();
     await waitForState(page.locator("#home"), "new");
     await button("Add a game").click();
     const steps = page.locator("#gamesempty");

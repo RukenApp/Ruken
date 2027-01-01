@@ -15,7 +15,7 @@ export const load: PageServerLoad = async event => {
   if (!ask) error(404);
   const pool = gate(locals.root, "pool") && ask.state === "open" ? await poolBeforeShares(ask.id, ask.from) : null;
   return {
-    menu: false,
+    menu: "computer",
     ask,
     ...(pool !== null && { pool }),
     begun: ask.from <= monthOf(systemClock.epochMs()),

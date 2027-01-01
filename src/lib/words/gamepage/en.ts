@@ -1,5 +1,6 @@
 import { agoIn } from "../relative-time.ts";
 export const words = {
+  translated: { from: "Translated from English", original: "Show original", again: "Show translation" },
   gameReport: {
     title: "Report this game",
     signedOut: "Sign in to report a game.",

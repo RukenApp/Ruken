@@ -1,7 +1,6 @@
 /** Settings. Only its pages, and the few that borrow a line from them, load it. */
 export const words = {
   help: "Help",
-  about: "What is Ruken?",
   terms: "Terms",
   name: "Name and address",
   display: "Name",

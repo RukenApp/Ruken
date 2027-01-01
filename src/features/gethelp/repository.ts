@@ -1,5 +1,5 @@
 import { notApart } from "../people/people.ts";
-import { systemClock, type Clock } from "../../lib/clock.ts";
+import { chicagoDayOf, systemClock, type Clock } from "../../lib/clock.ts";
 import type { Hidden } from "../../lib/hidden.ts";
 import { prisma } from "../../lib/server/db.ts";
 import { Prisma } from "../../lib/server/generated/prisma/client.ts";
@@ -24,7 +24,7 @@ import {
   type Answer,
   type Result,
 } from "../actions/actions.ts";
-import { isTheirs, livesQuiet, selvesOf, staffRolesOf, isAdultOn } from "../accounts/accounts.ts";
+import { isTheirs, livesQuiet, selvesOf, staffRolesOf, FACE, faceOf } from "../accounts/accounts.ts";
 import { REPORT_LIMITS, visibleAges } from "../games/games.ts";
 import {
   readDecision,
@@ -180,7 +180,7 @@ export async function threadForAsker(viewer: Player, id: string, clock = systemC
           makerUserId: true,
           pictures: { take: 1, orderBy: { position: "asc" }, select: { key: true } },
           maker: {
-            select: { name: true, adultOn: true, makerPage: { select: { name: true, listed: true, photoKey: true } } },
+            select: { name: true, ...FACE },
           },
         },
       },
@@ -194,8 +194,7 @@ export async function threadForAsker(viewer: Player, id: string, clock = systemC
   const { name, slug, maker, makerUserId, pictures } = row.game;
   const picture = pictures[0] ? "/media/" + pictures[0].key : undefined;
   const page = maker.makerPage;
-  const photo =
-    page?.listed && page.photoKey && isAdultOn(maker.adultOn, clock) ? "/media/" + page.photoKey : undefined;
+  const photo = faceOf(maker, clock) ?? undefined;
   const state = threadState(row.state, lastOf(row.messages), clock),
     shut = await apart(prisma(), viewer.userId, makerUserId);
   return {
@@ -323,6 +322,7 @@ function studioRows(userId: string, now: Date) {
   const since = new Date(now.getTime() - 30 * 24 * hour);
   return sql`
     SELECT t.id, coalesce(p.name, u.name) AS player, g.name AS game, t.state = 'open' AS needs,
+      CASE WHEN u."adultOn" <= ${chicagoDayOf(now.getTime())}::date THEN '/media/' || p."photoKey" END AS photo,
       date_trunc('milliseconds', coalesce(t."fixedAt", t."lastAt")) AS at,
       CASE WHEN t.state = 'open' THEN left(m.words, 140) END AS quote
     FROM "HelpThread" t JOIN "Game" g ON g.id = t."gameId"
@@ -422,7 +422,7 @@ export async function forMaker(
     edits || hides?.has("help")
       ? []
       : prisma().$queryRaw<Row[]>(sql`
-      SELECT id, at, player, game, quote FROM (${studioRows(userId, now)}) r
+      SELECT id, at, player, photo, game, quote FROM (${studioRows(userId, now)}) r
       WHERE (${show === "everything"} OR needs = ${show === "needs"}) ${before}
       ORDER BY at DESC, id DESC LIMIT 21`),
     quiet || edits ? [] : prisma().$queryRaw<News<StudioNotice>[]>(studioNotices(userId, now)),

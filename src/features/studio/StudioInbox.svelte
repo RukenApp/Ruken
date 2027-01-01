@@ -103,9 +103,9 @@
     {#if asks.length}
       <div class="panel group" data-needs>
         <h2>{w.filters.needs}</h2>
-        {#each asks as { id, at, title, line, needs, href, icon, face } (id)}
+        {#each asks as { id, at, title, line, needs, href, icon, face, photo } (id)}
           {@const time = at === null ? null : ago(Date.parse(inbox.asOf) - Date.parse(at))}
-          {#snippet picture()}<Face name={face!} size="small" />{/snippet}
+          {#snippet picture()}<Face name={face!} src={photo ?? undefined} size="small" />{/snippet}
           <a class="told rk-row" href={resolve(href as PathnameWithSearchOrHash)}>
             <Row
               {title}
@@ -131,7 +131,7 @@
               value={needs ? w.answer : undefined}
               fresh={needs}
             >
-              {#snippet picture()}<Face name={row.player} size="small" />{/snippet}
+              {#snippet picture()}<Face name={row.player} src={row.photo ?? undefined} size="small" />{/snippet}
             </Row>
           </a>
         {/each}

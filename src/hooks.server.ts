@@ -10,7 +10,17 @@ import { version } from "$app/env";
 import { accountsOf, cookiePolicy, copyAuthCookies, safeNext } from "./features/accounts/accounts.ts";
 import { gate, hideSignIn, isGoodAddress, signInPath } from "./features/creators/creators.hook.ts";
 import { isStaffAccount, STAFF_HEADERS, STAFF_SIGN_IN, staffOf, staffRoute } from "./features/staff/staff.hook.ts";
-import { actingAt, asStudio, historyOpen } from "./features/studios/studios.ts";
+import {
+  actingAt,
+  actsAsUsed,
+  asStudio,
+  historyOpen,
+  NOT_AS_STUDIO,
+  usingOf,
+  usingOpen,
+  wrongAccount,
+} from "./features/studios/studios.ts";
+import { AS_HEADER } from "./lib/machines/account.ts";
 import { playsAll } from "./features/membership/membership.ts";
 import { machineRoute } from "./features/shell/machine-routes.ts";
 import { CONSENT_COOKIE, readConsent } from "./features/shell/consent.ts";
@@ -58,6 +68,8 @@ const identify: Handle = async ({ event, resolve }) => {
   locals.viewer = null;
   locals.person = null;
   locals.studio = null;
+  locals.using = null;
+  locals.hides = locals.root.hides;
   locals.staff = null;
   locals.pendingDeletion = null;
   locals.held = null;
@@ -93,13 +105,22 @@ const identify: Handle = async ({ event, resolve }) => {
     }
   const sent = page && sentTo(event);
   if (sent) return leadTo(sent, request, refreshed);
+  const used = opensAsStudio(event);
   const off = switchedOff(event, page);
   if (off) return off;
   const staffAddress = staffRoute(event.route.id);
   locals.staff = await staffOf(locals.viewer, cookies, staffAddress !== null);
+  openTheirs(locals);
   locals.person = locals.viewer;
-  const refused = await actAsTeam(event, page);
-  if (refused) return refused;
+  if (locals.viewer && wrongAccount(event.route.id, request.method, request.headers.get(AS_HEADER), locals.using))
+    return otherAccount();
+  if (used) {
+    locals.studio = locals.using;
+    locals.viewer = asStudio(locals.viewer!, locals.using!);
+  } else {
+    const refused = await actAsTeam(event, page);
+    if (refused) return refused;
+  }
   if (staffAddress) return behindTheDoor(event, resolve, staffAddress, refreshed);
   const response = await resolve(event);
   if (studio) response.headers.set("cache-control", "no-store");
@@ -108,6 +129,14 @@ const identify: Handle = async ({ event, resolve }) => {
     response.headers.set("cache-control", "private, no-store");
   return response;
 };
+
+/** Finds the studio they use Ruken as, and whether this address is opened as it. One that is hides what a studio can't do. */
+function opensAsStudio({ locals, route, request }: RequestEvent) {
+  if (locals.viewer && usingOpen(locals.root)) locals.using = usingOf(locals.viewer);
+  if (!locals.using || !actsAsUsed(route.id, request.method)) return false;
+  locals.root = { ...locals.root, hides: new Set([...locals.hides, ...NOT_AS_STUDIO]) };
+  return true;
+}
 
 /**
  * What a feature that is off answers at its own addresses. A page leads to one that is there, and the command line gets a reason in words.
@@ -193,6 +222,17 @@ function sentTo({ isDataRequest, locals, request, route, url }: RequestEvent) {
   // Signing in or up again would only bring someone who waits back here. A step says they are still filling in their account.
   return locals.waiting && SIGN_INS.test(route.id ?? "") && !url.searchParams.has("step") ? "/waiting" : null;
 }
+
+/** The Studio of whoever uses a studio opens at it, on this phone or computer. */
+function openTheirs(locals: App.Locals) {
+  const { viewer, using } = locals;
+  if (viewer && using)
+    locals.viewer = { ...viewer, teams: viewer.teams?.map(team => ({ ...team, working: team.id === using.id })) };
+}
+
+/** Nothing was done: the page was opened as another account than the one in use now. The header tells it from any other 409. */
+const otherAccount = () =>
+  new Response(null, { status: 409, headers: { "cache-control": "private, no-store", [AS_HEADER]: "changed" } });
 
 function leadTo(location: string, request: Request, refreshed: string[]) {
   const headers = { "cache-control": "private, no-store" };

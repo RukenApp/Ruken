@@ -1,4 +1,5 @@
 <script module lang="ts">
+  import photo from "./clips/ladder/maker-photo.jpg";
   import { defineMeta } from "@storybook/sveltekit";
   import { PlayScreen, type GameNote, type MakeReporter } from "../features/play/play.browser.ts";
   import PlayExtrasStage from "./PlayExtrasStage.svelte";
@@ -8,6 +9,7 @@
   const game = {
     name: "Moss Runner",
     maker: "Pixel Fern",
+    makerPhoto: photo,
     slug: "moss-runner",
     id: "moss",
     controls: ["gamepad", "keyboard_mouse"],

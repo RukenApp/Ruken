@@ -332,6 +332,17 @@ const bought = async (userId: string, makerUserId: string) => {
     },
   });
 };
+/** A studio that isn't theirs. */
+const studio = async () => {
+  const { id } = await db.user.create({
+    data: {
+      name: "Fern",
+      email: `studio-${crypto.randomUUID()}@studio.invalid`,
+      studio: { create: { startedAt: at } },
+    },
+  });
+  return id;
+};
 const signal = async (kind: "stat" | "event") =>
   (await db.gameSignal.create({ data: { gameId, kind, code: "s" + crypto.randomUUID().slice(0, 8), name: "Frogs" } }))
     .id;
@@ -487,6 +498,18 @@ describe("an account that isn't new", () => {
           },
         }),
     ],
+    [
+      "did something as a studio",
+      async byId =>
+        db.studioAct.create({
+          data: { studioId: await studio(), byId, what: "follow", on: true, makerId: "maker", at },
+        }),
+    ],
+    [
+      "was followed as a studio",
+      async makerId =>
+        db.studioAct.create({ data: { studioId: await studio(), what: "follow", on: true, makerId, at } }),
+    ],
     ["asked Ruken something", userId => db.rukenChat.create({ data: { userId, madeAt: at, lastAt: at } })],
     ["asked to be deleted", async userId => service.requestDeletion(userId, null)],
   ])("stays whole when it %s", async (_, use) => {
@@ -532,6 +555,8 @@ describe("an account that isn't new", () => {
       "RukenChat.takenById",
       "RukenChatMessage.byId",
       "Session.userId",
+      "StudioAct.byId",
+      "StudioAct.makerId",
       "Talk.hiddenById",
       "TalkReply.hiddenById",
     ]);

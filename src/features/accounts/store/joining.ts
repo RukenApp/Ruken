@@ -199,6 +199,8 @@ export async function removeNewAccount(db: AccountDatabase, userId: string, secr
             parentAsks: none,
             playerAchievements: none,
             gameMarks: none,
+            studioActs: none,
+            studioActsOn: none,
             feedTastes: none,
             feedTastesOfMe: none,
             goodPicksAsked: none,

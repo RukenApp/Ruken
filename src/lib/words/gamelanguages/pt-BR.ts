@@ -8,7 +8,7 @@ const lines = (count: number) => n(count, { one: "# linha", other: "# linhas" })
 export const words = {
   locale: "pt-BR",
   title: "Idiomas",
-  lede: "Os jogadores veem sua página no idioma deles quando você o adiciona.",
+  lede: "Adicione um idioma para escrever sua página com suas próprias palavras.",
   add: "Adicionar um idioma",
   english: { name: "Inglês", line: "Seu texto · a página e a loja", pill: "Original" },
   foot: {

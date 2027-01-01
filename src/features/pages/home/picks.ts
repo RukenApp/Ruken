@@ -45,6 +45,11 @@ export interface HomePickDeps {
   clock: Clock;
   timer?: Timer;
   log?: (line: string) => void;
+  /**
+   * Takes what reads the game again, with no hurry, for the next visitor. The database may have been asleep, which is no fault. It
+   * has to run in the background: this visitor's connection closes as soon as they have their page.
+   */
+  late?: (again: () => Promise<HomePick | null>) => void;
   picks?: readonly Pick[];
 }
 
@@ -85,7 +90,13 @@ export async function homePick(deps: HomePickDeps): Promise<HomePick | null> {
   try {
     const answer = await Promise.race([read(), slow]);
     if (answer !== "slow") return answer;
-    log(`home-games: no answer in ${HOME_WAIT_MS} ms, so Home opened without a game.`);
+    if (!deps.late) log(`home-games: no answer in ${HOME_WAIT_MS} ms, so Home opened without a game.`);
+    deps.late?.(() =>
+      read().catch(() => {
+        log("home-games: the read failed after Home opened without a game.");
+        return null;
+      }),
+    );
   } catch {
     log("home-games: the read failed, so Home opened without a game.");
   } finally {

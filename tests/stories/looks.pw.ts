@@ -186,7 +186,7 @@ for (const size of [
 }
 
 async function expectGameNameTarget(page: Page, failed: boolean): Promise<void> {
-  const game = (await page.getByRole("heading").getByRole("button", { name: "Orbit" }).boundingBox())!;
+  const game = (await page.getByRole("heading").getByRole("link", { name: "Orbit" }).boundingBox())!;
   expect(game.width).toBeGreaterThanOrEqual(48);
   expect(game.height).toBeGreaterThanOrEqual(48);
   const neighbors = [".follow", ".play", "header.top", "nav.menu"];

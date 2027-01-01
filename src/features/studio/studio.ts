@@ -18,6 +18,7 @@ export { kitSetUp } from "./kit-lines.ts";
 export { askNotice, askRow } from "./asks.ts";
 export { askTitle } from "./rooms.ts";
 export { typedLines } from "./history/told.ts";
+export { didBy, readDid } from "./history/did.ts";
 export { undoLine } from "./history/undo.ts";
 export { myEditions } from "./versions/editions.ts";
 export { newVersion, versionRows } from "./versions/rows.ts";

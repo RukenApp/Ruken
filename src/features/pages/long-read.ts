@@ -56,9 +56,9 @@ export function termsSections({ terms }: LegalWordsShape): Part[] {
 
 /**
  * `pays` is whether anyone can be paid here. Until they can, the page says nothing of banks, wallets or tax. `shares` is whether a
- * studio's money can be shared, `fans` whether a maker's link can bring someone, `team` whether people can start studios, `editors` whether someone can be let edit a studio's games, and `history` whether changes to games are kept and helpers can have keys with a role. Until they can, the page says nothing of that.
+ * studio's money can be shared, `fans` whether a maker's link can bring someone, `team` whether people can start studios, `editors` whether someone can be let edit a studio's games, `history` whether changes to games are kept and helpers can have keys with a role, and `asStudio` whether someone can use Ruken as a studio. Until they can, the page says nothing of that.
  * `deeper` is whether what brought a play, and how clips do, is kept and shown to makers, and `notices` whether makers are emailed about their games.
- * `playerEmails` is whether players are emailed about their playtests and wishlist.
+ * `playerEmails` is whether players are emailed about their playtests and wishlist, and `translates` whether our AI translates what people read.
  */
 export function privacyParts(
   words: LegalWordsShape,
@@ -69,9 +69,11 @@ export function privacyParts(
     team = false,
     editors = false,
     history = false,
+    asStudio = false,
     deeper = false,
     notices = false,
     playerEmails = false,
+    translates = false,
   } = {},
 ): Part[] {
   const { privacy } = words;
@@ -119,6 +121,7 @@ export function privacyParts(
           ...(team ? [privacy.team, privacy.moved] : []),
           ...(editors ? [privacy.editors] : []),
           ...(history ? privacy.history : []),
+          ...(asStudio ? privacy.using : []),
           ...(notices ? [privacy.notices.keep] : []),
           ...(playerEmails ? [privacy.playerEmails.keep] : []),
           ...(pays ? privacy.paid : []),
@@ -132,9 +135,16 @@ export function privacyParts(
         links: [{ href: "/help/how-the-feed-works", label: privacy.feedLink }],
       };
     }
-    if (id === "share" && (notices || playerEmails)) {
-      const { resend } = playerEmails ? privacy.playerEmails : privacy.notices;
-      return { ...part, bullets: privacy.share.bullets.map(line => (line.startsWith("Resend") ? resend : line)) };
+    if (id === "share") {
+      const { resend } = playerEmails ? privacy.playerEmails : privacy.notices,
+        emails = notices || playerEmails;
+      return {
+        ...part,
+        bullets: [
+          ...privacy.share.bullets.map(line => (emails && line.startsWith("Resend") ? resend : line)),
+          ...(translates ? [privacy.translations] : []),
+        ],
+      };
     }
     if (id === "clip" && deeper) return { ...part, bullets: [...privacy.clip.bullets, privacy.deeper.clip] };
     if (id === "ask") return { ...part, email: true, links: [{ href: "/contact", label: privacy.contactLink }] };

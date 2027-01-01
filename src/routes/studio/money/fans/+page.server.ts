@@ -9,5 +9,5 @@ export const load: PageServerLoad = async event => {
   const { userId } = maker(event, "private, no-store");
   const fans = await fansOf(userId);
   if (!fans) error(404);
-  return { menu: false, fans, paid: moneyOn(event.locals.root) };
+  return { menu: "computer", fans, paid: moneyOn(event.locals.root) };
 };

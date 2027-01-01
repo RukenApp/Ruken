@@ -60,6 +60,64 @@ test("Games/Game page / the wide trailer leaves Play in view and one more game k
   }
 });
 
+test("Games/Game page / each side fills on its own, with no hole between its cards", async ({ page }) => {
+  const stories = ["ready", "own", "as-live-own", "as-live-long-words", "as-live-one-picture", "as-live-no-pictures"];
+  for (const [layout, { viewport }] of Object.entries(LAYOUTS))
+    for (const story of stories) {
+      const at = `${story}, ${layout}`;
+      await page.setViewportSize(viewport);
+      await page.goto(storyPath("games-game-page--game-page-screen-" + story));
+      await storyHasSettled(page);
+      const cards = await page.locator(".gallery, .heading, .bento .column").evaluateAll(all =>
+        all.map(one => {
+          const { left, right, top, bottom } = one.getBoundingClientRect();
+          return { left, right, top, bottom };
+        }),
+      );
+      // Under each card, the next one that shares any of its width.
+      const gaps = cards.flatMap(card => {
+        const under = cards.filter(
+          one => one.top >= card.bottom - 1 && one.left < card.right - 1 && one.right > card.left + 1,
+        );
+        return under.length ? [Math.round(Math.min(...under.map(one => one.top)) - card.bottom)] : [];
+      });
+      expect(gaps, at).toEqual(gaps.map(() => 12));
+      expect(gaps.length, at).toBe(cards.length - (layout === "phone" ? 1 : 2));
+      // Held upright, the cards stand in the order they are read.
+      if (viewport.height > viewport.width)
+        expect(
+          cards.every((card, i) => !i || card.top >= cards[i - 1]!.top),
+          at,
+        ).toBe(true);
+    }
+});
+
+test("Games/Game page / on a sideways phone, Make it yours shows the page in one column of cards as wide as it is", async ({
+  page,
+}) => {
+  for (const size of [
+    { width: 667, height: 375 },
+    { width: 844, height: 390 },
+  ]) {
+    await page.setViewportSize(size);
+    await page.goto(storyPath("games-game-page--theme-editor-rest"));
+    await storyHasSettled(page);
+    const cards = await page.locator(".hero > section, .hero > .column").evaluateAll(all =>
+      all
+        .map(one => one.getBoundingClientRect())
+        .sort((a, b) => a.top - b.top)
+        .map(({ width, top, bottom }) => ({ width, top, bottom })),
+    );
+    expect(cards.length).toBe(4);
+    for (const [i, card] of cards.entries()) {
+      expect(card.width, size.width + " wide").toBe(cards[0]!.width);
+      if (i) expect(Math.round(card.top - cards[i - 1]!.bottom), size.width + " wide").toBe(12);
+    }
+    const hero = (await page.locator(".hero").boundingBox())!;
+    expect(cards[0]!.width, size.width + " wide").toBe(hero.width);
+  }
+});
+
 test("Games/Game page / an earned achievement carries a tick, and is never New", async ({ page }) => {
   await page.goto(storyPath("games-game-page--game-page-screen-achievements"));
   await storyHasSettled(page);

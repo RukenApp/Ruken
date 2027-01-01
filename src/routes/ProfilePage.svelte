@@ -1,17 +1,23 @@
-<!-- One page for everyone, your own included: `/@name` and `/me` draw the same screen. -->
+<!-- One page for everyone, your own included: `/me` leads to it. -->
 <script lang="ts">
+  import { UseAs } from "../features/studios/studios.browser.ts";
+  import { afterNavigate } from "$app/navigation";
   import { page } from "$app/state";
-  import { MakerPageScreen } from "../features/profiles/profiles.browser.ts";
+  import { MakerPageScreen, markMine } from "../features/profiles/profiles.browser.ts";
   import { followMaker } from "../features/actions/actions.browser.ts";
   import { MarkGrid, OwnLibrary, PrivateLine } from "../features/you/you.browser.ts";
   import { getWords } from "../lib/ui/words.ts";
   import { pickActionWords } from "../lib/words/actions/index.ts";
   import { pickYouWords } from "../lib/words/you/index.ts";
   import PageColours from "../lib/ui/PageColours.svelte";
+  import { makerFacts } from "../features/pages/facts.ts";
   import PageHead from "../features/pages/PageHead.svelte";
+  import Later from "../lib/ui/Later.svelte";
   import PageFeedback from "./PageFeedback.svelte";
   import { pageCommands } from "./page-actions.svelte.ts";
-  import type { PageData } from "./[handle=at]/$types";
+  import type { PageData as Loaded } from "./[handle=at]/$types";
+
+  type PageData = Extract<Loaded, { profile: object }>;
 
   let {
     data,
@@ -22,25 +28,32 @@
   const { locale } = getWords(),
     words = pickActionWords(locale),
     you = pickYouWords(locale);
+  let near = $state<{ x: number; y: number }>(),
+    switching = $state(false);
   const actions = $derived.by(() => {
     const { handle, signedIn, name } = data.profile;
-    const commands = pageCommands("/@" + handle, signedIn, words.failed);
+    const commands = pageCommands("/@" + handle, signedIn, words.failed, page.data.using);
     const follow = commands.toggle(
       "follow",
       data.following,
       (id, on) => followMaker(handle, id, on),
       words.unfollowed(name),
+      page.data.using ? words.as.follow(page.data.using.name) : undefined,
     );
     return { commands, follow };
   });
+  // For the day they change their username ([handle=at]/+error.svelte).
+  afterNavigate(() => {
+    if (data.own) markMine();
+  });
 </script>
 
-{#snippet library()}{#if data.own}<OwnLibrary {...data.own.home} />{/if}{/snippet}
+{#snippet library()}{#if data.own?.home}<OwnLibrary {...data.own.home} />{/if}{/snippet}
 {#snippet saved()}{#if data.own}<div class="list">
-      <PrivateLine /><MarkGrid tall tab="saved" {...data.own.saved} />
+      <PrivateLine studio={!!page.data.using} /><MarkGrid tall tab="saved" {...data.own.saved} />
     </div>{/if}{/snippet}
 {#snippet liked()}{#if data.own}<div class="list">
-      <PrivateLine /><MarkGrid tall tab="liked" {...data.own.liked} />
+      <PrivateLine studio={!!page.data.using} /><MarkGrid tall tab="liked" {...data.own.liked} />
     </div>{/if}{/snippet}
 
 <PageHead
@@ -49,6 +62,7 @@
   path="/@{data.profile.handle}"
   image={data.profile.details?.banner ?? data.profile.details?.photo ?? data.profile.games[0]?.poster}
   alt={data.profile.name}
+  facts={makerFacts({ ...data.profile, line: data.profile.details?.oneLine })}
 />
 {#key data.profile.handle + data.initialList}
   <PageColours look={data.profile.look}>
@@ -64,9 +78,15 @@
       inboxNew={page.data.inboxNew}
       mine={data.own
         ? {
-            library: { label: you.tabName, list: library },
+            library: data.own.home ? { label: you.tabName, list: library } : undefined,
             saved: { label: you.lists.saved, list: saved },
             liked: { label: you.lists.liked, list: liked },
+          }
+        : undefined}
+      onswitch={page.data.switches
+        ? at => {
+            near = at;
+            switching = true;
           }
         : undefined}
     >
@@ -74,6 +94,7 @@
     </MakerPageScreen>
   </PageColours>
 {/key}
+<Later bind:open={switching} load={UseAs} {near} />
 
 <style>
   .list {

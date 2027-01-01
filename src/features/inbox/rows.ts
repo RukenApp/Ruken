@@ -65,6 +65,8 @@ export interface InboxRow {
   game: string | null;
   slug: string | null;
   targetId: string | null;
+  /** On who follows them: whether they follow back, or null when they can't. */
+  following?: boolean | null;
   n: number;
   extra: {
     kind?: keyof InboxWordsShape["outcomes"];

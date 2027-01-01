@@ -15,6 +15,7 @@ const stopped = {
   pictures: "Our AI stopped checking pictures and clips. " + overCost,
   staff: "Our AI stopped helping staff. " + overCost,
   help: "Our AI stopped answering in Ask Ruken, so every chat goes to a person. " + overCost,
+  languages: "Our AI stopped translating games' pages, so new words show in English. " + overCost,
   rest_money: "The credit for our AI is used up, so it stopped its full check of posts.",
   rest_key: "The key for our AI was turned away, so it stopped its full check of posts.",
 };
@@ -30,6 +31,7 @@ const again = {
   pictures: retry + ": pictures and clips",
   staff: retry + ": helping staff",
   help: retry + ": Ask Ruken",
+  languages: retry + ": games' pages",
   rest_money: retry + ": posts",
   rest_key: retry + ": posts",
 };
@@ -300,6 +302,7 @@ export const words = {
       pictures: stopped.pictures + thenAgain("pictures"),
       staff: stopped.staff + thenAgain("staff"),
       help: stopped.help + thenAgain("help"),
+      languages: stopped.languages + thenAgain("languages"),
       rest_money: stopped.rest_money + thenAgain("rest_money"),
       rest_key: stopped.rest_key + thenAgain("rest_key"),
       purge:

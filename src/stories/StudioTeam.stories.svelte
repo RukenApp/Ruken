@@ -52,12 +52,23 @@
     ],
   };
   const rows = [
-    { id: null, handle: "mia", name: "Mia", photo: null, role: null, games: 1, now: false, paused: false },
+    {
+      id: null,
+      handle: "mia",
+      name: "Mia",
+      photo: null,
+      listed: true,
+      role: null,
+      games: 1,
+      now: false,
+      paused: false,
+    },
     {
       id: fern.id,
       handle: "pixelfern",
       name: "Pixel Fern",
       photo: null,
+      listed: true,
       role: "owner" as const,
       games: 4,
       now: true,
@@ -68,6 +79,7 @@
       handle: "frogfriends",
       name: "Frog Friends",
       photo: null,
+      listed: true,
       role: "numbers" as const,
       games: 2,
       now: false,
@@ -173,6 +185,12 @@
   <TeamPage {...team} team={fern} sample={{ open: "role", who: "sam" }} />
 </Story>
 <Story asChild name="the team, where someone can edit"><TeamPage {...team} team={editors} edits /></Story>
+<Story asChild name="the team, where people use Ruken as the studio">
+  <TeamPage {...team} team={editors} edits uses />
+</Story>
+<Story asChild name="what someone can do where people use Ruken as the studio">
+  <TeamPage {...team} team={editors} edits uses sample={{ open: "role", who: "leo" }} />
+</Story>
 <Story asChild name="an invite to edit"><TeamPage {...team} team={editors} edits sample={{ open: "invite" }} /></Story>
 <Story asChild name="what someone who can edit can do">
   <TeamPage {...team} team={editors} edits sample={{ open: "role", who: "leo" }} />

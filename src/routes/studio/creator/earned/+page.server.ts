@@ -11,5 +11,5 @@ export const load: PageServerLoad = async event => {
   const { userId } = maker(event, "private, no-store");
   event.depends("studio:earned");
   const on = moneyOn(event.locals.root);
-  return { menu: false, on, page: await shown(earnedBy(userId, on)) };
+  return { menu: "computer", on, page: await shown(earnedBy(userId, on)) };
 };

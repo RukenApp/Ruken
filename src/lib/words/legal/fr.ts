@@ -188,11 +188,17 @@ export const words = {
       "Quand toi ou ton équipe changez un jeu, on garde ce qui a changé, quand, et qui l'a fait. Si c'était avec une clé créée pour un assistant ou un script, on garde aussi le nom de la clé. Si on a envoyé de nouveaux fichiers depuis GitHub pour l'équipe, on garde ça. Pour les textes, les réponses, les prix, les couleurs et l'origine des fichiers, on garde aussi ce qu'il y avait avant. On garde qui l'a envoyé pour vérification, quand les joueurs l'ont reçu, si on l'a vérifié, et s'il a été annulé, quand et par qui. Chaque changement reste jusqu'à un an. Dans un studio, les Propriétaires et les personnes qui peuvent modifier voient les changements et qui les a faits. Quand tu quittes une équipe, ton nom et ceux de tes clés sont retirés des changements de cette équipe.",
       "Si tu crées une clé pour un assistant IA ou un script, on garde son nom, une copie brouillée de la clé, pour quels jeux elle est, ce qu'elle peut faire, et quand elle a été créée et utilisée pour la dernière fois. On supprime ça quand tu retires la clé, changes ton mot de passe, quittes cette équipe ou supprimes ton compte. Le nom de la clé reste sur les changements qu'elle a faits jusqu'à un an, ou jusqu'à ce que tu quittes cette équipe. Si tu nous demandes d'envoyer les nouvelles versions depuis GitHub, on garde qui l'a activé et quand, la version la plus récente qu'on a vue, et quand on a regardé. On supprime ça quand c'est désactivé.",
     ],
+    using: [
+      "Si tu utilises Ruken en tant que studio, on garde ce que tu suis, aimes ou enregistres, ce que tu annules, et quand, pendant un an au maximum. Ses Propriétaires et les personnes qui peuvent modifier peuvent voir que c'était toi. Quand tu quittes l'équipe, ton nom en est retiré.",
+      "On garde quel studio tu utilises sur chaque téléphone ou ordinateur, jusqu'à ce que tu reviennes à ton compte ou que tu te déconnectes.",
+    ],
     notices: {
       keep: "Si tu fais des jeux, on t'envoie un e-mail quand il se passe quelque chose avec eux ou avec ton studio, comme une question, un avis, une vente, quelqu'un qui rejoint ton équipe ou des nouvelles de Ruken. Tu choisis ce qu'on t'envoie dans ton Studio. On garde ce que tu as choisi et quand, et quand on t'a envoyé des nouvelles pour la dernière fois. On supprime tout ça avec ton compte.",
       resend:
         "Resend envoie nos e-mails : les codes, les messages sur ton compte, les réponses quand tu nous écris, et les nouvelles des jeux que tu fais ou de ton studio.",
     },
+    translations:
+      "Quand quelqu'un lit Ruken dans une autre langue, on envoie les mots publics de cette page, comme la page d'un jeu, un avis ou une discussion, à Anthropic, dont l'IA les traduit. On ne dit pas à Anthropic qui les a écrits. On garde la traduction jusqu'à ce que les mots soient modifiés ou supprimés. Anthropic n'entraîne pas son IA avec. Anthropic les supprime sous 30 jours, sauf s'il faut les garder plus longtemps à cause de la loi ou parce qu'ils enfreignent ses règles.",
     playerEmails: {
       keep: "Si tu as 18 ans ou plus et un e-mail sur ton compte, on t'envoie un e-mail quand tu obtiens une place dans un test, qu'un jeu de ta liste de souhaits sort ou qu'un auteur que tu suis sort un nouveau jeu. Tu peux désactiver chacun d'eux dans les Réglages. On garde ce que tu as choisi et quand, et quand on t'a envoyé ces nouvelles pour la dernière fois. On supprime tout ça avec ton compte.",
       resend:

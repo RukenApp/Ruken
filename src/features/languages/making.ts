@@ -1,10 +1,11 @@
 import { systemClock, type Clock } from "../../lib/clock.ts";
 import type { AppRoot } from "../../lib/server/root.ts";
+import { createOffTranslator } from "../../lib/server/translator.ts";
 import { asked, inAsked } from "../../lib/words/asked.ts";
 import { pickChangesWords } from "../../lib/words/changes/index.ts";
 import { pickLanguagesWords } from "../../lib/words/gamelanguages/index.ts";
 import { pickHistoryWords } from "../../lib/words/history/index.ts";
-import { GameError, noteIn, text, whyBack, type MakerGame } from "../games/games.ts";
+import { GameError, noteIn, whyBack, type MakerGame } from "../games/games.ts";
 import { reportsOpen } from "../kit/kit.ts";
 import { storePaymentsOf } from "../store/store.ts";
 import {
@@ -16,9 +17,9 @@ import {
   withLine,
   type DraftLine,
   type MyLine,
-  type Part,
   type Source,
 } from "./lines.ts";
+import { usable, written } from "./written.ts";
 import { englishName, isLanguage, nativeName } from "./names.ts";
 import {
   changingLanguages,
@@ -38,17 +39,6 @@ const AI_MS = 25_000,
 const missing = () => new GameError(w.missing, 404);
 const nameOf = (person: { name: string; makerPage: { name: string } | null } | null) =>
   person && (person.makerPage?.name ?? person.name);
-
-/** What may have more than one line, as in English. */
-const LONG = new Set<Part>(["about", "update", "extra_says"]);
-/** A line as it is kept. Broken letters are refused, and so are control characters, except a new line in what may have one. */
-function written(value: unknown, { part, most }: Pick<MyLine, "part" | "most">) {
-  const plain = text(value).replaceAll("\r\n", "\n").trim(),
-    said = LONG.has(part) ? plain : plain.replace(/\s+/g, " ");
-  if (!said || !said.isWellFormed() || /[^\P{Cc}\n]/u.test(said)) throw new GameError(w.words);
-  if ([...said].length > most) throw new GameError(w.long(most));
-  return said;
-}
 
 /** A language as its maker sees it: what they are working on, else what players read. */
 function view({ id, code, live, draft }: KeptLanguage, sources: readonly Source[], now: number): MyLanguage {
@@ -83,7 +73,9 @@ export function makingLanguages(
 ) {
   const edits = !!owner.hand?.edits,
     now = () => new Date(clock.epochMs()),
-    { translator } = root,
+    // Privacy says a vendor gets what people read in another language (`readers.ts`), and nothing else. So where one writes for readers, makers
+    // write their own languages themselves.
+    translator = root.translator.name === "vendor" ? createOffTranslator() : root.translator,
     ai = translator.name !== "off";
   const shown = { awards: reportsOpen(root), sells: storePaymentsOf(root).name !== "off" };
   const change = <T>(work: (kept: LanguageStore) => Promise<T>) => changingLanguages(owner, shown, work);
@@ -140,14 +132,6 @@ export function makingLanguages(
         };
       });
     });
-  }
-  /** What our AI answered, held to the same rules as a maker's own words. */
-  function usable(value: unknown, line: MyLine) {
-    try {
-      return written(value, line);
-    } catch {
-      return null;
-    }
   }
   const busy = (at: Date | null | undefined) => !!at && clock.epochMs() - +at < AI_LATE_MS;
   /** Says that our AI is at work on a language, unless it already is or has nothing to write. The answer is what to ask it. */

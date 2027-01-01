@@ -3,7 +3,7 @@ import { followedAmong, followedMakerIds, marksOf, friendLikesOf, markCounts } f
 import { playingNow, pulseOpen } from "../play/play.ts";
 export { earlyButtons } from "./repository.ts";
 import { isOff, type Hidden } from "../../lib/hidden.ts";
-import type { ListAge } from "./list-age.ts";
+import { canList, type ListAge } from "./list-age.ts";
 import { createSearch } from "./search.ts";
 import { systemClock } from "../../lib/clock.ts";
 import { watched } from "../../lib/server/alarm.ts";
@@ -49,14 +49,17 @@ function rankerOf(root: Root): Ranker | null {
 /** One for the whole server: a service lives as long as its request. */
 const kept: PlaysKept = {};
 
-/** `reader`: whose browser gets the files of fan clips. A page that has no posts needs none. */
+/**
+ * `reader`: whose browser gets the files of fan clips. A page that has no posts needs none. `personId`: who uses Ruken as the studio that reads.
+ */
 export function feedOf(
   root: Root & Parameters<typeof playingNow>[0] & { hides?: ReadonlySet<Hidden> },
   reader?: FileReader,
+  personId?: string,
 ) {
   const friends = !isOff(root, "friends");
   return createFeedService({
-    ...feedRepository(systemClock, () => pulseOpen(root)),
+    ...feedRepository(systemClock, () => pulseOpen(root), personId),
     // Nothing of a feature that is off is read for a clip.
     ...(isOff(root, "early") && { soonGames: async () => [] }),
     ...(friends && { hasUnseen, friendLikesOf }),
@@ -80,8 +83,17 @@ export function feedOf(
 export { askingOf, CROWD, readFeedPublic } from "./feed-public.ts";
 export { SEARCH_LONGEST } from "./search.ts";
 
-export function browseFeed(ageBand: ListAge = null, viewerId: string | null = null) {
-  return createSearch({ ...feedRepository(), followed: followedAmong, media }).browse(ageBand, viewerId);
+export function browseFeed(ageBand: ListAge = null, viewerId: string | null = null, personId?: string) {
+  return createSearch({ ...feedRepository(undefined, undefined, personId), followed: followedAmong, media }).browse(
+    ageBand,
+    viewerId,
+  );
+}
+/** What a search engine may list once anyone can join: every game that is out and not for adults alone, and its grown-up maker. */
+export async function listedPlaces() {
+  const rows = feedRepository(),
+    games = (await rows.liveGames()).filter(game => canList(game.ageRating, null));
+  return { games, makers: await rows.grownMakers(games.map(game => game.makerUserId)) };
 }
 
 export function searchFeed(
@@ -89,11 +101,13 @@ export function searchFeed(
   ageBand: ListAge = null,
   viewerId: string | null = null,
   hides: ReadonlySet<Hidden> = new Set(),
+  personId?: string,
 ) {
   const members = hides.has("friends") ? { members: null } : {};
-  return createSearch({ ...feedRepository(), ...members, followed: followedAmong, media }).find(
-    query,
-    ageBand,
-    viewerId,
-  );
+  return createSearch({
+    ...feedRepository(undefined, undefined, personId),
+    ...members,
+    followed: followedAmong,
+    media,
+  }).find(query, ageBand, viewerId);
 }

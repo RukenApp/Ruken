@@ -103,7 +103,7 @@
           },
         ]
       : []),
-    ...(mine ? [{ value: "library", label: mine.library.label }] : []),
+    ...(mine?.library ? [{ value: "library", label: mine.library.label }] : []),
     ...tabs.map(value => ({ value, label: copy[value] })),
     ...(mine ? (["saved", "liked"] as const).map(value => ({ value, label: mine[value].label })) : []),
   ]);
@@ -127,9 +127,9 @@
   {/if}
   {#if mine}
     {#each ["library", "saved", "liked"] as const as tab (tab)}
-      <div hidden={shown !== tab} data-person-tab={tab} data-state="ready">
-        {#if shown === tab}{@render mine[tab].list()}{/if}
-      </div>
+      {#if mine[tab]}<div hidden={shown !== tab} data-person-tab={tab} data-state="ready">
+          {#if shown === tab}{@render mine[tab].list()}{/if}
+        </div>{/if}
     {/each}
   {/if}
   {#each tabs as tab (tab)}

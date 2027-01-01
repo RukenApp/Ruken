@@ -16,8 +16,9 @@ import { POST } from "../../../src/routes/api/feed/clips/+server.ts";
 import { load as feed } from "../../../src/routes/feed/+layout.server.ts";
 import { TestClock } from "../../support/test-clock.ts";
 
-const production = { auth: { production: true } },
-  preview = { auth: { production: false } },
+const translator = { name: "off" },
+  production = { auth: { production: true }, translator },
+  preview = { auth: { production: false }, translator },
   origin = "https://test.ruken.invalid";
 const said = (id: string, deeper: boolean) =>
   privacyParts(pickLegalWords("en"), { deeper }).find(part => part.id === id)!.bullets!;

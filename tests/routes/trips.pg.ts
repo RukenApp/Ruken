@@ -64,6 +64,7 @@ const root = {
   texter: {},
   mailer: {},
   looker: { name: "off" },
+  translator: { name: "off" },
   runInBackground: () => {},
   placeOf: () => ({ city: null, country: "US", regionCode: "IL" }),
 };
@@ -93,7 +94,7 @@ async function open(path: string, signedIn: boolean, frames: Load[], page: Load,
           const identity = signedIn ? (await accountsOf(root as never).session(headers))?.identity : null;
           if (signedIn && !identity) throw new Error("not signed in");
           const viewer = identity && { ...identity, isMember: false },
-            locals = { root, viewer, person: viewer, staff: null, consent: readConsent(undefined) };
+            locals = { root, hides: new Set(), viewer, person: viewer, staff: null, consent: readConsent(undefined) };
           locals.staff = (await staffOf(locals.viewer as never, cookies, false)) as never;
           const event = {
             locals,

@@ -27,6 +27,8 @@ export interface GamePage {
   about: string;
   /** The language it is in, when its maker added this person's: "fr". English says nothing. */
   aboutIn?: string;
+  /** The English, when our AI wrote what it says here and nobody looked at that. */
+  aboutWas?: string;
   age: Age;
   marks: Mark[];
   /** Why it has that age: what its maker said is in it, then what they added in their own words. */
@@ -45,14 +47,24 @@ export interface GamePage {
   /** The versions this person can pick beside the one for everyone. */
   versions: { code: string; name: string; line: string }[];
   media: Media[];
-  updates: { title: string; body: string; date: Date; picture: string | null; in?: string }[];
+  updates: {
+    title: string;
+    body: string;
+    date: Date;
+    picture: string | null;
+    in?: string;
+    was?: { title: string; body: string };
+  }[];
   achievements: {
     title: string | null;
     description: string | null;
     earned: boolean;
     retired: boolean;
+    /** Only who earned it sees what it says. */
+    secret?: true;
     percent: Rarity;
     in?: string;
+    was?: { title: string | null; description: string | null };
   }[];
   more: { name: string; slug: string; poster: string | null }[];
 }
@@ -86,6 +98,7 @@ export function achievement(
   return {
     earned,
     retired: row.retired,
+    ...(row.hidden && { secret: true as const }),
     title: hide ? null : row.title,
     description: hide ? null : row.description,
     percent: percentOf(count, players),

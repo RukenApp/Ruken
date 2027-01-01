@@ -3,6 +3,7 @@ import { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { systemClock } from "../../lib/clock.ts";
 import { isUnrealEngine, UNREAL_FOLDER } from "../../lib/files/unreal.ts";
+import { FACE, faceOf } from "../accounts/accounts.ts";
 import { ladderFolderOf, visibleAges, testPlayPullId } from "../games/games.ts";
 import { stricter } from "./may-play.ts";
 import type { PlayRepository } from "./ports.ts";
@@ -38,7 +39,7 @@ export function playRepository(db = prisma(), follow?: (at: Date) => Prisma.Sql)
         select: {
           name: true,
           controls: true,
-          maker: { select: { name: true, makerPage: { select: { name: true } } } },
+          maker: { select: { name: true, ...FACE } },
           clips: {
             where: { encodedAt: { not: null }, ladder: { isEmpty: false } },
             select: { shape: true, key: true, ladder: true },
@@ -88,6 +89,7 @@ export function playRepository(db = prisma(), follow?: (at: Date) => Prisma.Sql)
         slug,
         name,
         maker: game.makerUserId === "ruken-custodian" ? "Ruken" : (maker.makerPage?.name ?? maker.name),
+        makerPhoto: faceOf(maker, systemClock),
         controls,
         clips: clips.map(({ shape, key, ladder }) => {
           const folder = "/media/" + ladderFolderOf(key);

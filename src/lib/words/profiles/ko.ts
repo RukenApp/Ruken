@@ -83,6 +83,14 @@ export const words = {
       "take-down": "페이지를 내릴까요?",
     },
     address: (handle: string) => `ruken.io/@${handle}`,
+    studio: {
+      title: "스튜디오 페이지",
+      name: "이름",
+      about: "스튜디오 소개",
+      unlisted: "페이지가 내려가 있어요.",
+      questions: { name: "스튜디오 이름이 무엇인가요?", about: "스튜디오를 한 줄로 소개해 주세요" },
+    },
+    oldAddress: "주소를 바꾸면 이전 주소로 가는 링크는 더 이상 열리지 않고, 누구나 그 주소를 쓸 수 있어요.",
     fanLink:
       "주소를 바꾸면 ‘팬 데려오기’ 링크도 바뀌어요. 이전 링크는 더 이상 쓸 수 없고, 다른 사람이 이전 주소를 쓰게 되면 그 사람의 팬으로 집계돼요. 그러니 새 링크를 공유해 주세요.",
     photo: "사진 고르기",

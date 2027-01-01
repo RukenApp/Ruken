@@ -14,6 +14,8 @@ export interface Team {
   id: string;
   name: string;
   handle: string | null;
+  /** Where its picture is, while its page is up. */
+  photo?: string | null;
   role: TeamRole;
   /** The one they work in now. With none, it is their own. */
   working: boolean;

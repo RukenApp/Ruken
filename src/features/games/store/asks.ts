@@ -1,6 +1,7 @@
 // What someone who can edit changed in a studio's game, for the Owner who says yes to it and for the team.
+import { systemClock } from "../../../lib/clock.ts";
 import { prisma } from "../../../lib/server/db.ts";
-import { NEWS_WAITS } from "../../accounts/accounts.ts";
+import { FACE, faceOf, NEWS_WAITS } from "../../accounts/accounts.ts";
 import type { AskedOwner, MediaToOk } from "../asked.ts";
 import { lookIn } from "../look.ts";
 import type { MakerGame } from "../ports.ts";
@@ -8,16 +9,18 @@ import type { Part } from "../questions.ts";
 import { gameStore } from "./game.ts";
 import { changesWords, posterOf } from "./rows.ts";
 
-const askerNamed = { select: { name: true, makerPage: { select: { name: true } } } } as const;
+const askerNamed = { select: { name: true, ...FACE } } as const;
 const askerName = (row: { name: string; makerPage: { name: string } | null } | null) =>
   row && (row.makerPage?.name ?? row.name);
+type Asker = (Parameters<typeof faceOf>[0] & NonNullable<Parameters<typeof askerName>[0]>) | null;
 const askSelect = { at: true, words: true, by: askerNamed, back: askerNamed } as const;
 type AskRow = {
   at: Date;
   words: string | null;
-  by: Parameters<typeof askerName>[0];
-  back: Parameters<typeof askerName>[0];
+  by: Asker;
+  back: Asker;
 };
+const photoIn = (person: Asker) => person && faceOf(person, systemClock);
 /** An Owner's note, as whoever reads it sees it. With none, a line in their own language says that notes are off. */
 export const noteIn = (words: string) => words || changesWords.sendBack.instead;
 const askIn = ({ at, words, by, back }: AskRow) => ({
@@ -135,6 +138,8 @@ export async function asksIn(studioId: string) {
     backAt,
     game,
     ...askIn(row),
+    /** The photo of whoever its row names: who asked, or the Owner who sent it back. */
+    photo: photoIn(row.words === null ? row.by : row.back),
     // The change to one that is out has that one's address.
     award: award && { id: award.achievementId ?? award.id, code: award.code, name: award.title },
     language: language && language.code,

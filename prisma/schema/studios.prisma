@@ -17,6 +17,9 @@ model Studio {
   user    User           @relation("StudioAccount", fields: [userId], references: [id], onDelete: Restrict)
   members StudioMember[]
   invites StudioInvite[]
+  acts    StudioAct[]
+  /// Where it is in use now.
+  uses    Session[]
 }
 
 /// Someone on a studio's team. It always has an Owner while its account is active: the code holds the studio's row for each change.
@@ -105,4 +108,40 @@ model OwnerAsk {
   @@index([gameId])
   @@index([byId])
   @@index([backBy])
+}
+
+/// What someone did as a studio.
+enum StudioActKind {
+  follow
+  like
+  save
+}
+
+/// Someone on a studio's team followed, liked or saved something as the studio, or took that back. Its Owners and the people who can edit
+/// read who it was. It goes a year after (the hourly job).
+/// SQL: CHECK "StudioAct_about_check".
+model StudioAct {
+  /// Goes up, so two in the same moment keep their order.
+  id       Int           @id @default(autoincrement())
+  studioId String
+  /// Null once they are off the team.
+  byId     String?
+  what     StudioActKind
+  /// False when they took it back.
+  on       Boolean
+  /// Whom they followed, or which game it was about: one of the two.
+  makerId  String?
+  gameId   String?
+  at       DateTime      @db.Timestamptz
+
+  studio Studio @relation(fields: [studioId], references: [userId], onDelete: Cascade)
+  by     User?  @relation("StudioActBy", fields: [byId], references: [id], onDelete: SetNull)
+  maker  User?  @relation("StudioActMaker", fields: [makerId], references: [id], onDelete: Cascade)
+  game   Game?  @relation(fields: [gameId], references: [id], onDelete: Cascade)
+
+  @@index([studioId, at])
+  @@index([byId])
+  @@index([makerId])
+  @@index([gameId])
+  @@index([at])
 }

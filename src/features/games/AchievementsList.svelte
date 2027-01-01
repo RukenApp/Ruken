@@ -5,6 +5,7 @@
   import { getWords } from "../../lib/ui/words.ts";
   import { pickGamePageWords } from "../../lib/words/gamepage/index.ts";
   import type { GamePage } from "./page.ts";
+  import TranslatedNote from "./TranslatedNote.svelte";
   let { game, preview = false }: { game: GamePage; preview?: boolean } = $props();
   const words = getWords(),
     w = words.gamePage,
@@ -12,10 +13,13 @@
   const filters = Object.entries(w.filters).map(([value, label]) => ({ value, label }));
   const percent = new Intl.NumberFormat(words.locale, { style: "percent" });
   let selected = $state(["all"]);
+  // One note for the whole list, since each line is short.
+  let original = $state(false);
+  const all = $derived(
+    original ? game.achievements.map(row => (row.was ? { ...row, ...row.was, in: "en" } : row)) : game.achievements,
+  );
   const rows = $derived(
-    preview
-      ? game.achievements.slice(0, 3)
-      : game.achievements.filter(row => selected[0] === "all" || (selected[0] === "mine") === row.earned),
+    preview ? all.slice(0, 3) : all.filter(row => selected[0] === "all" || (selected[0] === "mine") === row.earned),
   );
 </script>
 
@@ -46,6 +50,7 @@
 {:else}
   <span>{!game.achievements.length ? w.none : selected[0] === "mine" ? w.noneEarned : w.done}</span>
 {/each}
+{#if rows.some(row => row.was)}<TranslatedNote bind:original />{/if}
 
 <style>
   .award {

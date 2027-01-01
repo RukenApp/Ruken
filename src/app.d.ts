@@ -1,6 +1,8 @@
 import type { PlayFrom } from "./features/play/play.browser.ts";
 import type { HeldSession, Team, Viewer, WaitingSession } from "./features/accounts/accounts.ts";
 import type { Staff } from "./features/staff/staff.ts";
+import type { Hidden } from "./lib/hidden.ts";
+import type { Using } from "./features/studios/studios.ts";
 import type { Consent } from "./features/shell/consent.ts";
 // The types SvelteKit gives every request. The Worker's bindings are read only by the composition root
 // (src/lib/server/root.ts), which says which it expects.
@@ -15,6 +17,8 @@ declare global {
     interface PageData {
       /** What the tab says, on a page that has no head of its own. */
       tabName?: string;
+      /** The studio this page was opened as, or null for the person themselves. */
+      using?: Using | null;
     }
     interface PageState {
       account?: boolean;
@@ -36,6 +40,10 @@ declare global {
       person: Viewer | null;
       /** The studio that `viewer` is, or null while it is the person. */
       studio: Team | null;
+      /** The studio they use Ruken as on this phone or computer, or null while they use it as themselves. `viewer` is it only where that counts. */
+      using: Team | null;
+      /** The features that are off for the person. `root.hides` has more of them where `viewer` is the studio in use. */
+      hides: ReadonlySet<Hidden>;
       /** The live staff session, or null. A staff role without one opens nothing. */
       staff: Staff | null;
       pendingDeletion: WaitingSession | null;

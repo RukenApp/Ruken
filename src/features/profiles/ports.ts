@@ -6,7 +6,7 @@ import type { OwnState, Place } from "../creators/creators.browser.ts";
 import type { LinkInput } from "./links.ts";
 import type { SocialSite } from "./social.ts";
 
-export type Visitor = Pick<Viewer, "userId" | "ageBand"> | null;
+export type Visitor = (Pick<Viewer, "userId" | "ageBand"> & Partial<Pick<Viewer, "personId" | "personRole">>) | null;
 
 export type PersonTab = "reposts" | "reviews";
 export type PersonItem = {
@@ -16,7 +16,9 @@ export type PersonItem = {
   review?: { stars: number; text: string };
 };
 /** The lists only you see, on your own page. */
-export type OwnTabs = Record<"library" | "saved" | "liked", { label: string; list: Snippet }>;
+type OwnTab = { label: string; list: Snippet };
+/** A studio has no Library, as nobody plays as one. */
+export type OwnTabs = Record<"saved" | "liked", OwnTab> & { library?: OwnTab };
 export type PersonList = { items: PersonItem[]; next: number | null };
 export type ProfileClip = { id: string; name: string } & (
   { state: OwnState; poster: string | null } | { state: null; poster: string; watched: number }
@@ -66,6 +68,8 @@ export interface MakerPage {
   name: string;
   handle: string;
   own: boolean;
+  /** Your own page, and you may change it: a studio's is its Owners' to change. */
+  edits: boolean;
   signedIn: boolean;
   look: PageLook | null;
   games: { slug: string; name: string; poster: string | null }[];
@@ -101,6 +105,7 @@ export type PreviewGame = MakerPage["games"][number];
 export interface EditorPage {
   /** They have a game that is live. */ maker: boolean;
   /** They have a game, live or not, or it is a studio. They keep a photo and a banner while a player's are off. */ makes: boolean;
+  /** It is a studio's page, not a person's. */ studio?: boolean;
   sections: Section[];
   checks: PictureChecks;
   /** Set while others stand in for the words they wrote. */

@@ -7,6 +7,7 @@ export const load: PageServerLoad = async event => {
     { step } = event.params;
   return {
     ...page,
+    menu: false,
     step,
     projects: step === "files" ? await gameFilesOf(event.locals.root).repositories(event.locals.viewer!.userId) : [],
   };

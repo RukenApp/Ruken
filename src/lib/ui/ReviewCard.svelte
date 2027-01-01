@@ -128,10 +128,8 @@
   .top b {
     flex: 1;
     min-width: 0;
-    overflow: hidden;
     font: var(--weight-strong) var(--text-md) / 1.2 var(--font-text);
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
   /* A name is cut short, our own words aren't. */
   [data-state="own"] .top b {
