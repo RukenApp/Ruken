@@ -45,6 +45,8 @@ export interface HomePickDeps {
   clock: Clock;
   timer?: Timer;
   log?: (line: string) => void;
+  /** Takes the answer that came too late for this visitor, for the next one. The database may have been asleep, which is no fault. */
+  late?: (answer: Promise<HomePick | null>) => void;
   picks?: readonly Pick[];
 }
 
@@ -83,9 +85,16 @@ export async function homePick(deps: HomePickDeps): Promise<HomePick | null> {
     waiting = timer.setTimeout(() => resolve("slow"), HOME_WAIT_MS);
   });
   try {
-    const answer = await Promise.race([read(), slow]);
+    const reading = read();
+    const answer = await Promise.race([reading, slow]);
     if (answer !== "slow") return answer;
-    log(`home-games: no answer in ${HOME_WAIT_MS} ms, so Home opened without a game.`);
+    if (!deps.late) log(`home-games: no answer in ${HOME_WAIT_MS} ms, so Home opened without a game.`);
+    deps.late?.(
+      reading.catch(() => {
+        log("home-games: the read failed after Home opened without a game.");
+        return null;
+      }),
+    );
   } catch {
     log("home-games: the read failed, so Home opened without a game.");
   } finally {
