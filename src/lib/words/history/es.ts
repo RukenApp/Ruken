@@ -17,7 +17,8 @@ export const words = {
       `Tu estudio · ${people === 1 ? "solo tú" : counts(people, { other: "# personas" })} · ${counts(games, { one: "# juego", other: "# juegos" })}`,
     tile: "Tu estudio",
     tileLine: "equipo, asistentes e historial",
-    tileOwn: "Asistentes de IA, claves e historial",
+    tileOwner: "nombre, equipo, asistentes e historial",
+    tileOwn: "Nombre, asistentes de IA, claves e historial",
     team: "Equipo",
     start: "Solo tú · crea un estudio con un equipo",
     asked: (names: string, n: number) =>

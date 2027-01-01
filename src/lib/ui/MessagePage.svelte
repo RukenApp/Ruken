@@ -14,6 +14,7 @@
     action,
     actionIcon,
     onaction,
+    more,
     picture,
   }: {
     icon: IconName;
@@ -22,6 +23,8 @@
     action: string;
     actionIcon?: IconName;
     onaction?: () => void;
+    /** A second, quieter way on. */
+    more?: { label: string; onclick: () => void };
     picture?: Snippet;
   } = $props();
 </script>
@@ -35,6 +38,7 @@
   <Button onclick={onaction} data-pad-first="">
     {#if actionIcon}<Icon name={actionIcon} />{/if}{action}
   </Button>
+  {#if more}<Button variant="quiet" onclick={more.onclick}>{more.label}</Button>{/if}
 </section>
 
 <style>

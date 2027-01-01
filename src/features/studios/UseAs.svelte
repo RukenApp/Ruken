@@ -15,24 +15,13 @@
   import { pickStudiosWords } from "../../lib/words/studios/index.ts";
   import { pickUsingWords } from "../../lib/words/using/index.ts";
   import type { Account } from "./rules.ts";
+  import type { UseAsProps } from "./studios.browser.ts";
 
   interface Accounts {
     accounts: Account[];
     /** They may start a studio. */ starts: boolean;
   }
-  let {
-    open = $bindable(false),
-    near,
-    visit = path => location.assign(path),
-    onclose,
-    sample,
-  }: {
-    open?: boolean;
-    near?: { x: number; y: number };
-    visit?: (path: string) => void;
-    onclose?: () => void;
-    /** For the catalogue. */ sample?: Partial<Accounts> & { problem?: string; failed?: boolean };
-  } = $props();
+  let { open = $bindable(false), near, visit = path => location.assign(path), onclose, sample }: UseAsProps = $props();
   const words = getWords(),
     w = pickUsingWords(words.locale),
     { role } = pickStudiosWords(words.locale);

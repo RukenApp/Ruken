@@ -131,6 +131,8 @@ test("the age check goes back to the game or the extra it was asked for, and now
       ["//example.org/play/test-night?checked=1", false],
       ["https://example.org/play/test-night?checked=1", false],
     ] as const) {
+      // Somebody can begin five in a day, and this asks for more.
+      await db.query(`DELETE FROM "RateLimit" WHERE key LIKE '%:age-check%:' || $1`, [id]);
       const start = await page.request.post("/api/accounts/age-check/start", { headers, data: { next } });
       await expect(start).toBeOK();
       const done = await page.request.post((await start.json()).url, {

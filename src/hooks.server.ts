@@ -209,10 +209,12 @@ async function whoAsks(event: RequestEvent): Promise<string[]> {
  * when they open Ruken, while no code can reach that number. They can go on without one. Before that, whoever hasn't agreed to the Terms is
  * asked to.
  */
-function sentTo({ isDataRequest, locals, route, url }: RequestEvent) {
+function sentTo({ isDataRequest, locals, request, route, url }: RequestEvent) {
   if (locals.held && !HELD_PAGES.test(route.id ?? "")) return "/held";
   if (locals.young && !HELD_PAGES.test(route.id ?? "")) return "/locked";
-  if (locals.needsTerms && !isDataRequest && OPENS.test(route.id ?? "")) {
+  // Only a page that opens asks. A form sent from one that was open already would lose what is in it.
+  const opens = !isDataRequest && /^(?:GET|HEAD)$/.test(request.method);
+  if (locals.needsTerms && opens && OPENS.test(route.id ?? "")) {
     const next = url.pathname + url.search;
     return "/agree" + (next === "/feed" ? "" : "?next=" + encodeURIComponent(next));
   }

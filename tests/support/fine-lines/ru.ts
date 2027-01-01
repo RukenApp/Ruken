@@ -10,8 +10,8 @@ const command =
   "The command is kept whole, npx @ruken/cli studios or invites: the English words after it are the sentence";
 
 export const fine: Fine = {
-  ":cardForm.applePay": { "left in English": brand },
-  ":cardForm.googlePay": { "left in English": brand },
+  "paying:cardForm.applePay": { "left in English": brand },
+  "paying:cardForm.googlePay": { "left in English": brand },
   ":play.wishlisted": {
     "word list's word": "«В желаемом» is short for «В списке желаний», which doesn't fit the button on a small phone",
   },
@@ -32,6 +32,7 @@ export const fine: Fine = {
   "messages:deleting.body": { "English in it: sign": address },
   "messages:already.body": { "English in it: sign": address },
   "messages:passwordChanged.body": { "forgot, password": address },
+  "messages:newSignIn.body": { "forgot, password": address },
   "messages:signInPaused.body": { "forgot, password": address },
   "maker:checks.noReview": {
     "word for \\breviews?\\b": "Here review is the check by staff, which is проверка. A player's review is отзыв",

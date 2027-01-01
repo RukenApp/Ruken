@@ -16,8 +16,8 @@ const months = Object.fromEntries(
 export const fine: Fine = {
   ...months,
   "joining:quarterly": { "number English doesn't, 3": "A plan for a quarter is sold as 3개월 (3 months) in Korean" },
-  ":cardForm.applePay": brand,
-  ":cardForm.googlePay": brand,
+  "paying:cardForm.applePay": brand,
+  "paying:cardForm.googlePay": brand,
   ":song.from": brand,
   "maker:checks.noReview": {
     "word list's word": "The review here is Ruken's own check of a game, 검토, not a player's review",
@@ -43,6 +43,7 @@ export const fine: Fine = {
   "messages:deleting.body": { "has English in it": "The end of the link, /sign-in" },
   "messages:already.body": { "has English in it": "The end of the link, /sign-in" },
   "messages:passwordChanged.body": { "has English in it": "The end of the link, /forgot-password" },
+  "messages:newSignIn.body": { "has English in it": "The end of the link, /forgot-password" },
   "messages:signInPaused.body": { "has English in it": "The end of the link, /forgot-password" },
   "notices:cli.pick": typed("The word off"),
   "helpchat:ai": { "left in English": "AI is what Korean calls it too" },

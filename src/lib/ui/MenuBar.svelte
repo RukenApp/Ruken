@@ -8,6 +8,7 @@
   import Icon from "./Icon.svelte";
   import Wordmark from "./Wordmark.svelte";
   import type { IconName } from "./icons.ts";
+  import { plainPress } from "./plain-press.ts";
   import { getWords } from "./words.ts";
 
   const words = getWords();
@@ -22,24 +23,25 @@
     onpick,
     onsearch,
   }: {
-    current?: Place;
+    /** Search is lit here too, but has a press of its own. */
+    current?: Place | "search";
     inboxNew?: number;
     overClip?: boolean;
     /** The studio they use Ruken as, which stands in the place of You on every page. */
     using?: { name: string; photo: string | null } | null;
     /** Answers with a promise when it opens a page, and the pressed place is lit until that has come. */
-    onpick?: (place: Place, button: HTMLButtonElement) => unknown;
+    onpick?: (place: Place, button: HTMLElement) => unknown;
     onsearch?: () => void;
   } = $props();
 
-  const places: { place: Place; icon: IconName }[] = [
-    { place: "feed", icon: "home" },
-    { place: "studio", icon: "plus" },
-    { place: "inbox", icon: "bell" },
-    { place: "you", icon: "you" },
+  const places: { place: Place; icon: IconName; href: string }[] = [
+    { place: "feed", icon: "home", href: "/feed" },
+    { place: "studio", icon: "plus", href: "/studio" },
+    { place: "inbox", icon: "bell", href: "/inbox" },
+    { place: "you", icon: "you", href: "/me" },
   ];
   let asked = $state.raw<{ place: Place }>();
-  function pick(place: Place, button: HTMLButtonElement) {
+  function pick(place: Place, button: HTMLElement) {
     const answer = onpick?.(place, button);
     if (!(answer instanceof Promise)) return;
     const mine = (asked = { place });
@@ -61,6 +63,7 @@
         : words.menu[place];
 </script>
 
+<!-- eslint-disable svelte/no-navigation-without-resolve -- The menu's own four places. -->
 <nav
   class="menu"
   class:rk-glass={overClip}
@@ -71,19 +74,26 @@
 >
   <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- `home` lets a member past the front page's way to the feed. -->
   <a class="mark" href="/?home"><Wordmark short {overClip} /></a>
-  {#each places as { place, icon }, at (place)}
+  {#each places as { place, icon, href }, at (place)}
     {#if at === 1}
-      <button class="item search" type="button" aria-label={words.common.search} onclick={onsearch}>
+      <button
+        class="item search"
+        class:on={current === "search"}
+        type="button"
+        aria-label={words.common.search}
+        aria-current={current === "search" ? "page" : undefined}
+        onclick={onsearch}
+      >
         <Icon name="search" />
       </button>
     {/if}
-    <button
+    <a
       class="item"
       class:on={place === (asked?.place ?? current)}
-      type="button"
+      {href}
       aria-label={named(place)}
       aria-current={place === current ? "page" : undefined}
-      onclick={event => pick(place, event.currentTarget)}
+      onclick={plainPress(event => pick(place, event.currentTarget))}
     >
       {#if place === "you" && using}
         <span class="as" aria-hidden="true">
@@ -91,7 +101,7 @@
         </span>
       {:else}<Icon name={icon} />{/if}
       {#if place === "inbox" && inboxNew > 0}<span class="dot"><Dot kind="inbox" /></span>{/if}
-    </button>
+    </a>
   {/each}
 </nav>
 
@@ -113,7 +123,7 @@
   }
   /* It stays while the pages change behind it (moves.css). A named part is drawn over everything else, so with a card over
      the page it goes with the page. */
-  :global(:root:not([data-cards], :has(dialog[open]))) .menu {
+  :global(:root:not([data-cards], :has(dialog:is([open], [data-arrives="drawn"])))) .menu {
     view-transition-name: menu;
   }
   .item {
@@ -126,6 +136,7 @@
     border-radius: var(--menu-item-radius);
     background: none;
     color: var(--chalk);
+    text-decoration: none;
     cursor: pointer;
   }
   .on {

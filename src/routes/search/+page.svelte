@@ -62,7 +62,11 @@
   signIn={peopleWords.signIn}
   madeGames={peopleWords.games}
   follows={people.follows}
-  onperson={handle => goto(resolve("/@" + handle))}
+  onperson={handle => {
+    const path = resolve("/@" + handle);
+    frame.onTheWay(path);
+    return goto(path);
+  }}
   onback={frame.back}
   query={data.query}
   found={data.found}

@@ -1,0 +1,53 @@
+import type { PayingWords } from "./shape.ts";
+
+export const words: PayingWords = {
+  cardForm: {
+    number: "Numéro de carte",
+    expires: "Expire le",
+    code: "Code au dos",
+    name: "Nom sur la carte",
+    applePay: "Apple Pay",
+    googlePay: "Google Pay",
+    crypto: "Payer en crypto",
+    loading: "Chargement du formulaire de carte",
+    failed: "Le formulaire de carte ne s'est pas chargé.",
+    wrongNumber: "Ce numéro de carte n'a pas l'air bon. Vérifie-le et réessaie.",
+    orCard: "Ou paie par carte",
+  },
+  buy: {
+    title: (name: string) => `Acheter ${name}`,
+    how: "Comment tu paies",
+    addCard: "Ajouter une carte",
+    payWith: "Payer avec",
+    change: "Changer",
+    total: "Total",
+    pay: (price: string) => `Payer ${price}`,
+    paying: "Paiement",
+    otherCard: "Utiliser une autre carte",
+    crypto: "Payer en crypto",
+    declined: "Ta carte n'est pas passée, donc rien n'a été prélevé. Réessaie, ou utilise une autre carte.",
+    offline: "Pas de connexion, donc rien n'a été prélevé. Vérifie ton Wi-Fi ou tes données mobiles, puis réessaie.",
+    safe: "Coinflow protège ta carte.",
+    walletWhere: "Choisis où se trouve ton portefeuille.",
+    walletHere: {
+      phone: "Un portefeuille sur ce téléphone",
+      tablet: "Un portefeuille sur cette tablette",
+      computer: "Un portefeuille sur cet ordinateur",
+    },
+    walletOther: {
+      phone: "Un portefeuille sur un autre téléphone",
+      tablet: "Un portefeuille sur mon téléphone",
+      computer: "Un portefeuille sur mon téléphone",
+    },
+    walletWaiting: "Accepte dans ton portefeuille",
+    walletScan: "Scanne ce code avec le téléphone où se trouve ton portefeuille.",
+    walletNo:
+      "Ton portefeuille a refusé, donc rien n'a été prélevé. Choisis à nouveau un portefeuille, ou paie autrement.",
+    walletSafe: "Coinflow protège ton portefeuille. Cet achat n'est pas remboursable.",
+    storeWaiting: "Accepte dans la fenêtre de la boutique",
+    storeCancelled: "Tu ne l'as pas acheté. Rien n'a été prélevé.",
+    storeFailed: "La boutique n'a pas accepté l'achat. Rien n'a été prélevé.",
+    bought: (name: string) => `${name} est à toi`,
+    playNow: "Jouer maintenant",
+  },
+};

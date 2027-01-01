@@ -186,7 +186,7 @@ for (const size of [
 }
 
 async function expectGameNameTarget(page: Page, failed: boolean): Promise<void> {
-  const game = (await page.getByRole("heading").getByRole("button", { name: "Orbit" }).boundingBox())!;
+  const game = (await page.getByRole("heading").getByRole("link", { name: "Orbit" }).boundingBox())!;
   expect(game.width).toBeGreaterThanOrEqual(48);
   expect(game.height).toBeGreaterThanOrEqual(48);
   const neighbors = [".follow", ".play", "header.top", "nav.menu"];
@@ -504,6 +504,94 @@ for (const [name, asks] of [
     await expect(page.getByRole("status")).toBeFocused();
     expect(sent).toEqual([{ version: 2, decision: "accepted" }]);
   });
+
+test("a game's languages are read together and let in with one yes, each by its own answer, and one that can't go in is named", async ({
+  page,
+}) => {
+  const sent: [string, unknown][] = [],
+    changed = "The maker changed this. Look at the new one.";
+  await page.route("**/api/staff/listings/*", route => {
+    const id = route.request().url().split("/").at(-1)![0]!;
+    sent.push([id, route.request().postDataJSON()]);
+    return id === "j"
+      ? route.fulfill({ status: 409, json: { says: changed } })
+      : route.fulfill({ json: { says: "Accepted." } });
+  });
+  await open(page, "LanguagesCase ready");
+  const call = page.locator(".tile", { hasText: "Your call" }),
+    card = page.getByRole("dialog"),
+    language = (code: string) => page.locator(`[data-language=${code}]`);
+  await expect(language("ja")).toContainText("Hop across the pond.");
+  await expect(language("ja").locator("[lang=ja]")).toHaveText([
+    "池を飛び越えよう。",
+    "池を渡ろう。",
+    "パーティー帽子",
+  ]);
+  await call.getByRole("button", { name: "Let all 3 in" }).click();
+  await expect(card).toContainText("Sure?");
+  await expect(card).toContainText("Arabic (العربية), Japanese (日本語), Russian (Русский)");
+  await card.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(card).toHaveCount(0);
+  expect(sent).toEqual([]);
+  await call.getByRole("button", { name: "Let all 3 in" }).click();
+  await card.getByRole("button", { name: "Let all 3 in" }).click();
+  await expect(card).toHaveCount(0);
+  await expect(page.getByRole("status")).toHaveText("2 are in. These didn't go in: Japanese (日本語).");
+  await expect(page.getByRole("status")).toBeFocused();
+  // Each on the version that was read.
+  expect(sent).toEqual([
+    ["l", { version: 1, decision: "accepted" }],
+    ["j", { version: 2, decision: "accepted" }],
+    ["r", { version: 1, decision: "accepted" }],
+  ]);
+  await expect(language("ja").getByRole("alert")).toHaveText(changed);
+  await expect(page.getByRole("alert")).toHaveCount(1);
+  await expect(language("ru")).toContainText("Accepted.");
+  await expect(page.getByRole("button", { name: /^(Let|Send)/ })).toHaveCount(0);
+  await expect(call.getByRole("button", { name: "To check" })).toBeVisible();
+});
+
+test("a language whose answer never came is never said to be out, because it may be in", async ({ page }) => {
+  await page.route("**/api/staff/listings/*", route =>
+    route.request().url().endsWith("j".repeat(24)) ? route.abort() : route.fulfill({ json: { says: "Accepted." } }),
+  );
+  await open(page, "LanguagesCase asking");
+  await page.getByRole("dialog").getByRole("button", { name: "Let all 3 in" }).click();
+  await expect(page.getByRole("status")).toHaveText(
+    "2 are in. We can't tell if these went in: Japanese (日本語). Look in To check.",
+  );
+  await expect(page.getByRole("alert")).toHaveText(/may or may not be in/);
+});
+
+test("the language of the page can't be changed while the answers go out, which would stop the rest", async ({
+  page,
+}) => {
+  let go = () => {};
+  const held = new Promise<void>(done => (go = done));
+  await page.route("**/api/staff/listings/*", async route => {
+    await held;
+    await route.fulfill({ json: { says: "Accepted." } });
+  });
+  await open(page, "LanguagesCase asking");
+  const card = page.getByRole("dialog");
+  await card.getByRole("button", { name: "Let all 3 in" }).click();
+  await card.getByRole("button", { name: /Language/ }).click();
+  await expect(card).toHaveCount(1);
+  await expect(card).toContainText("Sure?");
+  go();
+  await expect(page.getByRole("status")).toHaveText("All 3 are in.");
+});
+
+test("the maker of a game's languages can't let them in", async ({ page }) => {
+  await open(page, "LanguagesCase own");
+  await expect(page.getByRole("button", { name: /^(Let|Send)/ })).toHaveCount(0);
+});
+
+test("a game's languages stand in one row of To check", async ({ page }) => {
+  await open(page, "ToCheck languages together");
+  await expect(page.locator(".tile", { hasText: "Waiting" }).locator(".row")).toHaveCount(3);
+  await expect(page.getByRole("button", { name: /^2 languages/ })).toContainText("Frog Hop");
+});
 
 for (const [name, said, buttons] of [
   ["CaseScreen decided", /Sam let .+ in/, 0],

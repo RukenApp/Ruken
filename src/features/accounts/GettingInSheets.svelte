@@ -18,7 +18,6 @@
   import TwoWays from "../../lib/ui/TwoWays.svelte";
   import { hides } from "../../lib/ui/hides.ts";
   import { getWords } from "../../lib/ui/words.ts";
-  import { pickSettingsWords } from "../../lib/words/settings/index.ts";
   import { pickEmailWords } from "../../lib/words/email/index.ts";
   import { pickInviteWords } from "../../lib/words/invites/index.ts";
   import { together } from "../../lib/words/together.ts";
@@ -222,6 +221,8 @@
   /** No answer came to a code. It may have been right, which uses it up. */
   let codeLost = false;
   const checking = $derived(sheet === "code" || sheet === "newpw");
+  /** Nothing goes to an email that no account uses, so this card never says that it did. */
+  const maybe = $derived(sheet === "newpw" && way === "email");
   const busy = $derived(
     $formMachine === "sending" || $challenge === "checking" || ["checking", "sending", "saving"].includes(reason),
   );
@@ -654,12 +655,12 @@
           {/if}
         {/if}
         {#if checking}
-          <p>{by.sent(number)}</p>
+          <p>{maybe ? e.gettingIn.sentIf(number) : by.sent(number)}</p>
           <CodeBoxes
             fieldsOnly
             label={codeWords.label}
             wrong={codeWords.wrong}
-            resent={codeWords.resent}
+            resent={maybe ? e.gettingIn.resentIf : codeWords.resent}
             bind:value={digits}
             now={codeState}
             oncomplete={sheet === "code" ? () => submit() : undefined}
@@ -786,7 +787,7 @@
               {#if mailOnly}<Button variant="link" onclick={way === "email" ? usePhone : useEmail}>
                   {way === "email" ? e.byPhone : e.useEmail}
                 </Button>{/if}
-              <a class="about" href={resolve("/(public)/about")}>{pickSettingsWords(words.locale).about}</a>
+              <a class="about" href={resolve("/(public)/about")}>{words.gettingIn.about}</a>
             {/if}
           {:else if sheet === "signup"}
             {#if reason !== "taken"}<Button variant="link" onclick={() => turn("signin")}>{w.swap}</Button>{/if}
@@ -915,14 +916,19 @@
       font-size: var(--text-xs);
     }
     .fields :global(.three) {
-      grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1.2fr);
-    }
-    /* "Day" is a longer word elsewhere. */
-    .fields :global(.three:not(:lang(en))) {
-      grid-template-columns: minmax(0, 1.5fr) minmax(max-content, 1fr) minmax(0, 1.2fr);
+      grid-template-columns: minmax(max-content, 1.6fr) minmax(max-content, 1fr) minmax(max-content, 1.2fr);
     }
     .fields :global(.three > :first-child) {
       grid-column: auto;
+    }
+    /* With large letters the month has its own row again. */
+    @media (max-width: 19rem) {
+      .fields :global(.three) {
+        grid-template-columns: minmax(max-content, 1fr) minmax(max-content, 1fr);
+      }
+      .fields :global(.three > :first-child) {
+        grid-column: 1 / -1;
+      }
     }
     .fields :global(.rk-pick) {
       padding-inline: var(--space-2);

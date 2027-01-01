@@ -14,6 +14,7 @@
   import SignInAskCard from "../../lib/ui/SignInAskCard.svelte";
   import { getWords } from "../../lib/ui/words.ts";
   import { makeFormat } from "../../lib/words/format.ts";
+  import { pickPayingWords } from "../../lib/words/paying/index.ts";
   import { pickStoreWords } from "../../lib/words/store/index.ts";
   import { LazyGrownUpGate } from "../games/games.browser.ts";
   import type { Bought, Pay } from "./ports.ts";
@@ -60,6 +61,7 @@
   } = $props();
 
   const words = getWords(),
+    { buy } = pickPayingWords(words.locale),
     store = pickStoreWords(words.locale),
     w = store.card;
   const price = (cents: number) => makeFormat({ language: words.locale, timeZone: "UTC" }).price(cents, "USD");
@@ -285,7 +287,7 @@
   <Button
     wide
     state={sending ? "busy" : "rest"}
-    busyWord={reading ? w.checking : words.buy.paying}
+    busyWord={reading ? w.checking : buy.paying}
     onclick={() => pay({ method: "crypto", token: "approved" })}
   >
     {w.walletYes}
@@ -364,7 +366,7 @@
     marks={game.marks}
     initial={result}
     next={back + "&checked=1"}
-    go={words.buy.title(extra.name)}
+    go={buy.title(extra.name)}
     {onclose}
     onplay={checked}
   />

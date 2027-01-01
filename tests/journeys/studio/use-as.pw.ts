@@ -79,7 +79,7 @@ test("a studio follows back, its team sees who did it, and no press lands on an 
 
     // The menu says who they are on every page, and the inbox is the studio's.
     await openApp(page, "/inbox");
-    await expect(page.getByRole("button", { name: "You: " + fern.name })).toBeVisible();
+    await expect(page.getByRole("link", { name: "You: " + fern.name })).toBeVisible();
     const row = page.getByRole("listitem").filter({ hasText: "Leo started following you" });
     await row.getByRole("button", { name: "Follow back: Leo" }).click();
     await expect(page.getByRole("status", { name: "Notice" }).or(page.locator(".toast"))).toContainText(
@@ -102,7 +102,7 @@ test("a studio follows back, its team sees who did it, and no press lands on an 
     // Two tabs: they go back to themselves in one, and press in the other.
     const second = await page.context().newPage();
     await openApp(second, "/@" + leo.handle);
-    await expect(second.getByRole("button", { name: "You: " + fern.name })).toBeVisible();
+    await expect(second.getByRole("link", { name: "You: " + fern.name })).toBeVisible();
     await use(mia, fern.name, "Mia");
     await second.locator("[data-maker-page] .follow").click();
     const outdated = second.getByRole("dialog", { name: "This page is out of date" });
@@ -110,7 +110,7 @@ test("a studio follows back, its team sees who did it, and no press lands on an 
     await checkPage(second);
     expect(await follows()).toEqual([fern.id]);
     await outdated.getByRole("button", { name: "Load it again" }).click();
-    await expect(second.getByRole("button", { name: "You", exact: true })).toBeVisible();
+    await expect(second.getByRole("link", { name: "You", exact: true })).toBeVisible();
     await second.locator("[data-maker-page] .follow[data-following=false]").click();
     await expect.poll(follows).toEqual([fern.id, mia.id].toSorted());
     await second.close();
@@ -130,7 +130,7 @@ test("a studio follows back, its team sees who did it, and no press lands on an 
     await expect(jo.page.getByRole("dialog", { name: "This page is out of date" })).toBeVisible();
     expect(await follows()).toEqual([fern.id, mia.id].toSorted());
     await jo.page.getByRole("button", { name: "Load it again" }).click();
-    await expect(jo.page.getByRole("button", { name: "You", exact: true })).toBeVisible();
+    await expect(jo.page.getByRole("link", { name: "You", exact: true })).toBeVisible();
     await openApp(jo.page, "/me");
     await expect(jo.page.getByRole("heading", { level: 1 })).toHaveText("Jo");
     await openApp(jo.page, "/make/studio/did?as=" + fern.id);
@@ -170,7 +170,7 @@ test("the feed left open while they switch in another tab starts again as the st
 
     // What friends did is a person's, so Followed leads back to the feed. Nothing they liked themselves shows there now.
     await page.getByRole("tab", { name: "Followed" }).click();
-    await expect(page.getByRole("button", { name: "You: " + fern.name })).toBeVisible();
+    await expect(page.getByRole("link", { name: "You: " + fern.name })).toBeVisible();
     await expect(page.getByRole("tab", { name: "Followed" })).toHaveCount(0);
     await waitForState(like, "off");
     await like.click();

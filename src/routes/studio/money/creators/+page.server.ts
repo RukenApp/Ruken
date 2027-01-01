@@ -11,5 +11,5 @@ export const load: PageServerLoad = async event => {
   const { userId } = maker(event, "private, no-store");
   const page = await poolPage(userId);
   if (!page) error(404);
-  return { menu: false, page, paid: moneyOn(event.locals.root), percents: POOL_PERCENTS, splits: CLIP_PERCENTS };
+  return { menu: "computer", page, paid: moneyOn(event.locals.root), percents: POOL_PERCENTS, splits: CLIP_PERCENTS };
 };

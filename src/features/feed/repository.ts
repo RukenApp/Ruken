@@ -37,6 +37,7 @@ export function feedRepository(
     omit: string[],
     muted: string[],
   ) => Promise<Candidate[] | null>;
+  grownMakers: (userIds: readonly string[]) => Promise<string[]>;
 } {
   const db = prisma();
   const both = (viewerId: string | null): Askers => (viewerId && personId ? [viewerId, personId] : viewerId);
@@ -84,6 +85,21 @@ export function feedRepository(
       FROM "MakerPage" p JOIN "User" u ON u.id = p."userId"
       WHERE p."userId" = ANY(${[...userIds]}::text[])`;
     return new Map(rows.map(({ userId, ...maker }) => [userId, maker]));
+  }
+
+  /** The handles of those whose page anyone can open. */
+  async function grownMakers(userIds: readonly string[]) {
+    const running = await unpausedAmong(userIds);
+    const rows = await db.makerPage.findMany({
+      where: {
+        userId: { in: [...running] },
+        listed: true,
+        user: { adultOn: { lte: new Date(chicagoDayOf(clock.epochMs())) } },
+      },
+      select: { handle: true },
+      orderBy: { handle: "asc" },
+    });
+    return rows.map(row => row.handle);
   }
 
   // A pause leaves the account's status `active`: only its hold says so. A hold with no end is a ban.
@@ -180,6 +196,7 @@ export function feedRepository(
     liveGameBySlug: async slug => (await games([slug]))[0] ?? null,
     liveGamesBySlug: slugs => games(slugs),
     makersOf,
+    grownMakers,
     unpausedAmong,
     markCounts,
     memberBeatsByGame,

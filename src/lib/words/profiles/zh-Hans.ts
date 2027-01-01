@@ -82,7 +82,9 @@ export const words = {
     address: (handle: string) => `ruken.io/@${handle}`,
     studio: {
       title: "工作室页面",
+      name: "名字",
       about: "关于工作室",
+      unlisted: "它的页面已撤下。",
       questions: { name: "工作室叫什么名字？", about: "用一句话介绍工作室" },
     },
     oldAddress: "更改后，指向旧地址的链接会失效，任何人都可以使用旧地址。",

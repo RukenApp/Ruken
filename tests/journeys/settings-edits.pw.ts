@@ -3,8 +3,8 @@ import { verifyPassword } from "better-auth/crypto";
 import { notTheCode, somewhereElse } from "../support/accounts.ts";
 import { handOn, type Hand } from "../support/hands.ts";
 import { plugInPad } from "../support/pad.ts";
-import { openApp } from "../support/phone.ts";
-import { settingsFixture } from "../support/settings.ts";
+import { openApp, pageRoot } from "../support/phone.ts";
+import { settingsFixture, typeCode } from "../support/settings.ts";
 import { putOnStaff, takeOffStaff } from "../support/staff.ts";
 import { pageHasSettled, waitForState } from "../support/wait.ts";
 import { checkPage } from "./inbox/check-page.ts";
@@ -24,6 +24,12 @@ type Account = Awaited<ReturnType<typeof settingsFixture>>;
 const field = (page: Page, name: string) => page.getByLabel(name).and(page.locator("input"));
 const row = (page: Page, name: string) =>
   page.locator("dialog[open] button.row").filter({ hasText: name, hasNotText: newsWords.title });
+/** Opens a row's card, which is a page of its own. What is typed there before its script is ready can be lost. */
+const openRow = async (page: Page, name: string) => {
+  await row(page, name).click();
+  await expect(page).not.toHaveURL("/settings");
+  await waitForState(pageRoot(page), "ready");
+};
 const step = (page: Page, name: string) => page.locator(`[data-settings="${name}"]`);
 const says = (page: Page, line: string) => expect(page.getByRole("alert")).toHaveText(line);
 const teen = ({ db, id }: Account) =>
@@ -215,7 +221,7 @@ test("someone with only an email changes it, forgets the password and adds a pho
     await somewhereElse(page);
     await openApp(page, "/settings");
     await expect(row(page, w.phone)).toContainText(w.add);
-    await row(page, words.field.email).click();
+    await openRow(page, words.field.email);
     await field(page, a.yourPassword).fill(password);
     await button(a.next).click();
     await expect(page.getByText(mail.now("ro•••@example.com"))).toBeVisible();
@@ -232,7 +238,7 @@ test("someone with only an email changes it, forgets the password and adds a pho
     await expect.poll(async () => (await text(first))?.body).toContain("email changed");
     await button(words.common.done).click();
 
-    await row(page, a.password).click();
+    await openRow(page, a.password);
     await button(a.title.forgot).click();
     await expect(page.getByText(mail.forgot("ro•••@example.com"))).toBeVisible();
     await mayAskAgain(second);
@@ -247,7 +253,7 @@ test("someone with only an email changes it, forgets the password and adds a pho
     await waitForState(page.locator("form[data-settings]"), "saved");
     await button(words.common.done).click();
 
-    await row(page, w.phone).click();
+    await openRow(page, w.phone);
     await expect(page.getByText(mail.whyNoPhone)).toBeVisible();
     await field(page, a.yourPassword).fill("newpass1");
     await button(a.next).click();
@@ -291,7 +297,7 @@ test("a teen whose parent said yes turns learning off, and a choice that doesn't
       },
     });
     await openApp(page, "/settings");
-    await row(page, w.feed).click();
+    await openRow(page, w.feed);
     await expect(learn).toBeChecked();
     await page.route("**/api/me/feed/learning", route => route.abort());
     await learn.click();
@@ -316,7 +322,7 @@ test("a teen whose parent said yes turns learning off, and a choice that doesn't
 test("a deletion can be backed out of, says when it didn't go through, and waits for a staff role to go", async ({
   page,
 }, info) => {
-  const { db, id, button, finish } = await settingsFixture(page, info, "840");
+  const { db, id, password, button, finish } = await settingsFixture(page, info, "840");
   const active = async () => expect((await db.user.findUniqueOrThrow({ where: { id } })).status).toBe("active");
   try {
     await openApp(page, "/settings");
@@ -326,6 +332,11 @@ test("a deletion can be backed out of, says when it didn't go through, and waits
     await waitForState(step(page, "settings"), "rest");
     await active();
     await button(w.delete).click();
+    await field(page, a.yourPassword).fill("notright");
+    await button(w.delete).click();
+    await says(page, a.wrongpw);
+    await active();
+    await field(page, a.yourPassword).fill(password);
     await page.route("**/api/accounts/settings", route => route.abort());
     await button(w.delete).click();
     await waitForState(step(page, "delete"), "failed");
@@ -370,14 +381,14 @@ test("No keeps a computer out, and a code that is wrong or was answered says so"
     link = computers;
   try {
     await somewhereElse(page);
-    await openApp(page, "/me/link?code=ZZZZ-ZZZZ");
+    await typeCode(page, "ZZZZ-ZZZZ");
     await says(page, link.problem.wrong);
     const start = await (await request.post("/api/v1/sign-in/start", { data: { name: "Not mine" } })).json();
-    await openApp(page, "/me/link?code=" + start.code);
+    await typeCode(page, start.code);
     await expect(page.getByText(link.named("Not mine"))).toBeVisible();
     await button(link.no).click();
     await expect(page.getByText(link.stopped)).toBeVisible();
-    await openApp(page, "/me/link?code=" + start.code);
+    await typeCode(page, start.code);
     await says(page, link.problem.answered);
     expect(
       (
@@ -419,6 +430,8 @@ async function nameWith(hand: Hand, page: Page, info: TestInfo) {
     await waitForState(step(page, "settings"), "rest");
     await hands.press(row(page, w.name));
     await waitForState(step(page, "name"), "rest");
+    // The server draws this card, and keys reach it once its script is there.
+    await waitForState(pageRoot(page), "ready");
     await hands.type(field(page, w.display).first(), "river");
     await hands.type(page.getByLabel(a.address).and(page.locator("input")), "r" + id.slice(0, 5));
     await hands.press(button(words.cookies.save));

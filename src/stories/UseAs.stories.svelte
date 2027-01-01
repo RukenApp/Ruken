@@ -1,13 +1,13 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
-  import { outdatedCard, useAs, type Account } from "../features/studios/studios.browser.ts";
+  import { outdatedCard, UseAs as loadUseAs, type Account } from "../features/studios/studios.browser.ts";
   import AppShell from "../lib/ui/AppShell.svelte";
   import MenuBar from "../lib/ui/MenuBar.svelte";
   import Toast from "../lib/ui/Toast.svelte";
   import { words } from "../lib/words/actions/en.ts";
   import photo from "./clips/ladder/maker-photo.jpg";
 
-  const { default: UseAs } = await useAs(),
+  const { default: UseAs } = await loadUseAs(),
     { default: OutdatedCard } = await outdatedCard();
   const { Story } = defineMeta({ title: "Accounts/Use Ruken as" });
   // The longest a name can be, with no space to break at.

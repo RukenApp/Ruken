@@ -2,7 +2,8 @@ import { expect, test } from "@playwright/test";
 import { makeSignature } from "better-auth/crypto";
 import { words } from "../../src/lib/words/en.ts";
 import { accountFixture, secret } from "../support/accounts.ts";
-import { player } from "../support/feed-actions.ts";
+import { clip, player } from "../support/feed-actions.ts";
+import { hold } from "../support/hold.ts";
 import { openApp } from "../support/phone.ts";
 import { waitForState } from "../support/wait.ts";
 
@@ -33,7 +34,7 @@ test("the You page shows Keep playing with hours and the library's Played, Wishl
     expect(missing?.status()).toBe(404);
     await expect(page.getByText(words.notFound.title)).toBeVisible();
     await openApp(page, "/feed");
-    await page.getByRole("button", { name: "You", exact: true }).click();
+    await page.getByRole("link", { name: "You", exact: true }).click();
     await waitForState(page.locator('[data-you="home"]'), "ready");
     await expect(page.locator('[data-you="home"]').getByRole("link", { name: /Orbit Hop/ })).toContainText(
       "Played 2 hours",
@@ -100,11 +101,33 @@ test("You opens your own page at Library, with Saved and Liked beside what other
   }
 });
 
+test("a later press wins over You while your page is still on its way", async ({ page }, info) => {
+  const { db, id, finish } = await player(page, info, "786");
+  const handle = "late-" + id.slice(0, 8);
+  try {
+    await db.makerPage.create({ data: { userId: id, name: "Fern", handle, listed: true } });
+    await clip(page);
+    const own = await hold(page, `**/@${handle}/__data.json*`);
+    await page.getByRole("link", { name: "You", exact: true }).click();
+    await own.asked;
+    const search = await hold(page, "**/search/__data.json*");
+    await page.getByRole("button", { name: words.common.search, exact: true }).first().click();
+    await search.asked;
+    // Yours comes first after all, and doesn't take the screen.
+    await own.release();
+    await search.release();
+    await expect(page.getByRole("searchbox")).toBeVisible();
+    await expect(page).toHaveURL("/search");
+  } finally {
+    await finish();
+  }
+});
+
 test("You goes to your own username, and Back leaves it with one press", async ({ page, browser }, info) => {
   const { db, id, finish } = await player(page, info, "701");
   const handle = "fern-" + id.slice(0, 8),
     renamed = "moss-" + id.slice(0, 8);
-  const you = page.locator("nav.menu").getByRole("button", { name: words.menu.you, exact: true });
+  const you = page.locator("nav.menu").getByRole("link", { name: words.menu.you, exact: true });
   const guest = await browser.newPage({ baseURL: info.project.use.baseURL! });
   try {
     // Without a page of their own, You stands at its plain address.
@@ -144,7 +167,7 @@ test("You goes to your own username, and Back leaves it with one press", async (
     expect(new URL(guest.url()).searchParams.get("next")).toBe("/me");
 
     // A new username while the old one is one Back away, from another page of the app and from a whole new one.
-    const feed = page.locator("nav.menu").getByRole("button", { name: words.menu.feed, exact: true });
+    const feed = page.locator("nav.menu").getByRole("link", { name: words.menu.feed, exact: true });
     await feed.click();
     // The address changes before the page does, and Back in between never leaves the old one.
     await expect(feed).toHaveAttribute("aria-current", "page");

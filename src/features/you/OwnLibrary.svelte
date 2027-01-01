@@ -10,9 +10,18 @@
   import { hides } from "../../lib/ui/hides.ts";
   import { pickStoreWords } from "../../lib/words/store/index.ts";
   import PrivateLine from "./PrivateLine.svelte";
+  import YourStudios from "./YourStudios.svelte";
   import { visit as navigate, words, type Home } from "./controls.svelte.ts";
 
-  let { load, recent, count, maker, owned, visit = navigate }: Home & { visit?: (path: string) => void } = $props();
+  let {
+    load,
+    recent,
+    count,
+    maker,
+    owned,
+    studios,
+    visit = navigate,
+  }: Home & { visit?: (path: string) => void } = $props();
   const w = words(),
     { locale } = getWords(),
     settings = pickSettingsWords(locale),
@@ -21,6 +30,7 @@
 
 <section data-you="home" data-state={load ?? (count ? "ready" : "empty")}>
   <PrivateLine />
+  {#if studios?.length || (studios === null && !load)}<YourStudios {studios} />{/if}
   {#if load === "loading"}
     <Skeleton />
   {:else if load === "failed"}

@@ -222,3 +222,77 @@ test("a maker asks once about a sent-back game", async ({ page }, info) => {
     await fixture.finish();
   }
 });
+
+test("a second look keeps the first call, and the person hears that it stands", async ({ page }, info) => {
+  const staff = await settingsFixture(page, info, "246"),
+    { db, id } = staff,
+    base = info.project.use.baseURL!,
+    member = "k" + crypto.randomUUID().replaceAll("-", "").slice(0, 23),
+    token = crypto.randomUUID();
+  const context = await page.context().browser()!.newContext({ baseURL: base, viewport: page.viewportSize() });
+  try {
+    await passStaffDoor(db, page.context(), id, { id: staff.sessionId }, "lead");
+    await db.user.create({
+      data: {
+        id: member,
+        name: "Robin",
+        email: member + "@test.ruken.invalid",
+        adultOn: new Date("2020-01-01"),
+        sessions: { create: { token, expiresAt: new Date(Date.now() + 3600_000) } },
+      },
+    });
+    const fromAt = new Date(),
+      until = new Date(fromAt.getTime() + 7 * 86400_000);
+    await db.accountHold.create({
+      data: { userId: member, kind: "days", reason: "scam", fromAt, until, madeById: "seed-staff-one" },
+    });
+    await context.addCookies([
+      {
+        name: "rk_session",
+        url: base,
+        value: encodeURIComponent(token + "." + createHmac("sha256", secret).update(token).digest("base64")),
+      },
+    ]);
+    const them = await context.newPage(),
+      held = them.locator("[data-held]");
+    await openApp(them, "/held");
+    await held.getByRole("button", { name: "Ask us to look again" }).click();
+    const asking = them.getByRole("dialog", { name: "Ask us to look again" });
+    await asking.getByRole("textbox").fill("It was my brother.");
+    await asking.getByRole("button", { name: "Send" }).click();
+    await waitForState(held, "asked");
+
+    const { id: appeal } = await db.appeal.findFirstOrThrow({ where: { userId: member } }),
+      one = page.locator(`[data-look="${appeal}"]`),
+      card = page.getByRole("dialog", { name: "Keep the first call?" }),
+      keep = card.getByRole("button", { name: "Keep the suspension" });
+    await openApp(page, "/staff/reports/look-again");
+    await one.getByRole("button", { name: "Keep the suspension" }).click();
+    await keep.click();
+    await expect(card.getByRole("alert")).toHaveText("Say why first.");
+    await card.getByRole("textbox").fill("The messages came from this account.");
+    await keep.click();
+    await expect(one).toHaveCount(0);
+    await expect(page.getByRole("status")).toHaveText("Kept. We told them.");
+    await openApp(page, "/staff/reports/look-again");
+    await expect(one).toHaveCount(0);
+    expect(
+      await db.staffRecord.findMany({ where: { subjectId: member }, select: { action: true, actorId: true } }),
+    ).toEqual([{ action: "appeal.keep", actorId: id }]);
+
+    // They are still shut out, and nothing is left to ask.
+    await openApp(them, "/feed");
+    await expect(them).toHaveURL("/held");
+    await expect(held.getByRole("button", { name: "Ask us to look again" })).toHaveCount(0);
+    expect(await db.moderationNotice.findMany({ where: { userId: member }, select: { kind: true } })).toEqual([
+      { kind: "appeal_kept" },
+    ]);
+  } finally {
+    await context.close();
+    for (const rows of [db.appeal, db.accountHold, db.moderationNotice, db.inboxState])
+      await (rows as typeof db.appeal).deleteMany({ where: { userId: member } });
+    await db.user.deleteMany({ where: { id: member } });
+    await takeOffStaff(db, id);
+    await staff.finish();
+  }
+});

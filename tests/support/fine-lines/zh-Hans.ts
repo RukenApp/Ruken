@@ -13,8 +13,10 @@ export const fine: Fine = {
   ":field.months.9": { "number English doesn't": "Chinese names its months by number: 10月" },
   ":field.months.10": { "number English doesn't": "Chinese names its months by number: 11月" },
   ":field.months.11": { "number English doesn't": "Chinese names its months by number: 12月" },
-  ":cardForm.applePay": { "left in English": "Apple Pay is a product's name, and Chinese Apple devices show it so" },
-  ":cardForm.googlePay": { "left in English": "Google Pay is a product's name" },
+  "paying:cardForm.applePay": {
+    "left in English": "Apple Pay is a product's name, and Chinese Apple devices show it so",
+  },
+  "paying:cardForm.googlePay": { "left in English": "Google Pay is a product's name" },
   ":song.from": { "left in English": "Spotify is a company's name" },
   ":cookies.title": { "left in English": "Mainland sites call them Cookie, with no Chinese word in use" },
   ":cookies.whole": { "has English in it: Cookie": "Mainland sites call them Cookie, with no Chinese word in use" },
@@ -48,6 +50,9 @@ export const fine: Fine = {
   "messages:deleting.body": { "has English in it: sign": "It is the end of an address, /sign-in" },
   "messages:already.body": { "has English in it: sign": "It is the end of an address, /sign-in" },
   "messages:passwordChanged.body": {
+    "has English in it: forgot, password": "It is the end of an address, /forgot-password",
+  },
+  "messages:newSignIn.body": {
     "has English in it: forgot, password": "It is the end of an address, /forgot-password",
   },
   "messages:signInPaused.body": {

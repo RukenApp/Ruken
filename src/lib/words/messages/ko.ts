@@ -32,6 +32,13 @@ export const words = {
     body: (site: string) =>
       `Ruken: 14일 뒤 계정이 삭제돼요. 계정을 유지하고 싶거나 본인이 요청하지 않았다면 그 전에 로그인하세요: ${site}/sign-in`,
   },
+  newSignIn: {
+    subject: "Ruken에 새로 로그인했어요",
+    button: "새 비밀번호 정하기",
+    device: { phone: "휴대폰", tablet: "태블릿", computer: "컴퓨터" },
+    body: (site: string, where: string) =>
+      `Ruken: 계정에 새로 로그인했어요(${where}). 본인이 아니라면 새 비밀번호를 정해 주세요: ${site}/forgot-password`,
+  },
   signInPaused: {
     subject: "Ruken 로그인이 잠시 멈췄어요",
     button: "새 비밀번호 정하기",

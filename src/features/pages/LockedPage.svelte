@@ -96,7 +96,7 @@
       gap: var(--space-3);
     }
   }
-  @media (max-height: 31.25rem) and (orientation: landscape) {
+  @media (max-height: 31.25rem) and (orientation: landscape) and (min-width: 30rem) {
     .locked {
       padding-top: 0;
     }
@@ -109,7 +109,7 @@
     }
   }
   /* A short phone on its side still shows every button. */
-  @media (max-height: 21.25rem) and (orientation: landscape) {
+  @media (max-height: 21.25rem) and (orientation: landscape) and (min-width: 30rem) {
     section {
       gap: var(--space-2);
     }

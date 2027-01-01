@@ -4,6 +4,7 @@
   import Button from "../../lib/ui/Button.svelte";
   import Card from "../../lib/ui/Card.svelte";
   import FieldError from "../../lib/ui/FieldError.svelte";
+  import PasswordField from "../../lib/ui/PasswordField.svelte";
   import Row from "../../lib/ui/Row.svelte";
   import Switch from "../../lib/ui/Switch.svelte";
   import SwitchList from "../../lib/ui/SwitchList.svelte";
@@ -94,6 +95,13 @@
   let analytics = $state(untrack(() => settings.consent.analytics && settings.consent.answered !== false));
   let busy = $state(false);
   let failure = $state("");
+  /** Asked again before the account goes, so nobody deletes it from a screen that was left open. */
+  let password = $state("");
+  const them: Record<string, string> = {
+    wrongpw: words.gettingIn.wrongpw,
+    many: words.gettingIn.many,
+    locked: words.gettingIn.locked,
+  };
   /** They were signed out meanwhile, so the button leads there. */
   let signedOut = $state(false);
   // Another choice hasn't failed yet, so the button is Save again.
@@ -127,10 +135,14 @@
           return;
         }
       } else {
-        const result = await change("delete");
+        const result = await change("delete", { password });
         if (result.outcome === "deleting") return onback();
         if (result.outcome === "staff") {
           failure = w.staff;
+          return;
+        }
+        if (them[result.outcome]) {
+          failure = them[result.outcome]!;
           return;
         }
       }
@@ -195,7 +207,7 @@
       {/if}
       <div class="rows" class:still={settings.deleting}>
         <Row title={w.help} onclick={navigate("/help")} />
-        <Row title={w.about} onclick={navigate("/about")} />
+        <Row title={words.gettingIn.about} onclick={navigate("/about")} />
         <Row title={w.terms} onclick={navigate("/terms")} />
         <Row title={words.gettingIn.privacy} onclick={navigate("/privacy")} />
       </div>
@@ -236,6 +248,7 @@
       {:else}
         {#if lastPay}{@render lastPay(date)}{:else}<p>{together(w.goes(date), w.lost)}</p>{/if}
         {#if settings.maker}<p>{w.maker}</p>{/if}
+        <PasswordField label={words.gettingIn.yourPassword} bind:value={password} />
       {/if}
       {#if failure}<FieldError text={failure} />{/if}
     </div>
@@ -288,6 +301,10 @@
   .rows.moves {
     display: block;
     padding: 0 var(--space-4);
+  }
+  /* Only this device knows that the switch is off, so the server draws it on. Not shown until the page's script has read it. */
+  :global(:root[data-motion="off"] dialog[data-arrives="drawn"]) .moves :global(.track) {
+    visibility: hidden;
   }
   .rows :global(.row) {
     min-height: var(--row-dense);

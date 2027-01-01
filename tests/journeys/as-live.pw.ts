@@ -207,6 +207,9 @@ test("on ruken.io a hidden page leads to the nearest one that is there, and ever
       for (const link of await page.locator('a[href^="/"]').evaluateAll(all => all.map(a => a.getAttribute("href")!)))
         links.set(link.split("#")[0]!, path);
     }
+    // Nor does what a search result says about a topic.
+    await page.goto("/help/topic/signing-in");
+    await expect(page.locator('meta[name="description"]')).not.toHaveAttribute("content", /phone|number/i);
     // Nothing left in sight leads to something hidden, or to nothing.
     for (const [link, from] of links) {
       const answer = await page.request.get(link, { maxRedirects: 0 });

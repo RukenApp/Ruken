@@ -1,16 +1,7 @@
 /** Facts in schema.org's words. A fact can hold more facts. */
 export interface Facts {
-  [name: string]: string | Facts | Facts[];
+  [name: string]: string | number | readonly string[] | Facts | Facts[];
 }
-
-const url = "https://ruken.io/";
-/** What Home says Ruken is. */
-export const homeFacts: Facts = {
-  "@graph": [
-    { "@type": "Organization", name: "Ruken", url, logo: url + "icon.png" },
-    { "@type": "WebSite", name: "Ruken", url },
-  ],
-};
 
 /** One block of facts for search engines. A name can hold `</script>`, so each character that could end the block, or
  *  break its line, is written as its number. */

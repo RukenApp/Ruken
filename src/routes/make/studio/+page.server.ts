@@ -22,7 +22,7 @@ export const load: PageServerLoad = async event => {
   // What Ruken emails them about is their own, whichever studio they work in.
   const { title, tile: line } = pickNoticesWords((await event.parent()).languages);
   return {
-    menu: false,
+    menu: "computer",
     notices: noticesOpen(root) && person!.ageBand === "adult" ? { title, line } : null,
     keep: keepAs(event),
     name,

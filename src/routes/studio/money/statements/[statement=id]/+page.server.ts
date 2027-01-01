@@ -7,7 +7,7 @@ export const load: PageServerLoad = async event => {
   const { userId } = reader(event);
   event.depends("studio:money");
   return {
-    menu: false,
+    menu: "computer",
     statement: await shown(statementPage(event.params.statement, userId, undefined, gate(event.locals.root, "pool"))),
   };
 };

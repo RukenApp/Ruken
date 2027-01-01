@@ -16,7 +16,7 @@ const shut = (response: Response) => {
  * What someone does with their own keys, and with what GitHub sends, for the maker that `as` names: a studio, or `me`. Someone who only sees
  * numbers there may have a key too, so this address isn't one of those that act for a studio.
  */
-export const POST: RequestHandler = fromHerePrivately(async ({ request, locals }) => {
+export const POST: RequestHandler = fromHerePrivately(async ({ request, locals, getClientAddress }) => {
   if (!historyOpen(locals.root)) return shut(empty(404));
   if (!locals.person) return shut(empty(locals.held ? 403 : 401));
   const { userId } = locals.person,
@@ -33,8 +33,11 @@ export const POST: RequestHandler = fromHerePrivately(async ({ request, locals }
     return say({ done: true });
   }
   if (!is) return say({ problem: "gone" });
-  if (what === "make" && typeof name === "string" && typeof role === "string" && isRole(role))
+  if (what === "make" && typeof name === "string" && typeof role === "string" && isRole(role)) {
+    const them = await accounts.credentials.isThem(locals.person, getClientAddress(), fields.password);
+    if (them !== "ok") return say({ problem: them });
     return say(await accounts.makeHelperKey({ userId, makerId, role, name }));
+  }
   if (what === "github" && typeof on === "boolean") {
     if (is !== "owner") return say({ problem: "gone" });
     await setGitHubSend(makerId, on ? userId : null, new Date(systemClock.epochMs()));

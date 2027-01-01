@@ -2,6 +2,7 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import LanguagePicker from "../shell/LanguagePicker.svelte";
+  import PageMenu from "../shell/PageMenu.svelte";
   import Button from "../../lib/ui/Button.svelte";
   import Icon from "../../lib/ui/Icon.svelte";
   import PageColours, { type PageLook } from "../../lib/ui/PageColours.svelte";
@@ -32,6 +33,7 @@
 
 <PageColours {look}>
   <div class="screen rk-solid" data-themed={!!look && look.main === look.text}>
+    <PageMenu />
     {#if fromPlay}
       <div class="pausebar"><Button onclick={onkeep}><Icon name="play" filled />{w.keepPlaying}</Button></div>
     {:else}
@@ -53,6 +55,7 @@
     background: var(--pg-bg);
     color: var(--pg-text);
     min-height: 100dvh;
+    padding-left: var(--menu-beside);
     overflow-wrap: anywhere;
   }
   .pausebar {

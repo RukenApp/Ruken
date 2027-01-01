@@ -48,6 +48,19 @@
       },
     ],
   };
+  const studios = [
+    { id: "s1", name: "Pixel Fern", handle: "pixelfern", photo: poster, listed: true, owner: true },
+    {
+      id: "s2",
+      name: "The Very Long Road Games Company",
+      handle: "theverylongroad",
+      photo: null,
+      listed: true,
+      owner: true,
+    },
+    { id: "s3", name: "Night Lap", handle: "nightlap", photo: null, listed: true, owner: false },
+    { id: "s4", name: "Quiet Lake", handle: "quietlake", photo: null, listed: false, owner: true },
+  ];
   const chips = [
     { id: "1", name: "Jumping games", direction: "more" as const },
     { id: "2", name: "Racing", direction: "less" as const },
@@ -57,6 +70,20 @@
 <Story asChild name="YouScreen">
   <AppShell>
     <div class="page"><YouScreen visit={() => undefined} {recent} count={4} maker owned={{ count: 2 }} /></div>
+  </AppShell>
+</Story>
+<Story asChild name="YouScreen with studios">
+  <AppShell>
+    <div class="page">
+      <YouScreen visit={() => undefined} {recent} count={4} maker={false} owned={{ count: 2 }} {studios} />
+    </div>
+  </AppShell>
+</Story>
+<Story asChild name="YouScreen studios not read">
+  <AppShell>
+    <div class="page">
+      <YouScreen visit={() => undefined} {recent} count={4} maker={false} owned={{ count: 2 }} studios={null} />
+    </div>
   </AppShell>
 </Story>
 <Story asChild name="LibraryScreen Played"><AppShell><LibraryScreen {...library} /></AppShell></Story>

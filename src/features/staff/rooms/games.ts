@@ -18,7 +18,7 @@ import { mayLock } from "./child-safety.ts";
 import { whyIn } from "./people.ts";
 import { ownFor, pressOf, restOf, TAKES_DOWN, tooMany } from "./record.ts";
 import type { Access, PressRun } from "./shell.ts";
-import type { Listing, Review } from "../views.ts";
+import type { Languages, Listing, Review } from "../views.ts";
 
 const words = pickMakerWords("en").checks;
 
@@ -201,6 +201,12 @@ export async function listingCase(access: Access, id: string): Promise<Listing> 
     locks: mayLockPosts(access.looks),
     pictures: lock ? (await withWords({ clips: [], pictures })).pictures : pictures,
   };
+}
+
+/** Every language of one game that waits, for one yes to them all. The page sends each its own answer, so each has its own line in the record. */
+export async function languagesCase(access: Access): Promise<Languages> {
+  const { view, writer } = await access.checks.languages(access.userId, access.slug);
+  return { ...view, own: await ownFor(access, { writer, reporters: [] }) };
 }
 
 /** An answer about an extra or an achievement, or "Play it yourself", which opens the game it is in. */

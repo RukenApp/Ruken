@@ -178,6 +178,8 @@
   --rail-width: 96px;
   /* Where a page starts beside the computer's menu. */
   --rail-clear: calc(var(--rail-width) + 2 * var(--space-5));
+  /* What a page that draws its own background keeps free on the left for the menu (Frame.svelte sets it). */
+  --menu-beside: 0px;
   --edge: 16px;
   /* The strip at the top that isn't ours: the clock and battery in the phone apps, the window's own buttons in the computer
      app, which sets this itself (apps/desktop). Pages and clips run behind it, and what a person reads or presses starts
@@ -496,8 +498,9 @@ body::before {
 }
 
 /* A field's box (components.md section 5), named once so every field draws the same: while it holds the caret it shows
-   the page's thin typing line (game.html body.typing .area); the white ring and its glow follow the box, never the bare
-   input, and show only for keys and the pad, not for a press or a tap (src/lib/pad/input-way.ts). A wrong field keeps
+   the page's thin typing line (game.html body.typing .area); for keys and the pad, not for a press or a tap
+   (src/lib/pad/input-way.ts), the white ring stands in for that line, round the box and never the bare input: one ring at a
+   time (2026-12-31). A wrong field keeps
    its red line. The box is the card's green with light words (owner, 2026-12-27); inside a green panel the panel names
    the page's own colour as `--field-bg`, so the box still stands out. A maker's page brings its own colours. */
 .rk-field {
@@ -548,14 +551,7 @@ textarea.rk-field:focus-visible {
   .rk-field:is(:focus-visible, :has(:is(input, textarea):focus-visible)) {
   outline: var(--ring-width) solid var(--ring);
   outline-offset: var(--ring-gap);
-  box-shadow:
-    inset 0 0 0 var(--line) var(--field-on, var(--pg-accent)),
-    0 0 0 calc(var(--ring-width) * 3) var(--ring-glow);
-}
-:root:is(:not([data-way="pointer"]), [data-pad="on"])
-  .rk-solid
-  .rk-field:is(:focus-visible, :has(:is(input, textarea):focus-visible)) {
-  box-shadow: inset 0 0 0 var(--line) var(--field-on, var(--pg-accent));
+  box-shadow: none;
 }
 .rk-field.rk-field:is([aria-invalid="true"], :has([aria-invalid="true"])) {
   box-shadow: 0 0 0 var(--ring-width) var(--wrong);
@@ -835,10 +831,28 @@ button.button.plain[data-edge][data-dragging="yes"] {
     backdrop-filter: none;
   }
 }
-/* With the device's own high contrast colours a background is gone, so what can be pressed or filled in gets a line. */
+/* Windows high contrast takes every fill away, so what a fill said is said with an edge, and what is picked with the system's own pair. */
 @media (forced-colors: active) {
-  :where(button, a.button, a.rk-chip, .rk-field):not(:focus-visible) {
-    outline: var(--line) solid ButtonText;
-    outline-offset: calc(var(--line) * -1);
+  button,
+  dialog,
+  .button,
+  .rk-chip,
+  .rk-field,
+  .rk-glass,
+  [role="switch"] {
+    border: var(--thin-line) solid ButtonBorder !important;
+  }
+  button:disabled {
+    border-color: GrayText !important;
+    color: GrayText !important;
+  }
+  [aria-selected="true"],
+  [aria-checked="true"],
+  [aria-pressed="true"],
+  [aria-current="page"],
+  .button.main:not(:disabled) {
+    forced-color-adjust: none;
+    background: Highlight !important;
+    color: HighlightText !important;
   }
 }

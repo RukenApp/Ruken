@@ -10,5 +10,5 @@ export const load: PageServerLoad = async event => {
   const pull = testPlayPullId(game);
   const report = pull && (await gameFilesOf(event.locals.root).makerReport(userId, pull));
   if (!report) error(404);
-  return { menu: false, game: roomGame(game), report };
+  return { menu: "computer", game: roomGame(game), report };
 };

@@ -24,6 +24,7 @@ it("keeps icon and manifest addresses out of maker handles", () => {
     "icon-192.png",
     "icon-512.png",
     "icon-maskable.png",
+    "share.png",
     "apple-touch-icon.png",
     "favicon.ico",
     "site.webmanifest",

@@ -36,12 +36,19 @@ export interface Filled {
   invite?: string | null;
 }
 
+const looksRight = ({ way, email, phone }: Filled) =>
+  way === "email"
+    ? /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
+    : /^\+?\d{6,16}$/.test(phone.replace(/[\s\-.()]/g, ""));
+
 /** Why the card can't go yet, by the code its field shows, or null. Asking for another code sends no new password. */
 export function missingIn(at: Filled, resend = false): string | null {
   const { sheet, way, dial, password, handle } = at,
     joins = sheet === "signup";
   if (dials(sheet) && way === "phone" && !textsReach(dial))
     return sheet === "parent" || dial.emailOnly ? "notexts" : "nophone";
+  // The server reads it properly. This only spares someone the wait to hear of a slip.
+  if (!resend && (joins || dials(sheet)) && !looksRight(at)) return "badphone";
   if (joins && !(at.day && at.year && at.month)) return "nobday";
   if (joins && at.asksRegion && !at.subdivision) return "noprovince";
   if (!resend && (joins || sheet === "newpw") && (password.length < 8 || password.length > 128)) return "short";

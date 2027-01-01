@@ -52,24 +52,24 @@ function post(body: string | Uint8Array, userId: string = makerUserId, length = 
     answer: handler({ url, request, params: { game: slug }, locals: { viewer: { userId }, root: { files } } } as never),
   };
 }
-const media = (key: string, viewer: { userId: string; isStaff: boolean } | null = null) =>
+const media = (key: string, viewer: { userId: string; isStaff: boolean } | null = null, job?: string) =>
   GET({
     request: new Request(url),
     params: { key },
-    locals: { viewer, root: { files, looks: { postLockSince: null } } },
+    locals: { viewer, staff: job && { job, ticks: [] }, root: { files, looks: { postLockSince: null } } },
   } as never);
 
 async function expectPrivate(key: string) {
-  for (const viewer of [null, { userId: "other", isStaff: false }]) {
+  for (const viewer of [null, { userId: "other", isStaff: false }, { userId: "staff", isStaff: true }]) {
     const answer = await media(key, viewer);
     expect(answer.status).toBe(404);
     expect(answer.headers.get("cache-control")).toBe("no-store");
   }
-  for (const viewer of [
-    { userId: makerUserId, isStaff: false },
-    { userId: "staff", isStaff: true },
-  ]) {
-    const answer = await media(key, viewer);
+  for (const [viewer, job] of [
+    [{ userId: makerUserId, isStaff: false }],
+    [{ userId: "staff", isStaff: true }, "checker"],
+  ] as const) {
+    const answer = await media(key, viewer, job);
     expect(answer.status).toBe(200);
     expect(answer.headers.get("cache-control")).toBe("private, no-store");
     expect(answer.headers.get("vary")).toBe("Cookie");

@@ -12,6 +12,7 @@
   import KeepClear from "./KeepClear.svelte";
   import LookOver from "./LookOver.svelte";
   import { told } from "./record-lines.ts";
+  import type { CodeProblem } from "./rooms/asks.browser.ts";
   import type { WeekCall, WeekView } from "./rooms/first-week.browser.ts";
   import { howAddress } from "./rooms/how.browser.ts";
   import { pressTeam, type PersonView } from "./rooms/people.browser.ts";
@@ -39,7 +40,8 @@
     open = $state.raw(untrack(() => view.calls.find(({ id }) => id === first?.open)));
   let asking = $state(!!first?.alone),
     saving = $state(!!first?.saving),
-    says = $state(first?.says ?? "");
+    says = $state(first?.says ?? ""),
+    problem = $state<CodeProblem>();
   let toast = $state.raw<{ message: string; failed?: boolean } | undefined>(
     first?.said ? { message: first.said } : undefined,
   );
@@ -99,14 +101,16 @@
     body: object,
     take: (now: T) => void,
     done: () => string,
+    code?: string,
   ) {
     if (saving) return false;
     const about = address + JSON.stringify(body);
     if (pending?.about !== about) pending = { about, key: crypto.randomUUID() };
     saving = true;
     says = "";
+    problem = undefined;
     toast = undefined;
-    const answer = await pressTeam<WeekView | PersonView>(address, "PUT", pending.key, body, words);
+    const answer = await pressTeam<WeekView | PersonView>(address, "PUT", pending.key, { ...body, code }, words);
     saving = false;
     if (answer.now) {
       take(answer.now as T);
@@ -115,6 +119,7 @@
     }
     if (answer.gone) visit(location.pathname);
     says = answer.says;
+    problem = answer.code;
     return false;
   }
 
@@ -135,13 +140,14 @@
     const rows = list?.querySelectorAll<HTMLElement>("button");
     giveFocus(rows?.[at] ?? rows?.[at - 1] ?? list);
   }
-  async function alone() {
+  async function alone(_: object, code?: string) {
     if (
       !(await press<PersonView>(
         "people/" + person.id,
         { do: "alone", version: person.version },
         next => (now = { ...now, person: next, calls: next.firstWeek ? now.calls : [] }),
         () => w.aloneDone(name),
+        code,
       ))
     )
       return;
@@ -153,6 +159,7 @@
     open = undefined;
     asking = false;
     says = "";
+    problem = undefined;
     await shown();
     giveFocus(document.querySelector<HTMLElement>(back));
   }
@@ -283,6 +290,7 @@
     view={person}
     {saving}
     {says}
+    {problem}
     onsend={alone}
     onclose={() => shut('[data-do="alone"]')}
   />{/if}

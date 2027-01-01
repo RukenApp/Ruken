@@ -8,7 +8,7 @@ test("the bell shows a dot until the inbox is opened", async ({ page }, info) =>
   const { talk, screen, finish } = await member(page, info, "768");
   try {
     await talk(2);
-    const bell = page.getByRole("button", { name: "Inbox, 2 new", exact: true });
+    const bell = page.getByRole("link", { name: "Inbox, 2 new", exact: true });
     for (const path of ["/me", "/studio", "/settings", "/feed"]) {
       await openApp(page, path);
       const dot = bell.locator("[data-state=inbox]");
@@ -36,7 +36,7 @@ test("the bell shows a dot until the inbox is opened", async ({ page }, info) =>
     await expect(page).toHaveURL("/inbox");
     await waitForState(screen, "ready");
     expect((await seen).status()).toBe(204);
-    const cleared = page.getByRole("button", { name: "Inbox", exact: true });
+    const cleared = page.getByRole("link", { name: "Inbox", exact: true });
     await expect(cleared).toHaveAttribute("aria-current", "page");
     await expect(cleared.locator("[data-state=inbox]")).toHaveCount(0);
     expect(await document.evaluate(original => original === window.document)).toBe(true);
@@ -47,7 +47,7 @@ test("the bell shows a dot until the inbox is opened", async ({ page }, info) =>
 });
 
 test("the feed's bell opens the inbox", async ({ page }, info) => {
-  const bell = page.getByRole("button", { name: "Inbox", exact: true });
+  const bell = page.getByRole("link", { name: "Inbox", exact: true });
   await openApp(page);
   await bell.click();
   await expect(page.getByRole("dialog", { name: "Sign in first" })).toBeVisible();

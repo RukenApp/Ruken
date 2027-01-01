@@ -15,8 +15,11 @@ export async function sharedAnswer<T>(
   store = cloudflares(),
 ): Promise<T | null> {
   const key = `https://shared.ruken.internal/${name}`;
-  const kept = await store?.match(key).catch(() => undefined);
-  if (kept) return (await kept.json()) as T;
+  const kept = await store
+    ?.match(key)
+    .then(found => found?.json())
+    .catch(() => undefined);
+  if (kept) return kept as T;
   const answer = await read();
   if (answer !== null)
     await store

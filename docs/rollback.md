@@ -107,7 +107,7 @@ DELETE FROM "AiLook" USING "User" WHERE "User"."id" = "AiLook"."personId" AND "U
 
 **The SQL files are not the way back on live data.** `tests/scripts/rollback/slice8_*.sql` run newest first, after `ai_looks.sql` beside them: `wrong_lock_clears`, `was_up`, `child_safety`, `desk`, `moderation`, `record`, `staff_access`. The Worker goes back before any of them. Each refuses while its tables or columns hold anything, and on the live database they do. Emptying them to get past that deletes the Record and the suspensions, so it needs the owner's word (Gate 4).
 
-**Changing `BETTER_AUTH_SECRET`** resets every staff code app, so each person sets theirs up again after a reset, the Owner by "Owner lost their phone" in the private repository. It also makes every banned phone number unknown again, for good: only the scrambled copy is kept.
+**Never change `BETTER_AUTH_SECRET` alone.** Without `LASTING_SECRET` it resets every staff code app and makes every banned number unknown, for good. [When something is wrong](incidents.md) has the order.
 
 ### Going back past Slice 9 (Store)
 
@@ -221,8 +221,8 @@ neonctl is signed in on the owner's computer, and cloud sessions cannot reach Po
    npx neonctl branches restore "$PRODUCTION_BRANCH" "^self@$RESTORE_UTC" --preserve-under-name "${PRODUCTION_BRANCH}_before_restore" --project-id "$NEON_PROJECT_ID"
    ```
 
-5. Copy the `ChildSafetyCase` rows that the backup branch has and the restored one doesn't into the restored one, and count both again. Only then add both cron triggers back.
+5. Copy the `ChildSafetyCase` rows that the backup branch has and the restored one doesn't into the restored one, and count both again. Only then add the cron trigger `0 * * * *` back.
 6. Check: `/health` on the workers.dev address says ok, and the next deploy's own `prisma migrate status` step finds nothing unexpected. If code was rolled back too, its `rollback` job's `/health` check is that check.
-7. Once the restore is confirmed good, the backup branch can be deleted; until then it is the way back from the restore itself.
+7. Once the restore is confirmed good, add the cron trigger `17 9 * * *` back, as from then on files that only the backup branch knows are deleted. Money and accounts that are due to be deleted wait until then too. After that the backup branch can be deleted; until then it is the way back from the restore itself.
 
 The preview branch (`preview`, schema only) holds only test data and is never restored: the next preview run migrates and seeds it again (`pnpm seed:preview`, idempotent).

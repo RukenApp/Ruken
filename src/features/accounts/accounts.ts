@@ -53,6 +53,7 @@ export * from "./accounts.browser.ts";
 export { textCountryOpenThenForget } from "./opening-text.ts";
 export { fitText, messagesIn } from "./text-words.ts";
 export { saidReason } from "./standing.ts";
+export { FACE, faceOf } from "./face.ts";
 export { tellLetIn } from "./let-in.ts";
 export { tellOwner } from "./tell-owner.ts";
 export {
@@ -124,7 +125,7 @@ export function accountsOf(root: Root, db = database(), clock = systemClock, req
   const rows = repository(db, clock);
   const limiter = createRateLimiter(db, clock);
   const deps = { prisma: db, clock, limiter };
-  const { secret, baseURL, production } = root.auth;
+  const { secret, baseURL, production, lasting = secret } = root.auth;
   const pending = { db, clock, secret };
   const verifier = production ? new DiditAgeVerifier(root.ageCheck, clock) : new FakeAgeVerifier();
   let instance: ReturnType<typeof createAuth> | undefined;
@@ -200,7 +201,7 @@ export function accountsOf(root: Root, db = database(), clock = systemClock, req
     const kept = await takePending(pending, { number, browser });
     // One begun just before Ruken became 18+ starts over, and is told how old they need to be.
     if (kept && root.adultsOnly && !isAdultOn(kept.adultOn, clock)) return "old" as const;
-    if (!kept || (await rows.isTaken(number, bannedPhoneKey(secret)))) return "old" as const;
+    if (!kept || (await rows.isTaken(number, bannedPhoneKey(lasting)))) return "old" as const;
     return finishAnyway(async () => {
       const response = await postPhone("verify", address, { phoneNumber: number, code });
       if (!response.ok) return await codeFailure(response);
@@ -322,7 +323,7 @@ export function accountsOf(root: Root, db = database(), clock = systemClock, req
       await keepPending(pending, { number, browser: input.browser, passwordHash, adultOn: new Date(age.adultOn) });
       const response = await postPhone("send-otp", input.address, { phoneNumber: number });
       if (!response.ok) return response.status === 429 ? "too-many" : "not-sent";
-      return (await rows.isTaken(number, bannedPhoneKey(secret))) ? "taken" : "sent";
+      return (await rows.isTaken(number, bannedPhoneKey(lasting))) ? "taken" : "sent";
     },
     checkSignUp,
     async finishSignUp(number: string, browser: string, code: string, address: string, invite = "") {

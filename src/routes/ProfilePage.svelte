@@ -1,5 +1,6 @@
 <!-- One page for everyone, your own included: `/me` leads to it. -->
 <script lang="ts">
+  import { UseAs } from "../features/studios/studios.browser.ts";
   import { afterNavigate } from "$app/navigation";
   import { page } from "$app/state";
   import { MakerPageScreen, markMine } from "../features/profiles/profiles.browser.ts";
@@ -9,6 +10,7 @@
   import { pickActionWords } from "../lib/words/actions/index.ts";
   import { pickYouWords } from "../lib/words/you/index.ts";
   import PageColours from "../lib/ui/PageColours.svelte";
+  import { makerFacts } from "../features/pages/facts.ts";
   import PageHead from "../features/pages/PageHead.svelte";
   import Later from "../lib/ui/Later.svelte";
   import PageFeedback from "./PageFeedback.svelte";
@@ -60,6 +62,7 @@
   path="/@{data.profile.handle}"
   image={data.profile.details?.banner ?? data.profile.details?.photo ?? data.profile.games[0]?.poster}
   alt={data.profile.name}
+  facts={makerFacts({ ...data.profile, line: data.profile.details?.oneLine })}
 />
 {#key data.profile.handle + data.initialList}
   <PageColours look={data.profile.look}>
@@ -91,11 +94,7 @@
     </MakerPageScreen>
   </PageColours>
 {/key}
-<Later
-  bind:open={switching}
-  load={() => import("../features/studios/studios.browser.ts").then(studios => studios.useAs())}
-  {near}
-/>
+<Later bind:open={switching} load={UseAs} {near} />
 
 <style>
   .list {

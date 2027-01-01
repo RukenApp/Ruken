@@ -14,6 +14,7 @@
   import ConfirmCard from "../../lib/ui/ConfirmCard.svelte";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
+  import { pickReviewWords } from "../../lib/words/reviews/index.ts";
   import { pickChangesWords } from "../../lib/words/changes/index.ts";
   import GamePageScreen from "./GamePageScreen.svelte";
   import { fonts, preview, original, type Editor, type Look } from "./game-theme.ts";
@@ -172,7 +173,7 @@
 <svelte:window onkeydown={back} />
 <div class="editor" data-theme-editor="" data-state={now}>
   <div class="preview" inert>
-    <GamePageScreen game={shown} own editing {soon} />
+    <GamePageScreen game={shown} reviewWords={pickReviewWords(words.locale)} own editing {soon} />
   </div>
   <aside class="rk-solid" aria-label={w.title} inert={now === "leave"}>
     <header>
@@ -470,14 +471,20 @@
       padding: var(--space-2);
       gap: var(--space-1);
     }
-    .preview :global(.bento) {
-      grid-template-columns: minmax(0, 1fr);
+    .preview :global(.hero) {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: var(--space-3);
+    }
+    .preview :global(.hero > section) {
+      align-self: stretch;
+      margin-bottom: 0;
     }
     .preview :global(.heading) {
       order: -1;
     }
     .preview :global(.banner) {
-      order: -2;
       max-height: 30dvh;
     }
     .body {

@@ -1,3 +1,5 @@
+import { noticeAway, plainId } from "./notice-away.ts";
+
 // Match Kit route IDs, including dynamic segments. New page families need an explicit decision.
 const show = new Set([
   "/apps",
@@ -78,30 +80,10 @@ const show = new Set([
   "/agree",
 ]);
 
+/** Every page says what it does, so that one nobody decided about shows here as undefined. */
 export function consentRoute(routeId: string): "show" | "defer" | "machine" | undefined {
-  // A group such as (public) is in the id, but not in the address.
-  const id = routeId.replace(/\/\([^/]+\)/g, "") || "/";
+  const id = plainId(routeId);
   if (/^\/(inbox|join|make\/(inbox|page)|settings|news|staff|studio)(\/|$)/.test(id)) return "show";
   if (show.has(id) || id.startsWith("/me/") || id.startsWith("/g/[slug]/")) return "show";
-  if (
-    id === "/cookies" ||
-    id === "/privacy" ||
-    id === "/play/[slug]" ||
-    id === "/try/[token]" ||
-    id === "/stop-emails/[token]" ||
-    id.startsWith("/parent/")
-  )
-    return "defer";
-  if (id === "/robots.txt" || id === "/sitemap.xml" || id === "/.well-known/security.txt") return "machine";
-  if (id === "/make/github" || id === "/make/github/callback") return "machine";
-  if (
-    id === "/out/[link]" ||
-    id === "/locked/details" ||
-    id === "/p/[token]" ||
-    id === "/i/[token]" ||
-    id === "/errors-check" ||
-    /^\/(health|(?:api|apps\/get|jobs|webhooks|media)\/)/.test(id)
-  )
-    return "machine";
-  return undefined;
+  return noticeAway(routeId);
 }

@@ -75,6 +75,12 @@ export async function openPageOf(
   return limits.blocked || limits.blockedMe ? null : page.userId;
 }
 
+/** The game at the top of someone's own page, for the preview of it. */
+export async function topGameOf(viewer: NonNullable<Visitor>, rows = profileRepository()) {
+  const [first] = await rows.tiles(viewer.userId, viewer);
+  return first ?? null;
+}
+
 export async function personItems(
   handle: string,
   viewer: Visitor,

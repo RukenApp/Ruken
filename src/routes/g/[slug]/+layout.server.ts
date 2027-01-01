@@ -18,6 +18,13 @@ export const load: LayoutServerLoad = async ({ locals, params, setHeaders, url, 
   // Nobody can earn one yet, so none is shown.
   if (game.state === "ready" && !reportsOpen(locals.root)) game.achievements = [];
   const as = pageAs(locals);
-  if (game.state !== "ready") return { ...as, game, fullBleed: true, address: url.pathname };
-  return { ...as, game: pageIn(game, language), tabName: game.name, fullBleed: true, address: url.pathname };
+  if (game.state !== "ready") return { ...as, game, fullBleed: true, menu: "computer", address: url.pathname };
+  return {
+    ...as,
+    game: pageIn(game, language),
+    tabName: game.name,
+    fullBleed: true,
+    menu: "computer",
+    address: url.pathname,
+  };
 };

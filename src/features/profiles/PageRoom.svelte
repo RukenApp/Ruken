@@ -21,15 +21,17 @@
   import { sectionOrder } from "./sections.ts";
   import { cropBanner, cropPhoto } from "./crop.ts";
   import EditorForm from "./EditorForm.svelte";
+  import PagePreview from "./PagePreview.svelte";
   import RefusedPicture from "./RefusedPicture.svelte";
   import { PHOTO_MAX_BYTES, photoProblem } from "./photo.ts";
-  import type { EditorPage, EditorProblem, EditorRoom } from "./ports.ts";
+  import type { EditorPage, EditorProblem, EditorRoom, PreviewGame } from "./ports.ts";
   import { timedFetch } from "../../lib/machines/budget.ts";
 
   let {
     profile,
     room,
     themes = [],
+    game = null,
     fans = false,
     shown,
     initial,
@@ -39,6 +41,7 @@
     profile: EditorPage;
     room: EditorRoom;
     themes?: { id: number; look: PageLook | null }[];
+    game?: PreviewGame | null;
     initial?: EditorProblem;
   } = $props();
   const { pageEditor: w, makerPage: errors, checks: c, hid } = pickProfileWords(getWords().locale);
@@ -72,6 +75,10 @@
   let size = $state(1),
     x = $state(0),
     y = $state(0);
+  const placing = $derived(
+    (room === "photo" || room === "banner") && photo ? { kind: room, src: photo, size, x, y } : undefined,
+  );
+  const look = $derived(room === "colours" ? (choices.find(({ id }) => id === theme)?.look ?? null) : profile.look);
   let picking = $state(false);
   let refused = $state(false);
   let closed = false;
@@ -164,12 +171,16 @@
   }
 </script>
 
+{#snippet pagePreview()}<PagePreview {profile} {look} {game} crop={placing} />{/snippet}
+
 <EditorForm
   title={profile.studio && (room === "name" || room === "about") ? w.studio.questions[room] : w.questions[room]}
   back="/make/page"
   bind:issue
   {prepare}
   {shown}
+  preview={room === "colours" || ((room === "photo" || room === "banner") && !only) ? pagePreview : undefined}
+  previewStays={room === "colours"}
   upload={room === "banner" ? upload : undefined}
   disabled={(room === "photo" || room === "banner") && (!photo || picking || refused)}
   action={room === "sections" || only
@@ -312,7 +323,13 @@
         </Button>
       {/each}
     {:else if room === "name"}
-      <TextField name="value" label={w.rooms.name} value={profile.name} hint={errors.name} disabled={saving} />
+      <TextField
+        name="value"
+        label={profile.studio ? w.studio.name : w.rooms.name}
+        value={profile.name}
+        hint={errors.name}
+        disabled={saving}
+      />
     {:else if room === "about"}
       <TextField
         name="value"
@@ -334,6 +351,9 @@
 </EditorForm>
 
 <style>
+  p {
+    margin: 0;
+  }
   [data-check] {
     display: grid;
     justify-items: start;

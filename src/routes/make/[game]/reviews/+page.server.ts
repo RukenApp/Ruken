@@ -12,7 +12,7 @@ export const load: PageServerLoad = async event => {
   const result = await makerReviews(event.locals.viewer!, slug, page.cursor);
   if (!result) error(404);
   return {
-    menu: false,
+    menu: "computer",
     slug,
     name,
     reviews: result.reviews,

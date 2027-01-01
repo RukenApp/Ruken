@@ -1,8 +1,1 @@
-<script lang="ts">
-  import { pickProfileWords } from "../../../../../lib/words/profiles/index.ts";
-  import type { PageProps } from "./$types";
-
-  let { data }: PageProps = $props();
-</script>
-
-<svelte:head><title>{pickProfileWords(data.languages).pageEditor.what}</title></svelte:head>
+<!-- The layout asks the question. -->

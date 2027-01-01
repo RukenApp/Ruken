@@ -4,6 +4,6 @@ import type { PageLoad } from "./$types";
 export const load: PageLoad = async ({ data, parent }) => ({
   ...data,
   title: pickWords((await parent()).languages).common.search,
-  menu: false,
+  menu: "computer",
   topRow: false,
 });

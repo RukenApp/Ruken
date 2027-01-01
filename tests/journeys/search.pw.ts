@@ -17,6 +17,10 @@ test("search finds games and listed makers, asks before following and clears", a
   await waitForState(screen, "blank");
   await expect(field).toBeFocused();
   await expect(field).toHaveAttribute("maxlength", "80");
+  // One ring round the field, not a line and a glow beside it.
+  const box = page.locator(".rk-field", { has: field });
+  await expect(box).toHaveCSS("outline-style", "solid");
+  await expect(box).toHaveCSS("box-shadow", "none");
   expect(await layoutProblems(page)).toEqual([]);
   const history = await page.evaluate(() => window.history.length);
   await page.keyboard.type("órbit");
@@ -249,6 +253,11 @@ test("before anything is typed, Search shows the newest games and the kinds to p
   await page.getByRole("searchbox").fill("");
   await waitForState(screen, "blank");
   await expect(kind).toBeVisible();
+  // Picked with a key, the chip goes and the focus is not lost with it.
+  await kind.focus();
+  await page.keyboard.press("Space");
+  await expect(page.getByRole("searchbox")).toBeFocused();
+  await waitForState(screen, "results");
 });
 
 test("a player goes straight back into the game they played last, from the top of Search", async ({ page }, info) => {

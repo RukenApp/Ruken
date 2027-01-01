@@ -172,7 +172,14 @@
     request?.abort();
     request = undefined;
     fresh = null;
-    list = { ...append(emptyList<FeedClip>(), { clips: saved.items, next: saved.next }), end: saved.end };
+    // A maker can have changed their photo since. The page that just came has the one they have now, for those on it.
+    const faces = new Map(first?.clips.map(({ maker }) => [maker?.handle, maker?.photo ?? null]));
+    const clips = saved.items.map(clip => {
+      const { maker } = clip,
+        photo = maker && faces.get(maker.handle);
+      return maker && photo !== undefined ? { ...clip, maker: { ...maker, photo } } : clip;
+    });
+    list = { ...append(emptyList<FeedClip>(), { clips, next: saved.next }), end: saved.end };
     machine = loader.create("ready");
     index = Math.min(Math.max(0, saved.index), saved.items.length - 1);
     held = takeFrame();
@@ -213,6 +220,8 @@
     const again = setTimeout(() => frame.retry(), 1000);
     return () => clearTimeout(again);
   });
+  /** Signing in, as a page of its own. Opened over the feed, the clip there keeps playing. */
+  const behindSheet = $derived(/^\/(sign-in|sign-up|forgot-password)$/.test(page.url.pathname));
   const link = $derived(page.url.origin + "/g/" + item?.slug);
   const feedState = $derived(
     offline
@@ -231,7 +240,7 @@
   function rememberOpener(event: MouseEvent) {
     // Safari leaves mouse-pressed buttons unfocused. Remember their actual target.
     if (!covered && event.target instanceof Element && !event.target.closest("dialog")) {
-      lastButton = event.target.closest("button");
+      lastButton = event.target.closest<HTMLElement>("button, a[href]");
       if (
         event.detail &&
         document.activeElement instanceof HTMLElement &&
@@ -254,6 +263,7 @@
   // answer, and each goes ahead only if nothing else has moved since.
   let picked = $derived(tab);
   function stay() {
+    pager?.dropTap();
     picked = tab;
     frame.onTheWay();
     return ++moves;
@@ -262,7 +272,9 @@
   const search = () => go(resolve("/search"));
   async function go(path: string, options?: Parameters<typeof goto>[1]) {
     const mine = stay();
-    let moved: string | undefined;
+    let to = path,
+      moved = false;
+    notice = undefined;
     frame.onTheWay(path);
     try {
       // Kit keeps an answer nobody went to, and a request that is stuck, for the next time the page is asked for.
@@ -270,22 +282,44 @@
       if (asked.includes(path)) await invalidate(() => false, true);
       if (mine !== moves) return;
       asked.push(path);
-      const found = await preloadData(path);
-      // They switched account in another tab, and this one has no such feed. The page is still the last account's, so all of it is read again.
-      if (found.type === "redirect" && path.startsWith("/feed")) moved = found.location;
+      await Promise.race([
+        // A page that leads on, as You does to someone's own address, would still have to come after the press has had its turn.
+        preloadData(path).then(answer => {
+          if (answer.type !== "redirect" || !answer.location.startsWith("/")) return;
+          to = answer.location;
+          // They switched account in another tab, and this one has no such feed. The page is still the last account's, so all of it is read again.
+          moved = path.startsWith("/feed");
+          if (moved) return;
+          asked.push(to);
+          return preloadData(to);
+        }),
+        new Promise((_, late) => setTimeout(() => late(new Error("Too long")), WAIT_BUDGET_MS)),
+      ]);
     } catch {
-      if (mine === moves) {
-        stay();
-        frame.lost(path);
-      }
+      if (mine !== moves) return;
+      stay();
+      frame.lost(path, () => void go(path, options));
+      return;
     }
     if (mine !== moves) return;
     if (item) sound.leave();
     if (path.startsWith("/feed")) landing = mine;
     // eslint-disable-next-line svelte/no-navigation-without-resolve -- every caller resolves its path
-    await goto(moved ?? path, moved ? { ...options, invalidateAll: true } : options);
+    await goto(to, moved ? { ...options, invalidateAll: true } : options);
     if (landing === mine) landing = 0;
   }
+  /** The game's page is on its way while a finger may still tap again. */
+  function fetchGame() {
+    if (!item) return;
+    const path = resolve("/g/[slug]", { slug: item.slug });
+    fetching = path;
+    if (!asked.includes(path)) void preloadData(path).catch(() => {});
+  }
+  /** Something else came before the game opened. Its page is asked for again next time, because a like or a follow may have changed it. */
+  function dropGame() {
+    asked.push(fetching);
+  }
+  let fetching = "";
   function openGame() {
     if (item) void go(resolve("/g/[slug]", { slug: item.slug }), { state: { fromClip: true } });
   }
@@ -333,6 +367,7 @@
     task.tap();
   }
   function press(kind: string, replay = false) {
+    pager?.dropTap();
     if (item?.post && !extra) return;
     if (!leavesTab(kind, signedIn)) stay();
     const does = pressOf(kind, { signedIn, item, turn: !!turn });
@@ -351,6 +386,8 @@
       return;
     }
     if (item && does === "remove") return remove(item.slug);
+    // A short tick under the finger, on the phones that have one.
+    if (typeof does === "object") navigator.vibrate?.(10);
     if (item && typeof does === "object")
       return actions.tap(item, does.mark, replay, item.post ? extra?.mark : undefined);
     if (item && does === "play" && play(item)) return;
@@ -364,7 +401,7 @@
   }
   /** Where the focus goes back to when a card closes. */
   const pressedButton = () =>
-    document.activeElement instanceof HTMLElement && document.activeElement.closest("button")
+    document.activeElement instanceof HTMLElement && document.activeElement.closest("button, a[href]")
       ? document.activeElement
       : lastButton;
   /** Counts a play, and opens the game for someone signed in. False when they have to sign in first. */
@@ -483,12 +520,12 @@
   /** Goes to the button beside the one in focus, around the ends, or to the clip's main one. */
   function focusBeside(focus: Element | null, by: 1 | -1) {
     const buttons = [
-      ...document.querySelectorAll<HTMLElement>("main button,main a[href],header button,nav button"),
+      ...document.querySelectorAll<HTMLElement>("main button,main a[href],header button,nav button,nav a.item"),
     ].filter(b => b.offsetWidth && !b.closest("[inert], [role=tablist]"));
     const from = buttons.indexOf(focus as HTMLElement);
     const target =
       from < 0
-        ? document.querySelector<HTMLElement>("main [data-pad-first]")
+        ? (buttons.find(b => b.matches("main [data-pad-first]")) ?? buttons.at(by < 0 ? -1 : 0))
         : buttons[(from + by + buttons.length) % buttons.length];
     target?.focus({ preventScroll: true });
   }
@@ -503,9 +540,12 @@
     pager?.move(by);
   }
   let request: AbortController | undefined;
+  /** The server answered, and not with the feed, so nothing is wrong with the person's connection. */
+  let broke = $state(false);
   async function load(task: (signal: AbortSignal) => Promise<FeedPage | null | undefined>) {
     request?.abort();
     const mine = (request = new AbortController());
+    broke = false;
     // Reserve the rest of the shared budget for rendering the retry state.
     const timer = setTimeout(() => mine.abort(), WAIT_BUDGET_MS * 0.9);
     try {
@@ -514,6 +554,7 @@
         new Promise<null>(resolve => (mine.signal.onabort = () => resolve(null))),
       ]);
       if (request !== mine) return;
+      broke = result === undefined;
       if (!result) throw new Error();
       list = append(list, { ...result, clips: result.clips.filter(clip => !hidden.includes(clip.slug)) });
       if (result.postsSeed) fresh = result;
@@ -534,7 +575,7 @@
     machine.send(machine.state === "moreFailed" ? "retry" : "more");
     void load(async signal => {
       const response = await fetch("/api/feed?after=" + encodeURIComponent(list.next ?? ""), { signal });
-      return response.ok ? response.json() : null;
+      return response.ok ? response.json() : response.status < 500 ? null : undefined;
     });
   }
   async function refresh() {
@@ -691,9 +732,13 @@
           {#key tab}
             <FeedPager
               covered={covered || watching}
+              still={behindSheet}
               onclip={openGame}
+              onfirst={fetchGame}
+              ondropped={dropGame}
               onlike={() => item && !item.marks.liked && press("like", true)}
-              onhold={() => press("more")}
+              onhold={hides("taste") ? undefined : () => press("more")}
+              onpull={tab === "fresh" && !offline ? again : undefined}
               bind:this={pager}
               {items}
               bind:index={() => (finite ? tabIndex : index), changeIndex}
@@ -706,7 +751,10 @@
               {:else if finite}<FeedEnd {tab} tabWords={data.tabWords} {empty} back={() => choose("fresh")} />
               {:else if $machine === "end"}<FeedEnd {again} />
               {:else if $machine === "failed" || $machine === "moreFailed"}
-                <FailedState onretry={$machine === "failed" ? again : more} />
+                <FailedState
+                  line={broke ? words.pageBroke.line : undefined}
+                  onretry={$machine === "failed" ? again : more}
+                />
               {:else}<Spinner />{/if}
               {#snippet controls()}
                 {#if items.length}<FeedOverlay

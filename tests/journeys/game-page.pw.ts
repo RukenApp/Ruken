@@ -38,7 +38,7 @@ test("tapping a clip opens the bento game page with about, facts, updates, achie
   await page.goBack();
   await waitForState(current.locator(".clip"), "playing");
   await expect(current).toHaveAttribute("data-entry", entry!);
-  await page.locator(".info h1 button").focus();
+  await page.locator(".info h1 a").focus();
   await page.keyboard.press("Enter");
   await waitForState(game(page), "ready");
   await button(page, "Back").click();

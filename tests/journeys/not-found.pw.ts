@@ -30,7 +30,7 @@ async function goHome(page: Page) {
   await expect(page).toHaveURL(/\/feed$/);
   await waitForState(pageRoot(page), "ready");
   await expect(
-    page.getByRole("navigation", { name: words.menu.label }).getByRole("button", { name: words.menu.feed }),
+    page.getByRole("navigation", { name: words.menu.label }).getByRole("link", { name: words.menu.feed }),
   ).toHaveAttribute("aria-current", "page");
 }
 

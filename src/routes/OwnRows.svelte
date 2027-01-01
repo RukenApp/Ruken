@@ -1,5 +1,6 @@
 <!-- What someone has of their own, where there is no page to put it on, with the way to another account they use. -->
 <script lang="ts">
+  import { UseAs } from "../features/studios/studios.browser.ts";
   import { page } from "$app/state";
   import type { ComponentProps } from "svelte";
   import { YouScreen } from "../features/you/you.browser.ts";
@@ -20,8 +21,4 @@
       }
     : undefined}
 />
-<Later
-  bind:open={switching}
-  load={() => import("../features/studios/studios.browser.ts").then(studios => studios.useAs())}
-  {near}
-/>
+<Later bind:open={switching} load={UseAs} {near} />

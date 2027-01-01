@@ -12,7 +12,7 @@ export const load: PageServerLoad = async event => {
     { slug, name } = game;
   const open = reportsOpen(root),
     sells = !isOff(root, "store"),
-    page = { menu: false, slug, name, awards: sells && open && event.url.searchParams.has("achievements") };
+    page = { menu: "computer", slug, name, awards: sells && open && event.url.searchParams.has("achievements") };
   try {
     // While no game may have an achievement, a stat or an event, the page has no row for them.
     const [extras, closed, awards, signals] = await Promise.all([
