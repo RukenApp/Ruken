@@ -14,10 +14,10 @@ export interface Change {
 
 /** What changed on ruken.io, newest first. Its words are in src/lib/words/changelog. */
 export const changes: readonly Change[] = [
-  { id: "wishlist", on: "2027-01-02", kind: "new" },
-  { id: "early", on: "2027-01-02", kind: "new" },
-  { id: "release", on: "2027-01-02", kind: "new" },
-  { id: "useas", on: "2027-01-02", kind: "new" },
+  { id: "wishlist", on: "2027-01-01", kind: "new" },
+  { id: "early", on: "2027-01-01", kind: "new" },
+  { id: "release", on: "2027-01-01", kind: "new" },
+  { id: "useas", on: "2027-01-01", kind: "new" },
   { id: "search", on: "2027-01-01", kind: "changed" },
   { id: "followed", on: "2027-01-01", kind: "new" },
   { id: "preview", on: "2027-01-01", kind: "new" },
