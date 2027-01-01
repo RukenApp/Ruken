@@ -7,7 +7,7 @@
   import { navigating } from "$app/state";
   import Toast from "../../lib/ui/Toast.svelte";
   import { getWords } from "../../lib/ui/words.ts";
-  import { linkPressed, lostAddress } from "./on-the-way.ts";
+  import { linkPressed, lostAddress, staysOn } from "./on-the-way.ts";
 
   const words = getWords();
 
@@ -27,11 +27,12 @@
   // From here Kit says it itself. A press that turned out to lead nowhere says nothing for long.
   $effect(() => {
     if (pressed === undefined) return;
-    if (navigating.to) return void (pressed = undefined);
+    if (navigating.to && !staysOn(navigating)) return void (pressed = undefined);
     const timer = setTimeout(() => (pressed = undefined), 15_000);
     return () => clearTimeout(timer);
   });
-  afterNavigate(() => {
+  afterNavigate(navigation => {
+    if (navigation.shallow && staysOn(navigation)) return;
     pressed = lost = undefined;
   });
   onMount(() => {
