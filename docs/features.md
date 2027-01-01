@@ -479,6 +479,7 @@ The [CLI and MCP tests](../tests/api/v1-cli.pg.ts) cover the same submission and
 - A signed-out tap asks to sign in: `tests/journeys/feed-actions.pw.ts` › `a signed-out visitor tapping Like is asked to sign in and the like is kept after`
 - Signing in shows Ruken in the account's language, and keeps the Like: `tests/journeys/feed-actions.pw.ts` › `signing in brings the language of the account, and a Like pressed in English is still kept`
 - `tests/journeys/feed-actions.pw.ts` › `a Like tapped while a tab is on its way is kept after signing in`
+- A Like left at the sign-in card is over, also once they are signed in: `tests/journeys/feed-touch.pw.ts` › `a Like left at the sign-in card doesn't come true when they are signed in later`
 - `tests/journeys/feed-edges.pw.ts` › `More or less like this that doesn't load offers Try again, and a choice that didn't save can be made again`
 
 ## Follow, Followed, and the tabs (slice 5)

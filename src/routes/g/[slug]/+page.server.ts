@@ -41,6 +41,8 @@ function begin(slug: string, locals: App.Locals) {
   const { viewer, root } = locals,
     helps = !isOff(root, "help");
   const begun = {
+    // First, so that it doesn't wait behind the others for a connection.
+    look: isOff(root, "early") ? null : playtests(root).viewOf(slug, viewer),
     behind: feedBehind(slug, locals),
     actions: pageActions(slug, viewer),
     reviews: isOff(root, "reviews") ? null : reviewsSlot(slug, locals),
@@ -53,6 +55,10 @@ function begin(slug: string, locals: App.Locals) {
   finishFirst(Promise.allSettled(Object.values(begun)));
   return begun;
 }
+
+/** Whether it is being playtested or still to come. While its maker edits the look, nothing else has asked. */
+const lookOf = (begun: ReturnType<typeof begin> | null, slug: string, { root, viewer }: App.Locals) =>
+  begun ? begun.look : playtests(root).viewOf(slug, viewer);
 
 /** What people do on the page: their marks, reviews, talks and help. */
 async function partsOf(begun: ReturnType<typeof begin>) {
@@ -110,7 +116,7 @@ export const load: PageServerLoad = async ({ locals, params, parent, request, co
   const shown = ready && !editor ? ready : null;
   const beside = shown && (begun ?? begin(slug, locals));
   const [look, behind, parts, store] = await Promise.all([
-    early ? playtests(root).viewOf(slug, viewer) : null,
+    early ? lookOf(beside, slug, locals) : null,
     beside && !adult ? apart(beside.behind, null) : null,
     beside ? partsOf(beside) : NO_PARTS,
     shown && storeOf(root, tileOf, slug, shown.maker, languages, { locals, request, cookies }),
