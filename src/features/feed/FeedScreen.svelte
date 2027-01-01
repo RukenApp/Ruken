@@ -662,6 +662,7 @@
         overClip
         inboxNew={data.inboxNew ?? page.data.inboxNew ?? 0}
         using={page.data.using}
+        onsearch={search}
         onpick={place => (place === "feed" ? choose("fresh") : press(place))}
       />
     {/snippet}
