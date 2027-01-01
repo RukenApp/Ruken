@@ -5,7 +5,7 @@ import { afterAll, beforeAll, expect, mock, spyOn, test } from "bun:test";
 import { makeSignature } from "better-auth/crypto";
 import { seed } from "../../scripts/seed-preview.ts";
 import { accountsOf, cookiePolicy } from "../../src/features/accounts/accounts.ts";
-import { HIDDEN_NAMES } from "../../src/lib/hidden.ts";
+import { hiddenNow } from "../../src/lib/hidden.ts";
 import { readConsent } from "../../src/features/shell/consent.ts";
 import { staffOf } from "../../src/features/staff/staff.ts";
 import { createSharedClient, databasePerRequest } from "../../src/lib/server/db.ts";
@@ -104,7 +104,7 @@ async function open(
           const identity = signedIn ? (await accountsOf(root as never).session(headers))?.identity : null;
           if (signedIn && !identity) throw new Error("not signed in");
           const viewer = identity && { ...identity, isMember: false },
-            hides = asLive ? new Set(HIDDEN_NAMES) : root.hides,
+            hides = asLive ? hiddenNow(true) : root.hides,
             locals = {
               root: { ...root, hides },
               hides,
@@ -176,8 +176,9 @@ test.each([
   expect(trips).toBeLessThanOrEqual(most);
 });
 
+// One more signed out since playtests are read beside the game, which saves the page as ruken.io shows it, below, two trips.
 test.each([
-  ["signed out", false, 12],
+  ["signed out", false, 13],
   ["signed in", true, 24],
 ] as const)("the page of a game with a store, %s", async (_, signedIn, most) => {
   const { trips, answer } = await openGame(signedIn, "test-store-frog");

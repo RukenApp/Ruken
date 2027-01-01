@@ -441,6 +441,13 @@
       state: { account: true, revealed: page.state.revealed },
     });
   }
+  // They left the sign-in sheet without signing in, so the press is over. Kept, it would come true whenever the feed is theirs.
+  let signing = false;
+  $effect(() => {
+    const open = !!page.shallow && !!page.state.account;
+    if (signing && !open && !signedIn) takePress();
+    signing = open;
+  });
   $effect(() => {
     if (covered || page.shallow || ask || !item || !signedIn || (data.first?.posts && !extra)) return;
     const saved = takePress();

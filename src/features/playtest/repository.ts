@@ -8,7 +8,7 @@ import { notApart } from "../people/people.ts";
 import { friendOf } from "../sends/sends.ts";
 import { eligible } from "./eligible.ts";
 import { visibleAges } from "../games/games.ts";
-import type { Person, PlaytestStore, TryStore } from "./ports.ts";
+import type { Game, Person, PlaytestStore, TryStore } from "./ports.ts";
 
 const fields = {
   id: true,
@@ -87,17 +87,20 @@ function personOf(row: Prisma.PlaytesterGetPayload<{ select: typeof personFields
 export function playtestRepository(withHandles = false): PlaytestStore {
   const db = prisma();
   return {
-    game(slug, userId) {
-      return db.game.findUnique({
-        where: { slug },
-        select: {
-          ...fields,
-          playtesters: {
-            where: { userId: { in: userId ? [userId] : [] } },
-            select: { state: true, takenBackAt: true },
-          },
-        },
-      });
+    // One question, since a game's page asks it beside everything else. Prisma reads a relation with a second one.
+    async game(slug, userId) {
+      type Row = Omit<Game, "playtesters"> & {
+        tester: Game["playtesters"][number]["state"] | null;
+        takenBackAt: Date | null;
+      };
+      const [row] = await db.$queryRaw<Row[]>`
+        SELECT g.id, g.slug, g.name, g."makerUserId", g.state::text, g."releasedAt", g."playtestAsking", g."ageRating"::text,
+          p.state::text AS tester, p."takenBackAt"
+        FROM "Game" g LEFT JOIN "Playtester" p ON p."gameId" = g.id AND p."userId" = ${userId ?? null}
+        WHERE g.slug = ${slug}`;
+      if (!row) return null;
+      const { tester, takenBackAt, ...game } = row;
+      return { ...game, playtesters: tester ? [{ state: tester, takenBackAt }] : [] };
     },
     async badges(ids, viewer, now, undated) {
       // A relation filter keeps this a single query, even on a personalised page.

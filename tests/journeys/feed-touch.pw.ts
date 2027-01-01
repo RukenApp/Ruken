@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { words } from "../../src/lib/words/en.ts";
-import { clip, player } from "../support/feed-actions.ts";
+import { clip, player, selectClip } from "../support/feed-actions.ts";
 import { openApp } from "../support/phone.ts";
 import { waitForState } from "../support/wait.ts";
 
@@ -80,6 +80,44 @@ test("pulling the first clip down asks for the feed again, and a short pull does
   await expect.poll(() => asked).toBe(1);
   await waitForState(feed(page), "ready");
   await waitForState(page.locator("[data-current=true] .clip"), "playing");
+});
+
+test("a Like someone left at the sign-in card doesn't come true when they are signed in later", async ({
+  page,
+}, info) => {
+  const { finish, db, id, phone, password, button } = await player(page, info, "729");
+  try {
+    await page.context().clearCookies();
+    await clip(page, "test-orbit-hop");
+    await like(page).click();
+    await button(words.common.signIn).click();
+    await expect(page.getByLabel(words.field.phone, { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: words.common.close, exact: true }).click();
+    await expect(page).toHaveURL("/feed");
+    // They sign in beside it, in another tab of the same browser, and the feed they come back to is theirs.
+    const beside = await page.context().newPage();
+    await openApp(beside, "/sign-in?next=%2Fsettings");
+    await beside.getByLabel(words.field.phone, { exact: true }).fill(phone);
+    await beside.getByLabel(words.gettingIn.password).and(beside.locator("input")).fill(password);
+    await beside.getByRole("button", { name: words.gettingIn.signIn, exact: true }).click();
+    await expect(beside).toHaveURL("/settings");
+    await beside.close();
+    // A finger pulls the feed down, which asks for all of it again.
+    await page.locator("[data-moving]").evaluate(el => el.scrollTo({ top: 0, behavior: "instant" }));
+    await expect(page.locator("[data-entry]").first()).toHaveAttribute("data-current", "true");
+    const asked = page.waitForResponse("**/feed/__data.json*");
+    await pull(page, 300);
+    await asked;
+    await waitForState(feed(page), "ready");
+    await selectClip(page, "test-orbit-hop");
+    // Signed in, Save goes through, and it is all that does.
+    await page.locator('[data-action="save"]').click();
+    await waitForState(page.locator('[data-action="save"]'), "on");
+    await waitForState(like(page), "off");
+    expect(await db.gameMark.findMany({ where: { userId: id }, select: { kind: true } })).toEqual([{ kind: "save" }]);
+  } finally {
+    await finish();
+  }
 });
 
 test("clips that Ruken itself couldn't send say so, without blaming the connection", async ({ page }) => {
