@@ -28,7 +28,7 @@ export const load: PageServerLoad = async event => {
   // When their own page can't be read, what only they see still shows (/me leads here).
   const mine = locals.viewer?.handle === handle ? locals.viewer : null;
   const profile = await (mine ? readScreen(reading) : reading);
-  if (!profile && mine) return { screen: await ownHome(event, mine) };
+  if (!profile && mine) return { screen: await ownHome(event, mine), you: true };
   if (!profile) error(404);
   if (profile.noindex || profile.privacy === "friends") setHeaders({ "x-robots-tag": "noindex" });
   const maker = locals.viewer && !profile.own && (await actionRepository().maker(profile.handle));

@@ -83,10 +83,12 @@
   }
   function takeOver(event: Event) {
     target = undefined;
-    if (onpull && index === 0 && "touches" in event) from = (event as TouchEvent).touches[0];
+    const at = onpull && index === 0 && "touches" in event && (event as TouchEvent).touches[0];
+    // Only the numbers: Safari can use one touch for the whole press, so it moves along with the finger.
+    if (at) from = { clientX: at.clientX, clientY: at.clientY };
   }
   /** Where a finger came down on the first clip. The browser keeps its own pull for the page, and here the pager is what scrolls. */
-  let from = $state.raw<Touch>();
+  let from = $state.raw<{ clientX: number; clientY: number }>();
   // Keep the snapped end panel at the first new clip. Leave an in-progress swipe alone.
   let previous = untrack(() => items.length);
   $effect(() => {

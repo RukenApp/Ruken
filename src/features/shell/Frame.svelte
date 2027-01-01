@@ -102,7 +102,7 @@
   const current = $derived(
     /^\/inbox(\/|$)/.test(page.url.pathname)
       ? "inbox"
-      : /^\/(me|settings)(\/|$)/.test(page.url.pathname)
+      : page.data.you || /^\/(me|settings)(\/|$)/.test(page.url.pathname)
         ? "you"
         : /^\/(studio|make)(\/|$)/.test(page.url.pathname)
           ? "studio"

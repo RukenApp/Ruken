@@ -3,15 +3,26 @@ import { existsSync, globSync, readFileSync, statSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 
 const IMPORT = /(?:import|export)\s+(type\s+)?(?:[^"';]*?from\s*)?"(\.[^"]+)"|import\(\s*"(\.[^"]+)"\s*\)/g;
+/** A card that a barrel hands on without importing it: `export const PeopleList = import.meta.glob("./PeopleList.svelte")`. Whoever takes it brings it. */
+const LATER = /const\s+(\w+)\s*=\s*import\.meta\.glob(?:<(?:[^()]|\(\))*?>)?\(\s*"(\.[^"]+\.svelte)"/g;
+const TAKES = /import\s+\{([^}]*)\}\s*from\s*"(\.[^"]+)"/g;
 const ROUTES = resolve("src/routes") + "/",
   WORDS = resolve("src/lib/words") + "/";
 
 /** The files a file brings to a browser, now or later. */
 function brings(file: string): string[] {
-  const found: string[] = [];
-  for (const [, type, now, later] of readFileSync(file, "utf8").matchAll(IMPORT)) {
+  const found: string[] = [],
+    text = readFileSync(file, "utf8");
+  for (const [, type, now, later] of text.matchAll(IMPORT)) {
     const path = resolve(dirname(file), (now ?? later)!);
     if (!type && !/\/server\/|\.server\./.test(path) && existsSync(path) && statSync(path).isFile()) found.push(path);
+  }
+  for (const [, names, from] of text.matchAll(TAKES)) {
+    const barrel = resolve(dirname(file), from!);
+    if (!barrel.endsWith(".ts") || !existsSync(barrel)) continue;
+    const taken = names!.split(",").map(name => name.trim().split(" as ")[0]);
+    for (const [, name, card] of readFileSync(barrel, "utf8").matchAll(LATER))
+      if (taken.includes(name)) found.push(resolve(dirname(barrel), card!));
   }
   return found;
 }

@@ -2,7 +2,8 @@ import { expect, test } from "@playwright/test";
 import { makeSignature } from "better-auth/crypto";
 import { words } from "../../src/lib/words/en.ts";
 import { accountFixture, secret } from "../support/accounts.ts";
-import { player } from "../support/feed-actions.ts";
+import { clip, player } from "../support/feed-actions.ts";
+import { hold } from "../support/hold.ts";
 import { openApp } from "../support/phone.ts";
 import { waitForState } from "../support/wait.ts";
 
@@ -95,6 +96,28 @@ test("You opens your own page at Library, with Saved and Liked beside what other
       expect(body, path).toContain(handle);
       expect(body, path).not.toContain("test-orbit-hop");
     }
+  } finally {
+    await finish();
+  }
+});
+
+test("a later press wins over You while your page is still on its way", async ({ page }, info) => {
+  const { db, id, finish } = await player(page, info, "786");
+  const handle = "late-" + id.slice(0, 8);
+  try {
+    await db.makerPage.create({ data: { userId: id, name: "Fern", handle, listed: true } });
+    await clip(page);
+    const own = await hold(page, `**/@${handle}/__data.json*`);
+    await page.getByRole("link", { name: "You", exact: true }).click();
+    await own.asked;
+    const search = await hold(page, "**/search/__data.json*");
+    await page.getByRole("button", { name: words.common.search, exact: true }).first().click();
+    await search.asked;
+    // Yours comes first after all, and doesn't take the screen.
+    await own.release();
+    await search.release();
+    await expect(page.getByRole("searchbox")).toBeVisible();
+    await expect(page).toHaveURL("/search");
   } finally {
     await finish();
   }

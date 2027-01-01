@@ -265,6 +265,7 @@
   const search = () => go(resolve("/search"));
   async function go(path: string, options?: Parameters<typeof goto>[1]) {
     const mine = stay();
+    let to = path;
     notice = undefined;
     frame.onTheWay(path);
     try {
@@ -274,7 +275,13 @@
       if (mine !== moves) return;
       asked.push(path);
       await Promise.race([
-        preloadData(path),
+        // A page that leads on, as You does to someone's own address, would still have to come after the press has had its turn.
+        preloadData(path).then(answer => {
+          if (answer.type !== "redirect" || !answer.location.startsWith("/")) return;
+          to = answer.location;
+          asked.push(to);
+          return preloadData(to);
+        }),
         new Promise((_, late) => setTimeout(() => late(new Error("Too long")), WAIT_BUDGET_MS)),
       ]);
     } catch {
@@ -287,7 +294,7 @@
     if (item) sound.leave();
     if (path.startsWith("/feed")) landing = mine;
     // eslint-disable-next-line svelte/no-navigation-without-resolve -- every caller resolves its path
-    await goto(path, options);
+    await goto(to, options);
     if (landing === mine) landing = 0;
   }
   /** The game's page is on its way while a finger may still tap again. */

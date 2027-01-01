@@ -8,7 +8,12 @@
     from,
     onpull,
     onend,
-  }: { pager: () => HTMLElement; from: Touch; onpull: () => void; onend: () => void } = $props();
+  }: {
+    pager: () => HTMLElement;
+    from: { clientX: number; clientY: number };
+    onpull: () => void;
+    onend: () => void;
+  } = $props();
   const FAR_PX = 72;
   let pulled = $state(0);
 

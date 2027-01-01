@@ -18,13 +18,17 @@ const tap = (page: Page, times: number) =>
 /** A finger comes down on the first clip and moves down by `far`. */
 const pull = (page: Page, far: number) =>
   page.locator("[data-moving]").evaluate(async (pager, far) => {
-    const at = (type: string, y: number) =>
+    // One touch that moves along, as Safari does it.
+    const touch = { clientX: 100, clientY: 0 };
+    const at = (type: string, y: number) => {
+      touch.clientY = y;
       pager.dispatchEvent(
         Object.assign(new Event(type, { bubbles: true }), {
-          touches: type === "touchend" ? [] : [{ clientX: 100, clientY: y }],
-          changedTouches: [{ clientX: 100, clientY: y }],
+          touches: type === "touchend" ? [] : [touch],
+          changedTouches: [touch],
         }),
       );
+    };
     at("touchstart", 200);
     // What answers the pull comes with the first touch.
     const until = performance.now() + 5000;
