@@ -124,6 +124,31 @@ test("signed out, each button on the game page asks first, and the one pressed i
   }
 });
 
+test("a press that someone came back from without signing in doesn't come true when they sign in later", async ({
+  page,
+}, info) => {
+  const { finish, db, id, phone, password, button: inCard } = await player(page, info, "728");
+  try {
+    await page.context().clearCookies();
+    await openApp(page, "/g/test-orbit-hop");
+    await button(page, words.follow.follow).click();
+    await inCard(words.common.signIn).click();
+    await expect(page).toHaveURL("/sign-in?next=%2Fg%2Ftest-orbit-hop");
+    await page.goBack();
+    await expect(page).toHaveURL("/g/test-orbit-hop");
+    await page.locator("header").getByRole("button", { name: words.common.signIn, exact: true }).click();
+    await page.getByLabel(words.field.phone, { exact: true }).fill(phone);
+    await page.getByLabel(words.gettingIn.password).and(page.locator("input")).fill(password);
+    await inCard(words.gettingIn.signIn).click();
+    await expect(page).toHaveURL("/g/test-orbit-hop");
+    await waitForState(button(page, "Get updates about Test Orbit Hop"), "off");
+    await expect(button(page, words.follow.follow)).toHaveAttribute("aria-pressed", "false");
+    expect(await db.makerFollow.count({ where: { followerId: id } })).toBe(0);
+  } finally {
+    await finish();
+  }
+});
+
 test("a report on a game that doesn't send keeps what was written and sends once on the next press", async ({
   page,
 }, info) => {

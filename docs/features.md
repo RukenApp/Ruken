@@ -338,6 +338,7 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 ## Playtests (slice 4)
 
 - Ask to playtest, the maker's yes, and playing free: `tests/journeys/playtest.pw.ts` › `a player asks to playtest, the maker lets them play, and they play free as a playtester`
+- `tests/journeys/playtest.pw.ts` › `asked signed out, and closed to asks by the time they are signed in, a playtest is never asked for later by itself`
 - The invite link, a new link, No, Stop, and Leave: `tests/journeys/playtest.pw.ts` › `the invite link makes a playtester, a new link ends the old one, and No, Stop, and Leave each show the right page`
 - Undo after No and after Stop, and how many ask on the game's Playtesters tile: the first two of these. Who may be put back: `tests/features/playtest/playtest.pg.ts`.
 - Fifty at a time, More, and answering someone from further down: `tests/journeys/playtest.pw.ts` › `a maker sees fifty who ask at a time, and answers one from further down`
@@ -501,6 +502,7 @@ The [CLI and MCP tests](../tests/api/v1-cli.pg.ts) cover the same submission and
 - Follow, the bell, and Repost on the game page: `tests/journeys/game-actions.pw.ts` › `a player follows the maker, turns the game's updates on and off, and reposts from the game page`
 - Follow on a maker's page: `tests/journeys/game-actions.pw.ts` › `a player follows a maker from the maker's page and the two become friends when followed back`
 - Signed out on the game page: `tests/journeys/game-page-edges.pw.ts` › `signed out, each button on the game page asks first, and the one pressed is kept after signing in`
+- `tests/journeys/game-page-edges.pw.ts` › `a press that someone came back from without signing in doesn't come true when they sign in later`
 
 ## The You page (slice 5)
 

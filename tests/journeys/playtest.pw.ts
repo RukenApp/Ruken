@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { hashPassword, makeSignature } from "better-auth/crypto";
 import { accountFixture, secret } from "../support/accounts.ts";
+import { clipLiesUnder } from "../support/game-page.ts";
 import { openApp } from "../support/phone.ts";
 import { playing } from "../support/playing.ts";
 import { waitForState } from "../support/wait.ts";
@@ -145,6 +146,47 @@ test("a player asks to playtest, the maker lets them play, and they play free as
     await studio.close();
     await db.session.deleteMany({ where: { OR: [{ token }, { userId: user.id }] } });
     await db.playtester.deleteMany({ where: { userId: user.id } });
+    await db.user.update({ where: { id: user.id }, data: { phoneNumber: null, phoneNumberVerified: false } });
+    await db.$disconnect();
+  }
+});
+
+test("asked signed out, and closed to asks by the time they are signed in, a playtest is never asked for later by itself", async ({
+  page,
+}, info) => {
+  const { db, phone } = accountFixture(page, info, "624");
+  const user = await person(db, phone);
+  const { gameId, slug } = await soonGame(db);
+  const asks = (playtestAsking: boolean) => db.game.update({ where: { id: gameId }, data: { playtestAsking } });
+  try {
+    await asks(true);
+    await openApp(page, "/g/" + slug);
+    await button(page, w.ask).click();
+    await dialog(page, words.common.signIn).click();
+    await page.getByLabel(words.field.phone, { exact: true }).fill(phone);
+    await page.getByLabel(words.gettingIn.password).and(page.locator("input")).fill("eight123");
+    await asks(false);
+    await dialog(page, words.gettingIn.signIn).click();
+    await expect(page).toHaveURL("/g/" + slug);
+    await waitForState(page.locator("[data-game-page]"), "ready");
+    await expect(page.locator("[data-playtest]")).toHaveCount(0);
+    await asks(true);
+    // To another game and back, with no reload, which would forget the press anyway.
+    await page.getByRole("button", { name: "Test Orbit Hop" }).click();
+    await expect(page).toHaveURL("/g/test-orbit-hop");
+    await waitForState(page.locator("[data-game-page]"), "ready");
+    // Its clip lies under its page, at the same address, so the second Back leaves it.
+    await clipLiesUnder(page);
+    await page.goBack();
+    await waitForState(page.locator("[data-current=true] .clip"), "playing");
+    await page.goBack();
+    await expect(page).toHaveURL("/g/" + slug);
+    await notes(page, "can-ask");
+    await expect(button(page, w.ask)).toBeEnabled();
+    expect(await db.playtester.count({ where: { gameId } })).toBe(0);
+  } finally {
+    await retire(db, gameId);
+    await db.session.deleteMany({ where: { userId: user.id } });
     await db.user.update({ where: { id: user.id }, data: { phoneNumber: null, phoneNumberVerified: false } });
     await db.$disconnect();
   }
