@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { layoutProblems, viewportProblems } from "../support/layout.ts";
 import { openApp, pageRoot, presetConsent, tabKey } from "../support/phone.ts";
 import { PAD, plugInPad, pressPad } from "../support/pad.ts";
-import { lookAgain, waitForState } from "../support/wait.ts";
+import { lookAgain, movesHaveEnded, waitForState } from "../support/wait.ts";
 
 type Box = { x: number; y: number; width: number; height: number };
 const feed = (page: Page) => page.locator("[data-feed]");
@@ -172,10 +172,15 @@ test("Share copies the game link, opens More ways and QR, and asks before sendin
   expect(await page.locator("body").getAttribute("data-copied")).toBe(page.url());
   await button(page, "More ways").click();
   await expect(page.locator(".way[data-app] .mark")).toHaveText(["T", "@", "W", "D", "f", "X", "R"]);
+  // Each step comes in moving, and a press that lands on a moving button can do nothing.
+  await movesHaveEnded(page);
   await button(page, "QR code").click();
   await expect(page.locator("dialog .copy")).toHaveCount(0);
   await expect(page.locator("figure.qr svg path")).toHaveAttribute("d", /^M/);
+  await movesHaveEnded(page);
   await button(page, "Back").click();
+  await expect(page.getByRole("dialog", { name: "More ways" })).toBeVisible();
+  await movesHaveEnded(page);
   await button(page, "Back").click();
   await button(page, "Sign in to send it to friends").click();
   await expect(page.getByRole("dialog", { name: "Sign in first" })).toBeVisible();
