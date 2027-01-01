@@ -113,6 +113,14 @@
   });
 </script>
 
+{#snippet none(tab: PersonTab)}
+  {#if tab === "reposts"}
+    <EmptyState icon="repost" title={copy.noReposts} line={copy.repostsHint} />
+  {:else}
+    <EmptyState icon="star" title={copy.noReviews} line={copy.reviewsHint} />
+  {/if}
+{/snippet}
+
 <section class="person" class:with-clips={choices.length >= 3}>
   <Tabs manual label={name} value={shown ?? ""} onchange={next => (value = next)} tabs={choices} />
   {#if fanClips && creators}
@@ -141,15 +149,15 @@
     >
       {#if shown === tab}
         {#if list.now === "loading"}
-          <Skeleton shape={tab === "reposts" ? "tile" : "row"} />
+          <!-- As tall as a list with nothing in it, or what is below would move from under a finger when that comes. -->
+          <div class="coming">
+            <Skeleton shape={tab === "reposts" ? "tile" : "row"} />
+            <div class="room" aria-hidden="true">{@render none(tab)}</div>
+          </div>
         {:else if list.now === "failed"}
           <FailedState title={copy.failed} line="" onretry={list.load} />
         {:else if list.now === "empty"}
-          {#if tab === "reposts"}
-            <EmptyState icon="repost" title={copy.noReposts} line={copy.repostsHint} />
-          {:else}
-            <EmptyState icon="star" title={copy.noReviews} line={copy.reviewsHint} />
-          {/if}
+          {@render none(tab)}
         {:else}
           <div class:games={tab === "reposts"} class="items">
             {#each list.items as item (item.slug)}
@@ -209,6 +217,16 @@
       padding-inline: var(--space-1);
       font-size: var(--text-xs);
     }
+  }
+  .coming {
+    display: grid;
+    align-items: start;
+  }
+  .coming > :global(*) {
+    grid-area: 1 / 1;
+  }
+  .room {
+    visibility: hidden;
   }
   .items {
     display: grid;

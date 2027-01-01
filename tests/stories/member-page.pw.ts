@@ -45,17 +45,24 @@ for (const story of stories) {
   });
 }
 
-test("the shapes of a list on its way stand side by side, so that what is below hardly moves when it comes", async ({
+test("a list on its way is as tall as one with nothing in it, so what is below stays under a finger", async ({
   page,
 }) => {
-  const story = stories.find(entry => entry.name === "player reposts loading")!;
+  const panelOf = async (state: string) => {
+    await page.goto(storyPath(stories.find(entry => entry.name === "player reposts " + state)!.id));
+    await storyHasSettled(page);
+    const panel = page.locator('[data-person-tab="reposts"]');
+    await waitForState(panel, state);
+    return panel;
+  };
   for (const { viewport } of Object.values(LAYOUTS)) {
     await page.setViewportSize(viewport);
-    await page.goto(storyPath(story.id));
-    await storyHasSettled(page);
-    const tiles = page.locator('[data-person-tab="reposts"] [role="status"] > *');
-    const [first, second] = [await tiles.nth(0).boundingBox(), await tiles.nth(1).boundingBox()];
+    const loading = await panelOf("loading");
+    const shapes = loading.locator('[role="status"] > *');
+    const [first, second] = [await shapes.nth(0).boundingBox(), await shapes.nth(1).boundingBox()];
     expect(second!.y).toBe(first!.y);
     expect(second!.x).toBeGreaterThan(first!.x + first!.width);
+    const { height } = (await loading.boundingBox())!;
+    expect((await (await panelOf("empty")).boundingBox())!.height).toBeCloseTo(height, 0);
   }
 });

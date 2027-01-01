@@ -205,8 +205,6 @@ test("someone starts a studio and asks a friend on, who sees its numbers and not
     await openApp(jo.page, "/@" + address);
     const faces = jo.page.getByRole("region", { name: "The team" });
     await expect(faces.getByRole("link")).toHaveText([/Mia/]);
-    // The list above the team comes after the page does, and moves it: a press just then can end beside the link.
-    await waitForState(jo.page.locator('[data-person-tab="reposts"]'), "empty");
     await checkPage(jo.page);
     await faces.getByRole("link", { name: /Mia/ }).click();
     await expect(jo.page).toHaveURL(new RegExp("/@" + mia.handle + "$"));
