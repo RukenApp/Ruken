@@ -3,7 +3,7 @@ import { pickMakerWords } from "../../../lib/words/maker/index.ts";
 import { selvesOf, validHandle } from "../../accounts/accounts.ts";
 import { empty, keyed, ownOf, waitingSince, type Whose } from "../../actions/actions.ts";
 import { NOTE_LETTERS } from "../../checks/checks.ts";
-import { GameError } from "../../games/games.ts";
+import { GameError, isUrgent } from "../../games/games.ts";
 import {
   caseForStaff,
   decide,
@@ -15,7 +15,7 @@ import {
   bannerUrl,
   decidePage,
   photoUrl,
-  readPageReport,
+  readPageDownReason,
   reportedPage,
   reportedPages,
   whosePage,
@@ -96,6 +96,7 @@ async function open({ checks, userId }: Access): Promise<Open[]> {
   const rows: Open[] = [
     ...games.map(game => ({
       ...waiting(game),
+      urgent: game.urgent,
       kind: "game" as const,
       id: game.slug,
       subject: game.id,
@@ -108,6 +109,7 @@ async function open({ checks, userId }: Access): Promise<Open[]> {
         ...waitingSince(page.reports),
         own: ownOf({ writer: page.userId, reporters: page.reports.map(report => report.userId) }, selves),
       }),
+      urgent: isUrgent(page.reports),
       kind: "page" as const,
       id: page.handle,
       subject: page.userId,
@@ -209,10 +211,14 @@ async function takers(rows: Open[]) {
   };
 }
 
+/** What can't wait comes before everything else, in the order it already has. */
+export const urgentFirst = <T extends { urgent?: boolean }>(rows: T[]) =>
+  rows.toSorted((a, b) => Number(!!b.urgent) - Number(!!a.urgent));
+
 export async function reportList(access: Access, root: StoreRoot): Promise<ReportQueue> {
   const found = await open(access),
     since = await judgedSince(found);
-  const rows = await seriousFirst(found, row => aboutOf(row, since(row))),
+  const rows = urgentFirst(await seriousFirst(found, row => aboutOf(row, since(row)))),
     taker = await takers(rows);
   return {
     now: systemClock.epochMs(),
@@ -350,7 +356,7 @@ export const decideReportedPage: PressRun = async (access, { do: action, reason:
     (why !== undefined && (typeof why !== "string" || why.length > NOTE_LETTERS || why.includes("\0")))
   )
     return empty(400);
-  const reason = readPageReport({ reason: said })?.reason,
+  const reason = readPageDownReason(said),
     note = why?.trim() || undefined;
   if (action !== "leave-up" && (action !== "take-down" || !reason)) return empty(400);
   const limited = await tooMany(access);

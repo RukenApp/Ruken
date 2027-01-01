@@ -25,9 +25,11 @@ interface Kit {
 function open({
   inRuken = true,
   readyState = "loading",
+  hostname = "games.test",
   ...document
-}: { inRuken?: boolean; readyState?: string; exitPointerLock?: () => void } = {}) {
+}: { inRuken?: boolean; readyState?: string; hostname?: string; exitPointerLock?: () => void } = {}) {
   const posted: unknown[] = [];
+  const told: string[] = [];
   const listeners: Record<string, (event?: unknown) => void> = {};
   const post = (data: unknown, target: string) => {
     expect(target).toBe("*");
@@ -41,8 +43,15 @@ function open({
   };
   const ruken = { postMessage: post };
   window.parent = inRuken ? ruken : window;
-  new Function("window", "document", code)(window, { readyState, ...document });
+  const console = { info: (line: string) => told.push(line), warn: (line: string) => told.push(`! ${line}`) };
+  new Function("window", "document", "location", "console", code)(
+    window,
+    { readyState, ...document },
+    { hostname },
+    console,
+  );
   return {
+    told,
     kit: window.ruken as Kit,
     posted,
     listeners,
@@ -259,6 +268,44 @@ it("does nothing outside Ruken", () => {
   expect(kit.owns("frog-island")).toBe(false);
   expect(posted).toEqual([]);
   expect(listeners).toEqual({});
+});
+
+it("tells a maker what a call would have said on their own computer, once for each, and nobody else", () => {
+  for (const hostname of ["localhost", "127.0.0.1", "moon.localhost", ""]) {
+    const { kit, posted, told } = open({ inRuken: false, hostname });
+    kit.earn("coin-keeper");
+    for (let i = 0; i < 100; i++) kit.stat("best-time", i);
+    expect(told, hostname).toEqual([
+      'Ruken kit: achievement "coin-keeper" works. It counts once your game is on Ruken.',
+      'Ruken kit: stat "best-time" works. It counts once your game is on Ruken.',
+    ]);
+    expect(posted).toEqual([]);
+  }
+  const elsewhere = open({ inRuken: false, hostname: "moon.example" });
+  elsewhere.kit.earn("coin-keeper");
+  const inside = open();
+  inside.kit.earn("coin-keeper");
+  expect([...elsewhere.told, ...inside.told]).toEqual([]);
+});
+
+it("says why Ruken would drop a call, once for each, on their computer and in Ruken", () => {
+  const code = "A code is lowercase letters, numbers and single dashes, up to 40.";
+  const value = "A stat is a whole number, up to 1,000,000,000 either way.";
+  for (const page of [open(), open({ inRuken: false, hostname: "localhost" })]) {
+    page.kit.earn("Coin Keeper");
+    page.kit.earn("Coin Keeper");
+    page.kit.event("a".repeat(41));
+    page.kit.buy(undefined as never);
+    page.kit.stat("best-time", 4.5);
+    page.kit.stat("best-time", "4213" as never);
+    page.kit.stat("best-time", 1_000_000_001);
+    expect(page.told).toEqual([
+      `! Ruken kit: achievement "Coin Keeper" was left out. ${code}`,
+      `! Ruken kit: event "${"a".repeat(41)}" was left out. ${code}`,
+      `! Ruken kit: buy "undefined" was left out. ${code}`,
+      `! Ruken kit: stat "best-time" was left out. ${value}`,
+    ]);
+  }
 });
 
 it("the sample game has a maker's script line and runs without it, and previews play this branch's kit", () => {

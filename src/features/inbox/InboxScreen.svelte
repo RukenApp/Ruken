@@ -17,6 +17,7 @@
   import InboxRow from "./InboxRow.svelte";
   import { notice, type InboxPage, type InboxFilter } from "./rows.ts";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
+  import { timedFetch } from "../../lib/machines/budget.ts";
 
   type More = "idle" | "loading" | "failed";
   let {
@@ -118,7 +119,7 @@
     const { signal } = controller;
     status = "loading";
     try {
-      const response = await fetch("/api/inbox?" + new URLSearchParams({ filter, cursor: next }), { signal });
+      const response = await timedFetch("/api/inbox?" + new URLSearchParams({ filter, cursor: next }), { signal });
       if (!response.ok) throw new Error();
       const page: InboxPage = await response.json();
       if (signal.aborted || initial !== pageKey) return;
@@ -322,7 +323,7 @@
     width: 100%;
     background: var(--pay);
   }
-  @media (max-height: 31.25rem) and (orientation: landscape) {
+  @media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
     .heading {
       padding-left: calc(4 * var(--target) + 5 * var(--space-1) + var(--space-3));
     }

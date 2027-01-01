@@ -3,6 +3,7 @@
 <script lang="ts">
   import Button from "../../lib/ui/Button.svelte";
   import { getWords } from "../../lib/ui/words.ts";
+  import { pickSettingsWords } from "../../lib/words/settings/index.ts";
   import { makeFormat } from "../../lib/words/format.ts";
   import { pickMoneyPageWords } from "../../lib/words/moneypages/index.ts";
   import { lastPayLines, type LastPay } from "./last-pay.ts";
@@ -22,7 +23,8 @@
     money = pickMoneyPageWords(words.locale),
     w = money.leaving,
     format = makeFormat({ language: words.locale });
-  const goes = $derived(`${words.settings.goes(day)} ${words.settings.lost}`);
+  const settings = pickSettingsWords(words.locale);
+  const goes = $derived(`${settings.goes(day)} ${settings.lost}`);
   const presses: Partial<Record<LastPay["way"], { text: string; path: string }>> = {
     none: { text: w.add, path: "/studio/money/pay" },
     tax: { text: w.tax, path: "/studio/money/tax" },

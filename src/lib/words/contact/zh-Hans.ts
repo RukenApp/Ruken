@@ -6,6 +6,7 @@ export const words = {
   description: "有没有账号都可以写信给 Ruken：私密图片、作品被盗用、你的个人信息、安全问题或其他任何事。",
   headline: "联系 Ruken",
   intro: "选一下是什么事。你不需要账号，每条消息都由 Ruken 的工作人员阅读。",
+  email: "也可以给我们发邮件：",
   danger: "如果有人现在就有危险，请先拨打当地的紧急电话。",
   member: { title: "有账号吗？", line: "回复会送到你的收件箱。", button: "问 Ruken" },
   kinds: {

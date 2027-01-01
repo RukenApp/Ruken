@@ -25,6 +25,7 @@ export {
   saveReport,
   REPORT_LIMITS,
   REPORT_REASONS,
+  isUrgent,
   NOTE_MAX,
 } from "./reports.ts";
 export * from "./questions.ts";
@@ -57,6 +58,7 @@ export {
   hasPlayable,
   mediaToOk,
   mayChange,
+  mayUpload,
   noteIn,
   v1MakerGames,
   type StillOpen,

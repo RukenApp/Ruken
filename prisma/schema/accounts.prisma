@@ -59,6 +59,9 @@ model User {
   feedResetAt   DateTime?  @db.Timestamptz
   /// When they joined without an invite while Ruken was invite only. Null once they are let in, and for everyone else.
   waitingSince  DateTime?  @db.Timestamptz
+  /// Which Terms they agreed to (`TERMS_VERSION`), and when. Null for whoever joined before this was kept.
+  termsVersion  String?
+  termsAgreedAt DateTime?  @db.Timestamptz
   createdAt     DateTime   @default(now()) @db.Timestamptz
   updatedAt     DateTime   @updatedAt @db.Timestamptz
 
@@ -313,6 +316,8 @@ model RateLimit {
   key         String @unique
   count       Int
   lastRequest BigInt
+
+  @@index([lastRequest])
 }
 
 /// Failed password sign-ins per phone number or email address (`hashNumber` takes either). Ten failures inside an hour pause

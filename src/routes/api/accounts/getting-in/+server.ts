@@ -30,6 +30,7 @@ const SIGN_UP_SAYS = {
   "no-region": "noprovince",
   "too-young": "too-young",
   invalid: "nobday",
+  easy: "easy",
   "bad-phone": "badphone",
   "too-many": "many",
   "not-sent": "failed",

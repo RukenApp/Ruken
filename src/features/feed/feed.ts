@@ -80,6 +80,10 @@ export function feedOf(
 export { askingOf, CROWD, readFeedPublic } from "./feed-public.ts";
 export { SEARCH_LONGEST } from "./search.ts";
 
+export function browseFeed(ageBand: ListAge = null, viewerId: string | null = null) {
+  return createSearch({ ...feedRepository(), followed: followedAmong, media }).browse(ageBand, viewerId);
+}
+
 export function searchFeed(
   query: string,
   ageBand: ListAge = null,

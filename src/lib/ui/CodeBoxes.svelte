@@ -185,7 +185,7 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--space-2);
   }
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     .boxes {
       grid-template-columns: repeat(6, minmax(0, var(--code-box-phone)));
     }
@@ -193,7 +193,7 @@
       font-size: var(--text-lg);
     }
   }
-  @media (max-height: 22rem) and (orientation: landscape) {
+  @media (max-height: 22rem) and (min-width: 30rem) and (orientation: landscape) {
     .code {
       --code-box: var(--code-box-phone);
       gap: var(--space-1);

@@ -34,6 +34,7 @@ export const words = {
     photoBad: "Ce fichier ne ressemble pas à une image. Enregistre-la en JPEG ou PNG et réessaie.",
     taken: "Celle-ci est déjà prise. Choisis-en une autre.",
     address: "Utilise de 3 à 30 lettres, chiffres, points ou traits d'union.",
+    ourname: "Ce nom ressemble à celui de Ruken. Choisis-en un autre.",
     name: "Utilise de 1 à 40 caractères.",
     line: "Utilise 100 caractères au plus.",
     theme: "Choisis une des couleurs proposées.",
@@ -177,6 +178,9 @@ export const words = {
     withdraw: "Retirer mon signalement",
     change: "Modifier le signalement",
     reasons: {
+      child_harm: "Un enfant est mis en danger",
+      private_picture: "Une image privée partagée sans accord",
+      danger: "Quelqu'un pourrait être blessé",
       sexual: "Elle n'est pas adaptée aux enfants",
       hateful: "Elle est méchante ou haineuse",
       copied: "Elle se fait passer pour quelqu'un d'autre",

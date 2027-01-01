@@ -185,7 +185,7 @@
       gap: var(--space-3);
     }
   }
-  @media (max-height: 31.25rem) and (orientation: landscape) {
+  @media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
     section {
       padding-block: var(--space-4);
       width: min(var(--card-width-sideways), 100% - 4 * var(--target-small));

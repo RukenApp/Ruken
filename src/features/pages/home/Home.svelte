@@ -257,7 +257,9 @@
     }
   }
   /* A phone or a short window: the picked game's Play has to be on the first screen, so its section comes sooner. */
-  @media (max-width: 37.5rem) and (orientation: portrait), (max-height: 41.25rem) and (orientation: landscape) {
+  @media (max-width: 37.5rem) and (orientation: portrait),
+    (max-width: 29.99rem),
+    (max-height: 41.25rem) and (min-width: 30rem) and (orientation: landscape) {
     h1 {
       font-size: 2.125rem;
     }
@@ -283,12 +285,12 @@
       font-size: 1.5rem;
     }
   }
-  @media (max-height: 31.25rem) and (orientation: landscape) {
+  @media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
     .go {
       display: none;
     }
   }
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     header,
     .good,
     .cost {
@@ -331,7 +333,7 @@
   }
   /* Longer words take a line more, so they are smaller where Play would go off the first screen. */
   @media (max-width: 37.5rem) and (max-height: 46rem) and (orientation: portrait),
-    (max-height: 31.25rem) and (orientation: landscape) {
+    (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
     header:not(:lang(en)) {
       gap: var(--space-2) var(--space-5);
       margin-bottom: calc(var(--space-4) - var(--site-gap));

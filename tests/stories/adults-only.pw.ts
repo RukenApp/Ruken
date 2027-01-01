@@ -1,6 +1,6 @@
-// While Ruken is 18+ (docs/superpowers/adults-only.md): what the sign-up card asks, and the one page of someone younger.
+// While Ruken is 18+ (docs/adults-only.md): what the sign-up card asks, and the one page of someone younger.
 import { expect, test, type Page } from "@playwright/test";
-import { words } from "../../src/lib/words/en.ts";
+import { words as settingsWords } from "../../src/lib/words/settings/en.ts";
 import { words as locked } from "../../src/lib/words/locked/en.ts";
 import { words as site } from "../../src/lib/words/site/en.ts";
 import { storyHasSettled, storyPath } from "./support/story.ts";
@@ -30,10 +30,21 @@ for (const size of SIZES)
     await open(page, "pages-pages--locked-page", size);
     await expect(page.getByRole("heading", { name: locked.title })).toBeInViewport({ ratio: 1 });
     await expect(page.getByText(locked.opens("March 1, 2028"))).toBeInViewport({ ratio: 1 });
-    for (const name of [locked.download, site.held.signOut, words.settings.delete])
+    for (const name of [locked.download, site.held.signOut, settingsWords.delete])
       await expect(page.getByRole("button", { name, exact: true })).toBeInViewport({ ratio: 1 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
   });
+
+test("the locked page keeps its buttons whole at 400% zoom", async ({ page }) => {
+  await open(page, "pages-pages--locked-page", [320, 256]);
+  const buttons = page.locator("[data-locked] .actions").getByRole("button");
+  const boxes = await buttons.evaluateAll(all => all.map(el => [el.getBoundingClientRect().width, el.scrollWidth]));
+  expect(boxes).toHaveLength(3);
+  for (const [width, needs] of boxes) {
+    expect(width).toBeGreaterThan(200);
+    expect(needs).toBeLessThanOrEqual(Math.ceil(width!));
+  }
+});
 
 test("the locked page names no day when the age isn't known", async ({ page }) => {
   await open(page, "pages-pages--locked-page-age-not-known", SIZES[0]);

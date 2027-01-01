@@ -1,7 +1,7 @@
 import { createHmac } from "node:crypto";
 import { systemClock } from "../../../lib/clock.ts";
 import { prisma } from "../../../lib/server/db.ts";
-import { createRateLimiter } from "../../../lib/server/rate-limit.ts";
+import { createRateLimiter, placeOf } from "../../../lib/server/rate-limit.ts";
 import { actionLimit, type Mark } from "../../actions/actions.ts";
 
 export const markLimit = (userId: string, clock = systemClock) =>
@@ -15,7 +15,9 @@ export function watchLimit(
   size: number,
   clock = systemClock,
 ) {
-  const key = userId ? "user:" + userId : "address:" + createHmac("sha256", secret).update(address()).digest("hex");
+  const key = userId
+    ? "user:" + userId
+    : "address:" + createHmac("sha256", secret).update(placeOf(address())).digest("hex");
   return createRateLimiter(prisma(), clock).hit("api:creator-watches:" + key, { max: 120, windowMs: 60_000 }, size);
 }
 

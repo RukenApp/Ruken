@@ -7,19 +7,17 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 
 const FROM_V1: [string, string][] = [
-  ["packages/ruken/bin.js", "c59ba697c6c309899c11bc68b6093e7f3b37125e2a9cef79d7d942f8d110e1e1"],
+  // The package's bin.js, lib/types.js and words/general.js have changed since: `--json`, `--version` and the nearest command.
   ["packages/ruken/commands/account.js", "f2a2e9626db54970c328b7242af62a7f38eff990873de5546e196cff0ea924a0"],
   ["packages/ruken/commands/github.js", "05b39f73afe837755a5e426b0421f9c9e32c7c29a14009c55dd65ee1b5bb4737"],
   // Slice 5 Unit L adds Idempotency-Key to ask.js (§8.6, Slice 4 §8.3).
   ["packages/ruken/lib/say.js", "77aabb41b088637a6af57779ff8926782de80f9025d0b395ef8799fd3b757499"],
   ["packages/ruken/lib/settings.js", "868388dbb904c032d58f71f8be9104ca2eb0d647ac73b8c61bdd6422e9d2402c"],
   ["packages/ruken/lib/told.js", "2bacdc8d48f13c1ffe8b02da0946178994dbea15c22751c0ce48b14854f9c820"],
-  ["packages/ruken/lib/types.js", "2d8db0928d438e02d6766ed429d09ee46d8afcded68c6944c2e1aba54f51beb1"],
   ["packages/ruken/parity/account.json", "788d4c6dd0d5c3204355b20ff15ea0269bbea05d5db799010031a485a440da52"],
   ["packages/ruken/parity/github.json", "00eee765eac6efa04d5ed8b54e55089ca898a0c59d3328e77f6c9f4a9a5366da"],
   ["packages/ruken/words/account.js", "b4519f3cc3dd50e813a6001f4d904dc9baff2de496adadd2d4bcf9330813582c"],
   ["packages/ruken/words/agreement.js", "f53b513fb4a471bec659b7af136a9b5e763babcea0bf4bfb2c985f1c65ce9267"],
-  ["packages/ruken/words/general.js", "af3c7779ae19063fdcf81a696bf8598a2fd0cfa0baaad65a8220e2e5fe4b50a4"],
   ["packages/ruken/words/github.js", "46ac496800e558eeb778acab504b008222d818f39ddfaead70e85586814c9a4a"],
   ["prisma.config.ts", "457558b80c91e1287129a75360ca4125ba48c4b637b67613e922708684c52122"],
   [
@@ -151,7 +149,7 @@ const FROM_V1: [string, string][] = [
   ["prisma/schema/feed.prisma", "15b964ddb8ea9426d714b3f43316c748ee66f8a2f15a5d5ba66ad8aee805018c"],
   ["prisma/schema/launch.prisma", "f5eeeab12e95a26f5f35a959b87665973f3f1db94dcd2a6ad7e5d30bf28d58cf"],
   ["prisma/schema/make.prisma", "c0ab7e58386dfafd608f1b28d5aa14c5744e5c3e4e784913c6ef3201d7cabd75"],
-  ["prisma/schema/moderation.prisma", "b67a48d202d8072e5d88caf218e98510888ff276792e66da7f9ee900da7a7d8c"],
+  // Urgent report reasons add to ReportReason in moderation.prisma. The migration diff covers it.
   // Slice 10 adds its tables to money.prisma. The migration diff covers it, and V1's migrations above hold V1's tables.
   // Slice 4 adds social to PageLinkKind in pages.prisma. The migration diff covers it.
   // Slice 4b adds what brought a play to PlaySession in play.prisma. The migration diff covers it.

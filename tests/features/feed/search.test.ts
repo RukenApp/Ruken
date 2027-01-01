@@ -348,3 +348,47 @@ describe("member discovery", () => {
     expect(escapeLike("a%_\\")).toBe("a\\%\\_\\\\");
   });
 });
+
+describe("before anything is typed", () => {
+  const day = (n: number) => new Date(Date.UTC(2026, 10, n));
+  it("shows the newest games first, and the kinds they come in, most games first", async () => {
+    const { search } = searchOver([
+      game("old", "Old", { liveSince: day(1), kinds: ["puzzle", "cute"] }),
+      game("new", "New", { liveSince: day(9), kinds: ["racing"], makerUserId: "maker-b" }),
+      game("mid", "Mid", { liveSince: day(5), kinds: ["puzzle"] }),
+    ]);
+    const { games, kinds } = await search.browse();
+    expect(games.map(({ slug, maker }) => [slug, maker])).toEqual([
+      ["new", "Sunny Days"],
+      ["mid", "Night Owl"],
+      ["old", "Night Owl"],
+    ]);
+    expect(games[0]!.still).toBe("https://media.test/clips/mp4/new-up/poster.jpg");
+    expect(kinds).toEqual(["Puzzle", "Cute", "Racing"]);
+    // Pressing one searches for that word, and finds what it said.
+    expect((await search.find("Puzzle")).games.map(({ slug }) => slug)).toEqual(["mid", "old"]);
+  });
+
+  it("offers no kinds to pick from while there is one game, and leaves out what the person may not see", async () => {
+    const one = game("one", "One", { kinds: ["puzzle"] });
+    const older = game("older", "Older", { kinds: ["scary"], ageRating: "age_18" });
+    const { search } = searchOver([one, older]);
+    expect(await search.browse()).toMatchObject({ games: [{ slug: "one" }], kinds: [] });
+    expect((await searchOver([]).search.browse()).games).toEqual([]);
+  });
+
+  it("leaves out the games of makers they muted or blocked", async () => {
+    const search = createSearch({
+      members: async () => [],
+      liveGames: async () => [
+        game("a", "A"),
+        game("b", "B", { makerUserId: "maker-b" }),
+        game("q", "Q", { makerUserId: "maker-q" }),
+      ],
+      makersOf: async ids => new Map([...MAKERS].filter(([id]) => ids.includes(id))),
+      discovery: async () => ({ allowed: new Set(["maker-a", "maker-b"]), muted: new Set(["maker-b"]) }),
+      media: key => key,
+    });
+    expect((await search.browse(null, "me")).games.map(({ slug }) => slug)).toEqual(["a"]);
+  });
+});

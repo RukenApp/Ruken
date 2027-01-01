@@ -11,8 +11,9 @@
 
 <script lang="ts">
   import { onDestroy, onMount } from "svelte";
+  import { resolve } from "$app/paths";
   import { waitOrLeave } from "../../lib/machines/budget.ts";
-  import { pickMakerWords } from "../../lib/words/maker/index.ts";
+  import { pickGamePageWords } from "../../lib/words/gamepage/index.ts";
   import { getWords } from "../../lib/ui/words.ts";
   import Button from "../../lib/ui/Button.svelte";
   import Card from "../../lib/ui/Card.svelte";
@@ -34,7 +35,7 @@
     onsignin: () => void;
   } = $props();
   const words = getWords(),
-    r = pickMakerWords(words.locale).gameReport;
+    r = pickGamePageWords(words.locale).gameReport;
   const labels = words.moderation.reasons;
   const codes = Object.keys(labels) as Reason[];
   const reasons = codes.filter(code => code !== "other").map(code => labels[code]);
@@ -106,6 +107,7 @@
       {onlanguage}
       onsend={() => request("POST")}
       {edit}
+      about={"/g/" + game.slug}
     >
       {#snippet what()}<b>{game.name}</b>{/snippet}
     </ReportCard>
@@ -114,6 +116,7 @@
       {#if phase === "loading"}<Spinner />{:else}
         <p role="status">{phase === "unavailable" ? r.failed : r[phase]}</p>
         {#if phase === "signedOut"}<Button onclick={onsignin}>{words.common.signIn}</Button>
+          <a class="write" href={resolve("/(public)/contact")}>{words.report.write}</a>
         {:else if phase === "unavailable" || phase === "kept"}
           <Button onclick={() => request(phase === "kept" ? "DELETE" : "GET")}>{words.common.tryAgain}</Button>
         {/if}
@@ -123,6 +126,12 @@
 </div>
 
 <style>
+  .write {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: var(--target);
+  }
   :global([data-themed="true"]) [data-game-report] {
     --felt: var(--pg-bg);
     --felt-raised: var(--pg-card);

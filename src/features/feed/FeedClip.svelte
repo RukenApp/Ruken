@@ -27,7 +27,7 @@
     ahead: boolean;
     next: () => void;
     playing: () => void;
-    onclip?: () => void;
+    onclip?: (event: MouseEvent) => void;
     failure: (bad: boolean) => void;
     /** The frame it was left on, until `onshown` says that the clip itself shows. */
     held?: Held;
@@ -124,9 +124,37 @@
       {/snippet}
     </ClipPlayer>
   {/key}
+{:else}
+  <!-- The server can't tell which way the screen is held, so the page itself picks the picture, and it shows before any script comes. -->
+  {@const tall = item.upright ?? item.wide}
+  {@const wide = item.wide ?? item.upright}
+  <picture class:tall={tall?.contained} class:wide={wide?.contained}>
+    <source media="(orientation: portrait)" srcset={tall?.poster} /><img
+      loading={active ? "eager" : "lazy"}
+      fetchpriority={active ? "high" : undefined}
+      alt=""
+      src={wide?.poster}
+    />
+  </picture>
 {/if}
 
 <style>
+  img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  @media (orientation: portrait) {
+    .tall img {
+      object-fit: contain;
+    }
+  }
+  @media (orientation: landscape) {
+    .wide img {
+      object-fit: contain;
+    }
+  }
   /* Center within the space above the maker, title and Play. Keep the card above the clip shade. */
   .failure {
     position: absolute;
@@ -166,7 +194,7 @@
       font-size: var(--text-sm);
     }
   }
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     .failure {
       margin-block: 0;
     }
@@ -186,7 +214,7 @@
       min-height: var(--target-small);
     }
   }
-  @media (max-height: 31.25rem) and (orientation: landscape) {
+  @media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
     .failure {
       --caption-end: min(
         50%,
@@ -202,7 +230,7 @@
       gap: var(--space-2);
     }
   }
-  @media (orientation: landscape) and (height < 22rem) {
+  @media (min-width: 30rem) and (orientation: landscape) and (height < 22rem) {
     p {
       display: none;
     }

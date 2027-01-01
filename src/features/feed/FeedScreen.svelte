@@ -19,6 +19,7 @@
   import { getWords } from "../../lib/ui/words.ts";
   import AppShell from "../../lib/ui/AppShell.svelte";
   import MenuBar from "../../lib/ui/MenuBar.svelte";
+  import { menuFirst } from "../../lib/ui/menu-first.svelte.ts";
   import TopRow from "../../lib/ui/TopRow.svelte";
   import Tabs from "../../lib/ui/Tabs.svelte";
   import IconButton from "../../lib/ui/IconButton.svelte";
@@ -61,6 +62,7 @@
   const words = getWords(),
     w = words.feed;
   const frame = getContext<FrameContext>(FRAME);
+  const atFirst = menuFirst();
   const first = untrack(() => (tab === "fresh" ? data.first : null));
   const signedIn = $derived(data.signedIn ?? page.data.signedIn);
   const finite = $derived(tab !== "fresh" && signedIn);
@@ -246,12 +248,14 @@
   let picked = $derived(tab);
   function stay() {
     picked = tab;
+    frame.onTheWay();
     return ++moves;
   }
   const asked: string[] = [];
   const search = () => go(resolve("/search"));
   async function go(path: string, options?: Parameters<typeof goto>[1]) {
     const mine = stay();
+    frame.onTheWay(path);
     try {
       // Kit keeps an answer nobody went to, and a request that is stuck, for the next time the page is asked for.
       // Invalidating throws that away. This matches no load, so none runs again, and `true` keeps the page's state.
@@ -260,7 +264,10 @@
       asked.push(path);
       await preloadData(path);
     } catch {
-      if (mine === moves) stay();
+      if (mine === moves) {
+        stay();
+        frame.lost(path);
+      }
     }
     if (mine !== moves) return;
     if (item) sound.leave();
@@ -319,7 +326,7 @@
     if (item?.post && !extra) return;
     if (!leavesTab(kind, signedIn)) stay();
     const does = pressOf(kind, { signedIn, item, turn: !!turn });
-    if (typeof does === "object" && "go" in does) return void go(resolve(does.go));
+    if (typeof does === "object" && "go" in does) return go(resolve(does.go));
     if (does === "game") return openGame();
     if (!share && !taste && !watching) opener = pressedButton();
     if (does === "watch") {
@@ -407,8 +414,9 @@
   function choose(value: string) {
     const next = shown.find(t => t.key === value);
     if (!next || (next.key === tab && page.url.pathname === next.href)) return stay();
-    void go(resolve(next.href), { reset: false });
+    const going = go(resolve(next.href), { reset: false });
     picked = next.key;
+    return going;
   }
   // The tab list says nothing when the lit tab is pressed. That one stops whatever is on its way, and a stuck tab goes
   // out here, so the same press asks for it again.
@@ -644,6 +652,16 @@
     data-state={feedState}
     data-sound-cue={$sound.cue ? "on" : "off"}
   >
+    {#snippet menu()}
+      <MenuBar
+        current="feed"
+        overClip
+        inboxNew={data.inboxNew ?? page.data.inboxNew ?? 0}
+        onsearch={search}
+        onpick={place => (place === "feed" ? choose("fresh") : press(place))}
+      />
+    {/snippet}
+    {#if atFirst.now}{@render menu()}{/if}
     <TopRow overClip left={item ? volume : undefined}>
       {#snippet center()}{#if tabs.length > 1}
           <Tabs {tabs} bind:value={picked} manual label={w.feeds} overClip onchange={choose} />
@@ -663,6 +681,8 @@
             <FeedPager
               covered={covered || watching}
               onclip={openGame}
+              onlike={() => item && !item.marks.liked && press("like", true)}
+              onhold={hides("taste") ? undefined : () => press("more")}
               bind:this={pager}
               {items}
               bind:index={() => (finite ? tabIndex : index), changeIndex}
@@ -696,13 +716,7 @@
         <div class="out"><FeedEnd {tab} {signin} {make} /></div>
       {/if}
     </main>
-    <MenuBar
-      current="feed"
-      overClip
-      inboxNew={data.inboxNew ?? page.data.inboxNew ?? 0}
-      onsearch={search}
-      onpick={place => (place === "feed" ? choose("fresh") : press(place))}
-    />
+    {#if !atFirst.now}{@render menu()}{/if}
     {#snippet feedback()}
       {#if notice}
         {#key notice}<Toast stays={!!preview} {...notice} place="top" ongone={() => (notice = undefined)} />{/key}
@@ -754,7 +768,7 @@
 </AppShell>
 
 <style>
-  @media (orientation: portrait) and (max-width: 37.5rem) {
+  @media (orientation: portrait) and (max-width: 37.5rem), (max-width: 29.99rem) {
     .feed {
       --clip-middle: 35%;
     }
@@ -782,7 +796,8 @@
     width: var(--feed-round);
     height: var(--feed-round);
   }
-  @media (max-height: 31.25rem) and (orientation: landscape), (min-width: 68.75rem) and (min-height: 37.5rem) {
+  @media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape),
+    (min-width: 68.75rem) and (min-height: 37.5rem) {
     .out {
       padding-bottom: var(--space-2);
     }

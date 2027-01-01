@@ -1,5 +1,6 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
+  import AgreePage from "../features/pages/AgreePage.svelte";
   import LockedPage from "../features/pages/LockedPage.svelte";
   import WaitingPage from "../features/pages/WaitingPage.svelte";
   import PrivateBeta from "./PrivateBeta.svelte";
@@ -167,6 +168,8 @@
 <Story asChild name="WaitingPage, by phone and no name yet">
   <WaitingPage name={null} byEmail={false} date={new Date("2027-01-12T18:00Z")} />
 </Story>
+<Story asChild name="AgreePage"><AgreePage /></Story>
+<Story asChild name="AgreePage, not saved"><AgreePage failed /></Story>
 <Story asChild name="LockedPage"><LockedPage {leaving} opens={new Date("2028-03-01")} /></Story>
 <Story asChild name="LockedPage, age not known"><LockedPage {leaving} opens={null} /></Story>
 <Story asChild name="HeldPage, paused">

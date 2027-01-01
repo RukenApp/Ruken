@@ -19,6 +19,7 @@
   import { fonts, preview, original, type Editor, type Look } from "./game-theme.ts";
   import type { GamePage } from "./page.ts";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
+  import { timedFetch } from "../../lib/machines/budget.ts";
 
   let {
     game,
@@ -121,7 +122,7 @@
     now = file ? "adding" : "saving";
     const json = JSON.stringify(draft);
     try {
-      const response = await fetch("/api/make/" + game.slug + "/look" + (file ? "/banner" : ""), {
+      const response = await (file ? fetch : timedFetch)("/api/make/" + game.slug + "/look" + (file ? "/banner" : ""), {
         method: "POST",
         body: file ?? json,
         headers: file ? { "x-game-look": json } : { "content-type": "application/json" },
@@ -464,7 +465,7 @@
       max-height: clamp(var(--target-small), calc(100dvh - 34rem), 15dvh);
     }
   }
-  @media (max-height: 31.25rem) and (orientation: landscape) {
+  @media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
     aside {
       padding: var(--space-2);
       gap: var(--space-1);
@@ -486,7 +487,7 @@
       min-height: var(--target-small);
     }
   }
-  @media (max-height: 22rem) and (orientation: landscape) {
+  @media (max-height: 22rem) and (min-width: 30rem) and (orientation: landscape) {
     .body {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));

@@ -1,5 +1,5 @@
 import { basename, extname } from "node:path";
-import { ask, askOrTell } from "../lib/ask.js";
+import { ask, askOrTell, askWhose } from "../lib/ask.js";
 import { readPart } from "../lib/part.js";
 import { spinner } from "../lib/say.js";
 import { Told } from "../lib/told.js";
@@ -394,7 +394,7 @@ async function agree([name], ctx) {
     return;
   }
   ctx.out(agreement.heading(maker.version));
-  for (const point of maker.points) ctx.out(agreement.point(point.number, point.title, point.body));
+  for (const point of maker.points) ctx.out(agreement.point(point.number, point.title, point.body).trimEnd());
   // Only a person's own yes counts: it is typed here, and nothing else can supply it.
   if ((await ctx.prompt(agreement.typeYes)).trim().toLowerCase() !== "yes") throw new Told(agreement.notAgreed);
   await askOrTell(ctx, "POST", "/api/v1/agreement");
@@ -404,7 +404,8 @@ async function agree([name], ctx) {
 /** @param {string[]} args @param {Ctx} ctx */
 async function send([name], ctx) {
   const game = needGame(name);
-  const { status, body } = await ask(ctx, "POST", `/api/v1/games/${game}/send`);
+  const path = `/api/v1/games/${game}/send`;
+  const { status, body } = await askWhose(ctx, path, {}, "send " + decodeURIComponent(game));
   if (status >= 200 && status < 300) {
     ctx.out(words.sentForReview(body.name, body.game));
     return;

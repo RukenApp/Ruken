@@ -72,6 +72,7 @@ test("each job sees only its rooms", async ({ page }, info) => {
   const paths = {
     "Look up": "/staff/find",
     Owner: "/staff/owner",
+    Numbers: "/staff/numbers",
     "To check": "/staff/games",
     Letters: "/staff/letters",
     Help: "/staff/help",
@@ -93,7 +94,7 @@ test("each job sees only its rooms", async ({ page }, info) => {
   const others = (names: string[]) => names.filter(name => name !== "Child safety");
   try {
     for (const [job, role, said, open] of [
-      ["owner", "owner", "Owner", ["Look up", "Owner", ...leads.slice(1), "Child safety"]],
+      ["owner", "owner", "Owner", ["Look up", "Owner", "Numbers", ...leads.slice(1), "Child safety"]],
       ["lead", "head_curator", "Lead", leads],
       ["checker", "curator", "Checker", cases],
       ["help", "support", "Help", look],

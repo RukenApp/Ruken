@@ -1,5 +1,6 @@
 // What a maker said about a game, written out part by part, for the lists in Studio and for an Owner who looks at what changed.
 import type { ChangesWords } from "../../lib/words/changes/index.ts";
+import { pickKindWords } from "../../lib/words/kinds/index.ts";
 import type { MakerWordsShape } from "../../lib/words/maker/index.ts";
 import type { WordsShape } from "../../lib/words/shape.ts";
 import { languageNames, type Part } from "../games/games.browser.ts";
@@ -10,7 +11,7 @@ const labels = (keys: string[], names: Record<string, string>) => keys.map(key =
 export function saidOf(
   a: Summary,
   words: WordsShape,
-  { content, checks, questions: q, rooms: r, studio: w }: MakerWordsShape,
+  { content, checks, questions: q, rooms: r, studio: w, locale }: MakerWordsShape,
 ): [Part, string, string][] {
   const choices: Record<string, string> = content.choices;
   const topics = Object.values(a.contentAnswers ?? {})
@@ -22,7 +23,7 @@ export function saidOf(
     ["files", checks.parts.files[0], a.repoFullName || (a.zip?.name ?? "")],
     ["pictures", r.clips, r.clipCount(a.clips, a.pictures)],
     ["about", checks.parts.about[0], a.about],
-    ["kind", checks.parts.kind[0], labels(a.kind, q.kinds)],
+    ["kind", checks.parts.kind[0], labels(a.kind, pickKindWords(locale))],
     [
       "facts",
       checks.parts.facts[0],

@@ -1,6 +1,7 @@
 <!-- Instagram Reels search, as drawn in feed-a-reels.html. AppShell hosts GamepadKeyboard. -->
 <script lang="ts">
   import { onDestroy, onMount } from "svelte";
+  import Chips from "../../lib/ui/Chips.svelte";
   import EmptyState from "../../lib/ui/EmptyState.svelte";
   import GamepadHelpButton from "../../lib/ui/GamepadHelpButton.svelte";
   import GameTile from "../../lib/ui/GameTile.svelte";
@@ -8,12 +9,15 @@
   import PersonRow from "../../lib/ui/PersonRow.svelte";
   import SearchField from "../../lib/ui/SearchField.svelte";
   import Spinner from "../../lib/ui/Spinner.svelte";
+  import { giveLostFocus } from "../../lib/ui/give-focus.ts";
   import { getWords } from "../../lib/ui/words.ts";
-  import type { Found } from "./ports.ts";
+  import type { Browse, Found } from "./ports.ts";
 
   let {
     query,
     found,
+    browse,
+    played = [],
     longest,
     looking = false,
     signIn,
@@ -25,6 +29,10 @@
   }: {
     query: string;
     found: Found | null;
+    /** What is shown before anything is typed. */
+    browse?: Browse | null;
+    /** The games they played last. */
+    played?: { name: string; slug: string; poster: string | null }[];
     longest: number;
     looking?: boolean;
     signIn?: string;
@@ -96,11 +104,28 @@
     else timer = setTimeout(() => void run(), 250);
   }
 
+  /** The kinds go when one is picked. A key or the gamepad goes on from the field, and a finger opens no keyboard. */
+  function pickKind(kind: string) {
+    request(kind, true);
+    const { pad, way } = document.documentElement.dataset;
+    if (pad === "on" || way === "keys") void giveLostFocus(() => form.querySelector("input"));
+  }
+
   onMount(() => {
     if (onsearch) form.querySelector("input")?.focus();
   });
   onDestroy(() => clearTimeout(timer));
 </script>
+
+{#snippet tiles(games: { slug: string; name: string; maker?: string | null; still: string | null }[], to = "/g/")}
+  <div class="games">
+    {#each games as game (game.slug)}
+      <GameTile href={to + game.slug} name={game.name} maker={game.maker ?? undefined}>
+        {#snippet picture()}{#if game.still}<img src={game.still} alt="" />{/if}{/snippet}
+      </GameTile>
+    {/each}
+  </div>
+{/snippet}
 
 <section aria-label={words.common.search} data-state={now}>
   <div class="bar">
@@ -127,7 +152,36 @@
     <GamepadHelpButton />
   </div>
   <div class="body" aria-live="polite">
-    {#if now === "blank"}
+    {#if now === "blank" && (played.length || browse?.games.length)}
+      <div class="groups">
+        {#if played.length}
+          <div>
+            <h2>{words.playCard.keep}</h2>
+            {@render tiles(
+              played.map(({ poster, ...game }) => ({ ...game, still: poster })),
+              "/play/",
+            )}
+          </div>
+        {/if}
+        {#if browse?.kinds.length}
+          <div>
+            <h2>{copy.kinds}</h2>
+            <Chips
+              label={copy.kinds}
+              value={[]}
+              chips={browse.kinds.map(word => ({ value: word, label: word }))}
+              onpick={pickKind}
+            />
+          </div>
+        {/if}
+        {#if browse?.games.length}
+          <div>
+            <h2>{copy.fresh}</h2>
+            {@render tiles(browse.games)}
+          </div>
+        {/if}
+      </div>
+    {:else if now === "blank"}
       <EmptyState page icon="search" title={copy.title} line={copy.hint} />
     {:else if now === "looking"}
       <div class="looking"><Spinner />{words.field.looking}</div>
@@ -152,13 +206,7 @@
         {#if found.games.length}
           <div>
             <h2>{copy.games}</h2>
-            <div class="games">
-              {#each found.games as game (game.slug)}
-                <GameTile href={"/g/" + game.slug} name={game.name} maker={game.maker ?? undefined}>
-                  {#snippet picture()}<img src={game.still} alt="" />{/snippet}
-                </GameTile>
-              {/each}
-            </div>
+            {@render tiles(found.games)}
           </div>
         {/if}
         <div class="people">
@@ -328,7 +376,7 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: var(--space-3);
   }
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     .people :global(.follow .icon) {
       display: none;
     }
@@ -336,7 +384,7 @@
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
-  @media (max-height: 31.25rem) and (orientation: landscape) {
+  @media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
     .body:not(:has(.groups)) {
       padding-top: var(--space-3);
     }

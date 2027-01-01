@@ -22,7 +22,7 @@
   import UpdatesList from "./UpdatesList.svelte";
   import Later from "../../lib/ui/Later.svelte";
   import type { ReportPreview } from "./GameReport.svelte";
-  import { pickMakerWords } from "../../lib/words/maker/index.ts";
+  import { pickGamePageWords } from "../../lib/words/gamepage/index.ts";
   import GoodToKnow from "./GoodToKnow.svelte";
   import type { GameScreen, Gate } from "./page.ts";
   import { playAddress } from "../../lib/play-address.ts";
@@ -84,7 +84,7 @@
     // Without a provider result, Play controls the gate locally.
     if (result) gate = result;
   });
-  const reportWords = pickMakerWords(words.locale).gameReport;
+  const reportWords = pickGamePageWords(words.locale).gameReport;
   // svelte-ignore state_referenced_locally
   let reporting = $state(!!initialReport);
   // The report's code comes with its press. The page stays live until then, so the card still finds the button to give the focus back to.

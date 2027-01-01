@@ -15,12 +15,13 @@
   let { choices, onback, onclose, onlanguage, initial = "rest" }: PlayerEmailsProps = $props();
   const w = pickPlayerNewsWords(getWords().locale);
   const on = $state(untrack(() => ({ ...choices.on })));
-  const states = $state({ playtest: untrack(() => initial), wishlist: "rest" } as Record<
+  const kinds = $derived(PLAYER_KINDS.filter(kind => choices.on[kind] !== undefined));
+  const states = $state({ playtest: untrack(() => initial), wishlist: "rest", follow: "rest" } as Record<
     PlayerKind,
     "rest" | "saving" | "failed"
   >);
   const phase = $derived(
-    (["saving", "failed"] as const).find(state => PLAYER_KINDS.some(kind => states[kind] === state)) ?? "rest",
+    (["saving", "failed"] as const).find(state => kinds.some(kind => states[kind] === state)) ?? "rest",
   );
 
   // The switch keeps the focus while it saves, and more presses of it wait for the answer.
@@ -43,12 +44,12 @@
   <div data-player-emails data-state={phase}>
     <p>{w.line(choices.email)}</p>
     <SwitchList pairs>
-      {#each PLAYER_KINDS as kind (kind)}
+      {#each kinds as kind (kind)}
         <div class="one" data-state={states[kind]} aria-busy={states[kind] === "saving"}>
           <Switch
             title={w.kinds[kind].title}
             line={w.kinds[kind].line}
-            bind:checked={() => on[kind], to => change(kind, to)}
+            bind:checked={() => on[kind] ?? false, to => change(kind, to)}
           />
           {#if states[kind] === "saving"}<div class="busy"><Spinner /></div>{/if}
         </div>

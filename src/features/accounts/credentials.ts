@@ -3,7 +3,7 @@ import type { Clock } from "../../lib/clock.ts";
 import { isOff } from "../../lib/hidden.ts";
 import type { AppRoot } from "../../lib/server/root.ts";
 import { bannedPhoneKey } from "../../lib/server/keys.ts";
-import type { RateLimiter } from "../../lib/server/rate-limit.ts";
+import { placeOf, type RateLimiter } from "../../lib/server/rate-limit.ts";
 import { CLIENT_IP_HEADER, type Auth } from "./auth.ts";
 import type { CodeWent } from "./changed-hands.ts";
 import { useResetCode } from "./codes.ts";
@@ -11,6 +11,7 @@ import { codesPausedFor, countWrongCode, hitPasswordChangeLimit } from "./auth-l
 import { clearSignInFailures, recordWrongPassword, reserveSignInAttempt } from "./sign-in-guards.ts";
 import { repository, type AccountDatabase } from "./repository.ts";
 import { type Viewer } from "./ports.ts";
+import { isEasyPassword } from "./easy-password.ts";
 import { countryOf, textsReach } from "./countries.ts";
 import { hashNumber, typedNumber, isMadeUpNumber } from "./phone.ts";
 import { isEmail, namesOf, signsInWith, typedEmail, type SignsInWith } from "./email.ts";
@@ -52,7 +53,9 @@ export function credentials({ db, clock, root, auth, limiter, send, codeFailure,
       root.runInBackground(async () => {
         try {
           const w = await messagesIn(language, root.language);
-          await sendNotice(root, to, said(w[what], baseURL, w.locale));
+          // Someone who lost the account to another person can't ask from inside it, so they write from the contact page.
+          const help = what === "passwordChanged" ? baseURL : baseURL + "/contact";
+          await sendNotice(root, to, said(w[what], help, w.locale));
         } catch {
           console.warn("Account change notice failed");
         }
@@ -191,7 +194,7 @@ export function credentials({ db, clock, root, auth, limiter, send, codeFailure,
       // Keep signed-in changes separate from the sign-up address budget. The plugin still
       // applies the same per-number and per-address/number limits to both paths. Counted before we say
       // whether it is taken, and by the account too, so nobody can check a list of them.
-      for (const from of [address, viewer.userId])
+      for (const from of [placeOf(address), viewer.userId])
         if (!(await limiter.hit("api:change-phone:" + from, { max: 5, windowMs: 3600000 })).allowed)
           return { outcome: "many" };
       if (await rows.isTaken(next, bannedPhoneKey(lasting))) return { outcome: "usedph" };
@@ -238,6 +241,7 @@ export function credentials({ db, clock, root, auth, limiter, send, codeFailure,
     if (step !== "password" && !(step === "reset" && proved("reset"))) return { outcome: "expired" };
     const next = field("fresh");
     if (next.length < 8 || next.length > 128) return { outcome: "short" };
+    if (isEasyPassword(next)) return { outcome: "easy" };
     const password = await (await auth().$context).password.hash(next);
     if (!(await rows.replacePassword(viewer, names, hash, password))) return { outcome: "failed" };
     for (const name of namesOf(names)) {

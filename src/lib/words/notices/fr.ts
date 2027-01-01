@@ -55,6 +55,7 @@ export const words = {
     change: "Pour choisir ce qu'on t'envoie par e-mail :",
     look: "Voir",
     pick: "Choisir ce qu'on t'envoie par e-mail",
+    stop: "Ne plus recevoir ces e-mails",
   },
   cli: {
     noEmail: "Ajoute d'abord un e-mail sur ruken.io, dans les Réglages.",

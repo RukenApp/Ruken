@@ -115,6 +115,7 @@
       {hide}
       bind:hidden
       gone={menu.mutedToo(profile.name)}
+      about={"/@" + profile.handle}
     >
       {#snippet what()}<b>{profile.name}</b><span>@{profile.handle}</span>{/snippet}
     </ReportCard>

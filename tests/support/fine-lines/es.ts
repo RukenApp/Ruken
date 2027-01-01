@@ -51,4 +51,6 @@ export const fine: Fine = {
   "maker:checks.noReview": { "reviews?": "here a review is Ruken's check of a game, not what a player writes" },
   "maker:checks.action": { "list reports look accept": "the exact values a helper sends" },
   "maker:checks.seen": { "do accept game seen": "the exact values a helper sends" },
+  "legal:privacy.cookiesLink": { "left in English": "Spanish calls them cookies too" },
+  "legal:cookiePage.title": { "left in English": "Spanish calls them cookies too" },
 };

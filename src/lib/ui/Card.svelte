@@ -476,7 +476,7 @@
   .glass .actions {
     box-shadow: none;
   }
-  @media not ((max-width: 37.5rem) and (orientation: portrait)) {
+  @media (min-width: 30rem) and (not ((max-width: 37.5rem) and (orientation: portrait))) {
     .card {
       inset: calc(50% + var(--window-top) / 2) auto auto 50%;
       transform: translate(-50%, -50%);
@@ -490,7 +490,7 @@
       display: none;
     }
   }
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     /* One row, as drawn: the globe alone stays on the left (owner, 2026-12-05), and the title takes the rest. */
     .solid .top {
       --target: var(--target-small);
@@ -528,7 +528,7 @@
       font-size: var(--title-sm);
     }
   }
-  @media (max-height: 31.25rem) and (orientation: landscape) {
+  @media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
     .card {
       width: min(var(--card-width-sideways), 100% - var(--space-5));
       padding: var(--space-3) var(--space-5) var(--space-4);
@@ -549,7 +549,7 @@
     }
   }
   /* A wide picture and its row side by side, so the picture keeps its drawn size on a short screen. */
-  @media (max-height: 31.25rem) and (orientation: landscape) {
+  @media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
     .card.beside:not(.typing) {
       grid-template-columns: minmax(0, 1fr) var(--card-beside-actions);
       grid-template-areas: "top top" "body actions";
@@ -599,7 +599,7 @@
   .typing .body:has(> :global([data-typing-field])) > :global(:not([data-typing-field])) {
     display: none;
   }
-  @media not ((max-width: 37.5rem) and (orientation: portrait)) {
+  @media (min-width: 30rem) and (not ((max-width: 37.5rem) and (orientation: portrait))) {
     .card.typing {
       bottom: calc(var(--keyboard-up) + var(--space-2));
       transform: translateX(-50%);

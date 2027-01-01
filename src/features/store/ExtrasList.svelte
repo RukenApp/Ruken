@@ -114,7 +114,7 @@
     background: var(--pay);
     color: var(--chalk);
   }
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     .extras :global(.extra) {
       grid-template-columns: 4rem minmax(0, 1fr);
     }
@@ -123,7 +123,7 @@
     }
   }
   /* A phone on its side has room for three beside each other, without their pictures. */
-  @media (max-height: 31.25rem) and (orientation: landscape) {
+  @media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
     .extras:not([data-extras="failed"]) {
       grid-template-columns: repeat(3, minmax(0, 1fr));
     }

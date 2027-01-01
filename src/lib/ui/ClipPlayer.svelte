@@ -50,7 +50,7 @@
     preload?: "none" | "metadata" | "auto";
     sound?: boolean;
     solidSound?: boolean;
-    onclip?: () => void;
+    onclip?: (event: MouseEvent) => void;
     tapToPause?: boolean;
     failed?: Snippet;
     muted?: boolean;

@@ -6,6 +6,7 @@
   import "./pressed.ts";
   import Toast from "./Toast.svelte";
   import { getWords } from "./words.ts";
+  import { tryAgain } from "./try-again.ts";
   import { giveFocus } from "./give-focus.ts";
 
   const words = getWords();
@@ -46,6 +47,7 @@
   let asked: Element | null = null;
   /** Try again goes away with its line, so the focus returns to the press that asked, where the card finds it to give it back. */
   function again() {
+    if (!here || !open) return;
     if (asked instanceof HTMLElement) giveFocus(asked, { preventScroll: true });
     bring();
   }
@@ -68,6 +70,6 @@
     kind="failed"
     place="top"
     message={words.list.didntLoad}
-    onretry={again}
+    onretry={() => tryAgain(again)}
     ongone={shut}
   />{/if}

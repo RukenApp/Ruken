@@ -23,7 +23,7 @@
     border-radius: var(--radius-box);
     background: var(--felt-raised);
   }
-  @media (max-height: 31.25rem) and (orientation: landscape) {
+  @media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
     .pairs {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }

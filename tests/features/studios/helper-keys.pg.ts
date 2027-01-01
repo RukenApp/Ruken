@@ -182,6 +182,19 @@ it(
   }),
 );
 
+it("never lets a helper say whose game it is, even with an Owner's key", async () => {
+  const key = await make("mia", fern, "owner"),
+    { state, mineAt } = await row();
+  await db.game.update({ where: { id }, data: { state: "draft", mineAt: null } });
+  const G = "/api/v1/games/[game]/send";
+  expect(await call(key, G, send, { method: "POST", body: { mine: true } })).toMatchObject({
+    status: 403,
+    said: { problem: expect.stringContaining("Only a person") },
+  });
+  expect(await row()).toMatchObject({ state: "draft", mineAt: null });
+  await db.game.update({ where: { id }, data: { state, mineAt } });
+});
+
 it("lets a key that can edit change a game's page, say which key did it, and never send it", async () => {
   const key = await make("mia", fern, "edit", "Claude"),
     G = "/api/v1/games/[game]";

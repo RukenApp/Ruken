@@ -16,6 +16,7 @@
   import type { MediaToOk } from "../games/games.browser.ts";
   import { post } from "./answers.ts";
   import AskAgain from "./AskAgain.svelte";
+  import MineBox from "./MineBox.svelte";
   import type { Asked, Game, Summary } from "./rooms.ts";
   import { changesIn, changeTitle, putIn } from "./said.ts";
   import { page } from "$app/state";
@@ -70,12 +71,15 @@
   let playing = $state<number>(),
     heading = $state<HTMLElement>(),
     sheet = $state<HTMLElement>();
+  let mine = $state(false),
+    missed = $state(false);
   async function yes() {
-    if (busy) return;
+    missed = !!game.asksMine && !mine;
+    if (busy || missed) return;
     busy = true;
     problem = "";
     try {
-      await post(`/api/make/${game.slug}/ok`, { say: "yes", seen }, p.failed);
+      await post(`/api/make/${game.slug}/ok`, { say: "yes", seen, ...(game.asksMine && { mine }) }, p.failed);
       visit("/make?sent");
     } catch (e) {
       // What it changed to is on the page before they read that it did.
@@ -122,7 +126,8 @@
         {#if problem}<FieldError text={problem} />{/if}
         {#if unfixed}<p>{maker.questions.fix}</p>
           <a class="act" href={resolve("/make/" + game.slug)}>{maker.rooms.home}</a>
-        {:else if agreed}<Button wide state={busy ? "busy" : "rest"} busyWord={p.busy} onclick={yes}>{p.yes}</Button>
+        {:else if agreed}{#if game.asksMine}<MineBox bind:mine {missed} />{/if}
+          <Button wide state={busy ? "busy" : "rest"} busyWord={p.busy} onclick={yes}>{p.yes}</Button>
         {:else}<a class="act main" href={resolve("/make/" + game.slug + "/agreement")}>{p.deal}</a>{/if}
         {#if asks}<Button wide variant="quiet" state={busy ? "disabled" : "rest"} onclick={() => (saying = true)}>
             {p.no(by)}
@@ -343,7 +348,7 @@
     place-items: center;
   }
   /* On a phone the two buttons stay at the foot of the screen, as drawn. */
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     .two > .buttons {
       position: sticky;
       bottom: 0;

@@ -27,7 +27,7 @@
     min-height: calc(100vh - var(--top-row-height) - var(--menu-clear));
     min-height: calc(100dvh - var(--top-row-height) - var(--menu-clear));
   }
-  @media (max-height: 31.25rem) and (orientation: landscape) {
+  @media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
     .missing > :global(section.page) {
       gap: var(--space-2);
       padding-block: var(--space-2);

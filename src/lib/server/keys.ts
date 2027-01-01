@@ -18,5 +18,8 @@ export const staffSealKey = (secret: string) => keyFrom(secret, "ruken-staff-cod
 /** The key banned phone numbers are hashed under. */
 export const bannedPhoneKey = (secret: string) => keyFrom(secret, "ruken-banned-phone");
 
+/** The key that signs the link in an email that stops more like it. A new secret ends every link that was sent. */
+export const stopEmailsKey = (secret: string) => keyFrom(secret, "ruken-stop-emails");
+
 /** The key for the fingerprints of what the checker was sent, so nobody can try words until one fits. */
 export const lookKey = (secret: string) => keyFrom(secret, "ruken-look-fingerprint");

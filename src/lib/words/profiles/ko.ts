@@ -34,6 +34,7 @@ export const words = {
     photoBad: "사진 파일이 아닌 것 같아요. JPEG나 PNG로 저장해서 다시 시도해 주세요.",
     taken: "이미 쓰는 주소예요. 다른 주소를 골라 주세요.",
     address: "글자, 숫자, 점, 하이픈으로 3~30자를 써 주세요.",
+    ourname: "Ruken이 쓰는 이름처럼 보여요. 다른 이름을 골라 주세요.",
     name: "1~40자로 써 주세요.",
     line: "100자까지 쓸 수 있어요.",
     theme: "여기에 있는 색상 중에서 골라 주세요.",
@@ -164,6 +165,9 @@ export const words = {
     withdraw: "신고 취소",
     change: "신고 수정",
     reasons: {
+      child_harm: "어린이에게 해를 끼쳐요",
+      private_picture: "동의 없이 올린 사적인 이미지",
+      danger: "누군가 다칠 수 있어요",
       sexual: "어린이에게 적절하지 않아요",
       hateful: "악의적이거나 혐오스러워요",
       copied: "다른 사람인 척해요",

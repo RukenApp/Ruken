@@ -37,7 +37,15 @@
       | "thanks";
   } = $props();
   const noop = () => {};
-  setContext<FrameContext>(FRAME, { now: "on", back: noop, retry: noop, language: noop, capture: noop });
+  setContext<FrameContext>(FRAME, {
+    now: "on",
+    back: noop,
+    retry: noop,
+    language: noop,
+    onTheWay: noop,
+    lost: noop,
+    capture: noop,
+  });
   const w = pickActionWords();
   const source = (url: string) => ({ poster: "", files: [{ size: 360, url }] });
   const turn = $derived(view.startsWith("turn"));

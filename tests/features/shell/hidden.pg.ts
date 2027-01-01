@@ -1,5 +1,8 @@
 import { afterAll, beforeAll, expect, it, mock } from "bun:test";
 import { createHmac } from "node:crypto";
+import { repository } from "../../../src/features/accounts/store/account.ts";
+import { TERMS_VERSION } from "../../../src/features/accounts/terms.ts";
+import { systemClock } from "../../../src/lib/clock.ts";
 import { AS_LIVE_COOKIE, type Hidden } from "../../../src/lib/hidden.ts";
 import { pageEditor } from "../../../src/features/profiles/editor.ts";
 import { editorRepository } from "../../../src/features/profiles/store/editor.ts";
@@ -10,7 +13,7 @@ import { MemoryFileStore } from "../../support/memory-file-store.ts";
 import { address as databaseAddress } from "../../support/worker.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 
-// What a hidden feature does to the people who used it (docs/superpowers/smaller-ruken.md).
+// What a hidden feature does to the people who used it (docs/smaller-ruken.md).
 const secret = "ruken-synthetic-preview-accounts-only",
   origin = "http://localhost:4173";
 const siteClient = "../../../src/lib/server/generated/prisma/client.ts",
@@ -35,7 +38,7 @@ afterAll(async () => {
   await database?.stop();
 });
 
-async function person(emailVerified = true) {
+async function person(emailVerified = true, termsVersion: string | null = TERMS_VERSION) {
   const id = "hidden-" + ++made;
   await db.user.create({
     data: {
@@ -43,6 +46,7 @@ async function person(emailVerified = true) {
       name: "Mia",
       email: id + "@example.com",
       emailVerified,
+      termsVersion,
       phoneNumber: "+1555010" + String(1000 + made),
       phoneNumberVerified: true,
       adultOn: new Date("2010-01-01"),
@@ -54,7 +58,7 @@ async function person(emailVerified = true) {
 }
 
 /** Where someone signed in is led when they open an address, or null when it is just shown. */
-async function led(who: string, path: string, { asLive = true, isDataRequest = false } = {}) {
+async function led(who: string, path: string, { asLive = true, isDataRequest = false, method = "GET" } = {}) {
   const url = new URL(origin + path),
     token = who + "-s",
     session = token + "." + createHmac("sha256", secret).update(token).digest("base64"),
@@ -66,7 +70,7 @@ async function led(who: string, path: string, { asLive = true, isDataRequest = f
     route: { id: url.pathname },
     isDataRequest,
     locals: {} as App.Locals,
-    request: new Request(url, { headers: { origin, cookie: "rk_session=" + encodeURIComponent(session) } }),
+    request: new Request(url, { method, headers: { origin, cookie: "rk_session=" + encodeURIComponent(session) } }),
     setHeaders: () => {},
     cookies: {
       get: (name: string) => jar.get(name),
@@ -95,6 +99,32 @@ it("asks someone with only a phone number for an email when they open the feed, 
   expect(await led(email, "/feed")).toBeNull();
   // Where numbers still get codes, nobody is asked.
   expect(await led(phone, "/feed", { asLive: false })).toBeNull();
+});
+
+it("asks someone who hasn't agreed to the Terms that hold now when they open the feed, once", async () => {
+  const [never, before] = [await person(false, null), await person(true, "2025-01-01")];
+  for (const who of [never, before]) {
+    expect(await led(who, "/feed")).toBe("/agree");
+    expect(await led(who, "/feed?g=orbit-hop")).toBe("/agree?next=%2Ffeed%3Fg%3Dorbit-hop");
+    expect(await led(who, "/feed", { isDataRequest: true })).toBeNull();
+    // A page that was open already saves what is in it. Opening it is what asks.
+    expect(await led(who, "/make/page/links", { method: "POST" })).toBeNull();
+    expect(await led(who, "/make/page/links")).toBe("/agree?next=%2Fmake%2Fpage%2Flinks");
+    expect(await led(who, "/agree")).toBeNull();
+    expect(await led(who, "/settings")).toBeNull();
+    expect(await led(who, "/feed", { asLive: false })).toBeNull();
+    const { agreeToTerms } = repository(db, systemClock);
+    const from = Date.now();
+    await agreeToTerms(who);
+    const kept = await db.user.findUniqueOrThrow({ where: { id: who } });
+    expect(kept.termsVersion).toBe(TERMS_VERSION);
+    expect(kept.termsAgreedAt!.getTime()).toBeGreaterThanOrEqual(from);
+    // A second press keeps the first time.
+    await agreeToTerms(who);
+    expect((await db.user.findUniqueOrThrow({ where: { id: who } })).termsAgreedAt).toEqual(kept.termsAgreedAt);
+  }
+  expect(await led(never, "/feed")).toBe("/settings/email");
+  expect(await led(before, "/feed")).toBeNull();
 });
 
 it("lets someone with a game that isn't out yet, and a studio, put up a photo while players can't", async () => {

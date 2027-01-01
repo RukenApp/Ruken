@@ -1,4 +1,5 @@
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
+import { pickKindWords } from "../../lib/words/kinds/index.ts";
 import { pickStaffWords } from "../../lib/words/staff/index.ts";
 import { pickWords } from "../../lib/words/index.ts";
 import { GAME_PARTS, heldParts, standing, type Case, type ReviewSnapshot } from "../checks/checks.ts";
@@ -25,7 +26,7 @@ function answers(game: Case) {
     name: game.name,
     one_line: game.oneLine,
     about: game.about,
-    kind: list(questions.kinds, [...game.genres, ...game.moods]),
+    kind: list(pickKindWords("en"), [...game.genres, ...game.moods]),
     facts: [
       list(studio.controls, game.controls),
       list(questions.playerModes, game.playerModes),

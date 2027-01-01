@@ -123,4 +123,35 @@ export const words = {
     computer: { line: "The feed, on a computer", alt: "The feed on a computer, showing Floor Fifty" },
     phone: { line: "The feed, on a phone", alt: "The feed on a phone, showing Floor Fifty" },
   },
+  licenses: {
+    title: "Licenses - Ruken",
+    description: "The code, fonts and icons other people made that Ruken is built with, and their licenses.",
+    headline: "Made with other people's work",
+    intro:
+      "Ruken is built with code, fonts and icons that other people share. Thank you to all of them. Here are their names and their licenses.",
+    site: {
+      title: "On the website",
+      text: "What your browser downloads when you open Ruken.",
+      way: "Read the website's list",
+    },
+    computer: {
+      title: "In the computer app",
+      text: "What is inside Ruken for Windows, Mac and Linux.",
+      way: "Read the computer app's list",
+    },
+    phone: {
+      title: "In the Android app",
+      text: "What is inside Ruken for Android phones.",
+      way: "Read the Android app's list",
+    },
+    code: {
+      title: "Ruken's own code",
+      text: "Most of it is on GitHub for anyone to read. The license there says what you can do with it.",
+      way: "See the code on GitHub",
+    },
+    names: {
+      title: "Names and logos",
+      text: "Other companies' names and logos on Ruken belong to them. Seeing one here doesn't mean they work with us.",
+    },
+  },
 } as const;

@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.1",
   "type": "module",
-  "license": "SEE LICENSE IN ../../LICENSE.md",
+  "license": "FSL-1.1-ALv2",
   "engines": {
     "node": ">=24"
   },

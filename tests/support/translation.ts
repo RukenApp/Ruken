@@ -7,8 +7,8 @@ import { KEPT } from "./kept.ts";
 
 export const WORDS_FOLDER = join(import.meta.dir, "../../src/lib/words");
 
-/** Folders no language translates (plan, Slice 11.6: the staff rooms and the legal pages stay in English). */
-export const ENGLISH_ONLY = ["staff", "moneydesk", "creatordesk", "helpdesk", "legal"];
+/** Folders no language translates (plan, Slice 11.6: the staff rooms stay in English). */
+export const ENGLISH_ONLY = ["staff", "moneydesk", "creatordesk", "helpdesk"];
 
 /** What to hand each input of each word that takes one, by the word's path: `counts.clips` → `[["Zqoell"], [0, 1, …]]`. */
 export type Inputs = Map<string, unknown[][]>;
@@ -221,7 +221,7 @@ export function wrongIn(
   return [...found.values()];
 }
 
-/** A language's column of the word list in docs/superpowers/languages.md (its first table, the one a computer can check). */
+/** A language's column of the word list in docs/languages.md (its first table, the one a computer can check). */
 export function termsIn(doc: string, code: string): Term[] {
   const rows = doc
     .slice(doc.indexOf("| English | es |"))

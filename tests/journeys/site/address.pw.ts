@@ -54,10 +54,12 @@ test("robots and the sitemap answer, and a preview is kept out of search", async
     "/apps",
     "/news",
     ...newestFirst.map(id => "/news/" + id),
+    "/rules",
     "/contact",
     ...KINDS.map(kind => "/contact/" + kind),
     "/copyright",
     "/accessibility",
+    "/licenses",
     "/terms",
     "/privacy",
     "/cookies",
@@ -71,6 +73,11 @@ test("robots and the sitemap answer, and a preview is kept out of search", async
   );
   await openApp(page, "/about");
   expect((await page.request.get("/about")).headers()["x-robots-tag"]).toBe("noindex");
+
+  // Browsers and search engines ask for it unasked. Without the file, each one was sent a whole page that says nothing is there.
+  const icon = await page.request.get("/favicon.ico");
+  expect(icon.status()).toBe(200);
+  expect((await icon.body()).subarray(0, 4)).toEqual(Buffer.from([0, 0, 1, 0]));
 
   const assets = [
     ["icon", "/icon-32.png", "32x32"],
@@ -87,11 +94,15 @@ test("robots and the sitemap answer, and a preview is kept out of search", async
     const asset = await page.request.get(href);
     expect(asset.status()).toBe(200);
     if (rel === "manifest") {
-      expect(await asset.json()).toEqual({
-        name: "Ruken - The Everyday Console",
-        short_name: "Ruken",
-        icons: [{ src: "/icon.png", sizes: "460x460", type: "image/png" }],
-      });
+      // Put on a phone's home screen, Ruken opens as an app, on the feed.
+      const about = (await asset.json()) as { icons: { src: string; sizes: string }[] };
+      expect(about).toMatchObject({ short_name: "Ruken", start_url: "/feed", display: "standalone" });
+      expect(about.icons.map(({ sizes }) => sizes)).toEqual(["192x192", "512x512", "512x512"]);
+      for (const { src, sizes } of about.icons) {
+        const picture = await (await page.request.get(src)).body();
+        // A PNG says its width and height in bytes 16 to 23.
+        expect(picture.readUInt32BE(16) + "x" + picture.readUInt32BE(20), src).toBe(sizes);
+      }
     } else {
       expect(asset.headers()["content-type"]).toBe("image/png");
       expect((await asset.body()).subarray(0, 8)).toEqual(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));

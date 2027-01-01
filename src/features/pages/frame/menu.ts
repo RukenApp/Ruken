@@ -40,11 +40,13 @@ export function publicMenu({ menu: w }: PublicWordsShape, apps = true): PublicMe
       {
         label: w.smallPrint,
         links: [
+          { label: w.rules, href: "/rules" },
           { label: w.terms, href: "/terms" },
           { label: w.privacy, href: "/privacy" },
           { label: w.cookies, href: "/cookies" },
           { label: w.copyright, href: "/copyright" },
           { label: w.access, href: "/accessibility" },
+          { label: w.licenses, href: "/licenses" },
           { label: w.agreement, href: "/legal/maker-agreement" },
         ],
       },

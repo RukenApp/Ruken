@@ -1,6 +1,9 @@
 import { expect, test } from "@playwright/test";
 import { words } from "../../src/lib/words/en.ts";
+import { played } from "../support/activity.ts";
+import { accountFixture } from "../support/accounts.ts";
 import { player } from "../support/feed-actions.ts";
+import { player as signedInPlayer } from "../support/playing.ts";
 import { layoutProblems } from "../support/layout.ts";
 import { PAD, plugInPad, pressPad } from "../support/pad.ts";
 import { clipLiesUnder } from "../support/game-page.ts";
@@ -226,4 +229,50 @@ test.describe("plain form", () => {
     await waitForState(page.getByRole("region", { name: words.common.search }), "results");
     await expect(page.getByRole("link", { name: /Test Orbit Hop/ })).toHaveAttribute("href", "/g/test-orbit-hop");
   });
+});
+
+test("before anything is typed, Search shows the newest games and the kinds to pick from", async ({ page }) => {
+  await openApp(page, "/search");
+  const screen = page.getByRole("region", { name: words.common.search });
+  await waitForState(screen, "blank");
+  await expect(screen.getByRole("heading", { name: words.search.fresh })).toBeVisible();
+  // Nobody is signed in, so there is nothing of theirs to go back to.
+  await expect(screen.getByRole("heading", { name: words.playCard.keep })).toHaveCount(0);
+  await expect(screen.getByRole("link", { name: /Test Orbit Hop/ })).toHaveAttribute("href", "/g/test-orbit-hop");
+  expect(await layoutProblems(page)).toEqual([]);
+  const kind = screen.getByRole("group", { name: words.search.kinds }).getByRole("radio").first();
+  const said = (await kind.textContent())!.trim();
+  await kind.click();
+  await waitForState(screen, "results");
+  await expect(page.getByRole("searchbox")).toHaveValue(said);
+  await expect(page).toHaveURL("/search?q=" + encodeURIComponent(said));
+  await page.getByRole("searchbox").fill("");
+  await waitForState(screen, "blank");
+  await expect(kind).toBeVisible();
+  // Picked with a key, the chip goes and the focus is not lost with it.
+  await kind.focus();
+  await page.keyboard.press("Space");
+  await expect(page.getByRole("searchbox")).toBeFocused();
+  await waitForState(screen, "results");
+});
+
+test("a player goes straight back into the game they played last, from the top of Search", async ({ page }, info) => {
+  // An account of its own, left behind: what somebody played is never deleted.
+  await signedInPlayer(page);
+  const { db } = accountFixture(page, info, "726");
+  try {
+    const cookie = (await page.context().cookies()).find(({ name }) => name === "rk_session")!;
+    const token = decodeURIComponent(cookie.value).split(".")[0]!;
+    const { userId } = await db.session.findUniqueOrThrow({ where: { token } });
+    const at = new Date(Date.now() - 86_400_000);
+    await played(db, userId, "seed-game-orbit", at, new Date(+at + 30_000));
+    await openApp(page, "/search");
+    const screen = page.getByRole("region", { name: words.common.search });
+    await expect(screen.getByRole("heading").first()).toHaveText(words.playCard.keep);
+    const game = screen.getByRole("link", { name: /Test Orbit Hop/ }).first();
+    await expect(game).toHaveAttribute("href", "/play/test-orbit-hop");
+    expect(await layoutProblems(page)).toEqual([]);
+  } finally {
+    await db.$disconnect();
+  }
 });

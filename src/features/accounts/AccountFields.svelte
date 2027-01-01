@@ -16,12 +16,14 @@
   import TwoWays from "../../lib/ui/TwoWays.svelte";
   import { hides } from "../../lib/ui/hides.ts";
   import { getWords } from "../../lib/ui/words.ts";
+  import { pickSettingsWords } from "../../lib/words/settings/index.ts";
   import { pickEmailWords } from "../../lib/words/email/index.ts";
   import { pickYouWords } from "../../lib/words/you/index.ts";
   import { change, type Settings } from "./settings.ts";
   import { dialedNumber } from "./getting-in.ts";
   import { COUNTRIES, countriesIn, countryName, textsReach } from "./countries.ts";
   import { validHandle } from "./handle.ts";
+  import { timedFetch } from "../../lib/machines/budget.ts";
 
   type Edit = "name" | "phone" | "email" | "password" | "feed";
   type Step = Edit | "current" | "forgot" | "check" | "reset" | "confirm" | "ask";
@@ -41,7 +43,7 @@
     onlanguage: () => void;
   } = $props();
   const words = getWords(),
-    w = words.settings,
+    w = pickSettingsWords(words.locale),
     a = words.gettingIn,
     e = pickEmailWords(words.locale),
     feed = pickYouWords(words.locale);
@@ -123,6 +125,8 @@
         // No text goes out while phone numbers are off, and without an email there is nowhere to send a code.
         locked: !mailOnly ? a.locked : initial.email ? e.gettingIn.locked : a.many,
         short: a.short,
+        easy: a.easy,
+        ourname: a.ourname,
         many: a.many,
         old: words.code.tooOld,
         wrong: codeWords.wrong,
@@ -209,7 +213,7 @@
   }
 
   async function askParent(cancel: boolean) {
-    const response = await fetch("/api/accounts/parent-ask", {
+    const response = await timedFetch("/api/accounts/parent-ask", {
       method: cancel ? "DELETE" : "POST",
       headers: { "content-type": "application/json" },
       body: cancel
@@ -454,7 +458,7 @@
   .locked :global(.track) {
     opacity: 0.5;
   }
-  @media (orientation: landscape) and (max-height: 31.25rem) {
+  @media (min-width: 30rem) and (orientation: landscape) and (max-height: 31.25rem) {
     .buttons:has(> :global(:nth-child(2))) {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }

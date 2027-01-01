@@ -113,7 +113,7 @@
     font-weight: var(--weight-strong);
     color: var(--pay-light);
   }
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     .note {
       left: 4rem;
       transform: none;

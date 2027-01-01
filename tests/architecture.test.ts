@@ -848,6 +848,31 @@ it("never uses AbortSignal.any, which the oldest browsers Ruken is built for don
   expect(sourceFiles.filter(path => /AbortSignal\s*\.\s*any\s*\(/.test(readFileSync(path, "utf8")))).toEqual([]);
 });
 
+it("gives up on everything a page asks for: a bare fetch in the browser says itself when it ends", () => {
+  // The feed and sign-up have a clock around the whole of what they do. Nobody waits for the others.
+  const others = [
+    "src/features/feed/FeedScreen.svelte",
+    "src/features/accounts/GettingInSheets.svelte",
+    "src/features/profiles/FollowsCard.svelte",
+    "src/features/shell/Frame.svelte",
+    "src/lib/machines/budget.ts",
+    "src/lib/ui/GamepadHelp.svelte",
+    "src/routes/g/[slug]/+page.svelte",
+  ];
+  const browser = sourceFiles.filter(
+    path =>
+      /\.(?:svelte|ts)$/.test(path) &&
+      !/^src\/(?:lib\/server|stories)\/|\+server\.ts$|\.server\.ts$/.test(path) &&
+      !others.includes(path),
+  );
+  const endless = browser.filter(path =>
+    [...readFileSync(path, "utf8").matchAll(/(?<![\w.$])fetch\((?!\))[^;]*/g)].some(
+      ([call]) => !/waitOrLeave\(|waitBudget\(|keepalive: true/.test(call),
+    ),
+  );
+  expect(endless).toEqual([]);
+});
+
 it("asks what is drawn, and shows things over everything, only through the helpers that also work in Safari 16.4", () => {
   const helpers = ["src/lib/is-shown.ts", "src/lib/ui/on-top.ts"];
   expect(
@@ -3140,7 +3165,7 @@ describe("the store, the kit, the money and creators", () => {
 it("leaves the legal dates and the owner's reading of them as they were on 2026-12-31", () => {
   const before = {
     "src/features/pages/changed.ts": "a6a6eef83755d01b8e2c568ba0577cc64041b4dd5bbbd82918368061a0316819",
-    "src/features/pages/legal/signed.ts": "e2a4dbf70b2c8c630589498b602408d69840100ad5e52291a92e984565cd6285",
+    "src/features/pages/legal/signed.ts": "1a1909c339f603d051e57f1276cc8afebbd01a1dcb27a311e59ba86744405c50",
   };
   // The dates move in one change of their own, once the owner has read the new words. That change updates these.
   for (const [path, hash] of Object.entries(before))

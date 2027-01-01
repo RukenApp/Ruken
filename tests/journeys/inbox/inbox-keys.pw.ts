@@ -9,6 +9,13 @@ test("the inbox works with keys alone", async ({ page }, info) => {
   try {
     const id = await talk();
     await open();
+    // On a wide screen the menu is drawn above the page, so it comes before it.
+    const menu = page.locator("nav.menu");
+    if (await screen.evaluate(el => !!(document.querySelector("nav.menu")!.compareDocumentPosition(el) & 4)))
+      for (let stop = await menu.locator("a:visible, button:visible").count(); stop > 0; stop--) {
+        await page.keyboard.press(tabKey(page));
+        await expect(menu.locator(":focus")).toHaveCount(1);
+      }
     for (const name of ["Back", "Alerts", "Everything"]) {
       await page.keyboard.press(tabKey(page));
       await expect(screen.getByRole("button", { name, exact: true })).toBeFocused();

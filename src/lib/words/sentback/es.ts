@@ -13,14 +13,16 @@ export const words = {
       not_this_game: (name: string) => `Esta línea no habla de tu juego. Di qué es ${name}.`,
     },
     files: {
-      wont_start: "Tu juego no arrancó cuando lo probamos. Arréglalo en GitHub y envíalo otra vez.",
-      breaks: "Tu juego dejó de funcionar mientras jugábamos. Arréglalo en GitHub y envíalo otra vez.",
-      past_limit: "Tu juego tiene demasiado contenido para Ruken. Quita algunos archivos en GitHub y envíalo otra vez.",
+      wont_start: "Tu juego no arrancó cuando lo probamos. Arréglalo y envíalo otra vez.",
+      breaks: "Tu juego dejó de funcionar mientras jugábamos. Arréglalo y envíalo otra vez.",
+      past_limit: "Tu juego tiene demasiado contenido para Ruken. Quita algunos archivos y envíalo otra vez.",
       pornography: "Ruken no acepta pornografía.",
       gambling: "Las apuestas no están permitidas en Ruken.",
-      ads: "Los juegos de Ruken no pueden tener anuncios. Quítalos en GitHub y envíalo otra vez.",
+      ads: "Los juegos de Ruken no pueden tener anuncios. Quítalos y envíalo otra vez.",
       not_good_enough: (name: string) =>
         `${name} funciona, pero aún no tiene la calidad que pide Ruken. Cambia primero esto:`,
+      someone_elses: (name: string) =>
+        `${name} usa el trabajo de otra persona. Quítalo o consigue permiso, y luego envíalo de nuevo. Esto es lo que vimos:`,
     },
     plays_on: {
       needs_keyboard: (name: string) =>

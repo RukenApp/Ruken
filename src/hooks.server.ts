@@ -17,9 +17,12 @@ import { CONSENT_COOKIE, readConsent } from "./features/shell/consent.ts";
 import { sentryOptions } from "./features/shell/error-options.ts";
 import { environmentOf, cacheHandles } from "./features/shell/errors.ts";
 import { hiddenAt, offLine } from "./features/shell/hidden-addresses.ts";
+import { withinLimit } from "./features/shell/body-limit.ts";
 import { atBackDoor, httpsAddress, isPublicHost, publicAddress, unlisted } from "./features/shell/host.ts";
 import { copyLanguage, LANGUAGE_COOKIE, languageHere, languageOfRequest } from "./features/shell/languages.ts";
 import { pagePolicy, SAFE_HEADERS } from "./features/shell/page-policy.ts";
+import { alarm } from "./lib/server/alarm.ts";
+import { pickWords } from "./lib/words/index.ts";
 import { speak, spoken } from "./lib/words/every.ts";
 import { oldAddress } from "./features/shell/old-addresses.ts";
 import { telemetryOf } from "./features/shell/telemetry.ts";
@@ -35,7 +38,10 @@ const watchRequest = sentryHandle();
 /** What a suspended person can still open: why they are out, Help, writing to Ruken, the legal pages and the way out. So can someone too
  *  young. A route's id starts with its group, such as (public), which the address leaves out. */
 const HELD_PAGES =
-  /^(?:\/\([^/]+\))?\/(?:held|locked(?:\/details)?|sign-out|terms|privacy|cookies|copyright|accessibility|contact(?:\/.*)?|help(?:\/.*)?|legal\/.*)$/;
+  /^(?:\/\([^/]+\))?\/(?:held|locked(?:\/details)?|sign-out|terms|privacy|cookies|copyright|accessibility|licenses|stop-emails\/[^/]+|contact(?:\/.*)?|help(?:\/.*)?|legal\/.*)$/;
+
+/** Where Ruken opens: the pages that first ask someone to agree to the Terms. Settings, signing out, help and the Terms themselves never do. */
+const OPENS = /^\/(?:feed|g|search|inbox|me|make(?!\/github)|\[handle=at\])(?:\/|$)/;
 
 const SIGN_INS = /^\/(?:sign-in|sign-up|forgot-password)$/;
 
@@ -57,6 +63,7 @@ const identify: Handle = async ({ event, resolve }) => {
   locals.held = null;
   locals.waiting = null;
   locals.needsEmail = false;
+  locals.needsTerms = false;
   locals.young = null;
   locals.choiceOf = null;
   const cookie = cookies.get(cookiePolicy(locals.root.auth.baseURL).sessionCookieName);
@@ -148,12 +155,14 @@ async function whoAsks(event: RequestEvent): Promise<string[]> {
   else if (locals.root.adultsOnly && identity.ageBand !== "adult")
     locals.young = { userId: identity.userId, sessionId: identity.sessionId };
   else {
-    const { membership, waiting, hasEmail, ...viewer } = identity;
+    const { membership, waiting, hasEmail, agreed, ...viewer } = identity;
     const person = { ...viewer, isMember: playsAll(locals.root, membership) };
     if (waiting && locals.root.inviteOnly) locals.waiting = person;
     else {
       locals.viewer = person;
       locals.needsEmail = !hasEmail && isOff(locals.root, "phone");
+      // Asked where Ruken is as people have it. The accounts of a preview or a test were never made by the sign-up form.
+      locals.needsTerms = !agreed && locals.root.hides.size > 0;
       // One that fails is tried again with their next page.
       if (waiting)
         await accountsOf(locals.root)
@@ -168,11 +177,18 @@ async function whoAsks(event: RequestEvent): Promise<string[]> {
 
 /**
  * The one page that someone held, too young or waiting is sent to, or null. Someone who joined with a phone number is asked for an email
- * when they open Ruken, while no code can reach that number. They can go on without one.
+ * when they open Ruken, while no code can reach that number. They can go on without one. Before that, whoever hasn't agreed to the Terms is
+ * asked to.
  */
-function sentTo({ isDataRequest, locals, route, url }: RequestEvent) {
+function sentTo({ isDataRequest, locals, request, route, url }: RequestEvent) {
   if (locals.held && !HELD_PAGES.test(route.id ?? "")) return "/held";
   if (locals.young && !HELD_PAGES.test(route.id ?? "")) return "/locked";
+  // Only a page that opens asks. A form sent from one that was open already would lose what is in it.
+  const opens = !isDataRequest && /^(?:GET|HEAD)$/.test(request.method);
+  if (locals.needsTerms && opens && OPENS.test(route.id ?? "")) {
+    const next = url.pathname + url.search;
+    return "/agree" + (next === "/feed" ? "" : "?next=" + encodeURIComponent(next));
+  }
   if (locals.needsEmail && route.id === "/feed" && !url.search && !isDataRequest) return "/settings/email";
   // Signing in or up again would only bring someone who waits back here. A step says they are still filling in their account.
   return locals.waiting && SIGN_INS.test(route.id ?? "") && !url.searchParams.has("step") ? "/waiting" : null;
@@ -311,6 +327,9 @@ const serve: Handle = async ({ event, resolve }) => {
   const location = publicAddress(event.url, event.request.method, event.route.id, root.play.siteOrigin);
   if (location) return moved(location);
   if (atBackDoor(event.url, event.route.id, root.play.siteOrigin)) return new Response(null, { status: 404 });
+  const request = withinLimit(event.request, event.route.id);
+  if (request instanceof Response) return request;
+  Object.assign(event, { request });
   // Whatever answers this request can say it in the person's language from here on.
   root.language = languageOfRequest(event.request, event.cookies);
   await speak(root.language);
@@ -332,7 +351,16 @@ const serve: Handle = async ({ event, resolve }) => {
         },
       });
     });
-  const app = sequence(scope, identify);
+  // Before anything asks the database, and once Sentry listens.
+  const crowd: Handle = async ({ event, resolve }) => {
+    if (!(await root.floods(event.url.pathname, event.getClientAddress))) return resolve(event);
+    alarm("flood: one place asked for too much and was told to wait");
+    return new Response(pickWords(root.language).gettingIn.many, {
+      status: 429,
+      headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store", "retry-after": "60" },
+    });
+  };
+  const app = sequence(crowd, scope, identify);
   // Staff rooms, jobs, the command line and what other programs ask are in English.
   const english = staffRoute(event.route.id) !== null || /^\/(?:api\/v1|jobs)\//.test(event.url.pathname);
   return answering(
@@ -340,6 +368,7 @@ const serve: Handle = async ({ event, resolve }) => {
       get language() {
         return english ? "en" : root.language;
       },
+      hides: root.hides,
     },
     () => {
       // Don't instrument a provider call, its arguments or the return, even when a provider throws.

@@ -151,7 +151,9 @@
     color: var(--sage);
     font-size: var(--text-sm);
   }
-  @media (max-width: 37.5rem) and (orientation: portrait), (max-height: 31.25rem) and (orientation: landscape) {
+  @media (max-width: 37.5rem) and (orientation: portrait),
+    (max-width: 29.99rem),
+    (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
     .play {
       display: none;
     }
@@ -163,7 +165,7 @@
       width: 5rem;
     }
   }
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     img,
     .art {
       width: 4rem;

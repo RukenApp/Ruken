@@ -41,6 +41,7 @@
         body: JSON.stringify({ next: next ?? location.pathname + "?checked=1" }),
         signal: waitOrLeave(abort.signal),
       });
+      if (response.status === 429) return void (stage = abort.signal.aborted ? stage : "many");
       if (!response.ok) throw new Error();
       const result = await response.json();
       if (abort.signal.aborted) return;
@@ -68,7 +69,7 @@
     <div class="choices">
       {#if stage === "passed"}
         <Button wide data-pad-first="" onclick={onplay}>{go}</Button>
-      {:else}
+      {:else if stage !== "many"}
         <Button
           wide
           data-pad-first=""
@@ -79,7 +80,9 @@
           {stage === "start" ? w.start : words.common.tryAgain}
         </Button>
       {/if}
-      <Button wide variant="quiet" onclick={onclose}>{w.back}</Button>
+      <Button wide variant="quiet" data-pad-first={stage === "many" ? "" : undefined} onclick={onclose}>
+        {w.back}
+      </Button>
     </div>
   {/snippet}
 </Card>
@@ -104,7 +107,7 @@
     display: grid;
     gap: var(--space-2);
   }
-  @media (max-height: 31.25rem) and (orientation: landscape) {
+  @media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
     b {
       font-size: var(--title-sm);
     }

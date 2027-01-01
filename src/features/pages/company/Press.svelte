@@ -241,7 +241,7 @@
       grid-template-columns: repeat(3, minmax(0, 1fr));
     }
   }
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     h2 {
       font-size: 1.625rem;
     }
@@ -266,7 +266,7 @@
       justify-self: center;
     }
   }
-  @media (max-height: 31.25rem) and (orientation: landscape) {
+  @media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
     h2 {
       font-size: 1.625rem;
     }

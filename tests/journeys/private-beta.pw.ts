@@ -6,6 +6,7 @@ import { rolesOf } from "../../src/features/staff/jobs.ts";
 import { words } from "../../src/lib/words/en.ts";
 import { words as emailWords } from "../../src/lib/words/email/en.ts";
 import { words as invites } from "../../src/lib/words/invites/en.ts";
+import { words as settingsWords } from "../../src/lib/words/settings/en.ts";
 import { words as staffWords } from "../../src/lib/words/staff/en.ts";
 import { phoneOf, secret, somewhereElse } from "../support/accounts.ts";
 import { BOOKS_ORIGIN } from "../support/books-app.ts";
@@ -205,7 +206,7 @@ test("someone on the wait list deletes their account, changes their mind, and st
     const { guest, leave } = await visitor(page, info),
       id = "w" + crypto.randomUUID().replaceAll("-", "").slice(0, 23),
       session = crypto.randomUUID(),
-      s = words.settings;
+      s = settingsWords;
     const status = async () => (await db.user.findUniqueOrThrow({ where: { id } })).status;
     try {
       await db.user.create({

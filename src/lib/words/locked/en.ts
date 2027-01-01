@@ -1,4 +1,4 @@
-// The one page of someone under 18 while Ruken is 18+ (docs/superpowers/adults-only.md).
+// The one page of someone under 18 while Ruken is 18+ (docs/adults-only.md).
 export const words = {
   locale: "en",
   title: "Ruken is 18+ for now",

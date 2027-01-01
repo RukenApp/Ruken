@@ -129,7 +129,7 @@
     }
   }
   /* On a phone the link is already where it is wanted. */
-  @media (max-width: 37.5rem), (max-height: 31.25rem) and (orientation: landscape) {
+  @media (max-width: 37.5rem), (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
     .code {
       display: none;
     }

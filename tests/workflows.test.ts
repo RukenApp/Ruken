@@ -465,6 +465,13 @@ describe("deploy.yml", () => {
       expect(r.outputs.deploy).toBe("true");
       expect(r.outputs.sha).toBe("bbb");
     });
+    test("while deploys are paused a merge deploys nothing, and a run by hand still does", () => {
+      const merge = pick({ EVENT: "workflow_run", RUN_SHA: "aaa", TIP: "aaa", PAUSED: "true" });
+      expect([merge.code, merge.outputs.deploy]).toEqual([0, "false"]);
+      expect(merge.stdout).toContain("DEPLOYS_PAUSED");
+      const hand = pick({ EVENT: "workflow_dispatch", TIP: "aaa", RUNS: "completed success", PAUSED: "true" });
+      expect(hand.outputs.deploy).toBe("true");
+    });
     test("a rollback by hand names the version and deploys nothing", () => {
       const r = pick({ EVENT: "workflow_dispatch", ROLLBACK: "0f2c6a1e-1111-4222-8333-944445555666", TIP: "bbb" });
       expect(r.outputs.rollback).toBe("0f2c6a1e-1111-4222-8333-944445555666");
@@ -709,13 +716,15 @@ describe("windows-app.yml", () => {
 
 describe("every workflow", () => {
   const files = readdirSync(WORKFLOWS).filter(f => f.endsWith(".yml"));
-  test("only deploy and uptime may name the public health endpoint", () => {
+  test("only deploy and uptime may name the public site", () => {
     const health = "https://ruken.io/health";
     for (const f of files) {
       const text = readFileSync(join(WORKFLOWS, f), "utf8");
       if (f === "deploy.yml" || f === "uptime.yml") {
         expect(text).toContain(health);
-        expect(text.replaceAll(health, "")).not.toContain("ruken.io");
+        // After a deploy each public page is opened once, too.
+        const opened = "scripts/smoke.ts https://ruken.io --also";
+        expect(text.replaceAll(health, "").replaceAll(opened, "")).not.toContain("ruken.io");
       } else expect(text).not.toContain("ruken.io");
     }
     for (const f of readdirSync(join(ROOT, "cloudflare/preview"))) {

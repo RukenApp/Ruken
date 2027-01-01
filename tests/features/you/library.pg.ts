@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, it } from "bun:test";
 import { seed } from "../../../scripts/seed-preview.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
-import { home, library, list } from "../../../src/features/you/you.ts";
+import { home, lastPlayed, library, list } from "../../../src/features/you/you.ts";
 import { playtestsOf } from "../../../src/features/playtest/playtest.ts";
 import { sentBy } from "../../../src/features/sends/sends.ts";
 import { gameCards } from "../../../src/features/games/games.ts";
@@ -51,6 +51,20 @@ it("counts only the viewer's history, including playtests, and keeps unavailable
     }
   }));
 
+it("offers the games they played last, newest first, and only those that can be played now", () =>
+  inside(async () => {
+    const played = (await library(one, null, now)).played.flatMap(({ slug }) => (slug ? [slug] : []));
+    expect(played.length).toBeGreaterThan(1);
+    expect((await lastPlayed(one, 9)).map(({ slug }) => slug)).toEqual(played);
+    expect(await lastPlayed(one, 1)).toHaveLength(1);
+    const where = { id: "seed-game-orbit" };
+    await database.prisma.game.update({ where, data: { state: "taken_down" } });
+    try {
+      expect((await lastPlayed(one, 9)).map(({ slug }) => slug)).not.toContain("test-orbit-hop");
+    } finally {
+      await database.prisma.game.update({ where, data: { state: "live" } });
+    }
+  }));
 it("groups only my sends without recipient data and applies my age to every card", () =>
   inside(async () => {
     expect(await sentBy(one)).toEqual([]);

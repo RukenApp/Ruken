@@ -12,13 +12,15 @@ export const words = {
       not_this_game: (name: string) => `这句介绍说的不是你的游戏。请说明《${name}》是什么样的游戏。`,
     },
     files: {
-      wont_start: "你的游戏在我们这里无法启动。请在GitHub上修改，然后重新提交。",
-      breaks: "我们玩的时候，你的游戏停止了运行。请在GitHub上修改，然后重新提交。",
-      past_limit: "你的游戏内容太多，超出了Ruken的限制。请在GitHub上删掉一些文件，然后重新提交。",
+      wont_start: "你的游戏在我们这里无法启动。请修改，然后重新提交。",
+      breaks: "我们玩的时候，你的游戏停止了运行。请修改，然后重新提交。",
+      past_limit: "你的游戏内容太多，超出了Ruken的限制。请删掉一些文件，然后重新提交。",
       pornography: "Ruken不接受色情内容。",
       gambling: "Ruken不允许赌博。",
-      ads: "Ruken上的游戏不能有广告。请在GitHub上去掉广告，然后重新提交。",
+      ads: "Ruken上的游戏不能有广告。请去掉广告，然后重新提交。",
       not_good_enough: (name: string) => `《${name}》可以运行，但对Ruken来说还不够好。请先改这一点：`,
+      someone_elses: (name: string) =>
+        `《${name}》使用了别人的作品。请先移除，或获得许可，然后重新提交。我们看到的是：`,
     },
     plays_on: {
       needs_keyboard: (name: string) => `《${name}》需要键盘。请添加触屏操作，或从操作方式里去掉触屏。`,

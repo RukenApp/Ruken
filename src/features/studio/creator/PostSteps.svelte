@@ -17,6 +17,7 @@
   import RoomTop from "../../shell/RoomTop.svelte";
   import "../studio.css";
   import { together } from "../../../lib/words/together.ts";
+  import { timedFetch } from "../../../lib/machines/budget.ts";
 
   type Step = "pick" | "file" | "say" | "sent";
   type State = "empty" | "reading" | "going" | "ready" | "stopped" | "refused" | "failed";
@@ -100,7 +101,7 @@
     const { signal } = (search = new AbortController());
     timer = setTimeout(async () => {
       try {
-        const response = await fetch(endpoint + "?q=" + encodeURIComponent(q), { signal });
+        const response = await timedFetch(endpoint + "?q=" + encodeURIComponent(q), { signal });
         if (!response.ok) throw new Error();
         const list = (await response.json()) as ClipGame[];
         if (!signal.aborted) results = list;
@@ -440,7 +441,7 @@
   .film :global(.clip) {
     min-height: 0;
   }
-  @media (orientation: landscape) and (max-height: 31.25rem) {
+  @media (min-width: 30rem) and (orientation: landscape) and (max-height: 31.25rem) {
     .preview {
       grid-template-columns: 5rem minmax(0, 1fr);
     }

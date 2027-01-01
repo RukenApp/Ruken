@@ -1,8 +1,9 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
-  import { loadTryCard, PlaytestNotes, PlaytestersRoom, type Room } from "../features/playtest/playtest.browser.ts";
+  import { loadPlaytestNotes, loadTryCard, PlaytestersRoom, type Room } from "../features/playtest/playtest.browser.ts";
   import Stage from "./Stage.svelte";
   const { Story } = defineMeta({ title: "Playtests" });
+  const PlaytestNotes = await loadPlaytestNotes();
   const game = { maker: "Pixel Fern", name: "Moss Runner", slug: "moss-runner", signedIn: true };
   const empty: Room = { slug: game.slug, name: game.name, asking: false, waiting: [], playing: [] };
   const ava = { name: "Ava", id: "a", photo: null, at: "2026-11-26T12:00Z" };

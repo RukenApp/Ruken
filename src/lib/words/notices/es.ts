@@ -51,6 +51,7 @@ export const words = {
     change: "Para elegir qué te enviamos por correo:",
     look: "Ver",
     pick: "Elegir qué te enviamos por correo",
+    stop: "Dejar de recibir estos correos",
   },
   cli: {
     noEmail: "Primero agrega un correo en los Ajustes de ruken.io.",

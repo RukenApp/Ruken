@@ -359,12 +359,12 @@
     background: var(--key-on);
   }
   /* Ten keys across leave Delete no room for its word on an upright phone: its picture says it, and its name is read. */
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     .host[data-state="letters"] .del .word {
       display: none;
     }
   }
-  @media (orientation: landscape) {
+  @media (min-width: 30rem) and (orientation: landscape) {
     .host {
       left: 50%;
       right: auto;
@@ -377,7 +377,7 @@
       border-bottom-right-radius: var(--radius-none);
     }
   }
-  @media (max-height: 31.25rem) and (orientation: landscape) {
+  @media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
     .keys {
       gap: var(--space-1);
       padding: var(--space-2);

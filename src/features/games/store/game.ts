@@ -222,6 +222,12 @@ export function gameStore(db: Prisma.TransactionClient, hand?: Hand): GameStore 
       }
       return made;
     },
+    justBegun: (makerUserId, name, since) =>
+      db.game.findFirst({
+        where: { makerUserId, name, state: "draft", createdAt: { gt: since } },
+        orderBy: { createdAt: "desc" },
+        select: { id: true, slug: true },
+      }),
     async save(id, { heldAnswers, contentAnswers, look, ...data }) {
       await db.game.update({
         where: { id },
@@ -391,6 +397,10 @@ async function stillMay(tx: Prisma.TransactionClient, studioId: string, { person
 /** Whether a maker may change one more thing in Studio this minute. The API and the terminal count their own calls. */
 export const mayChange = async (userId: string, clock: Clock = systemClock) =>
   (await createRateLimiter(prisma(), clock).hit("api:make:" + userId, { max: 60, windowMs: 60_000 })).allowed;
+
+/** Whether a maker may send one more picture or clip in Studio. Each clip starts a machine that costs money while it runs. */
+export const mayUpload = async (userId: string, clock: Clock = systemClock) =>
+  (await createRateLimiter(prisma(), clock).hit("api:make-upload:" + userId, { max: 60, windowMs: 3_600_000 })).allowed;
 
 export function gamesRepository(
   client = prisma(),

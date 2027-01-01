@@ -85,7 +85,7 @@
     gap: var(--space-2);
   }
   /* On an upright phone the month takes its own row, so every list shows its whole word. */
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     .three {
       grid-template-columns: minmax(max-content, 1fr) minmax(max-content, 1fr);
     }

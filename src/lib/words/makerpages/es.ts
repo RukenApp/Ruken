@@ -109,7 +109,8 @@ export const words = {
     join: { title: "Únete a Ruken", detail: "Con tu correo. Es gratis." },
     add: {
       title: "Agrega tu juego",
-      detail: "Abre Estudio, conecta GitHub y elige los archivos de tu juego. Agrega clips que muestren cómo se juega.",
+      detail:
+        "Abre Estudio y agrega los archivos de tu juego: un .zip desde tu computadora o tu proyecto en GitHub. Agrega clips que muestren cómo se juega.",
     },
     try: { title: "Pruébalo y envíalo", detail: "Primero juégalo tú en Ruken. Luego presiona Enviar a revisión." },
     /** The sentence from `looks` comes before this one. */

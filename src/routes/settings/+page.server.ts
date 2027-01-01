@@ -5,7 +5,7 @@ import { accountsOf } from "../../features/accounts/accounts.ts";
 import { gate } from "../../features/creators/creators.ts";
 import { lastPayOf, moneyOn } from "../../features/money/money.ts";
 import { membershipOf } from "../../features/membership/membership.ts";
-import { playerEmailsOpen, playerNoticesOf } from "../../features/notices/notices.ts";
+import { playerEmailsOpen, playerNewsOpen, playerNoticesOf } from "../../features/notices/notices.ts";
 import { choicesOf, noticeTextsOpen } from "../../features/texts/texts.ts";
 import { isOff } from "../../lib/hidden.ts";
 import type { Actions, PageServerLoad } from "./$types";
@@ -31,7 +31,7 @@ export const load: PageServerLoad = async ({ locals, request, url, setHeaders })
       ? await choicesOf(id)
       : null;
   const emails =
-    viewer?.ageBand === "adult" && playerEmailsOpen(root) && !isOff(root, "early") ? await playerNoticesOf(id) : null;
+    viewer?.ageBand === "adult" && playerEmailsOpen(root) ? await playerNoticesOf(id, playerNewsOpen(root)) : null;
   return {
     settings,
     texts,

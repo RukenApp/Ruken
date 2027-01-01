@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { words } from "../../src/lib/words/en.ts";
 import { words as spanish } from "../../src/lib/words/es.ts";
 import { clip, player } from "../support/feed-actions.ts";
@@ -237,6 +237,49 @@ test("a Like tapped while a tab is on its way is kept after signing in", async (
       kind: "like",
       gameId: "seed-game-orbit",
     });
+  } finally {
+    await finish();
+  }
+});
+
+/** A finger on the clip, as a phone tells a page of it. */
+async function finger(page: Page, does: "down" | "up") {
+  await page
+    .locator("[data-current=true] video")
+    .dispatchEvent("pointer" + does, { pointerType: "touch", isPrimary: true, clientX: 180, clientY: 260 });
+}
+async function tap(page: Page) {
+  await finger(page, "down");
+  await finger(page, "up");
+  await page.locator("[data-current=true] video").dispatchEvent("click", { clientX: 180, clientY: 260 });
+}
+
+test("two taps on a clip like it and never take a like back, one tap opens the game, and a held finger opens the taste card", async ({
+  page,
+}, info) => {
+  const { finish, id, db } = await player(page, info, "722");
+  try {
+    await clip(page, "test-orbit-hop");
+    const like = page.locator('[data-action="like"]');
+    await waitForState(like, "off");
+    await tap(page);
+    await tap(page);
+    await waitForState(like, "on");
+    expect(await db.gameMark.count({ where: { userId: id, kind: "like" } })).toBe(1);
+
+    await finger(page, "down");
+    const card = page.locator("[data-taste]");
+    await waitForState(card, "ready");
+    await finger(page, "up");
+    await page.keyboard.press("Escape");
+    await expect(card).toBeHidden();
+    await expect(page).toHaveURL(/\/feed/);
+
+    await tap(page);
+    await tap(page);
+    await tap(page);
+    await expect(page).toHaveURL(/\/g\/test-orbit-hop/);
+    expect(await db.gameMark.count({ where: { userId: id, kind: "like" } })).toBe(1);
   } finally {
     await finish();
   }

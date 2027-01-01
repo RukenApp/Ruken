@@ -14,13 +14,14 @@
   import AppShell from "../../lib/ui/AppShell.svelte";
   import GamepadHelpCard from "../../lib/ui/GamepadHelpCard.svelte";
   import MenuBar from "../../lib/ui/MenuBar.svelte";
+  import { menuFirst } from "../../lib/ui/menu-first.svelte.ts";
   import NoConnectionCard from "../../lib/ui/NoConnectionCard.svelte";
   import TopRow from "../../lib/ui/TopRow.svelte";
   import { getWords } from "../../lib/ui/words.ts";
   import { watchInputWay } from "../../lib/pad/input-way.ts";
   import { startPad } from "../../lib/pad/pad-focus.ts";
   import { FRAME, startConnection, type ConnectionState, type FrameContext } from "./connection.ts";
-  import ConsentDialog from "./ConsentDialog.svelte";
+  import OnTheWay from "./OnTheWay.svelte";
   import OpeningScreen from "./OpeningScreen.svelte";
   import LanguagePicker from "./LanguagePicker.svelte";
   import { consentRoute } from "./consent-routes.ts";
@@ -39,6 +40,7 @@
   }: { children: Snippet; account?: Snippet; signingIn?: boolean } = $props();
 
   const words = getWords();
+  const atFirst = menuFirst();
 
   // Try again asks the app itself: any answer at all, even a failing one, means the network is back.
   const watch = startConnection(signal =>
@@ -75,6 +77,7 @@
     (page.status === 404 && (page.route.id?.startsWith("/g/") || page.route.id === "/play/[slug]")) ||
       (page.status === 200 && page.data.fullBleed === true),
   );
+  let way = $state<OnTheWay>();
   setContext<FrameContext>(FRAME, {
     get now() {
       return now;
@@ -82,6 +85,8 @@
     back,
     retry: () => watch.retry(),
     language: () => (language = true),
+    onTheWay: path => way?.ask(path),
+    lost: path => way?.miss(path),
     // The clip behind a sign-in sheet isn't one that somebody watches.
     capture: (event, id) => {
       if (event !== "clip viewed" || !signingIn) capture(event, id);
@@ -151,12 +156,18 @@
     else if (index === undefined || index !== previous) depth++;
     previous = index;
   });
+  /** Says first which page is asked for: Safari doesn't when one gets lost, and then Try again has nowhere to go. */
+  function go(path: string) {
+    way?.ask(path);
+    // eslint-disable-next-line svelte/no-navigation-without-resolve -- every caller resolves its path
+    return goto(path);
+  }
   function back(): void {
     if (depth > 0) history.back();
     else {
       const from = safeFromPath(page.url.searchParams.get("from"));
       const backTo = safeFromPath(page.data.backTo as string | undefined);
-      void goto(resolve((from ?? backTo ?? "/feed") as PathnameWithSearchOrHash));
+      void go(resolve((from ?? backTo ?? "/feed") as PathnameWithSearchOrHash));
     }
   }
 
@@ -241,18 +252,22 @@
   <!-- A public page is there to read before its script comes, and its links work without it. -->
   {#if !started && !publicPage}<OpeningScreen beta={page.data.beta?.label} />{/if}
   {#if notice}
-    <!-- The address, not the route's id: the id is longer, and the feed loads this file first. -->
-    <ConsentDialog
-      at={publicPage ? "corner" : fullBleed ? "top" : "menu"}
-      bind:room
-      errors={currentConsent().errors}
-      onsaved={saved}
-      onwhole={() => goto(resolve("cookies"))}
-    />
+    <!-- Its code comes for whoever still has to answer. When it doesn't come, nothing was said yes to, and the next page asks. -->
+    {#await import("./ConsentDialog.svelte") then dialog}
+      <!-- The address, not the route's id: the id is longer, and the feed loads this file first. -->
+      <dialog.default
+        at={publicPage ? "corner" : fullBleed ? "top" : "menu"}
+        bind:room
+        errors={currentConsent().errors}
+        onsaved={saved}
+        onwhole={() => goto(resolve("cookies"))}
+      />
+    {:catch}{/await}
   {/if}
   <div class="content" inert={started && signingIn}>
     {#if fullBleed}{@render children()}{:else}
       <AppShell look="solid">
+        {#if menu && atFirst.now}{@render bar()}{/if}
         {#if topRow}<TopRow
             {title}
             onlanguage={() => (language = true)}
@@ -268,21 +283,7 @@
           {/if}
         </main>
         {#if menu}
-          <MenuBar
-            {current}
-            inboxNew={page.data.inboxNew ?? 0}
-            onsearch={() => goto(resolve("/search"))}
-            onpick={(place, button) => {
-              if (place === "studio") void goto(resolve("/studio"));
-              else if (place === "inbox") void goto(resolve("/inbox"));
-              else if (place !== "you") void goto(resolve("/feed"));
-              else if (page.data.signedIn) void goto(resolve("/me"));
-              else {
-                opener = button;
-                ask = true;
-              }
-            }}
-          />
+          {#if !atFirst.now}{@render bar()}{/if}
           {#if ask}<SignInAskCard
               bind:open={ask}
               onclose={closeAsk}
@@ -294,9 +295,27 @@
     {/if}
     <GamepadHelpCard jobs={padJobs} />
   </div>
+  <OnTheWay bind:this={way} />
   <LanguagePicker bind:open={language} />
   {#if started && account}{@render account()}{/if}
 </div>
+{#snippet bar()}
+  <MenuBar
+    {current}
+    inboxNew={page.data.inboxNew ?? 0}
+    onsearch={() => go(resolve("/search"))}
+    onpick={(place, button) => {
+      if (place === "studio") return go(resolve("/studio"));
+      else if (place === "inbox") return go(resolve("/inbox"));
+      else if (place !== "you") return go(resolve("/feed"));
+      else if (page.data.signedIn) return go(resolve("/me"));
+      else {
+        opener = button;
+        ask = true;
+      }
+    }}
+  />
+{/snippet}
 
 <style>
   .content {
@@ -339,7 +358,7 @@
     overflow-y: auto;
   }
   /* A landscape phone has the menu at the top left, where the top row starts: the top row starts after it. */
-  @media (max-height: 31.25rem) and (orientation: landscape) {
+  @media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
     .page {
       --menu-clear: var(--space-3);
     }

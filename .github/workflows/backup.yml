@@ -2,7 +2,7 @@
 # run, compares the two (scripts/backup-database.ts), locks the file, opens it again to prove that the key works, and only
 # then stores it in Cloudflare's bucket `ruken-backups`. That bucket's own rules keep a copy from being changed for 11 days
 # and delete it after 12. The games' files are copied by the `ruken-backup` Worker (cloudflare/backup/).
-# How to put one back: docs/superpowers/rollback.md.
+# How to put one back: docs/rollback.md.
 #
 # The live database is only read. The log is public, so it holds no address and none of the database's words. Nothing is
 # kept as an artifact of this run. When a night is missed, the site's hourly report tells the owner (src/features/shell/backup-age.ts).

@@ -106,7 +106,7 @@
     grid-column: 1 / -1;
     height: 0.875rem;
   }
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     .bar {
       height: 3.25rem;
       border-radius: var(--radius-field);

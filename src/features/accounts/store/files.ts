@@ -94,7 +94,8 @@ export const unlessLocked = (
 ) =>
   prisma.$transaction(
     async tx => {
-      await tx.$queryRaw`SELECT id FROM "Game" WHERE id = ${gameId} FOR UPDATE`;
+      // Anyone's like or new play names the game, and FOR UPDATE would make them wait for the bucket.
+      await tx.$queryRaw`SELECT id FROM "Game" WHERE id = ${gameId} FOR NO KEY UPDATE`;
       if (await tx.childSafetyCase.count({ where: { key, notHarmAt: null } })) return;
       await takeFile(tx, key, gameId);
       await remove();

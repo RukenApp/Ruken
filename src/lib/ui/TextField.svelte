@@ -167,7 +167,7 @@
     font: var(--weight-text) var(--text-xs) / 1 var(--font-text);
     color: var(--sage);
   }
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     .box {
       min-height: var(--field-height-phone);
     }

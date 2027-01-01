@@ -82,13 +82,15 @@ export interface MakerPage {
 }
 
 export type MakerScreen = MakerPage | { state: "loading" } | { state: "gone" } | { state: "failed" };
-export type PageReason = "sexual" | "hateful" | "copied" | "scam" | "other";
+/** What a page can be taken down for. */
+export type PageDownReason = "sexual" | "hateful" | "copied" | "scam" | "other";
+export type PageReason = PageDownReason | "child_harm" | "private_picture" | "danger";
 export interface PageReport {
   reason: PageReason;
   note: string | null;
 }
 /** What a person decides on a reported page. `why` is for staff and goes in the record. The owner is told `reason` alone. */
-export type PageCall = { why?: string } & ({ do: "leave-up" } | { do: "take-down"; reason: PageReason });
+export type PageCall = { why?: string } & ({ do: "leave-up" } | { do: "take-down"; reason: PageDownReason });
 /** Only `done` changed anything. `changed`: the page or its reports moved on. `missing`: there is no such page, or it is their own. */
 export type PageResult = "done" | "changed" | "missing";
 

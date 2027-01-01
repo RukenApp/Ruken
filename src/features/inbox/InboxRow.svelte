@@ -110,7 +110,7 @@
   li :global(.dot) {
     corner-shape: var(--corner-round);
   }
-  @media (min-width: 37.5625rem), (orientation: landscape) {
+  @media (min-width: 37.5625rem), (min-width: 30rem) and (orientation: landscape) {
     li :global(.row) {
       display: grid;
       grid-template-columns: var(--face) minmax(0, 1fr) auto;
@@ -137,7 +137,7 @@
       grid-column: 2 / -1;
     }
   }
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     li :global(.row) {
       display: grid;
       grid-template-columns: var(--face) minmax(0, 1fr);

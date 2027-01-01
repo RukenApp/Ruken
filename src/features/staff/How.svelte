@@ -277,7 +277,7 @@
     margin: 0;
     font: var(--weight-strong) var(--text-md) / var(--line-tight) var(--font-text);
   }
-  @media (max-height: 31.25rem) and (orientation: landscape) {
+  @media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
     .typed :global(textarea) {
       height: calc(var(--field-height) * 2);
       min-height: 0;

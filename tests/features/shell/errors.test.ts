@@ -27,13 +27,19 @@ describe("error reports", () => {
       breadcrumbs: [
         { data: { from: "/parent/secret?x=1", to: "/g/moss#top" } },
         { data: { url: "https://ruken.io/try/secret" } },
+        { data: { from: "/stop-emails/secret", to: "/webhooks/stop-emails/secret" } },
         {},
       ],
     });
     expect(report).toEqual({
       request: { url: "https://ruken.io/sign-up" },
       transaction: "/i/-",
-      breadcrumbs: [{ data: { from: "/parent/-", to: "/g/moss" } }, { data: { url: "https://ruken.io/try/-" } }, {}],
+      breadcrumbs: [
+        { data: { from: "/parent/-", to: "/g/moss" } },
+        { data: { url: "https://ruken.io/try/-" } },
+        { data: { from: "/stop-emails/-", to: "/webhooks/stop-emails/-" } },
+        {},
+      ],
     });
   });
 

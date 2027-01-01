@@ -4,6 +4,7 @@ import { settingsFixture } from "../support/settings.ts";
 import { openApp } from "../support/phone.ts";
 import { waitForState } from "../support/wait.ts";
 import { words } from "../../src/lib/words/en.ts";
+import { words as settingsWords } from "../../src/lib/words/settings/en.ts";
 import { words as emailWords } from "../../src/lib/words/email/en.ts";
 import { words as newsWords } from "../../src/lib/words/playernews/en.ts";
 
@@ -132,7 +133,7 @@ test("someone with a phone number adds an email in Settings, then signs in with 
     .filter({ hasText: words.field.email, hasNotText: newsWords.title });
   try {
     await openApp(page, "/settings");
-    await expect(row).toContainText(words.settings.add);
+    await expect(row).toContainText(settingsWords.add);
     await row.click();
     await expect(page.getByText(mail.why)).toBeVisible();
     await field(page, w.yourPassword).fill(password);
@@ -238,6 +239,65 @@ test("an adult in Australia joins with an email, and someone of 17 can't", async
       countryCode: "AU",
       regionCode: null,
     });
+  } finally {
+    await db.makerPage.deleteMany({ where: { user: { email } } });
+    await db.user.deleteMany({ where: { email } });
+    await cleanup();
+  }
+});
+
+test("a right code whose answer was lost, joining or with a new password, still gets in on the next try", async ({
+  page,
+}, info) => {
+  const { db, phone, readCode, button, state, cleanup } = accountFixture(page, info, "617");
+  await page.setExtraHTTPHeaders({ "cf-connecting-ip": "203.0.113." + Number(phone.slice(-2)) });
+  const email = inboxFor(phone, "lost"),
+    route = "**/api/accounts/getting-in";
+  /** The server does its part, and the browser hears nothing of it, cookies included. */
+  const loseAnswer = () =>
+    page.route(route, async request => {
+      const kept = await page.context().cookies();
+      await request.fetch();
+      await page.context().clearCookies();
+      await page.context().addCookies(kept);
+      await request.abort();
+    });
+  try {
+    await openApp(page, "/sign-up?next=%2Ffeed");
+    await byEmail(page);
+    await field(page, words.field.email).fill(email);
+    await field(page, w.pickPassword).fill("eight123");
+    await pick(page, words.field.month, "January");
+    await pick(page, words.field.day, "1");
+    await pick(page, words.field.year, "1990");
+    await pick(page, new RegExp("^" + emailWords.live), "United States");
+    await button(by.text).click();
+    await state("code", "waiting");
+    const first = await readCode(email);
+    await loseAnswer();
+    await field(page, emailWords.code.label).fill(first);
+    await state("code", "noconn");
+    expect(await db.user.count({ where: { email } })).toBe(1);
+    await page.unroute(route);
+    await button(words.code.check).click();
+    await state("name", "blank");
+
+    await page.context().clearCookies();
+    await openApp(page, "/forgot-password?next=%2Ffeed");
+    await byEmail(page);
+    await field(page, words.field.email).fill(email);
+    await button(by.text).click();
+    await state("newpw", "waiting");
+    await expect.poll(() => readCode(email)).not.toBe(first);
+    await field(page, w.newPassword).fill("another123");
+    await loseAnswer();
+    await field(page, emailWords.code.label).fill(await readCode(email));
+    await button(w.save).click();
+    await state("newpw", "noconn");
+    await page.unroute(route);
+    await button(w.save).click();
+    await expect(page.getByRole("dialog")).toBeHidden();
+    await expect(page).not.toHaveURL(/forgot-password/);
   } finally {
     await db.makerPage.deleteMany({ where: { user: { email } } });
     await db.user.deleteMany({ where: { email } });

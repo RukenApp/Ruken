@@ -72,7 +72,7 @@
     gap: var(--space-2);
   }
   /* On an upright phone AM or PM takes its own row, so every list shows its whole word. */
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     .three {
       grid-template-columns: 1fr 1fr;
     }

@@ -296,7 +296,7 @@ it("lets one of two runs at once finish the account", async () => {
 it("clears what an older version left of accounts it deleted, by the step in rollback.md, and nothing of anyone else", async () => {
   const { prisma, stop } = await dueMember();
   try {
-    const step = readFileSync("docs/superpowers/rollback.md", "utf8").match(
+    const step = readFileSync("docs/rollback.md", "utf8").match(
       /#### Accounts deleted while an older version ran[^#]*?```sql\n([^`]+)```/,
     )![1]!;
     const left = async () => [

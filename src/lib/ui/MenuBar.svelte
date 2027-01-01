@@ -23,7 +23,8 @@
     current?: Place;
     inboxNew?: number;
     overClip?: boolean;
-    onpick?: (place: Place, button: HTMLButtonElement) => void;
+    /** Answers with a promise when it opens a page, and the pressed place is lit until that has come. */
+    onpick?: (place: Place, button: HTMLButtonElement) => unknown;
     onsearch?: () => void;
   } = $props();
 
@@ -33,6 +34,21 @@
     { place: "inbox", icon: "bell" },
     { place: "you", icon: "you" },
   ];
+  let asked = $state.raw<{ place: Place }>();
+  function pick(place: Place, button: HTMLButtonElement) {
+    const answer = onpick?.(place, button);
+    if (!(answer instanceof Promise)) return;
+    const mine = (asked = { place });
+    // One that fails stays unanswered, so OnTheWay.svelte hears of it.
+    void answer.finally(() => {
+      if (asked === mine) asked = undefined;
+    });
+  }
+  // Another page opened first.
+  $effect(() => {
+    void current;
+    asked = undefined;
+  });
   const named = (place: Place) =>
     place === "inbox" && inboxNew > 0 ? words.menu.inboxNew(inboxNew) : words.menu[place];
 </script>
@@ -55,11 +71,11 @@
     {/if}
     <button
       class="item"
-      class:on={place === current}
+      class:on={place === (asked?.place ?? current)}
       type="button"
       aria-label={named(place)}
       aria-current={place === current ? "page" : undefined}
-      onclick={event => onpick?.(place, event.currentTarget)}
+      onclick={event => pick(place, event.currentTarget)}
     >
       <Icon name={icon} />
       {#if place === "inbox" && inboxNew > 0}<span class="dot"><Dot kind="inbox" /></span>{/if}
@@ -112,7 +128,7 @@
   .search {
     display: none;
   }
-  @media (max-width: 37.5rem) and (orientation: portrait), (max-height: 45rem) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem), (max-height: 45rem) {
     .menu {
       bottom: var(--space-3);
     }
@@ -129,7 +145,7 @@
       min-height: var(--target-small);
     }
   }
-  @media (max-height: 31.25rem) and (orientation: landscape) {
+  @media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
     .menu {
       left: var(--feed-edge);
       top: calc(var(--feed-top) + var(--window-top));

@@ -197,6 +197,8 @@ export function finishDeletion(
             paperEmail: null,
             language: null,
             waitingSince: null,
+            termsVersion: null,
+            termsAgreedAt: null,
             image: null,
             adultOn: null,
             ageVerifiedAt: null,

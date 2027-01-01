@@ -1,5 +1,5 @@
 import { readReport, REPORT_LIMITS } from "../games/games.ts";
-import type { PageReport } from "./ports.ts";
+import type { PageDownReason, PageReport } from "./ports.ts";
 import { profileRepository } from "./repository.ts";
 
 export function readPageReport(body: unknown): PageReport | null {
@@ -7,6 +7,9 @@ export function readPageReport(body: unknown): PageReport | null {
   if ("problem" in input) return null;
   const { reason, note } = input;
   switch (reason) {
+    case "child_harm":
+    case "private_picture":
+    case "danger":
     case "sexual":
     case "hateful":
     case "scam":
@@ -16,6 +19,12 @@ export function readPageReport(body: unknown): PageReport | null {
     default:
       return null;
   }
+}
+
+/** The reason staff give for taking a page down, which its owner is told. */
+export function readPageDownReason(value: unknown): PageDownReason | null {
+  const reason = readPageReport({ reason: value })?.reason;
+  return reason && reason !== "child_harm" && reason !== "private_picture" && reason !== "danger" ? reason : null;
 }
 
 export async function pageReports(userId: string, handle: string, rows = profileRepository()) {

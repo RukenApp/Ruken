@@ -47,6 +47,8 @@ declare global {
       young: { userId: string; sessionId: string } | null;
       /** Signed in with a phone number alone, while none gets a code. */
       needsEmail: boolean;
+      /** Joined before Ruken kept which Terms they agreed to, or before the ones that hold now. */
+      needsTerms: boolean;
       consent: Consent;
       /** Whose cookie choice this is: anyone signed in, also while held or leaving. It lets them do nothing but choose. */
       choiceOf: string | null;

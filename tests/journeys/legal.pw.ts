@@ -4,10 +4,16 @@
 import { expect, test, type Page } from "@playwright/test";
 import { cookieList } from "../../src/features/pages/legal/cookies.ts";
 import { COVERED_SINCE } from "../../src/features/shell/consent.ts";
-import { LAWYER_READ } from "../../src/features/pages/legal/signed.ts";
 import { TERMS_CHANGED, PRIVACY_CHANGED } from "../../src/features/pages/changed.ts";
 import { makeFormat } from "../../src/lib/words/format.ts";
 import { words as legal } from "../../src/lib/words/legal/en.ts";
+import { words as legalEs } from "../../src/lib/words/legal/es.ts";
+import { words as legalFr } from "../../src/lib/words/legal/fr.ts";
+import { words as legalJa } from "../../src/lib/words/legal/ja.ts";
+import { words as legalKo } from "../../src/lib/words/legal/ko.ts";
+import { words as legalPtBr } from "../../src/lib/words/legal/pt-BR.ts";
+import { words as legalRu } from "../../src/lib/words/legal/ru.ts";
+import { words as legalZhHans } from "../../src/lib/words/legal/zh-Hans.ts";
 import { words as site } from "../../src/lib/words/site/en.ts";
 import { words } from "../../src/lib/words/en.ts";
 import { layoutProblems } from "../support/layout.ts";
@@ -205,7 +211,7 @@ test("Cookies remembers a saved choice after client navigation", async ({ page }
 });
 
 /** `pretend` is what the page says only because the money here is pretend. Production has none of it, so nothing else may name the company. */
-async function checkDraft(
+async function checkPage(
   page: Page,
   copy: typeof legal.terms | typeof legal.privacy,
   date: Date,
@@ -220,7 +226,7 @@ async function checkDraft(
   await expect(
     article.getByText(site.longRead.changed(makeFormat({ language: legal.locale }).date(date))),
   ).toBeVisible();
-  await expect(article.getByText(copy.draft)).toHaveCount(LAWYER_READ ? 0 : 1);
+  await expect(article.getByText(/lawyer|draft/i)).toHaveCount(0);
   for (const line of copy.short) await expect(article.locator("#short").getByText(line)).toBeVisible();
   await expect(page.locator("footer")).toBeVisible();
   await noMenu(page);
@@ -232,26 +238,35 @@ async function inventory(page: Page) {
   await expect(page.locator("article dd")).toHaveText(items.map(item => item.purpose + " " + item.duration));
 }
 
-test("terms open for anyone, say they are a draft, and lead to the maker agreement and to privacy", async ({
+test("terms open for anyone, are whole, and lead to the maker agreement, the licenses, copied work, contact and privacy", async ({
   page,
 }) => {
   await openApp(page, "/terms", "unset");
   await expect(pageRoot(page)).toHaveAttribute("data-consent-notice", "open");
   await openApp(page, "/terms");
-  await checkDraft(page, legal.terms, TERMS_CHANGED);
-  for (const path of ["/legal/maker-agreement", "/privacy", "/help/how-the-feed-works"])
+  await checkPage(page, legal.terms, TERMS_CHANGED);
+  for (const { title } of [legal.terms.copied, legal.terms.pause, legal.terms.wrong, legal.terms.disagree])
+    await expect(page.getByRole("article").getByRole("heading", { name: title })).toBeVisible();
+  for (const path of [
+    "/legal/maker-agreement",
+    "/licenses",
+    "/copyright",
+    "/contact",
+    "/privacy",
+    "/help/how-the-feed-works",
+  ])
     await expect(page.locator('article a[href="' + path + '"]')).toBeVisible();
-  // The store is hidden, so the Terms name no price.
-  await expect(page.locator("article")).not.toContainText("$");
+  // The store is hidden, so the only sum is the most Ruken could owe.
+  expect((await page.locator("article").innerText()).match(/\$\d+/g)).toEqual(["$100"]);
   await expect(page.locator("article")).not.toContainText("Cancel");
 });
 
-test("privacy opens for anyone, says it is a draft, and leads to the terms", async ({ page }) => {
+test("privacy opens for anyone, says what they can ask for and where, and leads to the terms", async ({ page }) => {
   await openApp(page, "/privacy", "unset");
   await expect(pageRoot(page)).toHaveAttribute("data-consent-notice", "closed");
-  await checkDraft(page, legal.privacy, PRIVACY_CHANGED, legal.privacy.paid);
+  await checkPage(page, legal.privacy, PRIVACY_CHANGED, legal.privacy.paid);
   await inventory(page);
-  await expect(page.locator('article a[href="/terms"]')).toBeVisible();
+  for (const path of ["/terms", "/contact"]) await expect(page.locator(`article a[href="${path}"]`)).toBeVisible();
 });
 
 test("sign-up links to the terms and to privacy, and the keyboard alone reaches them", async ({ page }) => {
@@ -343,3 +358,27 @@ test("a long read is readable at twice the size on a phone", async ({ page }) =>
     expect(await page.locator("article").evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0);
   }
 });
+
+for (const theirs of [legalEs, legalPtBr, legalJa, legalKo, legalZhHans, legalFr, legalRu])
+  test(`Terms, Privacy and Cookies are whole in ${theirs.locale}`, async ({ page, baseURL }, info) => {
+    await page.context().addCookies([{ name: "rk_lang", value: theirs.locale, url: baseURL! }]);
+    for (const [path, copy] of [
+      ["/terms", theirs.terms],
+      ["/privacy", theirs.privacy],
+      ["/cookies", theirs.cookiePage],
+    ] as const) {
+      await openApp(page, path);
+      await waitForState(page.locator(".long-read"), "ready");
+      await expect(page.locator("html")).toHaveAttribute("lang", theirs.locale);
+      await expect(page.getByRole("heading", { level: 1, name: copy.title })).toBeVisible();
+      for (const line of copy.short) await expect(page.locator("#short").getByText(line)).toBeVisible();
+      expect(await layoutProblems(page)).toEqual([]);
+      if (path !== "/cookies")
+        await expect(page.getByRole("article").getByRole("link", { name: "hello@ruken.io" })).toHaveAttribute(
+          "href",
+          "mailto:hello@ruken.io",
+        );
+      // At the two or three dots to a pixel of a tablet or phone these pages are longer than the longest picture WebKit takes.
+      await page.screenshot({ path: info.outputPath(path.slice(1) + ".png"), fullPage: true, scale: "css" });
+    }
+  });

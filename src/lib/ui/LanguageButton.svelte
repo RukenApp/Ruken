@@ -55,7 +55,7 @@
   .card .word {
     display: none;
   }
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     .lang:not(.current) {
       padding: 0;
       border-radius: var(--radius-round);

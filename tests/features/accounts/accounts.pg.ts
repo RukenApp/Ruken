@@ -35,7 +35,7 @@ const input = {
   region: null,
   phone: "+13125550149",
   birthDate: { year: 2000, month: 3, day: 4 },
-  password: "abcdefgh",
+  password: "fernmoss",
   browser: newBrowserValue(),
   address,
 };
@@ -91,7 +91,7 @@ it("refuses the same when a request skips the page, and gives that browser no co
     step: "signup",
     country: "CA",
     phone: "5145550114",
-    password: "abcdefgh",
+    password: "fernmoss",
     year: String(year),
     month: String(month),
     day: String(day),
@@ -184,7 +184,8 @@ it("does not move a 13-year-old's account to Quebec until they turn 14, and leav
 });
 
 it("waitlists one synthetic contact, sends nothing and caps attempts by address", async () => {
-  for (let i = 0; i < 10; i++) expect(await service.waitlist("GB", input.phone, address)).toBe(200);
+  const asks = Array.from({ length: 10 }, () => service.waitlist("GB", input.phone, address));
+  expect(await Promise.all(asks)).toEqual(Array(10).fill(200));
   expect(await service.waitlist("GB", input.phone, address)).toBe(429);
   expect(await service.waitlist("US", input.phone, address)).toBe(400);
   expect(await database.prisma.countryWaitlist.count()).toBe(1);
@@ -237,6 +238,19 @@ it("a verified reset signs in from the real address even after its fifth guess",
   if (!code) throw new Error("No reset code");
   expect(await service.signIn(phone, "newpassword", address, code)).toBeArray();
   expect((await db.session.findFirstOrThrow({ where: { userId: id } })).ipAddress).toBe(address);
+});
+
+it("takes no easy password and no name that sounds like Ruken's own", async () => {
+  expect(await service.beginSignUp({ ...input, password: "Password1" })).toBe("easy");
+  // The code isn't used up, so they can pick another password with it.
+  expect(await service.signIn(input.phone, "iloveyou1", address, "123456")).toBe("easy");
+  const db = database.prisma;
+  const { id } = await db.user.create({ data: { name: "Moss", email: "moss@example.test" } });
+  expect(await service.saveName(id, "Ruken Support", "moss")).toEqual({ status: "ourname" });
+  expect(await service.saveName(id, "Moss", "moss")).toEqual({ status: "saved" });
+  // Whoever has such a name already can still change their address.
+  await db.makerPage.update({ where: { userId: id }, data: { name: "Ruken" } });
+  expect(await service.saveName(id, "Ruken", "moss.two")).toEqual({ status: "saved" });
 });
 
 it("requires the same browser and a code, accepts eight characters and narrows the kept session", async () => {
@@ -313,7 +327,7 @@ it("accepts only the initiating adult's attempt, rejects replay and requires ID 
     data: { name: "Adult", email: "one@example.test", adultOn: new Date("2010-03-15") },
   });
   for (const outcome of ["failed", "banned_face", "borderline"] as const) {
-    const { sessionId } = await service.startAgeCheck(user.id, origin);
+    const { sessionId } = (await service.startAgeCheck(user.id, origin))!;
     expect(await service.fakeResult({ sessionId, outcome: "passed", tier: "face" }, "existing")).toBe(false);
     await service.fakeResult({ sessionId, outcome, tier: "face" }, user.id);
     await service.fakeResult({ sessionId, outcome: "passed", tier: "face" }, user.id);
@@ -324,6 +338,11 @@ it("accepts only the initiating adult's attempt, rejects replay and requires ID 
     if (outcome === "borderline") await service.fakeResult({ sessionId, outcome: "passed", tier: "id" }, user.id);
   }
   expect((await db.user.findUniqueOrThrow({ where: { id: user.id } })).ageCheckTier).toBe("id");
+  // Didit isn't set up here, so it can't begin one, and that uses up none of the day's.
+  const live = accountsOf({ ...root, auth: { ...root.auth, production: true } }, db, clock);
+  await expect(live.startAgeCheck(user.id, origin)).rejects.toThrow();
+  // Each costs money, so five a day is all.
+  for (const begins of [true, true, false]) expect(!!(await service.startAgeCheck(user.id, origin))).toBe(begins);
 });
 
 it("binds phone changes to a password and session, and resets by code without losing this session", async () => {

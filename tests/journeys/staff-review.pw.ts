@@ -3,6 +3,7 @@ import { makeSignature } from "better-auth/crypto";
 import { accountFixture, secret } from "../support/accounts.ts";
 import { GAMES_PORT } from "../support/games-gate.ts";
 import { words as browser } from "../../src/lib/words/browser/en.ts";
+import { MAKER_AGREEMENT_VERSION } from "../../src/features/games/agreement.ts";
 import { openApp } from "../support/phone.ts";
 import { keepTexted, settingsFixture } from "../support/settings.ts";
 import { cardGivesFocusBack, passStaffDoor, takeOffStaff } from "../support/staff.ts";
@@ -361,9 +362,10 @@ test("a checker plays a new game and lets it in, and its maker reads the day it 
     // Sent by its maker's own press, with files that really play: nothing here is written for the staff page.
     const { base, pull } = await completeGame(page, fixture, false),
       where = { id: pull.gameId };
-    await db.makerAgreement.create({ data: { userId: id, version: "4", acceptedAt: new Date() } });
+    await db.makerAgreement.create({ data: { userId: id, version: MAKER_AGREEMENT_VERSION, acceptedAt: new Date() } });
     await openApp(page, base + "/check");
     await waitForState(page.locator("#check"), "ready");
+    await page.getByRole("checkbox", { name: "Yes, I made it or have permission.", exact: true }).check();
     await button("Send for a check").click();
     await waitForState(page.locator("#live"), "waiting");
 

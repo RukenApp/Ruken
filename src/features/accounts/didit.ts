@@ -49,7 +49,8 @@ export class DiditAgeVerifier implements AgeVerifier {
     return { sessionId, url };
   }
 
-  async parseWebhook(request: Request): Promise<({ ok: true } & AgeResult) | { ok: false }> {
+  /** `heard` is news of theirs that says nothing yet, such as that someone began. They needn't send it again. */
+  async parseWebhook(request: Request): Promise<({ ok: true } & AgeResult) | { ok: false; heard?: true }> {
     const { webhookSecret, workflowId } = this.settings;
     if (!webhookSecret || !workflowId || !this.settings.apiKey) return { ok: false };
     const raw = Buffer.from(await request.arrayBuffer());
@@ -57,7 +58,7 @@ export class DiditAgeVerifier implements AgeVerifier {
       const body = JSON.parse(raw.toString());
       if (!this.isSigned(request, raw, body) || !this.isOurs(request, body)) return { ok: false };
       const checked = resultOf(body);
-      return checked ? { ok: true, sessionId: body.session_id, ...checked } : { ok: false };
+      return checked ? { ok: true, sessionId: body.session_id, ...checked } : { ok: false, heard: true };
     } catch {
       return { ok: false };
     }

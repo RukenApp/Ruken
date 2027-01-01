@@ -4,11 +4,12 @@ import { PREFIX } from "./prefix.js";
 export const general = {
   helpTop: "Ruken from your computer. The commands you will use most:",
   /** @param {string} prefix */
-  helpMore: (prefix) => `For every command: ${prefix} help all. For one: ${prefix} help <command>.`,
+  helpMore: (prefix) => `For every command: ${prefix} help all. For one: ${prefix} help <command>. In a script, put --json at the end of any command.`,
   /** @param {string} usage @param {string} summary */
   helpOne: (usage, summary) => `${usage}\n  ${summary}`,
-  /** @param {string} word */
-  unknownCommand: (word) => `I don't know "${word}". Type ${PREFIX} to see the commands.`,
+  /** @param {string} word @param {string} [meant] */
+  unknownCommand: (word, meant) =>
+    `I don't know "${word}".${meant ? ` Did you mean "${meant}"?` : ""} Type ${PREFIX} to see the commands.`,
   notSignedIn: `You're not signed in. Type: ${PREFIX} sign-in`,
   signInAgain: `Sign in again: ${PREFIX} sign-in`,
   cantReach: "Can't reach Ruken. Check your internet and try again.",

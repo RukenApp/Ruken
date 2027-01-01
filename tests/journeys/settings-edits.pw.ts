@@ -11,11 +11,12 @@ import { checkPage } from "./inbox/check-page.ts";
 import { sections } from "../../src/features/accounts/settings.ts";
 import { words as computers } from "../../src/lib/words/computers/en.ts";
 import { words } from "../../src/lib/words/en.ts";
+import { words as settingsWords } from "../../src/lib/words/settings/en.ts";
 import { words as emailWords } from "../../src/lib/words/email/en.ts";
 import { words as newsWords } from "../../src/lib/words/playernews/en.ts";
 
 // Settings when something is wrong with what somebody typed, or with the connection.
-const w = words.settings,
+const w = settingsWords,
   a = words.gettingIn,
   mail = emailWords.settings;
 type Account = Awaited<ReturnType<typeof settingsFixture>>;

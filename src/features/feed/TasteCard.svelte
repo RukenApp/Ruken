@@ -122,6 +122,7 @@
       reasons={reasons.filter(([code]) => code !== "other").map(([, label]) => label)}
       hide={only ? undefined : { title: w.stop, line: w.stopLine }}
       gone={w.gone}
+      about={"/g/" + game.slug}
       onsend={submit}
       onclose={() => (report === "thanks" && hidden ? onhide(game.slug) : onclose())}
     >
@@ -191,7 +192,7 @@
   .remove {
     display: none;
   }
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     .remove {
       display: block;
     }
@@ -235,13 +236,13 @@
       font-size: var(--text-sm);
     }
   }
-  @media (max-width: 37.5rem) and (orientation: portrait) {
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-width: 29.99rem) {
     .row:not(:lang(en)) {
       grid-template-columns: minmax(0, 1fr) repeat(2, 33%);
     }
   }
   /* Sideways the small line stands beside the name, so the rows and Report fit under each other. */
-  @media (max-height: 31.25rem) and (orientation: landscape) {
+  @media (max-height: 31.25rem) and (min-width: 30rem) and (orientation: landscape) {
     .row :global(.button),
     .foot :global(.button) {
       min-height: var(--feed-round-compact);

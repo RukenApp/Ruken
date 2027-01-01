@@ -32,6 +32,7 @@ export { default as CareCards } from "../CareCards.svelte";
 export { default as HeldMoney } from "../money/HeldMoney.svelte";
 export { default as How } from "../How.svelte";
 export { default as RukenMoney } from "../money/RukenMoney.svelte";
+export { default as Numbers } from "../Numbers.svelte";
 export { default as Owner } from "../Owner.svelte";
 export { default as Payday } from "../money/Payday.svelte";
 export { default as PaymentPage } from "../money/PaymentPage.svelte";

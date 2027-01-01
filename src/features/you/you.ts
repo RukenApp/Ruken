@@ -1,4 +1,4 @@
-import { pickMakerWords } from "../../lib/words/maker/index.ts";
+import { pickKindWords } from "../../lib/words/kinds/index.ts";
 import { systemClock } from "../../lib/clock.ts";
 import { chipsOf, markedGames, wishlistOf, type Player } from "../actions/actions.ts";
 import { gameCards, makerGameCount } from "../games/games.ts";
@@ -38,6 +38,21 @@ export async function library(
     wishlist,
     playtests: playtests.map(({ id, ...game }) => ({ ...game, poster: cards.get(id)?.poster ?? null })),
   };
+}
+
+/** The games they played last that can still be played, newest first. */
+export async function lastPlayed(viewer: Player, most: number) {
+  const history = await playedBy(viewer.userId);
+  const cards = await gameCards(
+    viewer,
+    history.map(({ gameId }) => gameId),
+  );
+  return history
+    .flatMap(({ gameId }) => {
+      const { name, slug, poster } = cards.get(gameId) ?? {};
+      return name && slug ? [{ name, slug, poster: poster ?? null }] : [];
+    })
+    .slice(0, most);
 }
 
 /**
@@ -101,7 +116,7 @@ export async function list(
 }
 
 export async function preferences(viewer: Player, languages: string[] = []) {
-  const labels: Record<string, string> = pickMakerWords(languages).questions.kinds;
+  const labels: Record<string, string> = pickKindWords(languages);
   return (await chipsOf(viewer)).flatMap(({ id, direction, kind, value, game, maker }) => {
     const name = kind === "game" ? game?.name : kind === "maker" ? maker?.makerPage?.name : (labels[value] ?? value);
     return name ? [{ id, name, direction }] : [];
