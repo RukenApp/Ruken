@@ -230,6 +230,10 @@
       min-width: var(--menu-item);
       min-height: var(--menu-item);
     }
+    /* No wider than the other places, so the column stays put when they switch to a studio. */
+    .as {
+      max-width: var(--menu-item);
+    }
     .solid {
       background: none;
     }

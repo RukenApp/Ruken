@@ -12,7 +12,7 @@ export const load: PageServerLoad = async event => {
   const { name } = maker(event, "private, no-store");
   if (!usingOpen(root) || !studio) error(404);
   return {
-    menu: false,
+    menu: "computer",
     keep: keepAs(event),
     name,
     as: studio.id,
