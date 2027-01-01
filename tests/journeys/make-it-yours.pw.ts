@@ -79,6 +79,9 @@ test("a maker picks colours, swaps two, picks a title font, and players see the 
   try {
     await openApp(page, path + "?edit=1");
     await state(page, "rest");
+    // The editor has no menu, so the page beside it starts at the edge.
+    await expect(page.locator("nav.menu")).toHaveCount(0);
+    await expect(page.locator(".preview .screen")).toHaveCSS("padding-left", "0px");
     await button(page, w.colours).click();
     await button(page, w.set(253)).click();
     await button(page, w.swap).click();
