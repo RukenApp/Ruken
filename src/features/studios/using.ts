@@ -56,7 +56,7 @@ export const NOT_AS_STUDIO: readonly Hidden[] = [
   "store",
 ];
 
-/** The studio in use as a page is told: whose photo stands in the menu, and which account its presses are for. */
+/** The studio in use as a page is told: whose photo stands in the menu, its name read aloud, and which account its presses are for. */
 export interface Using {
   id: string;
   name: string;
