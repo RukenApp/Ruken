@@ -41,7 +41,8 @@ stateDiagram-v2
   showing --> showing: next or previous clip
   showing --> loadingMore: near the end
   loadingMore --> showing
-  showing --> end: no more clips (#end, #end.followed, #end.yourturn)
+  showing --> showing: Fresh has no more to ask for, so its clips come again
+  showing --> end: no more clips in Followed or Your turn (#end.followed, #end.yourturn), or none at all in Fresh (#end)
   end --> showing: Back to Fresh / Watch them again
   state showing {
     [*] --> Fresh

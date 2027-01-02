@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { words } from "../../src/lib/words/en.ts";
 import { clip, player } from "../support/feed-actions.ts";
 import { openApp } from "../support/phone.ts";
+import { pull } from "../support/pull.ts";
 import { waitForState } from "../support/wait.ts";
 
 const feed = (page: Page) => page.locator("[data-feed]");
@@ -15,29 +16,6 @@ const tap = (page: Page, times: number) =>
       video.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     }
   }, times);
-/** A finger comes down on the first clip and moves down by `far`. */
-const pull = (page: Page, far: number) =>
-  page.locator("[data-moving]").evaluate(async (pager, far) => {
-    // One touch that moves along, as Safari does it.
-    const touch = { clientX: 100, clientY: 0 };
-    const at = (type: string, y: number) => {
-      touch.clientY = y;
-      pager.dispatchEvent(
-        Object.assign(new Event(type, { bubbles: true }), {
-          touches: type === "touchend" ? [] : [touch],
-          changedTouches: [touch],
-        }),
-      );
-    };
-    at("touchstart", 200);
-    // What answers the pull comes with the first touch.
-    const until = performance.now() + 5000;
-    while (!pager.querySelector("[data-pull]") && performance.now() < until) {
-      await new Promise(requestAnimationFrame);
-      at("touchmove", 200 + far);
-    }
-    at("touchend", 200 + far);
-  }, far);
 
 test("two taps on a clip like it and stay in the feed, and one tap opens its game", async ({ page }, info) => {
   const { finish, id, db } = await player(page, info, "724");

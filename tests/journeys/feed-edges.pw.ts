@@ -38,8 +38,9 @@ test("repeated pages never reorder the list, and with no more to ask for it goes
   });
   await last(page);
   await continued(page, grown);
+  const round = await ids(page);
   await last(page);
-  await continued(page, await ids(page));
+  await continued(page, round);
   expect(asked).toBe(1);
 });
 test("Fresh keeps playing and prefetching past a caught-up marker", async ({ page }) => {
