@@ -83,8 +83,9 @@ export const words = {
       line: "Un moyen d'atteindre le compte ou les données de quelqu'un.",
       title: "Signaler un problème de sécurité",
       lines: [
-        "Dis-nous ce que tu as trouvé et comment le voir. Laisse-nous le temps de le corriger avant d'en parler à quelqu'un d'autre, s'il te plaît.",
-        "Fais tes essais avec ton propre compte. Ne regarde pas les données des autres, et ne casse rien.",
+        "Dis-nous ce que tu as trouvé et comment le voir.",
+        "Utilise ton propre compte. Ne regarde pas, ne change pas et ne garde pas les données des autres. Ne ralentis pas Ruken, ne lui envoie pas une avalanche de requêtes, et n'essaie pas de tromper les gens. Laisse-nous le temps de corriger avant d'en parler à quelqu'un d'autre. Ça couvre ruken.io, les applis, l'outil en ligne de commande, le kit pour les jeux et le code public de Ruken, mais pas les jeux faits par d'autres personnes.",
+        "Si tu cherches des problèmes de sécurité de bonne foi et que tu suis les règles de cette page, on n'engagera pas d'action en justice contre toi et on ne demandera pas à la police de le faire. Tu as notre permission de chercher de cette façon, et ça n'enfreint pas nos Conditions. Si tu enfreins une règle sans le vouloir, arrête-toi et dis-le-nous, et la promesse tient toujours. On ne peut pas le promettre à la place de quelqu'un d'autre, comme l'auteur d'un jeu ou une entreprise à laquelle on fait appel.",
       ],
     },
     other: {

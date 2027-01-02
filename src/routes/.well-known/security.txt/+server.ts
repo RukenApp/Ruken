@@ -10,6 +10,7 @@ export const GET: RequestHandler = () =>
     [
       `Contact: ${PUBLIC_ORIGIN}/contact/security`,
       `Expires: ${new Date(systemClock.epochMs() + HALF_A_YEAR).toISOString()}`,
+      `Policy: ${PUBLIC_ORIGIN}/contact/security`,
       "Preferred-Languages: en",
       `Canonical: ${PUBLIC_ORIGIN}/.well-known/security.txt`,
       "",
