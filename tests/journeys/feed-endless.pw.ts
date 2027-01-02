@@ -92,7 +92,7 @@ test("a feed with one game goes on without end, by key, gamepad and finger, and 
   await page.goBack();
   await wentOn(page, place);
   await page.keyboard.press("ArrowDown");
-  await wentOn(page, ++place);
+  await wentOn(page, place + 1);
   expect(asked).toEqual([]);
 });
 
