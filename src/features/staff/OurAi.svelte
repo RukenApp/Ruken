@@ -85,6 +85,9 @@
     return Object.hasOwn(known, saw) ? known[saw] : undefined;
   }
   const stateOf = (name: string) => (saving === name ? "busy" : saving ? "disabled" : "rest");
+  /** A page costs so little that what was spent can be under a cent, which isn't nothing. */
+  const spentOnPages = (cents: number) =>
+    cents > 0 && cents < 1 ? w.pages.under(dollars(1, locale)) : w.pages.spent(dollars(Math.round(cents), locale));
   const count = (n: number) => new Intl.NumberFormat(locale).format(n);
   const inNumbers = (cents: number) => (cents / 100).toFixed(cents % 100 ? 2 : 0);
 
@@ -364,12 +367,13 @@
     </Tile>
     {#if rest}
       <Tile title={w.now}>
-        {@render facts(
-          (["decisions", "writer"] as const).map(name => ({
+        {@render facts([
+          { title: w.pages.title, line: `${w.pages[rest.pages.answers]}. ${spentOnPages(rest.pages.cents)}` },
+          ...(["decisions", "writer"] as const).map(name => ({
             title: services[name],
             line: serviceLine(name, rest.answers[name], services),
           })),
-        )}
+        ])}
       </Tile>
       <Tile title={w.quick.title}>
         {@render facts([
@@ -383,7 +387,8 @@
           {w.alone.line}
           {rest.pictures ? w.alone.holds.media : w.alone.holds.links}
           {#if rest.looks.on && !rest.looks.shut}{w.alone.harm + " "}{#if rest.looks.hides === "on"}{w.alone.bad +
-                " "}{/if}{/if}{w.alone.else}
+                " "}{/if}{/if}{#if rest.pages.answers === "working" || rest.pages.answers === "practice"}{w.alone
+              .pages + " "}{/if}{w.alone.else}
         </p>
       </Tile>
       <Tile title={w.writes.title}>{@render facts([w.writes.brief, w.writes.how])}</Tile>

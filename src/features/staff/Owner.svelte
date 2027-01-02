@@ -288,7 +288,7 @@
             title={w.services.names[name]}
             line={use === "notUsed"
               ? w.services.notUsed
-              : w.services.set + " · " + (use === "free" ? w.services.plan : w.services.own)}
+              : w.services.set + " · " + w.services[use === "free" ? "plan" : use]}
           />
         {/each}
         <Row

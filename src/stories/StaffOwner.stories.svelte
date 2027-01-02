@@ -18,6 +18,7 @@
     "decisions",
     "writer",
     "openai",
+    "anthropic",
     "pictures",
     "links",
     "domain",
@@ -40,7 +41,7 @@
     ],
     services: names.map(name => ({
       name,
-      use: free.includes(name) ? "free" : unused.includes(name) ? "notUsed" : "own",
+      use: free.includes(name) ? "free" : unused.includes(name) ? "notUsed" : name === "anthropic" ? "counted" : "own",
     })),
   };
   const token = "Qm7xT2vKp9LrWz4NbYd8Fg",

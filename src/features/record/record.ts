@@ -3,6 +3,7 @@ export { blot } from "./lines.ts";
 export {
   aiBudget,
   aiCallsAbout,
+  aiSpentOn,
   answerSpotCheck,
   appendRecord,
   callVerdict,

@@ -42,6 +42,7 @@ function access({ locals, params }: Event, power: Power) {
     checks: createChecks(locals.root),
     ai: locals.root.ai,
     pictures: locals.root.pictures,
+    translator: locals.root.translator,
     looker: locals.root.looker,
     looks: locals.root.looks,
     inviteOnly: locals.root.inviteOnly,
