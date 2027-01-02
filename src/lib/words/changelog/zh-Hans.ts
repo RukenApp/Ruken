@@ -3,6 +3,7 @@ import type { ChangelogWordsShape } from "./shape.ts";
 export const words = {
   title: "更新日志",
   intro: "Ruken的新变化，最新的在最前面。",
+  newsletter: "Ruken在Substack上的新闻通讯",
   kinds: { new: "新功能", changed: "变更", fixed: "修复" },
   ways: { contact: "联系我们", studio: "阅读制作者指南", rules: "阅读Ruken守则" },
   changes: {

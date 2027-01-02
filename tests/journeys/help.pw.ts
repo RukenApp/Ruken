@@ -145,9 +145,9 @@ test("every link on Help goes somewhere", async ({ page }) => {
     if (topic === "making") await expect(link(page, w.pay)).toHaveAttribute("href", "/how-makers-are-paid");
     await openApp(page, "/help");
   }
-  // The foot's own link to Help leads to the page this is on.
+  // The foot's own link to Help leads to the page this is on, and its links to other sites leave Ruken.
   for (const href of await page
-    .locator('footer a:not([href="/help"]), .help .rows a')
+    .locator('footer a[href^="/"]:not([href="/help"]), .help .rows a')
     .evaluateAll(links => links.map(a => a.getAttribute("href")))) {
     await page.locator(`:is(footer, .help) a[href="${href}"]`).first().click();
     await expect(page).not.toHaveURL("/help");

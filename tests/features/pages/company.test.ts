@@ -8,6 +8,7 @@ import { colourCodes, shown } from "../../../src/features/pages/company/colours.
 import { devices, fileOf, screens, TAKEN, type Device } from "../../../src/features/pages/company/screens.ts";
 import { publicMenu } from "../../../src/features/pages/frame/menu.ts";
 import { homeFacts } from "../../../src/features/pages/facts.ts";
+import { socials } from "../../../src/features/pages/socials.ts";
 import { jsonLd } from "../../../src/features/pages/json-ld.ts";
 import { words } from "../../../src/lib/words/company/en.ts";
 import { words as site } from "../../../src/lib/words/site/en.ts";
@@ -146,7 +147,13 @@ it("says what Ruken is in Home's facts, with no score and no number of players",
   const { "@context": context, "@graph": graph } = JSON.parse(jsonLd(homeFacts).replace(/<[^>]*>/g, ""));
   expect(context).toBe("https://schema.org");
   expect(graph).toEqual([
-    { "@type": "Organization", name: "Ruken", url: "https://ruken.io/", logo: "https://ruken.io/icon.png" },
+    {
+      "@type": "Organization",
+      name: "Ruken",
+      url: "https://ruken.io/",
+      logo: "https://ruken.io/icon.png",
+      sameAs: socials.map(({ href }) => href),
+    },
     { "@type": "WebSite", name: "Ruken", url: "https://ruken.io/" },
   ]);
 });

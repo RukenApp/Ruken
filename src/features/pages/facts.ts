@@ -1,10 +1,11 @@
 import type { Facts } from "./json-ld.ts";
+import { socials } from "./socials.ts";
 
 const url = "https://ruken.io/";
 /** What Home says Ruken is. */
 export const homeFacts: Facts = {
   "@graph": [
-    { "@type": "Organization", name: "Ruken", url, logo: url + "icon.png" },
+    { "@type": "Organization", name: "Ruken", url, logo: url + "icon.png", sameAs: socials.map(({ href }) => href) },
     { "@type": "WebSite", name: "Ruken", url },
   ],
 };

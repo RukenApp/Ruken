@@ -1426,6 +1426,7 @@ The gates are shut in production. The journeys use preview games, channels and m
 - `tests/journeys/home.pw.ts` › `Home still fits a phone with words at twice their size`
 - `tests/journeys/home.pw.ts` › `a new visitor is tracked by nothing until they choose`
 - `tests/journeys/home.pw.ts` › `Home is there to read and press before its script comes`. No page on the site waits behind the opening screen: the others show what the server drew under a thin line until they can be pressed. Ruken's own apps keep the whole screen.
+- Go to Ruken's own pages on other sites from the foot of every public page, and to its newsletter from the changelog. One line in `src/features/pages/socials.ts` adds a site: `tests/features/pages/frame.test.ts`, `tests/features/pages/company.test.ts`, `tests/journeys/home.pw.ts`, `tests/journeys/company.pw.ts`
 - `tests/stories/private-beta.pw.ts` › `Home's main button joins the wait list, or opens the feed for someone who is on it, and Play is no dead end`
 - What a shared link to a game or a person shows, and each tab's name: `tests/journeys/shared-links.pw.ts`
 - A feed with one game and one clip shows it once and ends: `tests/features/feed/service.test.ts` › `with one game, shows it once and ends`

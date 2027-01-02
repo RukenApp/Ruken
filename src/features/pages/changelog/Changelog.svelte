@@ -5,6 +5,7 @@
   import { pickChangelogWords } from "../../../lib/words/changelog/index.ts";
   import { pickCompanyWords } from "../../../lib/words/company/index.ts";
   import PageTop from "../PageTop.svelte";
+  import { SUBSTACK } from "../socials.ts";
   import { days, dayText } from "./changes.ts";
 
   const { locale } = getWords();
@@ -13,7 +14,14 @@
 </script>
 
 <div class="read" data-state="ready">
-  <PageTop title={w.title} line={w.intro} ways={[{ label: see, href: "/feed" }]} />
+  <PageTop
+    title={w.title}
+    line={w.intro}
+    ways={[
+      { label: see, href: "/feed" },
+      { label: w.newsletter, href: SUBSTACK },
+    ]}
+  />
   <div>
     {#each days as { on, changes } (on)}
       <section>

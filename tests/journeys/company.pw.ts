@@ -6,6 +6,7 @@ import { changes, days, dayText, OLD_POSTS, OPENED } from "../../src/features/pa
 import { words as log } from "../../src/lib/words/changelog/en.ts";
 import { fileOf, screens, TAKEN } from "../../src/features/pages/company/screens.ts";
 import { words as w } from "../../src/lib/words/company/en.ts";
+import { SUBSTACK } from "../../src/features/pages/socials.ts";
 import { words as frame } from "../../src/lib/words/public/en.ts";
 import { focused, layoutProblems } from "../support/layout.ts";
 import { PAD, plugInPad, pressPad } from "../support/pad.ts";
@@ -98,6 +99,7 @@ test("a reader sees what changed on Ruken, day by day, and follows a link under 
   await expect(body(page).locator("li > p")).toHaveText(changes.map(({ id }) => log.changes[id].line));
   await expect(body(page).locator("li > span")).toHaveText(changes.map(({ kind }) => log.kinds[kind]));
   await expect(link(page, w.see)).toHaveAttribute("href", "/feed");
+  await expect(link(page, log.newsletter)).toHaveAttribute("href", SUBSTACK);
   for (const { way } of changes) if (way) await expect(link(page, log.ways[way.says])).toHaveAttribute("href", way.to);
   await link(page, log.ways.contact).click();
   await expect(page).toHaveURL("/contact");
@@ -297,8 +299,8 @@ test("every link on About, the changelog and the Press kit goes somewhere", asyn
     expect(links.length).toBeGreaterThan(1);
     const here = new URL(page.url()).origin;
     for (const href of new Set(links)) {
-      // Ruken's code is the one link away from the site.
-      if (new URL(href).origin !== here) expect(href).toBe(w.about.github);
+      // Ruken's code and its newsletter are the links away from the site.
+      if (new URL(href).origin !== here) expect([w.about.github, SUBSTACK]).toContain(href);
       else expect((await page.request.get(href)).ok(), href).toBe(true);
     }
   }

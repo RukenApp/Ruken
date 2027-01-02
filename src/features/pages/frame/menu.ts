@@ -5,6 +5,11 @@ export interface MenuLink {
   label: string;
   href: `/${string}`;
 }
+/** A link that may also leave ruken.io. */
+export interface WayLink {
+  label: string;
+  href: MenuLink["href"] | `https://${string}`;
+}
 export interface PublicMenu {
   lines: (MenuLink & { icon: IconName })[];
   more: { label: string; links: MenuLink[] }[];

@@ -37,6 +37,7 @@ export const words = {
     signIn: "Se connecter",
   },
   back: "Retour au fil",
+  follow: "Suivre Ruken",
   closing: "Ruken, 2026. On ne te demande jamais ton code.",
 
   // Home. Every line here is true today (2026-12-22-public-pages-design.md, part 7).
