@@ -1670,7 +1670,8 @@ export const words = {
       title: "Never",
       line: "Change anything else, move money, ban or give strikes, let a game in, or answer police, courts or lawyers.",
     },
-    every: "Every AI answer is in the record. A call that judges something says how sure it is.",
+    every:
+      "Every AI answer is in the record, except translations of games' pages. A call that judges something says how sure it is.",
     see: "See everything it did",
     switches: "Turn one of its jobs off",
   },

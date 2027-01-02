@@ -16,8 +16,7 @@ export interface Away {
   until: string;
   cover: { id: string; name: string } | null;
 }
-/** How one outside service is, and never its key. `free` and `own` are set up: on a free plan, or with a bill nobody reads here. */
-/** `counted`: Ruken counts what it costs itself, call by call. */
+/** How one outside service is, and never its key. `free` and `own` are set up: on a free plan, or with a bill nobody reads here. `counted`: Ruken counts what it costs itself, call by call. */
 export type ServiceUse = "free" | "own" | "counted" | "notUsed";
 export interface OwnerView {
   now: number;
