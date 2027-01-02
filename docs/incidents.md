@@ -22,7 +22,7 @@ npx wrangler secret put "$NAME" --name ruken
 | `DIDIT_API_KEY`, `DIDIT_WEBHOOK_SECRET`, `COINFLOW_API_KEY`, `COINFLOW_WEBHOOK_SECRET` | `ruken`, made at each service | Age checks or payments wait until it is in. |
 | `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` | `ruken`, made at each service | The checks by AI wait. |
 | `CLOUDFLARE_API_TOKEN`, `DIRECT_DATABASE_URL`, `GAMES_ROUTE` | GitHub, environment `production` | Deploys fail until it is in. |
-| `CLOUDFLARE_PREVIEW_TOKEN` | GitHub, environment `preview` | Previews aren't published until it is in. |
+| `CLOUDFLARE_PREVIEW_TOKEN` | GitHub, environment `preview` (only `main` may use it) | Previews aren't published until it is in. Make it an account token with two permissions: Workers Editor for `ruken-preview` and `ruken-preview-games` only, and R2 Bucket Item Write for the bucket `ruken-preview-games` only. |
 | The database's password | Neon, and the Hyperdrive that `ruken` reads | Change it in Neon and in Hyperdrive one right after the other: the site can't read in between. |
 
 **`BETTER_AUTH_SECRET`** signs sign-ins. Sealed staff code apps and banned numbers are kept under keys that are made from it too, and they can't be made anew. So:
