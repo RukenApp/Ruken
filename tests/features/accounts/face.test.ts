@@ -23,10 +23,13 @@ it("shows a grown-up's photo while their page is up, and nobody else's", () => {
     expect(faceOf({ status: "active", ...person }, clock)).toBeNull();
 });
 
-it("gives every picture of a person its photo, on every screen but staff's", () => {
+/** A reported page keeps its photo under a cover until someone taps it, as it can be the reason for the report. */
+const COVERED = "features/staff/PageCase.svelte";
+
+it("gives every picture of a person its photo, on every screen, staff's too", () => {
   const without = readdirSync("src", { recursive: true, encoding: "utf8" })
     .map(file => file.replaceAll("\\", "/"))
-    .filter(file => file.endsWith(".svelte") && !file.startsWith("stories/") && !file.startsWith("features/staff/"))
+    .filter(file => file.endsWith(".svelte") && !file.startsWith("stories/") && file !== COVERED)
     .flatMap(file =>
       [...readFileSync(join("src", file), "utf8").matchAll(/<Face\b(?:[^>{]|\{[^}]*\})*>/g)]
         .filter(([tag]) => !/\ssrc=|\{src\}/.test(tag))

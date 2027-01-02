@@ -16,6 +16,7 @@
   const person: PersonView = {
     id: "f".repeat(24),
     name: "Rae",
+    photo: null,
     own: false,
     job: "checker",
     firstWeek: true,
@@ -44,6 +45,7 @@
     at: "2026-12-22T15:00Z",
     actor: "person",
     actorName: "Rae",
+    photo: null,
     job: "checker",
     action,
     room: "reports",

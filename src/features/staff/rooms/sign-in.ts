@@ -2,7 +2,7 @@ import type { Cookies } from "@sveltejs/kit";
 import { STAFF_SESSION_SECONDS } from "../../../lib/account-rules.ts";
 import { systemClock } from "../../../lib/clock.ts";
 import type { AppRoot as Root } from "../../../lib/server/root.ts";
-import { accountsOf, cookiePolicy } from "../../accounts/accounts.ts";
+import { accountsOf, cookiePolicy, facesOf } from "../../accounts/accounts.ts";
 import { accessRows } from "../store/access.ts";
 import { toBase32 } from "../totp.ts";
 import type { Door } from "./sign-in.browser.ts";
@@ -70,7 +70,8 @@ export function staffDoor(root: Root, clock = systemClock) {
       if (standing.paused) return { state: "paused" };
       if (standing.hasApp) {
         const state = standing.locked ? "locked" : standing.asked ? "lost-sent" : "code";
-        return { state, name, ask: standing.ask, asked: standing.asked };
+        const photo = (await facesOf([userId], clock))(userId);
+        return { state, name, photo, ask: standing.ask, asked: standing.asked };
       }
       const secret = standing.fresh ? await rows.setUpSecret(userId, viewer.sessionId, root.staff.sealKey) : null;
       if (!secret) return { state: "password", name };

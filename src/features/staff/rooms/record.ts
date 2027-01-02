@@ -2,7 +2,7 @@ import { chicagoDayOf, systemClock } from "../../../lib/clock.ts";
 import type { RateLimitResult } from "../../../lib/server/rate-limit.ts";
 import { pickStaffWords } from "../../../lib/words/staff/index.ts";
 import { namesOf, recordLines, type Press, type RecordLine, type RecordShow, type See } from "../../record/record.ts";
-import { selvesOf } from "../../accounts/accounts.ts";
+import { facesOf, selvesOf } from "../../accounts/accounts.ts";
 import { GameError } from "../../games/games.ts";
 import { FIX_ASK, holdsNamed } from "../../money/money.ts";
 import { empty, ownOf, type Decider, type Own, type Whose } from "../../actions/actions.ts";
@@ -122,6 +122,7 @@ async function holdsIn(lines: RecordLine[]) {
 export async function roomLines(lines: RecordLine[], { userId }: Pick<Access, "userId">): Promise<RoomLine[]> {
   const games = await gamesOf(lines),
     holds = await holdsIn(lines),
+    faces = await facesOf(lines.map(({ actorId }) => actorId)),
     can = lines.some(({ action }) => action === "hold.make") ? await atWork() : null;
   // The why of a hold is the note about who is behind it. Someone whose money it is reads that nowhere while somebody else can look, as in Held payouts.
   const isKept = ({ id, action }: RecordLine) =>
@@ -136,12 +137,28 @@ export async function roomLines(lines: RecordLine[], { userId }: Pick<Access, "u
   return lines
     .map(line => ({ ...line, why: isKept(line) ? null : line.why }))
     .map(
-      ({ id, at, actor, actorName, job, action, room, why, doneAlone, subjectKind, subjectId, subjectName, detail }) =>
+      ({
+        id,
+        at,
+        actor,
+        actorId,
+        actorName,
+        job,
+        action,
+        room,
+        why,
+        doneAlone,
+        subjectKind,
+        subjectId,
+        subjectName,
+        detail,
+      }) =>
         ({
           id,
           at,
           actor,
           actorName,
+          photo: faces(actorId),
           job,
           action,
           room,

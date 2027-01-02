@@ -1,4 +1,5 @@
 <script module lang="ts">
+  import photo from "./clips/ladder/maker-photo.jpg";
   import { defineMeta } from "@storybook/sveltekit";
   import {
     Team,
@@ -12,6 +13,7 @@
   const row = (letter: string, name: string, job: TeamRow["job"], more: Partial<TeamRow> = {}): TeamRow => ({
     id: letter.repeat(24),
     name,
+    photo: null,
     own: false,
     job,
     firstWeek: false,
@@ -21,7 +23,7 @@
     left: null,
     ...more,
   });
-  const ava = row("a", "Ava", "owner", { own: true }),
+  const ava = row("a", "Ava", "owner", { own: true, photo }),
     long = "Bartholomew Featherstonehaugh-Cholmondeley";
   const view: TeamView = {
     makesLeads: true,

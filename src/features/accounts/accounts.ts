@@ -79,6 +79,7 @@ export {
   quietTeam,
   selvesOf,
   selvesOfAll,
+  facesOf,
   staffRolesOf,
   startPurge,
   stopSelling,

@@ -1,4 +1,5 @@
 <script module lang="ts">
+  import photo from "./clips/ladder/maker-photo.jpg";
   import { defineMeta } from "@storybook/sveltekit";
   import {
     Desk,
@@ -463,6 +464,7 @@
   } as const;
   const shell = (job: Shell["job"], name = "Ava", firstWeek = false): Shell => ({
     name,
+    photo: name === "Ava" ? photo : null,
     job,
     firstWeek,
     ticked: false,

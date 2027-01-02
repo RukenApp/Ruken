@@ -274,7 +274,9 @@
     {:else}
       {@render head(w.title, w.line)}
       <p class="who">
-        <span class="face" aria-hidden="true"><Face name={door.name} size="small" /></span><span>
+        <span class="face" aria-hidden="true">
+          <Face src={door.photo ?? undefined} name={door.name} size="small" />
+        </span><span>
           <b>{door.name}</b> · {w.who}
         </span>
       </p>

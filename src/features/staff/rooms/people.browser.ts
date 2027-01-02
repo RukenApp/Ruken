@@ -9,6 +9,7 @@ import type { CodeProblem } from "./asks.browser.ts";
 export interface TeamRow {
   id: string;
   name: string;
+  photo: string | null;
   own: boolean;
   job: StaffJob;
   firstWeek: boolean;

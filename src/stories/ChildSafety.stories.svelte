@@ -168,6 +168,7 @@
   ];
   const shell: Shell = {
     name: "Ava",
+    photo: null,
     job: "owner",
     firstWeek: false,
     ticked: false,
