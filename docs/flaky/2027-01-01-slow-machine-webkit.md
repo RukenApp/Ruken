@@ -1,7 +1,0 @@
-# Two tests that a slow machine broke, and a clip that stayed on "Loading" (WebKit)
-
-All three are from the full run [53200729442](https://github.com/RukenApp/Ruken/actions/runs/53200729442) on 507076d2d (2027-01-01), each once. Nothing in that change touches the feed or `use-as`.
-
-- **`tests/journeys/creators/feed.pw.ts` › "a late answer leaves the current game and the next one in place"**, computer, journeys webkit 5/6, second attempt. It waited for an answer that never came. The page gives up on that question after ten seconds, and the test took about 15 before it let the answer go. With an eleven second wait put in there it fails the same way every time. **Fix:** in this test the page waits longer.
-- **`tests/journeys/studio/use-as.pw.ts` › "a studio follows back, its team sees who did it, ..."**, tablet, journeys webkit 3/6. "Navigation to /me is interrupted by another navigation": it opened the next page while "Load it again" was still loading this one. It didn't come back in 15 tries in CI's own WebKit, so the cause is likely and not proven. **Fix:** the test waits for that load.
-- **`tests/journeys/game-page.pw.ts` › "tapping a clip opens the bento game page ..."**, computer, journeys webkit 5/6. After Back the clip stayed on `loading` for ten seconds. It didn't come back in 40 tries in CI's own WebKit. Cause not known, and nothing changed for it. See also `2026-12-29-feed-clip-webkit.md`.

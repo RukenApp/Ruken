@@ -377,7 +377,7 @@ export const words = {
         "Só conta jogar de verdade. O jogo está na sua tela, e você está usando. Um jogo esquecido em uma aba escondida não soma nada.",
         "Um autor jogando o próprio jogo não soma nada. A equipe do Ruken jogando também não.",
         "Jogos que estão empatados trocam de lugar de um dia para o outro.",
-        "Quando você já viu todos os jogos, o feed recomeça. Enquanto o Ruken tiver só um, ele acaba depois desse.",
+        "Quando você já viu todos os jogos, o feed recomeça.",
         "Jogos feitos para adultos não aparecem no feed.",
         "Para autores. Você pode adicionar mais de um clipe por jogo. Se as pessoas assistem ao seu clipe mas não tocam em Jogar, nós avisamos. Números, no Estúdio, mostra qual clipe faz mais pessoas jogarem.",
         "O que guardamos só para nós. Não contamos os números exatos, para que ninguém possa trapacear no feed.",

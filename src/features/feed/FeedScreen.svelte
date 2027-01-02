@@ -34,7 +34,7 @@
   import FeedPager from "./FeedPager.svelte";
   import SoundCue from "./SoundCue.svelte";
   import { sound } from "./sound.ts";
-  import { append, emptyList, goRound, type FirstPage } from "./item-list.ts";
+  import { append, emptyList, goRound, restored, type FirstPage } from "./item-list.ts";
   import { keyOf, leavesTab, pressOf } from "./presses.ts";
   import { destination, playPath, rememberPress, takePress } from "./share.ts";
   import { TABS, stepOfWheel, stepOfSwipe, tabFrom, onBrowserEdge, WHEEL_STILL, type TabKey } from "./tabs.ts";
@@ -180,7 +180,7 @@
         known = maker && now.get(maker.handle);
       return maker && known ? { ...clip, maker: { ...maker, photo: known.photo, following: known.following } } : clip;
     });
-    list = { ...append(emptyList<FeedClip>(), { clips, next: saved.next }), end: saved.end };
+    list = restored<FeedClip>(clips, saved);
     machine = loader.create("ready");
     index = Math.min(Math.max(0, saved.index), saved.items.length - 1);
     held = takeFrame();
