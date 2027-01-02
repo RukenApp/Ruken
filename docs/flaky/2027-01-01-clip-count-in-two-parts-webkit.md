@@ -5,4 +5,4 @@
 - **What it said:** the last count had `played` and `watched` and no `shown`.
 - **Cause:** the page sends what it has every ten seconds (`src/features/feed/clip-count.ts`). Here that moment fell between the clip being shown and Play being pressed, so `shown` had gone ahead on its own. The page was right, and the test looked only at the last message.
 - **Fix:** the test adds up every message about the clip.
-- **Open until** the job passes on two pushes in a row.
+- **Open until** the job passes on the first try in two full runs in a row.

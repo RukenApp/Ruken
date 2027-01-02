@@ -5,4 +5,4 @@
 - **What it said:** it waited for an answer that never came.
 - **Cause:** the page gives up on that question after ten seconds, and on that machine the test took about 15 before it let the answer go. With an eleven second wait put in there it fails the same way every time.
 - **Fix:** in this test the page waits longer.
-- **Open until** the job passes on two pushes in a row.
+- **Open until** the job passes on the first try in two full runs in a row.

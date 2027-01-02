@@ -4,4 +4,4 @@
 - **What they said:** "Navigation to /me is interrupted by another navigation", and the same for `/make`.
 - **Cause:** likely, not proven. Each had just pressed something that loads a page, and opened the next address before that load was over. In WebKit the first load then won. The first test didn't fail in 15 tries in CI's own WebKit.
 - **Fix:** `openApp` opens the address once more when this is what the browser says. Any other fault still fails the test. The first test also waits for the page it loads again.
-- **Open until** the job passes on two pushes in a row.
+- **Open until** the job passes on the first try in two full runs in a row.
