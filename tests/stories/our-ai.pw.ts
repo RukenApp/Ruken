@@ -290,6 +290,11 @@ test("that it does nothing else comes after all that our AI does alone", async (
       story,
     ).toHaveText(/It does nothing else by itself\.$/);
   }
+  // Pages go out in other languages with nobody checking them, which is said only while they do.
+  const pages = page.getByText("It puts games' pages in other languages");
+  await expect(pages).toBeVisible();
+  await open(page, "OurAi no limit");
+  await expect(pages).toHaveCount(0);
 });
 
 test("that nothing checks new posts, and why, comes first in the first card, in red", async ({ page }) => {

@@ -796,7 +796,8 @@ it("never says who wrote or reported what a call was about", async () => {
 it("says whether games' pages are put in other languages now, and what that cost this month", async () => {
   const pages = async (translator: string) =>
     ((await (await visit("owner", "/staff/ai", { translator })).json()) as OurAiView).rest!.pages;
-  // A key with no limit pays for nothing.
+  // A key with no limit pays for nothing. The made-up translator needs no money.
+  expect(await pages("fake")).toEqual({ answers: "practice", cents: 0 });
   expect(await pages("vendor")).toEqual({ answers: "resting", cents: 0 });
   expect((await limit({ cents: 500, was: 0 })).status).toBe(200);
   expect(await pages("vendor")).toEqual({ answers: "working", cents: 0 });

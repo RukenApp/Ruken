@@ -49,6 +49,7 @@ const root = {
   pictures: { name: "off" },
   links: { name: "local" },
   looker: { name: "off" },
+  translator: { name: "off" },
   uses: {},
 };
 const member = "seed-member-one",

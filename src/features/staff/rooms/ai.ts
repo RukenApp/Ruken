@@ -270,6 +270,8 @@ export async function ourAi(access: Access): Promise<OurAiView> {
   const answers = ({ name }: { name: string }, lane: "staff" | "languages" = "staff"): Answers => {
     const stop = stopOf(lane);
     if (name === "off") return "resting";
+    // The made-up translator asks for no money, so nothing stops it.
+    if (name === "fake" && lane === "languages") return "practice";
     if (stop) return stop === "over" ? "stopped" : "resting";
     return name === "fake" ? "practice" : "working";
   };

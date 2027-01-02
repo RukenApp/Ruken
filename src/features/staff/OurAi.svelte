@@ -387,7 +387,8 @@
           {w.alone.line}
           {rest.pictures ? w.alone.holds.media : w.alone.holds.links}
           {#if rest.looks.on && !rest.looks.shut}{w.alone.harm + " "}{#if rest.looks.hides === "on"}{w.alone.bad +
-                " "}{/if}{/if}{w.alone.else}
+                " "}{/if}{/if}{#if rest.pages.answers === "working" || rest.pages.answers === "practice"}{w.alone
+              .pages + " "}{/if}{w.alone.else}
         </p>
       </Tile>
       <Tile title={w.writes.title}>{@render facts([w.writes.brief, w.writes.how])}</Tile>

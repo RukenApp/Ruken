@@ -175,7 +175,7 @@ export const playedBy = async (db: Tx, actorId: string, since: Date, gameId: str
 export const aiCallsAbout = (gameId: string, purpose: string, since: Date) =>
   prisma().aiCall.count({ where: { subjectKind: "game", subjectId: gameId, purpose, at: { gt: since } } });
 
-/** What the AI's calls for one purpose have cost since the month began in Chicago, in micros. One that broke off is in it too. */
+/** What the AI's calls for one purpose have cost since the month began in Chicago, in micros. One that broke off is in it too, and one that ran over midnight is in the month it ended in. */
 export async function aiSpentOn(purpose: string, at: Date) {
   const from = startOf(Temporal.PlainDate.from(monthDay(at)));
   const { _sum } = await prisma().aiCall.aggregate({
