@@ -10,7 +10,13 @@ import { lookAgain, waitForState } from "../../support/wait.ts";
 import { checkPage } from "../inbox/check-page.ts";
 
 test("a clip that is watched and played from is counted, and what brought the play is kept", async ({ page }) => {
-  const member = await player(page);
+  const member = await player(page),
+    told: { clip: string }[] = [];
+  // The page sends what it has every ten seconds, so a slow run hears of one clip in two parts.
+  page.on("request", request => {
+    if (new URL(request.url()).pathname === "/api/feed/clips")
+      told.push(...(request.postDataJSON() as { clips: { clip: string }[] }).clips);
+  });
   try {
     await openApp(page, "/feed");
     const current = page.locator("[data-current=true]");
@@ -45,21 +51,15 @@ test("a clip that is watched and played from is counted, and what brought the pl
         ),
       ).toBe("watched"),
     );
-    const told = page.waitForRequest(
-      request => new URL(request.url()).pathname === "/api/feed/clips" && request.postData()!.includes('"played":true'),
-    );
+    const clip = poster!.match(/clips\/(\w+)\/mp4/)![1] + "/" + poster!.match(/mp4\/([\w-]+)\//)![1];
     await page.locator(".info .play").click();
-    const { clips } = (await told).postDataJSON() as { clips: { clip: string }[] };
-    expect(clips.at(-1)).toEqual({
-      clip: poster!.match(/clips\/(\w+)\/mp4/)![1] + "/" + poster!.match(/mp4\/([\w-]+)\//)![1],
-      shown: true,
-      watched: true,
-      played: true,
-    });
+    await expect
+      .poll(() => Object.assign({}, ...told.filter(part => part.clip === clip)))
+      .toEqual({ clip, shown: true, watched: true, played: true });
     await expect(page).toHaveURL("/play/" + slug);
     await playing(page);
     await expect.poll(() => member.brought()).toEqual(["feed"]);
-    const day = await member.clipDay(clips.at(-1)!.clip.split("/")[1]!);
+    const day = await member.clipDay(clip.split("/")[1]!);
     expect(Math.min(day.shown, day.watched, day.played)).toBeGreaterThan(0);
   } finally {
     await member.cleanup();

@@ -33,10 +33,12 @@ export function watchPlayer(machine: Player, clock: Clock = realClock) {
 
 /** A browser may accept the first press but deny audible autoplay on the next element. */
 export async function playClip(
-  clip: Pick<HTMLVideoElement, "muted" | "play">,
+  clip: Pick<HTMLVideoElement, "muted" | "play" | "seeking" | "readyState" | "load">,
   current: () => boolean,
   refused: () => void,
 ) {
+  // WebKit can drop a hidden clip's file in the middle of a jump. That jump never ends, and holds the clip still for good.
+  if (clip.seeking && !clip.readyState) clip.load();
   try {
     await clip.play();
   } catch (error) {

@@ -30,11 +30,14 @@ it("leaving before playback dismisses the cue for the rest of the visit", () => 
   expect(get(sound).cue).toBe(false);
 });
 
+const settled = { seeking: false, readyState: 4, load() {} };
+
 it("retries a refused audible start muted and turns the speaker off", async () => {
   const sound = createSound();
   sound.keepSound(true);
   const starts: boolean[] = [];
   const next = {
+    ...settled,
     muted: !sound.soundWanted(),
     async play() {
       starts.push(this.muted);
@@ -55,9 +58,31 @@ it("a late refusal from a departed clip cannot silence the new one", async () =>
   const sound = createSound();
   sound.keepSound(true);
   await playClip(
-    { muted: false, play: () => Promise.reject(new DOMException("Denied", "NotAllowedError")) },
+    { ...settled, muted: false, play: () => Promise.reject(new DOMException("Denied", "NotAllowedError")) },
     () => false,
     () => sound.keepSound(false),
   );
   expect(sound.soundWanted()).toBe(true);
+});
+
+it("starts a clip afresh when its file went in the middle of a jump, and only then", async () => {
+  const start = async (seeking: boolean, readyState: number) => {
+    const asked: string[] = [];
+    await playClip(
+      {
+        muted: true,
+        seeking,
+        readyState,
+        load: () => void asked.push("load"),
+        play: async () => void asked.push("play"),
+      },
+      () => true,
+      () => {},
+    );
+    return asked;
+  };
+  expect(await start(true, 0)).toEqual(["load", "play"]);
+  // A jump under way ends by itself, and a clip that hasn't loaded yet is on its way.
+  expect(await start(true, 4)).toEqual(["play"]);
+  expect(await start(false, 0)).toEqual(["play"]);
 });
