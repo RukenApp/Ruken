@@ -73,7 +73,7 @@ export default defineConfig({
               groups: [
                 {
                   name: "frame",
-                  test: /\/src\/(?:lib\/ui\/(?:ahead|Later|SignInAskCard|GamepadHelpCard|Button|IconButton|LanguageButton|MessagePage|MenuBar|TopRow|Wordmark|ProgressBar|Switch|menu-first)|features\/shell\/(?:LanguagePicker|PageMenu|connection|consent|own-link))\./,
+                  test: /\/src\/(?:lib\/ui\/(?:ahead|Later|SignInAskCard|GamepadHelpCard|Button|IconButton|LanguageButton|MessagePage|MenuBar|TopRow|Wordmark|ProgressBar|Switch|menu-first|HintRow|NoConnectionCard|held-clips|moves)|features\/shell\/(?:LanguagePicker|PageMenu|connection|consent|own-link)|lib\/pad\/input-way|lib\/machines\/account)\./,
                 },
               ],
             },

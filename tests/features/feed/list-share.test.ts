@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { append, emptyList, goRound } from "../../../src/features/feed/item-list.ts";
+import { append, emptyList, goRound, restored } from "../../../src/features/feed/item-list.ts";
 import { destination, shareTargets, rememberPress, takePress } from "../../../src/features/feed/share.ts";
 const clip = (round: number, id: string) => ({ id, key: `${round}~${id}` });
 
@@ -68,9 +68,28 @@ test("a feed that has no more goes round its own clips again, each place with it
   expect(goRound(many, [])).toBe(many);
 
   // Back restores the list from its items, and no place is lost.
-  const restored = append(emptyList<ReturnType<typeof clip>>(), { clips: second.items, next: null });
-  expect(entries(restored)).toEqual(entries(second));
-  expect(entries(goRound(restored, restored.items)).slice(6)).toEqual(["a#3", "b#3", "c#3"]);
+  const left = restored(second.items, second);
+  expect(entries(left)).toEqual(entries(second));
+  expect(entries(goRound(left, left.items)).slice(6)).toEqual(["a#3", "b#3", "c#3"]);
+});
+
+test("Back keeps every place where it was, also where hiding a game left the same clip twice in a row", () => {
+  const rounds = append(emptyList<ReturnType<typeof clip>>(), {
+    clips: [clip(0, "a"), clip(0, "b"), clip(0, "c"), clip(1, "b"), clip(1, "a"), clip(1, "c")],
+    next: "more",
+  });
+  const shown = rounds.items.filter(item => item.id !== "c");
+  const left = restored(shown, rounds);
+  expect(left.items.map(item => item.id)).toEqual(["a", "b", "b", "a"]);
+  expect(left.next).toBe("more");
+
+  // What comes after has names of its own, from the server and from going round, and a second Back loses nothing either.
+  const more = append(left, { clips: [clip(1, "a"), clip(2, "b"), clip(2, "a")], next: null });
+  const round = goRound(more, more.items);
+  const names = round.items.map(item => item.entryKey);
+  expect(names).toHaveLength(8);
+  expect(new Set(names).size).toBe(8);
+  expect(restored(round.items, round).items.map(item => item.entryKey)).toEqual(names);
 });
 
 test("share targets encode the game and consume a pending press once", () => {
