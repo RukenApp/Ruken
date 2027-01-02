@@ -11,9 +11,7 @@ import { waitForState } from "../support/wait.ts";
 import { checkPage } from "./inbox/check-page.ts";
 
 const ABOUT = "Hop over the clouds.",
-  NEWS = "The clouds move faster now.",
-  // The clip is there. WebKit on Linux can't always play it on, which is another test's to say.
-  ON_SCREEN = /^(playing|stalled)$/;
+  NEWS = "The clouds move faster now.";
 
 /** A new game with nothing translated yet. */
 async function clouds(db: ReturnType<typeof accountFixture>["db"]) {
@@ -143,7 +141,7 @@ test("a translation that comes while the clip under the page is on screen moves 
     await openApp(page, "/g/" + slug);
     await clipLiesUnder(page);
     await page.goBack();
-    await waitForState(clip, ON_SCREEN);
+    await waitForState(clip, "playing");
     const before = reads,
       answer = page.waitForResponse("**/translation");
     arrives.resolve();
@@ -161,7 +159,7 @@ test("a translation that comes while the clip under the page is on screen moves 
     await waitForState(game, "ready");
     await expect(translated).toBeVisible();
     await game.locator("[data-pad-back]").first().click();
-    await waitForState(clip, ON_SCREEN);
+    await waitForState(clip, "playing");
     await expect(page).toHaveURL("/g/" + slug);
   } finally {
     arrives.resolve();
