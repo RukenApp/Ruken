@@ -63,6 +63,7 @@ const room = ({
     checked: 60,
     disagreed: 1,
     answers: { decisions: "practice", writer: "resting" },
+    pages: { answers: "working", cents: 0 },
     pictures: false,
   },
 });

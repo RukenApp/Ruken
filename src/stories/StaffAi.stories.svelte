@@ -72,6 +72,7 @@
     checked: 60,
     disagreed: 1,
     answers: { decisions: "practice", writer: "resting" },
+    pages: { answers: "working", cents: 0.04 },
     pictures: false,
   };
   const view: OurAiView = { spots, rest };
@@ -80,6 +81,7 @@
   const stopped = with_({
     stopped: ["words", "pictures", "staff", "rest_money"],
     answers: { decisions: "stopped", writer: "stopped" },
+    pages: { answers: "stopped", cents: 312 },
   });
 </script>
 
@@ -141,6 +143,7 @@
         checked: 0,
         disagreed: 0,
         answers: { decisions: "resting", writer: "resting" },
+        pages: { answers: "resting", cents: 0 },
       },
     }}
   />

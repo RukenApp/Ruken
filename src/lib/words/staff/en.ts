@@ -1563,6 +1563,15 @@ export const words = {
   ai: {
     title: "Our AI",
     now: "Who answers now",
+    pages: {
+      title: "Game pages in other languages",
+      working: "On",
+      practice: "Practice answers",
+      resting: "Resting. Pages show as their makers wrote them",
+      stopped: "It stopped itself. Pages show as their makers wrote them",
+      spent: (amount: string) => `${amount} spent this month`,
+      under: (amount: string) => `Less than ${amount} spent this month`,
+    },
     month: "Spent this month",
     spent: (spent: string, limit: string) => `${spent} of a ${limit} limit`,
     held: (amount: string) => `${amount} more is set aside for calls that aren't over.`,

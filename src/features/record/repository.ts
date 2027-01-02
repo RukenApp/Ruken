@@ -175,6 +175,16 @@ export const playedBy = async (db: Tx, actorId: string, since: Date, gameId: str
 export const aiCallsAbout = (gameId: string, purpose: string, since: Date) =>
   prisma().aiCall.count({ where: { subjectKind: "game", subjectId: gameId, purpose, at: { gt: since } } });
 
+/** What the AI's calls for one purpose have cost since the month began in Chicago, in micros. One that broke off is in it too. */
+export async function aiSpentOn(purpose: string, at: Date) {
+  const from = startOf(Temporal.PlainDate.from(monthDay(at)));
+  const { _sum } = await prisma().aiCall.aggregate({
+    where: { purpose, at: { gte: from } },
+    _sum: { costMicros: true },
+  });
+  return Number(_sum.costMicros ?? 0);
+}
+
 /** Whether the send-back made at this moment was Ruken AI's own. */
 export const sentBackByAi = async (db: Tx, gameId: string, at: Date) =>
   !!(await db.staffRecord.count({
