@@ -1,7 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
 import { words } from "../../src/lib/words/en.ts";
-import { player } from "../support/feed-actions.ts";
+import { makeSignature } from "better-auth/crypto";
+import { accountFixture, secret } from "../support/accounts.ts";
+import { player, selectClip } from "../support/feed-actions.ts";
 import { clipLiesUnder, fanClipsAreIn } from "../support/game-page.ts";
+import { HOME_GAME } from "../support/home-game.ts";
 import { openApp, pageRoot, presetConsent, tabKey } from "../support/phone.ts";
 import { waitForState } from "../support/wait.ts";
 
@@ -46,6 +49,72 @@ test("the maker's name on a clip and on the game's page opens their page, and Ba
   await expect(clip).toBeVisible();
   await clip.press("Enter");
   await expect(page).toHaveURL("/@test-pixel");
+});
+
+test("a maker's own name opens their page from the clip and the game, and keys keep it clear of the top row", async ({
+  page,
+}, info) => {
+  const { db } = accountFixture(page, info, "618");
+  const token = crypto.randomUUID(),
+    name = "Test Maker Pixel";
+  await db.session.create({ data: { userId: "seed-maker-pixel", token, expiresAt: new Date("2099-01-01") } });
+  const value = encodeURIComponent(token + "." + (await makeSignature(token, secret)));
+  await page.context().addCookies([{ name: "rk_session", value, url: "http://localhost:4173", httpOnly: true }]);
+  try {
+    await openApp(page, "/g/test-orbit-hop");
+    await expect(game(page).locator(".own")).toBeVisible();
+    const link = game(page).getByRole("link", { name, exact: true });
+    // The stop after it is right under the top row, so the way back to it leads behind that.
+    const next = page.getByRole("group", { name: w.tags }).getByRole("button").first();
+    await next.focus();
+    await next.evaluate(tag => {
+      const row = document.querySelector(".top-wrap header")!.getBoundingClientRect().bottom;
+      for (let box = tag.parentElement; box; box = box.parentElement)
+        box.scrollTop += tag.getBoundingClientRect().top - row - 4;
+    });
+    await page.keyboard.press(tabKey(page).replace("Tab", "Shift+Tab"));
+    await expect(link).toBeFocused();
+    await expect
+      .poll(async () => {
+        const row = (await page.locator(".top-wrap header").boundingBox())!;
+        return (await link.boundingBox())!.y - row.y - row.height;
+      })
+      .toBeGreaterThanOrEqual(0);
+    await link.press("Enter");
+    await expect(page).toHaveURL("/@test-pixel");
+    await openApp(page, "/feed");
+    await selectClip(page, "test-orbit-hop");
+    await expect(button(page, "Follow")).toHaveCount(0);
+    await page.locator(".info").getByRole("link", { name, exact: true }).click();
+    await expect(page).toHaveURL("/@test-pixel");
+  } finally {
+    await db.session.deleteMany({ where: { token } });
+    await db.$disconnect();
+  }
+});
+
+test("a maker with no page of their own yet has a name that leads nowhere", async ({ page }) => {
+  await openApp(page, "/g/" + HOME_GAME.slug);
+  await expect(game(page).locator(".maker")).toContainText(HOME_GAME.maker);
+  await expect(game(page).locator(".maker").getByRole("link")).toHaveCount(0);
+});
+
+test("a maker followed on their page is followed on the clip that Back returns to", async ({ page }, info) => {
+  const someone = await player(page, info, "617");
+  try {
+    await openApp(page, "/feed");
+    await selectClip(page, "test-orbit-hop");
+    const info = page.locator(".info");
+    await info.getByRole("link", { name: "Test Maker Pixel", exact: true }).click();
+    await expect(page).toHaveURL("/@test-pixel");
+    await page.locator("[data-maker-page] .follow").click();
+    await expect.poll(() => someone.db.makerFollow.count({ where: { followerId: someone.id } })).toBe(1);
+    await page.goBack();
+    await expect(info.getByRole("link", { name: "Test Maker Pixel", exact: true })).toBeVisible();
+    await expect(info.locator(".follow")).toHaveAttribute("aria-pressed", "true");
+  } finally {
+    await someone.finish();
+  }
 });
 
 test("More from this maker opens the next game, and Back returns to the first", async ({ page }) => {

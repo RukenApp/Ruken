@@ -355,7 +355,7 @@
 
 <style>
   /* What takes the focus stays clear of the top row, or a gamepad skips what is beside it. */
-  section :global(button) {
+  section :global(:is(button, a)) {
     scroll-margin-block-start: calc(var(--top-row-height) + var(--space-2));
   }
   .badge {
