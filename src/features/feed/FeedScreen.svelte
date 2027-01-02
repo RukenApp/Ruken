@@ -172,12 +172,13 @@
     request?.abort();
     request = undefined;
     fresh = null;
-    // A maker can have changed their photo since. The page that just came has the one they have now, for those on it.
-    const faces = new Map(first?.clips.map(({ maker }) => [maker?.handle, maker?.photo ?? null]));
+    // A maker can have changed their photo since, or been followed on their own page. The page that just came has both as they are now,
+    // for those on it.
+    const now = new Map(first?.clips.map(({ maker }) => [maker?.handle, maker]));
     const clips = saved.items.map(clip => {
       const { maker } = clip,
-        photo = maker && faces.get(maker.handle);
-      return maker && photo !== undefined ? { ...clip, maker: { ...maker, photo } } : clip;
+        known = maker && now.get(maker.handle);
+      return maker && known ? { ...clip, maker: { ...maker, photo: known.photo, following: known.following } } : clip;
     });
     list = { ...append(emptyList<FeedClip>(), { clips, next: saved.next }), end: saved.end };
     machine = loader.create("ready");
@@ -324,6 +325,9 @@
   function openGame() {
     if (item) void go(resolve("/g/[slug]", { slug: item.slug }), { state: { fromClip: true } });
   }
+  function openMaker() {
+    if (item?.maker) void go(resolve("/[handle=at]", { handle: "@" + item.maker.handle }));
+  }
   function remove(slug: string, undoId?: string) {
     if (busy) return;
     close();
@@ -374,6 +378,7 @@
     const does = pressOf(kind, { signedIn, item, turn: !!turn });
     if (typeof does === "object" && "go" in does) return go(resolve(does.go));
     if (does === "game") return openGame();
+    if (does === "maker") return openMaker();
     if (!share && !taste && !watching) opener = pressedButton();
     if (does === "watch") {
       watching = true;

@@ -262,6 +262,10 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 - `tests/journeys/age-check.pw.ts` › `the waiting age check keeps keyboard focus across a poll and shows the result in place`
 - Both sides of a game page fill with no hole between their cards: `tests/stories/game-page.pw.ts` › `Games/Game page / each side fills on its own, with no hole between its cards`
 - A genre or mood on the page finds more like it: `tests/journeys/game-page-edges.pw.ts` › `a kind of game on the game page finds more of that kind, and Back returns to the game`
+- `tests/journeys/game-page-edges.pw.ts` › `the maker's name on a clip and on the game's page opens their page, and Back returns`
+- `tests/journeys/game-page-edges.pw.ts` › `a maker's own name opens their page from the clip and the game, and keys keep it clear of the top row`
+- `tests/journeys/game-page-edges.pw.ts` › `a maker with no page of their own yet has a name that leads nowhere`
+- `tests/journeys/game-page-edges.pw.ts` › `a maker followed on their page is followed on the clip that Back returns to`
 - `tests/journeys/game-page-edges.pw.ts` › `More from this maker opens the next game, and Back returns to the first`
 - `tests/journeys/game-page-edges.pw.ts` › `a game that isn't there says so, keeps its 404, and leads to Search`
 - `tests/journeys/game-page-edges.pw.ts` › `the game page with no connection says so, and it comes back with the connection`

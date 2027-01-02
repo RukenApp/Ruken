@@ -375,6 +375,8 @@ test("keyboard and gamepad reach feed controls with rings while pointer clicks a
   await page.keyboard.press("ArrowLeft");
   await expect(button(page, "Follow")).toBeFocused();
   await page.keyboard.press("ArrowLeft");
+  await expect(page.locator(".info").getByRole("link", { name: "Test Maker Pixel" })).toBeFocused();
+  await page.keyboard.press("ArrowLeft");
   // Before the first of a clip's buttons comes Search, or the end of the menu where Search is in it.
   const inMenu = await page.locator("nav.menu").getByRole("button", { name: "Search" }).isVisible();
   await expect(button(page, inMenu ? "You" : "Search")).toBeFocused();
