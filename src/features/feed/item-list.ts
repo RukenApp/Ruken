@@ -48,6 +48,24 @@ export function append<T extends { id: string; key?: string }>(
   };
 }
 
+/**
+ * The feed never ends. When no page is left to ask for, the clips in `shown` come again, each once, without asking the server.
+ * A round doesn't start with the clip that was just seen, unless that is the only one.
+ */
+export function goRound<T extends { id: string; key?: string }>(
+  list: ReturnType<typeof emptyList<T>>,
+  shown: readonly ListedItem<T>[],
+) {
+  const round = [...new Map(shown.map(item => [item.id, item])).values()];
+  if (!round.length) return list;
+  if (round.length > 1 && round[0]!.id === shown.at(-1)!.id) round.push(round.shift()!);
+  const again = round.map(item => {
+    const entryKey = `${item.id}#${list.items.filter(({ id }) => id === item.id).length + 1}`;
+    return { ...item, entryKey, key: "again~" + entryKey };
+  });
+  return { ...list, items: list.items.concat(again) };
+}
+
 export interface FirstPage {
   first?: FeedPage | null;
 }

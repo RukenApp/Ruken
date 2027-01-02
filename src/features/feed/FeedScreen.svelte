@@ -34,7 +34,7 @@
   import FeedPager from "./FeedPager.svelte";
   import SoundCue from "./SoundCue.svelte";
   import { sound } from "./sound.ts";
-  import { append, emptyList, type FirstPage } from "./item-list.ts";
+  import { append, emptyList, goRound, type FirstPage } from "./item-list.ts";
   import { keyOf, leavesTab, pressOf } from "./presses.ts";
   import { destination, playPath, rememberPress, takePress } from "./share.ts";
   import { TABS, stepOfWheel, stepOfSwipe, tabFrom, onBrowserEdge, WHEEL_STILL, type TabKey } from "./tabs.ts";
@@ -619,7 +619,9 @@
     if ($machine !== "ready") return;
     const count = items.length;
     if (list.end) {
-      if (index === count) machine.send("end");
+      // Fresh never ends (the owner, 2026-12-20). Only a feed with nothing to show does.
+      if (!count) machine.send("end");
+      else if (index >= count - 2) list = goRound(list, items);
     } else if ((index > 0 && index >= count - 2) || index === count) more();
   });
   $effect(() => {

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { append, emptyList } from "../../../src/features/feed/item-list.ts";
+import { append, emptyList, goRound } from "../../../src/features/feed/item-list.ts";
 import { destination, shareTargets, rememberPress, takePress } from "../../../src/features/feed/share.ts";
 const clip = (round: number, id: string) => ({ id, key: `${round}~${id}` });
 
@@ -36,6 +36,41 @@ test("Fresh stops after three consecutive empty pages or a null cursor", () => {
   expect(append(twice, { clips: [clip(1, "b")], next: "y" }).empty).toBe(0);
   expect(append(first, { clips: [clip(1, "a")], next: null }).end).toBe(true);
   expect(emptyList().items).toEqual([]);
+});
+
+test("a feed that has no more goes round its own clips again, each place with its own name", () => {
+  const ends = (...ids: string[]) =>
+    append(emptyList<ReturnType<typeof clip>>(), { clips: ids.map(id => clip(0, id)), next: null });
+  const entries = (list: ReturnType<typeof ends>) => list.items.map(item => item.entryKey);
+
+  // One game with one clip: the same clip comes again.
+  const one = ends("a");
+  const twice = goRound(one, one.items);
+  expect(entries(goRound(twice, twice.items))).toEqual(["a", "a#2", "a#3"]);
+  expect(twice.items[0]).toBe(one.items[0]!);
+
+  // A round holds each clip once, however many rounds came before, and never starts with the clip just seen.
+  const many = ends("a", "b", "c");
+  const second = goRound(many, many.items);
+  expect(entries(goRound(second, second.items))).toEqual(["a", "b", "c", "a#2", "b#2", "c#2", "a#3", "b#3", "c#3"]);
+  const back = append(emptyList<ReturnType<typeof clip>>(), {
+    clips: [clip(0, "a"), clip(0, "b"), clip(1, "a")],
+    next: null,
+  });
+  expect(
+    goRound(back, back.items)
+      .items.slice(3)
+      .map(item => item.id),
+  ).toEqual(["b", "a"]);
+
+  // A hidden game stays away, and with nothing to show nothing is added.
+  expect(entries(goRound(many, many.items.slice(1)))).toEqual(["a", "b", "c", "b#2", "c#2"]);
+  expect(goRound(many, [])).toBe(many);
+
+  // Back restores the list from its items, and no place is lost.
+  const restored = append(emptyList<ReturnType<typeof clip>>(), { clips: second.items, next: null });
+  expect(entries(restored)).toEqual(entries(second));
+  expect(entries(goRound(restored, restored.items)).slice(6)).toEqual(["a#3", "b#3", "c#3"]);
 });
 
 test("share targets encode the game and consume a pending press once", () => {

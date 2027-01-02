@@ -136,7 +136,7 @@ What is hidden there, and how it comes back: [A smaller Ruken](smaller-ruken.md)
 
 ## The feed (slice 2)
 
-- `tests/journeys/feed-edges.pw.ts` › `repeated pages never reorder the list and Watch them again resets it`
+- `tests/journeys/feed-edges.pw.ts` › `repeated pages never reorder the list, and with no more to ask for it goes round again`
 - `tests/journeys/feed-edges.pw.ts` › `Fresh keeps playing and prefetching past a caught-up marker`
 - `tests/journeys/feed-edges.pw.ts` › `prefetch leaves a swipe between clips in place`
 - `tests/journeys/feed-edges.pw.ts` › `going offline keeps clips and retry plays the first new clip`
@@ -1432,7 +1432,7 @@ The gates are shut in production. The journeys use preview games, channels and m
 - `tests/journeys/home.pw.ts` › `Home is there to read and press before its script comes`. No page on the site waits behind the opening screen: the others show what the server drew under a thin line until they can be pressed. Ruken's own apps keep the whole screen.
 - `tests/stories/private-beta.pw.ts` › `Home's main button joins the wait list, or opens the feed for someone who is on it, and Play is no dead end`
 - What a shared link to a game or a person shows, and each tab's name: `tests/journeys/shared-links.pw.ts`
-- A feed with one game and one clip shows it once and ends: `tests/features/feed/service.test.ts` › `with one game, shows it once and ends`
+- Fresh never ends. With no page left to ask for it shows its clips again, without asking the server, even with one game: `tests/journeys/feed-endless.pw.ts` › `a feed with one game goes on without end, by key, gamepad and finger, and asks the server for nothing` and `tests/journeys/feed-endless.pw.ts` › `a game hidden while the feed goes round leaves every round, and pulling down starts the feed over`, and `tests/features/feed/list-share.test.ts` › `a feed that has no more goes round its own clips again, each place with its own name`
 - `tests/journeys/site/landing-budget.pw.ts` › `Home on a phone stays under 105 KiB of script and 400 KB in all, and shows its headline and poster within 2.5 seconds on 4G`
 - `tests/journeys/site/landing-budget.pw.ts` › `Home on a computer stays under 600 KB with the maker's pictures, and nothing moves as it loads`
 - The game Home shows in the journeys: `tests/support/home-game.ts`.
