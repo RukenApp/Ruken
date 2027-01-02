@@ -1,7 +1,7 @@
 <!-- The top of a public page to read (public.html): its one h1, what it says in a line or two, and where to go from it.
      Reference: Linktree. -->
 <script lang="ts">
-  import type { MenuLink } from "./frame/menu.ts";
+  import type { WayLink } from "./frame/menu.ts";
   import Ways from "./Ways.svelte";
 
   let {
@@ -14,7 +14,7 @@
     line?: string;
     /** The day it was written: `on` as 2026-12-20, `text` as a person reads it. */
     day?: { on: string; text: string };
-    ways?: readonly MenuLink[];
+    ways?: readonly WayLink[];
   } = $props();
 </script>
 

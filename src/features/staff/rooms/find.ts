@@ -8,6 +8,7 @@ import { recordLines } from "../../record/record.ts";
 import { ownedExtras } from "../../store/store.ts";
 import { may, roomAddress } from "../jobs.ts";
 import {
+  facesInList,
   findByPhone,
   findByWords,
   keepNote,
@@ -83,11 +84,17 @@ export const lookFor: PressRun = async (access, { q }) => {
   if (number && !(await takePhone(access.userId)).allowed) throw new GameError(words.limited, 429);
   const found = number ? await findByPhone(number, access.staff) : await findByWords(term, access.staff);
   if (!found) return empty(404);
-  const strikes = may(access.staff.job, access.staff.ticks, "staff_room")
-    ? await standing().counting(found.people.map(({ id }) => id))
+  const ids = found.people.map(({ id }) => id);
+  // What the card that puts someone on staff shows of them.
+  const adding = may(access.staff.job, access.staff.ticks, "staff_room")
+    ? { strikes: await standing().counting(ids), faces: await facesInList(ids, access.userId) }
     : null;
-  const people = strikes
-    ? found.people.map(person => ({ ...person, strikeCount: strikes.get(person.id) ?? 0 }))
+  const people = adding
+    ? found.people.map(person => ({
+        ...person,
+        strikeCount: adding.strikes.get(person.id) ?? 0,
+        photo: adding.faces(person.id),
+      }))
     : found.people;
   return Response.json({ by: number ? "phone" : "words", people, games: found.games } satisfies Found);
 };

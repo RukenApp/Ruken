@@ -53,6 +53,7 @@ const root = {
   pictures: { name: "off" },
   links: { name: "local" },
   looker: { name: "fake" },
+  translator: { name: "off" },
   looks: { saidKey: new Uint8Array(32), postLockSince: "2027-01-31" },
 };
 

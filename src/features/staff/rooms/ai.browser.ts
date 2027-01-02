@@ -48,6 +48,8 @@ export interface OurAiView {
     checked: number;
     disagreed: number;
     answers: { decisions: Answers; writer: Answers };
+    /** The translation of games' pages for readers, and what it cost this month in cents. A page costs less than one. */
+    pages: { answers: Answers; cents: number };
     /** New pictures are checked. Without a service they show at once. */
     pictures: boolean;
     /**

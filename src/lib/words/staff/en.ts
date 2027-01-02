@@ -1563,6 +1563,15 @@ export const words = {
   ai: {
     title: "Our AI",
     now: "Who answers now",
+    pages: {
+      title: "Game pages in other languages",
+      working: "On",
+      practice: "Practice answers",
+      resting: "Resting. New words show in English",
+      stopped: "It stopped itself. New words show in English",
+      spent: (amount: string) => `${amount} spent this month`,
+      under: (amount: string) => `Less than ${amount} spent this month`,
+    },
     month: "Spent this month",
     spent: (spent: string, limit: string) => `${spent} of a ${limit} limit`,
     held: (amount: string) => `${amount} more is set aside for calls that aren't over.`,
@@ -1649,6 +1658,7 @@ export const words = {
       },
       harm: "It hides a new post that could harm a child, and the owner decides.",
       bad: "It may hide a clearly bad new post until a person looks.",
+      pages: "It puts games' pages in other languages, and nobody checks those first.",
       else: "It does nothing else by itself.",
     },
     writes: {
@@ -1660,7 +1670,8 @@ export const words = {
       title: "Never",
       line: "Change anything else, move money, ban or give strikes, let a game in, or answer police, courts or lawyers.",
     },
-    every: "Every AI answer is in the record. Every call says how sure it is.",
+    every:
+      "Every AI answer is in the record, except translations of games' pages. A call that judges something says how sure it is.",
     see: "See everything it did",
     switches: "Turn one of its jobs off",
   },
@@ -1794,6 +1805,7 @@ export const words = {
       set: "Set up",
       plan: "Free plan",
       own: "Its bill isn't counted here",
+      counted: "Counted in AI together",
       ai: "AI together",
       notUsed: "Not used yet",
       names: {
@@ -1809,6 +1821,7 @@ export const words = {
         decisions: "Quick AI calls",
         writer: "AI writing",
         openai: "OpenAI · checks of new posts",
+        anthropic: "Anthropic · games' pages in other languages",
         pictures: "Picture checks",
         links: "Link checks",
         domain: "The ruken.io name",

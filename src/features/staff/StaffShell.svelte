@@ -131,14 +131,14 @@
   <RoomList {rooms} {current} {opener} title={w.shell.title} bind:open>
     {#snippet foot()}
       <button bind:this={me} type="button" class="me" onclick={showMe}>
-        <span aria-hidden="true"><Face name={view.name} size="small" /></span>
+        <span aria-hidden="true"><Face src={view.photo ?? undefined} name={view.name} size="small" /></span>
         <span class="who"><b>{view.name}</b><small>{job}</small></span><Icon name="next" size="small" />
       </button>
     {/snippet}
   </RoomList>
   <div class="page" inert={open}>{@render children()}</div>
 </div>
-{#if you}<MeCard name={view.name} {job} initial={start?.you} onclose={hideMe} />{/if}
+{#if you}<MeCard name={view.name} photo={view.photo} {job} initial={start?.you} onclose={hideMe} />{/if}
 
 <style>
   .shell {

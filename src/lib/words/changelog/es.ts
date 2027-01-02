@@ -3,6 +3,7 @@ import type { ChangelogWordsShape } from "./shape.ts";
 export const words = {
   title: "Registro de cambios",
   intro: "Las novedades de Ruken, de la más nueva a la más antigua.",
+  newsletter: "El boletín de Ruken en Substack",
   kinds: { new: "Nuevo", changed: "Cambio", fixed: "Arreglado" },
   ways: { contact: "Escríbenos", studio: "Leer la guía para autores", rules: "Leer las reglas de la casa" },
   changes: {

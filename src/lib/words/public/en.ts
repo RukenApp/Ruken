@@ -35,6 +35,8 @@ export const words = {
     signIn: "Sign in",
   },
   back: "Back to the feed",
+  /** Before the links to its pages on other sites, in the foot. */
+  follow: "Follow Ruken",
   closing: "Ruken, 2026. We never ask for your code.",
 
   // Home. Every line here is held to the spec's list of what is true today (2026-12-22-public-pages-design.md, part 7).

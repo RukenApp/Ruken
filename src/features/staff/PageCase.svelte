@@ -102,6 +102,7 @@
         src={view.banner}
         title={staff.held.banner(view.name)}
       />{/if}
+    <!-- So their photo isn't beside their name either. -->
     <div class="who"><Face size="big" name={view.name} /><b>{view.name}</b></div>
     {#if view.photo && !locked.includes("photo")}<BlurredPicture
         src={view.photo}

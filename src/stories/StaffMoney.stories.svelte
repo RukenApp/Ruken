@@ -965,7 +965,7 @@
 </Story>
 <Story asChild name="Desk a dispute to give back">
   <Desk
-    view={{ name: "Ava", job: "owner", firstWeek: false, ticked: false, unreported: null, rooms: [] }}
+    view={{ name: "Ava", photo: null, job: "owner", firstWeek: false, ticked: false, unreported: null, rooms: [] }}
     desk={{ now, rows: [], asks: [giveBack("second")], rest: null, away: null, watch: null, solo: false }}
   />
 </Story>
@@ -1042,7 +1042,7 @@
 </Story>
 <Story asChild name="Desk a fix">
   <Desk
-    view={{ name: "Ava", job: "owner", firstWeek: false, ticked: false, unreported: null, rooms: [] }}
+    view={{ name: "Ava", photo: null, job: "owner", firstWeek: false, ticked: false, unreported: null, rooms: [] }}
     desk={{ now, rows: [], asks: [fixAsk("second")], rest: null, away: null, watch: null, solo: false }}
   />
 </Story>
@@ -1137,7 +1137,7 @@
 </Story>
 <Story asChild name="Desk a month to close">
   <Desk
-    view={{ name: "Ava", job: "owner", firstWeek: false, ticked: false, unreported: null, rooms: [] }}
+    view={{ name: "Ava", photo: null, job: "owner", firstWeek: false, ticked: false, unreported: null, rooms: [] }}
     desk={{ now, rows: [], asks: [waits("second", unsure).ask!], rest: null, away: null, watch: null, solo: false }}
   />
 </Story>
@@ -1416,13 +1416,13 @@
 </Story>
 <Story asChild name="Desk what Coinflow answered">
   <Desk
-    view={{ name: "Ava", job: "owner", firstWeek: false, ticked: false, unreported: null, rooms: [] }}
+    view={{ name: "Ava", photo: null, job: "owner", firstWeek: false, ticked: false, unreported: null, rooms: [] }}
     desk={{ now, rows: [], asks: [saidAsk("second")], rest: null, away: null, watch: null, solo: false }}
   />
 </Story>
 <Story asChild name="Desk a payday">
   <Desk
-    view={{ name: "Ava", job: "owner", firstWeek: false, ticked: false, unreported: null, rooms: [] }}
+    view={{ name: "Ava", photo: null, job: "owner", firstWeek: false, ticked: false, unreported: null, rooms: [] }}
     desk={{ now, rows: [], asks: [payAsk("second")], rest: null, away: null, watch: null, solo: false }}
   />
 </Story>
@@ -1561,7 +1561,7 @@
 </Story>
 <Story asChild name="Desk held money to let go">
   <Desk
-    view={{ name: "Ava", job: "owner", firstWeek: false, ticked: false, unreported: null, rooms: [] }}
+    view={{ name: "Ava", photo: null, job: "owner", firstWeek: false, ticked: false, unreported: null, rooms: [] }}
     desk={{ now, rows: [], asks: [letGo("second")], rest: null, away: null, watch: null, solo: false }}
   />
 </Story>

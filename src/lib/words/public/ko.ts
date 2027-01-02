@@ -36,6 +36,7 @@ export const words = {
     signIn: "로그인",
   },
   back: "피드로 돌아가기",
+  follow: "Ruken 팔로우하기",
   closing: "Ruken, 2026. 인증번호를 절대 물어보지 않아요.",
 
   // Every line here is held to the spec's list of what is true today (2026-12-22-public-pages-design.md, part 7).

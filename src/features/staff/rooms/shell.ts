@@ -2,6 +2,7 @@ import { error, type RequestEvent } from "@sveltejs/kit";
 import { pickMakerWords } from "../../../lib/words/maker/index.ts";
 import { empty, fieldsOf } from "../../actions/actions.ts";
 import { createChecks } from "../../checks/checks.ts";
+import { facesOf } from "../../accounts/accounts.ts";
 import { safetyRows } from "../../childsafety/childsafety.ts";
 import { systemClock } from "../../../lib/clock.ts";
 import { GameError, slugProblem } from "../../games/games.ts";
@@ -41,6 +42,7 @@ function access({ locals, params }: Event, power: Power) {
     checks: createChecks(locals.root),
     ai: locals.root.ai,
     pictures: locals.root.pictures,
+    translator: locals.root.translator,
     looker: locals.root.looker,
     looks: locals.root.looks,
     inviteOnly: locals.root.inviteOnly,
@@ -95,6 +97,7 @@ export const shellOf =
     const first = (id: Room) => Number(!!waiting && id === "child_safety");
     return {
       name: viewer.name,
+      photo: (await facesOf([staff.userId]))(staff.userId),
       job: staff.job,
       firstWeek: staff.firstWeek,
       ticked: !!staff.ticks.length,

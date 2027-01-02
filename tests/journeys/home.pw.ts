@@ -6,6 +6,7 @@ import { rukenGames } from "../../src/features/games/ruken-games.ts";
 import { words as makerPages } from "../../src/lib/words/makerpages/en.ts";
 import { words } from "../../src/lib/words/en.ts";
 import { words as site } from "../../src/lib/words/public/en.ts";
+import { socials } from "../../src/features/pages/socials.ts";
 import { HOME_GAME } from "../support/home-game.ts";
 import { focused, layoutProblems } from "../support/layout.ts";
 import { PAD, plugInPad, pressPad } from "../support/pad.ts";
@@ -235,10 +236,13 @@ test("every link on Home, in its menu and in its foot goes somewhere", async ({ 
   const links = await page
     .locator('[data-public-frame] a:not([href^="#"])')
     .evaluateAll(all => all.map(a => a.getAttribute("href")!));
+  // Ruken's pages on other sites are in the foot, and a test doesn't leave the site.
+  expect(links.filter(href => !href.startsWith("/"))).toEqual(socials.map(({ href }) => href));
   expect(links).toEqual(
     expect.arrayContaining([PLAY, "/how-we-choose", "/for-makers", "/feed", "/join", "/changelog", "/terms"]),
   );
-  for (const href of new Set(links)) expect((await page.request.get(href)).ok(), href).toBe(true);
+  for (const href of new Set(links.filter(href => href.startsWith("/"))))
+    expect((await page.request.get(href)).ok(), href).toBe(true);
 });
 
 test("Home still fits a phone with words at twice their size", async ({ page }) => {

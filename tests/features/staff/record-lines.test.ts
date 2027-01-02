@@ -13,6 +13,7 @@ const line = (rest: Partial<RoomLine> = {}): RoomLine => ({
   at: "2026-12-22T15:40:12.000Z",
   actor: "person",
   actorName: "Theo",
+  photo: null,
   job: "checker",
   action: "game.take_down",
   room: "games",

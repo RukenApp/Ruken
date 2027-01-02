@@ -31,10 +31,11 @@ async function visit(
   address: string,
   {
     ai = fake(),
+    translator = "off",
     params = {},
     body,
     method = "PUT",
-  }: { ai?: object; params?: object; body?: object; method?: "PUT" | "POST" } = {},
+  }: { ai?: object; translator?: string; params?: object; body?: object; method?: "PUT" | "POST" } = {},
 ) {
   const userId = "job-" + job,
     url = new URL(origin),
@@ -43,6 +44,7 @@ async function visit(
       ai,
       files: new MemoryFileStore(),
       pictures: createOffPictureChecker(),
+      translator: { name: translator },
       looker: { name: "fake" },
       play: {},
     };
@@ -789,4 +791,31 @@ it("never says who wrote or reported what a call was about", async () => {
   const { userId } = await db.playerReview.findUniqueOrThrow({ where: { id: review } }),
     text = JSON.stringify(await room());
   for (const id of [MEMBERS[1].id, userId]) expect(text).not.toContain(id);
+});
+
+it("says whether games' pages are put in other languages now, and what that cost this month", async () => {
+  const pages = async (translator: string) =>
+    ((await (await visit("owner", "/staff/ai", { translator })).json()) as OurAiView).rest!.pages;
+  // A key with no limit pays for nothing. The made-up translator needs no money.
+  expect(await pages("fake")).toEqual({ answers: "practice", cents: 0 });
+  expect(await pages("vendor")).toEqual({ answers: "resting", cents: 0 });
+  expect((await limit({ cents: 500, was: 0 })).status).toBe(200);
+  expect(await pages("vendor")).toEqual({ answers: "working", cents: 0 });
+  expect(await pages("fake")).toEqual({ answers: "practice", cents: 0 });
+  expect(await pages("off")).toEqual({ answers: "resting", cents: 0 });
+
+  const page = { port: "writer", adapter: "vendor", purpose: "languages", subjectKind: "game", subjectId: gameId };
+  const none = { verdict: null, sure: null, answer: null };
+  await call({ ...page, ...none, at: new Date(), costMicros: 400 });
+  await call({ ...page, ...none, at: new Date(), costMicros: 350 });
+  // Another purpose, and another month.
+  await call({ at: new Date(), costMicros: 90_000 });
+  await call({ ...page, ...none, at: new Date(Date.now() - 40 * 86_400_000), costMicros: 90_000 });
+  expect(await pages("vendor")).toEqual({ answers: "working", cents: 0.075 });
+
+  // It rests by its own share, and says when it stopped itself.
+  await db.staffSwitch.create({
+    data: { name: "ai_over_languages", off: true, why: "over", byId: "system", at: new Date() },
+  });
+  expect((await pages("vendor")).answers).toBe("stopped");
 });

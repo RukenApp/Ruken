@@ -13,10 +13,11 @@
   type Phase = "rest" | "busy" | "failed";
   let {
     name,
+    photo,
     job,
     initial = "rest",
     onclose,
-  }: { name: string; job: string; initial?: Phase; onclose: () => void } = $props();
+  }: { name: string; photo: string | null; job: string; initial?: Phase; onclose: () => void } = $props();
   const w = pickStaffWords(getWords().locale).shell;
   let phase = $state<Phase>(untrack(() => initial)),
     language = $state(false);
@@ -33,7 +34,7 @@
 
 <Card open look="solid" title={w.you} busy={phase === "busy"} onlanguage={() => (language = true)} {onclose}>
   <div class="who" data-staff-me data-state={phase}>
-    <span aria-hidden="true"><Face {name} /></span>
+    <span aria-hidden="true"><Face src={photo ?? undefined} {name} /></span>
     <span><b>{name}</b><small>{w.signedIn(job)}</small></span>
   </div>
   <p>{w.signOutLine}</p>

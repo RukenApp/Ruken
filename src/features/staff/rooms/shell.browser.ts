@@ -5,6 +5,7 @@ export { roomAt } from "../room-at.ts";
 /** The frame round every staff page: who this is, and the rooms they may open. The server leaves every other room out. */
 export interface Shell {
   name: string;
+  photo: string | null;
   job: StaffJob;
   firstWeek: boolean;
   /** Something is ticked for them, so their job's own line doesn't say all they can do. */

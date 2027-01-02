@@ -37,6 +37,7 @@ export const words = {
     signIn: "登录",
   },
   back: "回到推荐",
+  follow: "关注Ruken",
   closing: "Ruken，2026。我们绝不会向你索要验证码。",
 
   // Home. Every line here is held to the spec's list of what is true today (2026-12-22-public-pages-design.md, part 7).

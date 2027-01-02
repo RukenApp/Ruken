@@ -43,6 +43,7 @@ async function visit(job: Job, address: string, body?: object) {
       pictures: { name: "off" },
       links: { name: "local" },
       looker: { name: "vendor", key: "never shown" },
+      translator: { name: "vendor", key: "never shown" },
       files: new MemoryFileStore(),
       play: {},
     };
@@ -197,6 +198,7 @@ it("lists who works here, and each service as set up or not, with no key", async
     decisions: "notUsed",
     writer: "own",
     openai: "own",
+    anthropic: "counted",
     links: "notUsed",
   });
   expect(JSON.stringify(view)).not.toContain("never shown");

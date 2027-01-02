@@ -36,6 +36,7 @@ export const words = {
     signIn: "Войти",
   },
   back: "Назад к ленте",
+  follow: "Ruken в соцсетях",
   closing: "Ruken, 2026. Мы никогда не спрашиваем ваш код.",
 
   home: {

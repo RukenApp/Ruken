@@ -54,7 +54,9 @@
     {#each people as person (person.id)}
       {@const { text, marks } = about(person)}
       <Row title={person.own ? w.you(person.name) : person.name} href={personAddress(person.id)}>
-        {#snippet picture()}<span aria-hidden="true"><Face name={person.name} /></span>{/snippet}
+        {#snippet picture()}<span aria-hidden="true">
+            <Face src={person.photo ?? undefined} name={person.name} />
+          </span>{/snippet}
         {#snippet line()}{text}{#each marks as { text, bad } (text)}{dot}<b class:bad>{text}</b>{/each}{/snippet}
       </Row>
     {/each}

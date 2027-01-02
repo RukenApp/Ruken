@@ -5,7 +5,7 @@ type Ask = "lead" | "owner" | "self";
 export type Door =
   | { state: "password"; name: string | null }
   | { state: "set-up"; name: string; key: string; link: string }
-  | { state: "code" | "locked" | "lost-sent"; name: string; ask: Ask; asked: boolean }
+  | { state: "code" | "locked" | "lost-sent"; name: string; photo: string | null; ask: Ask; asked: boolean }
   | { state: "out" }
   | { state: "paused" };
 

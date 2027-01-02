@@ -5,6 +5,7 @@ import { svelte } from "@sveltejs/vite-plugin-svelte";
 import type { Component } from "svelte";
 import { createServer } from "vite";
 import { aiLooksFirst } from "../../../src/features/pages/check.ts";
+import { socials } from "../../../src/features/pages/socials.ts";
 import { betaWords } from "../../../src/lib/words/invites/front.ts";
 import { pickPublicWords } from "../../../src/lib/words/public/index.ts";
 import { pickSiteWords } from "../../../src/lib/words/site/index.ts";
@@ -61,6 +62,7 @@ it("draws on the server, with the way in for a visitor and the way back for a me
     const draw = (signedIn: boolean) => render(Frame, { props: { path: "/about", signedIn, children: () => {} } }).body;
     expect(draw(false)).toContain('href="/sign-in?next=%2Fabout"');
     expect(draw(false)).toContain('href="/cookies"');
+    for (const { label, href } of socials) expect(draw(true)).toMatch(new RegExp(`href="${href}"[^>]*>${label}</a>`));
     expect(draw(true)).not.toContain("/sign-in");
     expect(draw(true)).toContain(pickPublicWords().back);
     expect(draw(false)).not.toContain("Private beta");

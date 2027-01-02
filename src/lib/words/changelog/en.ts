@@ -3,6 +3,8 @@
 export const words = {
   title: "Changelog",
   intro: "What's new on Ruken, newest first.",
+  /** The button that leads to where longer posts go. */
+  newsletter: "Ruken's newsletter on Substack",
   kinds: { new: "New", changed: "Changed", fixed: "Fixed" },
   /** What the link under a change says, where it has one. */
   ways: { contact: "Write to us", studio: "Read the maker guide", rules: "Read the house rules" },

@@ -7,6 +7,7 @@ import { createChecks } from "../../checks/checks.ts";
 import { GameError } from "../../games/games.ts";
 import { looksToday, shutOut } from "../../looks/looks.ts";
 import {
+  aiSpentOn,
   aiStops,
   blot,
   disagreeRate,
@@ -253,7 +254,7 @@ async function looksIn({ looker }: Access, now: Date) {
 
 /** The room. A Checker gets the week's calls to check, and nothing about money or who answers. */
 export async function ourAi(access: Access): Promise<OurAiView> {
-  const { staff, ai, pictures } = access,
+  const { staff, ai, pictures, translator } = access,
     now = new Date(systemClock.epochMs()),
     calls = await spotChecks(SEED, now),
     things = await judgedThings(calls);
@@ -265,18 +266,15 @@ export async function ourAi(access: Access): Promise<OurAiView> {
   const spots = await Promise.all(calls.map(call => spotOf(access, call, things, changes)));
   if (!may(staff.job, staff.ticks, "set_up")) return { spots, rest: null };
   const { limit, spent, held, stopped, short, stopOf } = await aiStops(now),
-    stop = stopOf("staff"),
     money = short("staff");
-  const answers = ({ name }: { name: string }): Answers =>
-    name === "off"
-      ? "resting"
-      : stop === "over"
-        ? "stopped"
-        : stop
-          ? "resting"
-          : name === "fake"
-            ? "practice"
-            : "working";
+  const answers = ({ name }: { name: string }, lane: "staff" | "languages" = "staff"): Answers => {
+    const stop = stopOf(lane);
+    if (name === "off") return "resting";
+    // The made-up translator asks for no money, so nothing stops it.
+    if (name === "fake" && lane === "languages") return "practice";
+    if (stop) return stop === "over" ? "stopped" : "resting";
+    return name === "fake" ? "practice" : "working";
+  };
   const owner = may(staff.job, staff.ticks, "owner");
   return {
     spots,
@@ -299,6 +297,10 @@ export async function ourAi(access: Access): Promise<OurAiView> {
               : "fine",
       ...(await disagreeRate()),
       answers: { decisions: answers(ai.decisions), writer: answers(ai.writer) },
+      pages: {
+        answers: answers(translator, "languages"),
+        cents: (await aiSpentOn("languages", now)) / MICROS_IN_A_CENT,
+      },
       pictures: pictures.name !== "off",
       looks: { ...(await looksIn(access, now)), out: short("words") === "words" },
     },

@@ -708,6 +708,7 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - `tests/journeys/staff/sign-in.pw.ts` › `a new staff member sets up a code app`
 - `tests/journeys/staff/sign-in.pw.ts` › `set-up opened somewhere else shows a new picture and says so`
 - `tests/journeys/staff/sign-in.pw.ts` › `six numbers open the Desk`
+- Staff photos show at the door, in the room list, on Who you are, and on the People and Record pages: `tests/journeys/staff/photos.pw.ts` › `a photo someone picks shows at the staff door and beside their name on the staff pages`, `tests/features/staff/faces.pg.ts`. A reported page's photo stays covered until someone taps it, and off the lists until staff decide.
 - `tests/journeys/staff/sign-in.pw.ts` › `wrong numbers say so and too many lock`
 - `tests/journeys/staff/sign-in.pw.ts` › `a lost phone asks a Lead`
 - Every other staff journey passes the door with `tests/support/staff.ts`. The six numbers open the Desk.
@@ -859,6 +860,7 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - Staff check five of its calls from the last full week. The five stay the same all week, and a no says what the person would have said: `tests/journeys/staff/ai.pw.ts` › `five calls are checked this week`. Nobody checks a call about their own post, page or game while somebody else on staff can: `tests/features/staff/our-ai.pg.ts`.
 - Our AI says what it may cost this month, how often people disagreed, who answers now, and what it does and never does. Only the Owner changes the limit, and a Checker sees only the five calls: `tests/features/staff/our-ai.pg.ts`. What a press leaves behind is in `tests/stories/our-ai.pw.ts`. It also says how many new posts were looked at today, how many weren't, how often staff agreed, and when only the full check of new posts has used up its share.
 - A Lead asks for more, the Owner says yes in their own room, and starts what stopped itself: `tests/journeys/staff/ai-limit.pw.ts` › `a Lead asks for a higher AI limit, and the Owner raises it and starts the AI again`
+- Our AI says too whether it puts games' pages in other languages now, and what that cost this month: `tests/features/staff/our-ai.pg.ts`.
 - When nothing checks new posts, the Owner reads it at the top of the Desk, with why: the key, the credit, or no key at all. It leads to Our AI, where the same words come first, in red. What else our AI stopped has a card of its own on the Desk, which names the button in Our AI: `tests/stories/desk.pw.ts` and `tests/stories/our-ai.pw.ts`. On the Desk, in Our AI and in Set up the red line goes once something looks again, and at once after `Try again`. A day with no posts doesn't end it while the full check rests: `tests/features/staff/desk.pg.ts`, `tests/features/staff/switches.pg.ts` and `tests/stories/desk.pw.ts`.
 
 ### J. The Desk, the Owner room and Set up
@@ -1430,6 +1432,7 @@ The gates are shut in production. The journeys use preview games, channels and m
 - `tests/journeys/home.pw.ts` › `Home still fits a phone with words at twice their size`
 - `tests/journeys/home.pw.ts` › `a new visitor is tracked by nothing until they choose`
 - `tests/journeys/home.pw.ts` › `Home is there to read and press before its script comes`. No page on the site waits behind the opening screen: the others show what the server drew under a thin line until they can be pressed. Ruken's own apps keep the whole screen.
+- Go to Ruken's own pages on other sites from the foot of every public page, and to its newsletter from the changelog. One line in `src/features/pages/socials.ts` adds a site: `tests/features/pages/frame.test.ts`, `tests/features/pages/company.test.ts`, `tests/journeys/home.pw.ts`, `tests/journeys/company.pw.ts`
 - `tests/stories/private-beta.pw.ts` › `Home's main button joins the wait list, or opens the feed for someone who is on it, and Play is no dead end`
 - What a shared link to a game or a person shows, and each tab's name: `tests/journeys/shared-links.pw.ts`
 - Fresh never ends. With no page left to ask for it shows its clips again, without asking the server, even with one game: `tests/journeys/feed-endless.pw.ts` › `a feed with one game goes on without end, by key, gamepad and finger, and asks the server for nothing` and `tests/journeys/feed-endless.pw.ts` › `a game hidden while the feed goes round leaves every round, and pulling down starts the feed over`, and `tests/features/feed/list-share.test.ts` › `a feed that has no more goes round its own clips again, each place with its own name`

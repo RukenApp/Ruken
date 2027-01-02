@@ -78,7 +78,7 @@ stateDiagram-v2
 ## Page flow
 
 - In: "About Ruken", Help, Terms and Privacy in Settings; the footer; a link in a text; "How we decide" from an inbox note about a decision; the cookie note's "Read the whole Cookies page"; a search engine.
-- Out: Start playing (the feed); Join Ruken (`join.html#join.signedout`); Add your game (`studio.html#home.signedout`); the maker agreement (`studio.html#agree`); Make your page (sign up); the code on GitHub; Open Membership and Open Texts we send (Settings on the profile); Open your inbox.
+- Out: Start playing (the feed); Join Ruken (`join.html#join.signedout`); Add your game (`studio.html#home.signedout`); the maker agreement (`studio.html#agree`); Make your page (sign up); the code on GitHub; Ruken on X, Substack and LinkedIn; Open Membership and Open Texts we send (Settings on the profile); Open your inbox.
 
 Slice 10a adds no public page. With the production gates shut, Help, the sitemap and the legal dates stay as they were. A shared `/c/<post>` belongs to [the feed](feed.md) and stays out of search results.
 

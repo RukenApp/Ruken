@@ -237,7 +237,9 @@
               <li data-line={line.id} tabindex="-1">
                 {#if line.actor === "person"}
                   <Row {title} line={under(line, group.dated)}>
-                    {#snippet picture()}<span aria-hidden="true"><Face name={who} /></span>{/snippet}
+                    {#snippet picture()}<span aria-hidden="true">
+                        <Face src={line.photo ?? undefined} name={who} />
+                      </span>{/snippet}
                   </Row>
                 {:else}<Row {title} line={under(line, group.dated)} icon="info" />{/if}
               </li>

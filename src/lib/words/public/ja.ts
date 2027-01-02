@@ -36,6 +36,7 @@ export const words = {
     signIn: "ログイン",
   },
   back: "フィードに戻る",
+  follow: "Rukenをフォロー",
   closing: "Ruken, 2026. コードをお聞きすることは決してありません。",
 
   home: {

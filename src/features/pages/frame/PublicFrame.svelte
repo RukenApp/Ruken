@@ -12,6 +12,7 @@
   import { page } from "$app/state";
   import { pickPublicWords } from "../../../lib/words/public/index.ts";
   import { FRAME, type FrameContext } from "../../shell/connection.ts";
+  import { socials } from "../socials.ts";
   import { publicMenu } from "./menu.ts";
   import SiteTopRow from "./SiteTopRow.svelte";
 
@@ -119,6 +120,10 @@
       <div>
         <nav aria-label={w.menu.smallPrint}>
           {#each smallPrint as { label, href } (href)}<a {href}>{label}</a>{/each}
+        </nav>
+        <nav aria-labelledby="follow-ruken">
+          <b id="follow-ruken">{w.follow}</b>
+          {#each socials as { label, href } (href)}<a {href}>{label}</a>{/each}
         </nav>
         <p>{w.closing}</p>
       </div>
@@ -269,6 +274,13 @@
     flex-wrap: wrap;
     gap: 0 var(--space-3);
     margin-left: calc(-1 * var(--space-2));
+  }
+  nav b {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--target-small);
+    padding: 0 var(--space-2);
+    font: var(--weight-strong) var(--text-sm) / 1 var(--font-text);
   }
   nav a {
     display: inline-flex;

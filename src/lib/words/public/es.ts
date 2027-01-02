@@ -37,6 +37,7 @@ export const words = {
     signIn: "Iniciar sesión",
   },
   back: "Volver al feed",
+  follow: "Sigue a Ruken",
   closing: "Ruken, 2026. Nunca te pedimos tu código.",
 
   // Home. Every line here is held to the spec's list of what is true today (2026-12-22-public-pages-design.md, part 7).

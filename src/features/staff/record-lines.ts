@@ -19,6 +19,8 @@ export type RoomLine = Pick<
 > & {
   /** `name` is the person or game, the game a post is on, a switch's key, a month as 2026-11, or a payday as 2026-12-15. It is null when that is gone. */
   about: { kind: string; name: string | null } | null;
+  /** The photo of whoever pressed. */
+  photo: string | null;
   /** The job or the tick a line about the team gave or took, as its code. */
   gave?: string;
   /** What was said about someone's call. False is also the Owner's coming back. */
