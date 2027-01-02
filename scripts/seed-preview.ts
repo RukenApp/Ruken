@@ -11,7 +11,6 @@
 import { tmpdir } from "node:os";
 import { outsideRepo, previewConnection, previewFile, sampleRepo } from "../src/features/gamefiles/fake-github.ts";
 import { scanFiles } from "../src/features/gamefiles/scan.ts";
-import { execFileSync } from "node:child_process";
 import { createHmac } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -20,6 +19,7 @@ import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual } from "node:util";
 import { Temporal } from "@js-temporal/polyfill";
 import type { Prisma, PrismaClient } from "../tests/support/generated/prisma/client.ts";
+import { previewFiles, type PreviewFiles } from "./preview-files.ts";
 import { ladderFolderOf } from "../src/features/games/ladders.ts";
 import { CALENDAR_ZONE, chicagoDayOf, systemClock, type Clock } from "../src/lib/clock.ts";
 import { bannedPhoneKey, staffSealKey } from "../src/lib/server/keys.ts";
@@ -500,26 +500,12 @@ export async function putSamples(
   }
 }
 
-/** The preview's own wrangler (the lockfile's), with the preview key the workflow hands this step. */
-const wranglerUpload: Upload = async (bucket, key, file, contentType) => {
-  execFileSync(
-    "pnpm",
-    [
-      "exec",
-      "wrangler",
-      "r2",
-      "object",
-      "put",
-      `${bucket}/${key}`,
-      "--file",
-      file,
-      "--content-type",
-      contentType,
-      "--remote",
-    ],
-    { cwd: ROOT, stdio: ["ignore", "ignore", "inherit"] },
-  );
-};
+/** The preview's bucket, with the preview key the workflow hands this step. */
+function remoteFiles() {
+  const { CLOUDFLARE_ACCOUNT_ID: account, CLOUDFLARE_API_TOKEN: token } = process.env;
+  if (!account || !token) throw new Error("Preview bucket unavailable.");
+  return previewFiles(PREVIEW_BUCKET, account, token);
+}
 
 export class RealAccountsFound extends Error {}
 
@@ -802,26 +788,6 @@ async function seedPage(db: PrismaClient, { id: gameId, publicId, state }: (type
   }
 }
 
-export async function listPreviewKeys(
-  prefix: string,
-  objects: (query: URLSearchParams) => Promise<{
-    result: { key: string }[];
-    result_info?: { is_truncated?: boolean; cursor?: string };
-  }>,
-) {
-  const query = new URLSearchParams({ prefix });
-  const keys: string[] = [];
-  for (;;) {
-    const page = await objects(query);
-    for (const item of page.result) {
-      if (!item.key.startsWith(prefix)) throw new Error("Unexpected preview bucket key.");
-      keys.push(item.key);
-    }
-    if (!page.result_info?.is_truncated || !page.result_info?.cursor) return keys;
-    query.set("cursor", page.result_info.cursor);
-  }
-}
-
 // Reach the preview bucket only from the preview job, never from a local seed.
 // Open local Wrangler state lazily. Most stale accounts have no files at all.
 async function cleanPreview(db: PrismaClient, remote: boolean, clock: Clock) {
@@ -833,28 +799,17 @@ async function cleanPreview(db: PrismaClient, remote: boolean, clock: Clock) {
       remoteBindings: false,
     });
   }
+  // Made only when a file is needed, so a run without any never asks for the key.
+  let remoteBucket: PreviewFiles | undefined;
+  const bucket = () => (remoteBucket ??= remoteFiles());
   async function store() {
     local ??= await getLocal();
     return r2FileStore(local.env.GAME_FILES);
   }
 
-  async function objects(query: URLSearchParams, keys?: string[]) {
-    const { CLOUDFLARE_ACCOUNT_ID: account, CLOUDFLARE_API_TOKEN: token } = process.env;
-    if (!account || !token) throw new Error("Preview bucket unavailable.");
-    const url = `https://api.cloudflare.com/client/v4/accounts/${account}/r2/buckets/${PREVIEW_BUCKET}/objects`;
-    const response = await fetch(url + "?" + query, {
-      method: keys ? "DELETE" : "GET",
-      headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
-      body: keys ? JSON.stringify(keys) : undefined,
-    });
-    const body = await response.json();
-    if (!response.ok || !body.success) throw new Error("Preview bucket cleanup failed.");
-    return body;
-  }
-
   async function list(prefix: string) {
     if (!remote) return (await store()).list(prefix);
-    return listPreviewKeys(prefix, objects);
+    return bucket().list(prefix);
   }
 
   try {
@@ -871,18 +826,16 @@ async function cleanPreview(db: PrismaClient, remote: boolean, clock: Clock) {
         list,
         async put(key, bytes) {
           if (!remote) return (await store()).put(key, bytes);
-          const { r2Store } = await import("./reencode-clips.ts");
-          await r2Store(PREVIEW_BUCKET, process.env).put(key, bytes);
+          await bucket().put(key, bytes);
         },
         async delete(key) {
           if (!remote) return (await store()).delete(key);
-          const keys = (await list(key)).filter(found => found === key);
-          if (keys.length) await objects(new URLSearchParams(), keys);
+          await bucket().delete(key);
         },
         async deleteAll(prefix) {
           if (!remote) return (await store()).deleteAll(prefix);
           const keys = await list(prefix);
-          for (let i = 0; i < keys.length; i += 1000) await objects(new URLSearchParams(), keys.slice(i, i + 1000));
+          for (const key of keys) await bucket().delete(key);
           return keys.length;
         },
       },
@@ -2554,7 +2507,11 @@ async function main() {
     await prisma.$disconnect();
   }
   if (uploads) {
-    const put = await putSamples(wranglerUpload, fanClips);
+    let files: PreviewFiles | undefined;
+    const put = await putSamples(
+      async (_, key, file, type) => (files ??= remoteFiles()).put(key, readFileSync(file), type),
+      fanClips,
+    );
     if (put.ok) console.log(`Put sample clips, pictures and games in ${PREVIEW_BUCKET}.`);
     else
       console.log(
