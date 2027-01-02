@@ -136,7 +136,7 @@ What is hidden there, and how it comes back: [A smaller Ruken](smaller-ruken.md)
 
 ## The feed (slice 2)
 
-- `tests/journeys/feed-edges.pw.ts` › `repeated pages never reorder the list and Watch them again resets it`
+- `tests/journeys/feed-edges.pw.ts` › `repeated pages never reorder the list, and with no more to ask for it goes round again`
 - `tests/journeys/feed-edges.pw.ts` › `Fresh keeps playing and prefetching past a caught-up marker`
 - `tests/journeys/feed-edges.pw.ts` › `prefetch leaves a swipe between clips in place`
 - `tests/journeys/feed-edges.pw.ts` › `going offline keeps clips and retry plays the first new clip`
@@ -262,6 +262,10 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 - `tests/journeys/age-check.pw.ts` › `the waiting age check keeps keyboard focus across a poll and shows the result in place`
 - Both sides of a game page fill with no hole between their cards: `tests/stories/game-page.pw.ts` › `Games/Game page / each side fills on its own, with no hole between its cards`
 - A genre or mood on the page finds more like it: `tests/journeys/game-page-edges.pw.ts` › `a kind of game on the game page finds more of that kind, and Back returns to the game`
+- `tests/journeys/game-page-edges.pw.ts` › `the maker's name on a clip and on the game's page opens their page, and Back returns`
+- `tests/journeys/game-page-edges.pw.ts` › `a maker's own name opens their page from the clip and the game, and keys keep it clear of the top row`
+- `tests/journeys/game-page-edges.pw.ts` › `a maker with no page of their own yet has a name that leads nowhere`
+- `tests/journeys/game-page-edges.pw.ts` › `a maker followed on their page is followed on the clip that Back returns to`
 - `tests/journeys/game-page-edges.pw.ts` › `More from this maker opens the next game, and Back returns to the first`
 - `tests/journeys/game-page-edges.pw.ts` › `a game that isn't there says so, keeps its 404, and leads to Search`
 - `tests/journeys/game-page-edges.pw.ts` › `the game page with no connection says so, and it comes back with the connection`
@@ -422,6 +426,8 @@ The [CLI and MCP tests](../tests/api/v1-cli.pg.ts) cover the same submission and
 - What gets translated is what the game is about, its three newest updates, its achievements and what it sells. Its name, its one line in the feed and older updates stay in English, and so does what is said elsewhere, such as an achievement on a profile or in the note a game shows. The store over a running game says the same as the store's page: `tests/features/store/store.pg.ts` › `says what a game sells in the player's language, over the game too, and in English when that can't be read`.
 - Whoever reads Ruken in another of its languages reads a game's page in it by itself, told that it is a translation, with the original one press away: `tests/journeys/translated-page.pw.ts` › `a page is read in the reader's language by itself, and the original is one press away`. A maker's own words come first and carry no note. Nobody at Ruken checks what our AI wrote.
 - A translation that comes late keeps a person's place: `tests/journeys/translated-page.pw.ts` › `a translation that comes while the clip under the page is on screen moves nobody, and Back still leads to the clip`.
+- It changes the words alone, so an open card stays and a press being saved still ends and is told of: `tests/journeys/translated-page.pw.ts` › `a translation that comes late changes the words alone: an open card stays, and a press is still saved and told of`.
+- The page stays the account it was opened for: `tests/journeys/translated-page.pw.ts` › `a translation that comes after they switched to their studio in another tab leaves the page theirs, and a press on it says so`.
 - Our AI is asked once for each language, for what the page is about, its ten newest updates and its achievements, and the answer is kept for everyone until the English is changed or deleted. What it cost, the month's limit, how often it is asked and what it leaves in English: `tests/features/languages/readers.pg.ts`. Who may ask, and that only live games and public words are sent: `tests/routes/translation.pg.ts`. The table, its triggers and the rollback: `tests/scripts/page-translations.pg.ts`.
 - It is off in production until `ANTHROPIC_API_KEY` is set and the month has a limit at `/staff/ai`. A maker's first try is never written by a vendor. Previews have a made-up one that puts the language's name before the English. Reviews and talks aren't translated yet.
 - Every state at the four layouts, with one main button at most: the stories of `Studio/Languages`, checked by `tests/stories/studio-languages.pw.ts`.
@@ -477,6 +483,7 @@ The [CLI and MCP tests](../tests/api/v1-cli.pg.ts) cover the same submission and
 - A signed-out tap asks to sign in: `tests/journeys/feed-actions.pw.ts` › `a signed-out visitor tapping Like is asked to sign in and the like is kept after`
 - Signing in shows Ruken in the account's language, and keeps the Like: `tests/journeys/feed-actions.pw.ts` › `signing in brings the language of the account, and a Like pressed in English is still kept`
 - `tests/journeys/feed-actions.pw.ts` › `a Like tapped while a tab is on its way is kept after signing in`
+- A Like left at the sign-in card is over, also once they are signed in: `tests/journeys/feed-touch.pw.ts` › `a Like left at the sign-in card doesn't come true when they are signed in later`
 - `tests/journeys/feed-edges.pw.ts` › `More or less like this that doesn't load offers Try again, and a choice that didn't save can be made again`
 
 ## Follow, Followed, and the tabs (slice 5)
@@ -1425,7 +1432,7 @@ The gates are shut in production. The journeys use preview games, channels and m
 - `tests/journeys/home.pw.ts` › `Home is there to read and press before its script comes`. No page on the site waits behind the opening screen: the others show what the server drew under a thin line until they can be pressed. Ruken's own apps keep the whole screen.
 - `tests/stories/private-beta.pw.ts` › `Home's main button joins the wait list, or opens the feed for someone who is on it, and Play is no dead end`
 - What a shared link to a game or a person shows, and each tab's name: `tests/journeys/shared-links.pw.ts`
-- A feed with one game and one clip shows it once and ends: `tests/features/feed/service.test.ts` › `with one game, shows it once and ends`
+- Fresh never ends. With no page left to ask for it shows its clips again, without asking the server, even with one game: `tests/journeys/feed-endless.pw.ts` › `a feed with one game goes on without end, by key, gamepad and finger, and asks the server for nothing` and `tests/journeys/feed-endless.pw.ts` › `a game hidden while the feed goes round leaves every round, and pulling down starts the feed over`, and `tests/features/feed/list-share.test.ts` › `a feed that has no more goes round its own clips again, each place with its own name`
 - `tests/journeys/site/landing-budget.pw.ts` › `Home on a phone stays under 105 KiB of script and 400 KB in all, and shows its headline and poster within 2.5 seconds on 4G`
 - `tests/journeys/site/landing-budget.pw.ts` › `Home on a computer stays under 600 KB with the maker's pictures, and nothing moves as it loads`
 - The game Home shows in the journeys: `tests/support/home-game.ts`.
@@ -1517,6 +1524,7 @@ Built and shut: `HELP_CHAT_SINCE` in `src/features/helpchat/gate.ts` is null, so
 - A private picture, from the foot of the front page to the staff's answer: `tests/journeys/contact.pw.ts` › `someone without an account reports a private picture, and staff answer it`
 - Copied work: `tests/journeys/contact.pw.ts` › `copied work leads to its notice, which says what it needs by keys alone`
 - The other ways to write, `/accessibility` and `/.well-known/security.txt`: `tests/journeys/contact.pw.ts` › `every way to write fits, and so does the page about using Ruken with a disability`
+- The promise to people who look for security problems is the same on `/contact/security` and in `SECURITY.md`: `tests/features/pages/security-promise.test.ts` › `promises security researchers the same on GitHub as on ruken.io`
 - `/licenses` names what other people made that Ruken is built with, and its lists open: `tests/journeys/contact.pw.ts` › `the lists of other people's code open from the Licenses page`. The site's list is made at each build, and stops the build when a license is missing. The apps' two are made by `node scripts/licenses.ts`: `tests/scripts/licenses.test.ts`.
 - What each kind needs, how many one place may send, the emails to the writer and the Owner, and when a message is deleted: `tests/features/letters/`
 

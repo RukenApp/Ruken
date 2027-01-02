@@ -34,7 +34,13 @@ export async function openApp(
   consent: "saved" | "unset" | "v1" | "preserve" = "saved",
 ): Promise<void> {
   if (consent !== "preserve") await presetConsent(page, consent);
-  await page.goto(path);
+  // The page a test just left can still be on its way, and WebKit then lets it win over this one. Somebody would open the address again.
+  await page.goto(path).catch((fault: unknown) => {
+    if (!String(fault).includes("interrupted by another navigation")) throw fault;
+    // Said in the log, so that one that comes often is seen and not only got past.
+    console.warn(`opened ${path} twice: ${String(fault).split("\n")[0]}`);
+    return page.goto(path);
+  });
   await waitForState(pageRoot(page), "ready");
 }
 

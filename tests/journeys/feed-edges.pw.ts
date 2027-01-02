@@ -23,7 +23,7 @@ async function continued(page: Page, before: (string | null)[]) {
   expect((await ids(page)).slice(0, before.length)).toEqual(before);
   expect(await next.getAttribute("data-id")).not.toBe(before.at(-1));
 }
-test("repeated pages never reorder the list and Watch them again resets it", async ({ page }) => {
+test("repeated pages never reorder the list, and with no more to ask for it goes round again", async ({ page }) => {
   await openApp(page, "/feed");
   await waitForState(feed(page), "ready");
   const before = await ids(page);
@@ -31,15 +31,17 @@ test("repeated pages never reorder the list and Watch them again resets it", asy
   await last(page);
   await continued(page, before);
   const grown = await ids(page);
-  await page.route("**/api/feed?*", route => route.fulfill({ json: { clips: [], next: null } }));
+  let asked = 0;
+  await page.route("**/api/feed?*", route => {
+    asked++;
+    return route.fulfill({ json: { clips: [], next: null } });
+  });
   await last(page);
-  await waitForState(feed(page), "end");
-  expect(await ids(page)).toEqual(grown);
-  await page.getByRole("button", { name: "Watch them again" }).click();
-  await waitForState(feed(page), "ready");
-  await waitForState(page.locator("[data-current=true] .clip"), "playing");
-  expect(seeded(await ids(page))).toEqual(seeded(before));
-  await expect(page.locator("[data-id]").first()).toHaveAttribute("data-current", "true");
+  await continued(page, grown);
+  const round = await ids(page);
+  await last(page);
+  await continued(page, round);
+  expect(asked).toBe(1);
 });
 test("Fresh keeps playing and prefetching past a caught-up marker", async ({ page }) => {
   await openApp(page, "/feed");

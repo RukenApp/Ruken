@@ -1,7 +1,7 @@
 <script lang="ts">
   import { loadFanTile, type GameFans } from "../../../features/creators/creators.browser.ts";
   import { afterNavigate, beforeNavigate, goto, invalidate, invalidateAll } from "$app/navigation";
-  import { getContext, onDestroy } from "svelte";
+  import { getContext, onDestroy, untrack } from "svelte";
   import { match, resolve } from "$app/paths";
   import { page } from "$app/state";
   import { FRAME, type FrameContext } from "../../../features/shell/connection.ts";
@@ -22,11 +22,17 @@
   import type { PageProps } from "./$types";
   import type { Go } from "./go.ts";
   let { data }: PageProps = $props();
+  // `data` is new whenever a part of it is read again. These change only when their own part was: a translation that comes late changes the
+  // game's words alone, and the card they have open, the press being saved and the count to the release go on.
+  const marks = $derived(data.actions);
+  const given = $derived(data.look);
+  const start = $derived(data.now);
+  const shown = $derived(data.fans);
   const frame = getContext<FrameContext>(FRAME);
   // Ask only after the page is on screen. A missing tile never holds up Play.
   let fans = $state.raw<GameFans>();
   $effect(() => {
-    const slug = data.fans;
+    const slug = shown;
     fans = undefined;
     if (!slug || revealed) return;
     const controller = new AbortController(),
@@ -39,7 +45,7 @@
       .catch(() => {});
     return () => controller.abort();
   });
-  let look = $derived(data.look);
+  let look = $derived(given);
   // The game whose try card they have read. Kept when the page's data is read again.
   let read = $state<string>();
   const tried = $derived(data.tried && read !== page.params.slug);
@@ -51,9 +57,10 @@
   }
   const words = getWords();
   const copy = pickActionWords(words.locale);
-  const actions = $derived.by(() => {
-    const { game, actions } = data;
-    if (game.state !== "ready" || !actions) return;
+  const actions = $derived(marks && untrack(() => controlsFor(marks)));
+  function controlsFor(actions: NonNullable<typeof marks>) {
+    const { game } = data;
+    if (game.state !== "ready") return;
     const { name, slug, signedIn, maker } = game;
     const { handle, own } = actions;
     const commands = pageCommands("/g/" + slug, signedIn, copy.failed, data.using);
@@ -124,15 +131,16 @@
       close: () => (card = undefined),
       sent: (id: string) => (opened = id),
     };
-  });
+  }
   const loadSend = () => import("../../../features/sends/sends.browser.ts");
   let sharing = $state<ReturnType<typeof loadSend>>();
-  let now = $derived(data.now);
+  let now = $derived(start);
   $effect(() => {
-    const { game, soon, now: start } = data;
+    const server = start;
+    const { game, soon, actions } = untrack(() => data);
     if (game.state !== "ready" || !game.released) return;
     const deadline = game.released.getTime() + (soon ? 0 : 7 * 86400000);
-    if (deadline <= start.getTime() || (!soon && !data.actions?.wishlisted)) return;
+    if (deadline <= server.getTime() || (!soon && !actions?.wishlisted)) return;
     const read = Date.now();
     let stop: (() => void) | undefined,
       left = false;
@@ -143,7 +151,7 @@
       if (!untilOut) return window.addEventListener("online", count, { once: true });
       stop = untilOut({
         deadline: new Date(deadline),
-        server: start,
+        server,
         read,
         tell: current => (now = current),
         out: soon ? () => void invalidateAll() : undefined,
@@ -182,7 +190,7 @@
   let translated = $state(false);
   $effect(() => data.translated?.ask(page.params.slug!, data.translate, () => (translated = true)));
   $effect(() => {
-    // Read again with the clip on screen, the feed would begin anew. It waits until they are back on this page.
+    // Nobody reads the words while the clip is on screen, so they wait until this page is back.
     if (!translated || revealed || preparing) return;
     translated = false;
     void invalidate("game:words", true);

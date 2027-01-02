@@ -8,7 +8,7 @@
 <script lang="ts">
   import { feedEvents } from "./feed-events.ts";
   import { getContext, onDestroy, onMount, tick, untrack } from "svelte";
-  import { goto, invalidate, invalidateAll, preloadData } from "$app/navigation";
+  import { beforeNavigate, goto, invalidate, invalidateAll, preloadData } from "$app/navigation";
   import { match, resolve } from "$app/paths";
   import { page } from "$app/state";
   import { FRAME, type FrameContext } from "../shell/connection.ts";
@@ -34,7 +34,7 @@
   import FeedPager from "./FeedPager.svelte";
   import SoundCue from "./SoundCue.svelte";
   import { sound } from "./sound.ts";
-  import { append, emptyList, type FirstPage } from "./item-list.ts";
+  import { append, emptyList, goRound, restored, type FirstPage } from "./item-list.ts";
   import { keyOf, leavesTab, pressOf } from "./presses.ts";
   import { destination, playPath, rememberPress, takePress } from "./share.ts";
   import { TABS, stepOfWheel, stepOfSwipe, tabFrom, onBrowserEdge, WHEEL_STILL, type TabKey } from "./tabs.ts";
@@ -172,14 +172,15 @@
     request?.abort();
     request = undefined;
     fresh = null;
-    // A maker can have changed their photo since. The page that just came has the one they have now, for those on it.
-    const faces = new Map(first?.clips.map(({ maker }) => [maker?.handle, maker?.photo ?? null]));
+    // A maker can have changed their photo since, or been followed on their own page. The page that just came has both as they are now,
+    // for those on it.
+    const now = new Map(first?.clips.map(({ maker }) => [maker?.handle, maker]));
     const clips = saved.items.map(clip => {
       const { maker } = clip,
-        photo = maker && faces.get(maker.handle);
-      return maker && photo !== undefined ? { ...clip, maker: { ...maker, photo } } : clip;
+        known = maker && now.get(maker.handle);
+      return maker && known ? { ...clip, maker: { ...maker, photo: known.photo, following: known.following } } : clip;
     });
-    list = { ...append(emptyList<FeedClip>(), { clips, next: saved.next }), end: saved.end };
+    list = restored<FeedClip>(clips, saved);
     machine = loader.create("ready");
     index = Math.min(Math.max(0, saved.index), saved.items.length - 1);
     held = takeFrame();
@@ -324,6 +325,9 @@
   function openGame() {
     if (item) void go(resolve("/g/[slug]", { slug: item.slug }), { state: { fromClip: true } });
   }
+  function openMaker() {
+    if (item?.maker) void go(resolve("/[handle=at]", { handle: "@" + item.maker.handle }));
+  }
   function remove(slug: string, undoId?: string) {
     if (busy) return;
     close();
@@ -374,6 +378,7 @@
     const does = pressOf(kind, { signedIn, item, turn: !!turn });
     if (typeof does === "object" && "go" in does) return go(resolve(does.go));
     if (does === "game") return openGame();
+    if (does === "maker") return openMaker();
     if (!share && !taste && !watching) opener = pressedButton();
     if (does === "watch") {
       watching = true;
@@ -433,14 +438,28 @@
     const address = page.url.pathname + page.url.search;
     const next = sendingAfterSignIn ? address : destination(address, !!page.data.counts);
     close(true);
+    // Held here on the way to the sheet, so that it's gone when something else comes first.
+    const press = takePress();
     await match(path).catch(() => {});
     if (mine !== moves) return;
+    if (press) rememberPress(press.game, press.kind, press.address, press.post);
     void goto(resolve(`${path}?next=${encodeURIComponent(next)}`), {
       shallow: true,
       reset: false,
       state: { account: true, revealed: page.state.revealed },
     });
   }
+  // They left the sign-in sheet without signing in, so the press is over. Kept, it would come true whenever the feed is theirs.
+  let signing = false;
+  $effect(() => {
+    const open = !!page.shallow && !!page.state.account;
+    if (signing && !open && !signedIn) takePress();
+    signing = open;
+  });
+  // The sheet's own links lead to other pages, which ends the press too. Signing in comes back to this one.
+  beforeNavigate(({ to, shallow }) => {
+    if (signing && !shallow && to?.url.pathname !== page.url.pathname) takePress();
+  });
   $effect(() => {
     if (covered || page.shallow || ask || !item || !signedIn || (data.first?.posts && !extra)) return;
     const saved = takePress();
@@ -600,7 +619,9 @@
     if ($machine !== "ready") return;
     const count = items.length;
     if (list.end) {
-      if (index === count) machine.send("end");
+      // Fresh never ends (the owner, 2026-12-20). Only a feed with nothing to show does.
+      if (!count) machine.send("end");
+      else if (index >= count - 2) list = goRound(list, items);
     } else if ((index > 0 && index >= count - 2) || index === count) more();
   });
   $effect(() => {

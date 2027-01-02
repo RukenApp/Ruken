@@ -339,7 +339,7 @@ describe("the feed goes round for as long as there is another game", () => {
     for (let index = 1; index < slugs.length; index += 1) expect(slugs[index]).not.toBe(slugs[index - 1]);
   });
 
-  it("with one game, shows it once and ends", async () => {
+  it("with one game, answers it once and leaves nothing to ask for", async () => {
     const { service } = depsFor([listed("only", 20)]);
 
     const page = await service.page(null);

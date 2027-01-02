@@ -64,6 +64,7 @@ const event = (
     cookies: { get: () => undefined },
     setHeaders: () => {},
     parent: async () => ({ game: await gamePage(slug, null), languages: ["en"] }),
+    untrack: <T>(read: () => T) => read(),
     locals: {
       viewer: userId ? { userId, ageBand: "adult", name: userId } : null,
       consent: { analytics: false },

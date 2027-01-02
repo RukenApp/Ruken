@@ -334,6 +334,7 @@ it("leaves the store out of a game page with nothing in it, but not for someone 
         request: new Request("https://ruken.test/g/" + slug),
         params: { slug },
         parent: async () => ({ game, languages: ["en"] }),
+        untrack: <T>(read: () => T) => read(),
         locals: {
           viewer: person,
           consent: { analytics: false },
@@ -369,6 +370,7 @@ it("shows no trace of a store while buying is off, and a game is still told what
         request: new Request("https://ruken.test/g/" + slug),
         params: { slug },
         parent: async () => ({ game, languages: ["en"] }),
+        untrack: <T>(read: () => T) => read(),
         locals: {
           viewer,
           consent: { analytics: false },
@@ -413,6 +415,7 @@ it("says the store didn't load, and the rest of the game page is as it was", () 
       request: new Request("https://ruken.test/g/" + slug),
       params: { slug },
       parent: async () => ({ game, languages: ["en"] }),
+      untrack: <T>(read: () => T) => read(),
       locals: {
         viewer,
         consent: { analytics: false },

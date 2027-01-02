@@ -1,7 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 import { words } from "../../src/lib/words/en.ts";
-import { clip, player } from "../support/feed-actions.ts";
+import { clip, player, selectClip } from "../support/feed-actions.ts";
+import { hold } from "../support/hold.ts";
 import { openApp } from "../support/phone.ts";
+import { pull } from "../support/pull.ts";
 import { waitForState } from "../support/wait.ts";
 
 const feed = (page: Page) => page.locator("[data-feed]");
@@ -15,29 +17,6 @@ const tap = (page: Page, times: number) =>
       video.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     }
   }, times);
-/** A finger comes down on the first clip and moves down by `far`. */
-const pull = (page: Page, far: number) =>
-  page.locator("[data-moving]").evaluate(async (pager, far) => {
-    // One touch that moves along, as Safari does it.
-    const touch = { clientX: 100, clientY: 0 };
-    const at = (type: string, y: number) => {
-      touch.clientY = y;
-      pager.dispatchEvent(
-        Object.assign(new Event(type, { bubbles: true }), {
-          touches: type === "touchend" ? [] : [touch],
-          changedTouches: [touch],
-        }),
-      );
-    };
-    at("touchstart", 200);
-    // What answers the pull comes with the first touch.
-    const until = performance.now() + 5000;
-    while (!pager.querySelector("[data-pull]") && performance.now() < until) {
-      await new Promise(requestAnimationFrame);
-      at("touchmove", 200 + far);
-    }
-    at("touchend", 200 + far);
-  }, far);
 
 test("two taps on a clip like it and stay in the feed, and one tap opens its game", async ({ page }, info) => {
   const { finish, id, db } = await player(page, info, "724");
@@ -80,6 +59,78 @@ test("pulling the first clip down asks for the feed again, and a short pull does
   await expect.poll(() => asked).toBe(1);
   await waitForState(feed(page), "ready");
   await waitForState(page.locator("[data-current=true] .clip"), "playing");
+});
+
+/** What someone does with the sign-in card after Like, and comes back to the feed still signed out. */
+const LEFT: [string, (page: Page) => Promise<void>][] = [
+  [
+    "closed",
+    async page => {
+      await expect(page.getByLabel(words.field.phone, { exact: true })).toBeVisible();
+      await page.getByRole("button", { name: words.common.close, exact: true }).click();
+    },
+  ],
+  [
+    "left for About",
+    async page => {
+      await page.getByRole("link", { name: words.gettingIn.about }).click();
+      await expect(page).toHaveURL("/about");
+      await page.getByRole("link", { name: "See the games" }).first().click();
+    },
+  ],
+  [
+    "left while it was on its way",
+    async page => {
+      await page.getByRole("tab", { name: "Followed" }).click();
+      await expect(page).toHaveURL("/feed/followed");
+      await page.getByRole("tab", { name: "Fresh" }).click();
+    },
+  ],
+];
+test("a Like left at the sign-in card doesn't come true when they are signed in later", async ({ page }, info) => {
+  const { finish, db, id, phone, password, button } = await player(page, info, "729");
+  try {
+    for (const [left, leave] of LEFT) {
+      await test.step(left, async () => {
+        await page.context().clearCookies();
+        await clip(page, "test-orbit-hop");
+        const late = left.endsWith("way") ? await hold(page, "**/sign-in/__route.js*") : undefined;
+        await like(page).click();
+        await button(words.common.signIn).click();
+        await late?.asked;
+        await leave(page);
+        await late?.release();
+        await expect(page).toHaveURL("/feed");
+        await waitForState(feed(page), "ready");
+        // They sign in beside it, in another tab of the same browser.
+        const beside = await page.context().newPage();
+        await openApp(beside, "/sign-in?next=%2Fsettings");
+        await beside.getByLabel(words.field.phone, { exact: true }).fill(phone);
+        await beside.getByLabel(words.gettingIn.password).and(beside.locator("input")).fill(password);
+        await beside.getByRole("button", { name: words.gettingIn.signIn, exact: true }).click();
+        await expect(beside).toHaveURL("/settings");
+        await beside.close();
+        // A finger pulls the feed down, which asks for all of it again, and it is theirs now.
+        await page.locator("[data-moving]").evaluate(el => el.scrollTo({ top: 0, behavior: "instant" }));
+        await expect(page.locator("[data-entry]").first()).toHaveAttribute("data-current", "true");
+        const asked = page.waitForResponse("**/feed/__data.json*");
+        await pull(page, 300);
+        await asked;
+        await waitForState(feed(page), "ready");
+        await selectClip(page, "test-orbit-hop");
+        // Signed in, Save goes through, and it is all that does.
+        await page.locator('[data-action="save"]').click();
+        await waitForState(page.locator('[data-action="save"]'), "on");
+        await waitForState(like(page), "off");
+        expect(await db.gameMark.findMany({ where: { userId: id }, select: { kind: true } })).toEqual([
+          { kind: "save" },
+        ]);
+        await db.gameMark.deleteMany({ where: { userId: id } });
+      });
+    }
+  } finally {
+    await finish();
+  }
 });
 
 test("clips that Ruken itself couldn't send say so, without blaming the connection", async ({ page }) => {

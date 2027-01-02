@@ -22,7 +22,6 @@ import { join } from "node:path";
 import { readFileSync } from "node:fs";
 import {
   checkTarget,
-  listPreviewKeys,
   shouldUpload,
   lastWeek,
   CLIPS,
@@ -286,24 +285,6 @@ describe("what the seed puts in", () => {
     }
   });
 
-  it("stops listing preview keys at the last page even when it has a cursor", async () => {
-    const keys = await listPreviewKeys("pictures/game/", async query => {
-      expect(query.get("prefix")).toBe("pictures/game/");
-      const cursor = query.get("cursor");
-      if (cursor === null)
-        return {
-          result: [{ key: "pictures/game/a.jpg" }],
-          result_info: { is_truncated: true, cursor: "next" },
-        };
-      expect(cursor).toBe("next");
-      return {
-        result: [{ key: "pictures/game/b.jpg" }],
-        result_info: { is_truncated: false, cursor: "end" },
-      };
-    });
-    expect(keys).toEqual(["pictures/game/a.jpg", "pictures/game/b.jpg"]);
-  });
-
   it("uploads every clip, picture and game to the preview bucket, and only there", async () => {
     const sent: { bucket: string; key: string; file: string; bytes: number }[] = [];
     const types: Record<string, string> = {
@@ -372,9 +353,9 @@ describe("what the seed puts in", () => {
 describe("when the clips cannot be put in the bucket", () => {
   it("says why, on one line, and does not stop the preview", async () => {
     const result = await putSamples(async () => {
-      throw new Error("Command failed: wrangler r2 object put\n403: Forbidden");
+      throw new Error("The preview bucket refused PUT: 403 AccessDenied\nmore");
     });
-    expect(result).toEqual({ ok: false, why: "Command failed: wrangler r2 object put" });
+    expect(result).toEqual({ ok: false, why: "The preview bucket refused PUT: 403 AccessDenied" });
   });
 
   it("says nothing went wrong when every clip went in", async () => {

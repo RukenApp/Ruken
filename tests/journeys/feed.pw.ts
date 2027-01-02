@@ -375,6 +375,8 @@ test("keyboard and gamepad reach feed controls with rings while pointer clicks a
   await page.keyboard.press("ArrowLeft");
   await expect(button(page, "Follow")).toBeFocused();
   await page.keyboard.press("ArrowLeft");
+  await expect(page.locator(".info").getByRole("link", { name: "Test Maker Pixel" })).toBeFocused();
+  await page.keyboard.press("ArrowLeft");
   // Before the first of a clip's buttons comes Search, or the end of the menu where Search is in it.
   const inMenu = await page.locator("nav.menu").getByRole("button", { name: "Search" }).isVisible();
   await expect(button(page, inMenu ? "You" : "Search")).toBeFocused();
@@ -409,9 +411,10 @@ test("keyboard and gamepad reach feed controls with rings while pointer clicks a
     await expect(stops.nth(i)).toBeFocused();
     await ring(page, true);
   }
-  await page.route("**/api/feed?*", route => route.fulfill({ json: { clips: [], next: null } }));
+  // The last place holds no clip only while the next page doesn't come.
+  await page.route("**/api/feed?*", route => route.fulfill({ status: 500 }));
   await page.locator("[data-moving]").evaluate(el => el.scrollTo({ top: el.scrollHeight, behavior: "instant" }));
-  await waitForState(feed(page), "end");
+  await waitForState(feed(page), "moreFailed");
   const primary = button(page, "Play").or(button(page, "Wishlist"));
   await page.keyboard.press("ArrowUp");
   await expect(primary).toBeFocused();

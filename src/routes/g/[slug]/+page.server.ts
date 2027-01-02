@@ -3,6 +3,7 @@ import { helpShut, openThreadId } from "../../../features/gethelp/gethelp.ts";
 import { editsAs, ownsAs } from "../../../features/accounts/accounts.ts";
 import { gate } from "../../../features/creators/creators.ts";
 import { checksMessages } from "../../../features/looks/looks.ts";
+import { pageAs } from "../../../features/studios/studios.ts";
 import { pageActions } from "../../../features/actions/actions.ts";
 import { pickSendWords } from "../../../lib/words/sends/index.ts";
 import { reviewsSlot } from "./reviews-slot.server.ts";
@@ -40,6 +41,8 @@ function begin(slug: string, locals: App.Locals) {
   const { viewer, root } = locals,
     helps = !isOff(root, "help");
   const begun = {
+    // First, so that it doesn't wait behind the others for a connection.
+    look: isOff(root, "early") ? null : playtests(root).viewOf(slug, viewer),
     behind: feedBehind(slug, locals),
     actions: pageActions(slug, viewer),
     reviews: isOff(root, "reviews") ? null : reviewsSlot(slug, locals),
@@ -52,6 +55,10 @@ function begin(slug: string, locals: App.Locals) {
   finishFirst(Promise.allSettled(Object.values(begun)));
   return begun;
 }
+
+/** Whether it is being playtested or still to come. While its maker edits the look, nothing else has asked. */
+const lookOf = (begun: ReturnType<typeof begin> | null, slug: string, { root, viewer }: App.Locals) =>
+  begun ? begun.look : playtests(root).viewOf(slug, viewer);
 
 /** What people do on the page: their marks, reviews, talks and help. */
 async function partsOf(begun: ReturnType<typeof begin>) {
@@ -86,12 +93,15 @@ const fansOf = (root: App.Locals["root"], slug: string) =>
 const editorIn = (person: App.Locals["person"], url: URL) => (url.searchParams.get("edit") === "1" ? person : null);
 const NO_PARTS = { actions: null, reviews: null, talks: null, thread: null, noHelp: false, aiChecks: null };
 
-export const load: PageServerLoad = async ({ locals, params, parent, request, cookies, url }) => {
+export const load: PageServerLoad = async ({ locals, params, parent, request, cookies, url, untrack }) => {
+  // Read again each time they come to this address, as the game above is.
+  void url.pathname;
   const { slug } = params,
     { viewer, person, root } = locals,
     edits = editorIn(person, url),
     begun = edits ? null : begin(slug, locals);
-  const { game, languages } = await parent(),
+  // Words that are read again once they are translated leave all of this as it is, with whatever they are doing on the page.
+  const { game, languages } = await untrack(parent),
     now = new Date(systemClock.epochMs()),
     ready = game.state === "ready" ? game : null,
     adult = ready?.age === "age_18";
@@ -106,7 +116,7 @@ export const load: PageServerLoad = async ({ locals, params, parent, request, co
   const shown = ready && !editor ? ready : null;
   const beside = shown && (begun ?? begin(slug, locals));
   const [look, behind, parts, store] = await Promise.all([
-    early ? playtests(root).viewOf(slug, viewer) : null,
+    early ? lookOf(beside, slug, locals) : null,
     beside && !adult ? apart(beside.behind, null) : null,
     beside ? partsOf(beside) : NO_PARTS,
     shown && storeOf(root, tileOf, slug, shown.maker, languages, { locals, request, cookies }),
@@ -116,6 +126,8 @@ export const load: PageServerLoad = async ({ locals, params, parent, request, co
   const asks = !!actions && !actions.own;
   const counts = deeperOpen(root);
   return {
+    // The account this was read for, over what the game says above: somebody can switch in another tab before its words are read again.
+    ...pageAs(locals),
     counts,
     by: counts ? handedOn(request.headers.get("referer"), url.origin) : null,
     ...(shown && !soon && fansOf(root, slug)),

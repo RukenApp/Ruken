@@ -37,8 +37,17 @@
     </div>
   {/if}
   {#if item.maker}
+    {@const { handle, listed, name, photo } = item.maker}
+    {#snippet who()}<Face {name} src={photo ?? undefined} /><strong>{name}</strong>{/snippet}
     <div>
-      <Face name={item.maker.name} src={item.maker.photo ?? undefined} /><strong>{item.maker.name}</strong>
+      {#if listed}<a
+          class="who"
+          href={resolve("/[handle=at]", { handle: "@" + handle })}
+          aria-label={name}
+          onclick={plainPress(() => press("maker"))}
+        >
+          {@render who()}
+        </a>{:else}{@render who()}{/if}
       {#if !item.maker.mine && item.maker.listed}
         <FollowButton
           overClip
@@ -125,6 +134,10 @@
     text-align: left;
     color: inherit;
     text-decoration: none;
+  }
+  .who {
+    gap: var(--feed-gap);
+    min-width: 0;
   }
   a:active {
     transform: scale(var(--press-scale));

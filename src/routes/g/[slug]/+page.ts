@@ -3,9 +3,9 @@ import { loadPlaytestNotes } from "../../../features/playtest/playtest.browser.t
 import type { PageLoad } from "./$types";
 
 /** Not every game has these, and some are off on ruken.io (src/lib/hidden.ts). Each part's script comes only with a page that shows it. */
-export const load: PageLoad = async ({ data, parent }) => {
+export const load: PageLoad = async ({ data, parent, untrack }) => {
   // The page's own come first: a studio in use has fewer.
-  const { hides, translates } = { ...(await parent()), ...data };
+  const { hides, translates } = { ...(await untrack(parent)), ...data };
   const [translated, notes, achievements, store, reviews, pickReviews, talks] = await Promise.all([
     translates ? loadTranslated() : null,
     data.tried || (data.look && data.look.action !== "none") ? loadPlaytestNotes() : null,
