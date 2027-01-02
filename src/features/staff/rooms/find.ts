@@ -1,6 +1,6 @@
 import { systemClock } from "../../../lib/clock.ts";
 import { pickStaffWords } from "../../../lib/words/staff/index.ts";
-import { accountsOf, facesOf, selvesOf, shownAs, standing, typedNumber, type Viewer } from "../../accounts/accounts.ts";
+import { accountsOf, selvesOf, shownAs, standing, typedNumber, type Viewer } from "../../accounts/accounts.ts";
 import { empty, keyed } from "../../actions/actions.ts";
 import { GameError } from "../../games/games.ts";
 import type { Refunds } from "../../membership/membership.ts";
@@ -8,6 +8,7 @@ import { recordLines } from "../../record/record.ts";
 import { ownedExtras } from "../../store/store.ts";
 import { may, roomAddress } from "../jobs.ts";
 import {
+  facesInList,
   findByPhone,
   findByWords,
   keepNote,
@@ -86,7 +87,7 @@ export const lookFor: PressRun = async (access, { q }) => {
   const ids = found.people.map(({ id }) => id);
   // What the card that puts someone on staff shows of them.
   const adding = may(access.staff.job, access.staff.ticks, "staff_room")
-    ? { strikes: await standing().counting(ids), faces: await facesOf(ids) }
+    ? { strikes: await standing().counting(ids), faces: await facesInList(ids, access.userId) }
     : null;
   const people = adding
     ? found.people.map(person => ({

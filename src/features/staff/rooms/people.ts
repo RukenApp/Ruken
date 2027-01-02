@@ -1,12 +1,12 @@
 import { systemClock } from "../../../lib/clock.ts";
 import { pickStaffWords } from "../../../lib/words/staff/index.ts";
 import { empty, fingerprint, keyed } from "../../actions/actions.ts";
-import { facesOf } from "../../accounts/accounts.ts";
 import { GameError } from "../../games/games.ts";
 import { inJob, may, POWERS, TICK_ROOMS } from "../jobs.ts";
 import {
   addPerson,
   changePerson,
+  facesInList,
   notLookedOver,
   pressOnce,
   pressWithCode,
@@ -48,15 +48,12 @@ export const refuse =
   };
 
 const makesLeads = ({ staff }: Access) => staff.job === "owner";
-type Faces = Awaited<ReturnType<typeof facesOf>>;
 const rowOf = (
   { userId }: Access,
   { id, name, job, firstWeek, pausedAt, endedAt, setUp, asked }: Standing,
-  faceOf: Faces,
-): TeamRow => ({
+): Omit<TeamRow, "photo"> => ({
   id,
   name,
-  photo: faceOf(id),
   own: id === userId,
   job,
   firstWeek,
@@ -77,8 +74,15 @@ export async function teamRoom(access: Access): Promise<TeamView> {
       firstWeek && !endedAt && may(staff.job, staff.ticks, "staff_room", { own: id === userId, job }),
   );
   for (const { by } of await notLookedOver(mine.map(({ id }) => id))) calls[by] = (calls[by] ?? 0) + 1;
-  const faces = await facesOf(people.map(({ id }) => id));
-  return { makesLeads: makesLeads(access), calls, people: people.map(one => rowOf(access, one, faces)) };
+  const faces = await facesInList(
+    people.map(({ id }) => id),
+    userId,
+  );
+  return {
+    makesLeads: makesLeads(access),
+    calls,
+    people: people.map(one => ({ ...rowOf(access, one), photo: faces(one.id) })),
+  };
 }
 
 /** One person on staff, with what the person looking may change. */
@@ -91,7 +95,7 @@ export async function personRoom(access: Access, id: string): Promise<PersonView
   const own = id === userId,
     open = may(staff.job, staff.ticks, "staff_room", { own, job });
   return {
-    ...rowOf(access, found, await facesOf([id])),
+    ...rowOf(access, found),
     version,
     now: systemClock.epochMs(),
     makesLeads: makesLeads(access),

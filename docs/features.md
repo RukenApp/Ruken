@@ -708,7 +708,7 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - `tests/journeys/staff/sign-in.pw.ts` › `a new staff member sets up a code app`
 - `tests/journeys/staff/sign-in.pw.ts` › `set-up opened somewhere else shows a new picture and says so`
 - `tests/journeys/staff/sign-in.pw.ts` › `six numbers open the Desk`
-- Staff photos show at the door, in the room list, on Who you are, and on the People and Record pages: `tests/journeys/staff/photos.pw.ts` › `a photo someone picks shows at the staff door and beside their name on the staff pages`, `tests/features/staff/faces.pg.ts`. A reported page's photo stays covered until someone taps it.
+- Staff photos show at the door, in the room list, on Who you are, and on the People and Record pages: `tests/journeys/staff/photos.pw.ts` › `a photo someone picks shows at the staff door and beside their name on the staff pages`, `tests/features/staff/faces.pg.ts`. A reported page's photo stays covered until someone taps it, and off the lists until staff decide.
 - `tests/journeys/staff/sign-in.pw.ts` › `wrong numbers say so and too many lock`
 - `tests/journeys/staff/sign-in.pw.ts` › `a lost phone asks a Lead`
 - Every other staff journey passes the door with `tests/support/staff.ts`. The six numbers open the Desk.

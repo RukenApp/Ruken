@@ -39,7 +39,7 @@ export const OFF_REASONS = ["left", "changed", "let_go", "other"] as const;
 export type OffReason = (typeof OFF_REASONS)[number];
 export const WHY_LONGEST = 300;
 
-export interface PersonView extends TeamRow {
+export interface PersonView extends Omit<TeamRow, "photo"> {
   /** What the page shows. A press sends it back, and is refused once someone changed it. */
   version: string;
   /** Why the person looking can change nothing here, or null when they can. */
