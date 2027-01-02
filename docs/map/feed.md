@@ -13,14 +13,14 @@ Only here:
 | Component | What it is | Drawn as |
 |---|---|---|
 | **FeedPager** | one clip per screen; swipe up and down, or the Previous and Next buttons on a computer, or the gamepad; sideways swipes step through the tabs | `.stage`, `.updown` |
-| **ClipInfo** | bottom left: the maker's face and name, Follow, the game's name, one line, Play | `.who` |
+| **ClipInfo** | bottom left: the maker's face and name, which open their page, Follow, the game's name, one line, Play | `.who` |
 | **ClipMarks** | small marks that need no words: a friend's face with a repost or like badge, the playtest mark, "312 playing" beside the name when the maker turned it on | `.social`, `.ptchip`, `.pnow` |
 | **FanClipInfo** | the creator's face with a small camera mark, their name and words (two lines, then "more"), and "by Pixel Fern" under the game's name | `.cr`, `.cmark`, `.byline`, `.capmore` |
 | **LiveInfo** | LIVE and how many are watching; Play, Watch here, Open on Twitch or Kick; after it ends, "was live, ended 2 hours ago" | `.livetag`, `.endtag`, `.lvacts` |
 | **StreamViewer** | Watch here: the stream in a frame with Back to the feed, the creator, sound, the game's name and Play, Report this stream | `.stream` |
 | **TasteCard** | "More or less like this?": Less, More; on Your turn it also holds Remove; Report this game | `#taste` |
 | **SearchPage** | Find a game: results in three groups (Games, Makers, Members) | `#search` |
-| **FeedEnd** | the last card of a tab: "That's all for now", Back to Fresh or Watch them again | `#qr .empty` blocks |
+| **FeedEnd** | the last card of Followed and Your turn, with Back to Fresh. Fresh never ends: it shows this card ("That's all for now", Watch them again) only when it has no game to show | `#qr .empty` blocks |
 | **SoundCue** | the first time Ruken opens, the Sound button pulses; no words, no card (owner, 2026-12-06 00:25 UTC) | `.hints` |
 
 ## What Slice 10a built
@@ -41,7 +41,8 @@ stateDiagram-v2
   showing --> showing: next or previous clip
   showing --> loadingMore: near the end
   loadingMore --> showing
-  showing --> end: no more clips (#end, #end.followed, #end.yourturn)
+  showing --> showing: Fresh has no more to ask for, so its clips come again
+  showing --> end: no more clips in Followed or Your turn (#end.followed, #end.yourturn), or none at all in Fresh (#end)
   end --> showing: Back to Fresh / Watch them again
   state showing {
     [*] --> Fresh

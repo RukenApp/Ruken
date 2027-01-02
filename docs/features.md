@@ -136,7 +136,7 @@ What is hidden there, and how it comes back: [A smaller Ruken](smaller-ruken.md)
 
 ## The feed (slice 2)
 
-- `tests/journeys/feed-edges.pw.ts` › `repeated pages never reorder the list and Watch them again resets it`
+- `tests/journeys/feed-edges.pw.ts` › `repeated pages never reorder the list, and with no more to ask for it goes round again`
 - `tests/journeys/feed-edges.pw.ts` › `Fresh keeps playing and prefetching past a caught-up marker`
 - `tests/journeys/feed-edges.pw.ts` › `prefetch leaves a swipe between clips in place`
 - `tests/journeys/feed-edges.pw.ts` › `going offline keeps clips and retry plays the first new clip`
@@ -262,6 +262,10 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 - `tests/journeys/age-check.pw.ts` › `the waiting age check keeps keyboard focus across a poll and shows the result in place`
 - Both sides of a game page fill with no hole between their cards: `tests/stories/game-page.pw.ts` › `Games/Game page / each side fills on its own, with no hole between its cards`
 - A genre or mood on the page finds more like it: `tests/journeys/game-page-edges.pw.ts` › `a kind of game on the game page finds more of that kind, and Back returns to the game`
+- `tests/journeys/game-page-edges.pw.ts` › `the maker's name on a clip and on the game's page opens their page, and Back returns`
+- `tests/journeys/game-page-edges.pw.ts` › `a maker's own name opens their page from the clip and the game, and keys keep it clear of the top row`
+- `tests/journeys/game-page-edges.pw.ts` › `a maker with no page of their own yet has a name that leads nowhere`
+- `tests/journeys/game-page-edges.pw.ts` › `a maker followed on their page is followed on the clip that Back returns to`
 - `tests/journeys/game-page-edges.pw.ts` › `More from this maker opens the next game, and Back returns to the first`
 - `tests/journeys/game-page-edges.pw.ts` › `a game that isn't there says so, keeps its 404, and leads to Search`
 - `tests/journeys/game-page-edges.pw.ts` › `the game page with no connection says so, and it comes back with the connection`
@@ -1429,7 +1433,7 @@ The gates are shut in production. The journeys use preview games, channels and m
 - Go to Ruken's own pages on other sites from the foot of every public page, and to its newsletter from the changelog. One line in `src/features/pages/socials.ts` adds a site: `tests/features/pages/frame.test.ts`, `tests/features/pages/company.test.ts`, `tests/journeys/home.pw.ts`, `tests/journeys/company.pw.ts`
 - `tests/stories/private-beta.pw.ts` › `Home's main button joins the wait list, or opens the feed for someone who is on it, and Play is no dead end`
 - What a shared link to a game or a person shows, and each tab's name: `tests/journeys/shared-links.pw.ts`
-- A feed with one game and one clip shows it once and ends: `tests/features/feed/service.test.ts` › `with one game, shows it once and ends`
+- Fresh never ends. With no page left to ask for it shows its clips again, without asking the server, even with one game: `tests/journeys/feed-endless.pw.ts` › `a feed with one game goes on without end, by key, gamepad and finger, and asks the server for nothing` and `tests/journeys/feed-endless.pw.ts` › `a game hidden while the feed goes round leaves every round, and pulling down starts the feed over`, and `tests/features/feed/list-share.test.ts` › `a feed that has no more goes round its own clips again, each place with its own name`
 - `tests/journeys/site/landing-budget.pw.ts` › `Home on a phone stays under 105 KiB of script and 400 KB in all, and shows its headline and poster within 2.5 seconds on 4G`
 - `tests/journeys/site/landing-budget.pw.ts` › `Home on a computer stays under 600 KB with the maker's pictures, and nothing moves as it loads`
 - The game Home shows in the journeys: `tests/support/home-game.ts`.

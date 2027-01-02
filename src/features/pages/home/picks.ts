@@ -28,6 +28,8 @@ export interface HomePick {
   line: string;
   /** Null for a maker with no page. */
   maker: string | null;
+  /** Their page's address, for one anyone can open. */
+  makerAt: string | null;
   clip: ClipSource;
   /** The shape the clip is shown in, when it isn't 16 by 9. */
   shape?: number;
@@ -73,6 +75,7 @@ export async function homePick(deps: HomePickDeps): Promise<HomePick | null> {
         name: game.name,
         line: game.oneLine,
         maker: game.maker?.name ?? null,
+        makerAt: game.maker?.listed ? "@" + game.maker.handle : null,
         clip: game.wide,
         controls: glance?.controls ?? [],
         stills: glance?.pictures ?? [],

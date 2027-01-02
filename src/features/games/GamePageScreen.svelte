@@ -252,6 +252,7 @@
               }}
               onshare={openShare}
               onedit={() => visit?.("/make/" + game.slug)}
+              onmaker={path => visit?.(path)}
               ontag={tag => visit?.("/search?q=" + encodeURIComponent(tag))}
             />
             <div class="column">

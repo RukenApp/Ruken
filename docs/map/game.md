@@ -12,7 +12,7 @@ Only here:
 
 | Component | What it is | Drawn as |
 |---|---|---|
-| **GameTop** | the clip, the name, the kind, the maker with Follow and the bell, the tags, and the action row | `.clip`, `h1`, `.tag`, `.stat` |
+| **GameTop** | the clip, the name, the kind, the maker, whose face and name open their page, with Follow and the bell, the tags, and the action row | `.clip`, `h1`, `.tag`, `.stat` |
 | **PlayButton** | the one main action. Its words and what it does follow the game's state and who is looking (table below) | `.main.solid` |
 | **ActionRow** | Wishlist, Repost, Share, and for a game not out yet "Ask to playtest" | `.row` |
 | **PictureStrip** | pictures and videos in a row; "More pictures and videos" moves it on | `.strip`, `#ruken.strip2` |

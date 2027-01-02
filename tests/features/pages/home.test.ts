@@ -14,6 +14,7 @@ const pick: HomePick = {
   name: "Game second",
   line: "About second.",
   maker: "Night Owl",
+  makerAt: "@owl",
   today: true,
   clip: { poster: "/media/poster.jpg", files: [{ size: 360, url: "/media/360.mp4" }] },
   controls: ["gamepad", "touch"],

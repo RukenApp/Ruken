@@ -65,6 +65,7 @@ it("gives Home the game's name, line, maker, wide clip, what it plays with and i
     name: "Game second",
     line: "About second.",
     maker: "Night Owl",
+    makerAt: "@owl",
     clip: wide,
     today: true,
     controls: ["gamepad", "touch"],
@@ -147,4 +148,10 @@ it("hands on a game that came too late, and writes a line only when that read fa
     expect((await late!())?.slug).toBe(fails ? undefined : "second");
     expect(slow.lines).toHaveLength(fails ? 1 : 0);
   }
+});
+
+it("says where the maker's page is only when anyone can open it", async () => {
+  const from = (listed: boolean) => async () => [{ ...game("second"), maker: { ...game("second").maker!, listed } }];
+  expect(await homePick(deps(all, { shown: from(true) }).deps)).toMatchObject({ maker: "Night Owl", makerAt: "@owl" });
+  expect(await homePick(deps(all, { shown: from(false) }).deps)).toMatchObject({ maker: "Night Owl", makerAt: null });
 });
