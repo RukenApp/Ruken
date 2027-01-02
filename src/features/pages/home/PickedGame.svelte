@@ -50,7 +50,10 @@
     <div class="info">
       <h3>{pick.name}</h3>
       <p class="line">{pick.line}</p>
-      {#if pick.maker}<p class="by">{w.by(pick.maker)}</p>{/if}
+      {#if pick.maker}<p class="by">
+          {#if pick.makerAt}<a href={resolve("/[handle=at]", { handle: pick.makerAt })}>{w.by(pick.maker)}</a>
+          {:else}{w.by(pick.maker)}{/if}
+        </p>{/if}
       {#if beta}
         <div class="ways">
           {#if !page.data.waiting}<LinkButton look="main" href="{resolve('/sign-up')}?{back}" data-pad-first="">
@@ -119,6 +122,13 @@
   .by,
   .quiet {
     color: var(--sage);
+  }
+  .by a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--target-small);
+    color: inherit;
+    text-decoration: none;
   }
   .game {
     display: grid;

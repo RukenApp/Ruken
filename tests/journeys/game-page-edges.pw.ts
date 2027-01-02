@@ -25,6 +25,29 @@ test("a kind of game on the game page finds more of that kind, and Back returns 
   await waitForState(game(page), "ready");
 });
 
+test("the maker's name on a clip and on the game's page opens their page, and Back returns", async ({ page }) => {
+  const name = "Test Maker Pixel";
+  const maker = page.locator("[data-maker-page]");
+  await openApp(page, "/g/test-orbit-hop");
+  await clipLiesUnder(page);
+  await game(page).getByRole("link", { name, exact: true }).click();
+  await expect(page).toHaveURL("/@test-pixel");
+  await expect(maker.getByRole("heading", { level: 1, name })).toBeVisible();
+  await page.goBack();
+  await waitForState(game(page), "ready");
+  // The clip that lies under the page is the feed's own.
+  await clipLiesUnder(page);
+  await page.goBack();
+  const clip = page.locator(".info").getByRole("link", { name, exact: true });
+  await clip.click();
+  await expect(page).toHaveURL("/@test-pixel");
+  await expect(maker.getByRole("heading", { level: 1, name })).toBeVisible();
+  await page.goBack();
+  await expect(clip).toBeVisible();
+  await clip.press("Enter");
+  await expect(page).toHaveURL("/@test-pixel");
+});
+
 test("More from this maker opens the next game, and Back returns to the first", async ({ page }) => {
   await openApp(page, "/g/test-orbit-hop");
   const more = page

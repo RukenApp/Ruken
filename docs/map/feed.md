@@ -13,7 +13,7 @@ Only here:
 | Component | What it is | Drawn as |
 |---|---|---|
 | **FeedPager** | one clip per screen; swipe up and down, or the Previous and Next buttons on a computer, or the gamepad; sideways swipes step through the tabs | `.stage`, `.updown` |
-| **ClipInfo** | bottom left: the maker's face and name, Follow, the game's name, one line, Play | `.who` |
+| **ClipInfo** | bottom left: the maker's face and name, which open their page, Follow, the game's name, one line, Play | `.who` |
 | **ClipMarks** | small marks that need no words: a friend's face with a repost or like badge, the playtest mark, "312 playing" beside the name when the maker turned it on | `.social`, `.ptchip`, `.pnow` |
 | **FanClipInfo** | the creator's face with a small camera mark, their name and words (two lines, then "more"), and "by Pixel Fern" under the game's name | `.cr`, `.cmark`, `.byline`, `.capmore` |
 | **LiveInfo** | LIVE and how many are watching; Play, Watch here, Open on Twitch or Kick; after it ends, "was live, ended 2 hours ago" | `.livetag`, `.endtag`, `.lvacts` |

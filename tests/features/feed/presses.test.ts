@@ -11,9 +11,9 @@ describe("a button of the feed", () => {
   test("asks someone signed out to sign in for what needs an account", () => {
     for (const kind of [...MARKS, "send", "more", "remove", "inbox", "you"]) expect(pressOf(kind, out)).toBe("ask");
   });
-  test("opens the Studio, a game's page, sharing, where to watch and the game for anyone", () => {
+  test("opens the Studio, a game's page, its maker's page, sharing, where to watch and the game for anyone", () => {
     expect(pressOf("studio", out)).toEqual({ go: "/studio" });
-    for (const kind of ["game", "watch", "share", "play"] as const) {
+    for (const kind of ["game", "maker", "watch", "share", "play"] as const) {
       expect(pressOf(kind, out)).toBe(kind);
       expect(pressOf(kind, member)).toBe(kind);
     }

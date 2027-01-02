@@ -324,6 +324,9 @@
   function openGame() {
     if (item) void go(resolve("/g/[slug]", { slug: item.slug }), { state: { fromClip: true } });
   }
+  function openMaker() {
+    if (item?.maker) void go(resolve("/[handle=at]", { handle: "@" + item.maker.handle }));
+  }
   function remove(slug: string, undoId?: string) {
     if (busy) return;
     close();
@@ -374,6 +377,7 @@
     const does = pressOf(kind, { signedIn, item, turn: !!turn });
     if (typeof does === "object" && "go" in does) return go(resolve(does.go));
     if (does === "game") return openGame();
+    if (does === "maker") return openMaker();
     if (!share && !taste && !watching) opener = pressedButton();
     if (does === "watch") {
       watching = true;

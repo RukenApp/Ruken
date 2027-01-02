@@ -19,6 +19,7 @@ export type Does =
   | { go: (typeof PLACES)[keyof typeof PLACES] }
   | { mark: Mark }
   | "game"
+  | "maker"
   | "watch"
   | "share"
   | "remove"
@@ -27,10 +28,10 @@ export type Does =
   /** It needs an account, so it asks for one. */
   | "ask";
 
-/** What a press does. Someone signed out is asked to sign in for all but the Studio, a game's page, sharing and where to watch. */
+/** What a press does. Someone signed out is asked to sign in for all but the Studio, a game's page, its maker's page, sharing and where to watch. */
 export function pressOf(kind: string, { signedIn, item, turn }: PressedOn): Does {
   if (kind === "studio" || (signedIn && (kind === "inbox" || kind === "you"))) return { go: PLACES[kind] };
-  if (kind === "game" || kind === "watch" || kind === "share") return kind;
+  if (kind === "game" || kind === "maker" || kind === "watch" || kind === "share") return kind;
   if (kind === "send" && signedIn) return "share";
   if (!item) return "ask";
   if (signedIn) {

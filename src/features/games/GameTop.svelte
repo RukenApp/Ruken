@@ -23,6 +23,7 @@
     onrepost?: () => void;
     onshare?: () => void;
     onedit?: () => void;
+    onmaker?: (path: string) => void;
     now?: Date;
   }
 </script>
@@ -31,6 +32,7 @@
   import { pickSize, clipRate } from "../../lib/files/pick-size.ts";
   import { qualityInput } from "../../lib/files/video-quality.ts";
   import { moves } from "../../lib/ui/moves.ts";
+  import { resolve } from "$app/paths";
   import { page } from "$app/state";
   import { onMount, type Snippet } from "svelte";
   import { cssTimeMs } from "../../lib/ui/css-time.ts";
@@ -47,6 +49,7 @@
   import Face from "../../lib/ui/Face.svelte";
   import MediaStrip from "../../lib/ui/MediaStrip.svelte";
   import Later from "../../lib/ui/Later.svelte";
+  import { plainPress } from "../../lib/ui/plain-press.ts";
   import { ahead } from "../../lib/ui/ahead.ts";
   import PlayButton from "../../lib/ui/PlayButton.svelte";
   import Icon from "../../lib/ui/Icon.svelte";
@@ -82,6 +85,7 @@
     onwishlist,
     onrepost,
     onedit,
+    onmaker,
   }: GameControls & {
     notes?: Snippet<[() => void]>;
     badge?: boolean;
@@ -241,8 +245,14 @@
       </span>{/if}
   </h1>
   <div class="maker">
-    <Face src={game.makerPhoto ?? undefined} name={game.maker} size="small" />
-    <strong>{game.maker}</strong>
+    {#snippet who()}
+      <Face src={game.makerPhoto ?? undefined} name={game.maker} size="small" />
+      <strong>{game.maker}</strong>
+    {/snippet}
+    {#if handle}
+      {@const path = resolve("/[handle=at]", { handle: "@" + handle })}
+      <a href={path} aria-label={game.maker} onclick={plainPress(onmaker && (() => onmaker(path)))}>{@render who()}</a>
+    {:else}{@render who()}{/if}
     {#if !own}
       {#if handle}<FollowButton {following} state={followState} onclick={onfollow} />{/if}
       <IconButton
@@ -360,11 +370,24 @@
     gap: var(--space-2);
     align-items: center;
   }
+  .maker a {
+    display: flex;
+    gap: var(--space-2);
+    align-items: center;
+    min-width: 0;
+    min-height: var(--target-small);
+    margin-right: auto;
+    color: inherit;
+    text-decoration: none;
+  }
+  .maker a:active {
+    transform: scale(var(--press-scale));
+  }
   .maker strong {
     margin-right: auto;
     min-width: 0;
   }
-  .maker:not(:lang(en)) strong {
+  .maker:not(:lang(en)) :is(a, strong) {
     min-width: min-content;
     overflow-wrap: break-word;
   }

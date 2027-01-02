@@ -21,7 +21,8 @@
     slug: "floor-fifty",
     name: "Floor Fifty",
     line: "Bounce higher, race together.",
-    maker: "mcthaydt",
+    maker: "SNEKPRTY",
+    makerAt: "@snekprty",
     today: true,
     shape: 1280 / 648,
     clip: {
@@ -39,6 +40,7 @@
     slug: "orbit-hop",
     name: "Orbit Hop and the Very Long Way Home",
     maker: "Pixel Fern",
+    makerAt: null,
     today: false,
     line: "Hop from moon to moon, and land before your air runs out.",
     controls: ["gamepad", "touch", "keyboard_mouse"],
