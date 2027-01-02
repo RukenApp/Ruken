@@ -31,15 +31,41 @@ const page = (keys: string[], next?: string) =>
       "</ListBucketResult>",
   );
 
-// The worked example in Amazon's guide, "Signature Calculations for the Authorization Header", GET Bucket (List Objects).
-it("signs as Amazon's own example does", () => {
+// The worked examples in Amazon's guide, "Signature Calculations for the Authorization Header": List Objects and PUT Object.
+it("signs as Amazon's own examples do", () => {
+  const keys = { id: "AKIAIOSFODNN7EXAMPLE", secret: "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY" };
   const signed = signS3(
-    { id: "AKIAIOSFODNN7EXAMPLE", secret: "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY" },
+    keys,
     { method: "GET", url: new URL("https://examplebucket.s3.amazonaws.com/?max-keys=2&prefix=J") },
     new Date("2013-05-24T00:00:00Z"),
     "us-east-1",
   );
   expect(signed.Authorization).toEndWith("Signature=34b48302e7b5fa45bde8084f4b7868a86f0a534bc59db6670ed5711ef69dc6f7");
+  const put = signS3(
+    keys,
+    {
+      method: "PUT",
+      url: new URL("https://examplebucket.s3.amazonaws.com/test%24file.text"),
+      headers: { date: "Fri, 24 May 2013 00:00:00 GMT", "x-amz-storage-class": "REDUCED_REDUNDANCY" },
+      body: new TextEncoder().encode("Welcome to Amazon S3."),
+    },
+    new Date("2013-05-24T00:00:00Z"),
+    "us-east-1",
+  );
+  expect(put.Authorization).toEndWith("Signature=98ad721746da40c64f1a55b78f14c238d841ea1380cd77a1b5971af0ece108bd");
+});
+
+it("refuses a name that would reach the bucket itself or another file", async () => {
+  const { files, asked } = bucket(() => new Response());
+  for (const key of ["", "clips/../photos/a.jpg", "./a"]) {
+    await expect(files.put(key, new Uint8Array())).rejects.toThrow("no file's name");
+    await expect(files.delete(key)).rejects.toThrow("no file's name");
+  }
+  expect(asked).toEqual([]);
+});
+
+it("deletes a file that is already gone without a fuss", async () => {
+  await bucket(() => new Response(null, { status: 404 })).files.delete("photos/one.jpg");
 });
 
 it("puts a file in the one bucket with its type, and never sends the key itself there", async () => {
