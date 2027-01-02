@@ -164,7 +164,9 @@
               >
                 {words.standing.count(found!.strikeCount)}
               </b>{/if}{/snippet}
-          {#snippet picture()}<span aria-hidden="true"><Face name={found!.name} /></span>{/snippet}
+          {#snippet picture()}<span aria-hidden="true">
+              <Face src={found!.photo ?? undefined} name={found!.name} />
+            </span>{/snippet}
         </Row>
       {/if}
     </div>

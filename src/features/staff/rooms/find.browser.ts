@@ -13,6 +13,8 @@ export interface PersonFound {
   reported: boolean;
   /** The strikes that count against them now, for someone who may put them on staff. */
   strikeCount?: number;
+  /** Their photo, for the same person. */
+  photo?: string | null;
 }
 /** `makerId` is null when Ruken keeps the game for someone who left. */
 export interface GameFound {

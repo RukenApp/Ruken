@@ -1,4 +1,5 @@
 <script module lang="ts">
+  import photo from "./clips/ladder/maker-photo.jpg";
   import { defineMeta } from "@storybook/sveltekit";
   import { Record, type RecordView } from "../features/staff/staff.browser.ts";
   const { Story } = defineMeta({ title: "Staff" });
@@ -9,6 +10,7 @@
     action,
     actor: "person",
     actorName: "Theo",
+    photo,
     job: "checker",
     room: "games",
     why: null,
@@ -31,6 +33,7 @@
     }),
     line("c", "2026-12-22T16:02Z", "report.post.take_down", {
       actorName: "Ava",
+      photo: null,
       job: "owner",
       room: "reports",
       about: { kind: "review", name: "Bog Bash" },
@@ -39,17 +42,26 @@
     }),
     line("d", "2026-12-21T22:30Z", "game.take_down", {
       actorName: "Sam",
+      photo: null,
       job: "lead",
       about: { kind: "game", name: "Bog Bash" },
       why: "Copied from another game.",
     }),
   ];
   const ai = [
-    line("e", "2026-12-22T15:20Z", "game.look", { actor: "ai", actorName: null, job: null, room: "ai", about: hop }),
+    line("e", "2026-12-22T15:20Z", "game.look", {
+      actor: "ai",
+      actorName: null,
+      photo: null,
+      job: null,
+      room: "ai",
+      about: hop,
+    }),
   ];
   const looks = [
     line("f", "2026-12-22T15:05Z", "account.details", {
       actorName: "Kai",
+      photo: null,
       job: "help",
       room: "find",
       about: { kind: "account", name: "Pebble" },
@@ -59,7 +71,13 @@
   const signIns = [
     line("g", "2026-12-22T14:58Z", "sign_in", { room: "sign_in" }),
     line("h", "2026-12-22T14:57Z", "sign_in.wrong_code", { room: "sign_in" }),
-    line("i", "2026-12-20T14:10Z", "sign_in.reset", { actor: "system", actorName: null, job: null, room: "sign_in" }),
+    line("i", "2026-12-20T14:10Z", "sign_in.reset", {
+      actor: "system",
+      actorName: null,
+      photo: null,
+      job: null,
+      room: "sign_in",
+    }),
   ];
   const view: RecordView = {
     all: true,
@@ -74,16 +92,22 @@
   const names = only(null, [
     line("j", "2026-12-22T17:40Z", "game.send_back", {
       actorName: long,
+      photo: null,
       about: { kind: "game", name: "TheLongestNameAGameCanHaveWithoutOneSpace" },
       reasons: [{ part: "about", code: "something_else" }],
     }),
     // Somebody who left, a game that is gone, and a press that has no sentence yet.
-    line("k", "2026-12-22T17:30Z", "game.let_in", { actorName: null, about: { kind: "game", name: null } }),
+    line("k", "2026-12-22T17:30Z", "game.let_in", {
+      actorName: null,
+      photo: null,
+      about: { kind: "game", name: null },
+    }),
     line("l", "2026-12-21T17:30Z", "later.press"),
   ]);
   const kept = only(null, [
     line("m", "2026-12-22T17:40Z", "report.post.leave_up", {
       actorName: "Ava",
+      photo: null,
       job: "owner",
       room: "reports",
       about: { kind: "review", name: "Bog Bash" },
@@ -94,6 +118,7 @@
     }),
     line("o", "2026-12-22T17:20Z", "account.details", {
       actorName: "Kai",
+      photo: null,
       job: "help",
       room: "find",
       about: { kind: "account", name: null },

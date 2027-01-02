@@ -44,6 +44,7 @@
     at: "2026-12-22T15:00Z",
     actor: "person",
     actorName: "Rae",
+    photo: null,
     job: "checker",
     action,
     room: "reports",

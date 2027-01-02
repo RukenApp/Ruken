@@ -23,3 +23,4 @@ export * from "./store/record.ts";
 export * from "./store/reports.ts";
 export * from "./store/questions.ts";
 export * from "./store/chats.ts";
+export * from "./store/faces.ts";

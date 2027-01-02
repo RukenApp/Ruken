@@ -92,7 +92,15 @@
   const paid = past("paid", { id: "older", cents: 1_000_000, at: "2026-11-12T17:00:00Z", fee: 25 });
   const typed = { asking: "ask", amount: "5000", to: "bank", code: "123456" } as const,
     moves = { asking: "way", kind: "usdc", address: "0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed" } as const;
-  const home = { name: "Ava", job: "owner" as const, firstWeek: false, ticked: false, unreported: null, rooms: [] },
+  const home = {
+      name: "Ava",
+      photo: null,
+      job: "owner" as const,
+      firstWeek: false,
+      ticked: false,
+      unreported: null,
+      rooms: [],
+    },
     desk = { now, rows: [], rest: null, away: null, watch: null, solo: false };
 </script>
 

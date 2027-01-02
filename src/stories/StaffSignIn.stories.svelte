@@ -1,4 +1,5 @@
 <script module lang="ts">
+  import photo from "./clips/ladder/maker-photo.jpg";
   import { defineMeta } from "@storybook/sveltekit";
   import { SignIn, type Door } from "../features/staff/staff.browser.ts";
   const { Story } = defineMeta({ title: "Staff" });
@@ -9,7 +10,7 @@
     key,
     link: `otpauth://totp/Ruken%20staff:ivy?secret=${key}&issuer=Ruken%20staff`,
   };
-  const code = { state: "code", name: "Ava", ask: "lead", asked: false } as const;
+  const code = { state: "code", name: "Ava", photo, ask: "lead", asked: false } as const;
 </script>
 
 <Story asChild name="SignIn password"><SignIn door={{ state: "password", name: null }} /></Story>
@@ -33,7 +34,7 @@
 <Story asChild name="SignIn set up busy"><SignIn door={setUp} sample={{ code: "381604", busy: true }} /></Story>
 <Story asChild name="SignIn code"><SignIn door={code} sample={{ code: "419027" }} /></Story>
 <Story asChild name="SignIn code long name">
-  <SignIn door={{ ...code, name: "Maximiliana Featherstonehaugh-Wolverhampt" }} />
+  <SignIn door={{ ...code, photo: null, name: "Maximiliana Featherstonehaugh-Wolverhampt" }} />
 </Story>
 <Story asChild name="SignIn wrong"><SignIn door={code} sample={{ problem: "wrong" }} /></Story>
 <Story asChild name="SignIn busy"><SignIn door={code} sample={{ code: "419027", busy: true }} /></Story>

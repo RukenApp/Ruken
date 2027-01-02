@@ -6,6 +6,7 @@ import { inJob, may, POWERS, TICK_ROOMS } from "../jobs.ts";
 import {
   addPerson,
   changePerson,
+  facesInList,
   notLookedOver,
   pressOnce,
   pressWithCode,
@@ -50,7 +51,7 @@ const makesLeads = ({ staff }: Access) => staff.job === "owner";
 const rowOf = (
   { userId }: Access,
   { id, name, job, firstWeek, pausedAt, endedAt, setUp, asked }: Standing,
-): TeamRow => ({
+): Omit<TeamRow, "photo"> => ({
   id,
   name,
   own: id === userId,
@@ -73,7 +74,15 @@ export async function teamRoom(access: Access): Promise<TeamView> {
       firstWeek && !endedAt && may(staff.job, staff.ticks, "staff_room", { own: id === userId, job }),
   );
   for (const { by } of await notLookedOver(mine.map(({ id }) => id))) calls[by] = (calls[by] ?? 0) + 1;
-  return { makesLeads: makesLeads(access), calls, people: people.map(one => rowOf(access, one)) };
+  const faces = await facesInList(
+    people.map(({ id }) => id),
+    userId,
+  );
+  return {
+    makesLeads: makesLeads(access),
+    calls,
+    people: people.map(one => ({ ...rowOf(access, one), photo: faces(one.id) })),
+  };
 }
 
 /** One person on staff, with what the person looking may change. */

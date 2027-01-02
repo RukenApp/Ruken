@@ -1,8 +1,10 @@
 // Who an account belongs to: what others may know of it, and whether an address or a number is taken.
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { prisma } from "../../../lib/server/db.ts";
+import { systemClock } from "../../../lib/clock.ts";
 import { NO_MESSAGES } from "../countries.ts";
 import { isEmail } from "../email.ts";
+import { FACE, faceOf } from "../face.ts";
 import { type AccountDatabase, bannedHash, signsInAs, waysIn } from "./rows.ts";
 
 /**
@@ -69,6 +71,19 @@ export async function selvesOfAll(
 }
 export const selvesOf = async (userId: string, db?: Pick<AccountDatabase, "studioMember">) =>
   (await selvesOfAll([userId], db)).get(userId)!;
+
+/** The address of each of these people's photos, by id, or null where none shows. For a list that has only their names. */
+export async function facesOf(
+  userIds: readonly (string | null)[],
+  clock = systemClock,
+): Promise<(userId: string | null) => string | null> {
+  const ids = [...new Set(userIds.filter(id => id !== null))];
+  const people = ids.length
+    ? await prisma().user.findMany({ where: { id: { in: ids } }, select: { id: true, ...FACE } })
+    : [];
+  const faces = new Map(people.map(person => [person.id, faceOf(person, clock)]));
+  return userId => (userId === null ? null : (faces.get(userId) ?? null));
+}
 
 /** Everyone who speaks for a maker: the maker, and whoever is on the team when it is a studio. */
 export const voicesOf = async (makerUserId: string, db: Pick<AccountDatabase, "studioMember"> = prisma()) => [
