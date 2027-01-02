@@ -58,7 +58,8 @@ export default defineConfig({
   // all of it: the feed brought the search page along.
   build: { rolldownOptions: { treeshake: { moduleSideEffects: [{ test: /\.browser\.ts$/, sideEffects: false }] } } },
   // Every page brings the frame. These parts of it, and what they stand on, travel in one file, not in a dozen: each file adds
-  // its own names and, for a card that is fetched later, a list of all that card needs. It takes about 9 KB off each first load.
+  // its own names and, for a card that is fetched later, a list of all that card needs. It takes about 9 KB off each first load,
+  // and more off a page with many parts.
   // `hides` stays out: it brings Kit's own state along, read here before Kit knows its version, and then Try again takes every version
   // for a new one and loads the page anew (src/lib/ui/try-again.ts).
   environments: {
@@ -73,7 +74,7 @@ export default defineConfig({
               groups: [
                 {
                   name: "frame",
-                  test: /\/src\/(?:lib\/ui\/(?:ahead|Later|SignInAskCard|GamepadHelpCard|Button|IconButton|LanguageButton|MessagePage|MenuBar|TopRow|Wordmark|ProgressBar|Switch|menu-first|HintRow|NoConnectionCard|held-clips|moves)|features\/shell\/(?:LanguagePicker|PageMenu|connection|consent|own-link)|lib\/pad\/input-way|lib\/machines\/account)\./,
+                  test: /\/src\/(?:lib\/ui\/(?:ahead|Later|SignInAskCard|GamepadHelpCard|Button|IconButton|LanguageButton|MessagePage|MenuBar|TopRow|Wordmark|ProgressBar|Switch|menu-first|HintRow|NoConnectionCard|held-clips|moves(?=\.ts))|features\/shell\/(?:LanguagePicker|PageMenu|connection|consent|own-link)|lib\/pad\/input-way|lib\/machines\/account)\./,
                 },
               ],
             },
